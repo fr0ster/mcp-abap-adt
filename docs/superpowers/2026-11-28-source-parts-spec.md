@@ -837,8 +837,10 @@ leave the tree.
 
 Objects come from the test config. The new shared objects are created by `shared:setup` and
 checked by `shared:check`: a test class with local classes, local test classes and ABAP Doc; a
-test interface; a test function group with forms, modules, a local class and a function module;
-onprem, a test program with events, forms, modules, local classes and an include. "—" is not
+test interface; a test function group with forms, modules, a local class (its definition in an
+include of its own) and a function module; onprem, a test program with events, forms (one whose
+opening statement runs over several lines), modules, local classes, a local interface and an
+include. "—" is not
 available there; "unit" is covered by unit tests only.
 
 | Object kind | Operation | Onprem | Cloud |

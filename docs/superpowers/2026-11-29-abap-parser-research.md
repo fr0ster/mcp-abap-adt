@@ -159,7 +159,48 @@ Possible capabilities:
 independent RND runtime exists for TypeScript, and whether it may be distributed, is an open
 question.
 
-## 6. Relation to the current design
+## 6. The grammar is a program for a small parsing machine (measured)
+
+Reading the measured file (97,945 lines) shows it is not a grammar in BNF form but compiled
+rules for a small parsing machine:
+- **Header and token table.** `Token 112 1298 2899` is followed by numbered terminals
+  (`0 "#ANYKW#"`, `6 "."`, …, keywords).
+- **1,475 rules** (`rule <NAME>`), among them `START`, `PROGRAM`, `CLASS`, `METHOD`, `DATA` and
+  `FORM`. Each carries attributes (`rflags=`, `role=`, `tc=`, `flgc=`, `phrase=`, `fllwc=`) and a
+  `follow=` set of token numbers, some marked `!`.
+- **The body of a rule is instructions over labels (`L<n>:`).** Ten opcodes, with their counts:
+  `MTCH` 7,885, `PSHF` 5,240, `CALL` 5,240, `GOTO` 3,305, `BRAN` 2,855, `SFLG` 2,521, `RETN` 2,433,
+  `CFLG` 1,289, `SYSC` 568, `STOP` 1. By inference: `MTCH` matches a token, `CALL` / `RETN` call
+  and leave a rule, `PSHF` pushes a numbered frame before each `CALL` (a likely hook for building
+  the tree), `BRAN` branches on the next token through a table of `<token>[!] L<label>`, `GOTO`
+  jumps, `SFLG` / `CFLG` set and clear flags, and `SYSC` calls into the runtime (codes `0`–`8`, `3`
+  most often).
+
+Example, `rule METHOD`:
+
+```
+PSHF 3182 METHOD_START
+CALL METHOD_START
+BRAN 0 0 3
+  6!   L4255
+  7!   L4255
+  270! L4256
+L4256:
+PSHF 3184 METHOD_KERNEL
+CALL METHOD_KERNEL
+L4255:
+RETN
+```
+
+**Consequence.** The ABAP grammar need not be written by hand; it already exists, compiled, on
+every system. What is left to write is a reader for this line format (simple, and it can be plain
+string code) and an interpreter for ten instructions. The open part is the exact meaning of the
+operands (`MTCH`'s four, `BRAN`'s three, `PSHF`'s number, the `!` marks, the `SYSC` codes, the rule
+attributes) and how the frames become a tree. That can be learned from the file itself by testing
+an interpreter against sources whose structure is known, for example sources whose outline SAP
+answers.
+
+## 7. Relation to the current design
 
 `SOURCE_PARTS.md` decides that the pieces of a source are located by SAP's outline and
 navigation, with the end of a block found by the analyzer's own scanner (plain string code, no

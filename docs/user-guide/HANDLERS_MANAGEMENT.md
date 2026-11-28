@@ -36,12 +36,12 @@ description ends with one sentence about it — see
 
 Tool counts (the tool sets as registered, by the tests and `fullToolSet` / `fullReadOnlyToolSet`),
 on premise, stdio / Streamable HTTP / SSE: core 285 / 285 / 283 (with the debugger batch's 3 and
-the read envelopes' 4); core-ro 82 / 83 / 81 (each with the 3 background-run tools and the read
-envelopes' 4); compact 39 / 38 / 37 (28 of the 29 +
+the read envelopes' 4); core-ro 133 / 134 / 132 (each with the 3 background-run tools, the read
+envelopes' 4 and the 3 memory snapshot reads); compact 39 / 38 / 37 (28 of the 29 +
 4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 21 / 21 / 20
 (16 of the 17 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 273 (the include writes and the program writes are on
 premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGitErrorLog` on the cloud only,
-`SwitchAbapGitBranch` on premise only), core-ro 82, compact 39, compact-ro 21. Each count is without the data tools:
+`SwitchAbapGitBranch` on premise only), core-ro 133, compact 39, compact-ro 21. Each count is without the data tools:
 `--enable-data-tools` adds `GetSqlQuery` and `GetTableContents` to core and core-ro, and
 `HandlerGetData` (the 29th, the 17th) to compact and compact-ro. stdio adds the leftover-session tools — list and logoff in the full sets, the
 list alone in the read-only ones; Streamable HTTP
@@ -120,12 +120,14 @@ in the compact ones — and declares an optional `state_handle` argument on ever
      - `RUNTIME_PROFILE`: `viewProfiles`, `viewProfile`
      - `RUNTIME_DUMP`: `viewDumps`, `viewDump`
 
-5. **debug** - The debugger: always in `mcp-abap-adt`, `-http` and `-sse`; in no `-ro` binary
+5. **debug** - The debugger: always in `mcp-abap-adt`, `-http` and `-sse`; no `-ro` binary serves a
+   debug-session tool
    - ABAP: `DebugStartListener`, `DebugTakeOverListener`, `DebugWait`, `DebugStop`,
      breakpoints, stack, variables, watchpoints, steps, termination, settings, memory
    - AMDP: `AmdpDebugStart`, `AmdpDebugWait`, `AmdpDebugStep`, `AmdpDebugGetTable`,
      `AmdpDebugSetBreakpoints`, `AmdpDebugCancel`, `AmdpDebugStop`
-   - Memory snapshots: `MemorySnapshotList`, `MemorySnapshotGet`, `MemorySnapshotDelta`
+   - Memory snapshots: `MemorySnapshotList`, `MemorySnapshotGet`, `MemorySnapshotDelta` — reads of
+     what the system holds, outside any debug session, so the `-ro` binaries serve them too
    - In user mode a breakpoint or a listener catches **every request of the request
      user** (the connected SAP user unless another is named). Install a `-ro` binary where
      that must not be possible.

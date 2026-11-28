@@ -115,6 +115,27 @@ it makes the answer smaller.
 - Three navigations in one batch envelope answered `202`, each part equal to its answer alone.
 - `HEAD` on a source answers `400`.
 
+**Onprem, measured 2026-11-29** (a delivered demo program whose local classes, local interface
+and their implementations share its one include; two delivered function groups):
+
+- A local class (`PL`) has one link, its `definitionIdentifier` (`#type=PROG%2FPL;name=<class>`).
+  In the program it navigates to the class's `CLASS … IMPLEMENTATION` statement (the column of
+  the name). In a function group whose class definition has an include of its own (`…D01`, named
+  by the element's `include` attribute and its link), it navigates to `CLASS … DEFINITION` in that
+  include. So navigation does not give a local class's definition start in every case.
+- A local interface (`PN`) navigates to its `INTERFACE` statement, and a local interface's
+  method (`PNM`) to its declaration inside it.
+- A local class's attribute (`PLA`) and type (`PLY`) navigate to their declarations inside the
+  class's definition; a local method (`PLM`) to its `METHOD` statement.
+- An event (`PE`, `START-OF-SELECTION`) and a local class's event (`PLE`) answered `500` in that
+  program. The event measured on 2026-11-28 (above) answered `200`; what makes the difference is
+  not known.
+- A function group's own outline names its function modules (`FUGR/FF`), forms (`PU`), dialog
+  modules (`PM`), local classes (`PL`, each with its `include`) and includes, measured on both
+  groups. A form can sit in a function module's source: its link names
+  `…/fmodules/<module>/source/main`, and navigation answers its `FORM` statement there.
+- A dialog module navigates to its `MODULE <name> INPUT.` statement.
+
 **Navigation never decides the side.** Where a start comes from navigation, which side it is
 (definition or implementation) is decided by the lexer and the identity check (§5.2) on the text,
 never by which link was navigated.
@@ -331,7 +352,10 @@ element.
    refused on both systems; onprem a program's two links are one href). The include is the answer's, which may be another
    include of the object than the link's. The start is then checked, not trusted: the identity check must find
    `METHOD <name>` inside `CLASS <scope> IMPLEMENTATION`, else `start_mismatch`. The method's
-   declaration is read as part of its local class's definition.
+   declaration is read as part of its local class's definition. A local class's link navigates
+   to one of its two statements, not always the definition (§2, 2026-11-29); where the
+   `definition` side is asked and the start read is the implementation, the definition's start
+   is found as §6.1 states.
 
 3. **Find the end.** The block-end scanner finds it from the include's text and the start.
 
@@ -480,12 +504,48 @@ The filters without `view: "parts"` are refused before any request. `view: "part
 element with `readable`; a readable element carries its whole address (§5.0), exactly what
 `GetSourcePart` takes (the goal's invariant: an outline names every piece the way the part read
 takes it), and an informational one carries none. Elements of a class or an interface also carry
-their lines. Program elements carry their include but no lines: navigation is not called for an
-outline. `parent` matches the innermost name of `scope`.
+their lines. Program elements carry their include and their interface (§6.1), but no lines.
+`parent` matches the innermost name of `scope`.
 
 
 So the model's path through a 3 MB outline is: `kinds`, then a filter, then the details. Which
 view to ask is the model's choice; nothing switches views by size.
+
+### 6.1 Each piece's interface
+
+In the `parts` view the model sees which methods, events and routines exist and how each is
+called, without reading any of them:
+
+| Element | Its interface | Where it comes from |
+|---|---|---|
+| a class's or an interface's method | its signature, in the class's (the interface's) definition | the `definition` part of the class itself (§5.1): SAP's position, no new read |
+| form (`PU`), dialog module (`PM`) | its opening statement, `FORM x USING … CHANGING ….` or `MODULE x INPUT.` | navigation gives the start; the scanner finds the statement's closing period |
+| local class (`PL`), local interface (`PN`) | its definition block: its methods' signatures, no bodies | navigation gives the start when it answers the definition statement; see below |
+| local method (`PLM`), local interface method (`PNM`) | named by its local class's (interface's) definition block | no read of its own |
+| event (`PE`) | none | no read |
+| function module (`FUGR/FF`) | named in the group's outline; its interface is its own read | no read |
+
+- **Text as SAP holds it.** A form's or a module's interface is the exact source from the
+  statement's first keyword to its closing period: comments, line ends and blanks inside it kept.
+  A definition block is the `definition` part of §5.2, whole lines.
+- **A local class's definition start.** Navigation answers the definition statement in an include
+  that holds the definition alone, and the implementation statement where both share an include
+  (§2, 2026-11-29). When the lexer reads the navigated statement as `CLASS <name> DEFINITION`, that
+  is the start. When it reads `CLASS <name> IMPLEMENTATION`, SAP has not stated the definition's
+  start, and the scanner finds it in the include the element's link names: the one top-level
+  `CLASS <name> DEFINITION` statement without `DEFERRED`, `LOAD` or `LOCAL FRIENDS`. None, or more
+  than one, is refused for that element. This is the one place an element's start is not SAP's;
+  the same rule serves the `definition` part of a local class (§5.2).
+- **Per element, never all or nothing.** An element whose navigation SAP refuses, or whose
+  statement the scanner refuses, carries that refusal in place of its interface; the outline still
+  answers. SAP's refusal of the whole envelope is the outline call's answer.
+- **The cost** is the view's, and only for the elements the filters keep: the outline, then one
+  envelope of navigations (one per kept form, module, local class and local interface), then one
+  source read per distinct include they answer. Events, function modules and methods add nothing,
+  and a class or an interface adds nothing. A program without forms, modules and local classes
+  costs the outline alone.
+- **Cloud.** Programs have no outline there, so no interfaces; a function group's are served as
+  on premise.
 
 ## 7. Partial update
 

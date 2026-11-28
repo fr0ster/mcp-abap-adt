@@ -2,8 +2,10 @@
 
 The design is `docs/architecture/SOURCE_PARTS.md` (§n refers to it). This spec fixes the contracts,
 the behaviour per package, the tests and the documents, so nothing is left to invent at
-implementation. Packages are listed in release order; each is published to the registry before
-the next one consumes it (spec §7 gives the gates).
+implementation. Packages are listed by repository. Across repositories a package is published
+to the registry before a package of another repository builds against it. Inside
+mcp-abap-adt-clients, its packages are workspace-linked to each other during development and up
+to the release, and are published together, in dependency order (spec §7 gives the gates).
 
 **Scope.** Reads in parts (an outline view, a part, a partial update) are for ABAP source: classes,
 interfaces, programs, includes, function groups and function modules. CDS (DDL, DCL, DDLX),
@@ -449,8 +451,11 @@ cloud (both measured), one by one on any other variant.
 
 ## 4. `@mcp-abap-adt/adt-code-analyzer` (new, 0.1.0)
 
-`packages/adt-code-analyzer` in mcp-abap-adt-clients, in the root's `publishOrder` after
-adt-clients and adt-strategies, depending on them and on interfaces-adt by semver range.
+`packages/adt-code-analyzer` in mcp-abap-adt-clients, last in the root's `publishOrder`,
+depending on adt-clients, adt-strategies and interfaces-adt by semver range. It is released in
+the same clients release as adt-clients 49.0.0; until then it builds against the workspace
+adt-clients and adt-strategies. Its tests are on node:test from the start, through the
+repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
 
 ### 4.1 Behaviour
 
@@ -860,9 +865,14 @@ For each package, before its tag:
 
 - interfaces-adt: its types-and-constants check is green; the new contracts are exported (the
   surface test).
-- Every consumer's `package.json` names the published version by a semver range and installs it
-  from the registry; the lockfile has no `"link": true` but the repository's own workspace
-  siblings, and every third-party entry resolves from the registry.
+- Every `package.json` in the release declares semver ranges only: no `file:`, `link:` or
+  `workspace:` specifier. A dependency of another repository is installed from the registry; the
+  lockfile has no `"link": true` but the repository's own workspace siblings, and every
+  third-party entry resolves from the registry.
+- The clients release publishes in dependency order, the root's `publishOrder`: adt-strategies,
+  adt-clients (it depends on adt-strategies), adt-clients-legacy, adt-code-analyzer. Each range
+  of a package resolves on the registry once the packages before it are published.
 - After publishing: a clean install of the package from the registry in an empty directory outside
-  the repository succeeds and its entry loads; for mcp-abap-adt, `test:install` before and
+  the repository succeeds and its entry loads (for the clients release, adt-code-analyzer 0.1.0,
+  which pulls adt-clients 49.0.0 and adt-strategies from the registry); for mcp-abap-adt, `test:install` before and
   `release:verify` after, as the release guide states.

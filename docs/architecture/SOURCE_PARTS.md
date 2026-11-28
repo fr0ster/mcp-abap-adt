@@ -748,13 +748,15 @@ by each of its includes and modules. The answer names that source (its ADT addre
 ## 10. Release order
 
 
-Every dependency is consumed from the registry, published first and in this order:
+A package of another repository is consumed from the registry, published first. Inside
+mcp-abap-adt-clients the packages are workspace siblings and go out in one release, in
+dependency order. So:
 
 1. `@mcp-abap-adt/interfaces-adt`: the navigation and outline atoms.
-2. `@mcp-abap-adt/adt-clients`: `getNavigationTarget`.
-3. `@mcp-abap-adt/adt-strategies`: `readNavigationTarget`.
-4. `@mcp-abap-adt/adt-code-analyzer`: first release.
-5. mcp-abap-adt 24.3.0.
+2. The clients release, in its `publishOrder`: `@mcp-abap-adt/adt-strategies`
+   (`readNavigationTarget`), `@mcp-abap-adt/adt-clients` 49.0.0 (`getNavigationTarget`; it
+   depends on adt-strategies), `@mcp-abap-adt/adt-code-analyzer` 0.1.0 (first release).
+3. mcp-abap-adt 24.3.0.
 
 ## 11. SAP_BASIS 7.40
 

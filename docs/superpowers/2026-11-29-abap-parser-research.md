@@ -200,6 +200,25 @@ attributes) and how the frames become a tree. That can be learned from the file 
 an interpreter against sources whose structure is known, for example sources whose outline SAP
 answers.
 
+**One machine, one program per language (measured, on premise).** The language endpoints of §4
+answer XML that wraps a `padFile` in the same format: the same header (`Release 700`,
+`MaxSuspiciousMachtes 3`), the same token-table layout and the same rule bodies. Each grammar is
+its own:
+
+| Endpoint | Content type | Rules | `Token` line |
+|---|---|---|---|
+| `abapsource/parsers/rnd/grammar` (ABAP) | `text/plain` | 1,475 | `112 1298 2899` |
+| `bo/behaviordefinitions/parser/info` (BDEF) | `…bdef.parserinfo.v1+xml` | 279 | `29 207 543` |
+| `acm/dcl/parser` (DCL) | `…dcl.dclParserInfo.v2+xml` | 117 | `47 162 317` |
+| `ddic/ddlx/parser/info` (DDLX) | `…ddlx.parserinfo.v3+xml` | 63 | `40 81 108` |
+| `ddic/tables/parser/info` (TABL) | `…tabl.parserinfo.v1+xml` | 55 | `25 49 82` |
+| `ddic/srvd/parser/info` (SRVD) | `…srvd.parserinfo.v1+xml` | 35 | `40 57 93` |
+| `ddic/ddl/parser` (DDL) | `…ddl.ddlParserInfo.v1+xml` | none | none |
+
+The DDLX answer also carries `annotationDefinitions` and a `dfaFile`. The DDL answer carries no
+grammar: it gives a `parserVersion` (`32`), 26 predefined DDIC types and 88 predefined functions.
+So one interpreter would read every language except DDL, from its own endpoint.
+
 ## 7. Relation to the current design
 
 `SOURCE_PARTS.md` decides that the pieces of a source are located by SAP's outline and

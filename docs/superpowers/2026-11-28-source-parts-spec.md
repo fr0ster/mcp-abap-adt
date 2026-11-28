@@ -5,6 +5,12 @@ the behaviour per package, the tests and the documents, so nothing is left to in
 implementation. Packages are listed in release order; each is published to the registry before
 the next one consumes it (spec §7 gives the gates).
 
+**Scope.** Reads in parts (an outline view, a part, a partial update) are for ABAP source: classes,
+interfaces, programs, includes, function groups and function modules. CDS (DDL, DCL, DDLX),
+behavior definitions and the other non-ABAP sources are **read whole only**: no outline view, no
+`GetSourcePart`, no `UpdateSourcePart`, no `edits` for them. They keep `part: "size"` (spec
+§5.2), since it reads the whole source and answers its size, not a part of it.
+
 Conventions for every test below:
 
 - Unit tests run without SAP. Live tests state where they run (`available_in` and the system
@@ -627,7 +633,9 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
 ### 5.8 Tests
 
 - **Schemas** (unit): every accepted and refused shape, per variant, legacy included; each lib
-  refusal of spec §1.5 raised before any request where it can be.
+  refusal of spec §1.5 raised before any request where it can be; a CDS (DDL, DCL, DDLX), a
+  behavior definition or another non-ABAP kind refused by the schemas of `GetSourcePart`,
+  `UpdateSourcePart`, the compact `source_part` and `edits`, with zero requests (the scope above).
 - **Size** (unit): every tool of spec §5.2; empty source, final line feed, CRLF, mixed line ends;
   `etag` taken from the wire answer's header and absent when SAP sends none; hash known vectors.
 - **Outline** (unit): without `view` byte-identical to today's answers on the recorded documents;

@@ -23,6 +23,11 @@ element, or a diff relative to the element it read, and the server writes the wh
    - **A report or program**: its global objects by scope first (variables, type definitions,
      local class definitions), plus the list of its events and subroutines. Then one event, local
      class or subroutine on request.
+   - **The interface of each piece is in the outline**, so the model sees which methods, events
+     and routines exist and how each is called without reading any of them: a method's
+     signature, a form's or a module's opening statement (`FORM x USING … CHANGING ….`), a local
+     class's definition (its methods' signatures, no bodies). An event has none. A function
+     module's interface is its own read; a function group's outline names each module.
    - **The pieces** are located by SAP where it states them: a class's and an interface's
      outline gives each block's position. A program's, an include's and a function group's
      outline names each element, SAP's navigation gives its start, and our own scanner, plain
@@ -68,6 +73,7 @@ not the server's time.
 ## Out of scope
 
 - Groups 1 and 2: their answers stay as they are.
+- CDS (DDL, DCL, DDLX), behavior definitions and the other non-ABAP sources: read whole only.
 - A partial update inside adt-clients: it always takes the whole source.
 - SAP_BASIS 7.40: the reads in parts, the size and the partial update stay off there until they
   are measured on 7.40.

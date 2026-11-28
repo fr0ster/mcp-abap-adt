@@ -222,6 +222,17 @@ analyzer.
 - Tests first: `src/__tests__/locate.test.ts`: spec §4.2's identity, derived-end and boundary cases.
 - Commit: `feat(analyzer): locate, the identity and boundary checks`.
 
+**Task 4.6a — the opening statement and a local class's definition start.**
+- Files: `src/scanner/statement.ts` (`BlockEndScanner.statement`), `src/scanner/definitionStart.ts`
+  (`BlockEndScanner.definitionStart`).
+- Interfaces: spec §1.3's two members; `definition_not_found`, `definition_ambiguous`.
+- Tests first: `src/__tests__/statement.test.ts`: spec §4.2's interface cases of the scanner (a
+  multi-line `FORM` statement with comments and a literal holding `.`, `MODULE … INPUT.` and
+  `OUTPUT.`, a start on another statement, no period, an unlexable include, a start inside a
+  macro); `src/__tests__/definitionStart.test.ts`: one definition, none, two, `DEFERRED` / `LOAD` /
+  `LOCAL FRIENDS` before the real one, a definition inside a macro body (not counted).
+- Commit: `feat(analyzer): the opening statement and the definition start`.
+
 **Task 4.7 — insert anchors.**
 - Files: `src/scanner/anchors.ts` (`BlockEndScanner.anchors`).
 - Tests first: each anchor kind; `section_missing`; a shared `ENDCLASS` / `ENDINTERFACE` line.
@@ -256,15 +267,27 @@ analyzer.
 - Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
   exactly, per variant; the no-limits cases; the `GET`-event `ref` trace;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
-  `insertion`.
+  `insertion`; a local class's `definition` part where navigation answers its implementation.
 - Commit: `feat(analyzer): AdtCodeAnalyzer`.
+
+**Task 4.11a — `interfaces`.**
+- Files: `src/interfaces.ts`, `src/AdtCodeAnalyzer.ts` (the member), `src/index.ts`.
+- Interfaces: `ElementInterface`, `InterfaceAnswer`, `AdtCodeAnalyzer.interfaces` (spec §1.3, §1.4,
+  §4.4): the kept elements' navigations in one envelope, one source read per distinct include,
+  a refusal per element, the envelope's refusal as the call's.
+- Tests first: `src/__tests__/interfaces.test.ts` (recording connection): spec §4.2's
+  "Interfaces" cases and the `interfaces` rows of spec §2.3 exactly, per variant. Until task
+  4.13 records the onprem answers, the recordings are hand-written from design §2's measured
+  shapes; 4.13 replaces them with the sanitised recordings and the tests stay green.
+- Commit: `feat(analyzer): each element's interface`.
 
 **Task 4.12 — the analyzer's live objects (Live: onprem and cloud).**
 - The analyzer only reads, so its live tests use objects that exist and are not changed (the
   shared read-only fixtures rule): delivered objects and the repository's shared objects. The
   overlay keys name them per system: a class with local classes and local test classes, an
-  interface, a function group with forms, modules and a local class, onprem a program with
-  events, forms, modules and local classes.
+  interface, a function group with forms, modules and a local class defined in an include of
+  its own, onprem a program with events, forms (one with a multi-line `USING … CHANGING …`
+  statement), modules, local classes and a local interface.
 - An object kind no existing object provides on a system is added to adt-clients' shared setup
   (`npm run shared:setup`, its check) here, and created with the owner before task 4.13's run.
 - Files: the overlay templates, `docs/development/TEST_CONFIG_SCHEMA.md`, the shared setup where
@@ -274,8 +297,14 @@ analyzer.
 **Task 4.13 — live analyzer (Live: onprem and cloud).**
 - Files: `src/__tests__/integration/*.test.ts`.
 - Cases: spec §6's analyzer rows: every block of the test classes located and equal to the source
-  read back; function group parts on both; program parts onprem.
-- Commit: `test(analyzer): live parts, onprem and cloud`.
+  read back; function group parts on both; program parts onprem; `interfaces` of every form,
+  module, local class and local interface of the program (onprem) and of the function group (both),
+  each equal to its lines in the source read back; which statement a local class's link navigates
+  to on cloud, recorded into design §2.
+- The navigation answers of a local class (its implementation in a one-include program, its
+  definition in an include of its own) recorded, sanitised, into the package's fixtures for task
+  4.11a.
+- Commit: `test(analyzer): live parts and interfaces, onprem and cloud`.
 
 **Task 4.14 — ready to publish.**
 - PR B is on #317's runner (rebased, the minimal setup gone); the root gate green; the common
@@ -301,7 +330,7 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 **Task 5.2 — lib's contracts.**
 - Files: `src/lib/sourceParts/types.ts`, exported from lib's public entry where an embedder needs
   them.
-- Interfaces: `CodeAnalyzer`, `CodeAnalyzerFactory`, `InsertContainer`, `Edit` (its four
+- Interfaces: `CodeAnalyzer` (with `interfaces`), `CodeAnalyzerFactory`, `InsertContainer`, `Edit` (its four
   variants), `UpdateSourcePartArgs`, and lib's refusal union with every payload of spec §1.5's
   lib rows, discriminated on `code`.
 - Tests first: typechecks: each `Edit` variant accepted, each wrong combination (a class method
@@ -331,8 +360,11 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 - Files: `src/handlers/system/readonly/handleGetObjectOutline.ts`.
 - Tests first: without `view` byte-identical to today on the recorded documents (written before
   any change, green, then kept green); `PROG/I`; `kinds`; `parts` with each filter;
-  `filter_without_parts` before any request; no view chosen by size.
-- Commit: `feat(outline): PROG/I, the kinds and parts views`.
+  `filter_without_parts` before any request; no view chosen by size; spec §5.8's "Interfaces in
+  `parts`" cases (every `interface` shape, the trace exactly, nothing for `kinds`, a class or an
+  interface, a filter keeping no form, module or local class, one element refused); `PROG/P` on
+  the cloud schema refused with zero requests.
+- Commit: `feat(outline): PROG/I, the kinds and parts views, each piece's interface`.
 
 **Task 5.6 — `GetSourcePart`.**
 - Files: `src/handlers/source/readonly/handleGetSourcePart.ts`, the read-only and full group
@@ -367,7 +399,8 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 **Task 5.10 — compact.**
 - Files: `src/lib/compact/compactSchemas.ts`, `compactRoutes.ts`, `compactDescriptions.ts`,
   `compact-readonly-entries/src/handlers`, `compact-modify/src/handlers`.
-- Tests first: compact parity with the full tools on the same recordings; `edits_with_source`;
+- Tests first: compact parity with the full tools on the same recordings (the `parts` view's
+  interfaces included); `edits_with_source`;
   legacy compact schemas without the new fields.
 - Commit: `feat(compact): size, source_part, outline views and edits`.
 
@@ -383,8 +416,10 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 - Files: `src/__tests__/admin/shared-deps/` (setup, check), the test-config template, the system
   configs' keys.
 - Objects (spec §6): a test class with local classes, local test classes and ABAP Doc; a test
-  interface; a test function group with forms, modules, a local class and a module; onprem, a
-  test program with events, forms, modules, local classes and an include.
+  interface; a test function group with forms, modules, a local class (its definition in an
+  include of its own) and a module; onprem, a test program with events, forms (one whose opening
+  statement runs over several lines with `USING` and `CHANGING`), modules, local classes, a local
+  interface and an include.
 - Run `shared:setup` with the owner; activation checked in ADT with the owner.
 - Commit: `test(shared): the source-parts shared objects`.
 

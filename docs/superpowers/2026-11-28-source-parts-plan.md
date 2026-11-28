@@ -8,29 +8,42 @@ logical change per commit; every commit ends with the session's attribution line
 **How the work runs**
 
 - Work goes in a worktree under each repository's `.worktrees/` (the main checkouts are shared
-  and never switched). PRs, by release:
+  and never switched). PRs, by repository:
   - mcp-abap-adt-interfaces: one PR (section 1);
-  - mcp-abap-adt-clients, PR A: adt-clients and adt-strategies (sections 2 and 3). Section 3 starts
-    once section 2 is ready to publish, since adt-strategies consumes no adt-clients; PR A merges
-    after section 3, and both are then published from their tags, adt-clients first;
-  - mcp-abap-adt-clients, PR B: adt-code-analyzer (section 4), opened only after both releases of
-    PR A are on the registry and have passed the post-publication gate. Two PRs in sequence in
-    this repository are decided for this task, an exception to one PR per task;
+  - mcp-abap-adt-clients, PR A: adt-clients and adt-strategies (sections 2 and 3), merged as
+    clients #337;
+  - mcp-abap-adt-clients, PR B: adt-code-analyzer (section 4). It starts now, from clients `main`,
+    where #337 is merged, and builds against the workspace adt-clients and adt-strategies;
   - mcp-abap-adt: #401 (section 5).
-- **The rule:** a package is published, visible on the registry and through the post-publication
-  gate before any package that depends on it builds against it; the dependent's first task moves
-  its dependency to that version. Each section ends with its package ready to publish: gate
-  green, the change written under `[Unreleased]` in its CHANGELOG. Sections 2 and 3 share PR A because
-  adt-strategies does not depend on adt-clients; every other section waits for the publication
-  of the packages it depends on.
+- **The rule, across repositories:** a package is published, visible on the registry and through
+  the post-publication gate before a package of another repository builds against it; the
+  dependent's first task moves its dependency to that version. So section 5 starts once
+  adt-clients 49.0.0 and adt-code-analyzer 0.1.0 are on the registry and through the gate.
+- **Inside mcp-abap-adt-clients** the owner's standing exception for one repository holds: its
+  packages are workspace-linked to each other during development and up to the release. Before
+  the tag set of the clients release:
+  - every `package.json` of the release declares semver ranges only, no `file:`, `link:` or
+    `workspace:` specifier;
+  - the publish order is the root's `publishOrder`, by dependency: adt-strategies, adt-clients
+    (it depends on adt-strategies), adt-clients-legacy, adt-code-analyzer;
+  - after publishing, a clean install of adt-code-analyzer 0.1.0 from the registry, outside the
+    repository, proves the release installs (the post-publication gate below).
 - **Releases are the controller's.** No PR of this plan bumps a version or publishes. Each PR
-  merges on its own; interfaces-adt is released once for every open task, and one adt-clients
-  release (49.0.0) is cut after the open clients tasks have merged, with adt-strategies beside it.
-  A dependent's section starts when that release is on the registry.
+  merges on its own; interfaces-adt is released once for every open task, and one clients release
+  (adt-clients 49.0.0, with adt-strategies and adt-code-analyzer 0.1.0 beside it) is cut after
+  the open clients tasks have merged, PR B among them.
 - **Before interfaces-adt is released**, adt-clients' member is written to the atom's shape and
   tested on its own; the `implements` clause and the conformance typecheck against the atom are
   the dependency task of PR A, done once the atom is published, before PR A merges.
-- **The post-publication gate**, after every publish and before its consumer starts: in an empty
+- **node:test in PR B.** The analyzer's tests are on node:test from the start. Clients #317
+  (Jest to node:test, branch `refactor/node-test`) adds the shared runner
+  `tools/node-test/runner.mjs`, with a thin `tools/run-tests.mjs` and `tools/test-entries.json`
+  per package and the test build into `.test-build/` (its spec,
+  `docs/superpowers/specs/2026-11-28-node-test-spec.md` on that branch, §2 and §3). #317 merges
+  first; PR B then rebases onto it and runs its tests through that runner. Until then PR B may
+  carry a minimal node:test setup of its own, which the rebase replaces.
+- **The post-publication gate**, after every publish and before a consumer in another repository
+  starts: in an empty
   directory outside every repository, `npm install <package>@<version> --ignore-scripts` from the
   registry, then load its entry (`node -e "require('<package>')"`); a failure stops the sequence.
 - **The common release gate**, before every package's tag: every document the change touches is
@@ -120,16 +133,15 @@ logical change per commit; every commit ends with the session's attribution line
 - Docs: `docs/usage/ERRATA.md` entries (spec §3.2), `README.md`, `docs/usage/CLIENT_API_REFERENCE.md`,
   `docs/architecture/ARCHITECTURE.md`; CHANGELOG under `[Unreleased]`; no version change.
 - Commit: `docs: navigation target, the ERRATA entries; CHANGELOG`. adt-clients is ready to
-  release; it is released with adt-strategies after PR A merges (task 3.3), in the controller's
-  49.0.0, not before.
+  release; it goes out in the controller's clients release (49.0.0), not before.
 
 ## 3. `@mcp-abap-adt/adt-strategies` (same repository, `packages/adt-strategies`)
 
 adt-strategies depends on interfaces-adt only (its `dependencies` and `devDependencies` name no
 adt-clients): it reads adt-clients' recorded corpus as files of the repository, which is not a
-package dependency. So it never builds against adt-clients at all, published or not, and its
-section shares PR A; it is published after adt-clients. Its tests read the corpus answers of
-task 2.4.
+package dependency. So it never builds against adt-clients, and its section shares PR A.
+adt-clients depends on adt-strategies, so adt-strategies is published first in the clients
+release. Its tests read the corpus answers of task 2.4.
 
 **Task 3.1 — the dependency.** interfaces-adt to the published range (if not done in 2.1).
 Commit: `chore(deps): interfaces-adt <version>`.
@@ -145,22 +157,28 @@ Commit: `chore(deps): interfaces-adt <version>`.
 
 **Task 3.3 — ready to publish.** Gate green; the common release gate; README surface list;
 CHANGELOG under `[Unreleased]`. Commit: `docs: readNavigationTarget; CHANGELOG`. PR A, holding both
-sections, is reviewed and merged; then the controller's release publishes adt-clients first and
-adt-strategies second; the post-publication gate for both before PR B.
+sections, is reviewed and merged (clients #337); both go out in the clients release with the
+analyzer.
 
 
 ## 4. `@mcp-abap-adt/adt-code-analyzer` (same repository, new `packages/adt-code-analyzer`)
 
 **Task 4.1 — the package.**
 - Files: `packages/adt-code-analyzer/{package.json, tsconfig.json, README.md, CHANGELOG.md, src/index.ts}`;
-  the root `package.json` workspaces and `publishOrder` (after adt-clients and adt-strategies);
+  the root `package.json` workspaces and `publishOrder` (last, after adt-strategies, adt-clients and adt-clients-legacy);
   `release.yml` job; `allowScripts` unchanged.
-- Dependencies: the published adt-clients, adt-strategies and interfaces-adt ranges. This PR (B)
-  starts only after PR A's releases are on the registry, so the workspace siblings npm links are
-  at exactly the published versions; the task verifies it: `npm ls` shows each sibling at the
-  version `npm view` reports, and the sibling's tag is at the checkout's commit. The lockfile's
-  `"link": true` is only for these siblings (the repository's standing rule); the
-  post-publication gate after 4.14 proves the package installs from the registry alone.
+- Dependencies: adt-clients and adt-strategies as workspace siblings, declared by semver range,
+  never `file:`, `link:` or `workspace:`: during development the range their current workspace
+  version satisfies (npm links a sibling only then), moved by the controller's release commit to
+  the released versions (adt-clients `^49.0.0`) with the version bump; interfaces-adt by its
+  published range from the registry. The lockfile's `"link": true` is only for these siblings
+  (the repository's standing exception); every other entry resolves from the registry. The
+  clean install after the release proves the package installs from the registry alone.
+- Tests: on node:test. If #317 has merged, PR B is rebased onto it first and the package gets
+  its thin `tools/run-tests.mjs` and `tools/test-entries.json` over the shared
+  `tools/node-test/runner.mjs`, its `tsconfig.test.json` and test build as #317's spec states.
+  If not, a minimal setup (`tsc` into `.test-build/`, `node --test` over it) is added, named as
+  temporary in the package README, and replaced at the rebase.
 - Tests first: the source scan (`src/__tests__/sources.test.ts`): no `makeAdtRequest`, no ADT path
   literal outside the shape constants, no regular expression literal or `RegExp`, no timer —
   green on the empty package, proven load-bearing by a planted violation.
@@ -260,12 +278,21 @@ adt-strategies second; the post-publication gate for both before PR B.
 - Commit: `test(analyzer): live parts, onprem and cloud`.
 
 **Task 4.14 — ready to publish.**
-- Gate green; the common release gate; the package README (spec §4.3, a custom `BlockEndScanner`
-  example), CHANGELOG under `[Unreleased]` (its first release, 0.1.0, is the controller's); `npm pack` installed into an empty directory and
-  its entry loads (before publishing).
-- Commit: `docs(analyzer): README; CHANGELOG`. The controller releases it; the post-publication gate.
+- PR B is on #317's runner (rebased, the minimal setup gone); the root gate green; the common
+  release gate; every `package.json` of the clients release declares semver ranges only; the
+  package README (spec §4.3, a custom `BlockEndScanner` example), CHANGELOG under `[Unreleased]`
+  (its first release, 0.1.0, is the controller's); `npm pack` installed into an empty directory
+  and its entry loads (before publishing).
+- Commit: `docs(analyzer): README; CHANGELOG`. PR B is reviewed and merged. The controller's
+  clients release publishes in `publishOrder` (adt-strategies, adt-clients 49.0.0,
+  adt-clients-legacy, adt-code-analyzer 0.1.0); then the post-publication gate: a clean install of
+  `@mcp-abap-adt/adt-code-analyzer@0.1.0` from the registry, outside the repository, and its entry
+  loads.
 
 ## 5. mcp-abap-adt 24.3.0 (this repository, #401)
+
+Starts once adt-clients 49.0.0 and adt-code-analyzer 0.1.0 are on the registry and through the
+post-publication gate.
 
 **Task 5.1 — the dependencies.** adt-clients, adt-strategies, adt-code-analyzer and
 interfaces-adt to their published ranges (`package.json` of lib and of every package that

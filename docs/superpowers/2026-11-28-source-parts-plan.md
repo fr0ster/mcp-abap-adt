@@ -66,7 +66,9 @@ requests made (zero where the refusal comes before any). The task that writes it
 |---|---|
 | `not_found` | 4.11: a short form with no match; a target not in the outline; 4.11a: an `interfaces` address not in the outline |
 | `ambiguous` | 4.11: a short form with two matches, every address listed |
-| `not_readable` | 4.9: `informational` (a data element, a `PLE`), `get_events`, `abbreviated_name` |
+| `not_readable` | 4.9: `informational` (a data element, a `PLE`), `abbreviated_name` |
+| `get_unclassified` | 4.5: `both` (`GET TIME.`), `neither` (`GET spfli INTO x.`, `GET.`); 5.9: a handler `replace` spanning one |
+| `event_count_mismatch` | 4.5: counts differ, one entry for two handlers; 4.10: a stale `ref`'s count; 5.9: under the lock |
 | `duplicate_address` | 4.9: two entries of one full address (not an event) |
 | `ref_invalid` | 4.10: `undecodable`, `foreign_include` |
 | `start_mismatch` | 4.6: each address field alone; 4.11: `include` and `side` of the one-include rule |
@@ -91,7 +93,6 @@ requests made (zero where the refusal comes before any). The task that writes it
 | `diff_malformed` | 5.7: each `reason` |
 | `hunk_mismatch`, `hunk_outside`, `hunks_overlap`, `hunks_order` | 5.7 / 5.8 |
 | `shares_lines` | 5.8; 5.9: a chained declaration, a single-block event sharing its line |
-| `event_repeated` | 5.6: a line range on a repeated event; 5.8 / 5.9: its `replace` and element diff |
 | `spans_includes` | 4.11 (`insertion`); 5.9 |
 | `section_missing` | 4.7; 5.9 |
 | `already_exists` | 4.11 (`insertion`); 5.9 |
@@ -120,8 +121,8 @@ requests made (zero where the refusal comes before any). The task that writes it
   wrong slot type is refused.
 - Commit: `feat(adt): IUtilResults slots for the outline and navigation`.
 
-**Task 1.5 — the navigation's source body** (a follow-up after the atom's release; its own PR in
-that repository, before PR B needs it).
+**Task 1.5 — the navigation's source body** (interfaces-adt 34.1.0, approved by the owner; its own
+PR in that repository, released before PR B's task 4.0).
 - Files: `src/adt/IAdtNavigation.ts`.
 - Adds: `source?: string | undefined` on `IAdtNavigationTargetOptions` (spec §1.1).
 - Tests first: the structural fixtures of 1.2 with and without `source`; a `source` of another
@@ -276,18 +277,22 @@ it; the same task, the same repository).
   refused; each fail-closed rule; `DEFERRED`, `LOAD`, `LOCAL FRIENDS`; macro cases.
 - Commit: `feat(analyzer): block ends and nesting`.
 
-**Task 4.5 — the scanner: events.**
-- Files: `src/scanner/events.ts`.
-- Interfaces: spec §2.1's table, its identity and end rules, the refused statements.
-- Interfaces: `BlockEndScanner.events` (spec §1.3): the event's every block in the named include,
-  found by its statement, never by navigation; `event_not_found`.
-- Tests first: `src/__tests__/events.test.ts`: every row as start and as end; `AT FIRST`, `AT NEW`,
-  `GET TIME` inside an event; each refused statement; spec §2.1's planted cases (one occurrence,
-  three, the lines between left out, case, comment after, shared line (each block's `shares` and
-  the part's aggregate: `statement` over `line` over `none`), in a comment, a literal or a macro
-  body, two `AT SELECTION-SCREEN ON …`, only in another include, none, the implicit
-  `START-OF-SELECTION`, a `PLE`), each rule proven load-bearing.
-- Commit: `feat(analyzer): event blocks, every occurrence`.
+**Task 4.5 — the scanner: event handlers and the `GET` rule.**
+- Files: `src/scanner/handlers.ts`, `src/scanner/getStatements.ts` (the closed table of ordinary
+  `GET` forms, each row naming its keyword-documentation page).
+- Interfaces: `BlockEndScanner.handler` (spec §1.3): the `occurrence`-th handler of the event in
+  the named include, found by its statement, never by navigation; spec §2.1's table, identity,
+  end and refused statements; the `GET` classification; `event_not_found`,
+  `event_count_mismatch`, `get_unclassified` (`neither`, `both`).
+- Tests first: `src/__tests__/handlers.test.ts` and `src/__tests__/getStatements.test.ts`: every
+  unit input of spec §2.1 as a planted case (each handler row as start and as end; three
+  `START-OF-SELECTION` handlers by occurrence 1–3, occurrence 4; the counts differing, one entry
+  for two handlers; case, comment after, shared line, in a comment, a literal or a macro body;
+  two `AT SELECTION-SCREEN ON …`; only in another include; the implicit `START-OF-SELECTION`; a
+  `PLE`; every ordinary `GET` form not an end; the four `GET <node>` shapes as starts;
+  `GET TIME.` `both`; `GET spfli INTO x.` and `GET.` `neither`; a refused `GET` refusing the
+  handler spanning it and not a `FORM` containing it), each rule proven load-bearing.
+- Commit: `feat(analyzer): event handlers and the GET rule`.
 
 **Task 4.6 — identity, derived end, boundary.**
 - Files: `src/scanner/locate.ts` (`BlockEndScanner.locate`).
@@ -320,19 +325,21 @@ it; the same task, the same repository).
 **Task 4.9 — the outline.**
 - Files: `src/outline.ts`.
 - Interfaces: `SourceOutline` from `readObjectOutline`; readable or informational per design §5.0;
-  `scope`; addresses; `duplicateAddress`; the `GET`-event rule; the function group's two-outline
-  path; `FUGR/FF` elements.
+  `scope`; addresses, a handler's with its `occurrence`; `duplicateAddress`; the function
+  group's two-outline path; `FUGR/FF` elements.
 - Tests first: `src/__tests__/outline.test.ts` over the recorded outlines (class, interface,
-  program, function group and its include); a repeated event as SAP lists it (one entry per
-  block, the recorded `END-OF-SELECTION` twice) and as one entry: either way one readable
-  element, consolidated before the duplicate rule, its part every block; an abbreviated name
+  program, function group and its include); two handlers of one event as SAP lists them (one
+  entry each, the recorded `END-OF-SELECTION` twice): two readable elements, occurrence 1 and 2,
+  each its own address and `ref` (the `ref` carrying the count); an abbreviated name
   (`AT ... VALUE ... CHABASNM`) `not_readable` `abbreviated_name`; a genuine duplicate address of
   another kind still informational.
 - Commit: `feat(analyzer): the outline and its addresses`.
 
 **Task 4.10 — `ref`.**
 - Files: `src/ref.ts`.
-- Tests first: round trip; `undecodable`; `foreign_include`.
+- Tests first: round trip (a handler's `ref` with its `handlers` count); `undecodable`;
+  `foreign_include`; a handler `ref` read with no outline request, and a changed count refused
+  `event_count_mismatch`.
 - Commit: `feat(analyzer): ref`.
 
 **Task 4.11 — `AdtCodeAnalyzer`: `outline`, `part`, `member`, `insertion`.**
@@ -462,7 +469,7 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 - Files: `src/handlers/source/readonly/handleGetSourcePart.ts`, the read-only and full group
   registrations.
 - Tests first: schema shapes; `targets_empty`, `range_needs_one_target`, `range_outside`,
-  `event_repeated` for a line range on a repeated event; a repeated event's `blocks` answer; the
+  a line range inside the second of two handlers; the
   answer per element over a recording connection with the shipped analyzer.
 - Commit: `feat(read): GetSourcePart`.
 
@@ -488,8 +495,8 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
   lock; the lock and write target per row of spec §2.2; `insert_shape_mismatch` both ways (a
   class-shaped insert into an interface, an interface-shaped insert into a class),
   `edits_span_includes`, `include_not_member`, `not_writable`; spec §5.8's events under the lock
-  (a single-block event written, `shares_lines`, `event_repeated` on `replace` and element diff,
-  the include diff written) and its one-include cases (the `…P01` local method written there,
+  (the second of two handlers replaced, the first untouched; an element diff of one handler;
+  `shares_lines`; `get_unclassified`; `event_not_found`; `event_count_mismatch`) and its one-include cases (the `…P01` local method written there,
   each planted refusal with zero `PUT`); `edits_empty` and `relative_to_required` with zero
   requests; every row of "Every refusal and its test" assigned to this task.
 - Commit: `feat(update): UpdateSourcePart`.

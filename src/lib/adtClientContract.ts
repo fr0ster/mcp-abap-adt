@@ -55,7 +55,7 @@ import type {
   IAdtSearchObjectsParamsOf,
   IAdtServiceBindingTypes,
   IAdtServiceGroupReadable,
-  IAdtTableSettingsPatchable,
+  IAdtTableSettingsUpdatable,
   IAdtTextElementsReadable,
   IAdtTextElementsUpdatable,
   IAdtTransportMoveObjects,
@@ -696,10 +696,11 @@ export type TableApi<
 
 /**
  * What the server calls on `getTableSettings()`'s answer: the settings read
- * at a stated version, the settings' own lock, and the patch that writes the
- * named settings over the rest as read (adt-clients 46.1.0). The patch is
- * typed by the variant: a cloud change may name `isWritableByAMDP`, an
- * on-premise one may not (interfaces-adt 30.1.0).
+ * at a stated version, the settings' own lock, and the write of every
+ * setting under it (adt-clients 49.0.0: the patch is the caller's read,
+ * `patchTableSettings` and this write). The write is typed by the variant:
+ * a cloud one carries `isWritableByAMDP`, an on-premise one may not
+ * (interfaces-adt 34.2.0).
  */
 export type TableSettingsApi<
   R extends ITableSettingsResults,
@@ -709,7 +710,7 @@ export type TableSettingsApi<
   ReturnType<R['metadata']>,
   'tableName'
 > &
-  IAdtTableSettingsPatchable<
+  IAdtTableSettingsUpdatable<
     ReturnType<R['metadataUpdated']>,
     Extract<V, AdtModernVariant>
   > &

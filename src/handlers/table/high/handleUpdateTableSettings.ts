@@ -9,16 +9,22 @@
  *   `ENQUEUE_ESDICT … objtype = cl_tabt_object_data=>co_sub_transport_type`,
  *   `'TABT'`; measured: a settings LOCK beside a table LOCK answered 200, in
  *   either order, on premise and on the cloud, 2026-11-19).
- * - **The patch is adt-clients'.** `patchMetadata` reads the working area
- *   with its ETag, overlays the named settings and PUTs the whole document
- *   with `If-Match` (adt-clients 46.1.0): SAP writes every field from the
+ * - **Read, patch, write: three calls under the settings' lock**
+ *   (adt-clients 49.0.0, C7: one member, one request). The working area is
+ *   read with its ETag, right before the write; adt-clients'
+ *   `patchTableSettings` overlays the named settings on it (no request); the
+ *   whole document is PUT with `If-Match`. SAP writes every field from the
  *   document and resets one left out (Code, both systems:
  *   `CL_TABT_WB_PERSIST->move_adt_to_ddv`; measured on both 2026-11-19), so the
- *   server never builds or merges a document itself.
- * - **The cloud client on the cloud.** The patch keeps `isWritableByAMDP` as
- *   read unless it is named, and refuses a cloud read without it, only on a
- *   handler the cloud client builds (adt-clients 46.1.0): `adtClientOf` gives
- *   the declared system kind's client.
+ *   server never builds or merges a document itself. A failed read is
+ *   answered as it came, a read without an ETag and a patch refused
+ *   (`area-key-fields-need-type-g`) as a refusal of the step `patch`; none
+ *   sends the PUT.
+ * - **The cloud reading on the cloud.** The read goes through adt-strategies'
+ *   `cloudTableSettings` on a cloud system, which throws for a read without
+ *   `ts:isWritableByAMDP`, and the patch keeps the flag as read unless it is
+ *   named; on premise `tableSettings`, and the change set may not name the
+ *   flag. `adtClientOf` gives the declared system kind's client.
  * - **Activating the table activates its settings** (measured on premise and
  *   on the cloud, 2026-11-19). An activation is judged by its messages
  *   (`analyseActivation`): SAP may answer `activationExecuted="true"` with an
@@ -27,19 +33,25 @@
  */
 
 import {
+  buildObjectUri,
+  patchTableSettings,
+  type TableSettingsPatch,
   tableDocuments,
   tableSettingsDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import {
-  analyseActivation,
   analyseException,
+  cloudTableSettings,
+  type ICloudTableSettingsAnswer,
+  type ITableSettingsAnswer,
+  tableSettings,
 } from '@mcp-abap-adt/adt-strategies';
 import {
-  type AdtModernVariant,
   type IAdtError,
   type IAdtResponse,
   type ITableBufferingChange,
   type ITableSettingsChangesOf,
+  type ITableSettingsReadOf,
   TABLE_SETTINGS_MEDIA_TYPE,
 } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
@@ -50,13 +62,20 @@ import { answer } from '../../../lib/answer';
 import { adtClientOf } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { DETAIL_SHAPE, detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
-import { atStep } from '../../../lib/strategies/step';
-import { cleanupOf } from '../../../lib/strategies/stepResponse';
+import { sequence } from '../../../lib/strategies/sequence';
+import { atStep, withStep } from '../../../lib/strategies/step';
+import {
+  cleanupOf,
+  failed,
+  type StepResponse,
+  succeeded,
+} from '../../../lib/strategies/stepResponse';
 import { carryCleanup, withLock } from '../../../lib/strategies/withLock';
 import { byVariant } from '../../../lib/variantDefinition';
 import { AMDP_FLAG, SETTINGS_SHAPE } from '../tableSettingsFields';
@@ -225,42 +244,160 @@ function cloudChangesOf(
   return { ...namedSettings(args), isWritableByAMDP: flag };
 }
 
-/** The result set the settings handler is built with. */
-const settingsResults = () => resultsFor(tableSettingsDocuments);
+/** The result sets of the settings handler: the read with every setting and its ETag. */
+const onPremResults = () => ({
+  ...resultsFor(tableSettingsDocuments),
+  metadata: tableSettings,
+});
+const cloudResults = () => ({
+  ...resultsFor(tableSettingsDocuments),
+  metadata: cloudTableSettings,
+});
 
-/** The settings handler of a client of variant `V`. */
-type SettingsHandler<V extends AdtModernVariant> = TableSettingsApi<
-  ReturnType<typeof settingsResults>,
-  V
+/** The on-premise and the cloud settings handler. */
+type OnPremSettings = TableSettingsApi<
+  ReturnType<typeof onPremResults>,
+  'onprem'
 >;
+type CloudSettings = TableSettingsApi<ReturnType<typeof cloudResults>, 'cloud'>;
 
 /** The write's answer: SAP's answer to the PUT, as a reading. */
 type Written = IAdtResponse<
-  ReturnType<ReturnType<typeof settingsResults>['metadataUpdated']>,
+  ReturnType<ReturnType<typeof onPremResults>['metadataUpdated']>,
   IAdtError
 >;
 
-/** Patch `changes` under `lockHandle`: the library's read and guarded PUT. */
-function patchSettings<V extends AdtModernVariant>(
-  settings: SettingsHandler<V>,
+/** The settings' request headers: v2, both ways (the read's Accept, the PUT's pair). */
+const SETTINGS_HEADERS = {
+  accept: TABLE_SETTINGS_MEDIA_TYPE,
+  contentType: TABLE_SETTINGS_MEDIA_TYPE,
+};
+
+/** The step a refused patch names, and its code. */
+const PATCH_STEP = 'patch';
+const SETTINGS_NOT_PATCHED = 'UPDATE_FAILED';
+
+/** What the write takes from a read: its content and the ETag that guards it. */
+interface Patched<S> {
+  readonly description: string;
+  readonly settings: S;
+  readonly etag: string;
+}
+
+/**
+ * A read's ETag and its patch as the step `patch`: the content to write, or
+ * a refusal and no PUT — a read without an ETag (the PUT is guarded with
+ * `If-Match`), or a change SAP would drop.
+ */
+function patchStep<S>(
+  tableName: string,
+  etag: string | undefined,
+  patch: () => TableSettingsPatch<S>,
+): StepResponse<Patched<S>> {
+  const refusal = (message: string) =>
+    failed(
+      withStep(
+        {
+          origin: 'refusal',
+          code: SETTINGS_NOT_PATCHED,
+          message: `The settings patch of ${tableName}: ${message}; nothing was written`,
+        },
+        PATCH_STEP,
+      ),
+      PATCH_STEP,
+    );
+  if (etag === undefined || etag === '') {
+    return refusal('the read answered no ETag to guard the write');
+  }
+  const patched = patch();
+  if (!patched.ok) return refusal(patched.message);
+  return succeeded(
+    { description: patched.description, settings: patched.settings, etag },
+    PATCH_STEP,
+  );
+}
+
+/** The working area's read: right before the write, under the lock. */
+const WORKING_AREA = {
+  version: 'inactive',
+  accept: TABLE_SETTINGS_MEDIA_TYPE,
+  analyse: analyseException,
+} as const;
+
+/** Read, patch and write on premise, under `lockHandle`. */
+function patchOnPrem(
+  settings: OnPremSettings,
   config: { tableName: string; transportRequest?: string | undefined },
-  changes: ITableSettingsChangesOf<Extract<V, AdtModernVariant>>,
+  changes: ITableSettingsChangesOf<'onprem'>,
   lockHandle: string,
 ): Promise<Written> {
-  return settings.patchMetadata(
-    { ...config, changes },
-    {
-      headers: { accept: TABLE_SETTINGS_MEDIA_TYPE },
-      lockHandle,
-      analyse: analyseException,
-    },
+  const { tableName, transportRequest } = config;
+  return sequence(
+    atStep('read settings', () =>
+      settings.readMetadata({ tableName }, WORKING_AREA),
+    ),
+    async (current) =>
+      patchStep(tableName, current.etag, () =>
+        patchTableSettings(current, changes, 'onprem'),
+      ),
+    atStep('update', (patched: Patched<ITableSettingsReadOf<'onprem'>>) =>
+      settings.updateMetadata(
+        {
+          tableName,
+          transportRequest,
+          description: patched.description,
+          settings: patched.settings,
+        },
+        {
+          headers: SETTINGS_HEADERS,
+          lockHandle,
+          ifMatch: patched.etag,
+          analyse: analyseException,
+        },
+      ),
+    ),
+  );
+}
+
+/** Read, patch and write on the cloud, under `lockHandle`. */
+function patchCloud(
+  settings: CloudSettings,
+  config: { tableName: string; transportRequest?: string | undefined },
+  changes: ITableSettingsChangesOf<'cloud'>,
+  lockHandle: string,
+): Promise<Written> {
+  const { tableName, transportRequest } = config;
+  return sequence(
+    atStep('read settings', () =>
+      settings.readMetadata({ tableName }, WORKING_AREA),
+    ),
+    async (current) =>
+      patchStep(tableName, current.etag, () =>
+        patchTableSettings(current, changes, 'cloud'),
+      ),
+    atStep('update', (patched: Patched<ITableSettingsReadOf<'cloud'>>) =>
+      settings.updateMetadata(
+        {
+          tableName,
+          transportRequest,
+          description: patched.description,
+          settings: patched.settings,
+        },
+        {
+          headers: SETTINGS_HEADERS,
+          lockHandle,
+          ifMatch: patched.etag,
+          analyse: analyseException,
+        },
+      ),
+    ),
   );
 }
 
 /**
  * The settings' write under a lock the caller holds (compact HandlerUpdate):
- * `patchMetadata` alone, no lock, unlock or activation of its own; the
- * change set typed by the variant the client was built for.
+ * the read, the patch and the write alone, no lock, unlock or activation of
+ * its own; the change set typed by the variant the client was built for.
  */
 export function patchTableSettingsUnderLock(
   context: Pick<HandlerContext, 'connection' | 'logger'>,
@@ -274,16 +411,16 @@ export function patchTableSettingsUnderLock(
   };
   return target.variant === 'cloud'
     ? writeOrRefuse(cloudChangesOf(args), (changes) =>
-        patchSettings(
-          target.client.getTableSettings(settingsResults()),
+        patchCloud(
+          target.client.getTableSettings(cloudResults()),
           config,
           changes,
           lockHandle,
         ),
       )
     : writeOrRefuse(changesOf(args), (changes) =>
-        patchSettings(
-          target.client.getTableSettings(settingsResults()),
+        patchOnPrem(
+          target.client.getTableSettings(onPremResults()),
           config,
           changes,
           lockHandle,
@@ -292,22 +429,19 @@ export function patchTableSettingsUnderLock(
 }
 
 /**
- * LOCK the settings, patch `changes` under the handle, UNLOCK: one atomic
- * call, the release reported when it is refused (`withLock`).
+ * LOCK the settings, read, patch and write under the handle, UNLOCK: one
+ * atomic call, the release reported when it is refused (`withLock`). Each
+ * of the three steps names itself (`read settings`, `patch`, `update`).
  */
-function writeSettings<V extends AdtModernVariant>(
-  settings: SettingsHandler<V>,
-  config: { tableName: string; transportRequest?: string | undefined },
-  changes: ITableSettingsChangesOf<Extract<V, AdtModernVariant>>,
+function writeSettings(
+  settings: OnPremSettings | CloudSettings,
+  config: { tableName: string },
+  write: (lockHandle: string) => Promise<Written>,
 ) {
   return withLock(
     () =>
       settings.lock({ tableName: config.tableName }, { analyse: analyseLock }),
-    atStep(
-      'update',
-      (lockHandle: string): Promise<Written> =>
-        patchSettings(settings, config, changes, lockHandle),
-    ),
+    write,
     (lockHandle) =>
       settings.unlock({ tableName: config.tableName }, lockHandle, {
         analyse: analyseException,
@@ -333,20 +467,18 @@ export async function handleUpdateTableSettings(
       // built once, typed by the variant the client was built for.
       const written =
         target.variant === 'cloud'
-          ? await writeOrRefuse(cloudChangesOf(args), (changes) =>
-              writeSettings(
-                target.client.getTableSettings(settingsResults()),
-                config,
-                changes,
-              ),
-            )
-          : await writeOrRefuse(changesOf(args), (changes) =>
-              writeSettings(
-                target.client.getTableSettings(settingsResults()),
-                config,
-                changes,
-              ),
-            );
+          ? await writeOrRefuse(cloudChangesOf(args), (changes) => {
+              const settings = target.client.getTableSettings(cloudResults());
+              return writeSettings(settings, config, (lockHandle) =>
+                patchCloud(settings, config, changes, lockHandle),
+              );
+            })
+          : await writeOrRefuse(changesOf(args), (changes) => {
+              const settings = target.client.getTableSettings(onPremResults());
+              return writeSettings(settings, config, (lockHandle) =>
+                patchOnPrem(settings, config, changes, lockHandle),
+              );
+            });
 
       // The table is activated only after a clean release: a settings lock
       // SAP may still hold leaves the answer to the caller, with the lock.
@@ -358,9 +490,14 @@ export async function handleUpdateTableSettings(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'table.activate', (headers) =>
-            target.client
-              .getTable(resultsFor(tableDocuments))
-              .activate({ tableName }, { headers, analyse: analyseActivation }),
+            judgedActivation(
+              context,
+              [buildObjectUri(tableName, 'TABL/DT')],
+              (analyse) =>
+                target.client
+                  .getTable(resultsFor(tableDocuments))
+                  .activate({ tableName }, { headers, analyse }),
+            ),
           ),
         ),
       );

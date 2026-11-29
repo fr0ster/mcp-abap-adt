@@ -481,6 +481,18 @@ describe('the MCP tool surface', () => {
         // 24.3.0 (#401): the outline's views, `view` (kinds | parts) and the
         // parts view's filters, each optional — without them the outline is
         // answered as before.
+        // 24.3.0 (#401): HandlerGet's parts size, source_part and outline
+        // take the targets, a range and the outline's view and filters,
+        // each optional.
+        'compact/HandlerGet': [
+          'targets',
+          'start_line',
+          'end_line',
+          'view',
+          'element_types',
+          'element_name',
+          'parent',
+        ],
         'system/GetObjectOutline': [
           'view',
           'element_types',
@@ -637,6 +649,12 @@ describe('the MCP tool surface', () => {
    * 28) and the memory snapshot reads (`MemorySnapshotList`, `…Get`,
    * `…Delta`, copies of the debug tools). Every other row was checked
    * unchanged.
+   *
+   * **24.3.0: `GetSourcePart` arrived** (#401, system group beside
+   * `GetObjectOutline`, on premise and cloud): one or several elements of an
+   * ABAP object's source by the addresses or refs of the outline's parts
+   * view, located by `@mcp-abap-adt/adt-code-analyzer`. Every other row was
+   * checked unchanged.
    */
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(

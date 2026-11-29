@@ -28,7 +28,11 @@ import type { ServerOutlineCode } from '../../../lib/adtClientContract';
 import type { ProjectionVariant } from '../../../lib/adtProjections';
 import { answer, answerThrown } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
-import { purpose, toolDescription } from '../../../lib/description';
+import {
+  outlineViews,
+  purpose,
+  toolDescription,
+} from '../../../lib/description';
 import {
   type AnswerTable,
   about,
@@ -104,8 +108,9 @@ export const TOOL_DEFINITION = {
     description: toolDescription({
       tag: 'read-only',
       purpose: purpose(
-        'Reads the components of an ABAP class, interface, program, include or function group, with where each one is defined in its source; or, by view, the kinds of its elements with their counts, or every element with its address for GetSourcePart and the interface of each piece.',
+        'Reads the components of an ABAP class, interface, program, include or function group, with where each one is defined in its source.',
       ),
+      notes: [outlineViews],
     }),
     inputSchema: outlineSchema(variant),
   })),

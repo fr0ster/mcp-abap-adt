@@ -691,7 +691,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `GetMessageClassMessage` | every call | one request: GET the message class document, the message read from it locally |
 | `GetMetadataExtension` | every call | one request: GET the metadata extension's source, or with part metadata its metadata document, at the version asked |
 | `GetObjectDraft` | every call | for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together under one number |
-| `GetObjectOutline` | every call | one request: GET the object's outline at the version asked |
+| `GetObjectOutline` | when view is absent and element_types is absent and element_name is absent and parent is absent | one request: GET the object's outline at the version asked (a view reads through the analyzer, several requests: it runs outside batch mode) |
 | `GetObjectsByType` | every call | one request: POST /sap/bc/adt/repository/nodestructure for the one node asked; at most one per envelope |
 | `GetObjectStructure` | every call | one request: GET /sap/bc/adt/repository/objectstructure for the object |
 | `GetObjectVersionDiff` | every call | two independent requests under one number: GET each of the two content_uri given, compared locally |

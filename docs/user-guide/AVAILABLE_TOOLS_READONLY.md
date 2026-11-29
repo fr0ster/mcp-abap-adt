@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads, which run in the background by default. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 137
+- Total tools: 138
 
 ## Navigation
 
@@ -139,6 +139,8 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
     - [ValidateServiceBinding](#validateservicebinding-read-only-service-binding)
   - [Service Definition](#read-only-service-definition)
     - [GetServiceDefinition](#getservicedefinition-read-only-service-definition)
+  - [Source](#read-only-source)
+    - [GetSourcePart](#getsourcepart-read-only-source)
   - [Structure](#read-only-structure)
     - [GetStructuresList](#getstructureslist-read-only-structure)
     - [GetStructure](#getstructure-read-only-structure)
@@ -1659,6 +1661,26 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
+<a id="read-only-source"></a>
+### Read-Only / Source
+
+<a id="getsourcepart-read-only-source"></a>
+#### GetSourcePart (Read-Only / Source)
+**Description:** [read-only] Reads one or several elements of the source of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), whole or in a range. Each element is named by its address or ref from the outline's parts view; each comes with its text as SAP holds it, where it stands in its include and the include's hash.
+
+**Source:** `src/handlers/source/readonly/handleGetSourcePart.ts`
+
+**Parameters:**
+- `end_line` (integer, optional) - Last line to answer, included, counted from the element's first line. Only with one target.
+- `function_group` (string, optional) - The function group of a function module (FUGR/FF): required with it.
+- `object_name` (string, required) - Object name.
+- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`, `FUGR/FF`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/P, PROG/I, FUGR/F, FUGR/FF (class, interface, program, include, function group, function module).
+- `start_line` (integer, optional) - First line to answer, counted from the element's first line (1). Only with one target.
+- `targets` (array, required) - The elements to read, at least one.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
 <a id="read-only-structure"></a>
 ### Read-Only / Structure
 
@@ -1961,7 +1983,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getobjectoutline-read-only-system"></a>
 #### GetObjectOutline (Read-Only / System)
-**Description:** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), with where each one is defined in its source; or, by view, the kinds of its elements with their counts, or every element with its address for GetSourcePart and the interface of each piece. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
+**Description:** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), with where each one is defined in its source. With a view: the kinds of its elements with their counts, or every element with its address and the interface of each piece, for reading a source in parts. When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleGetObjectOutline.ts`
 
@@ -1974,9 +1996,9 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/P, PROG/I, FUGR/F (class, interface, program, include, function group). An include answers the outline of its main program or function group.
 - `parent` (string, optional) - With view "parts": only the children of the element of this name (its innermost enclosing name), case ignored.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
-- `view` (string, optional, one of: `kinds`, `parts`) - A view of the outline: "kinds" each element type with its count and each include with its element count, no names; "parts" every element flat, a readable one with its address and ref for GetSourcePart, and the interface of each piece (a method's declaration, a form's or module's opening statement, a local class's or interface's definition). Without it the outline answers as at detail.
+- `view` (string, optional, one of: `kinds`, `parts`) - A view of the outline: "kinds" each element type with its count and each include with its element count, no names; "parts" every element flat, a readable one with its address and ref for reading it in parts, and the interface of each piece (a method's declaration, a form's or module's opening statement, a local class's or interface's definition). Without it the outline answers as at detail.
 
-**On ABAP Cloud (`cloud`):** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), with where each one is defined in its source; or, by view, the kinds of its elements with their counts, or every element with its address for GetSourcePart and the interface of each piece. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
+**On ABAP Cloud (`cloud`):** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), with where each one is defined in its source. With a view: the kinds of its elements with their counts, or every element with its address and the interface of each piece, for reading a source in parts. When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Parameters (`cloud`):**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
@@ -1987,7 +2009,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/I`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/I, FUGR/F (class, interface, include, function group). An include answers the outline of its main program or function group.
 - `parent` (string, optional) - With view "parts": only the children of the element of this name (its innermost enclosing name), case ignored.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
-- `view` (string, optional, one of: `kinds`, `parts`) - A view of the outline: "kinds" each element type with its count and each include with its element count, no names; "parts" every element flat, a readable one with its address and ref for GetSourcePart, and the interface of each piece (a method's declaration, a form's or module's opening statement, a local class's or interface's definition). Without it the outline answers as at detail.
+- `view` (string, optional, one of: `kinds`, `parts`) - A view of the outline: "kinds" each element type with its count and each include with its element count, no names; "parts" every element flat, a readable one with its address and ref for reading it in parts, and the interface of each piece (a method's declaration, a form's or module's opening statement, a local class's or interface's definition). Without it the outline answers as at detail.
 
 ---
 

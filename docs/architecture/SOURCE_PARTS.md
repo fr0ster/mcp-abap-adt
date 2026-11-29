@@ -23,7 +23,7 @@ The model works in four steps, each optional:
 2. **Outline.** It reads the kinds of elements with their counts, then the elements of the kinds
    or names it wants.
 3. **Part.** It reads one element, several elements, or a line range inside one element.
-4. **Partial update.** It replaces an element by name and kind, adds one, or sends a diff
+4. **Partial update** (the next minor; 24.3.0 is reads only). It replaces an element by name and kind, adds one, or sends a diff
    relative to the element it read. The server merges that into the whole source and writes the
    whole source.
 
@@ -359,19 +359,19 @@ when a target of the call needs it; nothing else is requested.
 | Call | Requests, in order |
 |---|---|
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
-| `member` | none (it reads the outline given) |
+| `member` *(next minor)* | none (it reads the outline given) |
 | `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
 | `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class definition's first answer is not its definition: a second envelope with those definitions navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (4) as above |
 | `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
-| `insertion` | none: it takes the container parts the call's one `part` located |
+| `insertion` *(next minor)* | none: it takes the container parts the call's one `part` located |
 
-**Revalidation under the lock.** The locked `part` matches every target, a full address and a
+**Revalidation under the lock** *(next minor)*. The locked `part` matches every target, a full address and a
 decoded `ref` included, against O, never against the outline the model read: a target with no
 part of that address in O is `not_found`; a handler's count and `GetHandlers` are O's, never the `ref`'s; a local
 method's include is checked by its navigation under the lock. Only a read by `ref` with no
 outline in use takes the `ref`'s count and `get_handlers`.
 
-**A partial update** (`UpdateSourcePart`), the only sequence that chains calls: before the lock,
+**A partial update** (`UpdateSourcePart`, *next minor*), the only sequence that chains calls: before the lock,
 only when an edit is a short form, `outline`, then, when a short form matches provisional local
 methods, `resolve`; then `LOCK`; the source `GET` (T); `outline` (O); `member` (no request); **one**
 locked `part` for every replace and element-diff target and every insert's container (its one
@@ -722,7 +722,9 @@ called, without reading any of them:
 - **Cloud.** Programs have no outline there, so no interfaces; a function group's are served as
   on premise.
 
-## 7. Partial update
+## 7. Partial update (next minor)
+
+24.3.0 is reads only (the goal); this section is the next minor's design, kept so it starts from it.
 
 ### 7.1 The layer
 
@@ -888,7 +890,7 @@ The existing whole reads stay as they are: same tools, same default answers.
 | every source read (`GetClass`, `GetProgram`, `GetInclude`, …) | read-only | `part: "size"` added (below); no text |
 | `GetObjectOutline` | read-only | §6 |
 | `GetSourcePart` (new) | read-only | one or several element addresses (§5.0), or a line range inside one (§5.5); answers each element's lines, its absolute range, the include and its `source_hash`, and whether it shares a line |
-| `UpdateSourcePart` (new) | write | §7 |
+| `UpdateSourcePart` (new, next minor) | write | §7 |
 
 **What `part: "size"` measures.** The size of exactly the source that tool's whole read answers,
 from the same one GET, with the same `version`. For `GetClass` that is the class's

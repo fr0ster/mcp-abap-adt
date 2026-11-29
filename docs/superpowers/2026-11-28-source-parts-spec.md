@@ -182,7 +182,7 @@ interface BlockEndScanner {
   locate(text: string, start: IOutlinePoint, address: FullAddress, sapEnd?: IOutlinePoint):
     | { kind: 'ok'; firstLine: number; lastLine: number; shares: Shares }
     | AnalyzerRefusal;
-  /** Where an insert goes in `text`, for a container already located (spec §5.6). */
+  /** Where an insert goes in `text`, for a container already located (spec §8.2). */
   anchors(text: string, container: ContainerBlock, element: InsertElement):
     | { kind: 'ok'; anchors: InsertAnchors } | AnalyzerRefusal;
   /**
@@ -293,6 +293,7 @@ type InsertContainer =
   | { include: string }                                         // an include container
   | { address: FullAddress | ShortAddress } | { ref: string };  // class, local class, interface
 
+// Edit and UpdateSourcePartArgs: the next minor's (§8).
 type Edit =
   | { kind: 'replace'; target: Target; code: string }
   | { kind: 'insert'; container: InsertContainer;
@@ -395,7 +396,7 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   `event_count_mismatch`; SAP refusing one navigation or one include's source `GET`: the
   targets that needed it get that `SapAnswer`.
 - Call-level: SAP refusing the outline or the envelope.
-- Requests: §4.5 `part`, including its locked form when `source` and `outline` are given.
+- Requests: §4.5 `part`. Its locked form (`source` and `outline` given) is the next minor's (§8).
 
 **`interfaces(object, elements, { version, outline })`** → `Located<InterfaceAnswer>`.
 - `elements` are the outline's own elements as the filters kept them, passed as they are.
@@ -421,14 +422,14 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   for two local methods resolving to one address. Call-level: SAP refusing the envelope.
 - Requests: §4.5 `interfaces`; a call whose elements all have no entry makes none.
 
-**`member(object, include, { outline })`** → `Located<{ include }>`.
+**`member(object, include, { outline })`** → `Located<{ include }>`. *(Next minor, §8.)*
 - An include is a source of the object when, in the outline, it is the root's own source, the
   include of any element, or a listed include (`PROG/I`, `FUGR/I`) or module (`FUGR/FF`); a
   class's local include is the class's by its address; a function module's one source is itself.
 - Refusal: `include_not_member`. Requests: none.
 
 **`insertion(object, container, element, { source, outline, located })`** →
-`Located<{ container, anchors }>`.
+`Located<{ container, anchors }>`. *(Next minor, §8.)*
 - `located` is the locked `part`'s inner results for the container's sides, as they came: an
   include container needs none; a class (global or local) both sides; an interface its
   definition.
@@ -923,86 +924,18 @@ Answers per element: `address`, `include`, `text` (its lines, or the range), `fi
 `last_line`, `line_count`, `shares`, and the include's `source_hash` and `etag?`. A range outside
 the element is `range_outside`.
 
-### 5.5 `UpdateSourcePart` (write sets)
-
-Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
-
-1. **Before the lock (not authoritative)**: the include of every edit: an include-relative
-   diff's or an include container's `include`; a canonical address's or a decoded `ref`'s
-   `address.include`, the part's one include (spec §4.1, "One include"; callers pass no
-   provisional address); a short form's from one
-   `outline` call before the lock (a local method's short form also navigated, as the `parts`
-   view does; its only use: the include, so the lock target is known). All must be one, else `edits_span_includes`. The lock
-   target from spec §2.2.
-2. **Under the lock** (`withLock`): that include's reader `GET`s it once, at `inactive`: T and its
-   `etag`. `sourceHash(T)` must equal `source_hash`, else `source_changed` `hash`. A passed `etag`
-   must equal SAP's when SAP served one, else `source_changed` `etag`.
-3. **One outline, membership and location in T**, all from reads made under the lock:
-   - `analyzer.outline(object, { version: 'inactive' })` once: O (a function group: its two
-     outline requests; a function module: none, O is the module alone). O is the only outline
-     under the lock; a short form's pre-lock outline (step 1) only names the include;
-   - `analyzer.member(object, include, { outline: O })` for every call, whatever its edits: the
-     include must be a source of the object by O, else `include_not_member`. This is the only
-     authority for an include-relative diff and an include container;
-   - **one** `analyzer.part(object, targets, { version: 'inactive', source: { include, text: T }, outline: O })`
-     whose targets are every replace and element-relative diff target and every insert's element
-     container (both sides of a class): its one envelope (design §4.5), the `GetHandlers` O's,
-     located in T, the end derived from T, identity and boundary checks on T. Its inner results
-     are read by role: for a replace or element-diff target, `start_mismatch` `include` (the
-     target now in another include) becomes `source_changed` `include_moved`; for an insert
-     container's side it is passed to `insertion` unchanged, where it is `spans_includes`;
-   - `analyzer.insertion(…, { source: { include, text: T }, outline: O, located })` for every
-     insert, with its container's parts from that one `part` (no request), and the method shape
-     checked against the resolved container (`insert_shape_mismatch`).
-   Every pre-lock location is discarded.
-4. The merge on T (spec §5.6); one write of the merged text with the lock target's handle; unlock.
-5. The answer: each edit with its new line range, and `sent_hash`.
-
-### 5.6 The merge and the diff grammar
-
-- `replace`: the element's whole lines (an event handler: that one handler's); `shares_lines`
-  when `shares` is not `none`.
-- `insert`: lib splices the code at the anchors `analyzer.insertion` answered (after
-  `afterLine`, after `definitionAfterLine` and before `implementationBeforeLine`, before
-  `definitionBeforeLine`); every check is the analyzer's (spec §4.1), so lib runs no lexer of its
-  own.
-- Line ends and the final line end: design §7.2.
-- **The diff grammar** (plain string code):
-  - hunks only; any line before the first `@@` is `diff_malformed` `header`; file headers (`---`,
-    `+++`) are not accepted;
-  - a hunk header is exactly `@@ -a,b +c,d @@`, optionally followed by a space and any text; both
-    counts are required; integers without sign or leading zeros (`0` alone allowed);
-  - a hunk line starts with ` `, `-` or `+`, else `diff_malformed` `line_prefix`; context and
-    removed lines number `b`, context and added lines `d`, else `diff_malformed` `counts`;
-  - `\ No newline at end of file` is valid only right after the last line of the last hunk, only
-    with `relative_to: "include"`, and only when that line is the include's last; on the removed
-    side it states the include ends without a line end, on the added side that it will; anywhere
-    else `diff_malformed` `no_newline_marker`;
-  - `a` is the first old line; for `b = 0` it is the line after which lines are added (`0` = before
-    line 1); `c` must equal `a` plus the net lines added by earlier hunks, plus 1 when `b = 0` and
-    `d > 0` (a pure addition), minus 1 when `d = 0` and `b > 0` (a pure deletion: `@@ -5,1 +4,0 @@`
-    is valid), else `diff_malformed` `new_start`; a hunk with `b = 0` and `d = 0` is
-    `diff_malformed` `counts`;
-
-  - hunks ascend by `a` (`hunks_order`); their old ranges and addition points are disjoint
-    (`hunks_overlap`);
-  - every old line equals the text at its position, line ends excluded (`hunk_mismatch`);
-  - element-relative: every old line within `1..n` (`hunk_outside`); a pure addition at `0` or `n`
-    is `hunk_outside`, at `1 ≤ k < n` accepted; the element's `shares` must be `none`
-    (`shares_lines`);
-  - any refusal applies nothing.
+*§5.5 and §5.6 (the partial update and the merge) moved to §8.1 and §8.2: the next minor's.*
 
 ### 5.7 Sets, compact, batch, legacy
 
-- `GetSourcePart` in the read-only and full sets; `UpdateSourcePart` in the write sets;
-  `available_in` per object kind (spec §6).
+- `GetSourcePart` in the read-only and full sets, `available_in` per object kind (spec §6);
+  `UpdateSourcePart` is the next minor's (§8).
 - **Compact**:
   - `HandlerGet` `part: "size"` with the object arguments of that kind's source read;
     `part: "source_part"` with `object_type`, `object_name`, `function_group`, `version`,
     `targets`, `start_line`, `end_line`; `part: "object_structure"` gains `view`,
     `element_types`, `element_name`, `parent`. Validation and answers as the full tools.
-  - `HandlerUpdate` gains `edits`, `source_hash`, `etag` for the source kinds; `edits` with
-    `source` is `edits_with_source` before any request. One call.
+  - `HandlerUpdate`'s `edits`: the next minor (§8).
 - **Batch mode**: `GetSourcePart`, `UpdateSourcePart`, `source_part` and the outline `view`s are
   "Runs outside batch mode" in `tools/batch-handlers.json`; `part: "size"` is recordable as its
   read is.
@@ -1045,6 +978,156 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
   modules makes the outline request alone; a filter keeping two of thirty forms navigates two;
   one refused element answers its refusal and the others their interfaces; compact
   `object_structure` with `view: "parts"` answers the same.
+- **Seam** (unit): an embedder's `codeAnalyzer` is called and the shipped one is not.
+- **Compact parity** (unit): each compact part answers exactly what the full tool
+  answers on the same recording.
+- **Legacy** (unit): the legacy tool lists, the schemas without the new fields, and a direct
+  dispatch with them: zero requests.
+- **Prompts and listed-tool snapshots** updated.
+- **Live**: spec §6.
+### 5.9 Docs
+
+At least: `docs/architecture/SOURCE_PARTS.md` (measured facts as measured);
+`docs/user-guide/SOURCE_PARTS.md` (new: the size → outline → part → update workflow with an
+example; recovering from `source_changed` and `start_mismatch`; the new hash after a write, from a
+size read; activation after); `AVAILABLE_TOOLS*.md` (generated); `BATCH_MODE.md`; `README.md`;
+`HANDLER_EXPORTER.md` and `ARCHITECTURE.md` §5 (a custom analyzer, with an example);
+`docs/development/tests/` and the test-config template (the new shared objects and keys);
+CHANGELOG 24.3.0. No migration note: nothing existing changes. Before the release every measured
+fact of this spec is in `SOURCE_PARTS.md` or the ERRATA; then the goal, this spec and the plan
+leave the tree.
+
+## 6. Live coverage
+
+Objects come from the test config. The new shared objects are created by `shared:setup` and
+checked by `shared:check`: a test class with local classes, local test classes and ABAP Doc; a
+test interface; a test function group with forms, modules, a local class (its definition in an
+include of its own) and a function module; onprem, a test program with events, forms (one whose
+opening statement runs over several lines), modules, local classes, a local interface and an
+include. "—" is not
+available there; "unit" is covered by unit tests only.
+
+| Object kind | Operation | Onprem | Cloud |
+|---|---|---|---|
+| class `source/main` | size, outline views, part (method implementation and definition, class definition) | live | live |
+| class local includes | part, ABAP Doc outside the part | live | live |
+| interface | size, outline views, part | live | live |
+| program (main) | size, outline views, part (event, form, module, local class definition and implementation, local method) | live | — (no outline) |
+| `GET` handlers | the delivered `RPLMIT00` (its outline names `GET PERNR`, design §2) and our test program `ZAC_SHR_PROG` (no `GET` handler): the outline's `GET` handler entries recorded as SAP writes them (`LATE`, `FIELDS` forms where a program has them), every handler located, its boundaries equal to the source read back, every other `GET` ordinary and not an end; a naming that does not match spec §2.1's identity recorded and refused, not assumed | live (read-only) | — |
+| program event handlers | each handler a part (an event with one handler and one with two, by occurrence), equal to its lines in the source read back; the trace without a navigation; a `PLE` target refused | live | — |
+| local class definition by navigation with the source | the program's and the function group's local classes: the `definition` part starts at `CLASS … DEFINITION` (the measured answer of design §2 on the program, measured on the function group by this run) | live | live (function group) |
+| program interfaces in `parts` | every form's and module's statement equal to its lines in the source read back; every local class's and local interface's definition equal to its definition part; every local method and local interface method naming its container's `definition` entry, also under a filter that keeps the method alone, and a local method's canonical address carrying the include SAP named; events none | live | — (no outline) |
+| function group interfaces in `parts` | as for a program, on the shared function group (a local class defined in its own include among them) | live | live (records which statement a local class navigates to on cloud, into design §2) |
+| program include | size, part | live | — |
+| function group include | outline (by include), part (form, module, local method) | live | live |
+| function module | size, part | live | live |
+| local method links | identity decides the side | live | live |
+| legacy | everything new | unit (zero requests) | — |
+
+Hard mode: one targeted run of the new tools through the MCP server per system.
+
+## 7. Release gates
+
+For each package, before its tag:
+
+- interfaces-adt: its types-and-constants check is green; the new contracts are exported (the
+  surface test).
+- Every `package.json` in the release declares semver ranges only: no `file:`, `link:` or
+  `workspace:` specifier. A dependency of another repository is installed from the registry; the
+  lockfile has no `"link": true` but the repository's own workspace siblings, and every
+  third-party entry resolves from the registry.
+- The clients release publishes in dependency order, the root's `publishOrder`: adt-strategies,
+  adt-clients (it depends on adt-strategies), adt-clients-legacy, adt-code-analyzer. Each range
+  of a package resolves on the registry once the packages before it are published.
+- After publishing: a clean install of the package from the registry in an empty directory outside
+  the repository succeeds and its entry loads (for the clients release, adt-code-analyzer 0.1.0,
+  which pulls adt-clients 49.0.0 and adt-strategies from the registry); for mcp-abap-adt, `test:install` before and
+  `release:verify` after, as the release guide states.
+
+## 8. Next minor: the partial update
+
+24.3.0 is reads only (goal, out of scope). Everything below is the next minor's, kept here so
+that release starts from it; nothing of it is built, published or tested in 24.3.0. With it go:
+`UpdateSourcePart`, `HandlerUpdate`'s `edits`, the analyzer's `member` and `insertion` and
+`part`'s locked form (`source` and `outline` given), design §4.5's partial-update sequence and
+revalidation, design §7, and spec §1.5's rows raised only by them (`include_not_member`,
+`spans_includes`, `section_missing`, `already_exists`, `edits_empty`, `edits_with_source`,
+`source_changed`, `edits_span_includes`, `edits_overlap`, `relative_to_required`,
+`diff_malformed`, `hunk_mismatch`, `hunk_outside`, `hunks_overlap`, `hunks_order`,
+`shares_lines`, `not_writable`, `insert_shape_mismatch`). The contracts of §1.4 keep their
+entries, each marked there.
+
+### 8.1 `UpdateSourcePart` (write sets)
+
+Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
+
+1. **Before the lock (not authoritative)**: the include of every edit: an include-relative
+   diff's or an include container's `include`; a canonical address's or a decoded `ref`'s
+   `address.include`, the part's one include (spec §4.1, "One include"; callers pass no
+   provisional address); a short form's from one
+   `outline` call before the lock (a local method's short form also navigated, as the `parts`
+   view does; its only use: the include, so the lock target is known). All must be one, else `edits_span_includes`. The lock
+   target from spec §2.2.
+2. **Under the lock** (`withLock`): that include's reader `GET`s it once, at `inactive`: T and its
+   `etag`. `sourceHash(T)` must equal `source_hash`, else `source_changed` `hash`. A passed `etag`
+   must equal SAP's when SAP served one, else `source_changed` `etag`.
+3. **One outline, membership and location in T**, all from reads made under the lock:
+   - `analyzer.outline(object, { version: 'inactive' })` once: O (a function group: its two
+     outline requests; a function module: none, O is the module alone). O is the only outline
+     under the lock; a short form's pre-lock outline (step 1) only names the include;
+   - `analyzer.member(object, include, { outline: O })` for every call, whatever its edits: the
+     include must be a source of the object by O, else `include_not_member`. This is the only
+     authority for an include-relative diff and an include container;
+   - **one** `analyzer.part(object, targets, { version: 'inactive', source: { include, text: T }, outline: O })`
+     whose targets are every replace and element-relative diff target and every insert's element
+     container (both sides of a class): its one envelope (design §4.5), the `GetHandlers` O's,
+     located in T, the end derived from T, identity and boundary checks on T. Its inner results
+     are read by role: for a replace or element-diff target, `start_mismatch` `include` (the
+     target now in another include) becomes `source_changed` `include_moved`; for an insert
+     container's side it is passed to `insertion` unchanged, where it is `spans_includes`;
+   - `analyzer.insertion(…, { source: { include, text: T }, outline: O, located })` for every
+     insert, with its container's parts from that one `part` (no request), and the method shape
+     checked against the resolved container (`insert_shape_mismatch`).
+   Every pre-lock location is discarded.
+4. The merge on T (spec §8.2); one write of the merged text with the lock target's handle; unlock.
+5. The answer: each edit with its new line range, and `sent_hash`.
+
+### 8.2 The merge and the diff grammar
+
+- `replace`: the element's whole lines (an event handler: that one handler's); `shares_lines`
+  when `shares` is not `none`.
+- `insert`: lib splices the code at the anchors `analyzer.insertion` answered (after
+  `afterLine`, after `definitionAfterLine` and before `implementationBeforeLine`, before
+  `definitionBeforeLine`); every check is the analyzer's (spec §4.1), so lib runs no lexer of its
+  own.
+- Line ends and the final line end: design §7.2.
+- **The diff grammar** (plain string code):
+  - hunks only; any line before the first `@@` is `diff_malformed` `header`; file headers (`---`,
+    `+++`) are not accepted;
+  - a hunk header is exactly `@@ -a,b +c,d @@`, optionally followed by a space and any text; both
+    counts are required; integers without sign or leading zeros (`0` alone allowed);
+  - a hunk line starts with ` `, `-` or `+`, else `diff_malformed` `line_prefix`; context and
+    removed lines number `b`, context and added lines `d`, else `diff_malformed` `counts`;
+  - `\ No newline at end of file` is valid only right after the last line of the last hunk, only
+    with `relative_to: "include"`, and only when that line is the include's last; on the removed
+    side it states the include ends without a line end, on the added side that it will; anywhere
+    else `diff_malformed` `no_newline_marker`;
+  - `a` is the first old line; for `b = 0` it is the line after which lines are added (`0` = before
+    line 1); `c` must equal `a` plus the net lines added by earlier hunks, plus 1 when `b = 0` and
+    `d > 0` (a pure addition), minus 1 when `d = 0` and `b > 0` (a pure deletion: `@@ -5,1 +4,0 @@`
+    is valid), else `diff_malformed` `new_start`; a hunk with `b = 0` and `d = 0` is
+    `diff_malformed` `counts`;
+
+  - hunks ascend by `a` (`hunks_order`); their old ranges and addition points are disjoint
+    (`hunks_overlap`);
+  - every old line equals the text at its position, line ends excluded (`hunk_mismatch`);
+  - element-relative: every old line within `1..n` (`hunk_outside`); a pure addition at `0` or `n`
+    is `hunk_outside`, at `1 ≤ k < n` accepted; the element's `shares` must be `none`
+    (`shares_lines`);
+  - any refusal applies nothing.
+
+### 8.3 Tests
+
 - **Write path through the real analyzer** (unit; recording connection; the shipped
   `AdtCodeAnalyzer` and scanner, not a fake):
   - the happy path's trace is exactly design §4.5's partial-update sequence, for each of: a full
@@ -1111,82 +1194,29 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     `side`); an event present only in another include than the outline's (`event_not_found`);
   - a failure after the lock (SAP refusing the `PUT`, a throw in the merge) still sends `UNLOCK`;
   - the lock and write target of every row of spec §2.2.
-- **Merge and diff** (unit): every rule of spec §5.6, each refusal with its payload; pure additions
+- **Merge and diff** (unit): every rule of spec §8.2, each refusal with its payload; pure additions
   at `0`, `n` (refused) and `1 ≤ k < n` (accepted); `new_start` for each hunk form: a change
   (`b > 0`, `d > 0`), a pure addition (`@@ -3,0 +4,2 @@`), a pure deletion (`@@ -5,1 +4,0 @@`),
   each accepted with the right `c` and refused with a wrong one, after earlier hunks that add
   and that remove lines; `b = 0`, `d = 0` refused; `\ No newline at end of file` in valid and
   invalid places; line ends kept; ABAP Doc lines untouched by a `replace`.
-- **Seam** (unit): an embedder's `codeAnalyzer` is called and the shipped one is not.
-- **Compact parity** (unit): each compact part and the update answer exactly what the full tool
-  answers on the same recording.
-- **Legacy** (unit): the legacy tool lists, the schemas without the new fields, and a direct
-  dispatch with them: zero requests.
-- **Prompts and listed-tool snapshots** updated.
-- **Live**: spec §6.
 - **SAP's storage, measured** (live, onprem and cloud, a shared test class and include): write a
   text with CRLF lines, an LF line, trailing blanks and no final line end; record the text sent,
   `sent_hash`, the text read back, its hash and every difference. The result goes into
   `SOURCE_PARTS.md` §2 and the ERRATA. `sent_hash` is documented as the hash of the text sent,
   never as the stored one.
 
-### 5.9 Docs
-
-At least: `docs/architecture/SOURCE_PARTS.md` (measured facts as measured);
-`docs/user-guide/SOURCE_PARTS.md` (new: the size → outline → part → update workflow with an
-example; recovering from `source_changed` and `start_mismatch`; the new hash after a write, from a
-size read; activation after); `AVAILABLE_TOOLS*.md` (generated); `BATCH_MODE.md`; `README.md`;
-`HANDLER_EXPORTER.md` and `ARCHITECTURE.md` §5 (a custom analyzer, with an example);
-`docs/development/tests/` and the test-config template (the new shared objects and keys);
-CHANGELOG 24.3.0. No migration note: nothing existing changes. Before the release every measured
-fact of this spec is in `SOURCE_PARTS.md` or the ERRATA; then the goal, this spec and the plan
-leave the tree.
-
-## 6. Live coverage
-
-Objects come from the test config. The new shared objects are created by `shared:setup` and
-checked by `shared:check`: a test class with local classes, local test classes and ABAP Doc; a
-test interface; a test function group with forms, modules, a local class (its definition in an
-include of its own) and a function module; onprem, a test program with events, forms (one whose
-opening statement runs over several lines), modules, local classes, a local interface and an
-include. "—" is not
-available there; "unit" is covered by unit tests only.
+### 8.4 Live coverage
 
 | Object kind | Operation | Onprem | Cloud |
 |---|---|---|---|
-| class `source/main` | size, outline views, part (method implementation and definition, class definition), replace, insert method, element diff, include diff | live | live |
-| class local includes | part, replace under the class's lock, ABAP Doc kept | live | live |
-| interface | size, outline views, part, replace, insert method | live | live |
-| program (main) | size, outline views, part (event, form, module, local class definition and implementation, local method), replace, insert form | live | — (no outline, no writes) |
-| `GET` handlers | the delivered `RPLMIT00` (its outline names `GET PERNR`, design §2) and our test program `ZAC_SHR_PROG` (no `GET` handler): the outline's `GET` handler entries recorded as SAP writes them (`LATE`, `FIELDS` forms where a program has them), every handler located, its boundaries equal to the source read back, every other `GET` ordinary and not an end; a naming that does not match spec §2.1's identity recorded and refused, not assumed | live (read-only) | — |
-| program event handlers | each handler a part (an event with one handler and one with two, by occurrence), equal to its lines in the source read back; the trace without a navigation; a replace of the second handler; a `PLE` target refused | live | — |
-| local class definition by navigation with the source | the program's and the function group's local classes: the `definition` part starts at `CLASS … DEFINITION` (the measured answer of design §2 on the program, measured on the function group by this run) | live | live (function group) |
-| program interfaces in `parts` | every form's and module's statement equal to its lines in the source read back; every local class's and local interface's definition equal to its definition part; every local method and local interface method naming its container's `definition` entry, also under a filter that keeps the method alone, and a local method's canonical address carrying the include SAP named; events none | live | — (no outline) |
-| function group interfaces in `parts` | as for a program, on the shared function group (a local class defined in its own include among them) | live | live (records which statement a local class navigates to on cloud, into design §2) |
-| program include | size, part, replace under the include's lock | live | — |
-| function group include | outline (by include), part (form, module, local method), replace under the include's lock | live | live |
-| function module | size, part, include diff under the module's lock | live | live |
+| class `source/main` | replace, insert method, element diff, include diff | live | live |
+| class local includes | replace under the class's lock, ABAP Doc kept | live | live |
+| interface | replace, insert method | live | live |
+| program (main) | replace (a handler's, by occurrence), insert form | live | — (no writes) |
+| program include | replace under the include's lock | live | — |
+| function group include | replace under the include's lock | live | live |
+| function module | include diff under the module's lock | live | live |
 | function group main source | write | unit (`not_writable`) | unit |
-| local method links | identity decides the side | live | live |
 | SAP's storage of line ends | measured | live | live |
-| legacy | everything new | unit (zero requests) | — |
 
-Hard mode: one targeted run of the new tools through the MCP server per system.
-
-## 7. Release gates
-
-For each package, before its tag:
-
-- interfaces-adt: its types-and-constants check is green; the new contracts are exported (the
-  surface test).
-- Every `package.json` in the release declares semver ranges only: no `file:`, `link:` or
-  `workspace:` specifier. A dependency of another repository is installed from the registry; the
-  lockfile has no `"link": true` but the repository's own workspace siblings, and every
-  third-party entry resolves from the registry.
-- The clients release publishes in dependency order, the root's `publishOrder`: adt-strategies,
-  adt-clients (it depends on adt-strategies), adt-clients-legacy, adt-code-analyzer. Each range
-  of a package resolves on the registry once the packages before it are published.
-- After publishing: a clean install of the package from the registry in an empty directory outside
-  the repository succeeds and its entry loads (for the clients release, adt-code-analyzer 0.1.0,
-  which pulls adt-clients 49.0.0 and adt-strategies from the registry); for mcp-abap-adt, `test:install` before and
-  `release:verify` after, as the release guide states.

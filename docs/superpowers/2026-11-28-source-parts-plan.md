@@ -79,24 +79,24 @@ requests made (zero where the refusal comes before any). The task that writes it
 | `include_unknown` | `part`, `interfaces` | 4.8: a link of no shape; 4.11: a target whose include has none |
 | `event_not_found` | `part` | 4.5: none at the occurrence; only in another include; 4.11; 5.9 under the lock |
 | `event_count_mismatch` | `part` | 4.5: counts differ, one entry for two handlers; 4.11: a stale `ref`'s count on a read by `ref`, O's count under the lock; 5.9 |
-| `include_not_member` | `member` | 4.11; 5.9: an include diff and an include-container insert into another object |
-| `spans_includes` | `insertion` | 4.11: a side `start_mismatch` `include`; 5.9 |
-| `section_missing` | `insertion` | 4.7; 4.11; 5.9 |
-| `already_exists` | `insertion` | 4.11; 5.9 |
-| `shares_lines` | `insertion` (anchors); lib: `UpdateSourcePart` (merge) | 4.7 / 4.11; 5.8; 5.9: a chained declaration, a handler sharing its line |
+| `include_not_member` *(next minor)* | `member` | 4.11; 5.9: an include diff and an include-container insert into another object |
+| `spans_includes` *(next minor)* | `insertion` | 4.11: a side `start_mismatch` `include`; 5.9 |
+| `section_missing` *(next minor)* | `insertion` | 4.7; 4.11; 5.9 |
+| `already_exists` *(next minor)* | `insertion` | 4.11; 5.9 |
+| `shares_lines` *(next minor)* | `insertion` (anchors); lib: `UpdateSourcePart` (merge) | 4.7 / 4.11; 5.8; 5.9: a chained declaration, a handler sharing its line |
 | `range_outside`, `range_needs_one_target` | lib: `GetSourcePart` | 5.6 |
 | `range_with_size` | lib: each source read's `part: "size"` | 5.4 |
 | `filter_without_parts` | lib: `GetObjectOutline` | 5.5 |
 | `targets_empty` | lib: `GetSourcePart` | 5.6: zero targets, zero requests |
-| `edits_empty` | lib: `UpdateSourcePart` | 5.9: zero edits, zero requests |
-| `edits_with_source` | lib: compact `HandlerUpdate` | 5.10 |
-| `source_changed` | lib: `UpdateSourcePart` | 5.9: `hash`, `etag`, `include_moved` |
-| `edits_span_includes`, `edits_overlap` | lib: `UpdateSourcePart` | 5.9; 5.8 (`edits_overlap` in the merge) |
-| `relative_to_required` | lib: `UpdateSourcePart` schema | 5.9: zero requests |
-| `diff_malformed`, `hunks_overlap`, `hunks_order` | lib: `UpdateSourcePart` (diff parser) | 5.7: each `reason` and order |
-| `hunk_mismatch`, `hunk_outside` | lib: `UpdateSourcePart` (merge) | 5.8 |
-| `not_writable` | lib: `UpdateSourcePart` | 5.9: a function group's main source |
-| `insert_shape_mismatch` | lib: `UpdateSourcePart` | 5.9: both directions |
+| `edits_empty` *(next minor)* | lib: `UpdateSourcePart` | 5.9: zero edits, zero requests |
+| `edits_with_source` *(next minor)* | lib: compact `HandlerUpdate` | 5.10 |
+| `source_changed` *(next minor)* | lib: `UpdateSourcePart` | 5.9: `hash`, `etag`, `include_moved` |
+| `edits_span_includes`, `edits_overlap` *(next minor)* | lib: `UpdateSourcePart` | 5.9; 5.8 (`edits_overlap` in the merge) |
+| `relative_to_required` *(next minor)* | lib: `UpdateSourcePart` schema | 5.9: zero requests |
+| `diff_malformed`, `hunks_overlap`, `hunks_order` *(next minor)* | lib: `UpdateSourcePart` (diff parser) | 5.7: each `reason` and order |
+| `hunk_mismatch`, `hunk_outside` *(next minor)* | lib: `UpdateSourcePart` (merge) | 5.8 |
+| `not_writable` *(next minor)* | lib: `UpdateSourcePart` | 5.9: a function group's main source |
+| `insert_shape_mismatch` *(next minor)* | lib: `UpdateSourcePart` | 5.9: both directions |
 
 ## 1. `@mcp-abap-adt/interfaces-adt` (repository mcp-abap-adt-interfaces, `packages/interfaces-adt`)
 
@@ -317,11 +317,6 @@ it; the same task, the same repository).
   macro), a planted case per refusal, each rule proven load-bearing.
 - Commit: `feat(analyzer): the opening statement`.
 
-**Task 4.7 — insert anchors.**
-- Files: `src/scanner/anchors.ts` (`BlockEndScanner.anchors`).
-- Tests first: each anchor kind; `section_missing`; a shared `ENDCLASS` / `ENDINTERFACE` line.
-- Commit: `feat(analyzer): insert anchors`.
-
 **Task 4.8 — include links and readers.**
 - Files: `src/includes.ts`.
 - Interfaces: spec §2.2's link shapes (plain string comparison), `IncludeReaders`,
@@ -345,16 +340,16 @@ it; the same task, the same repository).
   (round trips, `undecodable`, `foreign_include`).
 - Commit: `feat(analyzer): ref`.
 
-**Task 4.11 — `AdtCodeAnalyzer`: `outline`, `resolve`, `part`, `member`, `insertion`.**
+**Task 4.11 — `AdtCodeAnalyzer`: `outline`, `resolve`, `part`.**
 - Files: `src/AdtCodeAnalyzer.ts`, `src/index.ts`.
 - Interfaces: `AdtCodeAnalyzerOptions`; the members only through `client`; the envelope over
   `AdtBatchConnection` on onprem and cloud, single navigation elsewhere; `source` and `outline`
-  given; the function module path; the etag from the wire answer; `resolve`, `part`, `member`
-  and `insertion` exactly as their spec §1.4 entries state.
+  given (the locked form: next minor, section 6); the function module path; the etag from the
+  wire answer; `resolve` and `part` exactly as their spec §1.4 entries state.
 - Tests first: `src/__tests__/calls.test.ts` (recording connection): spec §4.2's "Per call" cases
   (the variant A definition cases among them, on the one-include and the `SEWORKINGAREA`
   recordings, recorded read-only by task 4.13),
-  for `resolve`, `part`, `member` and `insertion`, each call's design §4.5 row exactly, every
+  for `resolve` and `part` (its unlocked form), each call's design §4.5 row exactly, every
   refusal of its spec §1.4 entry as a planted case beside a target that answers, and the
   connection that fails on any navigation of a `PE` or `PLE` fragment.
 - Commit: `feat(analyzer): AdtCodeAnalyzer`.
@@ -393,7 +388,9 @@ it; the same task, the same repository).
   each equal to its lines in the source read back, and every method's declaration of the test
   class and interface; which statement a local class's link navigates to on cloud, recorded into
   design §2; the outline names of every selection-screen event form the shared program has,
-  recorded into design §2 (the abbreviations). The `GET` handlers (spec §6's row, onprem, read-only): each
+  recorded into design §2 (the abbreviations). A local class's definition by variant A: on a one-include program
+  (the body answers the definition) and on `SEWORKINGAREA` (the body answers the implementation in
+  `…FC1`, the bodyless request the definition in `…FCL`), both recorded, sanitised, for task 4.11. The `GET` handlers (spec §6's row, onprem, read-only): each
   report's outline `GET` names recorded as SAP writes them into design §2 (a `LATE` and a
   `FIELDS` handler among them), every `GET` handler located by its name and occurrence, its
   boundaries equal to the source read back, every other `GET` ordinary and not an end; a name
@@ -429,12 +426,11 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 **Task 5.2 — lib's contracts.**
 - Files: `src/lib/sourceParts/types.ts`, exported from lib's public entry where an embedder needs
   them.
-- Interfaces: `CodeAnalyzer` (with `interfaces`), `CodeAnalyzerFactory`, `InsertContainer`, `Edit` (its four
-  variants), `UpdateSourcePartArgs`, and lib's refusal union with every payload of spec §1.5's
-  lib rows, discriminated on `code`.
-- Tests first: typechecks: each `Edit` variant accepted, each wrong combination (a class method
-  without `section`, an interface method with `implementation`) refused; each refusal code with
-  its payload, a wrong payload refused; the shipped `AdtCodeAnalyzer` assignable to `CodeAnalyzer`.
+- Interfaces: `CodeAnalyzer` (with `interfaces`), `CodeAnalyzerFactory`, and lib's refusal union
+  with every payload of spec §1.5's lib rows of the reads, discriminated on `code` (`InsertContainer`,
+  `Edit`, `UpdateSourcePartArgs` and the write rows: next minor, section 6).
+- Tests first: typechecks: each refusal code with its payload, a wrong payload refused; the
+  shipped `AdtCodeAnalyzer` assignable to `CodeAnalyzer`.
 - Commit: `feat(lib): the source-parts contracts`.
 
 **Task 5.3 — the hash and the seam.**
@@ -481,44 +477,13 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
   answer per element over a recording connection with the shipped analyzer.
 - Commit: `feat(read): GetSourcePart`.
 
-**Task 5.7 — the diff parser.**
-- Files: `src/lib/sourceParts/diff.ts`.
-- Tests first: the grammar of spec §5.6 and every `diff_malformed` reason; `new_start` for change,
-  pure addition and pure deletion, after adding and removing hunks; `hunks_order`,
-  `hunks_overlap`; the no-newline marker in valid and invalid places.
-- Commit: `feat(update): the unified diff parser`.
-
-**Task 5.8 — the merge.**
-- Files: `src/lib/sourceParts/merge.ts`.
-- Tests first: replace, insert at the analyzer's anchors, element- and include-relative diffs,
-  confinement (pure additions at `0`, `n`, `1 ≤ k < n`), `shares_lines`, `edits_overlap`, line
-  ends kept, the final line end kept, ABAP Doc lines untouched.
-- Commit: `feat(update): the merge`.
-
-**Task 5.9 — `UpdateSourcePart`.**
-- Files: `src/handlers/source/high/handleUpdateSourcePart.ts`, `src/lib/sourceParts/writeSequence.ts`
-  (spec §5.5 over `withLock`), the write group registrations.
-- Tests first (recording connection, the shipped analyzer): design §4.5's partial-update sequence
-  exactly in each case of spec §5.8 (full address, short form, a handler edit, a handler and a form);
-  the drift table; every safety case (zero `PUT`, `UNLOCK` sent); unlock after a failure past the
-  lock; the lock and write target per row of spec §2.2; `insert_shape_mismatch` both ways (a
-  class-shaped insert into an interface, an interface-shaped insert into a class),
-  `edits_span_includes`, `include_not_member`, `not_writable`; spec §5.8's events under the lock
-  (the second of two handlers replaced, the first untouched; an element diff of one handler;
-  `shares_lines`; `event_not_found`; `event_count_mismatch`) and its one-include cases (the `…P01` local method written there,
-  each planted refusal with zero `PUT`); a form `replace`, a method `insert` into a local class
-  and a local method's element diff in one call: one locked `part`, one envelope, `insertion`
-  making no request; `edits_empty` and `relative_to_required` with zero
-  requests; every row of "Every refusal and its test" assigned to this task.
-- Commit: `feat(update): UpdateSourcePart`.
-
 **Task 5.10 — compact.**
 - Files: `src/lib/compact/compactSchemas.ts`, `compactRoutes.ts`, `compactDescriptions.ts`,
   `compact-readonly-entries/src/handlers`, `compact-modify/src/handlers`.
 - Tests first: compact parity with the full tools on the same recordings (the `parts` view's
-  interfaces included); `edits_with_source`;
-  legacy compact schemas without the new fields.
-- Commit: `feat(compact): size, source_part, outline views and edits`.
+  interfaces included); legacy compact schemas without the new fields (`HandlerUpdate`'s
+  `edits`: next minor, section 6).
+- Commit: `feat(compact): size, source_part and outline views`.
 
 **Task 5.11 — sets, batch, legacy, descriptions.**
 - Files: the group definitions and `available_in`, `tools/batch-handlers.json`, the legacy sets,
@@ -541,17 +506,17 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 
 **Task 5.13 — live suites (Live: onprem and cloud).**
 - Files: `src/__tests__/integration/high/sourceParts/*.test.ts`.
-- Cases: every row of spec §6, each stating where it runs; the SAP storage measurement (text
-  sent, `sent_hash`, text read back, its hash, every difference recorded).
+- Cases: every row of spec §6, each stating where it runs (the writes and the storage
+  measurement: next minor, section 6).
 - Then one hard-mode run of the new tools per system.
 - Commit: `test(integration): source parts live, onprem and cloud`.
 
 **Task 5.14 — docs and the measured facts.**
-- Files: `docs/architecture/SOURCE_PARTS.md` (the storage measurement into §2),
+- Files: `docs/architecture/SOURCE_PARTS.md` (every measured fact of the run into §2),
   `docs/user-guide/SOURCE_PARTS.md` (new), the generated `AVAILABLE_TOOLS*.md`, `BATCH_MODE.md`,
   `README.md`, `HANDLER_EXPORTER.md`, `ARCHITECTURE.md` §5, `docs/development/tests/`, the
-  adt-clients ERRATA entry for the storage result (a follow-up PR there if it is new).
-- Commit: `docs: source parts for users and embedders; the measured storage`.
+  adt-clients ERRATA entries for what the runs measured (a follow-up PR there if new).
+- Commit: `docs: source parts for users and embedders`.
 
 **Task 5.15 — release 24.3.0 (Live: onprem and cloud).**
 - Full integration on onprem and cloud (the minor-release rule), every failure fixed first;
@@ -561,3 +526,54 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
   deleted, what they owe the future moved into the PR description.
 - Commit: `docs: CHANGELOG 24.3.0; the working documents leave`. Merge, tag and publish follow the
   release guide; `release:verify` after publishing.
+
+## 6. Next minor: the partial update
+
+24.3.0 is reads only (the goal). These steps are the next minor's, kept so it starts from them:
+nothing below is done in 24.3.0. The spec's §8 holds their contracts and tests.
+
+- In adt-code-analyzer: `member`, `insertion` and `part`'s locked form (spec §1.4, each marked),
+  with their spec §4.2 tests; the insert anchors below.
+
+**Task 4.7 — insert anchors.**
+- Files: `src/scanner/anchors.ts` (`BlockEndScanner.anchors`).
+- Tests first: each anchor kind; `section_missing`; a shared `ENDCLASS` / `ENDINTERFACE` line.
+- Commit: `feat(analyzer): insert anchors`.
+
+**Task 5.7 — the diff parser.**
+- Files: `src/lib/sourceParts/diff.ts`.
+- Tests first: the grammar of spec §8.2 and every `diff_malformed` reason; `new_start` for change,
+  pure addition and pure deletion, after adding and removing hunks; `hunks_order`,
+  `hunks_overlap`; the no-newline marker in valid and invalid places.
+- Commit: `feat(update): the unified diff parser`.
+
+**Task 5.8 — the merge.**
+- Files: `src/lib/sourceParts/merge.ts`.
+- Tests first: replace, insert at the analyzer's anchors, element- and include-relative diffs,
+  confinement (pure additions at `0`, `n`, `1 ≤ k < n`), `shares_lines`, `edits_overlap`, line
+  ends kept, the final line end kept, ABAP Doc lines untouched.
+- Commit: `feat(update): the merge`.
+
+**Task 5.9 — `UpdateSourcePart`.**
+- Files: `src/handlers/source/high/handleUpdateSourcePart.ts`, `src/lib/sourceParts/writeSequence.ts`
+  (spec §8.1 over `withLock`), the write group registrations.
+- Tests first (recording connection, the shipped analyzer): design §4.5's partial-update sequence
+  exactly in each case of spec §8.3 (full address, short form, a handler edit, a handler and a form);
+  the drift table; every safety case (zero `PUT`, `UNLOCK` sent); unlock after a failure past the
+  lock; the lock and write target per row of spec §2.2; `insert_shape_mismatch` both ways (a
+  class-shaped insert into an interface, an interface-shaped insert into a class),
+  `edits_span_includes`, `include_not_member`, `not_writable`; spec §8.3's events under the lock
+  (the second of two handlers replaced, the first untouched; an element diff of one handler;
+  `shares_lines`; `event_not_found`; `event_count_mismatch`) and its one-include cases (the `…P01` local method written there,
+  each planted refusal with zero `PUT`); a form `replace`, a method `insert` into a local class
+  and a local method's element diff in one call: one locked `part`, one envelope, `insertion`
+  making no request; `edits_empty` and `relative_to_required` with zero
+  requests; every row of "Every refusal and its test" assigned to this task.
+- Commit: `feat(update): UpdateSourcePart`.
+
+- In lib: `InsertContainer`, `Edit`, `UpdateSourcePartArgs` and the write refusal rows (task 5.2's
+  next-minor half); compact `HandlerUpdate`'s `edits` and `edits_with_source` (task 5.10's); the
+  write sets and `available_in` (task 5.11's).
+- Live: spec §8.4's rows and the SAP storage measurement (text sent, `sent_hash`, text read back,
+  its hash, every difference recorded into design §2 and the ERRATA); the shared objects'
+  write paths.

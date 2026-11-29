@@ -109,6 +109,8 @@ interface FullAddress {
   name: string;               // adtcore:name
   scope: readonly string[];   // enclosing names, outermost first
   side: Side;
+  /** An event handler only (spec §2.1): its place among the handlers of that event in `include`, from 1. */
+  occurrence?: number | undefined;
 }
 /** Resolved only when exactly one readable element matches. */
 type ShortAddress = Pick<FullAddress, 'type' | 'name'>
@@ -135,11 +137,9 @@ interface LocatedPart {
   include: string;
   text: string;                       // the include's whole text as read (or as given)
   etag?: string | undefined;          // the read's `etag` header, where SAP sent one
-  firstLine: number; lastLine: number;   // an event of several blocks: the first's first, the last's last
+  firstLine: number; lastLine: number;
   columns?: { start: number; end: number } | undefined;
   shares: Shares;
-  /** An event (spec §2.1): its blocks in source order, each whole lines; one entry when it occurs once. */
-  blocks?: readonly { firstLine: number; lastLine: number; shares: Shares }[] | undefined;
 }
 
 /** A refusal of the analyzer's own (spec §1.5). */
@@ -176,15 +176,13 @@ interface BlockEndScanner {
     | { kind: 'ok'; start: IOutlinePoint; end: IOutlinePoint }   // end: after the period
     | AnalyzerRefusal;
   /**
-   * Every block of the event `address` names in `text`, the include the outline names for it
-   * (spec §2.1): found by its statement, never navigated; in source order.
+   * The handler `address` names in `text`, the include the outline names for it (spec §2.1):
+   * the `address.occurrence`-th handler of that event there, found by its statement, never
+   * navigated; its end and its boundary check as any block's. `outlineCount` is how many
+   * handlers of that event the outline lists in that include.
    */
-  events(text: string, address: FullAddress):
-    | { kind: 'ok';
-        /** In source order; each block's own boundary check (design §5.4). */
-        blocks: readonly { firstLine: number; lastLine: number; shares: Shares }[];
-        /** The part's: `statement` if any block's is, else `line` if any block's is, else `none`. */
-        shares: Shares }
+  handler(text: string, address: FullAddress, outlineCount: number):
+    | { kind: 'ok'; firstLine: number; lastLine: number; shares: Shares }
     | AnalyzerRefusal;
 }
 
@@ -308,7 +306,9 @@ with the payload as fields.
 |---|---|---|
 | `not_found` | analyzer | `target` |
 | `ambiguous` | analyzer | `target`, `matches: FullAddress[]` |
-| `not_readable` | analyzer | `address` or `type`, `reason` (`informational` \| `get_events` \| `abbreviated_name`) |
+| `not_readable` | analyzer | `address` or `type`, `reason` (`informational` \| `abbreviated_name`) |
+| `get_unclassified` | analyzer | `address`, `include`, `line`, `reason` (`neither` \| `both`): a `GET` statement the scanner cannot classify (spec §2.1) |
+| `event_count_mismatch` | analyzer | `address`, `include`, `outline_count`, `found_count` |
 | `duplicate_address` | analyzer | `address` |
 | `ref_invalid` | analyzer | `reason` (`undecodable` \| `foreign_include`) |
 | `start_mismatch` | analyzer | `address`, `field` (`include` \| `type` \| `side` \| `name` \| `scope`), `line` |
@@ -337,7 +337,6 @@ with the payload as fields.
 | `hunk_outside` | lib | `edit`, `hunk`, `element_lines` |
 | `hunks_overlap`, `hunks_order` | lib | `edit`, `hunks: [number, number]` |
 | `shares_lines` | lib | `address`, `shares` |
-| `event_repeated` | lib | `address`, `blocks: { first_line, last_line }[]` |
 | `spans_includes` | lib | `includes: [string, string]` |
 | `section_missing` | lib | `address`, `section` |
 | `already_exists` | lib | `address` |
@@ -349,11 +348,19 @@ gives a member's failure: the response kept, SAP's message as SAP wrote it.
 
 ## 2. Shared tables
 
-### 2.1 Event statements (design §5.2, the `PE` row)
+### 2.1 Event handlers (design §5.2, the `PE` row)
 
-An event statement is recognised by its leading tokens, compared case-insensitively:
+The code holds an event's **handler**, not the event: the event belongs to the runtime or to the
+logical database attached to the report (the owner). A report or an include can hold any number
+of handlers, several of one event among them (ABAP keyword documentation, *Event blocks*,
+`ABENEVENT_BLOCKS`: except `AT SELECTION-SCREEN …` and `GET …`, an event block can be specified
+several times). **Each handler is its own part.** SAP's outline lists each as its own entry, the
+same name and link each time (measured onprem 2026-11-29, design §2).
 
-| Leading tokens | Opens an event block |
+**The statements that open a handler**, a closed list from the keyword documentation's event
+keywords, compared case-insensitively by their leading tokens:
+
+| Leading tokens | Opens a handler |
 |---|---|
 | `LOAD-OF-PROGRAM` | yes |
 | `INITIALIZATION` | yes |
@@ -365,61 +372,79 @@ An event statement is recognised by its leading tokens, compared case-insensitiv
 | `AT LINE-SELECTION` | yes |
 | `AT USER-COMMAND` | yes |
 | `AT PF<nn>` (`PF` followed by digits only) | yes |
+| `GET <node> [LATE] [FIELDS f1 f2 …]` (`ABAPGET-`: a logical database event) | yes, when the `GET` rule below classifies it so |
 | `AT` with anything else (`AT FIRST`, `AT NEW`, `AT END OF`, `AT LAST`) | no: a control level in a loop |
-| `GET <node>` | not handled: `GET` is also an ordinary statement (`GET TIME`, …) |
 
-- **Start: never navigated** (goal; design §2, 2026-11-29: SAP's handler dumps `GETWA_NOT_ASSIGNED`
+**The `GET` rule.** Every statement in the include whose first token is `GET` is classified,
+from the keyword documentation:
+
+- **ordinary**: its second token is one of `BADI`, `BIT`, `CURSOR`, `DATASET`, `LOCALE`,
+  `PARAMETER`, `PERMISSIONS`, `PF-STATUS`, `PROPERTY`, `REFERENCE`, `RUN` (`GET RUN TIME`) or
+  `TIME` (`GET TIME`, `GET TIME STAMP`). These are the `GET` entries of the alphabetical
+  statement list (`ABENABAP_SHORTREF`) plus the EML `GET PERMISSIONS` (`ABAPGET_PERMISSIONS_SHORT`,
+  `…_LONG`, `…_DYN`). That list states it is out of maintenance and not guaranteed complete, and
+  it lacks `GET PERMISSIONS`; so the list is a closed table of this package, changed only with a
+  documentation reference;
+- **a logical database handler**: exactly `GET <node>`, then optionally `LATE`, then optionally
+  `FIELDS` with one or more names, then the period; `<node>` one name token;
+- **refused**, `get_unclassified`, naming its line: a `GET` that is neither (`neither`), or that
+  is both (`both`: a node named like an ordinary form's second token, `GET TIME.` read as a node
+  `TIME` or as `GET TIME`). The scanner never guesses.
+
+A refusal applies to every handler whose end is decided by a scan over that line: every handler
+of the include whose start precedes it and whose end would follow it. Blocks with their own
+terminator (`FORM`, `METHOD`, …) are not affected. This rule replaces the outline-based
+`GET`-event rule: nothing is read but the include, so a `ref` read needs no outline.
+
+- **Start: never navigated** (design §2, 2026-11-29: SAP's handler dumps `GETWA_NOT_ASSIGNED`
   without a body and answers `ED` `053` with one). The outline names the event and its include;
-  `scanner.events` reads that include alone with the lexer and takes every statement that opens
-  an event block (the table) and whose name matches (identity, below). Nothing is requested for
-  it but the include's source `GET`.
+  `scanner.handler` reads that include alone and takes the `occurrence`-th statement that opens
+  a handler of that event.
 - **Identity**: the statement's tokens up to its `.`, blanks collapsed, equal the outline's name,
   compared case-insensitively. A statement that opens another event is not a candidate.
+- **Addressing**: a handler's address carries `occurrence`, its place among that event's
+  handlers in the include, in source order, from 1. The outline's entries of one event in one
+  include are numbered in their order; the scanner counts the handlers it finds. A count that
+  differs from the outline's (`outline_count` against `found_count`) refuses every handler of
+  that event in that include, `event_count_mismatch`; a single outline entry for an event the
+  include holds twice is such a mismatch. With `occurrence`, two handlers of one event never
+  share a full address. A short form `{ type: "PE", name }` of an event with several handlers is
+  `ambiguous`, listing each by its occurrence.
 - **Abbreviated names** (measured onprem 2026-11-29, design §2): SAP's outline names
   `AT SELECTION-SCREEN ON VALUE-REQUEST FOR CHABASNM` as `AT ... VALUE ... CHABASNM`. A name that
-  contains `...` is not the statement's text, and how SAP abbreviates the other forms is not
-  measured, so such an event is informational (`not_readable` `abbreviated_name`) until the
-  forms are measured; a live task records them (plan 4.13).
-- **One element per event and include** (P1 #6; measured onprem 2026-11-29, design §2: SAP emits
-  one outline entry per block, the same name and the same link each time). Before the
-  duplicate-address rule (design §5.0), the analyzer consolidates every `PE` entry of the same
-  name and include into one element; so a repeated event is one readable element whether SAP
-  lists it once or once per block, and the duplicate-address rule never sees its repetitions.
-- **Every occurrence is one part.** The ABAP keyword documentation (*Event blocks*,
-  `ABENEVENT_BLOCKS`): except for `AT SELECTION-SCREEN …` and `GET …`, an event block can be
-  specified several times in a program; when the event occurs, all its blocks run in the order
-  they occur. So the part is every block of the event in the include, in source order, each with
-  its own end (below), answered as `blocks`; the lines between blocks are not part of it.
-- **None** in the include is `event_not_found`; no other include is searched, so blocks of the
-  same event in another include of the program are not part of this one.
+  contains `...` is not the statement's text, and SAP's other abbreviations are not measured, so
+  such a handler is informational (`not_readable` `abbreviated_name`) until they are; plan 4.13
+  records them.
+- **End**: the last statement before the next statement that opens a handler (above, `GET`
+  handlers included), or `FORM`, `MODULE`, `FUNCTION`, `CLASS … IMPLEMENTATION`, or before the
+  include's end.
+- **Refused inside a handler's range**: `CLASS … DEFINITION`, `INTERFACE`, `DEFINE` (`bad_nesting`:
+  whole lines would carry a declaration that is not the handler's); `INCLUDE` (`crosses_include`).
+- **None** with that occurrence in the include is `event_not_found`; no other include is searched.
 - **Implicit `START-OF-SELECTION`.** The same documentation: `START-OF-SELECTION` can also exist
   implicitly (statements outside any processing block of an executable program). Such statements
-  carry no event statement, so they are not found and are not part of the answer.
-- **End**: the last statement before the next statement that opens an event block (above), or
-  `FORM`, `MODULE`, `FUNCTION`, `CLASS … IMPLEMENTATION`, or before the include's end.
-- **Refused inside an event's range**: `CLASS … DEFINITION`, `INTERFACE`, `DEFINE` (`bad_nesting`:
-  whole lines would carry a declaration that is not the event's); `INCLUDE` (`crosses_include`).
-- **`GET` events**: when the outline lists any `PE` whose name starts with `GET`, every event of
-  that program is `not_readable` `get_events`, since their ends could run over a `GET` event.
-  This is decided on every addressing path: by address and short form from the outline the read
-  already takes; by `ref`, a `PE` target makes the read take the program's outline too (spec
-  §2.3), so a `ref` made before a `GET` event appeared is refused like any other; under the lock,
-  on its one outline read under the lock.
+  carry no event statement; they are no handler and no part.
 - **A local class's event (`PLE`) is not a part**: it is informational, declared in its class's
   definition block and read with it (`not_readable` `informational` as a target).
 
 Unit inputs, each a planted case asserting its result and that no navigation is requested:
-every row as the start; every row as the end of a preceding event; `AT FIRST`, `AT NEW`,
-`GET TIME` inside an event (not an end); each refused statement inside an event; a program with
-a `GET` event; an event occurring once; `START-OF-SELECTION` occurring three times with a form
-and another event between (one part of three blocks, in source order, the lines between left
-out); the statement in another case (`start-of-selection.`), with a comment after it, chained
-(`START-OF-SELECTION.` on a line with another statement: `shares`), inside a comment, a literal
-or a macro body (not a candidate); `AT SELECTION-SCREEN ON p_a` beside `AT SELECTION-SCREEN ON
-p_b` (only the named one); the event only in another include of the program (`event_not_found`,
-no `GET` of any other include); no occurrence (`event_not_found`); statements before the first
-event of an executable program (implicit, not in the part); a `PLE` target (`not_readable`). Each
-rule proven load-bearing: the rule deleted, its case red, reverted.
+every row as the start; every row as the end of a preceding handler; `AT FIRST`, `AT NEW` inside
+a handler (not an end); each refused statement inside a handler; one handler; three handlers of
+`START-OF-SELECTION` with a form and another handler between, each its own part by occurrence 1,
+2, 3; occurrence 4 (`event_not_found`); the outline listing two and the include holding three
+(`event_count_mismatch`), and one entry for two handlers (the same); the statement in another
+case, with a comment after it, sharing its line (`shares`), inside a comment, a literal or a macro
+body (not a candidate); `AT SELECTION-SCREEN ON p_a` beside `AT SELECTION-SCREEN ON p_b`; the
+event only in another include (`event_not_found`, no `GET` of any other include); statements
+before the first handler (implicit, not a part); a `PLE` target (`not_readable`); the `GET` rule:
+each ordinary form (`GET TIME FIELD t.`, `GET TIME STAMP FIELD ts.`, `GET RUN TIME FIELD r.`,
+`GET BIT …`, `GET BADI …`, `GET CURSOR …`, `GET DATASET …`, `GET LOCALE …`, `GET PARAMETER …`,
+`GET PF-STATUS …`, `GET PROPERTY …`, `GET REFERENCE …`, `GET PERMISSIONS …`) inside a handler, not
+an end; `GET spfli.`, `GET spfli LATE.`, `GET spfli FIELDS carrid connid.`, `GET spfli LATE FIELDS
+carrid.` as handler starts ending the handler before; `GET TIME.` (`get_unclassified` `both`);
+`GET spfli INTO x.` and `GET.` (`neither`); a `GET` line refusing the handler whose range spans it
+and not a `FORM` that contains it; a `ref` read of a handler with no outline request. Each rule
+proven load-bearing: the rule deleted, its case red, reverted.
 
 ### 2.2 Includes: link shape, reader, lock target, write
 
@@ -451,8 +476,9 @@ cloud (both measured), one by one on any other variant.
 | part: class or interface, by address | the outline; one source `GET` per distinct include |
 | part: class or interface, by `ref` | one source `GET` per distinct include (no outline, no navigation) |
 | part: program, include or function group, by address | the outline (a group: both); navigation of every target but events; one source `GET` per distinct `address.include` (spec §4.1, "One include") |
-| part: program, include or function group, by `ref` | navigation of every target but events; one source `GET` per distinct include (no outline, except for an event target: then the outline first, for the `GET`-event rule and the event's include) |
-| part: an event, by any addressing | the outline; the source `GET` of the include the outline names for it; **never a navigation** |
+| part: program, include or function group, by `ref` | navigation of every target but handlers; one source `GET` per distinct include; no outline |
+| part: an event handler, by address or short form | the outline; the source `GET` of `address.include`; **never a navigation** |
+| part: an event handler, by `ref` | the source `GET` of `address.include` only (the outline count is the `ref`'s, spec §4.1); **never a navigation** |
 | part: several targets in one include | as above, the source `GET` once |
 | part: targets in two includes | as above, one source `GET` per include |
 | part: function module (`FUGR/FF`, as the object or by address or `ref`) | the module's source `GET` (no outline, no navigation) |
@@ -533,8 +559,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   envelope. It never calls `makeAdtRequest` and writes no ADT path beyond the shape constants of
   spec §2.2.
 - **Readable and addresses** per design §5.0: `scope` from the outline's nesting;
-  `duplicateAddress` marking (after the event consolidation of spec §2.1); a short form resolved
-  only to exactly one match.
+  `duplicateAddress` marking (a handler's `occurrence` keeps its address unique, spec §2.1); a
+  short form resolved only to exactly one match.
 - **One include** (the owner's rule). A local class and an event are part of the code unit
   that holds them, one include. For a local class's definition, a local method and an event,
   the part is read from that include, a definition's navigation body is that include's source,
@@ -559,7 +585,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     SAP states no implementation start there; its methods stay readable as local methods.
   No path crosses includes: what is read, navigated, locked and written is `address.include`.
 - **`ref`**: base64url of the UTF-8 JSON
-  `{ "v": 1, "address": FullAddress, "link": string, "position"?: { "start": [l, c], "end": [l, c] } }`.
+  `{ "v": 1, "address": FullAddress, "link": string, "position"?: { "start": [l, c], "end": [l, c] }, "handlers"?: number }`
+  (`handlers`: an event handler's outline count, spec §2.1).
   Anything that does not parse to exactly this shape is `ref_invalid` `undecodable`; an
   `address.include` that does not start with the object's own ADT address is `foreign_include`.
   A class or interface `ref` takes its `position`'s start; a program `ref` navigates its `link`.
@@ -596,8 +623,10 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   then passes `locate` (identity, nesting, boundary): a start that reads as the other side is
   `start_mismatch` `side`, and no statement is searched for instead. In a global class's local
   includes the class outline gives the positions (spec §4.1's class path), so no navigation.
-- **Events** are never navigated: `scanner.events` on the include the outline names (spec §2.1).
-  The `LocatedPart` carries `blocks`; `firstLine` / `lastLine` span them.
+- **Event handlers** are never navigated: `scanner.handler` on the include the outline names
+  (spec §2.1), each handler its own part. A handler's `ref` carries the outline's count of that
+  event's handlers in its include, so a `ref` read checks `event_count_mismatch` without an
+  outline; the locked write checks it on O.
 - **A local class's event (`PLE`)** is informational.
 - `LocatedPart.etag` is the `etag` header of the source read's wire answer.
 - No hashing, no cache, no regular expression, no timer.
@@ -620,9 +649,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
 - **`member` and `insertion`** (unit): a listed include, an element's include, a class local
   include with no element, a module; an include of another program (`include_not_member`); each
   anchor kind; `section_missing`; a shared `ENDCLASS` line; `already_exists`; `spans_includes`.
-- **`GET` events** (unit): an event read by address, by short form and by a `ref` made before a
-  `GET` event was added: each `not_readable` `get_events`, the `ref` read's trace including the
-  outline.
+- **`GET` rule** (unit): spec §2.1's `GET` cases by address, short form and `ref`, the `ref`
+  read's trace holding the source `GET` alone.
 - **Boundary** (unit): `ENDMETHOD. METHOD b.`; a chained declaration; a trailing comment and pragma
   after the end (accepted); ABAP Doc above a declaration (outside the part).
 - **Addresses and `ref`** (unit): duplicates; the short form with zero, one, two matches; `ref`
@@ -690,7 +718,7 @@ design §6.1, by the trace of spec §2.3:
   (`start_mismatch`, `no_end`, `unlexable`, `inside_macro`) is that element's `AnalyzerRefusal`. The other elements answer. SAP's
   refusal of the envelope itself is the call's `SapAnswer`, never a partial success.
 - No limit: every element asked is navigated, in one envelope; every entry's text is answered.
-- A `GET` event in the outline changes nothing here: events have no interface.
+- Event handlers have no interface; nothing here reads or classifies them.
 
 ## 5. mcp-abap-adt 24.3.0
 
@@ -767,10 +795,7 @@ carries no address and answers its refusal.
 `targets` (each `{ address }` or `{ ref }`, at least one, else `targets_empty`), `start_line` /
 `end_line` (relative to the element; only with one target, else `range_needs_one_target`).
 Answers per element: `address`, `include`, `text` (its lines, or the range), `first_line`,
-`last_line`, `line_count`, `shares`, and the include's `source_hash` and `etag?`. An event of
-several blocks answers `blocks: [{ first_line, last_line, text }]` in source order in place of
-`text`, `first_line` and `last_line` spanning them; `start_line` / `end_line` on it is
-`event_repeated`. A range outside
+`last_line`, `line_count`, `shares`, and the include's `source_hash` and `etag?`. A range outside
 the element is `range_outside`.
 
 ### 5.5 `UpdateSourcePart` (write sets)
@@ -806,9 +831,8 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
 
 ### 5.6 The merge and the diff grammar
 
-- `replace`: the element's whole lines; `shares_lines` when `shares` is not `none`; an event of
-  more than one block is `event_repeated` (as is an element-relative diff of it); a
-  `relative_to: "include"` diff stays open for it.
+- `replace`: the element's whole lines (an event handler: that one handler's); `shares_lines`
+  when `shares` is not `none`.
 - `insert`: lib splices the code at the anchors `analyzer.insertion` answered (after
   `afterLine`, after `definitionAfterLine` and before `implementationBeforeLine`, before
   `definitionBeforeLine`); every check is the analyzer's (spec §4.1), so lib runs no lexer of its
@@ -870,10 +894,10 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
   before any change, green, then kept green).
 - **Size** (unit): every tool of spec §5.2; empty source, final line feed, CRLF, mixed line ends;
   `etag` taken from the wire answer's header and absent when SAP sends none; hash known vectors.
-- **Events in the outline** (unit): SAP's one entry per block (the recorded
-  `END-OF-SELECTION` twice) and a single entry for a repeated event both give one readable
-  element whose part has every block; an abbreviated name (`AT ... VALUE ... CHABASNM`)
-  informational `abbreviated_name`.
+- **Handlers in the outline** (unit): SAP's one entry per handler (the recorded
+  `END-OF-SELECTION` twice) gives two readable elements, occurrence 1 and 2, each its own
+  address and `ref`; a single entry for two handlers is `event_count_mismatch` for both; an
+  abbreviated name (`AT ... VALUE ... CHABASNM`) informational `abbreviated_name`.
 - **Outline** (unit): without `view` byte-identical to today's answers on the recorded documents;
   the views and filters; no view chosen by size (a 3 MB recorded outline answers whole when
   asked, `kinds` only when asked).
@@ -919,16 +943,15 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     right and whose end lies at a later method's `ENDMETHOD`** (`end_mismatch`); an
     include-relative diff and an include-container insert into an include of another object
     (`include_not_member`); a class-shaped method insert into an interface
-    (`insert_shape_mismatch`); an event `replace` in a program with a `GET` event; a `replace`
-    and an element-relative diff of an event of two blocks (`event_repeated`); an event `replace`
-    whose event T no longer holds (`event_not_found`), with no navigation in the trace;
+    (`insert_shape_mismatch`); a handler `replace` whose range spans an unclassifiable `GET`
+    (`get_unclassified`); a handler `replace` whose occurrence T no longer holds
+    (`event_not_found`); a handler count in T that differs from O's (`event_count_mismatch`);
+    each with no navigation in the trace;
 
-  - events under the lock (P1 #3): a single-block event `replace` written, the `PUT` body T with
-    the block's lines replaced; a single-block event whose statement shares its line
-    (`… . START-OF-SELECTION.`) refused `shares_lines`; a repeated event's `replace` and
-    element-relative diff `event_repeated`, its include-relative diff written; the part's
-    `shares` the aggregate of its blocks (one block `line`, the other `none`: `line`); no
-    navigation in any of these traces;
+  - handlers under the lock: the second of two `START-OF-SELECTION` handlers replaced, the `PUT`
+    body T with that handler's lines replaced and the first untouched; an element-relative diff
+    of the first; a handler whose statement shares its line (`… . START-OF-SELECTION.`) refused
+    `shares_lines`; no navigation in any of these traces;
   - one include (the owner's rule), on a recorded function group whose local method's link
     names `…D01` and whose navigation answers `…P01`: the `parts` view gives the method
     `address.include` `…P01`; its part read reads `…P01` only; its `replace` locks the `…P01`
@@ -988,7 +1011,7 @@ available there; "unit" is covered by unit tests only.
 | class local includes | part, replace under the class's lock, ABAP Doc kept | live | live |
 | interface | size, outline views, part, replace, insert method | live | live |
 | program (main) | size, outline views, part (event, form, module, local class definition and implementation, local method), replace, insert form | live | — (no outline, no writes) |
-| program events | part of an event occurring once and of one occurring twice (`blocks`), each equal to its lines in the source read back; the trace without a navigation; `event_repeated` on its replace; a `PLE` target refused | live | — |
+| program event handlers | each handler a part (an event with one handler and one with two, by occurrence), equal to its lines in the source read back; the trace without a navigation; a replace of the second handler; a `PLE` target refused | live | — |
 | local class definition by navigation with the source | the program's and the function group's local classes: the `definition` part starts at `CLASS … DEFINITION` (the measured answer of design §2 on the program, measured on the function group by this run) | live | live (function group) |
 | program interfaces in `parts` | every form's and module's statement equal to its lines in the source read back; every local class's and local interface's definition equal to its definition part; local methods `in`; events none | live | — (no outline) |
 | function group interfaces in `parts` | as for a program, on the shared function group (a local class defined in its own include among them) | live | live (records which statement a local class navigates to on cloud, into design §2) |

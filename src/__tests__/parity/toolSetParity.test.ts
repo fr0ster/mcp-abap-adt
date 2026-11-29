@@ -969,7 +969,8 @@ for (const transportName of [
         // A table's technical settings and the text elements: four more.
         // abapGit on premise, always listed: ten more.
         // The read envelopes' four tools (#392): four more.
-        assert.equal(full.tools.length, onStdio ? 285 : onHttp ? 285 : 283);
+        // GetSourcePart (#401): one more.
+        assert.equal(full.tools.length, onStdio ? 286 : onHttp ? 286 : 284);
         {
           const actual = full.tools;
           for (const expected of [
@@ -994,7 +995,8 @@ for (const transportName of [
         // The other reads of core (24.3.0): the 14 checks, the
         // service binding types and validation, the 28 per-type version
         // tools and the 3 memory snapshot reads, 47 more.
-        assert.equal(fullRo.tools.length, onStdio ? 133 : onHttp ? 134 : 132);
+        // GetSourcePart (#401): one more.
+        assert.equal(fullRo.tools.length, onStdio ? 134 : onHttp ? 135 : 133);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

@@ -170,8 +170,6 @@ interface AnalyzerMembers {
   outline: IAdtObjectOutlineReadable<string>;          // rawDocument
   navigation: IAdtNavigationTargetReadable<string>;    // rawDocument
   sources: IncludeReaders;                             // wireItself: text and headers
-  /** Spec §2.1's logical-database context: the program's and the include's metadata reads (rawDocument). */
-  metadata: { program: ProgramMetadataReader; include: IncludeMetadataReader };
 }
 type AnalyzerMembersFactory = (connection: IAbapConnection) => AnalyzerMembers;
 
@@ -200,19 +198,13 @@ interface BlockEndScanner {
    * navigated; its end and its boundary check as any block's. `outlineCount` is how many
    * handlers of that event the outline lists in that include.
    */
-  handler(text: string, address: FullAddress, outlineCount: number, context: GetContext):
+  handler(text: string, address: FullAddress, outlineCount: number, getNodes: readonly string[]):
     | { kind: 'ok'; firstLine: number; lastLine: number; shares: Shares }
     | AnalyzerRefusal;
 }
 
-/**
- * Spec §2.1: what the `GET` rule needs, acquired by the analyzer from the metadata reads (the
- * scanner reads nothing). `unknown`: a program include with no or several `contextRef`s.
- */
-type GetContext =
-  | { kind: 'no_logical_database' }               // also every function group include and module
-  | { kind: 'logical_database'; name: string }
-  | { kind: 'unknown' };
+/** Spec §2.1: the `<node>`s of the outline's `GET` handlers, the only `GET`s that open one. */
+type GetNodes = readonly string[];
 
 /** Spec §1.4 `interfaces`: how an element is called, without reading it. */
 type ElementInterface =
@@ -258,11 +250,7 @@ interface AdtCodeAnalyzerOptions {
   client: AnalyzerMembersFactory;
   connection: IAbapConnection;
   variant: 'onprem' | 'cloud';
-  readings: { outline: typeof readObjectOutline; navigation: typeof readNavigationTarget;
-    /** adt-strategies: `program:logicalDatabase/program:ref/@adtcore:name`, absent when none. */
-    logicalDatabase: typeof readProgramLogicalDatabase;
-    /** adt-strategies: every `include:contextRef` of an include's metadata. */
-    includeContexts: typeof readIncludeContexts };
+  readings: { outline: typeof readObjectOutline; navigation: typeof readNavigationTarget };
   scanner: BlockEndScanner;
   logger?: ILogger | undefined;
 }
@@ -345,7 +333,7 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
 **`outline(object, { version })`** → `Located<SourceOutline>`.
 - Answers SAP's document, its tree (`readObjectOutline`) and `elements`: every element SAP lists,
   with its status from design §4.5's element-kind table. A part carries a canonical `address`
-  and `ref` (a handler's with its `occurrence` and the `ref`'s `handlers` count); a local method
+  and `ref` (a handler's with its `occurrence`, and the `ref`'s `handlers` count and `getNodes`); a local method
   carries `provisional` and neither; an informational element carries neither (an abbreviated
   handler name is informational, `abbreviated_name`), each with its `informational.reason`.
   `scope` from the outline's nesting; two entries of one full address both `duplicate_address`
@@ -391,7 +379,7 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   target table: a class's or interface's element at SAP's position; a form, module, local
   interface, local class or local method by navigation (a local class's definition with its link
   include's source as the body, or `source.text` when given); an event handler by
-  `scanner.handler` with the `GetContext` from the context metadata (spec §2.1), never
+  `scanner.handler` with the call's `GET` nodes (spec §2.1: the outline's, or a `ref`'s), never
   navigated, also by `ref`; a function module as its whole source. Every start then passes
   `scanner.locate`: identity, the end derived from the text, the boundary check.
 - Per-target refusals: those of `resolve`; `not_readable` (or `duplicate_address`) for an
@@ -402,8 +390,8 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   `source` is given and the target's include differs from `source.include`; `side`, `type`,
   `name`, `scope`); `end_mismatch`; `bad_nesting`; `unbalanced`; `crosses_include`; `no_end`;
   `inside_macro`; `unlexable`; `include_unknown`; for a handler `event_not_found`,
-  `event_count_mismatch`, `get_unclassified`; SAP refusing one navigation, one metadata read or
-  one include's source `GET`: the targets that needed it get that `SapAnswer`.
+  `event_count_mismatch`; SAP refusing one navigation or one include's source `GET`: the
+  targets that needed it get that `SapAnswer`.
 - Call-level: SAP refusing the outline or the envelope.
 - Requests: §4.5 `part`, including its locked form when `source` and `outline` are given.
 
@@ -460,7 +448,6 @@ with the payload as fields.
 | `not_found` | `resolve`, `part` | `target`, `dropped?: DroppedCandidate[]` (spec §1.3) |
 | `ambiguous` | `resolve`, `part` | `target`, `matches: FullAddress[]` |
 | `not_readable` | `outline` (status), `resolve`, `part` | `address` or `type`, `reason` (`informational` \| `abbreviated_name`) |
-| `get_unclassified` | `part` | `address`, `include`, `line`, `reason` (`neither` \| `both` \| `no_context`): a `GET` statement the scanner cannot classify (spec §2.1) |
 | `event_count_mismatch` | `part` | `address`, `include`, `outline_count`, `found_count` |
 | `duplicate_address` | `outline` (status), `resolve`, `part`, `interfaces` | `address` |
 | `ref_invalid` | `resolve`, `part` | `reason` (`undecodable` \| `foreign_include`) |
@@ -525,47 +512,21 @@ keywords, compared case-insensitively by their leading tokens:
 | `AT LINE-SELECTION` | yes |
 | `AT USER-COMMAND` | yes |
 | `AT PF<nn>` (`PF` followed by digits only) | yes |
-| `GET <node> [LATE] [FIELDS f1 f2 …]` (`ABAPGET-`: a logical database event) | yes, when the `GET` rule below classifies it so |
+| `GET <node> [LATE] [FIELDS f1 f2 …]` (`ABAPGET-`: a logical database event) | yes, only for a `<node>` the outline names (the `GET` rule below) |
 | `AT` with anything else (`AT FIRST`, `AT NEW`, `AT END OF`, `AT LAST`) | no: a control level in a loop |
 
-**The `GET` rule.** A `GET <node>` handler exists only in an executable program with a logical
-database attached (keyword documentation, `ABAPGET-`). SAP states the attachment in the
-program's metadata (measured onprem 2026-11-29, design §2): `GET /sap/bc/adt/programs/programs/<p>`
-answers `<program:logicalDatabase><program:ref adtcore:name="…"/></program:logicalDatabase>` for
-a program with one and no such element for a program without; an include's metadata
-(`/programs/includes/<i>`) names its main program in `include:contextRef`. So, before
-classifying, the analyzer reads the context of the include holding the handler:
-
-- a program's main source: that program's metadata;
-- a program include: the include's metadata, then the metadata of its one `contextRef`
-  program; no `contextRef`, or more than one, is `no_context` for every `GET` of the include;
-- a function group's include or module: none (a function pool has no logical database), no read.
-
-**Without a logical database no `GET` is a handler**: every `GET` statement is ordinary and ends
-nothing. **With one**, every statement whose first token is `GET` is classified from the keyword
-documentation:
-
-- **ordinary**: its second token is one of `BADI`, `BIT`, `CURSOR`, `DATASET`, `LOCALE`,
-  `PARAMETER`, `PERMISSIONS`, `PF-STATUS`, `PROPERTY`, `REFERENCE`, `RUN` (`GET RUN TIME`) or
-  `TIME` (`GET TIME`, `GET TIME STAMP`). These are the `GET` entries of the alphabetical
-  statement list (`ABENABAP_SHORTREF`) plus the EML `GET PERMISSIONS` (`ABAPGET_PERMISSIONS_SHORT`,
-  `…_LONG`, `…_DYN`). That list states it is out of maintenance and not guaranteed complete, and
-  it lacks `GET PERMISSIONS`; so the list is a closed table of this package, changed only with a
-  documentation reference;
-- **a logical database handler**: exactly `GET <node>`, then optionally `LATE`, then optionally
-  `FIELDS` with one or more names, then the period; `<node>` one name token;
-- **refused**, `get_unclassified`, naming its line: a `GET` that is neither (`neither`), or that
-  is both (`both`: a node named like an ordinary form's second token, `GET TIME.` read as a node
-  `TIME` or as `GET TIME`). The scanner never guesses.
-
-**The cost**: a handler adds the context metadata reads, one for a program's main source, two
-for a program include, none in a function group; where they come in each call is design §4.5.
-
-A refusal applies to every handler whose end is decided by a scan over that line: every handler
-of the include whose start precedes it and whose end would follow it. Blocks with their own
-terminator (`FORM`, `METHOD`, …) are not affected. This rule replaces the outline-based
-`GET`-event rule: it reads the include and its context metadata, never the outline, so a `ref`
-read needs no outline.
+**The `GET` rule.** A `GET <node>` is a handler only where SAP's outline names that handler:
+a `PE` element named `GET <node>` (measured onprem 2026-11-29, design §2: a program with a
+logical database lists `GET PERNR` among its events, our test program with none lists no `GET`;
+the logical-database attribute of a program's metadata is set on programs with none, so it
+decides nothing and is not read). The **`GET` nodes** of a call are the `<node>`s of the
+outline's `GET` handlers (O under the lock; the outline the call reads; a `ref`'s `getNodes` on
+a read by `ref` alone). A statement is a `GET` handler's start when it is exactly `GET <node>`,
+then optionally `LATE`, then optionally `FIELDS` with one or more names, then the period, and
+`<node>` is one of those nodes, compared case-insensitively. **Every other `GET` is an ordinary
+statement and ends nothing.** Nothing is refused for a `GET`, and no request is made for it: the
+rule reads the include and the nodes the call already has, so a `ref` read needs no outline,
+and a stale `ref` is caught by its nodes and its count against the include (`event_count_mismatch`).
 
 - **Start: never navigated** (design §2, 2026-11-29: SAP's handler dumps `GETWA_NOT_ASSIGNED`
   without a body and answers `ED` `053` with one). The outline names the event and its include;
@@ -608,19 +569,14 @@ case, with a comment after it, sharing its line (`shares`), inside a comment, a 
 body (not a candidate); `AT SELECTION-SCREEN ON p_a` beside `AT SELECTION-SCREEN ON p_b`; the
 event only in another include (`event_not_found`, no `GET` of any other include); statements
 before the first handler (implicit, not a part); a `PLE` target (`not_readable`); the `GET` rule:
-each ordinary form (`GET TIME FIELD t.`, `GET TIME STAMP FIELD ts.`, `GET RUN TIME FIELD r.`,
-`GET BIT …`, `GET BADI …`, `GET CURSOR …`, `GET DATASET …`, `GET LOCALE …`, `GET PARAMETER …`,
-`GET PF-STATUS …`, `GET PROPERTY …`, `GET REFERENCE …`, `GET PERMISSIONS …`) inside a handler, not
-an end; `GET spfli.`, `GET spfli LATE.`, `GET spfli FIELDS carrid connid.`, `GET spfli LATE FIELDS
-carrid.` as handler starts ending the handler before; `GET TIME.` (`get_unclassified` `both`);
-`GET spfli INTO x.` and `GET.` (`neither`); a `GET` line refusing the handler whose range spans it
-and not a `FORM` that contains it; a `ref` read of a handler with no outline request; the
-context: a program without a logical database whose include holds `GET spfli.` and `GET TIME.`
-(both ordinary, no end, no refusal); the same text with a logical database (`GET spfli.` a
-handler start, `GET TIME.` `both`); a program include with one `contextRef` (two metadata reads),
-with none and with two (`no_context` on its `GET`s, its handlers without a `GET` read as usual);
-a function group include (no metadata read, every `GET` ordinary); the recorded metadata of a
-program with a logical database and of one without. Each rule
+with the nodes `[SPFLI]`, `GET spfli.`, `GET spfli LATE.`, `GET spfli FIELDS carrid connid.`,
+`GET spfli LATE FIELDS carrid.` as handler starts ending the handler before; with the same
+nodes, `GET sflight.` (a node not named), `GET TIME.`, `GET TIME FIELD t.`, `GET spfli INTO x.`
+and `GET.` ordinary, no end; with no nodes, `GET spfli.` ordinary; a node named `TIME`
+(`GET TIME.` a start, `GET TIME FIELD t.` ordinary); a `ref` read of a handler using the `ref`'s
+nodes with no outline request; a `ref` whose nodes or count no longer fit the include
+(`event_count_mismatch`). Each rule
+proven load-bearingEach rule
 proven load-bearing: the rule deleted, its case red, reverted.
 
 ### 2.2 Includes: link shape, reader, lock target, write
@@ -695,12 +651,7 @@ order, fails the test.
 
 ### 3.3 `@mcp-abap-adt/adt-strategies` (minor)
 
-- **Added**: `readNavigationTarget` (spec §1.2). **Follow-up in PR B** (spec §2.1's context):
-  `readProgramLogicalDatabase` (a program's metadata → the logical database's name, or
-  `undefined` without `program:logicalDatabase`) and `readIncludeContexts` (an include's metadata
-  → every `include:contextRef` with its `adtcore:uri` and `adtcore:name`), plain parsing, no
-  regular expression; tests over the recorded metadata of a program with a logical database, one
-  without, and an include with one `contextRef`. `readObjectOutline` is unchanged: its links
+- **Added**: `readNavigationTarget` (spec §1.2). `readObjectOutline` is unchanged: its links
   already carry `href`, the fragment and the position.
 - **Tests**: unit over the corpus answers (form, module, local class, type, local method; the
   `400` exception and a reference without `start` read as `undefined`); the public surface test.
@@ -747,8 +698,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     SAP states no implementation start there; its methods stay readable as local methods.
   No path crosses includes: what is read, navigated, locked and written is `address.include`.
 - **`ref`**: base64url of the UTF-8 JSON
-  `{ "v": 1, "address": FullAddress, "link": string, "position"?: { "start": [l, c], "end": [l, c] }, "handlers"?: number }`
-  (`handlers`: an event handler's outline count, spec §2.1).
+  `{ "v": 1, "address": FullAddress, "link": string, "position"?: { "start": [l, c], "end": [l, c] }, "handlers"?: number, "getNodes"?: string[] }`
+  (an event handler's: `handlers` its outline count, `getNodes` the outline's `GET` nodes, spec §2.1).
   Anything that does not parse to exactly this shape is `ref_invalid` `undecodable`. Its
   `address.include` must have a shape of spec §2.2 the object can hold, by plain string
   comparison, else `foreign_include`: a class's own `source/main` or its local includes; an
@@ -784,9 +735,9 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   `ENDMETHOD` is `end_mismatch`; a declaration whose SAP end spans `TYPES BEGIN OF` … `END OF` as
   separate statements is `end_mismatch` (fail-closed).
 - **`GET` rule** (unit): spec §2.1's `GET` cases by address, short form and `ref`, the `ref`
-  read's trace holding the context metadata `GET`s and the source `GET`, no outline; the
-  `GetContext` passed to the scanner asserted per case (a typecheck refuses a `handler` call
-  without it).
+  read's trace the source `GET` alone; the `GET` nodes passed to the scanner asserted per case
+  (O's under the lock, the outline's on a read, the `ref`'s by `ref`; a typecheck refuses a
+  `handler` call without them).
 - **Boundary** (unit): `ENDMETHOD. METHOD b.`; a chained declaration; a trailing comment and pragma
   after the end (accepted); ABAP Doc above a declaration (outside the part).
 - **Per call** (unit, recording connection; each call's requests are its design §4.5 row exactly,
@@ -795,7 +746,7 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   - `outline`: a class, an interface, a program, a program include, a function group (its two
     requests), a function module (none); every element kind of design §4.5's kind table with its
     status (`address` and `ref` for a part; `provisional` and neither for a local method; neither
-    for `PNM`, `PLE` and the rest; a handler's `occurrence` and `handlers` count; an abbreviated
+    for `PNM`, `PLE` and the rest; a handler's `occurrence`, `handlers` count and `getNodes`; an abbreviated
     name `abbreviated_name`), each `informational.reason` typed; duplicates (`duplicate_address`);
     SAP refusing the outline (call-level).
   - `resolve`: a `ref` round trip, a program include's `ref` issued in its program's outline and a
@@ -819,8 +770,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     form; a function module beside a form; a short form beside a full address, the resolved
     candidate not navigated again; a class's two sides), one envelope each time; the locked form
     (`source` and `outline` given: no outline, no source `GET`, `source.text` as the body); a
-    handler by `ref` (context metadata and source `GET`, no outline, no navigation, the `ref`'s
-    count); the locked form revalidating against the given O (an address O no longer holds:
+    handler by `ref` (the source `GET` alone, no outline, no navigation, the `ref`'s count and
+    nodes); the locked form revalidating against the given O (an address O no longer holds:
     `not_found`; a handler `ref` whose count differs from O's: O's count used; a local method's
     full address whose sibling in O resolves to the same canonical address: `duplicate_address`,
     the sibling navigated in the one envelope); a function
@@ -829,8 +780,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     (`not_readable` for a `PNM` address; `start_mismatch` `include` with `answered_include` and
     no further request, `include` against `source.include`, `side`, `type`, `name`, `scope`;
     `end_mismatch`; `bad_nesting`; `unbalanced`; `crosses_include`; `no_end`; `inside_macro`;
-    `unlexable`; `include_unknown`; `event_not_found`; `event_count_mismatch`;
-    `get_unclassified`; SAP refusing one navigation, one metadata read, one include's `GET`);
+    `unlexable`; `include_unknown`; `event_not_found`; `event_count_mismatch`; SAP refusing one
+    navigation, one include's `GET`);
     the outline and the envelope refused (call-level); 500 targets in one envelope, uncapped.
   - `interfaces`: every row of its entry's table: a form whose opening statement runs over
     several lines with `USING`, `CHANGING`, `TABLES`, `RAISING`, a `"` comment, a `*` comment
@@ -973,7 +924,7 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
      authority for an include-relative diff and an include container;
    - **one** `analyzer.part(object, targets, { version: 'inactive', source: { include, text: T }, outline: O })`
      whose targets are every replace and element-relative diff target and every insert's element
-     container (both sides of a class): its context metadata and its one envelope (design §4.5),
+     container (both sides of a class): its one envelope (design §4.5), the `GET` nodes O's,
      located in T, the end derived from T, identity and boundary checks on T. Its inner results
      are read by role: for a replace or element-diff target, `start_mismatch` `include` (the
      target now in another include) becomes `source_changed` `include_moved`; for an insert
@@ -1077,8 +1028,8 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
   - the happy path's trace is exactly design §4.5's partial-update sequence, for each of: a full
     address, a `ref`, an include-relative diff and an include container; a short form (the
     pre-lock outline, and the pre-lock envelope when it matches a local method); a handler edit
-    by address and by short form (the context metadata after O, from the locked `part`; no
-    navigation for the handler); a handler and a form in one include; a `replace` of a form, a
+    by address and by short form (no request for the handler beyond the row's, its `GET` nodes
+    O's; no navigation for it); a handler and a form in one include; a `replace` of a form, a
     method `insert` into a local class and an element diff of a local method in one call (one
     locked `part`, **one** envelope, `insertion` adding no request);
 
@@ -1104,8 +1055,8 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     right and whose end lies at a later method's `ENDMETHOD`** (`end_mismatch`); an
     include-relative diff and an include-container insert into an include of another object
     (`include_not_member`); a class-shaped method insert into an interface
-    (`insert_shape_mismatch`); a handler `replace` whose range spans an unclassifiable `GET`
-    (`get_unclassified`); a handler `replace` whose occurrence T no longer holds
+    (`insert_shape_mismatch`); a handler `replace` whose range in T now holds a `GET` handler
+    O names (its end before that `GET`); a handler `replace` whose occurrence T no longer holds
     (`event_not_found`); a handler count in T that differs from O's (`event_count_mismatch`,
     O's count used, not the `ref`'s); a full address and a `ref` whose element O no longer holds
     (`not_found`); each with exactly the navigations design §4.5 names for its targets (none for
@@ -1186,7 +1137,7 @@ available there; "unit" is covered by unit tests only.
 | class local includes | part, replace under the class's lock, ABAP Doc kept | live | live |
 | interface | size, outline views, part, replace, insert method | live | live |
 | program (main) | size, outline views, part (event, form, module, local class definition and implementation, local method), replace, insert form | live | — (no outline, no writes) |
-| logical database handlers | an existing executable program with a logical database attached (`program:logicalDatabase` in its metadata) and `GET <node>` handlers, found among delivered programs in plan task 4.12: its outline's handler entries recorded (their names for `GET`, `GET … LATE`, `GET … FIELDS …` as SAP writes them, into design §2); every handler located, its boundaries equal to the source read back, the ordinary `GET`s inside them not ends; any naming that does not match spec §2.1's identity recorded and refused, not assumed | live (read-only) | — |
+| `GET` handlers | the delivered `RPLMIT00` (its outline names `GET PERNR`, design §2) and our test program `ZAC_SHR_PROG` (no `GET` handler): the outline's `GET` handler entries recorded as SAP writes them (`LATE`, `FIELDS` forms where a program has them), every handler located, its boundaries equal to the source read back, every other `GET` ordinary and not an end; a naming that does not match spec §2.1's identity recorded and refused, not assumed | live (read-only) | — |
 | program event handlers | each handler a part (an event with one handler and one with two, by occurrence), equal to its lines in the source read back; the trace without a navigation; a replace of the second handler; a `PLE` target refused | live | — |
 | local class definition by navigation with the source | the program's and the function group's local classes: the `definition` part starts at `CLASS … DEFINITION` (the measured answer of design §2 on the program, measured on the function group by this run) | live | live (function group) |
 | program interfaces in `parts` | every form's and module's statement equal to its lines in the source read back; every local class's and local interface's definition equal to its definition part; every local method and local interface method naming its container's `definition` entry, also under a filter that keeps the method alone, and a local method's canonical address carrying the include SAP named; events none | live | — (no outline) |

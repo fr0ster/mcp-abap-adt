@@ -616,9 +616,11 @@ another candidate:
   and `INCLUDE STRUCTURE` statements between. When other chain items follow its `END OF` in that
   statement, the block ends at that item and shares its statement (§5.4), as one item of a chain
   does. The words count only as the lexer's words: a `BEGIN OF` or `END OF` inside a comment, a
-  literal or a template is nothing, and blanks, tabs and line breaks between them are alike. An
-  `END OF` whose name is not the innermost open block's, or an `END OF` at the start with no
-  `BEGIN OF`, is `unbalanced`; any statement but the opener's keyword and `INCLUDE TYPE |
+  literal or a template is nothing, and blanks, tabs and line breaks between them are alike. `BEGIN OF`
+  and `END OF` count only under those five keywords. An `END OF` whose name is not the innermost
+  open block's, an `END OF` at the start with no `BEGIN OF`, or one left over in the block's
+  closing statement after its `END OF` (closing neither a block opened there nor one opened before
+  the block in its opening chain), is `unbalanced`; any statement but the opener's keyword and `INCLUDE TYPE |
   STRUCTURE` before the matching `END OF`, or the include's end, is `no_end`.
 - **Macros.** A `DEFINE` … `END-OF-DEFINITION` body is skipped as text up to its end statement,
   and its contents count for nothing: a block opener or an end keyword inside a macro is not a

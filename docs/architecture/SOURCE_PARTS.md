@@ -347,7 +347,7 @@ when a target of the call needs it; nothing else is requested.
 | a class's or an interface's element (position) | by address or short form | — | no | its include |
 | form (`PU`), dialog module (`PM`), local interface (`PN`) | by address or short form | — | yes, without a body | the include SAP answered (it must be the address's) |
 | local class (`PL`), `definition` side | by address or short form | yes, its link include | yes, with that source as the body; when that answer's line is not `CLASS <name> DEFINITION`, once more **without** the body, in a second envelope after the source `GET`s that show it | the include SAP named in the answer used (the link include already read) |
-| local class (`PL`), `implementation` side | by address or short form | — | yes, without a body | the include SAP answered |
+| local class (`PL`), `implementation` side | by address or short form | yes, its link include | yes, with that source as the body; when that answer's line is not `CLASS <name> IMPLEMENTATION`, once more **without** the body, in the second envelope | the include SAP named in the answer used |
 | local method (`PLM`), canonical address or `ref` | by address | — | yes, without a body; and, when an outline is in use, every other provisional element of its `type`, `name`, `scope` and `side` (its siblings), also when a filter excluded them, so a shared canonical address is seen (a read by `ref` alone has no outline and no siblings) | `address.include` |
 | local method (`PLM`), short form | yes | — | each provisional candidate and its siblings, without a body: a candidate's answer resolves it **and is its start**, it is not navigated again | the resolved `address.include` |
 | event handler (`PE`) | by address or short form (a `ref` carries the count and `get_handlers`) | — | **never** | `address.include` |
@@ -361,7 +361,7 @@ when a target of the call needs it; nothing else is requested.
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
 | `member` *(next minor)* | none (it reads the outline given) |
 | `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
-| `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class definition's first answer is not its definition: a second envelope with those definitions navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (4) as above |
+| `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class side's first answer is not that side (`DEFINITION` or `IMPLEMENTATION`): a second envelope with those navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (4) as above |
 | `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
 | `insertion` *(next minor)* | none: it takes the container parts the call's one `part` located |
 
@@ -499,8 +499,10 @@ element.
      (measured, §2: in a one-include program the body leads to the definition; in a program with
      separate definition and implementation includes the request without the body does). At
      most two navigations; neither answering the definition is refused (`start_mismatch`
-     `side`). The block runs to the first `ENDCLASS` after that statement. Its implementation is navigated
-     without a body. Either start is checked by the identity rule; a start that reads as the other
+     `side`). The block runs to the first `ENDCLASS` after that statement. Its **implementation**
+     follows the same rule by side: with the body first, then without, the answer whose line is
+     `CLASS <name> IMPLEMENTATION` used and read from the include SAP names in it; neither is
+     refused (`start_mismatch` `side`). Either start is checked by the identity rule; a start that reads as the other
      side is `start_mismatch` `side`, and the scanner never searches for one. A local class lives
      only in a program's global context (`CLASS` cannot stand in a procedure); in a global class's
      local includes the class outline gives the positions (§5.1).
@@ -513,9 +515,8 @@ element.
      class's definition the include SAP names in the answer used (above); for a local method the include SAP's
      navigation names for its implementation, which the outline's `parts` view navigates to put
      in the address (a function group's local method's link names the definition include, its
-     implementation is in another, §2: refusing it would leave every such method unreadable). A
-     local class's implementation side whose navigation answers its definition is refused
-     (`start_mismatch` `side`); its methods stay readable.
+     implementation is in another, §2: refusing it would leave every such method unreadable); for
+     a local class's implementation the include SAP names in the answer used (above).
    - **A handler's start is the scanner's.** The outline names the event and its include; the
      scanner finds, in that include alone, the `occurrence`-th statement that opens a handler of
      that event (§5.2's table, the name compared as the identity rule does). The ABAP keyword

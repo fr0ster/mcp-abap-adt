@@ -347,8 +347,8 @@ it; the same task, the same repository).
   given (the locked form: next minor, section 6); the function module path; the etag from the
   wire answer; `resolve` and `part` exactly as their spec §1.4 entries state.
 - Tests first: `src/__tests__/calls.test.ts` (recording connection): spec §4.2's "Per call" cases
-  (the variant A definition cases among them, on the one-include and the `SEWORKINGAREA`
-  recordings, recorded read-only by task 4.13),
+  (the variant A cases of both sides among them, definition and implementation, on the
+  one-include and the `SEWORKINGAREA` recordings, recorded read-only by task 4.13),
   for `resolve` and `part` (its unlocked form), each call's design §4.5 row exactly, every
   refusal of its spec §1.4 entry as a planted case beside a target that answers, and the
   connection that fails on any navigation of a `PE` or `PLE` fragment.
@@ -390,7 +390,8 @@ it; the same task, the same repository).
   design §2; the outline names of every selection-screen event form the shared program has,
   recorded into design §2 (the abbreviations). A local class's definition by variant A: on a one-include program
   (the body answers the definition) and on `SEWORKINGAREA` (the body answers the implementation in
-  `…FC1`, the bodyless request the definition in `…FCL`), both recorded, sanitised, for task 4.11. The `GET` handlers (spec §6's row, onprem, read-only): each
+  `…FC1`, the bodyless request the definition in `…FCL`), and its implementation side on both,
+  recorded, sanitised, for task 4.11. The `GET` handlers (spec §6's row, onprem, read-only): each
   report's outline `GET` names recorded as SAP writes them into design §2 (a `LATE` and a
   `FIELDS` handler among them), every `GET` handler located by its name and occurrence, its
   boundaries equal to the source read back, every other `GET` ordinary and not an end; a name

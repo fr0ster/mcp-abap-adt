@@ -381,7 +381,8 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   interface, local class or local method by navigation (a local class's definition first with
   its link include's source as the body, or `source.text` when given, and, when that answer's
   line is not `CLASS <name> DEFINITION`, once more without a body; the answer whose line is the
-  definition is used, read from the include SAP names in it; neither: `start_mismatch` `side`); an event handler by
+  definition is used, read from the include SAP names in it; neither: `start_mismatch` `side`; its
+  `implementation` side by the same rule, the answer whose line is `CLASS <name> IMPLEMENTATION`); an event handler by
   `scanner.handler` with the call's `GetHandlers` (spec §2.1: the outline's, or a `ref`'s), never
   navigated, also by `ref`; a function module as its whole source. Every start then passes
   `scanner.locate`: identity, the end derived from the text, the boundary check.
@@ -710,9 +711,9 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   - a class's or an interface's element: the include of SAP's position; any other program
     element (form, module, local interface): the include its link names, its navigation's
     answer required there (`start_mismatch` `include`).
-  - A local class's `implementation` side whose navigation answers its definition (measured in a
-    function group whose definition has its own include, design §2) is `start_mismatch` `side`:
-    SAP states no implementation start there; its methods stay readable as local methods.
+  - a local class's `implementation`: by the same rule as its definition, the answer whose line
+    is `CLASS <name> IMPLEMENTATION`, read from the include SAP names in it; neither:
+    `start_mismatch` `side`.
   No path crosses includes: what is read, navigated, locked and written is `address.include`.
 - **`ref`**: base64url of the UTF-8 JSON
   `{ "v": 1, "address": FullAddress, "link": string, "position"?: { "start": [l, c], "end": [l, c] }, "handlers"?: number, "get_handlers"?: string[] }`
@@ -805,7 +806,11 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     `…FC1` and the bodyless answer the definition in `…FCL` (`SEWORKINGAREA` recording: the
     second envelope after the `…FC1` source `GET`, the part read from `…FCL`); both answers the
     implementation (`start_mismatch` `side`, no third navigation); the second navigation sent
-    without a body, asserted on the request.
+    without a body, asserted on the request. Its `implementation` side by the same rule: on
+    `SEWORKINGAREA` the body's answer the implementation in `…FC1` (one navigation, the part read
+    from `…FC1`); on the one-include program the body's answer the definition and the bodyless
+    answer the implementation (the second envelope, the part read from the include SAP names);
+    both answers the definition (`start_mismatch` `side`, no third navigation).
   - `interfaces`: every row of its entry's table: a form whose opening statement runs over
     several lines with `USING`, `CHANGING`, `TABLES`, `RAISING`, a `"` comment, a `*` comment
     line and a literal holding a `.` (`text` exact through the period); `MODULE x INPUT.` and
@@ -1190,7 +1195,7 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     another include: the navigation under the lock answering
     `…D01` (`source_changed` `include_moved`); a part read whose navigation answers another
     include than `address.include` (`start_mismatch` `include`); a local
-    class's `implementation` side whose navigation answers its definition (`start_mismatch`
+    class's `implementation` side whose two answers are both its definition (`start_mismatch`
     `side`); an event present only in another include than the outline's (`event_not_found`);
   - a failure after the lock (SAP refusing the `PUT`, a throw in the merge) still sends `UNLOCK`;
   - the lock and write target of every row of spec §2.2.

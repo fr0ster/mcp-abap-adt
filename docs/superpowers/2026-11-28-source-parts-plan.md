@@ -370,7 +370,9 @@ it; the same task, the same repository).
 - Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
   exactly, per variant; the no-limits cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
-  `insertion`; the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
+  `insertion`; a local method's short form matched against canonical includes (`include` `…P01`
+  resolved, `…D01` `not_found`, two after resolution `ambiguous`), the short-form trace of spec
+  §2.3; the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
   include" cases at the analyzer, with no request naming another include; a local class's
   `definition` part navigated with its link include's source as the body, and the planted answers of spec §4.2 (`start_mismatch` `side` and `name`, `no_end`);
   the recording connection that fails on any navigation of an event, over every path.
@@ -493,6 +495,8 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
   carrying their declarations' text in the answer, one source `GET` per include; a filter keeping
   one local method and not its class still answering the class's definition text; nothing for
   `kinds` or without `view`; a filter keeping only events and function modules: the outline alone;
+  every kept provisional local method passed to `interfaces` as `address ?? provisional` and
+  answered with its canonical address and `ref`, none dropped;
   one element refused); `PROG/P` on
   the cloud schema refused with zero requests.
 - Commit: `feat(outline): PROG/I, the kinds and parts views, each piece's interface`.

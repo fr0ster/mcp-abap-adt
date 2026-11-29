@@ -273,7 +273,8 @@ It lives next to adt-strategies in the mcp-abap-adt-clients repository, as its o
 There are two seams, each a contract declared where it is accepted (adt-clients' decision 17):
 
 1. **The whole analyzer.** lib accepts an analyzer, so lib declares the contract its tools call
-   (`CodeAnalyzer`: `outline`, `part`).
+   (`CodeAnalyzer`: `outline`, `resolve`, `part`, `interfaces`, `member`, `insertion`; each
+   call's requests are §4.5's, its inputs, answers and refusals the spec's contract).
    - The server and the exporter take an optional factory, `codeAnalyzer(client, connection)`.
      `client` builds the members the analyzer calls over a connection it is given (so the
      analyzer can build them over an envelope too); lib builds it from its own adt-clients client
@@ -336,8 +337,8 @@ when a target of the call needs it; nothing else is requested.
 | form (`PU`), dialog module (`PM`), local interface (`PN`) | by address or short form | — | — | yes, without a body | the include SAP answered (it must be the address's) |
 | local class (`PL`), `definition` side | by address or short form | — | yes, its link include | yes, with that source as the body | — (already read) |
 | local class (`PL`), `implementation` side | by address or short form | — | — | yes, without a body | the include SAP answered |
-| local method (`PLM`), canonical address or `ref` | by address | — | — | yes, without a body | `address.include` |
-| local method (`PLM`), short form | yes | — | — | each provisional candidate, without a body: its answer resolves it **and is its start**, it is not navigated again | the resolved `address.include` |
+| local method (`PLM`), canonical address or `ref` | by address | — | — | yes, without a body; and, when an outline is in use, every other provisional element of its `type`, `name`, `scope` and `side` (its siblings), also when a filter excluded them, so a shared canonical address is seen (a read by `ref` alone has no outline and no siblings) | `address.include` |
+| local method (`PLM`), short form | yes | — | — | each provisional candidate and its siblings, without a body: a candidate's answer resolves it **and is its start**, it is not navigated again | the resolved `address.include` |
 | event handler (`PE`) | by address or short form (a `ref` carries the count) | yes: the program's; for a program include the include's, then its program's; none in a function group | — | **never** | `address.include` |
 | function module (`FUGR/FF`) | never | — | — | **never** | the module's source |
 | informational element (`PNM`, `PLE`, …) | — | — | — | — | — (refused `not_readable`) |
@@ -348,9 +349,9 @@ when a target of the call needs it; nothing else is requested.
 |---|---|
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
 | `member` | none (it reads the outline given) |
-| `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms, without a body; nothing else. Two candidates that resolve to one canonical address are both `duplicate_address` |
+| `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
 | `part` | (1) the outline, once, when any target needs it; (2) the context metadata, once per distinct read, when any target is a handler; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (2) and (4) as above |
-| `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body; each kept local method (its canonical address); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
+| `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body; each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
 | `insertion` | none: it takes the container parts the call's one `part` located |
 
 **Revalidation under the lock.** The locked `part` matches every target, a full address and a

@@ -67,16 +67,16 @@ requests made (zero where the refusal comes before any). The task that writes it
 | `not_found` | `resolve`, `part` | 4.11: a short form with no match; a full address and a `ref` whose element the outline (or O) no longer holds; a local method's short form whose candidates are all dropped (`dropped` carried) |
 | `ambiguous` | `resolve`, `part` | 4.11: a short form with two matches; two local-method candidates after resolution; a handler short form of several handlers |
 | `not_readable` | `outline` (status), `resolve`, `part` | 4.9: status `informational` (a data element, `PLE`, `PNM`), `abbreviated_name`; 4.11: each refused as a target |
-| `duplicate_address` | `outline` (status), `resolve`, `part`, `interfaces` | 4.9: two entries of one address; 4.11: such an address and its short form, two local methods resolving to one canonical address; 4.11a: the same in `interfaces` |
+| `duplicate_address` | `outline` (status), `resolve`, `part`, `interfaces` | 4.9: two entries of one address; 4.11: such an address and its short form, two local methods resolving to one canonical address (also with one filtered out or excluded by `include`, and under the lock on O); 4.11a: the same in `interfaces` with the sibling filtered out |
 | `ref_invalid` | `resolve`, `part` | 4.10: `undecodable`, `foreign_include` |
 | `start_mismatch` | `part`, `interfaces` | 4.6: each address field alone; 4.11: `include` (with `answered_include`) and `side`; 4.11a: a navigated `PERFORM` |
-| `end_mismatch` | `part` | 4.6: a class position ending at a later method; a split `TYPES BEGIN OF` |
-| `bad_nesting`, `unbalanced` | `part` | 4.4: each nesting row refused; 4.11: through `part` |
+| `end_mismatch` | `part`, `interfaces` | 4.6: a class position ending at a later method; a split `TYPES BEGIN OF` |
+| `bad_nesting`, `unbalanced` | `part`, `interfaces` | 4.4: each nesting row refused; 4.11: through `part` |
 | `crosses_include` | `part` | 4.5: `INCLUDE` inside a handler; 4.11 |
 | `no_end` | `part`, `interfaces` | 4.4; 4.6a: a statement without its period; 4.11: a definition without `ENDCLASS`; 4.11a |
 | `inside_macro` | `part`, `interfaces` | 4.4: a start inside a macro body; 4.11; 4.11a |
 | `unlexable` | `part`, `interfaces` | 4.3: each case with its line; 4.11; 4.11a: every element of the include |
-| `include_unknown` | `part` | 4.8: a link of no shape; 4.11: a target whose include has none |
+| `include_unknown` | `part`, `interfaces` | 4.8: a link of no shape; 4.11: a target whose include has none |
 | `event_not_found` | `part` | 4.5: none at the occurrence; only in another include; 4.11; 5.9 under the lock |
 | `event_count_mismatch` | `part` | 4.5: counts differ, one entry for two handlers; 4.11: a stale `ref`'s count on a read by `ref`, O's count under the lock; 5.9 |
 | `get_unclassified` | `part` | 4.5: `both`, `neither`, `no_context`; 4.11; 5.9: a handler `replace` spanning one |

@@ -321,7 +321,23 @@ This is the one definition of which requests a call makes and in what order. The
 tests assert it exactly, and every other section and document points here. A step happens only
 when a target of the call needs it; nothing else is requested.
 
-**Which targets need what:**
+**Element kinds** (the closed set; §5.0 and §5.2 give the reasons):
+
+| Element | A part? | An interface in the outline? |
+|---|---|---|
+| a class's or an interface's element with a block position (methods, the class, local classes and methods of a class's local includes) | yes, on the sides SAP positions | a method: its declaration; a local class's method: its class's definition |
+| class or interface element without a position (alias, friend, text pool) | no, informational | no |
+| form (`PU`), dialog module (`PM`) | yes, `implementation` | its opening statement |
+| local class (`PL`) | yes, `definition` and `implementation` | its definition |
+| local method (`PLM`) | yes, `implementation` | its class's definition |
+| local interface (`PN`) | yes, `definition` | its definition |
+| local interface method (`PNM`) | **no**, informational: declared in its interface's definition, read with it | its interface's definition |
+| a local class's event (`PLE`) | no, informational: declared in its class's definition | no |
+| event handler (`PE`) | yes, `implementation`, by occurrence | no |
+| function module (`FUGR/FF`) | yes, its whole source | no (its interface is its own read) |
+| data, types, constants, parameters, includes, the text pool, an abbreviated handler name | no, informational | no |
+
+**Which part targets need what** (a part read and the locked write):
 
 | Target | Outline | Context metadata | Link-include source before the envelope | In the navigation envelope | Source `GET` after it |
 |---|---|---|---|---|---|
@@ -331,38 +347,28 @@ when a target of the call needs it; nothing else is requested.
 | local class (`PL`), `implementation` side | by address or short form | — | — | yes, without a body | the include SAP answered |
 | local method (`PLM`), canonical address or `ref` | by address | — | — | yes, without a body | `address.include` |
 | local method (`PLM`), short form | yes | — | — | each provisional candidate, without a body: its answer resolves it **and is its start**, it is not navigated again | the resolved `address.include` |
-| local interface method (`PNM`) | as `PN` | — | — | its interface (`PN`), not the method | its interface's include |
 | event handler (`PE`) | by address or short form (a `ref` carries the count) | yes: the program's; for a program include the include's, then its program's; none in a function group | — | **never** | `address.include` |
 | function module (`FUGR/FF`) | never | — | — | **never** | the module's source |
-| informational element | — | — | — | — | — (refused) |
+| informational element (`PNM`, `PLE`, …) | — | — | — | — | — (refused `not_readable`) |
 
-**A part read** (`part`), any mix of targets of one object: (1) the outline, once, when any target
-needs it (a function group: both outlines); (2) the context metadata, once per distinct read,
-when any target is a handler; (3) the link-include sources the table names; (4) **one** envelope
-with every navigation the table names; (5) one source `GET` per distinct include not yet read;
-(6) locating and checking, no request. An answer in another include than the target's is that
-target's refusal and adds no request. With `source` and `outline` given (the locked write),
-(1) and (5) are absent and (3) reads nothing: `source.text` is the body.
+**Every analyzer call:**
 
-**The outline's interfaces** (`interfaces`, the outline given): (3) the link-include sources of
-every local class whose definition is needed (a kept local class, or the class of a kept local
-method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local
-interfaces and the interface of each kept local interface method; kept local classes and the
-class of each kept local method, with their sources as the body; each kept local method (its
-canonical address); (5) one source `GET` per distinct include not yet read, a class's and an
-interface's definition-block includes among them. Events, function modules and informational
-elements add nothing; a call that keeps only those makes no request.
+| Call | Requests, in order |
+|---|---|
+| `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
+| `member` | none (it reads the outline given) |
+| `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms, without a body; nothing else |
+| `part` | (1) the outline, once, when any target needs it; (2) the context metadata, once per distinct read, when any target is a handler; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (2) and (4) as above |
+| `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body; each kept local method (its canonical address); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
+| `insertion` | none: it takes the container parts the call's one `part` located |
 
-**A partial update** (`UpdateSourcePart`): before the lock, only when an edit is a short form, the
-outline, then, when a short form matches provisional local methods, one envelope with those
-candidates (`resolve`); then `LOCK`; the source `GET` (T); the context metadata when an edit
-targets a handler; the outline (O); one envelope with every navigation the table names for the
-edits' targets (the locked-write form of the part read); `PUT`; `UNLOCK`. A refusal at any step
+**A partial update** (`UpdateSourcePart`), the only sequence that chains calls: before the lock,
+only when an edit is a short form, `outline`, then, when a short form matches provisional local
+methods, `resolve`; then `LOCK`; the source `GET` (T); `outline` (O); `member` (no request); **one**
+locked `part` for every replace and element-diff target and every insert's container (its
+context metadata, then its one envelope); `insertion` per insert (no request); `PUT`; `UNLOCK`.
+So one navigation envelope under the lock, whatever the mix of edits. A refusal at any step
 after `LOCK` sends `UNLOCK` and no `PUT`.
-
-**Standalone `resolve`** (the write path's pre-lock step) navigates only the provisional
-candidates; inside `part` the same navigations travel in the call's one envelope, and each
-answer is kept as the resolved target's start.
 
 ## 5. Parts
 
@@ -374,7 +380,9 @@ be read as a part, and the outline marks which (`readable`):
 | Object | Readable, on these sides | Informational only |
 |---|---|---|
 | class, interface | every element whose links carry a block position, on each side SAP gives one: `definition` (a `definitionBlock`), `implementation` (an `implementationBlock`). The class itself has both. | elements with no block position (an alias, a friend, the text pool link) |
-| program, include, function group | the kinds of the scanner's table (§5.2), on the sides that table gives | every other kind: data, types, constants, parameters and the other declarations; a local class's event (`PLE`), declared in its class's definition block and read with it; includes (`PROG/I`, `FUGR/I`: read them as their own objects); the text pool |
+| program, include, function group | the kinds of the scanner's table (§5.2), on the sides that table gives | every other kind: data, types, constants, parameters and the other declarations; a local class's event (`PLE`) and a local interface's method (`PNM`), each declared in its
+class's or interface's definition block and read with it (a `PNM` still has an interface in the
+outline, §4.5); includes (`PROG/I`, `FUGR/I`: read them as their own objects); the text pool |
 | function group's function module (`FUGR/FF`) | its whole source, as the function module itself (§5.3) | — |
 
 An informational element is listed with its kind, name, scope and include, so the model knows it

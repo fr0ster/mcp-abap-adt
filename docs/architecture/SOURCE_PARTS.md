@@ -464,7 +464,11 @@ another candidate:
 - **Identity.** The located block must be the addressed element in every field of its address
   (§5.0), checked from the lexer's own reading of the text the call works on (under the lock,
   T of §7.2), never from the outline or the navigation answer:
-  - `include`: the text is the include the address names;
+  - `include`: the text is the located include: the address's include for a class's or an
+    interface's element, an event and a local class's definition side (navigated with that
+    include's source, its answer required there); the include navigation answered for any other
+    program element, which may differ from the address's include (§2) and must be a source of
+    the object;
   - `type` and `side`: the statement at the start is the row's opening statement for that kind
     and side;
   - `name`: its name token equals the element's name, compared case-insensitively;

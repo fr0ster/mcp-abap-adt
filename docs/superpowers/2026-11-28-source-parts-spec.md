@@ -160,7 +160,7 @@ type AnalyzerRefusal = { kind: 'refusal'; refusal: SourcePartRefusal };
  * `code`, its payload exactly the fields that row lists (lib's codes form lib's own union from
  * the same table). Plan task 4.2 writes it from the table; a typecheck holds them equal.
  */
-type SourcePartRefusal = /* spec §1.5 */ unknown;
+// type SourcePartRefusal: the union of spec §1.5's analyzer rows, written by plan task 4.2.
 /** SAP refused a member's request: that member's failure, unchanged. */
 type SapAnswer = { kind: 'sap'; error: IAdtError };
 type Located<T> = { kind: 'ok'; value: T } | AnalyzerRefusal | SapAnswer;

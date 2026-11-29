@@ -96,6 +96,8 @@ not the server's time.
 
 - Groups 1 and 2: their answers stay as they are.
 - CDS (DDL, DCL, DDLX), behavior definitions and the other non-ABAP sources: read whole only.
+- In 24.3.0 the reads only: the outline with its interfaces and the part reads. The partial update
+  (replacing an element or a diff, merged and written under the lock) is the next minor's.
 - A partial update inside adt-clients: it always takes the whole source.
 - SAP_BASIS 7.40: the reads in parts, the size and the partial update stay off there until they
   are measured on 7.40.

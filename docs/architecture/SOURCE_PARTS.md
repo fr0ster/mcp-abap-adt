@@ -128,13 +128,51 @@ and their implementations share its one include; two delivered function groups):
 - A local class's attribute (`PLA`) and type (`PLY`) navigate to their declarations inside the
   class's definition; a local method (`PLM`) to its `METHOD` statement.
 - An event (`PE`, `START-OF-SELECTION`) and a local class's event (`PLE`) answered `500` in that
-  program. The event measured on 2026-11-28 (above) answered `200`; what makes the difference is
-  not known.
+  program (the delivered `DEMO_ABAP_OBJECTS_EVENTS`); `AT USER-COMMAND` there answered `200`
+  (`#start=180,3`). The cause is in SAP's handler (below).
 - A function group's own outline names its function modules (`FUGR/FF`), forms (`PU`), dialog
   modules (`PM`), local classes (`PL`, each with its `include`) and includes, measured on both
   groups. A form can sit in a function module's source: its link names
   `…/fmodules/<module>/source/main`, and navigation answers its `FORM` statement there.
 - A dialog module navigates to its `MODULE <name> INPUT.` statement.
+
+**The navigation handler, read on premise (2026-11-29).** The request runs in
+`CL_SEDI_ADT_RES_NAVIGATION=>POST` (found through the dump's call stack: `CL_REST_ROUTER` →
+`CL_ADT_REST_RESOURCE` → `POST`; the resource registration was not read):
+
+- `POST` reads the request body as plain text into `source_code` (`get_body_data` with the
+  plain-text handler). With no body, `source_code` is one empty line.
+- `extract_source_code_postion` maps the fragment to a workbench context, a line and an offset
+  (`map_objref_to_wb_context`). When the offset is `0` it reads that line of `source_code`
+  (`READ TABLE source_code INDEX line ASSIGNING <source_code>`, no `sy-subrc` check) and then
+  touches the field symbol.
+- `calculate_navigation_target` hands the line, the offset and `source_code` to
+  `CL_WB_SOURCE_NAVIGATOR->get_navigation_object_no_editr`, the workbench's navigation from a
+  cursor; with no result it builds a local request at the line it got
+  (`create_local_wb_request`). A target that cannot be mapped back raises `MESSAGE s053(ed)`.
+
+Measured against it on the same program, read-only:
+
+| Element | No body (what adt-clients sends) | The include's source as the body |
+|---|---|---|
+| `START-OF-SELECTION` (column 0) | `500`: runtime error `GETWA_NOT_ASSIGNED` "Field symbol has not been assigned yet" in `EXTRACT_SOURCE_CODE_POSTION` (`CL_SEDI_ADT_RES_NAVIGATION====CM006`, line 24), `LINE` 174, `LINE_OFFSET` 0, `SOURCE_CODE` one empty line. No T100 key: a runtime error, `SY-MSGID` empty | `400` `NavigationFailure`, T100 `ED` `053` "Incorrect cursor position or object is not included in navigation" |
+| `AT USER-COMMAND` | `200`, `#start=180,3` (offset 3, so the line is not read) | `400`, `ED` `053` |
+| local class event `BUTTON_CLICKED` (`PLE`) | `500`, T100 `EU` `117` "Internal error: OBECT_TYPE  not permitted" (SAP's spelling, the type empty); not raised in this class, no dump written | `500`, the same |
+| local class `LIST` (`PL`) | `200`, `#start=130,6`: `CLASS list IMPLEMENTATION` | `200`, `#start=55,6`: `CLASS list DEFINITION` |
+
+- An event whose fragment maps to offset `0`, an event statement at column 0 such as
+  `START-OF-SELECTION`, is a short dump in SAP's handler when no source is sent: the one-line
+  table has no such line. An `AT …` event maps past `AT` and answers its own start. That the
+  2026-11-28 event was of this second kind is an inference.
+- With the source sent, the handler navigates from the cursor as the editor does: an event
+  keyword has no target (`ED` `053`), and a local class's name in its `IMPLEMENTATION` statement
+  leads to its `DEFINITION` (inference from the code; both answers measured).
+- A local class's event (`PLE`) is refused either way.
+- **Consequence for event parts.** Navigation gives no start for an event at column 0
+  (`START-OF-SELECTION`, `INITIALIZATION`, …): without a body SAP dumps, with one it refuses.
+  Only `AT …` events answer, and only without a body. As designed (§5.2), a part read of such an
+  event would answer `500` and write a short dump to the system's ST22 on every call. Reported to
+  the owner; no design change is made here.
 
 **Navigation never decides the side.** Where a start comes from navigation, which side it is
 (definition or implementation) is decided by the lexer and the identity check (§5.2) on the text,

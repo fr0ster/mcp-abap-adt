@@ -756,7 +756,9 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
 - **Declaration blocks** (unit): `TYPES`, `DATA`, `CONSTANTS`, `STATICS` and `CLASS-DATA` as
   separate statements; nested; chained; `INCLUDE TYPE` and `INCLUDE STRUCTURE` inside; other chain
   items after the `END OF` (`shares` `statement`); `ENUM` and `MESH`, and a structure named
-  `ENUM`; a mismatched name and an `END OF` without its `BEGIN OF` (`unbalanced`); a missing
+  `ENUM`; `ENUM` and `MESH` closed by another qualifier or none; a mismatched name, an `END OF`
+  without its `BEGIN OF` and one left over after the block's `END OF` in its chain
+  (`unbalanced`); `BEGIN OF` under `METHODS`, `EVENTS`, `ALIASES`, `INTERFACES` (no block); a missing
   `END OF` (`no_end`); comments, literals and templates holding the words; tab and line-break
   separation.
 - **`GET` rule** (unit): spec §2.1's `GET` cases by address, short form and `ref`, the `ref`

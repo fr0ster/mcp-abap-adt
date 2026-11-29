@@ -622,12 +622,12 @@ type ReadMember = (typeof COMPACT_READ.onprem)[number];
 
 /**
  * The read members whose `part: 'main_programs'` is served, per system type:
- * an include's main programs are read on premise only (the ABAP cloud table
- * lists no `mainPrograms`).
+ * an include's main programs, on both (both tables list `mainPrograms` on
+ * `PROG/I`, interfaces-adt 34.2.0).
  */
 export const COMPACT_MAIN_PROGRAMS = {
   onprem: ['INCLUDE'],
-  cloud: [],
+  cloud: ['INCLUDE'],
 } as const satisfies Record<ProjectionVariant, readonly ReadMember[]>;
 
 /**

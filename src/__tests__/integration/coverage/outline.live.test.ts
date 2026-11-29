@@ -1,7 +1,9 @@
 /**
  * `GetObjectOutline`, live (plan D5): the outline of objects the test
  * creates, as SAP states it, on both systems — a class, an interface and a
- * function group on each, a program on premise only (the cloud has none).
+ * function group on each, a program on premise. On the cloud, which holds no
+ * program of the customer's, the outline of a delivered program the
+ * configuration names (`outline_cloud_read`), read only.
  *
  * Every object's name is read free before its create and recorded for
  * cleanup before it; everything is deleted in reverse creation order and
@@ -18,6 +20,7 @@ import { randomBytes } from 'node:crypto';
 import { after, it } from 'node:test';
 import {
   configuredSystemKind,
+  getTestCase,
   resolvePackageName,
   resolveTransportRequest,
 } from '../helpers/configHelpers';
@@ -33,6 +36,7 @@ import {
   recordCreated,
 } from '../helpers/live';
 import { assertEquals } from '../helpers/liveAssert';
+import { skipRunningTest } from '../helpers/runningTest';
 
 const SUFFIX = randomBytes(2).toString('hex').toUpperCase();
 const CLASS = `ZCL_MCP_OL_${SUFFIX}`;
@@ -415,5 +419,31 @@ liveSuite(['onprem'], 'GetObjectOutline states a program', () => {
       ? links.map((link) => member(link, 'fragment'))
       : [];
     assert.ok(fragments.includes('type=PROG%2FPU;name=MAIN_FORM'));
+  });
+});
+
+liveSuite(['cloud'], 'GetObjectOutline states a delivered program', () => {
+  it('a delivered program: its outline, rooted at the program', async () => {
+    const name = member(
+      getTestCase('outline_cloud_read', 'read_delivered_program')?.params,
+      'program_name',
+    );
+    if (typeof name !== 'string' || name === '') {
+      skipRunningTest(
+        'outline_cloud_read.test_cases[name=read_delivered_program].params.program_name is not set',
+      );
+      return;
+    }
+    const answered = await liveCall('GetObjectOutline', {
+      detail: 'medium',
+      object_type: 'PROG/P',
+      object_name: name,
+    });
+    const answer = succeeded('GetObjectOutline PROG/P', answered);
+    const outline = member(payloadOf(answer), 'outline');
+    assertEquals(
+      { name: member(outline, 'name'), type: member(outline, 'type') },
+      { name: name.toUpperCase(), type: 'PROG/P' },
+    );
   });
 });

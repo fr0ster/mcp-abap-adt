@@ -395,8 +395,8 @@ describe('GetObjectOutline', () => {
     assert.equal((await at('terse')).isError, true);
   });
 
-  it('on the cloud a program is refused before anything is sent', async () => {
-    const recorded = await recordCase({
+  it('on the cloud a program is read: its outline asked of SAP, its components answered', async () => {
+    const result = await run({
       tool: 'GetObjectOutline',
       variant: 'cloud',
       stand: 'recording',
@@ -405,13 +405,14 @@ describe('GetObjectOutline', () => {
         object_name: 'ZMCP_D1_9E25_PR',
         detail: 'medium',
       },
-      expected: 'nothing-sent',
-      refusal: 'thrown',
+      answers: answered('read-outline-program--01-objectstructure'),
+      expected: 'none',
     });
-    assert.deepStrictEqual(recorded.requests, []);
-    assert.equal(
-      recorded.thrown instanceof Error || recorded.answer?.isError === true,
-      true,
-    );
+    assert.equal(result.isError, false, result.text);
+    assert.deepStrictEqual(result.urls, [
+      '/sap/bc/adt/programs/programs/zmcp_d1_9e25_pr/objectstructure?version=active',
+    ]);
+    const outline = member(result.payload, 'outline');
+    assert.equal(member(childNamed(outline, 'MAIN_FORM'), 'type'), 'PROG/PU');
   });
 });

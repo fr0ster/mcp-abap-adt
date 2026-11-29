@@ -364,7 +364,8 @@
   "GetEnhancementImpl": {
     "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
     }
   },
   "GetEnhancementSpot": {
@@ -421,6 +422,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/versions.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
+    }
+  },
+  "GetMainPrograms": {
+    "unit": "src/__tests__/unit/pins/mainPrograms.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/mainPrograms.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/mainPrograms.live.test.ts"
     }
   },
   "GetMessageClass": {
@@ -599,7 +607,8 @@
   "GetObjectOutline#PROG/P": {
     "unit": "src/__tests__/unit/pins/outline.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/outline.live.test.ts"
+      "onprem": "src/__tests__/integration/coverage/outline.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/outline.live.test.ts"
     }
   },
   "GetObjectStructure": {
@@ -1019,6 +1028,13 @@
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#INCLUDE#main_programs": {
+    "unit": "src/__tests__/unit/pins/mainPrograms.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/mainPrograms.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/mainPrograms.live.test.ts"
     }
   },
   "HandlerGet#INTERFACE#draft": {

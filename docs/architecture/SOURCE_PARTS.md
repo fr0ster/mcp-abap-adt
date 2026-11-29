@@ -96,6 +96,16 @@ it makes the answer smaller.
 - Every start was checked against the include's source.
 - Navigation gives the start only. The end is not given.
 
+**Through the server, cloud (trial, 2026-11-30, read-only; `coverage/sourceParts.live.test.ts`,
+adt-code-analyzer 0.1.1):** every source read's `part: "size"` and every compact type's answered
+the `bytes` of the same source read whole; `GetSourcePart` located all 87 parts of
+`CL_ABAP_TYPEDESCR` (its `BEGIN OF … END OF` declaration blocks among them) and both of the
+shared interface's, each equal to its lines read back; a function group's parts and a function
+module whole; an include's outline (`PROG/I`, `/AIF/CONTACT_LIST_TOP`) answers its main program's,
+and that TOP include holds declarations alone (no part), so the include read in parts was the one
+of its readable elements (`/AIF/CONTACT_IF_CONSTANTS`, 1 part). The program rows (`PROG/P` parts
+view on cloud) wait for the cloud's `PROG/P` outline type in the server.
+
 **The batch envelope:**
 
 - Cloud: three independent navigation POSTs in one `/sap/bc/adt/communication/batch` envelope

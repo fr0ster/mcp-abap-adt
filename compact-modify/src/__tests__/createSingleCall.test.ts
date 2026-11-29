@@ -49,6 +49,7 @@ import {
   handleCreateTable,
   handleCreateTableType,
   handleCreateTransport,
+  handleCreateTypeGroup,
 } from '@mcp-abap-adt/lib/handlers/write';
 import {
   jsonFind,
@@ -230,6 +231,7 @@ const TYPES: Array<[string, Record<string, unknown>]> = [
   ['METADATA_EXTENSION', { name: 'ZDDLX_A', package_name: 'ZPKG_A' }],
   ['INCLUDE', { include_name: 'ZINCL_A', package_name: 'ZPKG_A' }],
   ['TABLE_TYPE', { table_type_name: 'ZTTYP_A', package_name: 'ZPKG_A' }],
+  ['TYPE_GROUP', { type_group_name: 'ZTG_A', package_name: 'ZPKG_A' }],
 ];
 
 /** The types whose create is a chain: refused, pointing to the full set's tool. */
@@ -286,6 +288,7 @@ const FULL: Record<string, [Full, Record<string, unknown>]> = {
   METADATA_EXTENSION: [handleCreateMetadataExtension as Full, {}],
   INCLUDE: [handleCreateInclude, {}],
   TABLE_TYPE: [handleCreateTableType, {}],
+  TYPE_GROUP: [handleCreateTypeGroup, {}],
 };
 
 const fullCreate =
@@ -664,6 +667,7 @@ const CARRIES: Record<string, string[]> = {
   METADATA_EXTENSION: ['name', 'master_language'],
   INCLUDE: ['include_name', 'master_language'],
   TABLE_TYPE: ['table_type_name', 'master_language'],
+  TYPE_GROUP: ['type_group_name', 'master_language'],
 };
 
 /** Accepted for every type: the common three, and what is not a request argument. */

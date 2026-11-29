@@ -255,6 +255,7 @@ const VALUES: Readonly<Record<string, string>> = {
   class_name: 'ZCL_A',
   program_name: 'ZPROG_A',
   include_name: 'ZINCL_A',
+  type_group_name: 'ZTG_A',
   table_type_name: 'ZTTYP_A',
   interface_name: 'ZIF_A',
   function_group_name: 'ZFG_A',

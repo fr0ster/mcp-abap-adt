@@ -621,6 +621,13 @@ describe('the MCP tool surface', () => {
    * 28) and the memory snapshot reads (`MemorySnapshotList`, `…Get`,
    * `…Delta`, copies of the debug tools). Every other row was checked
    * unchanged.
+   *
+   * **24.3.0: the type group tools arrived** (`TYPE/DG`, adt-clients 49's
+   * `getTypeGroup`): `GetTypeGroup` and its three version tools on premise
+   * and cloud (in the readonly and the high groups), `CreateTypeGroup`,
+   * `UpdateTypeGroup`, `DeleteTypeGroup` and `ActivateTypeGroup` on premise
+   * only (ABAP cloud refuses a type group's create `403` EU/519, measured).
+   * Every other row was checked unchanged.
    */
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(

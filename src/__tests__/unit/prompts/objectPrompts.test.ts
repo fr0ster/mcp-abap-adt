@@ -278,49 +278,49 @@ describe('served counts (spec §6)', () => {
         'core',
         fullToolSet,
         'onprem',
-        { create: 20, get: 22, delete: 24, activate: 16, check: 14 },
+        { create: 21, get: 23, delete: 25, activate: 17, check: 14 },
       ],
       [
         'core',
         fullToolSet,
         'cloud',
-        { create: 18, get: 22, delete: 22, activate: 14, check: 14 },
+        { create: 18, get: 23, delete: 22, activate: 14, check: 14 },
       ],
       [
         'core-ro',
         fullReadOnlyToolSet,
         'onprem',
-        { create: 0, get: 22, delete: 0, activate: 0, check: 14 },
+        { create: 0, get: 23, delete: 0, activate: 0, check: 14 },
       ],
       [
         'core-ro',
         fullReadOnlyToolSet,
         'cloud',
-        { create: 0, get: 22, delete: 0, activate: 0, check: 14 },
+        { create: 0, get: 23, delete: 0, activate: 0, check: 14 },
       ],
       [
         'compact',
         compactToolSet,
         'onprem',
-        { create: 18, get: 22, delete: 24, activate: 18, check: 14 },
+        { create: 19, get: 23, delete: 25, activate: 19, check: 14 },
       ],
       [
         'compact',
         compactToolSet,
         'cloud',
-        { create: 16, get: 22, delete: 22, activate: 16, check: 14 },
+        { create: 16, get: 23, delete: 22, activate: 16, check: 14 },
       ],
       [
         'compact-ro',
         compactReadOnlyToolSet,
         'onprem',
-        { create: 0, get: 22, delete: 0, activate: 0, check: 14 },
+        { create: 0, get: 23, delete: 0, activate: 0, check: 14 },
       ],
       [
         'compact-ro',
         compactReadOnlyToolSet,
         'cloud',
-        { create: 0, get: 22, delete: 0, activate: 0, check: 14 },
+        { create: 0, get: 23, delete: 0, activate: 0, check: 14 },
       ],
     ];
   for (const [family, set, kind, counts] of ROWS) {
@@ -497,7 +497,7 @@ describe('blank required arguments of the other object prompts (review focus 3)'
 });
 
 describe('completion', () => {
-  it('create on compact onprem completes the 18 types in lowercase, in member order', async () => {
+  it('create on compact onprem completes the 19 types in lowercase, in member order', async () => {
     assert.deepEqual(
       await completionOf(promptOf(createPrompt, compactOnprem), 'object_type'),
       [
@@ -513,6 +513,7 @@ describe('completion', () => {
         'class',
         'program',
         'include',
+        'type_group',
         'interface',
         'function_group',
         'function_module',

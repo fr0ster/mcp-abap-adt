@@ -205,6 +205,8 @@ const EXCLUDED: Record<string, string> = {
     "a table's technical settings, read typed by the declared system kind (the cloud's reading needs the AMDP flag); the package walk does not read settings, so the batch has no read of the type",
   'table_type/high/handleGetTableType.ts':
     "a table type's metadata; the package walk does not read table types, so the batch has no read of the type",
+  'type_group/readonly/handleGetTypeGroup.ts':
+    "a type group's metadata, the shared read; the package walk does not read type groups' metadata, so the batch has no read of the type",
 };
 
 /**

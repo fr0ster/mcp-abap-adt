@@ -183,9 +183,9 @@ describe('the types one family serves stay out', () => {
 
 describe('served counts (spec §6)', () => {
   for (const [family, set, kind, count] of [
-    ['core', fullToolSet, 'onprem', 24],
+    ['core', fullToolSet, 'onprem', 25],
     ['core', fullToolSet, 'cloud', 22],
-    ['compact', compactToolSet, 'onprem', 24],
+    ['compact', compactToolSet, 'onprem', 25],
     ['compact', compactToolSet, 'cloud', 22],
   ] as const) {
     it(`${family} ${kind}: ${count}`, async () => {

@@ -248,11 +248,11 @@ describe('version diff tools (#30)', () => {
     assert.equal(payload.step, 'read version source (from)');
   });
 
-  it('the factory builds 9 VersionDiff tools (28 total) and they register in High', () => {
+  it('the factory builds 10 VersionDiff tools (31 total) and they register in High', () => {
     const names = buildObjectVersionTools().map((e) => e.toolDefinition.name);
     const diffNames = names.filter((n) => n.endsWith('VersionDiff'));
-    assert.equal(diffNames.length, 9);
-    assert.equal(names.length, 28);
+    assert.equal(diffNames.length, 10);
+    assert.equal(names.length, 31);
 
     const group = new HighLevelHandlersGroup({
       connection: {},

@@ -626,7 +626,7 @@ describe("each projection's main types", () => {
       ),
       () => {
         assert.deepStrictEqual(mainTypesOf(TABLE_CODES[variant]), {
-          one: [...ONE_IN_EVERY, 'FTG2', 'ENHS'],
+          one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE'],
           shared: ['PROG', 'FUGR', 'TABL', 'MSAG', 'ENHO'],
         });
       },
@@ -636,7 +636,7 @@ describe("each projection's main types", () => {
   for (const variant of VARIANTS) {
     it(format('where-used (%s)', variant), () => {
       assert.deepStrictEqual(mainTypesOf(WHERE_USED_CODES[variant]), {
-        one: [...ONE_IN_EVERY, 'MSAG', 'FTG2', 'ENHS'],
+        one: [...ONE_IN_EVERY, 'MSAG', 'FTG2', 'ENHS', 'TYPE'],
         shared: ['PROG', 'FUGR', 'TABL', 'ENHO'],
       });
     });
@@ -644,7 +644,7 @@ describe("each projection's main types", () => {
 
   it('group activation on premise', () => {
     assert.deepStrictEqual(mainTypesOf(ACTIVATION_CODES.onprem), {
-      one: [...ONE_IN_EVERY, 'FTG2', 'ENHS'],
+      one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE'],
       shared: ['PROG', 'FUGR', 'TABL', 'ENHO'],
     });
   });

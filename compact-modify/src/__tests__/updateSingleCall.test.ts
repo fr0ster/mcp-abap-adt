@@ -214,6 +214,7 @@ const SOURCES: Array<[string, Record<string, unknown>]> = [
   ['CDS_UNIT_TEST', { class_name: 'ZCL_T', test_class_source: 'source text' }],
   ['PROGRAM', { program_name: 'ZPROG_A', source_code: 'source text' }],
   ['INCLUDE', { include_name: 'ZINCL_A', source_code: 'source text' }],
+  ['TYPE_GROUP', { type_group_name: 'ZTG_A', source_code: 'source text' }],
   ['INTERFACE', { interface_name: 'ZIF_A', source_code: 'source text' }],
   [
     'FUNCTION_MODULE',

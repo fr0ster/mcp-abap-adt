@@ -28,6 +28,16 @@ element, or a diff relative to the element it read, and the server writes the wh
      signature, a form's or a module's opening statement (`FORM x USING … CHANGING ….`), a local
      class's definition (its methods' signatures, no bodies). An event has none. A function
      module's interface is its own read; a function group's outline names each module.
+   - **A local class's definition is located from what SAP states, not guessed.** A local class
+     lives only in a program's global context: a program or its include, a function group's
+     include, or a global class's local includes (`CLASS` cannot stand in a procedure). For a
+     global class's local includes, SAP's class outline gives every block's position. For a
+     program or a function group, SAP names the class and the include; where SAP's navigation
+     lands on `CLASS … IMPLEMENTATION` in that include, the scanner finds the one
+     `CLASS <name> DEFINITION` statement that opens a declaration part in the same include
+     (`DEFINITION DEFERRED`, `DEFINITION LOCAL FRIENDS` and `DEFINITION LOAD` open none), up to the
+     first `ENDCLASS` after it. None or more than one is refused; no other include is searched.
+     A local method's interface is its class's definition block.
    - **The pieces** are located by SAP where it states them: a class's and an interface's
      outline gives each block's position. A program's, an include's and a function group's
      outline names each element, SAP's navigation gives its start, and our own scanner, plain

@@ -5,10 +5,12 @@
  * parses the ABAP; nothing here does.
  *
  * Measured on premise and on ABAP cloud (2026-11-04): SAP serves the outline
- * for a class, an interface, a program and a function group — the program on
- * premise only, the cloud has none. A class's and an interface's links each
- * name a source position, `#start=l,c;end=l,c` (lines from 1, columns from
- * 0, `end` exclusive) in the include they point into; a program's name
+ * for a class, an interface, a program and a function group. On the cloud
+ * the programs are SAP's own, and their outline answers `200` (measured on
+ * ABAP cloud, 2026-11-29, three delivered programs). A class's and an
+ * interface's links each name a source position, `#start=l,c;end=l,c`
+ * (lines from 1, columns from 0, `end` exclusive) in the include they point
+ * into; a program's name
  * their target (`#type=…;name=…`), a function group's only a source. No
  * element carries a signature: a method's is the source its definition
  * block spans.
@@ -61,7 +63,7 @@ import { byVariant } from '../../../lib/variantDefinition';
 /** The kinds SAP serves an outline for, per variant (measured). */
 export const OUTLINE_TYPES = {
   onprem: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'FUGR/F'],
-  cloud: ['CLAS/OC', 'INTF/OI', 'FUGR/F'],
+  cloud: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'FUGR/F'],
 } as const satisfies Record<ProjectionVariant, readonly ServerOutlineCode[]>;
 
 /** A kind the tool takes on some variant. */
@@ -73,7 +75,7 @@ function outlineSchema(variant: ProjectionVariant) {
     object_type: z
       .enum(OUTLINE_TYPES[variant])
       .describe(
-        `ADT type of the object: ${OUTLINE_TYPES[variant].join(', ')} (class, interface${variant === 'onprem' ? ', program' : ''}, function group).`,
+        `ADT type of the object: ${OUTLINE_TYPES[variant].join(', ')} (class, interface, program, function group).`,
       ),
     object_name: z.string().describe('Object name.'),
     version: READ_VERSION_FIELD,

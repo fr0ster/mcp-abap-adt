@@ -108,6 +108,8 @@ it makes the answer smaller.
   includes. The definition link is refused, `400` EU/061, as on the cloud; the implementation
   link answers `200`, its start in the implementation include, not the class-definition include
   its link names. So the include of a start is taken from SAP's answer, never from the link.
+  Under the one-include rule (§5.2) this local method's unit is the implementation include SAP
+  names (`…P01`): its address carries that include, and it is read, locked and written there.
 - So a local method's definition link answers `200` in a one-include program and `400` in a
   function group, on premise; the design does not depend on it (the start is navigated from
   the implementation link, and the scanner decides the side).
@@ -412,6 +414,18 @@ element.
      side is `start_mismatch` `side`, and the scanner never searches for one. A local class lives
      only in a program's global context (`CLASS` cannot stand in a procedure); in a global class's
      local includes the class outline gives the positions (§5.1).
+   - **One include** (the owner's rule). A local class and an event are part of the code unit
+     that holds them, one include. For a local class's definition, a local method and an event,
+     the part is read from that include, a definition's navigation body is that include's
+     source, and the lock target and the write are that include's. Navigation stays inside it: an
+     answer in another include is refused, never followed, and no other include is searched.
+     The unit is the address's include: for an event the include the outline names; for a local
+     class's definition the include its link names; for a local method the include SAP's
+     navigation names for its implementation, which the outline's `parts` view navigates to put
+     in the address (a function group's local method's link names the definition include, its
+     implementation is in another, §2: refusing it would leave every such method unreadable). A
+     local class's implementation side whose navigation answers its definition is refused
+     (`start_mismatch` `side`); its methods stay readable.
    - **An event's start is the scanner's.** The outline names the event and its include; the
      scanner finds, in that include alone, every statement that opens that event (§5.2's table,
      the name compared as the identity rule does). An event block may occur more than once: the
@@ -464,11 +478,8 @@ another candidate:
 - **Identity.** The located block must be the addressed element in every field of its address
   (§5.0), checked from the lexer's own reading of the text the call works on (under the lock,
   T of §7.2), never from the outline or the navigation answer:
-  - `include`: the text is the located include: the address's include for a class's or an
-    interface's element, an event and a local class's definition side (navigated with that
-    include's source, its answer required there); the include navigation answered for any other
-    program element, which may differ from the address's include (§2) and must be a source of
-    the object;
+  - `include`: the text is the address's include, the part's one include (below); a
+    navigation that answers another include is refused, never followed;
   - `type` and `side`: the statement at the start is the row's opening statement for that kind
     and side;
   - `name`: its name token equals the element's name, compared case-insensitively;

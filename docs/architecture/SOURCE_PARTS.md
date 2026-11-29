@@ -345,11 +345,13 @@ None is `not_found`. More than one is refused `ambiguous`, listing every matchin
 match is ever chosen by order. `side` may be left out only where the element is readable on one
 side.
 
-**A repeated event is one element.** SAP lists an event once per block (§2, 2026-11-29). Before
-the rule below, every `PE` entry of the same name and include is consolidated into one element,
-whose part is every block (§5.2); a single entry for a repeated event gives the same element. An
-event whose outline name is abbreviated (`...`, §2) is informational until SAP's abbreviations
-are measured.
+**Each event handler is its own element.** The code holds an event's handler, not the event:
+the event belongs to the runtime or to the logical database attached to the report (the owner).
+SAP lists each handler as its own entry, the same name and link each time (§2, 2026-11-29). A
+handler's address adds its `occurrence`, its place among that event's handlers in the include,
+so two handlers never share an address; the scanner's count must equal the outline's, else every
+handler of that event in that include is refused. A handler whose outline name is abbreviated
+(`...`, §2) is informational until SAP's abbreviations are measured.
 
 **An address is unique, or there is none.** When two outline entries would have the same full
 address, all of them are marked informational with `duplicate_address`, listed without an
@@ -426,16 +428,15 @@ element.
      implementation is in another, §2: refusing it would leave every such method unreadable). A
      local class's implementation side whose navigation answers its definition is refused
      (`start_mismatch` `side`); its methods stay readable.
-   - **An event's start is the scanner's.** The outline names the event and its include; the
-     scanner finds, in that include alone, every statement that opens that event (§5.2's table,
-     the name compared as the identity rule does). An event block may occur more than once: the
-     ABAP keyword documentation (*Event blocks*, `ABENEVENT_BLOCKS`) states that, except for
-     `AT SELECTION-SCREEN …` and `GET …`, an event block can be specified several times in a
-     program, and that all blocks of an event are executed in the order they occur. So every
-     occurrence in the include is one part, its blocks in source order, each with its own lines.
-     None is refused; no other include is searched. The same documentation states that
-     `START-OF-SELECTION` can also exist implicitly (statements outside any processing block); an
-     implicit block has no statement, so it is not found and not part of the answer.
+   - **A handler's start is the scanner's.** The outline names the event and its include; the
+     scanner finds, in that include alone, the `occurrence`-th statement that opens a handler of
+     that event (§5.2's table, the name compared as the identity rule does). The ABAP keyword
+     documentation (*Event blocks*, `ABENEVENT_BLOCKS`) states that, except for
+     `AT SELECTION-SCREEN …` and `GET …`, an event block can be specified several times; each is
+     a handler and its own part. None at that occurrence is refused; no other include is
+     searched. The same documentation states that `START-OF-SELECTION` can also exist
+     implicitly (statements outside any processing block); those statements are no handler and
+     no part.
 
 3. **Find the end.** The block-end scanner finds it from the include's text and the start.
 
@@ -467,7 +468,7 @@ kind is informational (§5.0) and refused as a part, naming the kind:
 | local class (`PL`) | implementation | `CLASS <name> IMPLEMENTATION` | the first `ENDCLASS` |
 | local method (`PLM`) | implementation | `METHOD <name>` | the first `ENDMETHOD` |
 | local interface (`PN`) | definition | `INTERFACE <name>`, with neither `DEFERRED` nor `LOAD` | the first `ENDINTERFACE` |
-| event (`PE`) | implementation | the event statement the outline names (`START-OF-SELECTION`, `AT SELECTION-SCREEN …`, …), found by the scanner, every occurrence in the include | the last statement before the next statement that opens an event block or one of `FORM`, `MODULE`, `FUNCTION`, `CLASS … IMPLEMENTATION`, or before the include's end; the blank and comment lines between are not part of it |
+| event handler (`PE`) | implementation | the handler statement the outline names (`START-OF-SELECTION`, `AT SELECTION-SCREEN …`, `GET <node>` of a logical database, …), the `occurrence`-th in the include, found by the scanner | the last statement before the next statement that opens a handler (a `GET <node>` included) or one of `FORM`, `MODULE`, `FUNCTION`, `CLASS … IMPLEMENTATION`, or before the include's end; the blank and comment lines between are not part of it |
 
 A local method's `definition` side is not in the table: it is read as part of its local class's
 `definition` (§2: SAP's navigation refuses its declaration link).
@@ -516,11 +517,16 @@ another candidate:
 The spec gives the full list of event statements and the test inputs of each rule.
 
 
-**`GET` events.** `GET <node>` is also an ordinary statement (`GET TIME`, …), so the scanner does not
-recognise it as an event. A program whose outline lists any `GET` event has all its events
-refused as parts, since an event's end could run over a `GET` event. This holds on every
-addressing path: a part read of an event, by address, short form or `ref`, reads the program's
-outline to decide it, and a locked write decides it on its one outline read under the lock.
+**`GET` statements.** `GET <node>` opens a logical database handler, and `GET` also begins
+ordinary statements (`GET TIME`, …). The scanner classifies every `GET` of the include from the
+keyword documentation: ordinary when its second token is one of the documented forms (`BADI`,
+`BIT`, `CURSOR`, `DATASET`, `LOCALE`, `PARAMETER`, `PERMISSIONS`, `PF-STATUS`, `PROPERTY`,
+`REFERENCE`, `RUN`, `TIME`), a handler when it is exactly `GET <node> [LATE] [FIELDS …].`, and
+refused otherwise or when both readings fit (`GET TIME.`): the scanner never guesses. A refused
+`GET` refuses every handler whose range a scan over its line decides. The documentation's
+alphabetical list is marked out of maintenance and lacks the EML `GET PERMISSIONS`, so the
+ordinary forms are a closed table changed only with a documentation reference. The rule reads
+only the include, so no read of a handler needs the outline for it.
 
 ### 5.3 A function module
 
@@ -536,11 +542,6 @@ source:
 - **A part is whole lines**, from the block's first line to its last, exactly as SAP holds them
   (the goal's invariant). Because `end` stops before the period (§2), whole lines are what
   carries the period.
-- **An event of several blocks** (§5.2) is one part made of its blocks in source order, each
-  whole lines with its own first and last line; the lines between them are not part of it.
-  Replacing it by element, or an element-relative diff of it, is refused (`event_repeated`,
-  naming each block's lines), since one new text has no single place; a `relative_to: "include"`
-  diff stays open for it.
 - **Locating and checking are two steps.** Locating gives the block's start (SAP's position for a
   class or an interface, navigation elsewhere) and derives its end with the scanner from the text,
   for every kind. Checking runs the same lexer and decides whether the block's whole lines hold

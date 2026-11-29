@@ -38,9 +38,16 @@ element, or a diff relative to the element it read, and the server writes the wh
      interface is its class's definition block. A local class's event is not a part of its own;
      it is declared in that definition block.
    - **An event's start is found by the scanner, never by navigation**, which on events dumps or
-     refuses (measured). SAP's outline names the event and the include it lives in; the scanner
-     finds that event's statements in that include (an event block may occur more than once and
-     is answered as one part). None is refused; no other include is searched.
+     refuses (measured). The code holds an event's handler, not the event: the event belongs to
+     the runtime or to the logical database attached to the program, so a program may hold any
+     number of handlers of one event. Each handler is a part of its own, addressed by its
+     occurrence. SAP's outline names each handler and the include it lives in; the scanner finds
+     that handler in that include. A `GET <node>` is a handler only where SAP states that the
+     program has a logical database; a `GET` the documented forms cannot classify one way is
+     refused. None is refused; no other include is searched.
+   - **One include holds a part.** The part, the navigation body, the lock and the write are the
+     include that holds the code; navigation that answers another include is refused, except
+     that a local method is read from the include SAP names for it.
    - **The pieces** are located by SAP where it states them: a class's and an interface's
      outline gives each block's position. A program's, an include's and a function group's
      outline names each element, SAP's navigation gives its start (an event's start excepted, found

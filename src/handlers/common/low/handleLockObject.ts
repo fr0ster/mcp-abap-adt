@@ -30,6 +30,7 @@ import {
   structureDocuments,
   tableDocuments,
   tableTypeDocuments,
+  typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import { LOCK_KINDS, type LockKind } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
@@ -200,6 +201,11 @@ export function lockRequest(
           return createOnPremAdtClient(connection, logger)
             .getInclude(resultsFor(includeDocuments))
             .lock({ includeName: objectName }, { analyse: analyseLock });
+        case 'type_group':
+          // A type group is locked on premise only (`ADT_TYPES_ONPREM`).
+          return createOnPremAdtClient(connection, logger)
+            .getTypeGroup(resultsFor(typeGroupDocuments))
+            .lock({ typeGroupName: objectName }, { analyse: analyseLock });
         case 'table_type':
           return client
             .getTableType(resultsFor(tableTypeDocuments))

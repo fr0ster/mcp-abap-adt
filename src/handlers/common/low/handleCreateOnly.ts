@@ -114,6 +114,10 @@ import {
   TOOL_DEFINITION as CreateTransport_Tool,
   handleCreateTransport,
 } from '../../transport/high/handleCreateTransport';
+import {
+  TOOL_DEFINITION as CreateTypeGroup_Tool,
+  handleCreateTypeGroup,
+} from '../../type_group/high/handleCreateTypeGroup';
 
 /** Accepted for every type: they take no part in the request. */
 const ALWAYS = ['object_type', 'detail'] as const;
@@ -198,6 +202,7 @@ const create = {
   CLASS: delegate(CreateClass_Tool, handleCreateClass),
   PROGRAM: delegate(CreateProgram_Tool, handleCreateProgram),
   INCLUDE: delegate(CreateInclude_Tool, handleCreateInclude),
+  TYPE_GROUP: delegate(CreateTypeGroup_Tool, handleCreateTypeGroup),
   INTERFACE: delegate(CreateInterface_Tool, handleCreateInterface),
   FUNCTION_MODULE: delegate(
     CreateFunctionModule_Tool,
@@ -315,6 +320,16 @@ export async function handleCreateOnly(
       // outside the type system.
       return create.INCLUDE(context, {
         include_name: text(args.include_name),
+        package_name: text(args.package_name),
+        description: text(args.description),
+        transport_request: transportRequest,
+        master_language: masterLanguage,
+        detail: detailOf(args),
+      });
+    case 'TYPE_GROUP':
+      // As the include: the arguments it reads, each a string or absent.
+      return create.TYPE_GROUP(context, {
+        type_group_name: text(args.type_group_name),
         package_name: text(args.package_name),
         description: text(args.description),
         transport_request: transportRequest,

@@ -113,6 +113,9 @@ export { handleUpdateTextElements } from '../../handlers/text_elements/high/hand
 export { handleCreateTransport } from '../../handlers/transport/high/handleCreateTransport.js';
 export { handleMoveTransportObjects } from '../../handlers/transport/high/handleMoveTransportObjects.js';
 export { handleSortAndCompressTransportTask } from '../../handlers/transport/high/handleSortAndCompressTransportTask.js';
+export { handleCreateTypeGroup } from '../../handlers/type_group/high/handleCreateTypeGroup.js';
+export { handleDeleteTypeGroup } from '../../handlers/type_group/high/handleDeleteTypeGroup.js';
+export { handleUpdateTypeGroup } from '../../handlers/type_group/high/handleUpdateTypeGroup.js';
 export { handleCreateCdsUnitTest } from '../../handlers/unit_test/high/handleCreateCdsUnitTest.js';
 export { handleCreateFunctionGroupUnitTest } from '../../handlers/unit_test/high/handleCreateFunctionGroupUnitTest.js';
 export { handleCreateProgramUnitTest } from '../../handlers/unit_test/high/handleCreateProgramUnitTest.js';

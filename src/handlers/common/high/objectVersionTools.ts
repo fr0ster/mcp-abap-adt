@@ -155,6 +155,13 @@ export const VERSIONED_TYPES: VersionedTypeRow<VersionSourceKind>[] = [
     label: 'CDS metadata extension',
     available_in: ['onprem', 'cloud'],
   },
+  {
+    object_type: 'type_group',
+    display: 'TypeGroup',
+    nameParam: 'type_group_name',
+    label: 'ABAP type group',
+    available_in: ['onprem', 'cloud'],
+  },
 ];
 
 /**

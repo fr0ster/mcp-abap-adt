@@ -31,6 +31,12 @@
   },
   {
     "group": "readonly",
+    "name": "GetTypeGroup",
+    "inputs": "type_group_name*, part, version, start_line, end_line",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
     "name": "GetEnhancements",
     "inputs": "object_name*, object_type*",
     "available_in": "cloud, onprem"
@@ -333,6 +339,12 @@
     "group": "high",
     "name": "ActivateInclude",
     "inputs": "include_name*, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
+    "name": "ActivateTypeGroup",
+    "inputs": "type_group_name*, detail",
     "available_in": "onprem"
   },
   {
@@ -907,6 +919,24 @@
   },
   {
     "group": "high",
+    "name": "CreateTypeGroup",
+    "inputs": "type_group_name*, package_name*, description, transport_request, master_language, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
+    "name": "UpdateTypeGroup",
+    "inputs": "type_group_name*, source_code*, transport_request, activate, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
+    "name": "DeleteTypeGroup",
+    "inputs": "type_group_name*, transport_request, detail",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
     "name": "CreateProgram",
     "inputs": "program_name*, description, package_name*, transport_request, program_type, application, master_language, detail",
     "available_in": "onprem"
@@ -1340,6 +1370,24 @@
   {
     "group": "high",
     "name": "GetMetadataExtensionVersionDiff",
+    "inputs": "content_uri_from*, content_uri_to*",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "high",
+    "name": "GetTypeGroupVersions",
+    "inputs": "type_group_name*",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "high",
+    "name": "GetTypeGroupVersionSource",
+    "inputs": "content_uri*",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "high",
+    "name": "GetTypeGroupVersionDiff",
     "inputs": "content_uri_from*, content_uri_to*",
     "available_in": "cloud, onprem"
   },
@@ -2066,6 +2114,24 @@
   {
     "group": "readonly",
     "name": "GetMetadataExtensionVersionDiff",
+    "inputs": "content_uri_from*, content_uri_to*",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
+    "name": "GetTypeGroupVersions",
+    "inputs": "type_group_name*",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
+    "name": "GetTypeGroupVersionSource",
+    "inputs": "content_uri*",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
+    "name": "GetTypeGroupVersionDiff",
     "inputs": "content_uri_from*, content_uri_to*",
     "available_in": "cloud, onprem"
   },

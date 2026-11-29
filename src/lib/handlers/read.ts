@@ -96,6 +96,7 @@ export { handleGetTextElements } from '../../handlers/text_elements/readonly/han
 export { handleGetTransport } from '../../handlers/transport/readonly/handleGetTransport.js';
 export { handleListTransports } from '../../handlers/transport/readonly/handleListTransports.js';
 export { handleReadTransportObjects } from '../../handlers/transport/readonly/handleReadTransportObjects.js';
+export { handleGetTypeGroupPart } from '../../handlers/type_group/readonly/handleGetTypeGroup.js';
 export { handleGetCdsUnitTest } from '../../handlers/unit_test/high/handleGetCdsUnitTest.js';
 export {
   handleGetCdsUnitTestResult,

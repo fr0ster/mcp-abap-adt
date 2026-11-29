@@ -25,6 +25,7 @@
           "LOCAL_MACROS",
           "PROGRAM",
           "INCLUDE",
+          "TYPE_GROUP",
           "INTERFACE",
           "BEHAVIOR_DEFINITION",
           "BEHAVIOR_IMPLEMENTATION",
@@ -59,6 +60,7 @@
           "CLASS",
           "PROGRAM",
           "INCLUDE",
+          "TYPE_GROUP",
           "INTERFACE",
           "FUNCTION_MODULE",
           "BEHAVIOR_DEFINITION",
@@ -270,6 +272,7 @@
           "BEHAVIOR_IMPLEMENTATION",
           "METADATA_EXTENSION",
           "INCLUDE",
+          "TYPE_GROUP",
           "TABLE_TYPE"
         ]
       }
@@ -316,6 +319,7 @@
           "SERVICE_DEFINITION",
           "SERVICE_BINDING",
           "INCLUDE",
+          "TYPE_GROUP",
           "TABLE_TYPE",
           "TABLE_SETTINGS",
           "PROGRAM_TEXT_ELEMENTS",
@@ -370,6 +374,7 @@
           "SERVICE_DEFINITION",
           "SERVICE_BINDING",
           "INCLUDE",
+          "TYPE_GROUP",
           "TABLE_TYPE",
           "TABLE_SETTINGS",
           "PROGRAM_TEXT_ELEMENTS",
@@ -438,6 +443,7 @@
           "BEHAVIOR_IMPLEMENTATION",
           "METADATA_EXTENSION",
           "INCLUDE",
+          "TYPE_GROUP",
           "TABLE_TYPE",
           "CLASS_TEXT_ELEMENTS"
         ]
@@ -511,6 +517,22 @@
           "LOCAL_MACROS",
           "UNIT_TEST"
         ]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerDelete",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerDelete.ts#handleHandlerDelete",
+    "sends": "DELETE /sap/bc/adt/ddic/typegroups/{name}?lockHandle=…[&corrNr=…], the type group under the lock_handle given",
+    "when": [
+      {
+        "argument": "lock_handle",
+        "present": true
+      },
+      {
+        "argument": "object_type",
+        "equals": ["TYPE_GROUP"]
       }
     ]
   },
@@ -617,6 +639,7 @@
           "SERVICE_DEFINITION",
           "SERVICE_BINDING",
           "INCLUDE",
+          "TYPE_GROUP",
           "TABLE_TYPE",
           "PROGRAM_TEXT_ELEMENTS",
           "FUNCTION_GROUP_TEXT_ELEMENTS",

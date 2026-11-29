@@ -332,7 +332,6 @@ export type TypeNameFor<P> = ServedCodeName<typeof TYPE_NAMES, P>;
  * its codes out of this list.
  */
 export const NOT_YET_SERVED = [
-  'TYPE/DG',
   'APLO/TYP',
   'SAJC',
   'SAJT',
@@ -395,6 +394,7 @@ export const WHERE_USED_CODES = projected<
     'ENHO/XHH',
     'ENHO/XHB',
     'ENHS/XSB',
+    'TYPE/DG',
     'PROG/PX',
   ],
   cloud: [
@@ -426,6 +426,7 @@ export const WHERE_USED_CODES = projected<
     'ENHO/XHH',
     'ENHO/XHB',
     'ENHS/XSB',
+    'TYPE/DG',
     'PROG/PX',
   ],
 });
@@ -549,6 +550,7 @@ export const ACTIVATION_CODES = projected<
     'ENHO/XHH',
     'ENHO/XHB',
     'ENHS/XSB',
+    'TYPE/DG',
     'PROG/PX',
     'CLAS/OCX',
   ],
@@ -726,6 +728,7 @@ export const COMPACT_ACTIVATE_ROUTES = {
   CLASS: 'CLAS/OC',
   PROGRAM: 'PROG/P',
   INCLUDE: 'PROG/I',
+  TYPE_GROUP: 'TYPE/DG',
   INTERFACE: 'INTF/OI',
   FUNCTION_GROUP: 'FUGR/F',
   TABLE: 'TABL/DT',
@@ -755,6 +758,7 @@ export const COMPACT_ACTIVATE = projected<
     'CLASS',
     'PROGRAM',
     'INCLUDE',
+    'TYPE_GROUP',
     'INTERFACE',
     'FUNCTION_GROUP',
     'TABLE',
@@ -966,6 +970,7 @@ export const VERSION_SOURCE_ROUTES = {
   ddl: { api: 'ddl', operation: 'versions' },
   behavior_definition: { api: 'behaviorDefinition', operation: 'versions' },
   metadata_extension: { api: 'metadataExtension', operation: 'versions' },
+  type_group: { api: 'typeGroup', operation: 'versions' },
 } as const satisfies Readonly<Record<string, AdtNeed>>;
 
 /**
@@ -1001,6 +1006,7 @@ export const VERSIONED_KINDS = projected<
     'ddl',
     'behavior_definition',
     'metadata_extension',
+    'type_group',
     'table_type',
   ],
   cloud: [
@@ -1013,6 +1019,7 @@ export const VERSIONED_KINDS = projected<
     'ddl',
     'behavior_definition',
     'metadata_extension',
+    'type_group',
     'table_type',
   ],
 });
@@ -1032,6 +1039,7 @@ export const VERSION_SOURCE_KINDS = projected<
     'ddl',
     'behavior_definition',
     'metadata_extension',
+    'type_group',
   ],
   cloud: [
     'class',
@@ -1043,6 +1051,7 @@ export const VERSION_SOURCE_KINDS = projected<
     'ddl',
     'behavior_definition',
     'metadata_extension',
+    'type_group',
   ],
 });
 
@@ -1070,6 +1079,7 @@ export const COMPACT_CREATE_ROUTES = {
   CLASS: { api: 'class', operation: 'create' },
   PROGRAM: { api: 'program', operation: 'create' },
   INCLUDE: { api: 'include', operation: 'create' },
+  TYPE_GROUP: { api: 'typeGroup', operation: 'create' },
   INTERFACE: { api: 'interface', operation: 'create' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'create' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'create' },
@@ -1095,6 +1105,7 @@ const CREATE_ONPREM = [
   'CLASS',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1110,7 +1121,8 @@ export const COMPACT_CREATE = projected<
 >()({
   onprem: CREATE_ONPREM,
   cloud: CREATE_ONPREM.filter(
-    (member) => member !== 'PROGRAM' && member !== 'INCLUDE',
+    (member) =>
+      member !== 'PROGRAM' && member !== 'INCLUDE' && member !== 'TYPE_GROUP',
   ),
 });
 
@@ -1132,6 +1144,7 @@ export const COMPACT_READ_ROUTES = {
   LOCAL_MACROS: { api: 'localMacros', operation: 'read' },
   PROGRAM: { api: 'program', operation: 'read' },
   INCLUDE: { api: 'include', operation: 'read' },
+  TYPE_GROUP: { api: 'typeGroup', operation: 'read' },
   INTERFACE: { api: 'interface', operation: 'read' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'read' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'read' },
@@ -1164,6 +1177,7 @@ const READ_ONPREM = [
   'LOCAL_MACROS',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1205,6 +1219,7 @@ export const COMPACT_UPDATE_ROUTES = {
   CDS_UNIT_TEST: { api: 'localTestClass', operation: 'update' },
   PROGRAM: { api: 'program', operation: 'update' },
   INCLUDE: { api: 'include', operation: 'update' },
+  TYPE_GROUP: { api: 'typeGroup', operation: 'update' },
   INTERFACE: { api: 'interface', operation: 'update' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'update' },
   BEHAVIOR_DEFINITION: { api: 'behaviorDefinition', operation: 'update' },
@@ -1239,6 +1254,7 @@ const UPDATE_ONPREM = [
   'CDS_UNIT_TEST',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_MODULE',
   'BEHAVIOR_DEFINITION',
@@ -1267,6 +1283,7 @@ export const COMPACT_UPDATE = projected<
     (member) =>
       member !== 'PROGRAM' &&
       member !== 'INCLUDE' &&
+      member !== 'TYPE_GROUP' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1290,6 +1307,7 @@ export const COMPACT_DELETE_ROUTES = {
   CDS_UNIT_TEST: { api: 'class', operation: 'delete' },
   PROGRAM: { api: 'program', operation: 'delete' },
   INCLUDE: { api: 'include', operation: 'delete' },
+  TYPE_GROUP: { api: 'typeGroup', operation: 'delete' },
   INTERFACE: { api: 'interface', operation: 'delete' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'delete' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'delete' },
@@ -1320,6 +1338,7 @@ const DELETE_ONPREM = [
   'CDS_UNIT_TEST',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1340,7 +1359,8 @@ export const COMPACT_DELETE = projected<
 >()({
   onprem: DELETE_ONPREM,
   cloud: DELETE_ONPREM.filter(
-    (member) => member !== 'PROGRAM' && member !== 'INCLUDE',
+    (member) =>
+      member !== 'PROGRAM' && member !== 'INCLUDE' && member !== 'TYPE_GROUP',
   ),
 });
 
@@ -1349,6 +1369,7 @@ export const COMPACT_LOCK_ROUTES = {
   CLASS: { api: 'class', operation: 'lock' },
   PROGRAM: { api: 'program', operation: 'lock' },
   INCLUDE: { api: 'include', operation: 'lock' },
+  TYPE_GROUP: { api: 'typeGroup', operation: 'lock' },
   INTERFACE: { api: 'interface', operation: 'lock' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'lock' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'lock' },
@@ -1375,6 +1396,7 @@ export const COMPACT_UNLOCK_ROUTES = {
   CLASS: { api: 'class', operation: 'unlock' },
   PROGRAM: { api: 'program', operation: 'unlock' },
   INCLUDE: { api: 'include', operation: 'unlock' },
+  TYPE_GROUP: { api: 'typeGroup', operation: 'unlock' },
   INTERFACE: { api: 'interface', operation: 'unlock' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'unlock' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'unlock' },
@@ -1403,6 +1425,7 @@ const LOCK_ONPREM = [
   'CLASS',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1441,6 +1464,7 @@ export const COMPACT_LOCK = projected<
     (member) =>
       member !== 'PROGRAM' &&
       member !== 'INCLUDE' &&
+      member !== 'TYPE_GROUP' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1462,6 +1486,7 @@ export const COMPACT_UNLOCK = projected<
     (member) =>
       member !== 'PROGRAM' &&
       member !== 'INCLUDE' &&
+      member !== 'TYPE_GROUP' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1471,6 +1496,7 @@ export const COMPACT_VALIDATE_ROUTES = {
   CLASS: { api: 'class', operation: 'validate' },
   PROGRAM: { api: 'program', operation: 'validate' },
   INCLUDE: { api: 'include', operation: 'validate' },
+  TYPE_GROUP: { api: 'typeGroup', operation: 'validate' },
   INTERFACE: { api: 'interface', operation: 'validate' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'validate' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'validate' },
@@ -1494,6 +1520,7 @@ const VALIDATE_ONPREM = [
   'CLASS',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1673,6 +1700,7 @@ const TABLE_CODE_LIST = [
   'ENHO/XHB',
   'ENHS/XSB',
   'TABL/DTT',
+  'TYPE/DG',
   'PROG/PX',
   'CLAS/OCX',
 ] as const satisfies readonly AdtTypeCode[];
@@ -1774,6 +1802,7 @@ export const LOCK_KIND_ROUTES = {
   class: { api: 'class', operation: 'lock' },
   program: { api: 'program', operation: 'lock' },
   include: { api: 'include', operation: 'lock' },
+  type_group: { api: 'typeGroup', operation: 'lock' },
   interface: { api: 'interface', operation: 'lock' },
   function_group: { api: 'functionGroup', operation: 'lock' },
   function_module: { api: 'functionModule', operation: 'lock' },
@@ -1800,6 +1829,7 @@ export const UNLOCK_KIND_ROUTES = {
   class: { api: 'class', operation: 'unlock' },
   program: { api: 'program', operation: 'unlock' },
   include: { api: 'include', operation: 'unlock' },
+  type_group: { api: 'typeGroup', operation: 'unlock' },
   interface: { api: 'interface', operation: 'unlock' },
   function_group: { api: 'functionGroup', operation: 'unlock' },
   function_module: { api: 'functionModule', operation: 'unlock' },
@@ -1834,6 +1864,7 @@ const LOCK_KIND_LIST = [
   'class',
   'program',
   'include',
+  'type_group',
   'interface',
   'function_group',
   'function_module',
@@ -1862,7 +1893,7 @@ export const LOCK_KINDS = projected<
 >()({
   onprem: LOCK_KIND_LIST,
   cloud: LOCK_KIND_LIST.filter(
-    (kind) => kind !== 'program' && kind !== 'include',
+    (kind) => kind !== 'program' && kind !== 'include' && kind !== 'type_group',
   ),
 });
 
@@ -1873,7 +1904,7 @@ export const UNLOCK_KINDS = projected<
 >()({
   onprem: LOCK_KIND_LIST,
   cloud: LOCK_KIND_LIST.filter(
-    (kind) => kind !== 'program' && kind !== 'include',
+    (kind) => kind !== 'program' && kind !== 'include' && kind !== 'type_group',
   ),
 });
 
@@ -1882,6 +1913,7 @@ export const COMPACT_LOCK_KINDS = {
   CLASS: 'class',
   PROGRAM: 'program',
   INCLUDE: 'include',
+  TYPE_GROUP: 'type_group',
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function_group',
   FUNCTION_MODULE: 'function_module',
@@ -1912,6 +1944,7 @@ export const VALIDATE_KIND_ROUTES = {
   class: { api: 'class', operation: 'validate' },
   program: { api: 'program', operation: 'validate' },
   include: { api: 'include', operation: 'validate' },
+  type_group: { api: 'typeGroup', operation: 'validate' },
   interface: { api: 'interface', operation: 'validate' },
   function_group: { api: 'functionGroup', operation: 'validate' },
   function_module: { api: 'functionModule', operation: 'validate' },
@@ -1938,6 +1971,7 @@ const VALIDATE_KIND_LIST = [
   'class',
   'program',
   'include',
+  'type_group',
   'interface',
   'function_group',
   'function_module',
@@ -1973,6 +2007,7 @@ export const COMPACT_VALIDATE_KINDS = {
   CLASS: 'class',
   PROGRAM: 'program',
   INCLUDE: 'include',
+  TYPE_GROUP: 'type_group',
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function_group',
   FUNCTION_MODULE: 'function_module',

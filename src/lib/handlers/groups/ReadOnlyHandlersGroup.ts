@@ -252,6 +252,10 @@ import {
   TOOL_DEFINITION as ReadTransportObjects_Tool,
 } from '../../../handlers/transport/readonly/handleReadTransportObjects';
 import {
+  TOOL_DEFINITION as GetTypeGroup_Tool,
+  handleGetTypeGroup,
+} from '../../../handlers/type_group/readonly/handleGetTypeGroup';
+import {
   TOOL_DEFINITION as GetUnitTestResult_Tool,
   handleGetUnitTestResult,
 } from '../../../handlers/unit_test/high/handleGetUnitTestResult';
@@ -314,6 +318,7 @@ export class ReadOnlyHandlersGroup extends BaseHandlerGroup {
       defineTool(GetInclude_Tool, handleGetInclude),
       defineTool(GetIncludesList_Tool, handleGetIncludesList),
       defineTool(GetMainPrograms_Tool, handleGetMainPrograms),
+      defineTool(GetTypeGroup_Tool, handleGetTypeGroup),
       defineTool(GetEnhancements_Tool, handleGetEnhancements),
       defineTool(GetEnhancementSpot_Tool, handleGetEnhancementSpot),
       defineTool(GetEnhancementImpl_Tool, handleGetEnhancementImpl),

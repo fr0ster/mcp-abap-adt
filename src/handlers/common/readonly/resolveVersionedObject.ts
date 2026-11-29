@@ -20,6 +20,7 @@ import {
   structureDocuments,
   tableDocuments,
   tableTypeDocuments,
+  typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import {
   analyseUnsupportedStatus,
@@ -163,6 +164,10 @@ export function resolveVersionedObject(
     case 'table_type':
       return bound(client.getTableType(resultsFor(tableTypeDocuments)), {
         tableTypeName: name,
+      });
+    case 'type_group':
+      return bound(client.getTypeGroup(resultsFor(typeGroupDocuments)), {
+        typeGroupName: name,
       });
   }
 }

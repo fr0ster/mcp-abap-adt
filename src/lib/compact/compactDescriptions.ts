@@ -56,6 +56,7 @@ const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
   LOCAL_MACROS: 'the local macros of a class',
   PROGRAM: 'program',
   INCLUDE: 'include',
+  TYPE_GROUP: 'type group',
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function group',
   FUNCTION_MODULE: 'function module',
@@ -115,6 +116,7 @@ const CREATE_TOKENS: Tokens<CreateMember> = {
   CLASS: 'CLASS(class_name*, package_name*)',
   PROGRAM: 'PROGRAM(program_name*, package_name*)',
   INCLUDE: 'INCLUDE(include_name*, package_name*)',
+  TYPE_GROUP: 'TYPE_GROUP(type_group_name*, package_name*)',
   INTERFACE: 'INTERFACE(interface_name*, package_name*)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*, package_name*)',
   FUNCTION_MODULE:
@@ -169,6 +171,7 @@ const READ_TOKENS: Tokens<ReadMember> = {
   LOCAL_MACROS: 'LOCAL_MACROS(class_name*)',
   PROGRAM: 'PROGRAM(program_name*)',
   INCLUDE: 'INCLUDE(include_name*)',
+  TYPE_GROUP: 'TYPE_GROUP(type_group_name*)',
   INTERFACE: 'INTERFACE(interface_name*)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*)',
   FUNCTION_MODULE:
@@ -305,6 +308,7 @@ const UPDATE_TOKENS: Tokens<UpdateMember> = {
     'CDS_UNIT_TEST(class_name*, test_class_source*, transport_request)',
   PROGRAM: 'PROGRAM(program_name*, source_code*, transport_request)',
   INCLUDE: 'INCLUDE(include_name*, source_code*, part, transport_request)',
+  TYPE_GROUP: 'TYPE_GROUP(type_group_name*, source_code*, transport_request)',
   INTERFACE: 'INTERFACE(interface_name*, source_code*, transport_request)',
   FUNCTION_MODULE:
     'FUNCTION_MODULE(function_module_name*, function_group_name*, source_code*, transport_request)',
@@ -374,6 +378,7 @@ const DELETE_TOKENS: Tokens<DeleteMember> = {
   CDS_UNIT_TEST: 'CDS_UNIT_TEST(class_name*, transport_request)',
   PROGRAM: 'PROGRAM(program_name*, transport_request)',
   INCLUDE: 'INCLUDE(include_name*, transport_request)',
+  TYPE_GROUP: 'TYPE_GROUP(type_group_name*, lock_handle*, transport_request)',
   INTERFACE: 'INTERFACE(interface_name*, transport_request)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*, transport_request)',
   FUNCTION_MODULE:

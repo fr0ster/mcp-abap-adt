@@ -57,6 +57,7 @@ import { TOOL_DEFINITION as GetTextElements } from '../../handlers/text_elements
 import { TOOL_DEFINITION as GetTransport } from '../../handlers/transport/readonly/handleGetTransport.js';
 import { TOOL_DEFINITION as ListTransports } from '../../handlers/transport/readonly/handleListTransports.js';
 import { TOOL_DEFINITION as ReadTransportObjects } from '../../handlers/transport/readonly/handleReadTransportObjects.js';
+import { TOOL_DEFINITION as GetTypeGroup } from '../../handlers/type_group/readonly/handleGetTypeGroup.js';
 import { TOOL_DEFINITION as GetCdsUnitTestResult } from '../../handlers/unit_test/high/handleGetCdsUnitTestResult.js';
 import { TOOL_DEFINITION as GetCdsUnitTestStatus } from '../../handlers/unit_test/high/handleGetCdsUnitTestStatus.js';
 import { TOOL_DEFINITION as GetUnitTestResult } from '../../handlers/unit_test/high/handleGetUnitTestResult.js';
@@ -76,6 +77,7 @@ export const READ_DEFINITIONS = {
   GetFunctionGroup,
   GetFunctionModule,
   GetInclude,
+  GetTypeGroup,
   GetMainPrograms,
   GetObjectDraft,
   GetInterface,

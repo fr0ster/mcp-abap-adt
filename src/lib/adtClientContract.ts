@@ -41,10 +41,12 @@ import type {
   IAdtGroupLifecycle,
   IAdtIncludeEnhancementHost,
   IAdtLockable,
+  IAdtLockedDeletable,
   IAdtLockFreeUpdatable,
   IAdtMainProgramsReadable,
   IAdtMessageClassMessageLockable,
   IAdtMessageClassMessageUpdatable,
+  IAdtMetadataReadable,
   IAdtMetadataUpdatable,
   IAdtObjectAccess,
   IAdtObjectActivation,
@@ -131,6 +133,8 @@ import type {
   ITransformationResults,
   ITransportConfig,
   ITransportResults,
+  ITypeGroupConfig,
+  ITypeGroupResults,
   IUtilResults,
   MessageClassMessageAddress,
 } from '@mcp-abap-adt/interfaces-adt';
@@ -728,6 +732,76 @@ export type TextElementsApi<R extends ITextElementsResults> =
   IAdtTextElementsReadable<ReturnType<R['source']>> &
     IAdtTextElementsUpdatable<ReturnType<R['updated']>> &
     IAdtLockable<ITextElementsConfig, 'objectKind' | 'objectName'>;
+
+/**
+ * What the server calls on `getTypeGroup()`'s answer (`TYPE/DG`): the reads,
+ * the validation and the versions on both variants, each write where the
+ * variant's table lists it (on premise only: ABAP cloud refuses a create
+ * `403` EU/519, measured).
+ */
+export type TypeGroupApi<
+  R extends ITypeGroupResults,
+  V extends AdtVariant,
+> = IAdtValidatable<
+  ITypeGroupConfig,
+  ReturnType<R['validation']>,
+  'typeGroupName'
+> &
+  StatedReadable<ITypeGroupConfig, ReturnType<R['source']>, 'typeGroupName'> &
+  IAdtMetadataReadable<
+    ITypeGroupConfig,
+    ReturnType<R['metadata']>,
+    'typeGroupName'
+  > &
+  IAdtVersionable<
+    ITypeGroupConfig,
+    ReturnType<R['versions']>,
+    ReturnType<R['versionSource']>,
+    'typeGroupName'
+  > &
+  PerformedOn<
+    V,
+    'typeGroup',
+    'create',
+    IAdtCreatable<ITypeGroupConfig, ReturnType<R['created']>>
+  > &
+  PerformedOn<
+    V,
+    'typeGroup',
+    'update',
+    IAdtUpdatable<
+      Partial<ITypeGroupConfig>,
+      ReturnType<R['updated']>,
+      'typeGroupName',
+      'source'
+    >
+  > &
+  PerformedOn<
+    V,
+    'typeGroup',
+    'lock',
+    IAdtLockable<ITypeGroupConfig, 'typeGroupName'>
+  > &
+  PerformedOn<
+    V,
+    'typeGroup',
+    'activate',
+    IAdtActivatable<
+      ITypeGroupConfig,
+      ReturnType<R['activation']>,
+      'typeGroupName'
+    >
+  > &
+  PerformedOn<
+    V,
+    'typeGroup',
+    'delete',
+    IAdtLockedDeletable<
+      ITypeGroupConfig,
+      ReturnType<R['deletion']>,
+      'typeGroupName'
+    >
+  >;
 
 /** What the server calls on `getTableType()`'s answer. */
 export type DdicTableTypeApi<
@@ -1876,6 +1950,15 @@ export type IServerAdtClient<V extends AdtVariant = AdtModernVariant> =
         getTableType<R extends ITableTypeResults>(
           results: R,
         ): DdicTableTypeApi<R, V>;
+      }
+    > &
+    ServedOn<
+      V,
+      'typeGroup',
+      {
+        getTypeGroup<R extends ITypeGroupResults>(
+          results: R,
+        ): TypeGroupApi<R, V>;
       }
     > &
     ServedOn<

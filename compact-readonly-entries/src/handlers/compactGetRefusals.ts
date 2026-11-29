@@ -54,6 +54,12 @@ const includePart =
   (args, variant, ctx) =>
     of(D.GetInclude)({ ...args, part }, variant, ctx);
 
+/** A type group's read of `part`: GetTypeGroup's arguments, with the part fixed. */
+const typeGroupPart =
+  (part: 'source' | 'metadata'): RouteRefusal =>
+  (args, variant, ctx) =>
+    of(D.GetTypeGroup)({ ...args, part }, variant, ctx);
+
 /** The source read of each object type (`compactReadRouterMap`'s `get`). */
 export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
   {
@@ -79,6 +85,7 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
     LOCAL_MACROS: of(D.GetLocalMacros),
     PROGRAM: of(D.GetProgram),
     INCLUDE: includePart('source'),
+    TYPE_GROUP: typeGroupPart('source'),
     INTERFACE: of(D.GetInterface),
     FUNCTION_GROUP: of(D.GetFunctionGroup),
     FUNCTION_MODULE: of(D.GetFunctionModule),
@@ -122,6 +129,7 @@ export const METADATA_REFUSALS: Partial<
   CLASS: of(D.GetClass),
   PROGRAM: of(D.GetProgram),
   INCLUDE: includePart('metadata'),
+  TYPE_GROUP: typeGroupPart('metadata'),
   INTERFACE: of(D.GetInterface),
   FUNCTION_GROUP: of(D.GetFunctionGroup),
   FUNCTION_MODULE: of(D.GetFunctionModule),

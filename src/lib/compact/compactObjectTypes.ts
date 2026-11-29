@@ -18,6 +18,7 @@ export type CompactObjectType =
   | 'LOCAL_MACROS'
   | 'PROGRAM'
   | 'INCLUDE'
+  | 'TYPE_GROUP'
   | 'INTERFACE'
   | 'FUNCTION_GROUP'
   | 'FUNCTION_MODULE'
@@ -51,6 +52,7 @@ export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'LOCAL_MACROS',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',

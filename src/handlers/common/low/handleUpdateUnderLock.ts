@@ -35,6 +35,7 @@ import {
   serviceDefinitionDocuments,
   serviceDocuments,
   tableTypeDocuments,
+  typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import {
   analyseException,
@@ -129,6 +130,7 @@ export const UNDER_LOCK_TYPES = [
   'CDS_UNIT_TEST',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_MODULE',
   'BEHAVIOR_DEFINITION',
@@ -484,6 +486,36 @@ export async function handleUpdateUnderLock(
                   analyse: analyseException,
                 }),
               ),
+        project('terse', terseWrite),
+      );
+    }
+    case 'TYPE_GROUP': {
+      const name = text(args.type_group_name);
+      const body = text(args.source_code);
+      if (name === undefined) {
+        return return_error(new Error('type_group_name is required'));
+      }
+      if (body === undefined) {
+        return return_error(new Error('source_code is required'));
+      }
+      // A type group is written on premise only (`ADT_TYPES_ONPREM`; ABAP
+      // cloud refuses its create `403` EU/519, measured).
+      return answer(
+        ANSWER,
+        () =>
+          withAdtHeaders(context, 'typeGroup.update', (headers) =>
+            createOnPremAdtClient(connection, logger)
+              .getTypeGroup(resultsFor(typeGroupDocuments))
+              .update(
+                { typeGroupName: name.toUpperCase(), ...transport },
+                {
+                  headers,
+                  source: body,
+                  lockHandle,
+                  analyse: analyseException,
+                },
+              ),
+          ),
         project('terse', terseWrite),
       );
     }

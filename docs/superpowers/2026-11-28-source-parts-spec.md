@@ -750,8 +750,15 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   stale position on a same-named method of another local class; a navigated start on a `METHODS`
   declaration while `implementation` is asked, and the reverse.
 - **Derived end** (unit): a class position with the right start and an end at a later method's
-  `ENDMETHOD` is `end_mismatch`; a declaration whose SAP end spans `TYPES BEGIN OF` … `END OF` as
-  separate statements is `end_mismatch` (fail-closed).
+  `ENDMETHOD` is `end_mismatch`; a declaration block `BEGIN OF` … `END OF` (design §5.2,
+  "Declaration blocks") ends at the period of its `END OF`, SAP's end on it accepted and on
+  another line `end_mismatch`.
+- **Declaration blocks** (unit): `TYPES`, `DATA`, `CONSTANTS`, `STATICS` and `CLASS-DATA` as
+  separate statements; nested; chained; `INCLUDE TYPE` and `INCLUDE STRUCTURE` inside; other chain
+  items after the `END OF` (`shares` `statement`); `ENUM` and `MESH`, and a structure named
+  `ENUM`; a mismatched name and an `END OF` without its `BEGIN OF` (`unbalanced`); a missing
+  `END OF` (`no_end`); comments, literals and templates holding the words; tab and line-break
+  separation.
 - **`GET` rule** (unit): spec §2.1's `GET` cases by address, short form and `ref`, the `ref`
   read's trace the source `GET` alone; the `GetHandlers` passed to the scanner asserted per case
   (O's under the lock, the outline's on a read, the `ref`'s by `ref`; a typecheck refuses a

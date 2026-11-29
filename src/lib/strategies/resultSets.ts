@@ -328,6 +328,14 @@ export const READING_BY_SLOT = {
   // `opr:objectProperties` document — the object and its facets
   // (application component, package chain). `GetTransaction` reads it.
   objectProperties: structured,
+
+  // Arrived with adt-clients 49.0.0 on the util set (`getObjectOutline`,
+  // `getNavigationTarget`, interfaces-adt 34.0.0): `utilDocuments` names
+  // both, so a `resultsFor(utilDocuments)` needs a reading for each. No tool
+  // reads them yet; the document is the answer, as the shipped
+  // `rawDocument` gives it.
+  objectOutline: verbatim,
+  navigationTarget: verbatim,
 } satisfies Record<string, IResultStrategy<TableReading>>;
 
 /**

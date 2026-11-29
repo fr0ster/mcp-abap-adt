@@ -35,13 +35,14 @@ description ends with one sentence about it — see
 [Envelopes in the core binaries](BATCH_MODE.md#envelopes-in-the-core-binaries).
 
 Tool counts (the tool sets as registered, by the tests and `fullToolSet` / `fullReadOnlyToolSet`),
-on premise, stdio / Streamable HTTP / SSE: core 285 / 285 / 283 (with the debugger batch's 3 and
-the read envelopes' 4); core-ro 133 / 134 / 132 (each with the 3 background-run tools, the read
-envelopes' 4 and the 3 memory snapshot reads); compact 39 / 38 / 37 (28 of the 29 +
+on premise, stdio / Streamable HTTP / SSE: core 293 / 293 / 291 (with the debugger batch's 3,
+the read envelopes' 4 and the type group tools' 8); core-ro 137 / 138 / 136 (each with the 3
+background-run tools, the read envelopes' 4, the 3 memory snapshot reads and the type group
+reads' 4); compact 39 / 38 / 37 (28 of the 29 +
 4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 21 / 21 / 20
-(16 of the 17 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 273 (the include writes and the program writes are on
+(16 of the 17 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 277 (the include, type group and program writes are on
 premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGitErrorLog` on the cloud only,
-`SwitchAbapGitBranch` on premise only), core-ro 133, compact 39, compact-ro 21. Each count is without the data tools:
+`SwitchAbapGitBranch` on premise only), core-ro 137, compact 39, compact-ro 21. Each count is without the data tools:
 `--enable-data-tools` adds `GetSqlQuery` and `GetTableContents` to core and core-ro, and
 `HandlerGetData` (the 29th, the 17th) to compact and compact-ro. stdio adds the leftover-session tools — list and logoff in the full sets, the
 list alone in the read-only ones; Streamable HTTP

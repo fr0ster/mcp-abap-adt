@@ -267,12 +267,6 @@ type Written = IAdtResponse<
   IAdtError
 >;
 
-/** The settings' request headers: v2, both ways (the read's Accept, the PUT's pair). */
-const SETTINGS_HEADERS = {
-  accept: TABLE_SETTINGS_MEDIA_TYPE,
-  contentType: TABLE_SETTINGS_MEDIA_TYPE,
-};
-
 /** The step a refused patch names, and its code. */
 const PATCH_STEP = 'patch';
 const SETTINGS_NOT_PATCHED = 'UPDATE_FAILED';
@@ -317,15 +311,9 @@ function patchStep<S>(
   );
 }
 
-/** The working area's read: right before the write, under the lock. */
-const WORKING_AREA = {
-  version: 'inactive',
-  accept: TABLE_SETTINGS_MEDIA_TYPE,
-  analyse: analyseException,
-} as const;
-
 /** Read, patch and write on premise, under `lockHandle`. */
 function patchOnPrem(
+  context: Pick<HandlerContext, 'connection' | 'logger' | 'adtHeaders'>,
   settings: OnPremSettings,
   config: { tableName: string; transportRequest?: string | undefined },
   changes: ITableSettingsChangesOf<'onprem'>,
@@ -334,26 +322,32 @@ function patchOnPrem(
   const { tableName, transportRequest } = config;
   return sequence(
     atStep('read settings', () =>
-      settings.readMetadata({ tableName }, WORKING_AREA),
+      // The working area, right before the write, under the lock.
+      settings.readMetadata(
+        { tableName },
+        { version: 'inactive', analyse: analyseException },
+      ),
     ),
     async (current) =>
       patchStep(tableName, current.etag, () =>
         patchTableSettings(current, changes, 'onprem'),
       ),
     atStep('update', (patched: Patched<ITableSettingsReadOf<'onprem'>>) =>
-      settings.updateMetadata(
-        {
-          tableName,
-          transportRequest,
-          description: patched.description,
-          settings: patched.settings,
-        },
-        {
-          headers: SETTINGS_HEADERS,
-          lockHandle,
-          ifMatch: patched.etag,
-          analyse: analyseException,
-        },
+      withAdtHeaders(context, 'tableSettings.updateMetadata', (headers) =>
+        settings.updateMetadata(
+          {
+            tableName,
+            transportRequest,
+            description: patched.description,
+            settings: patched.settings,
+          },
+          {
+            headers,
+            lockHandle,
+            ifMatch: patched.etag,
+            analyse: analyseException,
+          },
+        ),
       ),
     ),
   );
@@ -361,6 +355,7 @@ function patchOnPrem(
 
 /** Read, patch and write on the cloud, under `lockHandle`. */
 function patchCloud(
+  context: Pick<HandlerContext, 'connection' | 'logger' | 'adtHeaders'>,
   settings: CloudSettings,
   config: { tableName: string; transportRequest?: string | undefined },
   changes: ITableSettingsChangesOf<'cloud'>,
@@ -369,26 +364,32 @@ function patchCloud(
   const { tableName, transportRequest } = config;
   return sequence(
     atStep('read settings', () =>
-      settings.readMetadata({ tableName }, WORKING_AREA),
+      // The working area, right before the write, under the lock.
+      settings.readMetadata(
+        { tableName },
+        { version: 'inactive', analyse: analyseException },
+      ),
     ),
     async (current) =>
       patchStep(tableName, current.etag, () =>
         patchTableSettings(current, changes, 'cloud'),
       ),
     atStep('update', (patched: Patched<ITableSettingsReadOf<'cloud'>>) =>
-      settings.updateMetadata(
-        {
-          tableName,
-          transportRequest,
-          description: patched.description,
-          settings: patched.settings,
-        },
-        {
-          headers: SETTINGS_HEADERS,
-          lockHandle,
-          ifMatch: patched.etag,
-          analyse: analyseException,
-        },
+      withAdtHeaders(context, 'tableSettings.updateMetadata', (headers) =>
+        settings.updateMetadata(
+          {
+            tableName,
+            transportRequest,
+            description: patched.description,
+            settings: patched.settings,
+          },
+          {
+            headers,
+            lockHandle,
+            ifMatch: patched.etag,
+            analyse: analyseException,
+          },
+        ),
       ),
     ),
   );
@@ -400,7 +401,7 @@ function patchCloud(
  * its own; the change set typed by the variant the client was built for.
  */
 export function patchTableSettingsUnderLock(
-  context: Pick<HandlerContext, 'connection' | 'logger'>,
+  context: Pick<HandlerContext, 'connection' | 'logger' | 'adtHeaders'>,
   args: UpdateTableSettingsArgs,
   lockHandle: string,
 ) {
@@ -412,6 +413,7 @@ export function patchTableSettingsUnderLock(
   return target.variant === 'cloud'
     ? writeOrRefuse(cloudChangesOf(args), (changes) =>
         patchCloud(
+          context,
           target.client.getTableSettings(cloudResults()),
           config,
           changes,
@@ -420,6 +422,7 @@ export function patchTableSettingsUnderLock(
       )
     : writeOrRefuse(changesOf(args), (changes) =>
         patchOnPrem(
+          context,
           target.client.getTableSettings(onPremResults()),
           config,
           changes,
@@ -470,13 +473,13 @@ export async function handleUpdateTableSettings(
           ? await writeOrRefuse(cloudChangesOf(args), (changes) => {
               const settings = target.client.getTableSettings(cloudResults());
               return writeSettings(settings, config, (lockHandle) =>
-                patchCloud(settings, config, changes, lockHandle),
+                patchCloud(context, settings, config, changes, lockHandle),
               );
             })
           : await writeOrRefuse(changesOf(args), (changes) => {
               const settings = target.client.getTableSettings(onPremResults());
               return writeSettings(settings, config, (lockHandle) =>
-                patchOnPrem(settings, config, changes, lockHandle),
+                patchOnPrem(context, settings, config, changes, lockHandle),
               );
             });
 

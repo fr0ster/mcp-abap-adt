@@ -726,6 +726,12 @@ export const DEFAULT_ADT_HEADERS = Object.freeze({
     'application/vnd.sap.adt.deletion.request.v1+xml',
   ),
   'table.update': pair('text/plain', 'text/plain; charset=utf-8'),
+  // The settings' write (adt-clients 49.0.0, `updateMetadata`): v2 both
+  // ways, as the read answers it; sent without a charset beside `If-Match`.
+  'tableSettings.updateMetadata': pair(
+    'application/vnd.sap.adt.table.settings.v2+xml',
+    'application/vnd.sap.adt.table.settings.v2+xml',
+  ),
   'tableType.activate': pair(
     'application/xml',
     'application/vnd.sap.adt.activation+xml',

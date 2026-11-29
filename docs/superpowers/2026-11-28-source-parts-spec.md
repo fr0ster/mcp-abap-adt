@@ -471,6 +471,7 @@ with the payload as fields.
 | `range_with_size` | lib: each source read's `part: "size"` | — |
 | `filter_without_parts` | lib: `GetObjectOutline` | `filters` (their names) |
 | `targets_empty`, `edits_empty` | lib: `GetSourcePart`, `UpdateSourcePart` | — |
+| `not_served_on_legacy` | lib: every new read on a stated legacy system (spec §5.7) | — |
 | `edits_with_source` | lib: compact `HandlerUpdate` | — |
 | `source_changed` | lib: `UpdateSourcePart` | `source_hash` (current), `etag?` (current), `reason` (`hash` \| `etag` \| `include_moved`) |
 | `edits_span_includes` | lib: `UpdateSourcePart` | `includes: [string, string]` |
@@ -952,10 +953,15 @@ the element is `range_outside`.
 - **Batch mode**: `GetSourcePart`, `UpdateSourcePart`, `source_part` and the outline `view`s are
   "Runs outside batch mode" in `tools/batch-handlers.json`; `part: "size"` is recordable as its
   read is.
-- **Legacy**: the legacy sets list neither new tool; on legacy the schemas of the source reads, of
-  `GetObjectOutline` where listed, and of `HandlerGet` / `HandlerUpdate` omit `size`,
-  `source_part`, `view`, the filters and `edits`. A call that passes them is refused by the
-  schema, and the dispatch sends no request.
+- **Legacy**: a stated `legacy` system is read as on premise (`statedSystemKind`), and tools are
+  listed per variant `onprem` | `cloud` only, so legacy has no schemas of its own. Therefore:
+  `GetSourcePart` has `available_in: ['onprem', 'cloud']` and is not listed on legacy; the
+  schemas of the source reads, of `GetObjectOutline` and of compact `HandlerGet` stay shared
+  with on premise, and `part: "size"`, the outline `view` and its filters, and compact
+  `source_part` / `size` are refused on a stated legacy system at run time, before any request
+  (`not_served_on_legacy`), as the compact sub-resources are (the precedent:
+  `subResourceRefusal`, `src/lib/compact/subResources.ts`). `HandlerUpdate`'s `edits`: the next
+  minor's.
 - **Descriptions**: functional; the literal-scan test covers the new tools and parameters.
 
 ### 5.8 Tests
@@ -994,8 +1000,9 @@ the element is `range_outside`.
 - **Seam** (unit): an embedder's `codeAnalyzer` is called and the shipped one is not.
 - **Compact parity** (unit): each compact part answers exactly what the full tool
   answers on the same recording.
-- **Legacy** (unit): the legacy tool lists, the schemas without the new fields, and a direct
-  dispatch with them: zero requests.
+- **Legacy** (unit): `GetSourcePart` not listed on legacy; a call with `part: "size"`, a `view`,
+  a filter or compact `source_part` / `size` on a stated legacy system refused
+  `not_served_on_legacy` with zero requests.
 - **Prompts and listed-tool snapshots** updated.
 - **Live**: spec §6.
 ### 5.9 Docs

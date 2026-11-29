@@ -1335,6 +1335,21 @@ include_main_programs:
       params:
         include_name: "LSVIMTOP"
 
+# Type groups (TYPE/DG): a delivered type group, read only (GetTypeGroup,
+# HandlerGet TYPE_GROUP, the version tools). Type group ABAP is delivered on
+# premise and on ABAP cloud (measured). Empty type_group_name: the read cases
+# are skipped, naming the reason. The write cases create their own.
+# Read by coverage/typeGroups.live.test.ts. onprem, cloud.
+type_group_read:
+  test_cases:
+    - name: "read_delivered_type_group"
+      # enabled, available_in: no longer read (where it runs is decided in code).
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Read a delivered type group"
+      params:
+        type_group_name: "ABAP"
+
 # Program include read on ABAP cloud: a delivered include, read only (both
 # parts). Empty include_name: the case is skipped, naming the reason.
 # Read by high/include/IncludeHighHandlers.test.ts (servedSuite GetInclude,

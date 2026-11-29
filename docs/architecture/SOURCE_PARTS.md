@@ -300,14 +300,9 @@ There are two seams, each a contract declared where it is accepted (adt-clients'
 
 ### 4.4 Batching
 
-When one `part` call names several elements whose starts come from navigation, the analyzer
-sends all of that call's navigation requests in one envelope, through adt-clients'
-`AdtBatchConnection`: a short form's provisional local-method candidates (whose answers resolve
-them, §5.0) beside every other target's. What must come before the envelope does: the source of
-a local class's link include, since its definition is navigated with that source as the body.
-The write path's pre-lock resolution of a short form is its own envelope, before the lock; the
-navigation under the lock is another.
-Measured on cloud, that is one round trip with each request answered as if sent alone. Each
+When one call names several elements whose starts come from navigation, the analyzer sends all
+of that call's navigation requests in one envelope, through adt-clients' `AdtBatchConnection`
+(the order of every request is §4.5's). Measured on cloud, that is one round trip with each request answered as if sent alone. Each
 navigation is still its own member call with one request; the envelope belongs to
 `AdtBatchConnection`, not to the member.
 
@@ -319,6 +314,55 @@ the same starts.
 A part read or a partial update cannot itself be recorded into the server's batch mode
 (`HandlerBatch`). Each needs the answer of one request before it can build the next. So the new
 tools are marked "Runs outside batch mode" in `tools/batch-handlers.json`.
+
+### 4.5 Request sequences
+
+This is the one definition of which requests a call makes and in what order. The spec's trace
+tests assert it exactly, and every other section and document points here. A step happens only
+when a target of the call needs it; nothing else is requested.
+
+**Which targets need what:**
+
+| Target | Outline | Context metadata | Link-include source before the envelope | In the navigation envelope | Source `GET` after it |
+|---|---|---|---|---|---|
+| a class's or an interface's element (position) | by address or short form | — | — | no | its include |
+| form (`PU`), dialog module (`PM`), local interface (`PN`) | by address or short form | — | — | yes, without a body | the include SAP answered (it must be the address's) |
+| local class (`PL`), `definition` side | by address or short form | — | yes, its link include | yes, with that source as the body | — (already read) |
+| local class (`PL`), `implementation` side | by address or short form | — | — | yes, without a body | the include SAP answered |
+| local method (`PLM`), canonical address or `ref` | by address | — | — | yes, without a body | `address.include` |
+| local method (`PLM`), short form | yes | — | — | each provisional candidate, without a body: its answer resolves it **and is its start**, it is not navigated again | the resolved `address.include` |
+| local interface method (`PNM`) | as `PN` | — | — | its interface (`PN`), not the method | its interface's include |
+| event handler (`PE`) | by address or short form (a `ref` carries the count) | yes: the program's; for a program include the include's, then its program's; none in a function group | — | **never** | `address.include` |
+| function module (`FUGR/FF`) | never | — | — | **never** | the module's source |
+| informational element | — | — | — | — | — (refused) |
+
+**A part read** (`part`), any mix of targets of one object: (1) the outline, once, when any target
+needs it (a function group: both outlines); (2) the context metadata, once per distinct read,
+when any target is a handler; (3) the link-include sources the table names; (4) **one** envelope
+with every navigation the table names; (5) one source `GET` per distinct include not yet read;
+(6) locating and checking, no request. An answer in another include than the target's is that
+target's refusal and adds no request. With `source` and `outline` given (the locked write),
+(1) and (5) are absent and (3) reads nothing: `source.text` is the body.
+
+**The outline's interfaces** (`interfaces`, the outline given): (3) the link-include sources of
+every local class whose definition is needed (a kept local class, or the class of a kept local
+method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local
+interfaces and the interface of each kept local interface method; kept local classes and the
+class of each kept local method, with their sources as the body; each kept local method (its
+canonical address); (5) one source `GET` per distinct include not yet read, a class's and an
+interface's definition-block includes among them. Events, function modules and informational
+elements add nothing; a call that keeps only those makes no request.
+
+**A partial update** (`UpdateSourcePart`): before the lock, only when an edit is a short form, the
+outline, then, when a short form matches provisional local methods, one envelope with those
+candidates (`resolve`); then `LOCK`; the source `GET` (T); the context metadata when an edit
+targets a handler; the outline (O); one envelope with every navigation the table names for the
+edits' targets (the locked-write form of the part read); `PUT`; `UNLOCK`. A refusal at any step
+after `LOCK` sends `UNLOCK` and no `PUT`.
+
+**Standalone `resolve`** (the write path's pre-lock step) navigates only the provisional
+candidates; inside `part` the same navigations travel in the call's one envelope, and each
+answer is kept as the resolved target's start.
 
 ## 5. Parts
 
@@ -651,20 +695,12 @@ called, without reading any of them:
   answers. SAP's refusal of the whole envelope is the outline call's answer.
 - **Each text once.** The answer lists every interface text once; elements that share one (the
   methods of a local class, and the class) name the same entry.
-- **The cost** is the view's, and only for the elements the filters keep. A class or an
-  interface: one source read per distinct include holding a kept method's declaration, no
-  navigation. A program, an include or a function group: the outline; the source of every
-  include a kept local class's (or a kept local method's class's) link names, since its
-  definition is navigated with that source as the body; then one envelope of navigations (one
-  per kept form, module, local class, local interface and local method, per local class of a kept
-  local method and per local interface of a kept local interface method, also when the filter
-  excluded that class or interface; a local class with the body, every other without); then one
-  source read per distinct include not yet read. A local method's first navigation sets its
-  include (the include SAP names becomes its canonical address); for every other element, and
-  for a local method already canonical, an answer in another include than the element's is that
-  element's refusal, with no read of that include. Events and function
-  modules add nothing; a program without forms, modules and local classes costs the outline
-  alone.
+- **The cost** is the view's, and only for the elements the filters keep: §4.5's interfaces
+  sequence, nothing restated here. A class or an interface adds source reads and no navigation;
+  a program, an include or a function group adds one envelope; events and function modules add
+  nothing. A local method's first navigation sets its include (the include SAP names becomes its
+  canonical address); for every other element, and for a local method already canonical, an
+  answer in another include than the element's is that element's refusal.
 - **Cloud.** Programs have no outline there, so no interfaces; a function group's are served as
   on premise.
 
@@ -694,13 +730,9 @@ know the lock target: a full address, a `ref`, an include-relative diff and an i
 include name it, and the call reads nothing before the lock; a **short form** names none, so the
 call reads the outline once before the lock, only to find that include, and for a local method's
 short form also navigates it (its include is the one SAP names, §5.2). That outline is not
-trusted for anything else: everything is checked again on the one outline under the lock. So
-there are two traces: `LOCK`, source, outline, navigation, `PUT`, `UNLOCK`; and, with a short
-form, one outline (and a local method's navigation) before the `LOCK`, then the same. An event
-handler's edit adds its context metadata reads under the lock, in this order: `LOCK`, source,
-the context metadata (the program's, or the include's then its program's; none in a function
-group), outline, navigation of any other element of the call (none for the handler), `PUT`,
-`UNLOCK` (§5.2).
+trusted for anything else: everything is checked again on the one outline under the lock. The
+requests and their order, with and without a short form and with a handler's context metadata,
+are §4.5's partial-update sequence.
 
 1. **Lock** the lock target of the include (table below).
  From here on, whatever ends the call

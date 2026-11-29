@@ -702,8 +702,10 @@ called, without reading any of them:
   answers. SAP's refusal of the whole envelope is the outline call's answer.
 - **Each text once.** The answer lists every interface text once; elements that share one (the
   methods of a local class, and the class) name the same entry.
-- **The cost** is the view's, and only for the elements the filters keep: §4.5's interfaces
-  sequence, nothing restated here. A class or an interface adds source reads and no navigation;
+- **The cost** is the view's: §4.5's interfaces sequence, nothing restated here. It reads for
+  the elements the filters keep, plus what they need: a kept method's class or interface, and a
+  kept local method's same-named provisional siblings (so a shared canonical address is seen),
+  even when the filters left those out. A class or an interface adds source reads and no navigation;
   a program, an include or a function group adds one envelope; events and function modules add
   nothing. A local method's first navigation sets its include (the include SAP names becomes its
   canonical address); for every other element, and for a local method already canonical, an

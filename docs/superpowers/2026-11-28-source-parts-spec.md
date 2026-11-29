@@ -843,9 +843,10 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     navigation; a chained declaration `shares` `statement`); a method of a global class's local
     class; two methods of one class naming one entry; a kept local method whose filtered-out
     sibling resolves to its canonical address (both `duplicate_address`, the sibling navigated);
-    handlers, function modules and informational elements other than `PNM` only: zero requests; each per-element refusal (`start_mismatch`, e.g.
-    a navigated `PERFORM`; `no_end`; `unlexable` for each element of the include; `inside_macro`;
-    SAP refusing one navigation and one `GET`); the envelope refused (call-level); 500 forms in
+    handlers, function modules and informational elements other than `PNM` only: zero requests; each per-element refusal of its entry (`start_mismatch`,
+    e.g. a navigated `PERFORM`; `end_mismatch`; `bad_nesting`; `unbalanced`; `no_end`;
+    `inside_macro`; `unlexable` for each element of the include; `include_unknown`;
+    `duplicate_address`; SAP refusing one navigation and one `GET`); the envelope refused (call-level); 500 forms in
     one envelope.
   - `member`: a listed include, an element's include, a class local include with no element, a
     module; an include of another program (`include_not_member`); no request.
@@ -1124,9 +1125,11 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     answering a provisional address (asserted on the recorded function group);
   - one include (the owner's rule), on a recorded function group whose local method's link
     names `…D01` and whose navigation answers `…P01`: the `parts` view gives the method
-    `address.include` `…P01`; its part read reads `…P01` only; its `replace` locks the `…P01`
-    function include and writes it; no source `GET`, `LOCK` or `PUT` targets `…D01` (the
-    navigation's fragment names `…D01`, as the outline's link does, and is allowed). Planted
+    `address.include` `…P01` (that view reads `…D01` for the class's definition entry, as
+    design §4.5's interfaces sequence names: allowed); then its part read reads `…P01` only, and
+    its `replace` locks the `…P01` function include and writes it: in these two no source `GET`,
+    `LOCK` or `PUT` targets `…D01` (the navigation's fragment names `…D01`, as the outline's link
+    does, and is allowed). Planted
     refusals, each with zero `PUT` under the lock and no source `GET`, `LOCK` or `PUT` of
     another include: the navigation under the lock answering
     `…D01` (`source_changed` `include_moved`); a part read whose navigation answers another

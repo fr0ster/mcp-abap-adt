@@ -331,11 +331,16 @@ export const READING_BY_SLOT = {
 
   // Arrived with adt-clients 49.0.0 on the util set (`getObjectOutline`,
   // `getNavigationTarget`, interfaces-adt 34.0.0): `utilDocuments` names
-  // both, so a `resultsFor(utilDocuments)` needs a reading for each. No tool
-  // reads them yet; the document is the answer, as the shipped
-  // `rawDocument` gives it.
+  // both, so a `resultsFor(utilDocuments)` needs a reading for each: the
+  // document. `ourUtils` keeps the shipped `rawDocument` for both.
   objectOutline: verbatim,
   navigationTarget: verbatim,
+
+  // Arrived with adt-clients 49.0.0 on the keyword documentation set
+  // (`getKeywordDocumentation()`, #404's tools): the topic and position
+  // reads, each the document as it came.
+  topic: verbatim,
+  position: verbatim,
 } satisfies Record<string, IResultStrategy<TableReading>>;
 
 /**
@@ -409,7 +414,14 @@ export function resultsFor(
  * can even see.
  */
 export const ourUtils = {
-  ...resultsFor(utilDocuments, ['activation']),
+  // `objectOutline` and `navigationTarget` as shipped (adt-clients 49.0.0,
+  // `rawDocument`): `GetObjectOutline` reads the document as it came, as it
+  // did before the slot existed.
+  ...resultsFor(utilDocuments, [
+    'activation',
+    'objectOutline',
+    'navigationTarget',
+  ]),
   // adt-clients 23 ships the document for `activation`; the run id is a
   // reading now, and `utilActivationRunId` is the one that looks at the
   // `Location` header (MIGRATION-23 §4).

@@ -62,42 +62,42 @@ logical change per commit; every commit ends with the session's attribution line
 Each code of spec §1.5 has a test that asserts it by name, with its payload, and states the
 requests made (zero where the refusal comes before any). The task that writes it:
 
-| Code | Task: the case |
-|---|---|
-| `not_found` | 4.11: a short form with no match; a full address not in the outline; a local method's short form whose candidates are all dropped |
-| `ambiguous` | 4.11: a short form with two matches, every address listed |
-| `not_readable` | 4.9: `informational` (a data element, a `PLE`, a `PNM`), `abbreviated_name` |
-| `get_unclassified` | 4.5: `both` (`GET TIME.`), `neither` (`GET spfli INTO x.`, `GET.`), `no_context` (an include with no or two `contextRef`s); 5.9: a handler `replace` spanning one |
-| `event_count_mismatch` | 4.5: counts differ, one entry for two handlers; 4.10: a stale `ref`'s count; 5.9: under the lock |
-| `duplicate_address` | 4.9: two entries of one full address (not an event) marked; 4.11: such an address and its short form refused |
-| `ref_invalid` | 4.10: `undecodable`, `foreign_include` (another class's include, another group's, a shape the object cannot hold) |
-| `start_mismatch` | 4.6: each address field alone; 4.11: `include` and `side` of the one-include rule |
-| `end_mismatch` | 4.6: a class position ending at a later method; a split `TYPES BEGIN OF` |
-| `include_not_member` | 4.11 (`member`); 5.9: an include diff and an include-container insert into another object |
-| `bad_nesting`, `unbalanced` | 4.4: each nesting row refused |
-| `crosses_include` | 4.5: `INCLUDE` inside an event |
-| `no_end` | 4.4; 4.6a: a statement without its period; 4.11: a definition without `ENDCLASS` |
-| `inside_macro` | 4.4: a start inside a macro body |
-| `unlexable` | 4.3: each case with its line; 4.11a: every element of the include refused |
-| `include_unknown` | 4.8: a link of no shape |
-| `event_not_found` | 4.5: none; only in another include |
-| `range_outside`, `range_needs_one_target` | 5.6 |
-| `range_with_size` | 5.4 |
-| `filter_without_parts` | 5.5 |
-| `targets_empty` | 5.6: zero targets, zero requests |
-| `edits_empty` | 5.9: zero edits, zero requests |
-| `edits_with_source` | 5.10 |
-| `source_changed` | 5.9: `hash`, `etag`, `include_moved` (a short form moved; a local method's navigation under the lock answering another include) |
-| `edits_span_includes`, `edits_overlap` | 5.9; 5.8 (`edits_overlap` in the merge) |
-| `relative_to_required` | 5.9: a diff without `relative_to`, refused by the schema, zero requests |
-| `diff_malformed` | 5.7: each `reason` |
-| `hunk_mismatch`, `hunk_outside`, `hunks_overlap`, `hunks_order` | 5.7 / 5.8 |
-| `shares_lines` | 5.8; 5.9: a chained declaration, a single-block event sharing its line |
-| `spans_includes` | 4.11 (`insertion`); 5.9 |
-| `section_missing` | 4.7; 5.9 |
-| `already_exists` | 4.11 (`insertion`); 5.9 |
-| `not_writable` | 5.9: a function group's main source |
-| `insert_shape_mismatch` | 5.9: both directions |
+| Code | Raised by (spec §1.5) | Task: the case |
+|---|---|---|
+| `not_found` | `resolve`, `part` | 4.11: a short form with no match; a full address and a `ref` whose element the outline (or O) no longer holds; a local method's short form whose candidates are all dropped (`dropped` carried) |
+| `ambiguous` | `resolve`, `part` | 4.11: a short form with two matches; two local-method candidates after resolution; a handler short form of several handlers |
+| `not_readable` | `outline` (status), `resolve`, `part` | 4.9: status `informational` (a data element, `PLE`, `PNM`), `abbreviated_name`; 4.11: each refused as a target |
+| `duplicate_address` | `outline` (status), `resolve`, `part`, `interfaces` | 4.9: two entries of one address; 4.11: such an address and its short form, two local methods resolving to one canonical address; 4.11a: the same in `interfaces` |
+| `ref_invalid` | `resolve`, `part` | 4.10: `undecodable`, `foreign_include` |
+| `start_mismatch` | `part`, `interfaces` | 4.6: each address field alone; 4.11: `include` (with `answered_include`) and `side`; 4.11a: a navigated `PERFORM` |
+| `end_mismatch` | `part` | 4.6: a class position ending at a later method; a split `TYPES BEGIN OF` |
+| `bad_nesting`, `unbalanced` | `part` | 4.4: each nesting row refused; 4.11: through `part` |
+| `crosses_include` | `part` | 4.5: `INCLUDE` inside a handler; 4.11 |
+| `no_end` | `part`, `interfaces` | 4.4; 4.6a: a statement without its period; 4.11: a definition without `ENDCLASS`; 4.11a |
+| `inside_macro` | `part`, `interfaces` | 4.4: a start inside a macro body; 4.11; 4.11a |
+| `unlexable` | `part`, `interfaces` | 4.3: each case with its line; 4.11; 4.11a: every element of the include |
+| `include_unknown` | `part` | 4.8: a link of no shape; 4.11: a target whose include has none |
+| `event_not_found` | `part` | 4.5: none at the occurrence; only in another include; 4.11; 5.9 under the lock |
+| `event_count_mismatch` | `part` | 4.5: counts differ, one entry for two handlers; 4.11: a stale `ref`'s count on a read by `ref`, O's count under the lock; 5.9 |
+| `get_unclassified` | `part` | 4.5: `both`, `neither`, `no_context`; 4.11; 5.9: a handler `replace` spanning one |
+| `include_not_member` | `member` | 4.11; 5.9: an include diff and an include-container insert into another object |
+| `spans_includes` | `insertion` | 4.11: a side `start_mismatch` `include`; 5.9 |
+| `section_missing` | `insertion` | 4.7; 4.11; 5.9 |
+| `already_exists` | `insertion` | 4.11; 5.9 |
+| `shares_lines` | `insertion` (anchors); lib: `UpdateSourcePart` (merge) | 4.7 / 4.11; 5.8; 5.9: a chained declaration, a handler sharing its line |
+| `range_outside`, `range_needs_one_target` | lib: `GetSourcePart` | 5.6 |
+| `range_with_size` | lib: each source read's `part: "size"` | 5.4 |
+| `filter_without_parts` | lib: `GetObjectOutline` | 5.5 |
+| `targets_empty` | lib: `GetSourcePart` | 5.6: zero targets, zero requests |
+| `edits_empty` | lib: `UpdateSourcePart` | 5.9: zero edits, zero requests |
+| `edits_with_source` | lib: compact `HandlerUpdate` | 5.10 |
+| `source_changed` | lib: `UpdateSourcePart` | 5.9: `hash`, `etag`, `include_moved` |
+| `edits_span_includes`, `edits_overlap` | lib: `UpdateSourcePart` | 5.9; 5.8 (`edits_overlap` in the merge) |
+| `relative_to_required` | lib: `UpdateSourcePart` schema | 5.9: zero requests |
+| `diff_malformed`, `hunks_overlap`, `hunks_order` | lib: `UpdateSourcePart` (diff parser) | 5.7: each `reason` and order |
+| `hunk_mismatch`, `hunk_outside` | lib: `UpdateSourcePart` (merge) | 5.8 |
+| `not_writable` | lib: `UpdateSourcePart` | 5.9: a function group's main source |
+| `insert_shape_mismatch` | lib: `UpdateSourcePart` | 5.9: both directions |
 
 ## 1. `@mcp-abap-adt/interfaces-adt` (repository mcp-abap-adt-interfaces, `packages/interfaces-adt`)
 
@@ -342,7 +342,7 @@ it; the same task, the same repository).
 **Task 4.9 — the outline.**
 - Files: `src/outline.ts`.
 - Interfaces: `SourceOutline` from `readObjectOutline`; readable or informational per design §5.0;
-  `scope`; addresses, a handler's with its `occurrence`; `duplicateAddress`; the function
+  `scope`; addresses, a handler's with its `occurrence`; `informational.reason`; the function
   group's two-outline path; `FUGR/FF` elements.
 - Tests first: `src/__tests__/outline.test.ts`: spec §4.2's "Per call" `outline` cases, over the
   recorded outlines (class, interface, program, function group and its include, and the

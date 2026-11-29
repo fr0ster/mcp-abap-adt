@@ -121,7 +121,8 @@ interface OutlineElement {
   type: string; name: string; scope: readonly string[]; include: string;
   lines?: { first: number; last: number } | undefined;   // class and interface only
   readable: boolean;
-  duplicateAddress: boolean;
+  /** Why an element is not a part (absent on parts and on a provisional local method). */
+  informational?: { reason: 'informational' | 'abbreviated_name' | 'duplicate_address' } | undefined;
   address?: FullAddress | undefined;  // readable and canonical only
   ref?: string | undefined;           // with `address` only
   /**
@@ -337,14 +338,20 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   with its status from design §4.5's element-kind table. A part carries a canonical `address`
   and `ref` (a handler's with its `occurrence` and the `ref`'s `handlers` count); a local method
   carries `provisional` and neither; an informational element carries neither (an abbreviated
-  handler name is informational, `abbreviated_name`). `scope` from the outline's nesting;
-  `duplicateAddress` per design §5.0.
+  handler name is informational, `abbreviated_name`), each with its `informational.reason`.
+  `scope` from the outline's nesting; two entries of one full address both `duplicate_address`
+  (design §5.0).
 - Requests: §4.5 `outline`. Refusals: SAP's (`SapAnswer`), call-level.
 
 **`resolve(object, targets, { version, outline })`** → `Located<readonly Located<Resolved>[]>`.
 - A `ref`: decoded (else `ref_invalid` `undecodable`), its `address.include` checked against
   the include shapes the object can hold (spec §4.1's `ref` encoding; else `ref_invalid`
-  `foreign_include`), returned as it is. A full address: canonical by contract, returned as it is.
+  `foreign_include`). A full address and a decoded `ref`'s address are then **matched against
+  the outline given** (a local method's canonical address against the provisional element of
+  the same `type`, `name`, `scope`, `side`): no element of that address is `not_found`; an
+  informational one is its refusal (as step (2) below); a part is resolved, a handler's count
+  being the outline's, never the `ref`'s. With a matching element the address is returned as
+  given (a local method's include is checked by its navigation in `part`).
 - A short form, in this order: (1) every outline element (part, provisional or informational)
   whose `type`, `name`, `scope`, `side`, `occurrence` equal the fields given; none is
   `not_found`; (2) when every match is informational, that element's refusal: `not_readable`
@@ -352,14 +359,20 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   provisional candidate is navigated without a body and takes the include SAP names, its answer
   kept as `Resolved.start`; one SAP refuses drops out, its refusal kept; no source is read and
   no scanner runs; (4) a given `include` keeps the candidates whose canonical include equals it;
-  (5) exactly one is resolved; none is `not_found` (carrying the dropped refusals); more than one
-  is `ambiguous`, listing every canonical address.
+  (5) exactly one is resolved; none is `not_found` (carrying the dropped refusals in
+  `dropped`); more than one is `ambiguous`, listing every canonical address.
+- After resolution, two elements of the outline with one canonical address (two provisional
+  local methods SAP placed at one address, or one beside a part) are both `duplicate_address`;
+  no target resolves to them.
 - Requests: §4.5 `resolve` (standalone); inside `part` and `interfaces` its navigations travel
   in that call's envelope.
 
 **`part(object, targets, { version, source?, outline? })`** →
 `Located<readonly Located<LocatedPart>[]>`.
-- Each target is resolved as `resolve` does, then located by its kind's row of design §4.5's
+- Each target is resolved as `resolve` does against the outline in use: the `outline` given (O
+  under the lock: the locked write revalidates every address and `ref` against it, its handler
+  counts O's) or the one this call reads; a read by `ref` alone uses no outline, so its address
+  is taken as given and a handler's count is the `ref`'s. Then it is located by its kind's row of design §4.5's
   target table: a class's or interface's element at SAP's position; a form, module, local
   interface, local class or local method by navigation (a local class's definition with its link
   include's source as the body, or `source.text` when given); an event handler by
@@ -394,7 +407,8 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   | event handler, function module, any other informational element | no entry, no request |
 
 - `InterfaceAnswer.elements`: one per element with an entry, by `index` into `elements`, its
-  canonical `address` and `ref` for a part (none for a `PNM`), its `entry`. Each text is one entry,
+  canonical `address` and `ref` for a part (none for a `PNM`), its `entry`. Two local methods
+  that resolve to one canonical address both answer `duplicate_address` in `address`. Each text is one entry,
   named by every element that shares it.
 - Per-element refusals: SAP refusing its navigation or its include's `GET` (`SapAnswer`);
   `start_mismatch`, `no_end`, `unlexable`, `inside_macro` from the scanner. Call-level: SAP
@@ -427,44 +441,44 @@ with the payload as fields.
 
 | Code | Raised by | Payload |
 |---|---|---|
-| `not_found` | analyzer | `target` |
-| `ambiguous` | analyzer | `target`, `matches: FullAddress[]` |
-| `not_readable` | analyzer | `address` or `type`, `reason` (`informational` \| `abbreviated_name`) |
-| `get_unclassified` | analyzer | `address`, `include`, `line`, `reason` (`neither` \| `both` \| `no_context`): a `GET` statement the scanner cannot classify (spec §2.1) |
-| `event_count_mismatch` | analyzer | `address`, `include`, `outline_count`, `found_count` |
-| `duplicate_address` | analyzer | `address` |
-| `ref_invalid` | analyzer | `reason` (`undecodable` \| `foreign_include`) |
-| `start_mismatch` | analyzer | `address`, `field` (`include` \| `type` \| `side` \| `name` \| `scope`), `line`, `answered_include?` (with `include`, when a navigation answered another include) |
-| `end_mismatch` | analyzer | `address`, `sap_end_line`, `derived_end_line` |
-| `include_not_member` | analyzer | `include`, `object` |
-| `bad_nesting` | analyzer | `address`, `line`, `statement` (its first keyword) |
-| `unbalanced` | analyzer | `address`, `line`, `terminator` |
-| `crosses_include` | analyzer | `address`, `line` |
-| `no_end` | analyzer | `address` |
-| `inside_macro` | analyzer | `address`, `line` |
-| `unlexable` | analyzer | `include`, `line` |
-| `include_unknown` | analyzer | `include` (a link of no shape of spec §2.2) |
-| `event_not_found` | analyzer | `address`, `include` (no statement opening that event in the include the outline names) |
-| `range_outside` | lib | `address`, `line_count` |
-| `range_needs_one_target` | lib | `targets` (the count) |
-| `range_with_size` | lib | — |
-| `filter_without_parts` | lib | `filters` (their names) |
-| `targets_empty`, `edits_empty` | lib | — |
-| `edits_with_source` | lib (compact) | — |
-| `source_changed` | lib | `source_hash` (current), `etag?` (current), `reason` (`hash` \| `etag` \| `include_moved`) |
-| `edits_span_includes` | lib | `includes: [string, string]` |
-| `edits_overlap` | lib | `edits: [number, number]` (indexes) |
-| `relative_to_required` | lib (schema) | — |
-| `diff_malformed` | lib | `edit`, `hunk?`, `line`, `reason` (`header` \| `counts` \| `no_newline_marker` \| `new_start` \| `line_prefix`) |
-| `hunk_mismatch` | lib | `edit`, `hunk`, `line` |
-| `hunk_outside` | lib | `edit`, `hunk`, `element_lines` |
-| `hunks_overlap`, `hunks_order` | lib | `edit`, `hunks: [number, number]` |
-| `shares_lines` | lib (merge), analyzer (`insertion` anchors) | `address`, `shares` |
-| `spans_includes` | analyzer (`insertion`) | `includes: [string, string]` |
-| `section_missing` | analyzer (`insertion`) | `address`, `section` |
-| `already_exists` | analyzer (`insertion`) | `address` |
-| `not_writable` | lib | `include` |
-| `insert_shape_mismatch` | lib | `container` (`class` \| `interface`), `edit` |
+| `not_found` | `resolve`, `part` | `target`, `dropped?: Refusal[]` (candidates SAP refused) |
+| `ambiguous` | `resolve`, `part` | `target`, `matches: FullAddress[]` |
+| `not_readable` | `outline` (status), `resolve`, `part` | `address` or `type`, `reason` (`informational` \| `abbreviated_name`) |
+| `get_unclassified` | `part` | `address`, `include`, `line`, `reason` (`neither` \| `both` \| `no_context`): a `GET` statement the scanner cannot classify (spec §2.1) |
+| `event_count_mismatch` | `part` | `address`, `include`, `outline_count`, `found_count` |
+| `duplicate_address` | `outline` (status), `resolve`, `part`, `interfaces` | `address` |
+| `ref_invalid` | `resolve`, `part` | `reason` (`undecodable` \| `foreign_include`) |
+| `start_mismatch` | `part`, `interfaces` | `address`, `field` (`include` \| `type` \| `side` \| `name` \| `scope`), `line`, `answered_include?` (with `include`, when a navigation answered another include) |
+| `end_mismatch` | `part` | `address`, `sap_end_line`, `derived_end_line` |
+| `include_not_member` | `member` | `include`, `object` |
+| `bad_nesting` | `part` | `address`, `line`, `statement` (its first keyword) |
+| `unbalanced` | `part` | `address`, `line`, `terminator` |
+| `crosses_include` | `part` | `address`, `line` |
+| `no_end` | `part`, `interfaces` | `address` |
+| `inside_macro` | `part`, `interfaces` | `address`, `line` |
+| `unlexable` | `part`, `interfaces` | `include`, `line` |
+| `include_unknown` | `part` | `include` (a link of no shape of spec §2.2) |
+| `event_not_found` | `part` | `address`, `include` (no statement opening that event in the include the outline names) |
+| `range_outside` | lib: `GetSourcePart` | `address`, `line_count` |
+| `range_needs_one_target` | lib: `GetSourcePart` | `targets` (the count) |
+| `range_with_size` | lib: each source read's `part: "size"` | — |
+| `filter_without_parts` | lib: `GetObjectOutline` | `filters` (their names) |
+| `targets_empty`, `edits_empty` | lib: `GetSourcePart`, `UpdateSourcePart` | — |
+| `edits_with_source` | lib: compact `HandlerUpdate` | — |
+| `source_changed` | lib: `UpdateSourcePart` | `source_hash` (current), `etag?` (current), `reason` (`hash` \| `etag` \| `include_moved`) |
+| `edits_span_includes` | lib: `UpdateSourcePart` | `includes: [string, string]` |
+| `edits_overlap` | lib: `UpdateSourcePart` (merge) | `edits: [number, number]` (indexes) |
+| `relative_to_required` | lib: `UpdateSourcePart` schema | — |
+| `diff_malformed` | lib: `UpdateSourcePart` (diff parser) | `edit`, `hunk?`, `line`, `reason` (`header` \| `counts` \| `no_newline_marker` \| `new_start` \| `line_prefix`) |
+| `hunk_mismatch` | lib: `UpdateSourcePart` (merge) | `edit`, `hunk`, `line` |
+| `hunk_outside` | lib: `UpdateSourcePart` (merge) | `edit`, `hunk`, `element_lines` |
+| `hunks_overlap`, `hunks_order` | lib: `UpdateSourcePart` (diff parser) | `edit`, `hunks: [number, number]` |
+| `shares_lines` | lib: `UpdateSourcePart` (merge); `insertion` (anchors) | `address`, `shares` |
+| `spans_includes` | `insertion` | `includes: [string, string]` |
+| `section_missing` | `insertion` | `address`, `section` |
+| `already_exists` | `insertion` | `address` |
+| `not_writable` | lib: `UpdateSourcePart` | `include` |
+| `insert_shape_mismatch` | lib: `UpdateSourcePart` | `container` (`class` \| `interface`), `edit` |
 
 SAP's refusal of a member's request is the `SapAnswer`, and reaches the model as today's `answer()`
 gives a member's failure: the response kept, SAP's message as SAP wrote it.
@@ -766,23 +780,31 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     requests), a function module (none); every element kind of design §4.5's kind table with its
     status (`address` and `ref` for a part; `provisional` and neither for a local method; neither
     for `PNM`, `PLE` and the rest; a handler's `occurrence` and `handlers` count; an abbreviated
-    name `abbreviated_name`); duplicates; SAP refusing the outline (call-level).
+    name `abbreviated_name`), each `informational.reason` typed; duplicates (`duplicate_address`);
+    SAP refusing the outline (call-level).
   - `resolve`: a `ref` round trip, a program include's `ref` issued in its program's outline and a
     function group include's and module's among them; `ref_invalid` `undecodable` and
     `foreign_include` (another class's include, another group's, a shape the object cannot
-    hold); a full address returned with no request; a short form of a form matched with no
+    hold); a full address matched in the outline and returned with no request; a full address
+    and a `ref` whose element the outline does not hold (`not_found`) or holds as informational
+    (its refusal); a handler `ref` resolved with the outline's count, not its own; two
+    provisional local methods resolving to one canonical address (both `duplicate_address`,
+    neither resolved); a short form of a form matched with no
     request; short forms with zero, one and two matches; a short form matching only an
     informational element (a `PNM`: `not_readable` `informational`; an abbreviated name:
     `abbreviated_name`), and one matching a part and an informational element (the part
     resolved); a local method's short form navigated once (its `start` kept), with `include`
     `…P01` (resolved), `…D01` (`not_found`), without `include` and two after resolution
     (`ambiguous`, both canonical addresses), one candidate SAP refuses (dropped, the other
-    resolved; alone: `not_found` carrying the refusal); the envelope refused (call-level).
+    resolved; alone: `not_found` with it in `dropped`); the envelope refused (call-level).
   - `part`: every row of design §4.5's target table alone and mixed in one call (a handler and a
     form; a function module beside a form; a short form beside a full address, the resolved
     candidate not navigated again; a class's two sides), one envelope each time; the locked form
     (`source` and `outline` given: no outline, no source `GET`, `source.text` as the body); a
-    handler by `ref` (context metadata and source `GET`, no outline, no navigation); every
+    handler by `ref` (context metadata and source `GET`, no outline, no navigation, the `ref`'s
+    count); the locked form revalidating against the given O (an address O no longer holds:
+    `not_found`; a handler `ref` whose count differs from O's: O's count used); a function
+    module by address and by `ref`; every
     per-target refusal of its entry once, in a call with another target that answers
     (`not_readable` for a `PNM` address; `start_mismatch` `include` with `answered_include` and
     no further request, `include` against `source.include`, `side`, `type`, `name`, `scope`;
@@ -1057,8 +1079,11 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     (`include_not_member`); a class-shaped method insert into an interface
     (`insert_shape_mismatch`); a handler `replace` whose range spans an unclassifiable `GET`
     (`get_unclassified`); a handler `replace` whose occurrence T no longer holds
-    (`event_not_found`); a handler count in T that differs from O's (`event_count_mismatch`);
-    each with no navigation in the trace;
+    (`event_not_found`); a handler count in T that differs from O's (`event_count_mismatch`,
+    O's count used, not the `ref`'s); a full address and a `ref` whose element O no longer holds
+    (`not_found`); each with exactly the navigations design §4.5 names for its targets (none for
+    the handler cases; the moved local method's and the split insert's own navigations, which
+    establish their refusals);
 
   - handlers under the lock: the second of two `START-OF-SELECTION` handlers replaced, the `PUT`
     body T with that handler's lines replaced and the first untouched; an element-relative diff

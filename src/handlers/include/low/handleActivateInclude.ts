@@ -9,13 +9,13 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * `ActivateInclude`.
  */
 
-import { includeDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, includeDocuments } from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createOnPremAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -56,9 +56,14 @@ export async function handleActivateInclude(
     { tool: 'ActivateIncludeLow', detail },
     () =>
       withAdtHeaders(context, 'include.activate', (headers) =>
-        createOnPremAdtClient(connection, logger)
-          .getInclude(resultsFor(includeDocuments))
-          .activate({ includeName }, { headers, analyse: analyseActivation }),
+        judgedActivation(
+          context,
+          [buildObjectUri(includeName, 'PROG/I')],
+          (analyse) =>
+            createOnPremAdtClient(connection, logger)
+              .getInclude(resultsFor(includeDocuments))
+              .activate({ includeName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

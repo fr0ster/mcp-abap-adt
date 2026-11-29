@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
+import { answering } from '@mcp-abap-adt/adt-clients';
 import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { handleUpdateClass } from '../../handlers/class/high/handleUpdateClass';
 import { handleCreateDomain } from '../../handlers/domain/high/handleCreateDomain';
 import { handleUpdateDomain } from '../../handlers/domain/high/handleUpdateDomain';
 import * as clients from '../../lib/clients';
+import { structured } from '../../lib/strategies/reading';
+import { assertRecordsTheActivationVerdict } from '../helpers/activationAnalyse';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
 import {
@@ -21,6 +26,13 @@ let fakeClient: unknown;
 /** A minimal but complete domain metadata document, for the create lifecycle's
  * read-modify-write to patch without tripping over a field it cannot find. */
 const DOMAIN_XML = corpusBody('create-domain--01-ddic-domains');
+/** An activation SAP answered 200 and refused inside (`activationExecuted="false"`, an `E`). */
+const REFUSED_ACTIVATION: IAdtWireResponse = {
+  data: corpusBody('refusal-activation-fails--01-activation'),
+  status: 200,
+  statusText: 'OK',
+  headers: {},
+};
 
 const context = {
   connection: { getSessionId: () => null } as any,
@@ -360,15 +372,19 @@ describe('high-tier writes that hold a lock, through withLock', () => {
   it('a refused activation is answered as the strategy built it', async () => {
     const order: string[] = [];
     fakeClient = recordingLifecycle(order, {
+      // As a member answers (adt-clients 49): the starting verdict to the
+      // analyse it was given, the response built from what that returns.
       activate: async (_c: unknown, o: any) => {
-        assert.equal(o.analyse, analyseActivation);
-        return refusedResponse('Activation failed');
+        assertRecordsTheActivationVerdict(o.analyse);
+        return answering(async () => REFUSED_ACTIVATION, structured, o.analyse);
       },
     });
     const result: any = await handleCreateDomain(context as any, lifecycleArgs);
     assert.equal(result.isError, true);
     const payload = JSON.parse(result.content[0].text);
-    assert.equal(payload.message, 'Activation failed');
+    const built = analyseActivation(ADT_NO_FAILURE, REFUSED_ACTIVATION);
+    assert.notEqual(built, ADT_NO_FAILURE);
+    assert.equal(payload.message, (built as { message: string }).message);
     assert.equal(payload.origin, 'refusal');
     // No sentence of the handler's own about which phase it was.
     assert.ok(!result.content[0].text.includes('phase'));

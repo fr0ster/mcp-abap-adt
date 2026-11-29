@@ -20,16 +20,14 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * `config.source`.
  */
 
-import { interfaceDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, interfaceDocuments } from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
@@ -145,9 +143,11 @@ export async function handleUpdateInterface(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'interface.activate', (headers) =>
-            obj.activate(
-              { interfaceName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(interfaceName, 'INTF/OI')],
+              (analyse) =>
+                obj.activate({ interfaceName }, { headers, analyse }),
             ),
           ),
         ),

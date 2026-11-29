@@ -6,13 +6,16 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getBehaviorDefinition().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { behaviorDefinitionDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import {
+  behaviorDefinitionDocuments,
+  buildObjectUri,
+} from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -54,12 +57,14 @@ export async function handleActivateBehaviorDefinition(
     { tool: 'ActivateBehaviorDefinitionLow', detail },
     () =>
       withAdtHeaders(context, 'behaviorDefinition.activate', (headers) =>
-        createAdtClient(connection, logger)
-          .getBehaviorDefinition(resultsFor(behaviorDefinitionDocuments))
-          .activate(
-            { name: bdefName },
-            { headers, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(bdefName, 'BDEF/BDO')],
+          (analyse) =>
+            createAdtClient(connection, logger)
+              .getBehaviorDefinition(resultsFor(behaviorDefinitionDocuments))
+              .activate({ name: bdefName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

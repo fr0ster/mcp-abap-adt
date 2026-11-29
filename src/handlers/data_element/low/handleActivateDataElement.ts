@@ -6,13 +6,16 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getDataElement().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { dataElementDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import {
+  buildObjectUri,
+  dataElementDocuments,
+} from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -52,12 +55,14 @@ export async function handleActivateDataElement(
     { tool: 'ActivateDataElementLow', detail },
     () =>
       withAdtHeaders(context, 'dataElement.activate', (headers) =>
-        createAdtClient(connection, logger)
-          .getDataElement(resultsFor(dataElementDocuments))
-          .activate(
-            { dataElementName },
-            { headers, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(dataElementName, 'DTEL/DE')],
+          (analyse) =>
+            createAdtClient(connection, logger)
+              .getDataElement(resultsFor(dataElementDocuments))
+              .activate({ dataElementName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

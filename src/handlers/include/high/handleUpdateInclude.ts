@@ -10,16 +10,14 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * anything is sent.
  */
 
-import { includeDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, includeDocuments } from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createOnPremAdtClient } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
@@ -116,9 +114,10 @@ export async function handleUpdateInclude(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'include.activate', (headers) =>
-            obj.activate(
-              { includeName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(includeName, 'PROG/I')],
+              (analyse) => obj.activate({ includeName }, { headers, analyse }),
             ),
           ),
         ),

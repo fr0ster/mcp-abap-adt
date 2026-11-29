@@ -40,17 +40,15 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * chain; findings do not.
  */
 
-import { structureDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, structureDocuments } from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { createTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseWrite } from '../../../lib/strategies/projections';
 import type { AdtReading } from '../../../lib/strategies/reading';
@@ -243,9 +241,10 @@ export async function handleCreateStructure(
       }
 
       return withAdtHeaders(context, 'structure.activate', (headers) =>
-        obj.activate(
-          { structureName },
-          { headers, analyse: analyseActivation },
+        judgedActivation(
+          context,
+          [buildObjectUri(structureName, 'TABL/DS')],
+          (analyse) => obj.activate({ structureName }, { headers, analyse }),
         ),
       );
     },

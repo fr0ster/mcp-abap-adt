@@ -1009,6 +1009,10 @@ async function launchStdio(
       ...(config.batchPartsPerEnvelope !== undefined && {
         partsPerEnvelope: config.batchPartsPerEnvelope,
       }),
+      // --requests-in-flight: the consumer's bound; absent, one at a time.
+      ...(config.requestsInFlight !== undefined && {
+        requestsInFlight: config.requestsInFlight,
+      }),
       ...(restricted.accessChecks !== undefined && {
         accessChecks: restricted.accessChecks,
       }),

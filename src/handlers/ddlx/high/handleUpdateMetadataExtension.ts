@@ -18,17 +18,18 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * reads `options?.source` only.
  */
 
-import { metadataExtensionDocuments } from '@mcp-abap-adt/adt-clients';
 import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+  buildObjectUri,
+  metadataExtensionDocuments,
+} from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer, unlessCredentialFailure } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
@@ -132,9 +133,11 @@ export async function handleUpdateMetadataExtension(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'metadataExtension.activate', (headers) =>
-            obj.activate(
-              { name: ddlxName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(ddlxName, 'DDLX/EX')],
+              (analyse) =>
+                obj.activate({ name: ddlxName }, { headers, analyse }),
             ),
           ),
         ),

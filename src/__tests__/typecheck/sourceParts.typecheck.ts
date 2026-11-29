@@ -69,8 +69,8 @@ export const countedFilters: LibRefusal = {
   filters: 1,
 };
 
-// @ts-expect-error a write code is the next minor's, not in 24.3.0's union
 export const writeCode: SourcePartsRefusal = {
+  // @ts-expect-error a write code is the next minor's, not in 24.3.0's union
   code: 'edits_empty',
   message: 'm',
 };

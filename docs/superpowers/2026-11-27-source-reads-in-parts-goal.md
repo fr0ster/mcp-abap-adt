@@ -42,9 +42,10 @@ element, or a diff relative to the element it read, and the server writes the wh
      the runtime or to the logical database attached to the program, so a program may hold any
      number of handlers of one event. Each handler is a part of its own, addressed by its
      occurrence. SAP's outline names each handler and the include it lives in; the scanner finds
-     that handler in that include. A `GET <node>` is a handler only where SAP states that the
-     program has a logical database; a `GET` the documented forms cannot classify one way is
-     refused. None is refused; no other include is searched.
+     that handler in that include. A `GET <node>` is a handler only where SAP's outline names that
+     handler (`GET <node>` among the program's events); every other `GET` is an ordinary statement
+     and ends nothing (measured: the logical-database attribute of a program's metadata is set on
+     programs with no logical database, so it decides nothing). None is refused; no other include is searched.
    - **One include holds a part.** The part, the navigation body, the lock and the write are the
      include that holds the code; navigation that answers another include is refused, except
      that a local method is read from the include SAP names for it.

@@ -485,10 +485,14 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 **Task 5.10 — compact.**
 - Files: `src/lib/compact/compactSchemas.ts`, `compactRoutes.ts`, `compactDescriptions.ts`,
   `compact-readonly-entries/src/handlers`, `compact-modify/src/handlers`.
-- Tests first: compact parity with the full tools on the same recordings (the `parts` view's
-  interfaces included); legacy compact schemas without the new fields (`HandlerUpdate`'s
-  `edits`: next minor, section 6).
-- Commit: `feat(compact): size, source_part and outline views`.
+- Adds to `HandlerGet`: `part: "size"`, `part: "source_part"`, and a new `part: "outline"`
+  (`object_adt_type`, `object_name`, `view` and the filters) routed to `GetObjectOutline`'s
+  handler; `object_structure` stays the repository tree. Outline types as the full tool's.
+- Tests first: compact parity with the full tools on the same recordings (the `outline` part
+  against `GetObjectOutline`, the `parts` view's interfaces included); on a stated legacy
+  system `size`, `source_part` and `outline` with a view or a filter refused with zero
+  requests (`HandlerUpdate`'s `edits`: next minor, section 6).
+- Commit: `feat(compact): size, source_part and the outline part`.
 
 **Task 5.11 — sets, batch, legacy, descriptions.**
 - Files: the group definitions and `available_in`, `tools/batch-handlers.json`, the legacy sets,

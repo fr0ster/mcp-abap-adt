@@ -947,8 +947,12 @@ the element is `range_outside`.
 - **Compact**:
   - `HandlerGet` `part: "size"` with the object arguments of that kind's source read;
     `part: "source_part"` with `object_type`, `object_name`, `function_group`, `version`,
-    `targets`, `start_line`, `end_line`; `part: "object_structure"` gains `view`,
-    `element_types`, `element_name`, `parent`. Validation and answers as the full tools.
+    `targets`, `start_line`, `end_line`; a new `part: "outline"` with `object_adt_type` and
+    `object_name`, routed to `GetObjectOutline`'s handler, with `view`, `element_types`,
+    `element_name`, `parent` (compact had no outline part; `object_structure` stays the
+    repository tree, `GetObjectStructure`). Its object types are the full tool's (`PROG/I`
+    here, `PROG/P` on cloud from its own PR). A part, not a tool: compact's tool count is
+    unchanged. Validation and answers as the full tools.
   - `HandlerUpdate`'s `edits`: the next minor (§8).
 - **Batch mode**: `GetSourcePart`, `UpdateSourcePart`, `source_part` and the outline `view`s are
   "Runs outside batch mode" in `tools/batch-handlers.json`; `part: "size"` is recordable as its
@@ -996,7 +1000,8 @@ the element is `range_outside`.
   nothing for `kinds` or without `view`; a filter keeping only events and function
   modules makes the outline request alone; a filter keeping two of thirty forms navigates two;
   one refused element answers its refusal and the others their interfaces; compact
-  `object_structure` with `view: "parts"` answers the same.
+  `part: "outline"` answers the same as `GetObjectOutline`, with and without `view` (a parity
+  test).
 - **Seam** (unit): an embedder's `codeAnalyzer` is called and the shipped one is not.
 - **Compact parity** (unit): each compact part answers exactly what the full tool
   answers on the same recording.

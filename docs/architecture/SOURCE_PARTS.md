@@ -243,7 +243,8 @@ A composer above the one-endpoint members. It answers two things:
   text it is given (§7.2).
 - **`part(object, elements, { version, source, outline })`** with a source and an outline given:
   the same, located in that text instead of a text the analyzer reads, and from that outline
-  instead of one it reads; only the navigation is requested. Nothing comes from a cache. A locked
+  instead of one it reads; only the navigation and, for an event handler, its context metadata
+  are requested. Nothing comes from a cache. A locked
   write calls it this way (§7.2) with the one outline it read under the lock, so what is hashed,
   located and merged is one text, and what is checked is one outline.
 
@@ -338,7 +339,11 @@ kind. A kind is never offered as a part when the analyzer cannot locate it.
 ```
 
 - `include`: the ADT address of the source the element lives in, as the outline's link names it
-  (`./source/main` resolved, `…/includes/testclasses`, `…/includes/lzx_f01/source/main`);
+  (`./source/main` resolved, `…/includes/testclasses`, `…/includes/lzx_f01/source/main`),
+  **except for a local method**: its include is the one SAP's navigation names for its
+  implementation, which may differ from its link's (§2, §5.2). Until that navigation the
+  analyzer holds the link's include only as an internal provisional address; the outline view
+  answers the canonical one, and a caller passes only canonical addresses;
 - `type` and `name`: SAP's `adtcore:type` and `adtcore:name`;
 - `scope`: the names of the enclosing elements, outermost first (`[]` for a top-level element; a
   local method's local class; a method's class);

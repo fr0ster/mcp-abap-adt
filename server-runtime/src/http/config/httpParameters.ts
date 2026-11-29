@@ -9,6 +9,7 @@
 import {
   ACCESS_RESTRICTION_ROWS,
   BATCH_KEEP_RAW_PARTS_ROW,
+  BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
   CONF_ROW,
   DESTINATION_OPTIONS_REMOVED,
@@ -137,6 +138,7 @@ export function httpParameters(
       BATCH_KEEP_RAW_PARTS_ROW,
       BATCH_PARTS_PER_ENVELOPE_ROW,
       REQUESTS_IN_FLIGHT_ROW,
+      BATCH_OPEN_ENVELOPES_ROW,
       ENABLE_DATA_TOOLS_ROW,
       SESSION_KEEP_ALIVE_ROW,
       SHUTDOWN_TIMEOUT_ROW,
@@ -215,6 +217,7 @@ export function readHttpConfig(
     batchKeepRawParts: values.batchKeepRawParts === true,
     batchPartsPerEnvelope: numberValue(values.batchPartsPerEnvelope),
     requestsInFlight: numberValue(values.requestsInFlight),
+    batchOpenEnvelopes: numberValue(values.batchOpenEnvelopes),
     enableDataTools: values.enableDataTools === true,
     sessionKeepAliveMinutes: numberValue(values.sessionKeepAliveMinutes),
     accessRestrictions: readAccessRestrictions(argv, env, yaml),

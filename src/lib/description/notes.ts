@@ -3,7 +3,7 @@
  * the words of `withLongToolAdvice` and `withBatchSentence`, unchanged.
  */
 
-import { batchSentence } from '../batch/sentence';
+import { batchSentence, envelopeSentence } from '../batch/sentence';
 import { LONG_TOOL_ADVICE } from '../longTools';
 
 /** Only this module mints a note. */
@@ -49,7 +49,19 @@ export const stateHandleAnswered: Note = new Note(
   'Over Streamable HTTP the state_handle it gives goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).',
 );
 
+/** GetClass: the local includes of a class have reads of their own. */
+export const classLocalIncludes: Note = new Note(
+  minted,
+  'The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own.',
+);
+
 /** Whether and how `tool` runs in batch mode. */
 export function batchable(tool: string): Note {
   return new Note(minted, batchSentence(tool));
+}
+
+/** Whether and how `tool` is recorded into a read envelope: its note, or none for a tool no core entry admits. */
+export function envelopable(tool: string): Note | undefined {
+  const sentence = envelopeSentence(tool);
+  return sentence === undefined ? undefined : new Note(minted, sentence);
 }

@@ -10,8 +10,14 @@ to the release, and are published together, in dependency order (spec §7 gives 
 **Scope.** Reads in parts (an outline view, a part, a partial update) are for ABAP source: classes,
 interfaces, programs, includes, function groups and function modules. CDS (DDL, DCL, DDLX),
 behavior definitions and the other non-ABAP sources are **read whole only**: no outline view, no
-`GetSourcePart`, no `UpdateSourcePart`, no `edits` for them. They keep `part: "size"` (spec
-§5.2), since it reads the whole source and answers its size, not a part of it.
+`GetSourcePart`, no `UpdateSourcePart`, no `edits` for them. `part: "size"` stays for every
+source, CDS included (spec §5.2).
+
+**What size saves.** Measured on premise (the owner, 2026-11-29): SAP gives no size without the
+body. The object's metadata has no size attribute; `HEAD` on `…/source/main` answers `400`; the
+GET handlers (`CL_SEDI_ADT_RES_SOURCE`, and `CL_DDIC_ADT_RES_DDLS` through
+`CL_WB_ADT_PLUGIN_RESOURCE`) read no size or range parameter. So `part: "size"` reads the whole
+source from SAP and answers only its size: it saves the model's context, not SAP's work.
 
 Conventions for every test below:
 
@@ -162,7 +168,10 @@ interface BlockEndScanner {
   statement(text: string, start: IOutlinePoint, address: FullAddress):
     | { kind: 'ok'; start: IOutlinePoint; end: IOutlinePoint }   // end: after the period
     | AnalyzerRefusal;
-  /** The one top-level `CLASS <name> DEFINITION` of `address` in `text` (spec §4.4). */
+  /**
+   * The one `CLASS <name> DEFINITION` of `address` in `text` that opens a declaration part
+   * (spec §4.1); `text` is the include navigation answered, the only one searched.
+   */
   definitionStart(text: string, address: FullAddress):
     | { kind: 'ok'; start: IOutlinePoint } | AnalyzerRefusal;
 }
@@ -295,7 +304,7 @@ with the payload as fields.
 | `inside_macro` | analyzer | `address`, `line` |
 | `unlexable` | analyzer | `include`, `line` |
 | `include_unknown` | analyzer | `include` (a link of no shape of spec §2.2) |
-| `definition_not_found` | analyzer | `address`, `include` (no top-level `CLASS <name> DEFINITION` there) |
+| `definition_not_found` | analyzer | `address`, `include` (no `CLASS <name> DEFINITION` opening a declaration part in the include navigation answered) |
 | `definition_ambiguous` | analyzer | `address`, `include`, `lines` (every candidate's line) |
 | `range_outside` | lib | `address`, `line_count` |
 | `range_needs_one_target` | lib | `targets` (the count) |
@@ -394,9 +403,9 @@ cloud (both measured), one by one on any other variant.
 | part: targets in two includes | as above, one source `GET` per include |
 | part: function module (`FUGR/FF`, as the object or by address or `ref`) | the module's source `GET` (no outline, no navigation) |
 | part with `source` and `outline` given (the locked write) | navigation where the path above has it; **no outline request, no source `GET`** |
-| part: a local class's `definition` side, program, include or function group | as the program row; when the navigated statement is the implementation and the link's include is not among those read, one more source `GET`, of that include |
+| part: a local class's `definition` side, program, include or function group | as the program row; when the navigated statement is the implementation, the definition is searched in the include already read: no further request |
 | `interfaces`: class or interface | none: no element of theirs has an interface of its own (spec §4.4) |
-| `interfaces`: program, include or function group | navigation of every form, module, local class and local interface asked (one envelope); one source `GET` per distinct include among the answers' includes and, for a local class whose navigated statement is its implementation, its link's include; no outline request (it is given) |
+| `interfaces`: program, include or function group | navigation of every form, module, local class and local interface asked (one envelope); one source `GET` per distinct include among the answers' includes (a local class's definition is searched in the include its navigation answered, never another); no outline request (it is given) |
 | `interfaces`: only events, function modules, local methods and local interface methods asked | none |
 | `member` | none (it reads the outline given) |
 | `insertion` | navigation where its container's `part` has it; no outline request, no source `GET` |
@@ -497,14 +506,25 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   requested once, as for any part read.
 - **The lexer and `BlockEndScanner`**: design §5.2 and §5.4 and spec §2.1; identity over the whole
   address, scope from the lexer's own block stack. Plain string code.
-- **A local class's definition start** (design §6.1; measured onprem 2026-11-29, design §2): the
-  local class's link navigates to one of its two statements. When the lexer reads the navigated
-  statement as `CLASS <name> DEFINITION`, that is the start. When it reads `CLASS <name>
-  IMPLEMENTATION` and the `definition` side is wanted (a part read or an interface), the include
-  is the one the element's outline link names, and `scanner.definitionStart` finds the one
-  top-level `CLASS <name> DEFINITION` statement there without `DEFERRED`, `LOAD` or `LOCAL
-  FRIENDS`: none is `definition_not_found`, more than one `definition_ambiguous`. `locate` then
-  runs on that start as on any other.
+- **A local class's definition start** (goal: located from what SAP states; design §6.1;
+  measured onprem 2026-11-29, design §2). A local class lives only in a program's global context
+  (`CLASS` cannot stand in a procedure, ABAP keyword documentation, `CLASS`). For a global
+  class's local includes the class outline gives every block's position (spec §4.1), so this
+  rule is not used there. For a program, an include or a function group, SAP names the class and
+  the include, and the local class's link navigates to one of its two statements:
+  - the lexer reads the navigated statement as `CLASS <name> DEFINITION` that opens a
+    declaration part: that is the start;
+  - it reads `CLASS <name> IMPLEMENTATION` and the `definition` side is wanted (a part read or an
+    interface): `scanner.definitionStart` searches **the same include**, the one the navigation
+    answered and the source `GET` already read, for the `CLASS <name> DEFINITION` statements that
+    open a declaration part. `CLASS <name> DEFINITION DEFERRED`, `… DEFINITION LOCAL FRIENDS …`
+    and `… DEFINITION LOAD` open none and are not candidates; other additions (`PUBLIC`,
+    `INHERITING FROM`, `ABSTRACT`, `FINAL`, `CREATE …`, `FOR TESTING`, `FRIENDS`, …) do. A
+    statement inside a macro body, a comment or a literal is no statement. Exactly one candidate
+    is the start; none is `definition_not_found`, more than one `definition_ambiguous`. **No
+    other include is searched**, and no other request is made;
+  - the block runs from that statement to the first `ENDCLASS` after it; `locate` then runs on
+    that start as on any other (identity, nesting, boundary).
 - `LocatedPart.etag` is the `etag` header of the source read's wire answer.
 - No hashing, no cache, no regular expression, no timer.
 
@@ -547,10 +567,25 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     include's end is `no_end`; an unlexable include refuses each element in it, naming the line;
   - a local class whose navigation answers its definition in an include of its own (the
     function group recording); one whose navigation answers its implementation in a shared
-    include (the program recording): the definition found by `definitionStart`, the trace with
-    no extra `GET` when the link's include is the one read; a definition in another include than
-    the implementation: one more `GET`; `DEFERRED`, `LOAD`, `LOCAL FRIENDS` statements before the
-    real definition skipped; none (`definition_not_found`) and two (`definition_ambiguous`);
+    include (the program recording): the definition found by `definitionStart` in that include,
+    the trace with no request beyond spec §2.3's row;
+  - the definition-start rules, each a planted case with its refusal or acceptance asserted, and
+    the trace asserting no further request:
+    - `CLASS x DEFINITION DEFERRED.`, `CLASS x DEFINITION LOCAL FRIENDS y.` and
+      `CLASS x DEFINITION LOAD.` before the real definition: skipped, the real one taken;
+    - only such statements, no real one: `definition_not_found`;
+    - the definition in another include than the one navigation answered (the implementation's
+      include holds `CLASS x DEFINITION DEFERRED.` only): `definition_not_found`, and no `GET` of
+      any other include;
+    - two definitions of `x` in the include: `definition_ambiguous` with both lines;
+    - `CLASS x DEFINITION` inside a macro body, a `*` comment line, a `"` comment and a literal:
+      not candidates (alone: `definition_not_found`);
+    - `CLASS x DEFINITION PUBLIC INHERITING FROM y FINAL CREATE PRIVATE FOR TESTING.` spread over
+      several lines: a candidate, the block up to the first `ENDCLASS` after it;
+    - the definition of another class `x2` or `lcl_x` (a prefix of the name): not a candidate;
+    - a definition after the implementation in the include: taken (position does not matter);
+    - the block's `ENDCLASS` missing before the include's end: `no_end`;
+    - each rule proven load-bearing: the rule deleted, its case red, reverted;
   - a local interface; a local method and a local interface method answer `in` and cause no
     request; events and function modules answer nothing and cause no request; only such
     elements asked: zero requests; a class's and an interface's elements: zero requests;

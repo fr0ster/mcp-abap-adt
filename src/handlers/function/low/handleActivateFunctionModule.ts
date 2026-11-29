@@ -6,13 +6,16 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getFunctionModule().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { functionModuleDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import {
+  buildObjectUri,
+  functionModuleDocuments,
+} from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { inCheckedGroup } from '../../../lib/strategies/functionModuleGroup';
 import { projectActivation } from '../../../lib/strategies/projections';
@@ -59,12 +62,17 @@ export async function handleActivateFunctionModule(
     () =>
       inCheckedGroup(context, functionGroupName, functionModuleName, () =>
         withAdtHeaders(context, 'functionModule.activate', (headers) =>
-          createAdtClient(connection, logger)
-            .getFunctionModule(resultsFor(functionModuleDocuments))
-            .activate(
-              { functionModuleName, functionGroupName },
-              { headers, analyse: analyseActivation },
-            ),
+          judgedActivation(
+            context,
+            [buildObjectUri(functionModuleName, 'FUGR/FF', functionGroupName)],
+            (analyse) =>
+              createAdtClient(connection, logger)
+                .getFunctionModule(resultsFor(functionModuleDocuments))
+                .activate(
+                  { functionModuleName, functionGroupName },
+                  { headers, analyse },
+                ),
+          ),
         ),
       ),
     projectActivation(detail),

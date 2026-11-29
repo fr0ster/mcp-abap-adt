@@ -26,16 +26,17 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * pre-migration handler's `activate` did.
  */
 
-import { functionIncludeDocuments } from '@mcp-abap-adt/adt-clients';
 import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+  buildObjectUri,
+  functionIncludeDocuments,
+} from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
@@ -151,9 +152,14 @@ export async function handleUpdateFunctionInclude(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'functionInclude.activate', (headers) =>
-            obj.activate(
-              { functionGroupName, includeName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(includeName, 'FUGR/I', functionGroupName)],
+              (analyse) =>
+                obj.activate(
+                  { functionGroupName, includeName },
+                  { headers, analyse },
+                ),
             ),
           ),
         ),

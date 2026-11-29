@@ -1,0 +1,169 @@
+/**
+ * An activation judged with the list of inactive objects, when its answer
+ * leaves the outcome to that list (adt-clients 49.0.0, C7: one member, one
+ * request).
+ *
+ * Until adt-clients 48.0.0 every activation member read
+ * `GET /sap/bc/adt/activation/inactiveobjects` itself after a checklist that
+ * does not state its outcome — `activationExecuted="false"` and no message
+ * (`silent`), or no `activationExecuted` and only `W`/`I`/`S` messages
+ * (`unstated`) — and handed it to `analyse` as `context.activation`. Since
+ * 49.0.0 the member sends the activation alone and `analyseActivation`
+ * without the list answers such a checklist "not decided". The read is the
+ * caller's, and this is the server's one place for it, the recipe of
+ * MIGRATION-49 ("An activation sends the activation alone"):
+ *
+ * 1. the member's `activate`, its `analyse` recording the starting verdict
+ *    and the answer and judging them with `analyseActivation`, as before;
+ * 2. when `readUnstatedActivation` answers `silent` or `unstated`, one read
+ *    of the inactive list, its answer kept whole — a credential refusal SAP
+ *    never saw is thrown by either call, as it came;
+ * 3. `analyseActivation(verdict, answer, { activation: { named,
+ *    inactiveObjects } })`, the answer rebuilt with that verdict and no
+ *    further request. After a list read that failed: after `silent` the
+ *    starting verdict is replaced by the read's failure, in 48.0.0's words,
+ *    and no list; after `unstated` the starting verdict stays, and the
+ *    refusal's response is the list, or none when no response came back.
+ *
+ * `named` is the uris the activation request named: `buildObjectUri(name,
+ * code, parent)` of each object; a function group names its group and the
+ * group's `source/main`; the class includes and a behavior implementation
+ * name their class; `activateTestClasses` names the class's uri with
+ * `#testclass=<name>` (adt-clients' `activationNamesItsUris.test.ts`). A uri
+ * that differs from the one the POST sent is not matched in the list, and an
+ * object still inactive would read as activated.
+ */
+
+import {
+  answering,
+  buildObjectUri,
+  utilDocuments,
+  wireItself,
+} from '@mcp-abap-adt/adt-clients';
+import {
+  analyseActivation,
+  type IAdtActivationFailure,
+  readUnstatedActivation,
+} from '@mcp-abap-adt/adt-strategies';
+import type {
+  AdtNoFailure,
+  IAdtAnalyseContext,
+  IAdtError,
+  IAdtResponse,
+  IAnalyse,
+} from '@mcp-abap-adt/interfaces-adt';
+import type {
+  IAbapConnection,
+  IAdtWireResponse,
+} from '@mcp-abap-adt/interfaces-adt-connection';
+import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
+import { createAdtClient } from '../clients';
+import { structured } from './reading';
+import { resultsFor } from './resultSets';
+
+/** What an activation member answers through the server's result sets. */
+export type ActivationAnswer = IAdtResponse<
+  ReturnType<typeof structured>,
+  IAdtActivationFailure | IAdtError
+>;
+
+/** The inactive list's read: the answer as it came (`wireItself`). */
+export type InactiveListRead = () => Promise<
+  IAdtResponse<IAdtWireResponse, IAdtError>
+>;
+
+/** The words 48.0.0 gave a silent checklist whose list read failed. */
+const SILENT_UNDECIDED =
+  "The activation's outcome could not be decided: SAP answered that no activation ran and gave no message, and reading the inactive objects failed: ";
+
+/** The inactive list on `connection`, read once, as it came. */
+export function inactiveListOn(
+  connection: IAbapConnection,
+  logger?: ILogger,
+): InactiveListRead {
+  return () =>
+    createAdtClient(connection, logger)
+      .getUtils({
+        ...resultsFor(utilDocuments, ['activation']),
+        inactive: wireItself,
+      })
+      .getInactiveObjects();
+}
+
+/**
+ * `activate`, judged by `analyseActivation` — with the inactive list when
+ * the answer leaves the outcome to it.
+ */
+export async function judgedActivation(
+  context: { connection: IAbapConnection; logger?: ILogger | undefined },
+  named: readonly string[],
+  activate: (
+    analyse: IAnalyse<IAdtActivationFailure>,
+  ) => Promise<ActivationAnswer>,
+  readInactiveList: InactiveListRead = inactiveListOn(
+    context.connection,
+    context.logger,
+  ),
+): Promise<ActivationAnswer> {
+  let started: IAdtError | AdtNoFailure | undefined;
+  let answer: IAdtWireResponse | undefined;
+  const answered = await activate((verdict, wire, given) => {
+    started = verdict;
+    answer = wire;
+    return analyseActivation(verdict, wire, given);
+  });
+  // The member answered without its `analyse`: its own answer stands.
+  if (started === undefined || answer === undefined) return answered;
+  const wire: IAdtWireResponse = answer;
+  const kind = readUnstatedActivation(wire);
+  if (kind === undefined) return answered;
+
+  const listed = await readInactiveList();
+  let verdict: IAdtError | AdtNoFailure = started;
+  let given: IAdtAnalyseContext | undefined;
+  if (listed.ok) {
+    given = {
+      activation: { named, inactiveObjects: listed.getResult().value },
+    };
+  } else {
+    const cause = listed.getError();
+    if (kind === 'silent') {
+      verdict = { ...cause, message: `${SILENT_UNDECIDED}${cause.message}` };
+    } else if (cause.response !== undefined) {
+      given = { activation: { named, inactiveObjects: cause.response } };
+    }
+  }
+  const judged = analyseActivation(verdict, wire, given);
+  // The answer rebuilt with the verdict the list decided: no request.
+  return answering(
+    async () => wire,
+    structured,
+    () => judged,
+  );
+}
+
+/**
+ * What a function group's activation names: the group, and its main
+ * program, the group's `source/main` (adt-clients'
+ * `activationNamesItsUris.test.ts`).
+ */
+export function functionGroupNamed(functionGroupName: string): string[] {
+  const group = buildObjectUri(functionGroupName, 'FUGR/F');
+  return [group, `${group}/source/main`];
+}
+
+/**
+ * The address an activation request sends a reference at, as the library
+ * builds it (adt-clients' `referenceUri`): a `PROG/PX` reference's own
+ * `uri`, else its code's address (`buildObjectUri`).
+ */
+export function activationUri(reference: {
+  readonly name: string;
+  readonly type: Parameters<typeof buildObjectUri>[1];
+  readonly uri?: string | undefined;
+  readonly parentName?: string | undefined;
+}): string {
+  return reference.type === 'PROG/PX' && reference.uri !== undefined
+    ? reference.uri
+    : buildObjectUri(reference.name, reference.type, reference.parentName);
+}

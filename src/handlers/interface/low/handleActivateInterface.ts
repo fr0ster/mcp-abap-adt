@@ -6,13 +6,13 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getInterface().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { interfaceDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, interfaceDocuments } from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -52,9 +52,14 @@ export async function handleActivateInterface(
     { tool: 'ActivateInterfaceLow', detail },
     () =>
       withAdtHeaders(context, 'interface.activate', (headers) =>
-        createAdtClient(connection, logger)
-          .getInterface(resultsFor(interfaceDocuments))
-          .activate({ interfaceName }, { headers, analyse: analyseActivation }),
+        judgedActivation(
+          context,
+          [buildObjectUri(interfaceName, 'INTF/OI')],
+          (analyse) =>
+            createAdtClient(connection, logger)
+              .getInterface(resultsFor(interfaceDocuments))
+              .activate({ interfaceName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

@@ -32,19 +32,18 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import {
+  buildObjectUri,
   domainDocuments,
   patchDomainDocument,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer, unlessCredentialFailure } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { createTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { domainChanges } from '../../../lib/strategies/documentChanges';
 import { patchedDocument } from '../../../lib/strategies/documentPatch';
@@ -282,9 +281,10 @@ export async function handleCreateDomain(
         checked,
         atStep('activate', () =>
           withAdtHeaders(context, 'domain.activate', (headers) =>
-            obj.activate(
-              { domainName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(domainName, 'DOMA/DD')],
+              (analyse) => obj.activate({ domainName }, { headers, analyse }),
             ),
           ),
         ),

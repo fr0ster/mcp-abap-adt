@@ -6,13 +6,13 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getDdl().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { ddlDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, ddlDocuments } from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -52,9 +52,14 @@ export async function handleActivateDdl(
     { tool: 'ActivateDdlLow', detail },
     () =>
       withAdtHeaders(context, 'ddl.activate', (headers) =>
-        createAdtClient(connection, logger)
-          .getDdl(resultsFor(ddlDocuments))
-          .activate({ ddlName }, { headers, analyse: analyseActivation }),
+        judgedActivation(
+          context,
+          [buildObjectUri(ddlName, 'DDLS/DF')],
+          (analyse) =>
+            createAdtClient(connection, logger)
+              .getDdl(resultsFor(ddlDocuments))
+              .activate({ ddlName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

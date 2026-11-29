@@ -28,7 +28,6 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
 
 import { functionGroupDocuments } from '@mcp-abap-adt/adt-clients';
 import {
-  analyseActivation,
   analyseException,
   readExceptionRefusal,
 } from '@mcp-abap-adt/adt-strategies';
@@ -39,6 +38,10 @@ import { createAdtClient } from '../../../lib/clients';
 import { createTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { hasT100Key, type T100Key } from '../../../lib/messageKeys';
+import {
+  functionGroupNamed,
+  judgedActivation,
+} from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseWrite } from '../../../lib/strategies/projections';
 import type { AdtReading } from '../../../lib/strategies/reading';
@@ -154,9 +157,11 @@ export async function handleCreateFunctionGroup(
 
       return atStep('activate', () =>
         withAdtHeaders(context, 'functionGroup.activate', (headers) =>
-          obj.activate(
-            { functionGroupName },
-            { headers, analyse: analyseActivation },
+          judgedActivation(
+            context,
+            functionGroupNamed(functionGroupName),
+            (analyse) =>
+              obj.activate({ functionGroupName }, { headers, analyse }),
           ),
         ),
       )();

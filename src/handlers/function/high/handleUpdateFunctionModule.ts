@@ -21,17 +21,18 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * `UpdateFunctionModuleLow`.
  */
 
-import { functionModuleDocuments } from '@mcp-abap-adt/adt-clients';
 import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+  buildObjectUri,
+  functionModuleDocuments,
+} from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer, unlessCredentialFailure } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { checkFunctionModuleGroup } from '../../../lib/strategies/functionModuleGroup';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
@@ -190,9 +191,20 @@ export async function handleUpdateFunctionModule(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'functionModule.activate', (headers) =>
-            obj.activate(
-              { functionModuleName, functionGroupName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [
+                buildObjectUri(
+                  functionModuleName,
+                  'FUGR/FF',
+                  functionGroupName,
+                ),
+              ],
+              (analyse) =>
+                obj.activate(
+                  { functionModuleName, functionGroupName },
+                  { headers, analyse },
+                ),
             ),
           ),
         ),

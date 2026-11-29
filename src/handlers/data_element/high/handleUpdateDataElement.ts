@@ -34,19 +34,18 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import {
+  buildObjectUri,
   dataElementDocuments,
   patchDataElementDocument,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer, unlessCredentialFailure } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import {
   type DataElementChanges,
@@ -268,9 +267,11 @@ export async function handleUpdateDataElement(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'dataElement.activate', (headers) =>
-            obj.activate(
-              { dataElementName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(dataElementName, 'DTEL/DE')],
+              (analyse) =>
+                obj.activate({ dataElementName }, { headers, analyse }),
             ),
           ),
         ),

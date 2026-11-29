@@ -6,13 +6,13 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getProgram().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { programDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, programDocuments } from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createOnPremAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -52,9 +52,14 @@ export async function handleActivateProgram(
     { tool: 'ActivateProgramLow', detail },
     () =>
       withAdtHeaders(context, 'program.activate', (headers) =>
-        createOnPremAdtClient(connection, logger)
-          .getProgram(resultsFor(programDocuments))
-          .activate({ programName }, { headers, analyse: analyseActivation }),
+        judgedActivation(
+          context,
+          [buildObjectUri(programName, 'PROG/P')],
+          (analyse) =>
+            createOnPremAdtClient(connection, logger)
+              .getProgram(resultsFor(programDocuments))
+              .activate({ programName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

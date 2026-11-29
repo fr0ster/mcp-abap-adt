@@ -6,13 +6,13 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getTable().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { tableDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, tableDocuments } from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -52,9 +52,14 @@ export async function handleActivateTable(
     { tool: 'ActivateTableLow', detail },
     () =>
       withAdtHeaders(context, 'table.activate', (headers) =>
-        createAdtClient(connection, logger)
-          .getTable(resultsFor(tableDocuments))
-          .activate({ tableName }, { headers, analyse: analyseActivation }),
+        judgedActivation(
+          context,
+          [buildObjectUri(tableName, 'TABL/DT')],
+          (analyse) =>
+            createAdtClient(connection, logger)
+              .getTable(resultsFor(tableDocuments))
+              .activate({ tableName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

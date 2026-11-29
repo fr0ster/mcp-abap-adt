@@ -22,10 +22,7 @@ import {
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
 import { buildObjectUri } from '@mcp-abap-adt/adt-clients/core';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
@@ -37,6 +34,7 @@ import {
   includeOfStatement,
 } from '../../../lib/strategies/abapIncludeStatement';
 import { activationRunsOffered } from '../../../lib/strategies/activationEndpoint';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import {
   awaitActivationRun,
   isRefusal,
@@ -137,9 +135,11 @@ export async function writeClassTests(
     written,
     atStep('activate', () =>
       withAdtHeaders(context, 'localTestClass.activate', (headers) =>
-        tests.activate(
-          { className: name },
-          { headers, analyse: analyseActivation },
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'CLAS/OC')],
+          (analyse) =>
+            tests.activate({ className: name }, { headers, analyse }),
         ),
       ),
     ),
@@ -216,17 +216,21 @@ export async function writeProgramTests(
     sequence(
       atStep('activate include', () =>
         withAdtHeaders(context, 'include.activate', (headers) =>
-          include.activate(
-            { includeName },
-            { headers, analyse: analyseActivation },
+          judgedActivation(
+            context,
+            [buildObjectUri(includeName, 'PROG/I')],
+            (analyse) =>
+              include.activate({ includeName }, { headers, analyse }),
           ),
         ),
       ),
       atStep('activate program', () =>
         withAdtHeaders(context, 'program.activate', (headers) =>
-          program.activate(
-            { programName: name },
-            { headers, analyse: analyseActivation },
+          judgedActivation(
+            context,
+            [buildObjectUri(name, 'PROG/P')],
+            (analyse) =>
+              program.activate({ programName: name }, { headers, analyse }),
           ),
         ),
       ),
@@ -377,14 +381,23 @@ async function activateWithMainProgram(
   if (!offered.ok) return failedWith(offered.getError());
   if (!offered.getResult().value) {
     return withAdtHeaders(context, 'utils.activateObjects', (headers) =>
-      utils.activateObjects(
+      judgedActivation(
+        context,
         [
-          { type: 'FUGR/I', name: includeName, parentName: groupName },
-          { type: 'FUGR/F', name: groupName },
-          { type: 'FUGR/I', name: mainProgram, parentName: groupName },
+          buildObjectUri(includeName, 'FUGR/I', groupName),
+          buildObjectUri(groupName, 'FUGR/F'),
+          buildObjectUri(mainProgram, 'FUGR/I', groupName),
         ],
-        false,
-        { headers, analyse: analyseActivation },
+        (analyse) =>
+          utils.activateObjects(
+            [
+              { type: 'FUGR/I', name: includeName, parentName: groupName },
+              { type: 'FUGR/F', name: groupName },
+              { type: 'FUGR/I', name: mainProgram, parentName: groupName },
+            ],
+            false,
+            { headers, analyse },
+          ),
       ),
     );
   }

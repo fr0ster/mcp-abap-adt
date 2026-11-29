@@ -6,13 +6,16 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getMetadataExtension().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { metadataExtensionDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import {
+  buildObjectUri,
+  metadataExtensionDocuments,
+} from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -54,12 +57,14 @@ export async function handleActivateMetadataExtension(
     { tool: 'ActivateMetadataExtensionLow', detail },
     () =>
       withAdtHeaders(context, 'metadataExtension.activate', (headers) =>
-        createAdtClient(connection, logger)
-          .getMetadataExtension(resultsFor(metadataExtensionDocuments))
-          .activate(
-            { name: ddlxName },
-            { headers, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(ddlxName, 'DDLX/EX')],
+          (analyse) =>
+            createAdtClient(connection, logger)
+              .getMetadataExtension(resultsFor(metadataExtensionDocuments))
+              .activate({ name: ddlxName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

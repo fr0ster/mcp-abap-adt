@@ -17,17 +17,15 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * `config.source` for `check`.** See `UpdateProgramLow` for `update`.
  */
 
-import { programDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, programDocuments } from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createOnPremAdtClient } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
@@ -141,9 +139,10 @@ export async function handleUpdateProgram(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'program.activate', (headers) =>
-            obj.activate(
-              { programName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(programName, 'PROG/P')],
+              (analyse) => obj.activate({ programName }, { headers, analyse }),
             ),
           ),
         ),

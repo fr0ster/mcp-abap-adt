@@ -229,8 +229,12 @@ analyzer.
 - Tests first: `src/__tests__/statement.test.ts`: spec §4.2's interface cases of the scanner (a
   multi-line `FORM` statement with comments and a literal holding `.`, `MODULE … INPUT.` and
   `OUTPUT.`, a start on another statement, no period, an unlexable include, a start inside a
-  macro); `src/__tests__/definitionStart.test.ts`: one definition, none, two, `DEFERRED` / `LOAD` /
-  `LOCAL FRIENDS` before the real one, a definition inside a macro body (not counted).
+  macro); `src/__tests__/definitionStart.test.ts`: spec §4.2's definition-start rules, a planted
+  case per rule and per refusal (`DEFERRED`, `LOCAL FRIENDS`, `LOAD` skipped; only those:
+  `definition_not_found`; the definition in another include: `definition_not_found` with no
+  request; two: `definition_ambiguous`; in a macro, a comment, a literal: not counted; a
+  multi-line definition with additions; a name prefix; `no_end`), each rule proven
+  load-bearing.
 - Commit: `feat(analyzer): the opening statement and the definition start`.
 
 **Task 4.7 — insert anchors.**

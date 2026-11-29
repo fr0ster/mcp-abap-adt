@@ -140,11 +140,18 @@ and their implementations share its one include; two delivered function groups):
 - **A repeated event** (two delivered executable programs, one with `START-OF-SELECTION` twice,
   one with `END-OF-SELECTION` twice): the outline lists one `PROG/PE` entry per block, each with
   the same name and the same link (`#type=PROG%2FPE;name=…`); nothing tells the entries apart.
-- **A program's logical database** (2026-11-29): `GET /sap/bc/adt/programs/programs/<p>` of an
-  executable program with one attached answers
-  `<program:logicalDatabase><program:ref adtcore:name="D$S"/></program:logicalDatabase>`; a
-  program without one has no such element. An include's metadata names its main program in
-  `include:contextRef` (with `include:contextRefCount`).
+- **A program's logical-database attribute decides nothing** (2026-11-29). The metadata
+  (`GET /sap/bc/adt/programs/programs/<p>`) answers `<program:logicalDatabase><program:ref
+  adtcore:name="…"/>`: `D$S` on `ZAC_SHR_PROG`, our own test program, which has no logical
+  database, and `D$S` on `RSA1H000`; `PNP` on `RPLMIT00`; `SDF` on `RFBILA00`, `KDF` on
+  `RFITEMAP`; absent on `DEMO_ABAP_OBJECTS_EVENTS`, `DEMO_LOGICAL_DATABASE` and
+  `DEMO_PROGRAM_GET_EVENTS`. So the attribute is set on a program with no logical database, and
+  the earlier reading of `RSA1H000`'s `D$S` as a logical database was wrong. SAP's **outline**
+  names the handlers: `RPLMIT00`'s lists `GET PERNR` as a `PROG/PE` event; `ZAC_SHR_PROG`'s lists
+  no `GET`. Names, measured on further reports: `get pernr late.` is listed `GET PERNR LATE`,
+  `get payroll.` `GET PAYROLL`, `GET lfa1 FIELDS lifnr name1 kunnr.` `GET LFA1` (the `FIELDS`
+  list is not in the name). (An include's metadata names its main program in
+  `include:contextRef`; nothing here uses it.)
 - **An abbreviated event name**: `AT SELECTION-SCREEN ON VALUE-REQUEST FOR CHABASNM.` is listed as
   `AT ... VALUE ... CHABASNM` (its link carries the same name); `AT SELECTION-SCREEN OUTPUT` is
   listed in full. The other abbreviated forms are not measured.
@@ -247,7 +254,6 @@ each:
 - `getNavigationTarget` (an element's start, programs and function groups only, never an event;
   for a local class's definition with the include's source as the body, §5.2);
 - the include's source read;
-- the program's and the include's metadata reads, for an event handler's `GET` context (§5.2).
 
 The one-member-one-endpoint rule therefore holds for every member it calls, while the analyzer
 chains them. This is the same line adt-clients' decision 15 draws for a consumer's sequence:
@@ -331,17 +337,17 @@ when a target of the call needs it; nothing else is requested.
 
 **Which part targets need what** (a part read and the locked write):
 
-| Target | Outline | Context metadata | Link-include source before the envelope | In the navigation envelope | Source `GET` after it |
-|---|---|---|---|---|---|
-| a class's or an interface's element (position) | by address or short form | — | — | no | its include |
-| form (`PU`), dialog module (`PM`), local interface (`PN`) | by address or short form | — | — | yes, without a body | the include SAP answered (it must be the address's) |
-| local class (`PL`), `definition` side | by address or short form | — | yes, its link include | yes, with that source as the body | — (already read) |
-| local class (`PL`), `implementation` side | by address or short form | — | — | yes, without a body | the include SAP answered |
-| local method (`PLM`), canonical address or `ref` | by address | — | — | yes, without a body; and, when an outline is in use, every other provisional element of its `type`, `name`, `scope` and `side` (its siblings), also when a filter excluded them, so a shared canonical address is seen (a read by `ref` alone has no outline and no siblings) | `address.include` |
-| local method (`PLM`), short form | yes | — | — | each provisional candidate and its siblings, without a body: a candidate's answer resolves it **and is its start**, it is not navigated again | the resolved `address.include` |
-| event handler (`PE`) | by address or short form (a `ref` carries the count) | yes: the program's; for a program include the include's, then its program's; none in a function group | — | **never** | `address.include` |
-| function module (`FUGR/FF`) | never | — | — | **never** | the module's source |
-| informational element (`PNM`, `PLE`, …) | — | — | — | — | — (refused `not_readable`) |
+| Target | Outline | Link-include source before the envelope | In the navigation envelope | Source `GET` after it |
+|---|---|---|---|---|
+| a class's or an interface's element (position) | by address or short form | — | no | its include |
+| form (`PU`), dialog module (`PM`), local interface (`PN`) | by address or short form | — | yes, without a body | the include SAP answered (it must be the address's) |
+| local class (`PL`), `definition` side | by address or short form | yes, its link include | yes, with that source as the body | — (already read) |
+| local class (`PL`), `implementation` side | by address or short form | — | yes, without a body | the include SAP answered |
+| local method (`PLM`), canonical address or `ref` | by address | — | yes, without a body; and, when an outline is in use, every other provisional element of its `type`, `name`, `scope` and `side` (its siblings), also when a filter excluded them, so a shared canonical address is seen (a read by `ref` alone has no outline and no siblings) | `address.include` |
+| local method (`PLM`), short form | yes | — | each provisional candidate and its siblings, without a body: a candidate's answer resolves it **and is its start**, it is not navigated again | the resolved `address.include` |
+| event handler (`PE`) | by address or short form (a `ref` carries the count and `get_handlers`) | — | **never** | `address.include` |
+| function module (`FUGR/FF`) | never | — | **never** | the module's source |
+| informational element (`PNM`, `PLE`, …) | — | — | — | — (refused `not_readable`) |
 
 **Every analyzer call:**
 
@@ -350,21 +356,21 @@ when a target of the call needs it; nothing else is requested.
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
 | `member` | none (it reads the outline given) |
 | `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
-| `part` | (1) the outline, once, when any target needs it; (2) the context metadata, once per distinct read, when any target is a handler; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (2) and (4) as above |
+| `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (4) as above |
 | `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body; each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
 | `insertion` | none: it takes the container parts the call's one `part` located |
 
 **Revalidation under the lock.** The locked `part` matches every target, a full address and a
 decoded `ref` included, against O, never against the outline the model read: a target with no
-part of that address in O is `not_found`; a handler's count is O's, never the `ref`'s; a local
+part of that address in O is `not_found`; a handler's count and `GetHandlers` are O's, never the `ref`'s; a local
 method's include is checked by its navigation under the lock. Only a read by `ref` with no
-outline in use takes the `ref`'s count.
+outline in use takes the `ref`'s count and `get_handlers`.
 
 **A partial update** (`UpdateSourcePart`), the only sequence that chains calls: before the lock,
 only when an edit is a short form, `outline`, then, when a short form matches provisional local
 methods, `resolve`; then `LOCK`; the source `GET` (T); `outline` (O); `member` (no request); **one**
-locked `part` for every replace and element-diff target and every insert's container (its
-context metadata, then its one envelope); `insertion` per insert (no request); `PUT`; `UNLOCK`.
+locked `part` for every replace and element-diff target and every insert's container (its one
+envelope); `insertion` per insert (no request); `PUT`; `UNLOCK`.
 So one navigation envelope under the lock, whatever the mix of edits. A refusal at any step
 after `LOCK` sends `UNLOCK` and no `PUT`.
 
@@ -591,20 +597,13 @@ The spec gives the full list of event statements and the test inputs of each rul
 
 
 **`GET` statements.** `GET <node>` opens a logical database handler, and `GET` also begins
-ordinary statements (`GET TIME`, …). A `GET <node>` handler exists only in a program with a
-logical database, and SAP states that in the program's metadata (§2): without one, every `GET`
-is ordinary and ends nothing; a program include takes its main program's (`include:contextRef`,
-exactly one, else its `GET`s are refused); a function group has none. With one, the scanner
-classifies every `GET` of the include from the keyword documentation: ordinary when its second token is one of the documented forms (`BADI`,
-`BIT`, `CURSOR`, `DATASET`, `LOCALE`, `PARAMETER`, `PERMISSIONS`, `PF-STATUS`, `PROPERTY`,
-`REFERENCE`, `RUN`, `TIME`), a handler when it is exactly `GET <node> [LATE] [FIELDS …].`, and
-refused otherwise or when both readings fit (`GET TIME.`): the scanner never guesses. A refused
-`GET` refuses every handler whose range a scan over its line decides. The documentation's
-alphabetical list is marked out of maintenance and lacks the EML `GET PERMISSIONS`, so the
-ordinary forms are a closed table changed only with a documentation reference. The rule reads
-the include and its context metadata (one read for a program, two for a program include, none
-in a function group), never the outline, so a handler's `ref` read needs no outline. The
-analyzer reads the metadata and hands the scanner the context; the scanner reads nothing.
+ordinary statements (`GET TIME`, …). A `GET <node>` is a handler only where SAP's outline names
+that handler (§2): the scanner gets the outline's `PE` names that begin with `GET`
+(`GetHandlers`, from O, the outline the call reads, or a handler's `ref`), and a statement of
+the shape `GET <node> [LATE] [FIELDS …].` opens a handler when its name, `GET <node>` plus
+` LATE` when present and without the `FIELDS` list (as SAP names them, §2), is one of those;
+every other `GET` is an ordinary statement and ends nothing. Nothing is refused for a `GET`, and nothing is read for it but the include: the
+metadata's logical-database attribute is not read, since it decides nothing (§2).
 
 ### 5.3 A function module
 
@@ -740,7 +739,7 @@ include name it, and the call reads nothing before the lock; a **short form** na
 call reads the outline once before the lock, only to find that include, and for a local method's
 short form also navigates it (its include is the one SAP names, §5.2). That outline is not
 trusted for anything else: everything is checked again on the one outline under the lock. The
-requests and their order, with and without a short form and with a handler's context metadata,
+requests and their order, with and without a short form and with a handler,
 are §4.5's partial-update sequence.
 
 1. **Lock** the lock target of the include (table below).

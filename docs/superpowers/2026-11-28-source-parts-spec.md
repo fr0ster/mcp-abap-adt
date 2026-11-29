@@ -198,13 +198,13 @@ interface BlockEndScanner {
    * navigated; its end and its boundary check as any block's. `outlineCount` is how many
    * handlers of that event the outline lists in that include.
    */
-  handler(text: string, address: FullAddress, outlineCount: number, getNodes: readonly string[]):
+  handler(text: string, address: FullAddress, outlineCount: number, getHandlers: GetHandlers):
     | { kind: 'ok'; firstLine: number; lastLine: number; shares: Shares }
     | AnalyzerRefusal;
 }
 
-/** Spec §2.1: the `<node>`s of the outline's `GET` handlers, the only `GET`s that open one. */
-type GetNodes = readonly string[];
+/** Spec §2.1: the outline's `PE` names that begin with `GET`, exactly as SAP writes them. */
+type GetHandlers = readonly string[];
 
 /** Spec §1.4 `interfaces`: how an element is called, without reading it. */
 type ElementInterface =
@@ -333,7 +333,7 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
 **`outline(object, { version })`** → `Located<SourceOutline>`.
 - Answers SAP's document, its tree (`readObjectOutline`) and `elements`: every element SAP lists,
   with its status from design §4.5's element-kind table. A part carries a canonical `address`
-  and `ref` (a handler's with its `occurrence`, and the `ref`'s `handlers` count and `getNodes`); a local method
+  and `ref` (a handler's with its `occurrence`, and the `ref`'s `handlers` count and `get_handlers`); a local method
   carries `provisional` and neither; an informational element carries neither (an abbreviated
   handler name is informational, `abbreviated_name`), each with its `informational.reason`.
   `scope` from the outline's nesting; two entries of one full address both `duplicate_address`
@@ -379,7 +379,7 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   target table: a class's or interface's element at SAP's position; a form, module, local
   interface, local class or local method by navigation (a local class's definition with its link
   include's source as the body, or `source.text` when given); an event handler by
-  `scanner.handler` with the call's `GET` nodes (spec §2.1: the outline's, or a `ref`'s), never
+  `scanner.handler` with the call's `GetHandlers` (spec §2.1: the outline's, or a `ref`'s), never
   navigated, also by `ref`; a function module as its whole source. Every start then passes
   `scanner.locate`: identity, the end derived from the text, the boundary check.
 - Per-target refusals: those of `resolve`; `not_readable` (or `duplicate_address`) for an
@@ -515,18 +515,28 @@ keywords, compared case-insensitively by their leading tokens:
 | `GET <node> [LATE] [FIELDS f1 f2 …]` (`ABAPGET-`: a logical database event) | yes, only for a `<node>` the outline names (the `GET` rule below) |
 | `AT` with anything else (`AT FIRST`, `AT NEW`, `AT END OF`, `AT LAST`) | no: a control level in a loop |
 
-**The `GET` rule.** A `GET <node>` is a handler only where SAP's outline names that handler:
-a `PE` element named `GET <node>` (measured onprem 2026-11-29, design §2: a program with a
-logical database lists `GET PERNR` among its events, our test program with none lists no `GET`;
-the logical-database attribute of a program's metadata is set on programs with none, so it
-decides nothing and is not read). The **`GET` nodes** of a call are the `<node>`s of the
-outline's `GET` handlers (O under the lock; the outline the call reads; a `ref`'s `getNodes` on
-a read by `ref` alone). A statement is a `GET` handler's start when it is exactly `GET <node>`,
-then optionally `LATE`, then optionally `FIELDS` with one or more names, then the period, and
-`<node>` is one of those nodes, compared case-insensitively. **Every other `GET` is an ordinary
-statement and ends nothing.** Nothing is refused for a `GET`, and no request is made for it: the
-rule reads the include and the nodes the call already has, so a `ref` read needs no outline,
-and a stale `ref` is caught by its nodes and its count against the include (`event_count_mismatch`).
+**The `GET` rule.** A `GET <node>` is a handler only where SAP's outline names that handler
+(measured onprem 2026-11-29, design §2: logical-database reports list `GET PERNR`, `GET PAYROLL`,
+`GET LFA1` among their `PE` events, our test program with none lists no `GET`; the
+logical-database attribute of a program's metadata is set on programs with none, so it decides
+nothing and is not read). A call's **`GetHandlers`** are the outline's `PE` names that begin
+with `GET`, exactly as SAP writes them (O under the lock; the outline the call reads; a `ref`'s
+`get_handlers` on a read by `ref` alone).
+
+**Matching a statement to a name**, measured on the same reports: SAP names `get pernr late.`
+`GET PERNR LATE` and `GET lfa1 FIELDS lifnr name1 kunnr.` `GET LFA1`, so `LATE` is part of the
+name and the `FIELDS` list is not. A statement opens a `GET` handler only when (1) its shape is
+exactly `GET <node>`, then optionally `LATE`, then optionally `FIELDS` with one or more names,
+then the period, `<node>` one name token; and (2) its **handler name**, `GET <node>` plus
+` LATE` when `LATE` is there (the `FIELDS` list left out), blanks collapsed and compared
+case-insensitively, equals one of the `GetHandlers`. The name of `GET <node> LATE FIELDS …` is
+`GET <node> LATE` by the same rule (inferred: that combination is not measured). **Every other
+`GET` is an ordinary statement and ends nothing**: `GET TIME FIELD t.`, `GET REFERENCE OF …` and
+the like fail the shape; `GET TIME.` has the shape but its name `GET TIME` is not among the
+handlers (unless the outline names one). Nothing is refused for a `GET`, and no request is made
+for it: the rule reads the include and the names the call already has, so a `ref` read needs no
+outline, and a stale `ref` is caught by its names and its count against the include
+(`event_count_mismatch`).
 
 - **Start: never navigated** (design §2, 2026-11-29: SAP's handler dumps `GETWA_NOT_ASSIGNED`
   without a body and answers `ED` `053` with one). The outline names the event and its include;
@@ -569,13 +579,16 @@ case, with a comment after it, sharing its line (`shares`), inside a comment, a 
 body (not a candidate); `AT SELECTION-SCREEN ON p_a` beside `AT SELECTION-SCREEN ON p_b`; the
 event only in another include (`event_not_found`, no `GET` of any other include); statements
 before the first handler (implicit, not a part); a `PLE` target (`not_readable`); the `GET` rule:
-with the nodes `[SPFLI]`, `GET spfli.`, `GET spfli LATE.`, `GET spfli FIELDS carrid connid.`,
-`GET spfli LATE FIELDS carrid.` as handler starts ending the handler before; with the same
-nodes, `GET sflight.` (a node not named), `GET TIME.`, `GET TIME FIELD t.`, `GET spfli INTO x.`
-and `GET.` ordinary, no end; with no nodes, `GET spfli.` ordinary; a node named `TIME`
-(`GET TIME.` a start, `GET TIME FIELD t.` ordinary); a `ref` read of a handler using the `ref`'s
-nodes with no outline request; a `ref` whose nodes or count no longer fit the include
-(`event_count_mismatch`). Each rule
+with `GetHandlers` `["GET SPFLI", "GET SPFLI LATE"]`, `GET spfli.` and `get  SPFLI .` (case,
+blanks) starts of `GET SPFLI`; `GET spfli LATE.` a start of `GET SPFLI LATE`; `GET spfli FIELDS
+carrid connid.` a start of `GET SPFLI` (the list left out of the name); `GET spfli LATE FIELDS
+carrid.` a start of `GET SPFLI LATE`; with `["GET SPFLI"]` only, `GET spfli LATE.` ordinary (its
+name not listed); with either list, `GET sflight.` (a name not listed), `GET TIME.`,
+`GET TIME FIELD t.`, `GET TIME STAMP FIELD ts.`, `GET RUN TIME FIELD r.`, `GET REFERENCE OF x
+INTO r.`, `GET spfli INTO x.` and `GET.` ordinary, no end; with no `GetHandlers`, `GET spfli.`
+ordinary; with `["GET TIME"]`, `GET TIME.` a start and `GET TIME FIELD t.` ordinary; a `ref`
+read of a handler using the `ref`'s `get_handlers` with no outline request; a `ref` whose names
+or count no longer fit the include (`event_count_mismatch`). Each rule
 proven load-bearingEach rule
 proven load-bearing: the rule deleted, its case red, reverted.
 
@@ -698,8 +711,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     SAP states no implementation start there; its methods stay readable as local methods.
   No path crosses includes: what is read, navigated, locked and written is `address.include`.
 - **`ref`**: base64url of the UTF-8 JSON
-  `{ "v": 1, "address": FullAddress, "link": string, "position"?: { "start": [l, c], "end": [l, c] }, "handlers"?: number, "getNodes"?: string[] }`
-  (an event handler's: `handlers` its outline count, `getNodes` the outline's `GET` nodes, spec §2.1).
+  `{ "v": 1, "address": FullAddress, "link": string, "position"?: { "start": [l, c], "end": [l, c] }, "handlers"?: number, "get_handlers"?: string[] }`
+  (an event handler's: `handlers` its outline count, `get_handlers` the outline's `GetHandlers`, spec §2.1).
   Anything that does not parse to exactly this shape is `ref_invalid` `undecodable`. Its
   `address.include` must have a shape of spec §2.2 the object can hold, by plain string
   comparison, else `foreign_include`: a class's own `source/main` or its local includes; an
@@ -735,7 +748,7 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   `ENDMETHOD` is `end_mismatch`; a declaration whose SAP end spans `TYPES BEGIN OF` … `END OF` as
   separate statements is `end_mismatch` (fail-closed).
 - **`GET` rule** (unit): spec §2.1's `GET` cases by address, short form and `ref`, the `ref`
-  read's trace the source `GET` alone; the `GET` nodes passed to the scanner asserted per case
+  read's trace the source `GET` alone; the `GetHandlers` passed to the scanner asserted per case
   (O's under the lock, the outline's on a read, the `ref`'s by `ref`; a typecheck refuses a
   `handler` call without them).
 - **Boundary** (unit): `ENDMETHOD. METHOD b.`; a chained declaration; a trailing comment and pragma
@@ -746,7 +759,7 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   - `outline`: a class, an interface, a program, a program include, a function group (its two
     requests), a function module (none); every element kind of design §4.5's kind table with its
     status (`address` and `ref` for a part; `provisional` and neither for a local method; neither
-    for `PNM`, `PLE` and the rest; a handler's `occurrence`, `handlers` count and `getNodes`; an abbreviated
+    for `PNM`, `PLE` and the rest; a handler's `occurrence`, `handlers` count and `get_handlers`; an abbreviated
     name `abbreviated_name`), each `informational.reason` typed; duplicates (`duplicate_address`);
     SAP refusing the outline (call-level).
   - `resolve`: a `ref` round trip, a program include's `ref` issued in its program's outline and a
@@ -771,7 +784,7 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     candidate not navigated again; a class's two sides), one envelope each time; the locked form
     (`source` and `outline` given: no outline, no source `GET`, `source.text` as the body); a
     handler by `ref` (the source `GET` alone, no outline, no navigation, the `ref`'s count and
-    nodes); the locked form revalidating against the given O (an address O no longer holds:
+    `get_handlers`); the locked form revalidating against the given O (an address O no longer holds:
     `not_found`; a handler `ref` whose count differs from O's: O's count used; a local method's
     full address whose sibling in O resolves to the same canonical address: `duplicate_address`,
     the sibling navigated in the one envelope); a function
@@ -924,7 +937,7 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
      authority for an include-relative diff and an include container;
    - **one** `analyzer.part(object, targets, { version: 'inactive', source: { include, text: T }, outline: O })`
      whose targets are every replace and element-relative diff target and every insert's element
-     container (both sides of a class): its one envelope (design §4.5), the `GET` nodes O's,
+     container (both sides of a class): its one envelope (design §4.5), the `GetHandlers` O's,
      located in T, the end derived from T, identity and boundary checks on T. Its inner results
      are read by role: for a replace or element-diff target, `start_mismatch` `include` (the
      target now in another include) becomes `source_changed` `include_moved`; for an insert
@@ -1028,7 +1041,7 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
   - the happy path's trace is exactly design §4.5's partial-update sequence, for each of: a full
     address, a `ref`, an include-relative diff and an include container; a short form (the
     pre-lock outline, and the pre-lock envelope when it matches a local method); a handler edit
-    by address and by short form (no request for the handler beyond the row's, its `GET` nodes
+    by address and by short form (no request for the handler beyond the row's, its `GetHandlers`
     O's; no navigation for it); a handler and a form in one include; a `replace` of a form, a
     method `insert` into a local class and an element diff of a local method in one call (one
     locked `part`, **one** envelope, `insertion` adding no request);

@@ -79,7 +79,6 @@ requests made (zero where the refusal comes before any). The task that writes it
 | `include_unknown` | `part`, `interfaces` | 4.8: a link of no shape; 4.11: a target whose include has none |
 | `event_not_found` | `part` | 4.5: none at the occurrence; only in another include; 4.11; 5.9 under the lock |
 | `event_count_mismatch` | `part` | 4.5: counts differ, one entry for two handlers; 4.11: a stale `ref`'s count on a read by `ref`, O's count under the lock; 5.9 |
-| `get_unclassified` | `part` | 4.5: `both`, `neither`, `no_context`; 4.11; 5.9: a handler `replace` spanning one |
 | `include_not_member` | `member` | 4.11; 5.9: an include diff and an include-container insert into another object |
 | `spans_includes` | `insertion` | 4.11: a side `start_mismatch` `include`; 5.9 |
 | `section_missing` | `insertion` | 4.7; 4.11; 5.9 |
@@ -230,15 +229,6 @@ it; the same task, the same repository).
   another include is the analyzer's `start_mismatch` `include`).
 - Commits: `chore(deps): interfaces-adt <version>`; `feat(utils): getNavigationTarget sends the source body`.
 
-**Task 4.0b — adt-strategies: the logical-database context readings** (in PR B).
-- Files: `packages/adt-strategies/src/results/programContext.ts`, `src/index.ts`; the recorded
-  metadata of a program with a logical database, one without and an include with one
-  `contextRef` (Live, onprem, read-only: recorded sanitised into the corpus).
-- Interfaces: `readProgramLogicalDatabase`, `readIncludeContexts` (spec §3.3), plain parsing.
-- Tests first: each recording; a metadata without `program:logicalDatabase` reads `undefined`; an
-  include with none and with two `contextRef`s; the public surface test.
-- Commit: `feat(results): a program's logical database and an include's contexts`.
-
 **Task 4.1 — the package.**
 - Files: `packages/adt-code-analyzer/{package.json, tsconfig.json, README.md, CHANGELOG.md, src/index.ts}`;
   the root `package.json` workspaces and `publishOrder` (last, after adt-strategies, adt-clients and adt-clients-legacy);
@@ -267,7 +257,7 @@ it; the same task, the same repository).
 - Interfaces: everything of spec §1.3, the refusal union of spec §1.5 (the analyzer's codes),
   `InsertElement`, `ContainerBlock`, `InsertAnchors`.
 - Tests first: typechecks for the discriminated unions (each refusal code with its payload; a
-  wrong payload refused); `GetContext`'s three kinds, and a `BlockEndScanner.handler` call
+  wrong payload refused); `GetHandlers`, and a `BlockEndScanner.handler` call
   without a context refused; `Resolved` with `start`; `InterfaceAnswer.elements` by `index`,
   `address` optional (absent for a `PNM`); `OutlineElement.provisional`; `part`'s per-target
   inner `Located`; `insertion`'s `located` as inner results; the `CodeAnalyzer` signatures of
@@ -291,24 +281,24 @@ it; the same task, the same repository).
 - Commit: `feat(analyzer): block ends and nesting`.
 
 **Task 4.5 — the scanner: event handlers and the `GET` rule.**
-- Files: `src/scanner/handlers.ts`, `src/scanner/getStatements.ts` (the closed table of ordinary
-  `GET` forms, each row naming its keyword-documentation page).
+- Files: `src/scanner/handlers.ts`, `src/scanner/getHandlers.ts` (the `GET` statement's shape and
+  its handler name, spec §2.1).
 - Interfaces: `BlockEndScanner.handler` (spec §1.3): the `occurrence`-th handler of the event in
   the named include, found by its statement, never by navigation; spec §2.1's table, identity,
-  end and refused statements; the `GET` classification; `event_not_found`,
-  `event_count_mismatch`, `get_unclassified` (`neither`, `both`, `no_context`); the `GetContext`
-  argument is the scanner's only knowledge of the logical database: the scanner reads nothing.
-- Tests first: `src/__tests__/handlers.test.ts` and `src/__tests__/getStatements.test.ts`: every
+  end and refused statements; a `GET` opening a handler only when its shape fits and its name is
+  one of the `GetHandlers` given (the scanner reads nothing else); `event_not_found`,
+  `event_count_mismatch`.
+- Tests first: `src/__tests__/handlers.test.ts` and `src/__tests__/getHandlers.test.ts`: every
   unit input of spec §2.1 as a planted case (each handler row as start and as end; three
   `START-OF-SELECTION` handlers by occurrence 1–3, occurrence 4; the counts differing, one entry
   for two handlers; case, comment after, shared line, in a comment, a literal or a macro body;
   two `AT SELECTION-SCREEN ON …`; only in another include; the implicit `START-OF-SELECTION`; a
-  `PLE`; the context of spec §2.1 (no logical database: every `GET` ordinary, `GET spfli.` and
-  `GET TIME.` end nothing; with one: the rule below; a program include with one, none and two
-  `contextRef`s, `no_context`; a function group: no metadata read); with a logical database,
-  every ordinary `GET` form not an end; the four `GET <node>` shapes as starts;
-  `GET TIME.` `both`; `GET spfli INTO x.` and `GET.` `neither`; a refused `GET` refusing the
-  handler spanning it and not a `FORM` containing it), each rule proven load-bearing.
+  `PLE`; the `GET` cases: `GET spfli.` and its case and blank variants, `GET spfli LATE.`,
+  `GET spfli FIELDS carrid connid.` (named `GET SPFLI`), `GET spfli LATE FIELDS carrid.` (named
+  `GET SPFLI LATE`), each a start when its name is listed and ordinary when not; `GET TIME.`,
+  `GET TIME FIELD t.`, `GET TIME STAMP FIELD ts.`, `GET RUN TIME FIELD r.`, `GET REFERENCE OF x
+  INTO r.`, `GET spfli INTO x.`, `GET.` ordinary and not ends; `GET TIME.` a start only with
+  `GET TIME` listed), each rule proven load-bearing.
 - Commit: `feat(analyzer): event handlers and the GET rule`.
 
 **Task 4.6 — identity, derived end, boundary.**
@@ -383,10 +373,10 @@ it; the same task, the same repository).
   overlay keys name them per system: a class with local classes and local test classes, an
   interface, a function group with forms, modules and a local class defined in an include of
   its own, onprem a program with events, forms (one with a multi-line `USING … CHANGING …`
-  statement), modules, local classes and a local interface; onprem a delivered executable program
-  with a logical database attached (`program:logicalDatabase`) and `GET <node>` handlers, found
-  here by reading delivered programs' metadata and sources (read-only, logged off), named in the
-  overlay.
+  statement), modules, local classes and a local interface; onprem the delivered logical-database
+  reports whose outlines name `GET` handlers (`RPLMIT00`: `GET PERNR`; one with a `LATE` handler
+  and one with a `FIELDS` handler, chosen among those measured in design §2), named in the
+  overlay, beside `ZAC_SHR_PROG` (no `GET` handler).
 - An object kind no existing object provides on a system is added to adt-clients' shared setup
   (`npm run shared:setup`, its check) here, and created with the owner before task 4.13's run.
 - Files: the overlay templates, `docs/development/TEST_CONFIG_SCHEMA.md`, the shared setup where
@@ -401,12 +391,11 @@ it; the same task, the same repository).
   each equal to its lines in the source read back, and every method's declaration of the test
   class and interface; which statement a local class's link navigates to on cloud, recorded into
   design §2; the outline names of every selection-screen event form the shared program has,
-  recorded into design §2 (the abbreviations). The logical database handlers (spec §6's row, onprem,
-  read-only): the program's metadata context `logical_database`, its outline's `GET` handler
-  entries recorded with their names as SAP writes them (`LATE`, `FIELDS` included) into design
-  §2, every handler located by occurrence and its boundaries equal to the source read back, the
-  ordinary `GET`s inside them not ends; a name that does not meet spec §2.1's identity is
-  recorded and refused, never assumed.
+  recorded into design §2 (the abbreviations). The `GET` handlers (spec §6's row, onprem, read-only): each
+  report's outline `GET` names recorded as SAP writes them into design §2 (a `LATE` and a
+  `FIELDS` handler among them), every `GET` handler located by its name and occurrence, its
+  boundaries equal to the source read back, every other `GET` ordinary and not an end; a name
+  that does not meet spec §2.1's match is recorded and refused, never assumed.
 - The navigation answers of a local class (without a body: its implementation in a one-include
   program; with the include's source as the body: its definition, program and function group)
   recorded, sanitised, into the package's fixtures for task 4.11a; events: parts by the scanner,
@@ -508,13 +497,13 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 - Files: `src/handlers/source/high/handleUpdateSourcePart.ts`, `src/lib/sourceParts/writeSequence.ts`
   (spec §5.5 over `withLock`), the write group registrations.
 - Tests first (recording connection, the shipped analyzer): design §4.5's partial-update sequence
-  exactly in each case of spec §5.8 (full address, short form, a handler edit with its metadata order, a handler and a form);
+  exactly in each case of spec §5.8 (full address, short form, a handler edit, a handler and a form);
   the drift table; every safety case (zero `PUT`, `UNLOCK` sent); unlock after a failure past the
   lock; the lock and write target per row of spec §2.2; `insert_shape_mismatch` both ways (a
   class-shaped insert into an interface, an interface-shaped insert into a class),
   `edits_span_includes`, `include_not_member`, `not_writable`; spec §5.8's events under the lock
   (the second of two handlers replaced, the first untouched; an element diff of one handler;
-  `shares_lines`; `get_unclassified`; `event_not_found`; `event_count_mismatch`) and its one-include cases (the `…P01` local method written there,
+  `shares_lines`; `event_not_found`; `event_count_mismatch`) and its one-include cases (the `…P01` local method written there,
   each planted refusal with zero `PUT`); a form `replace`, a method `insert` into a local class
   and a local method's element diff in one call: one locked `part`, one envelope, `insertion`
   making no request; `edits_empty` and `relative_to_required` with zero

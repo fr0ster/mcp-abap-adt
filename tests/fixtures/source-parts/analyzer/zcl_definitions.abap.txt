@@ -1,0 +1,6 @@
+*"* use this source file for any type of declarations
+TYPES ty_local TYPE i.
+CLASS lcl_helper DEFINITION.
+  PUBLIC SECTION.
+    METHODS help IMPORTING iv TYPE i OPTIONAL.
+ENDCLASS.

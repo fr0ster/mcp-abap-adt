@@ -1,0 +1,16 @@
+CLASS zmcp_d1_276d_cl DEFINITION PUBLIC FINAL.
+  PUBLIC SECTION.
+    METHODS pub IMPORTING iv TYPE i.
+  PRIVATE SECTION.
+    DATA helper TYPE REF TO lcl_helper.
+    METHODS priv IMPORTING iv TYPE i.
+ENDCLASS.
+
+CLASS zmcp_d1_276d_cl IMPLEMENTATION.
+  METHOD pub.
+    helper = NEW #( ).
+    helper->help( iv ).
+  ENDMETHOD.
+  METHOD priv.
+  ENDMETHOD.
+ENDCLASS.

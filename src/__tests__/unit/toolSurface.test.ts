@@ -478,6 +478,15 @@ describe('the MCP tool surface', () => {
         'readonly/GetLocalTypes': ['part'],
         'readonly/GetLocalMacros': ['part'],
         'readonly/GetLocalTestClass': ['part'],
+        // 24.3.0 (#401): the outline's views, `view` (kinds | parts) and the
+        // parts view's filters, each optional — without them the outline is
+        // answered as before.
+        'system/GetObjectOutline': [
+          'view',
+          'element_types',
+          'element_name',
+          'parent',
+        ],
         // 24.0.0 (D2): each lost one argument (`REMOVED`) and gained none.
         'high/CreateClass': [],
         'high/CreateProgram': [],

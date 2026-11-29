@@ -1,0 +1,4 @@
+START-OF-SELECTION.
+  WRITE a.
+GET pernr.
+  WRITE b.

@@ -1961,25 +1961,33 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getobjectoutline-read-only-system"></a>
 #### GetObjectOutline (Read-Only / System)
-**Description:** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG) or function group (FUGR), with where each one is defined in its source. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
+**Description:** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), with where each one is defined in its source; or, by view, the kinds of its elements with their counts, or every element with its address for GetSourcePart and the interface of each piece. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleGetObjectOutline.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `element_name` (string, optional) - With view "parts": only elements of this name, exact or with * for any run of characters, case ignored.
+- `element_types` (array, optional) - With view "parts": only elements of these ADT types.
 - `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `object_name` (string, required) - Object name.
-- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/P, FUGR/F (class, interface, program, function group).
+- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/P, PROG/I, FUGR/F (class, interface, program, include, function group). An include answers the outline of its main program or function group.
+- `parent` (string, optional) - With view "parts": only the children of the element of this name (its innermost enclosing name), case ignored.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+- `view` (string, optional, one of: `kinds`, `parts`) - A view of the outline: "kinds" each element type with its count and each include with its element count, no names; "parts" every element flat, a readable one with its address and ref for GetSourcePart, and the interface of each piece (a method's declaration, a form's or module's opening statement, a local class's or interface's definition). Without it the outline answers as at detail.
 
-**On ABAP Cloud (`cloud`):** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG) or function group (FUGR), with where each one is defined in its source. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
+**On ABAP Cloud (`cloud`):** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), with where each one is defined in its source; or, by view, the kinds of its elements with their counts, or every element with its address for GetSourcePart and the interface of each piece. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Parameters (`cloud`):**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `element_name` (string, optional) - With view "parts": only elements of this name, exact or with * for any run of characters, case ignored.
+- `element_types` (array, optional) - With view "parts": only elements of these ADT types.
 - `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `object_name` (string, required) - Object name.
-- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, FUGR/F (class, interface, function group).
+- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/I`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/I, FUGR/F (class, interface, include, function group). An include answers the outline of its main program or function group.
+- `parent` (string, optional) - With view "parts": only the children of the element of this name (its innermost enclosing name), case ignored.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+- `view` (string, optional, one of: `kinds`, `parts`) - A view of the outline: "kinds" each element type with its count and each include with its element count, no names; "parts" every element flat, a readable one with its address and ref for GetSourcePart, and the interface of each piece (a method's declaration, a form's or module's opening statement, a local class's or interface's definition). Without it the outline answers as at detail.
 
 ---
 

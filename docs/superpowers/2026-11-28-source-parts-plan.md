@@ -70,7 +70,7 @@ requests made (zero where the refusal comes before any). The task that writes it
 | `get_unclassified` | 4.5: `both` (`GET TIME.`), `neither` (`GET spfli INTO x.`, `GET.`), `no_context` (an include with no or two `contextRef`s); 5.9: a handler `replace` spanning one |
 | `event_count_mismatch` | 4.5: counts differ, one entry for two handlers; 4.10: a stale `ref`'s count; 5.9: under the lock |
 | `duplicate_address` | 4.9: two entries of one full address (not an event) |
-| `ref_invalid` | 4.10: `undecodable`, `foreign_include` |
+| `ref_invalid` | 4.10: `undecodable`, `foreign_include` (another class's include, another group's, a shape the object cannot hold) |
 | `start_mismatch` | 4.6: each address field alone; 4.11: `include` and `side` of the one-include rule |
 | `end_mismatch` | 4.6: a class position ending at a later method; a split `TYPES BEGIN OF` |
 | `include_not_member` | 4.11 (`member`); 5.9: an include diff and an include-container insert into another object |
@@ -267,7 +267,9 @@ it; the same task, the same repository).
 - Interfaces: everything of spec §1.3, the refusal union of spec §1.5 (the analyzer's codes),
   `InsertElement`, `ContainerBlock`, `InsertAnchors`.
 - Tests first: typechecks for the discriminated unions (each refusal code with its payload; a
-  wrong payload refused).
+  wrong payload refused); `GetContext`'s three kinds, and a `BlockEndScanner.handler` call
+  without a context refused; `Resolved`, `InterfaceAnswer.elements` with `from` and the
+  canonical `address`; `OutlineElement.provisional`.
 - Commit: `feat(analyzer): the contracts`.
 
 **Task 4.3 — the lexer.**
@@ -292,7 +294,8 @@ it; the same task, the same repository).
 - Interfaces: `BlockEndScanner.handler` (spec §1.3): the `occurrence`-th handler of the event in
   the named include, found by its statement, never by navigation; spec §2.1's table, identity,
   end and refused statements; the `GET` classification; `event_not_found`,
-  `event_count_mismatch`, `get_unclassified` (`neither`, `both`).
+  `event_count_mismatch`, `get_unclassified` (`neither`, `both`, `no_context`); the `GetContext`
+  argument is the scanner's only knowledge of the logical database: the scanner reads nothing.
 - Tests first: `src/__tests__/handlers.test.ts` and `src/__tests__/getStatements.test.ts`: every
   unit input of spec §2.1 as a planted case (each handler row as start and as end; three
   `START-OF-SELECTION` handlers by occurrence 1–3, occurrence 4; the counts differing, one entry
@@ -349,16 +352,19 @@ it; the same task, the same repository).
 
 **Task 4.10 — `ref`.**
 - Files: `src/ref.ts`.
-- Tests first: round trip (a handler's `ref` with its `handlers` count); `undecodable`;
-  `foreign_include`; a handler `ref` read with no outline request, and a changed count refused
-  `event_count_mismatch`.
+- Tests first: round trip (a handler's `ref` with its `handlers` count; a program include's
+  `ref` issued in its program's outline; a function group include's and module's); `undecodable`;
+  `foreign_include` (another class's include, another group's include, a shape the object cannot
+  hold); a handler `ref` read with no outline request (its trace: the context metadata and the
+  source `GET`), and a changed count refused `event_count_mismatch`.
 - Commit: `feat(analyzer): ref`.
 
-**Task 4.11 — `AdtCodeAnalyzer`: `outline`, `part`, `member`, `insertion`.**
+**Task 4.11 — `AdtCodeAnalyzer`: `outline`, `resolve`, `part`, `member`, `insertion`.**
 - Files: `src/AdtCodeAnalyzer.ts`, `src/index.ts`.
 - Interfaces: `AdtCodeAnalyzerOptions`; the members only through `client`; the envelope over
   `AdtBatchConnection` on onprem and cloud, single navigation elsewhere; `source` and `outline`
-  given; the function module path; the etag from the wire answer.
+  given; the function module path; the etag from the wire answer; `resolve` (spec §1.4) and every
+  path through it; the context metadata reads and the `GetContext` handed to the scanner.
 - Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
   exactly, per variant; the no-limits cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
@@ -377,8 +383,10 @@ it; the same task, the same repository).
   "Interfaces" cases and the `interfaces` rows of spec §2.3 exactly, per variant; a global
   class's and an interface's methods answer their declarations (one `GET` per include, no
   navigation); a chained `METHODS: a, b.` entry `shares` `statement`; a local method's address
-  carries the include its navigation answered; a filter keeping a local method alone answers its
-  class's definition; two methods of one class name one entry. Until task
+  carries the include its navigation answered (`elements[].address`, its `from` the provisional
+  one); a filter keeping a local method alone answers its class's definition, with the class's
+  reads and the method's navigation in the trace; two methods of one class name one entry; only
+  events, function modules and informational elements: zero requests. Until task
   4.13 records the onprem answers, the recordings are hand-written from design §2's measured
   shapes; 4.13 replaces them with the sanitised recordings and the tests stay green.
 - Commit: `feat(analyzer): each element's interface`.
@@ -389,7 +397,10 @@ it; the same task, the same repository).
   overlay keys name them per system: a class with local classes and local test classes, an
   interface, a function group with forms, modules and a local class defined in an include of
   its own, onprem a program with events, forms (one with a multi-line `USING … CHANGING …`
-  statement), modules, local classes and a local interface.
+  statement), modules, local classes and a local interface; onprem a delivered executable program
+  with a logical database attached (`program:logicalDatabase`) and `GET <node>` handlers, found
+  here by reading delivered programs' metadata and sources (read-only, logged off), named in the
+  overlay.
 - An object kind no existing object provides on a system is added to adt-clients' shared setup
   (`npm run shared:setup`, its check) here, and created with the owner before task 4.13's run.
 - Files: the overlay templates, `docs/development/TEST_CONFIG_SCHEMA.md`, the shared setup where
@@ -404,7 +415,12 @@ it; the same task, the same repository).
   each equal to its lines in the source read back, and every method's declaration of the test
   class and interface; which statement a local class's link navigates to on cloud, recorded into
   design §2; the outline names of every selection-screen event form the shared program has,
-  recorded into design §2 (the abbreviations).
+  recorded into design §2 (the abbreviations). The logical database handlers (spec §6's row, onprem,
+  read-only): the program's metadata context `logical_database`, its outline's `GET` handler
+  entries recorded with their names as SAP writes them (`LATE`, `FIELDS` included) into design
+  §2, every handler located by occurrence and its boundaries equal to the source read back, the
+  ordinary `GET`s inside them not ends; a name that does not meet spec §2.1's identity is
+  recorded and refused, never assumed.
 - The navigation answers of a local class (without a body: its implementation in a one-include
   program; with the include's source as the body: its definition, program and function group)
   recorded, sanitised, into the package's fixtures for task 4.11a; events: parts by the scanner,

@@ -1,10 +1,11 @@
 /**
- * GetEnhancementImpl (on premise, the one variant serving it) and
- * GetEnhancementSpot (on each variant), pinned through the server's dispatch
- * (`pinServer`: the tool answers a JSON item, which the server's
- * registration serialises): the connection's logon and its one read of the
- * spot or the plugin's source, each answered by what it is (`matched`).
- * SAP's answers are a minimal BAdI spot document and a minimal plugin source.
+ * GetEnhancementImpl and GetEnhancementSpot (on each variant), pinned
+ * through the server's dispatch (`pinServer`: the tool answers a JSON item,
+ * which the server's registration serialises): the connection's logon and
+ * its one read of the spot or the plugin's source, each answered by what it
+ * is (`matched`). SAP's answers are a minimal BAdI spot document and a
+ * minimal plugin source; the cloud's `403` to a plugin read, answered with
+ * no search after it, is `enhancementReadTools.test.ts`'s.
  */
 import { after, before, describe } from 'node:test';
 import { PIN_STAND_HOST, pinCases } from '../../helpers/pinCases';
@@ -16,7 +17,7 @@ const SPOT_ANSWER = {
   text: '<?xml version="1.0" encoding="utf-8"?><enhs:enhancementSpot xmlns:enhs="http://www.sap.com/adt/enhancements/enhs" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZMCP_PIN_SPOT" adtcore:type="ENHS/XSB" adtcore:description="pin"/>',
 };
 
-/** A source code plugin's source, as SAP answers its read (on premise only). */
+/** A source code plugin's source, as SAP answers its read. */
 const PLUGIN_SOURCE = {
   status: 200,
   headers: { 'content-type': 'text/plain' },
@@ -25,6 +26,19 @@ const PLUGIN_SOURCE = {
 
 /** The requests of a plugin read on premise, answered by what each is. */
 const PLUGIN_MATCHED = [
+  { method: 'GET', path: '/sap/bc/adt/core/discovery' },
+  { method: 'GET', path: '/sap/bc/adt/core/http/systeminformation' },
+  { method: 'GET', path: '/sap/public/bc/icf/logoff' },
+  {
+    method: 'GET',
+    path: '/sap/bc/adt/enhancements/enhoxhh/zmcp_pin_plugin/source/main',
+    answer: PLUGIN_SOURCE,
+  },
+];
+
+/** The requests of a plugin read on the cloud, answered by what each is. */
+const CLOUD_PLUGIN_MATCHED = [
+  { method: 'GET', path: '/sap/bc/adt/core/http/sessions' },
   { method: 'GET', path: '/sap/bc/adt/core/discovery' },
   { method: 'GET', path: '/sap/bc/adt/core/http/systeminformation' },
   { method: 'GET', path: '/sap/public/bc/icf/logoff' },
@@ -302,6 +316,101 @@ describe('cloud', () => {
             'x-sap-security-session': 'use',
             'sap-adt-connection-id': '9ef42dd7-ed12-474f-add2-e8219d370c93',
             'sap-adt-request-id': '6a770aa1b3eb449ea8c336ebe15f2ddb',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'GetEnhancementImpl',
+      variant: 'cloud',
+      stand: 'server',
+      matched: CLOUD_PLUGIN_MATCHED,
+      args: {
+        enhancement_spot: 'enhoxhh',
+        enhancement_name: 'ZMCP_PIN_PLUGIN',
+      },
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '7ab31ec7-ab54-4023-ace3-7e00accb0f8a',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '7ab31ec7-ab54-4023-ace3-7e00accb0f8a',
+            'sap-adt-purpose': 'preflight_logon',
+            'x-sap-security-session': 'create',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '7ab31ec7-ab54-4023-ace3-7e00accb0f8a',
+            'sap-adt-request-id': '858f0ef5228e47eca5e9c6c03dc15afb',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/enhancements/enhoxhh/zmcp_pin_plugin/source/main?version=active',
+          headers: {
+            accept: 'text/plain',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '7ab31ec7-ab54-4023-ace3-7e00accb0f8a',
+            'sap-adt-request-id': 'c8fb51a6092c4665a44b9955945b6fd6',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',

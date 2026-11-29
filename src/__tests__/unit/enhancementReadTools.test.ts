@@ -381,6 +381,35 @@ describe('GetEnhancementImpl', () => {
     assert.equal(JSON.parse(text(r)).step, 'read enhancement source');
   });
 
+  // The owner's decision (2026-11-29): SAP's 403 is the answer. The ABAP
+  // cloud answers the plugin read 403 `SADT_RESOURCE 003` (measured on the
+  // trial); a name the search would explain is not explained over it.
+  it('a 403 on the plugin goes back as SAP answered it, with no search', async () => {
+    const refusal =
+      '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework">' +
+      '<namespace id="com.sap.adt"/><type id="ExceptionResourceNoAuthorization"/>' +
+      '<message lang="EN">No authorization to access the resource</message>' +
+      '<properties><entry key="T100KEY-ID">SADT_RESOURCE</entry><entry key="T100KEY-NO">003</entry></properties></exc:exception>';
+    const connection = connectionAnswering([
+      [/\/enhancements\/enhoxhh\//, { status: 403, data: refusal }],
+      [
+        /informationsystem\/search/,
+        { status: 200, data: searchHit('ZPLUGIN', 'ENHO/XHB') },
+      ],
+    ]);
+    const r = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_spot: 'enhoxhh',
+      enhancement_name: 'ZPLUGIN',
+    });
+    assert.equal(r.isError, true);
+    const payload = JSON.parse(text(r));
+    assert.equal(payload.status, 403);
+    assert.match(text(r), /No authorization to access the resource/);
+    assert.doesNotMatch(text(r), /has no source/);
+    assert.equal(payload.step, 'read enhancement source');
+    assert.equal(connection.calls.length, 1);
+  });
+
   it('a 401 on the plugin ends as it came, with no search', async () => {
     const connection = connectionAnswering([
       [/\/enhancements\/enhoxhh\//, { status: 401, data: '' }],

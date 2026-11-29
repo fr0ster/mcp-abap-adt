@@ -156,13 +156,11 @@ interface DroppedCandidate { address: FullAddress; answer: AnalyzerRefusal | Sap
 /** A refusal of the analyzer's own (spec §1.5). */
 type AnalyzerRefusal = { kind: 'refusal'; refusal: SourcePartRefusal };
 /**
- * Spec §1.5's table, the one declaration of every refusal: one member per code, discriminated on
- * `code`, its payload exactly the fields that row lists (the analyzer's codes here, lib's in lib's
- * own union, the same table). No refusal or payload field is declared anywhere else.
+ * Declared by spec §1.5's table and nowhere else: one member per analyzer code, discriminated on
+ * `code`, its payload exactly the fields that row lists (lib's codes form lib's own union from
+ * the same table). Plan task 4.2 writes it from the table; a typecheck holds them equal.
  */
-type SourcePartRefusal = { code: 'not_found'; target: Target; dropped?: readonly DroppedCandidate[] }
-  | { code: 'ambiguous'; target: Target; matches: readonly FullAddress[] }
-  | /* … one member per further analyzer row of spec §1.5 */ never;
+type SourcePartRefusal = /* spec §1.5 */ unknown;
 /** SAP refused a member's request: that member's failure, unchanged. */
 type SapAnswer = { kind: 'sap'; error: IAdtError };
 type Located<T> = { kind: 'ok'; value: T } | AnalyzerRefusal | SapAnswer;

@@ -64,12 +64,12 @@ requests made (zero where the refusal comes before any). The task that writes it
 
 | Code | Task: the case |
 |---|---|
-| `not_found` | 4.11: a short form with no match; a target not in the outline; 4.11a: an `interfaces` address not in the outline |
+| `not_found` | 4.11: a short form with no match; a full address not in the outline; a local method's short form whose candidates are all dropped |
 | `ambiguous` | 4.11: a short form with two matches, every address listed |
 | `not_readable` | 4.9: `informational` (a data element, a `PLE`, a `PNM`), `abbreviated_name` |
 | `get_unclassified` | 4.5: `both` (`GET TIME.`), `neither` (`GET spfli INTO x.`, `GET.`), `no_context` (an include with no or two `contextRef`s); 5.9: a handler `replace` spanning one |
 | `event_count_mismatch` | 4.5: counts differ, one entry for two handlers; 4.10: a stale `ref`'s count; 5.9: under the lock |
-| `duplicate_address` | 4.9: two entries of one full address (not an event) |
+| `duplicate_address` | 4.9: two entries of one full address (not an event) marked; 4.11: such an address and its short form refused |
 | `ref_invalid` | 4.10: `undecodable`, `foreign_include` (another class's include, another group's, a shape the object cannot hold) |
 | `start_mismatch` | 4.6: each address field alone; 4.11: `include` and `side` of the one-include rule |
 | `end_mismatch` | 4.6: a class position ending at a later method; a split `TYPES BEGIN OF` |
@@ -268,8 +268,10 @@ it; the same task, the same repository).
   `InsertElement`, `ContainerBlock`, `InsertAnchors`.
 - Tests first: typechecks for the discriminated unions (each refusal code with its payload; a
   wrong payload refused); `GetContext`'s three kinds, and a `BlockEndScanner.handler` call
-  without a context refused; `Resolved`, `InterfaceAnswer.elements` with `from` and the
-  canonical `address`; `OutlineElement.provisional`.
+  without a context refused; `Resolved` with `start`; `InterfaceAnswer.elements` by `index`,
+  `address` optional (absent for a `PNM`); `OutlineElement.provisional`; `part`'s per-target
+  inner `Located`; `insertion`'s `located` as inner results; the `CodeAnalyzer` signatures of
+  spec §1.4 (a call with another shape refused).
 - Commit: `feat(analyzer): the contracts`.
 
 **Task 4.3 — the lexer.**
@@ -342,63 +344,37 @@ it; the same task, the same repository).
 - Interfaces: `SourceOutline` from `readObjectOutline`; readable or informational per design §5.0;
   `scope`; addresses, a handler's with its `occurrence`; `duplicateAddress`; the function
   group's two-outline path; `FUGR/FF` elements.
-- Tests first: `src/__tests__/outline.test.ts` over the recorded outlines (class, interface,
-  program, function group and its include); two handlers of one event as SAP lists them (one
-  entry each, the recorded `END-OF-SELECTION` twice): two readable elements, occurrence 1 and 2,
-  each its own address and `ref` (the `ref` carrying the count); an abbreviated name
-  (`AT ... VALUE ... CHABASNM`) `not_readable` `abbreviated_name`; a genuine duplicate address of
-  another kind still informational.
+- Tests first: `src/__tests__/outline.test.ts`: spec §4.2's "Per call" `outline` cases, over the
+  recorded outlines (class, interface, program, function group and its include, and the
+  recorded `END-OF-SELECTION` twice: two parts, occurrence 1 and 2).
 - Commit: `feat(analyzer): the outline and its addresses`.
 
 **Task 4.10 — `ref`.**
 - Files: `src/ref.ts`.
-- Tests first: round trip (a handler's `ref` with its `handlers` count; a program include's
-  `ref` issued in its program's outline; a function group include's and module's); `undecodable`;
-  `foreign_include` (another class's include, another group's include, a shape the object cannot
-  hold); a handler `ref` read with no outline request (its trace: the context metadata and the
-  source `GET`), and a changed count refused `event_count_mismatch`.
+- Tests first: `src/__tests__/ref.test.ts`: the `ref` cases of spec §4.2's "Per call" `resolve`
+  (round trips, `undecodable`, `foreign_include`).
 - Commit: `feat(analyzer): ref`.
 
 **Task 4.11 — `AdtCodeAnalyzer`: `outline`, `resolve`, `part`, `member`, `insertion`.**
 - Files: `src/AdtCodeAnalyzer.ts`, `src/index.ts`.
 - Interfaces: `AdtCodeAnalyzerOptions`; the members only through `client`; the envelope over
   `AdtBatchConnection` on onprem and cloud, single navigation elsewhere; `source` and `outline`
-  given; the function module path; the etag from the wire answer; `resolve` (spec §1.4) and every
-  path through it (short forms only; canonical addresses as given); a canonical local-method
-  address matched to O's provisional element by type, name, scope and side, its include checked
-  by navigation; the context metadata reads and the `GetContext` handed to the scanner.
-- Tests first: `src/__tests__/traces.test.ts` (recording connection): every row and sequence of design §4.5
-  exactly, per variant, alone and mixed (spec §4.2's "Traces": a handler and a form in one part
-  read, a function module beside a form, a short form beside a full address); the no-limits
-  cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
-  `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member` and
-  `insertion` (each making no request), every element kind of design §4.5's kind table as a
-  target (a part, or `not_readable` `informational` for `PNM`, `PLE` and the rest); a local method's short form matched against canonical includes (`include` `…P01`
-  resolved, `…D01` `not_found`, two after resolution `ambiguous`, one of them SAP-answered but
-  failing its later identity check still `ambiguous`), the short-form trace of design §4.5 with
-  one envelope for the call (a short form and a full address together); the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
-  include" cases at the analyzer, with no request naming another include; a local class's
-  `definition` part navigated with its link include's source as the body, and the planted answers of spec §4.2 (`start_mismatch` `side` and `name`, `no_end`);
-  the recording connection that fails on any navigation of an event, over every path.
+  given; the function module path; the etag from the wire answer; `resolve`, `part`, `member`
+  and `insertion` exactly as their spec §1.4 entries state.
+- Tests first: `src/__tests__/calls.test.ts` (recording connection): spec §4.2's "Per call" cases
+  for `resolve`, `part`, `member` and `insertion`, each call's design §4.5 row exactly, every
+  refusal of its spec §1.4 entry as a planted case beside a target that answers, and the
+  connection that fails on any navigation of a `PE` or `PLE` fragment.
 - Commit: `feat(analyzer): AdtCodeAnalyzer`.
 
 **Task 4.11a — `interfaces`.**
 - Files: `src/interfaces.ts`, `src/AdtCodeAnalyzer.ts` (the member), `src/index.ts`.
-- Interfaces: `ElementInterface`, `InterfaceAnswer`, `AdtCodeAnalyzer.interfaces` (spec §1.3, §1.4,
-  §4.4): the kept elements' navigations in one envelope, one source read per distinct include,
-  a refusal per element, the envelope's refusal as the call's; each text once, named by entry.
-- Tests first: `src/__tests__/interfaces.test.ts` (recording connection): spec §4.2's
-  "Interfaces" cases and design §4.5's interfaces sequence exactly, per variant; a global
-  class's and an interface's methods answer their declarations (one `GET` per include, no
-  navigation); a chained `METHODS: a, b.` entry `shares` `statement`; a local method's address
-  carries the include its navigation answered (`elements[].address`, its `from` the provisional
-  one); a filter keeping a local method alone answers its class's definition, with the class's
-  reads and the method's navigation in the trace; a filter keeping a local interface method
-  alone answers its interface's definition, the interface navigated without a body and the
-  method not navigated; two methods of one class name one entry; only
-  events, function modules and informational elements: zero requests. Until task
-  4.13 records the onprem answers, the recordings are hand-written from design §2's measured
-  shapes; 4.13 replaces them with the sanitised recordings and the tests stay green.
+- Interfaces: `ElementInterface`, `InterfaceAnswer`, `AdtCodeAnalyzer.interfaces` (spec §1.3 and
+  §1.4's `interfaces` entry).
+- Tests first: `src/__tests__/interfaces.test.ts` (recording connection): spec §4.2's "Per call"
+  `interfaces` cases, its design §4.5 row exactly, every refusal of its spec §1.4 entry planted.
+  Until task 4.13 records the onprem answers, the recordings are hand-written from design §2's
+  measured shapes; 4.13 replaces them with the sanitised recordings and the tests stay green.
 - Commit: `feat(analyzer): each element's interface`.
 
 **Task 4.12 — the analyzer's live objects (Live: onprem and cloud).**

@@ -227,26 +227,17 @@ adt-clients gets **no partial-update member** and no reading. It always takes th
 
 ### 4.1 What it is
 
-A composer above the one-endpoint members. It answers two things:
-
-- **`outline(object, version)`**: SAP's outline document as it came, its tree as
-  `readObjectOutline` reads it (the hierarchy, every link), and beside them a flat list of every
-  element. Each listed element carries its kind, its name, its scope, the include it lives in, its
-  position wherever SAP states one, and `readable`: whether it can be read as a part (§5.0). Only
-  a readable element carries **its address** (§5.0), the address `part` takes. The document and
-  the tree are what today's `GetObjectOutline` answers are built from; the list is new.
-- **`part(object, elements)`**: each element located in its include. For each one it answers the
-  include's address, the include's whole text as read, the element's first and last line (and,
-  where SAP gives them, its start and end columns), and whether the element shares a line or a
-  statement with another (§5.4). The tools cut the element's lines from this, and the write
-  merges into it (§7). One read path serves both. The analyzer computes no hash: lib hashes the
-  text it is given (§7.2).
-- **`part(object, elements, { version, source, outline })`** with a source and an outline given:
-  the same, located in that text instead of a text the analyzer reads, and from that outline
-  instead of one it reads; only the navigation and, for an event handler, its context metadata
-  are requested. Nothing comes from a cache. A locked
-  write calls it this way (§7.2) with the one outline it read under the lock, so what is hashed,
-  located and merged is one text, and what is checked is one outline.
+A composer above the one-endpoint members. Its calls are `outline` (SAP's document, its tree
+as `readObjectOutline` reads it, and the flat list of every element with its status, §4.5),
+`resolve` (a short form to one canonical address), `part` (each target located in its one
+include: the include's whole text as read, the element's first and last line, and whether it
+shares a line or a statement, §5.4), `interfaces` (each kept element's interface, §6.1),
+`member` and `insertion` (a write's membership and insert anchors). What each takes, answers and
+refuses is the spec's contract per call; which requests each makes is §4.5. The tools cut a
+part's lines from `part`'s answer and the write merges into it (§7): one read path serves both.
+A locked write passes the one text and the one outline it read under the lock, so what is
+hashed, located and merged is one text, and what is checked is one outline. Nothing comes from a
+cache, and the analyzer computes no hash: lib hashes the text it is given (§7.2).
 
 It is **not a member** of any object client and builds **no request**: it never calls
 `makeAdtRequest` and writes no ADT address. Every request it causes is a member's, one request
@@ -838,7 +829,7 @@ and activation stays separate:
 
 | New element | Container | Placed | Refused when |
 |---|---|---|---|
-| form, module, event, local class, local interface | an include container | after the include's last statement, before any trailing comment lines | the include is not one the outline names (`not_found`) |
+| form, module, event, local class, local interface | an include container | after the include's last statement, before any trailing comment lines | the include is not a source of the object by the outline (`include_not_member`) |
 | method of a class (global, or local in one include) | the class, side `implementation`, and `section`: `public`, `protected` or `private` | its declaration at the end of that section of the class's definition; its implementation before the `ENDCLASS` of the class's implementation | the definition and the implementation are in two includes (`spans_includes`, naming both); the section is missing (`section_missing`); the section's last statement or the `ENDCLASS` shares its line with another statement (§5.4) |
 | method of an interface | the interface | its declaration before `ENDINTERFACE` | the `ENDINTERFACE` shares its line |
 

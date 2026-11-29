@@ -178,7 +178,7 @@ interface BlockEndScanner {
   anchors(text: string, container: ContainerBlock, element: InsertElement):
     | { kind: 'ok'; anchors: InsertAnchors } | AnalyzerRefusal;
   /**
-   * The opening statement of the form or module that opens at `start` (spec §4.4): the identity
+   * The opening statement of the form or module that opens at `start` (spec §1.4, `interfaces`): the identity
    * check against `address`, then the statement's extent up to its closing period.
    */
   statement(text: string, start: IOutlinePoint, address: FullAddress):
@@ -204,11 +204,11 @@ type GetContext =
   | { kind: 'logical_database'; name: string }
   | { kind: 'unknown' };
 
-/** Spec §4.4: how an element is called, without reading it. */
+/** Spec §1.4 `interfaces`: how an element is called, without reading it. */
 type ElementInterface =
   | { kind: 'statement'; include: string;                      // form, module
       firstLine: number; lastLine: number; text: string }      // text: keyword through period
-  | { kind: 'definition'; part: LocatedPart }                  // spec §4.4's table
+  | { kind: 'definition'; part: LocatedPart }                  // spec §1.4's `interfaces` table
 /** Each text once: elements that share a definition (the methods of one local class) name the same entry. */
 interface InterfaceAnswer {
   entries: readonly { id: number; interface: Located<ElementInterface> }[];
@@ -265,62 +265,27 @@ structurally; the package does not import lib.
 ### 1.4 mcp-abap-adt `lib`
 
 ```ts
+/** One entry per call below; the requests of each are design §4.5's row for it. */
 interface CodeAnalyzer {
   outline(object: SourceObject, options: { version: AdtReadVersion }):
     Promise<Located<SourceOutline>>;
-  part(object: SourceObject, targets: readonly Target[], options: {
-    version: AdtReadVersion;
-    source?: { include: string; text: string } | undefined;
-    /** An outline this call already read: used as is, no outline request. */
-    outline?: SourceOutline | undefined;
-  }): Promise<Located<readonly LocatedPart[]>>;
-  /**
-   * Spec §4.4: the interface of each of `elements` (the outline's own elements, as kept by the
-   * filters: readable ones, a local method's `provisional` one, which this call resolves, and an
-   * informational local interface method, whose interface is its interface's definition), read at
-   * `version`. Every element that has an interface names its entry; events and function
-   * modules none. An entry's text is in the answer itself, also when a filter kept a method but
-   * not its class.
-   * A refusal of one element is that element's; only SAP's refusal of the whole envelope is the
-   * call's `SapAnswer`.
-   */
-  interfaces(object: SourceObject, elements: readonly OutlineElement[], options: {
-    version: AdtReadVersion; outline: SourceOutline;
-  }): Promise<Located<InterfaceAnswer>>;
-  /**
-   * Spec §4.1, "One include": each target made a canonical address and `ref`. A full address or a
-   * `ref` is canonical by contract and returned as it is, with no request. A short form is
-   * matched in three steps, always against canonical includes:
-   *   1. candidates: the outline's readable elements (provisional ones included) whose `type`,
-   *      `name`, `scope`, `side` and `occurrence` equal the fields the short form gives;
-   *   2. every provisional candidate is navigated (without a body) and takes the include SAP
-   *      names; one whose navigation SAP refuses drops out with its refusal kept. No source is
-   *      read and the scanner does not run here: a candidate SAP answered stays a candidate, and
-   *      its text is checked once the resolved target is located (`part`'s identity check);
-   *   3. when the short form gives `include`, only candidates whose canonical include equals it
-   *      remain (a provisional `…D01` is never compared, only its canonical `…P01`).
-   * Exactly one remaining is resolved; none is `not_found` (naming the dropped candidates'
-   * refusals when there are some); more than one is `ambiguous`, listing every canonical
-   * address. Nothing is chosen by order. A refusal is that target's. Standalone (the write
-   * path's pre-lock step) it sends its own envelope of candidate navigations; inside `part` and
-   * `interfaces` the same navigations travel in that call's one envelope and each `start` is
-   * reused (design §4.5).
-   */
   resolve(object: SourceObject, targets: readonly Target[], options: {
     version: AdtReadVersion; outline: SourceOutline;
   }): Promise<Located<readonly Located<Resolved>[]>>;
-  /** Spec §5.5: is `include` a source of `object`, by the outline given. No request. */
+  part(object: SourceObject, targets: readonly Target[], options: {
+    version: AdtReadVersion;
+    source?: { include: string; text: string } | undefined;
+    outline?: SourceOutline | undefined;
+  }): Promise<Located<readonly Located<LocatedPart>[]>>;      // one inner per target, in order
+  interfaces(object: SourceObject, elements: readonly OutlineElement[], options: {
+    version: AdtReadVersion; outline: SourceOutline;
+  }): Promise<Located<InterfaceAnswer>>;
   member(object: SourceObject, include: string, options: { outline: SourceOutline }):
     Located<{ include: string }>;
-  /**
-   * Spec §5.6: the new name checked absent in its container's scope of `outline`
-   * (`already_exists`) and the anchors from the scanner, on the container that the call's one
-   * locked `part` located (`located`: its parts, both sides of a class; an include container
-   * needs none). It makes **no request** (design §4.5).
-   */
   insertion(object: SourceObject, container: InsertContainer, element: InsertElement, options: {
     source: { include: string; text: string }; outline: SourceOutline;
-    located: readonly LocatedPart[];
+    /** The locked `part`'s results for this container's sides, as they came. */
+    located: readonly Located<LocatedPart>[];
   }): Located<{ container: ContainerBlock; anchors: InsertAnchors }>;
 }
 type CodeAnalyzerFactory =
@@ -360,6 +325,100 @@ Which shape fits is known only once the container is resolved: a class container
 interface shape, or an interface container with the class shape, is `insert_shape_mismatch`,
 before anything is written.
 
+#### The calls
+
+Each entry: what it takes, what it answers, its requests (design §4.5's row for the call,
+nothing else) and its refusals. A call-level refusal is the outer `Located`; a refusal of one
+target or element is its own inner `Located`, beside the others' answers. SAP refusing the
+envelope as a whole is always the call's `SapAnswer`, never a partial success.
+
+**`outline(object, { version })`** → `Located<SourceOutline>`.
+- Answers SAP's document, its tree (`readObjectOutline`) and `elements`: every element SAP lists,
+  with its status from design §4.5's element-kind table. A part carries a canonical `address`
+  and `ref` (a handler's with its `occurrence` and the `ref`'s `handlers` count); a local method
+  carries `provisional` and neither; an informational element carries neither (an abbreviated
+  handler name is informational, `abbreviated_name`). `scope` from the outline's nesting;
+  `duplicateAddress` per design §5.0.
+- Requests: §4.5 `outline`. Refusals: SAP's (`SapAnswer`), call-level.
+
+**`resolve(object, targets, { version, outline })`** → `Located<readonly Located<Resolved>[]>`.
+- A `ref`: decoded (else `ref_invalid` `undecodable`), its `address.include` checked against
+  the include shapes the object can hold (spec §4.1's `ref` encoding; else `ref_invalid`
+  `foreign_include`), returned as it is. A full address: canonical by contract, returned as it is.
+- A short form, in this order: (1) every outline element (part, provisional or informational)
+  whose `type`, `name`, `scope`, `side`, `occurrence` equal the fields given; none is
+  `not_found`; (2) when every match is informational, that element's refusal: `not_readable`
+  (`informational`, `abbreviated_name`), or `duplicate_address` for an element marked so; otherwise the informational matches drop; (3) each
+  provisional candidate is navigated without a body and takes the include SAP names, its answer
+  kept as `Resolved.start`; one SAP refuses drops out, its refusal kept; no source is read and
+  no scanner runs; (4) a given `include` keeps the candidates whose canonical include equals it;
+  (5) exactly one is resolved; none is `not_found` (carrying the dropped refusals); more than one
+  is `ambiguous`, listing every canonical address.
+- Requests: §4.5 `resolve` (standalone); inside `part` and `interfaces` its navigations travel
+  in that call's envelope.
+
+**`part(object, targets, { version, source?, outline? })`** →
+`Located<readonly Located<LocatedPart>[]>`.
+- Each target is resolved as `resolve` does, then located by its kind's row of design §4.5's
+  target table: a class's or interface's element at SAP's position; a form, module, local
+  interface, local class or local method by navigation (a local class's definition with its link
+  include's source as the body, or `source.text` when given); an event handler by
+  `scanner.handler` with the `GetContext` from the context metadata (spec §2.1), never
+  navigated, also by `ref`; a function module as its whole source. Every start then passes
+  `scanner.locate`: identity, the end derived from the text, the boundary check.
+- Per-target refusals: those of `resolve`; `not_readable` (or `duplicate_address`) for an
+  informational element named by a full address (the outline names it so; a `ref` is issued for
+  parts only);
+  `start_mismatch` (`include` when the navigation answers another include than
+  `address.include`, carrying `answered_include`, and no request follows; `include` also when
+  `source` is given and the target's include differs from `source.include`; `side`, `type`,
+  `name`, `scope`); `end_mismatch`; `bad_nesting`; `unbalanced`; `crosses_include`; `no_end`;
+  `inside_macro`; `unlexable`; `include_unknown`; for a handler `event_not_found`,
+  `event_count_mismatch`, `get_unclassified`; SAP refusing one navigation, one metadata read or
+  one include's source `GET`: the targets that needed it get that `SapAnswer`.
+- Call-level: SAP refusing the outline or the envelope.
+- Requests: §4.5 `part`, including its locked form when `source` and `outline` are given.
+
+**`interfaces(object, elements, { version, outline })`** → `Located<InterfaceAnswer>`.
+- `elements` are the outline's own elements as the filters kept them, passed as they are.
+- Per element, by kind:
+
+  | Element | Its entry |
+  |---|---|
+  | form (`PU`), dialog module (`PM`) | `statement`: navigated; `scanner.statement` checks identity and finds the closing period; `text` the exact source from its first keyword through that period, comments, blanks and line ends inside kept |
+  | local class (`PL`), local interface (`PN`) | `definition`: its `definition` part (a local class navigated with its link include's source as the body, a local interface without a body) |
+  | local method (`PLM`) | its local class's `definition` entry, read also when the filter excluded the class; the method navigated without a body for its canonical address |
+  | local interface method (`PNM`), informational | its local interface's `definition` entry, read also when the filter excluded the interface; the method never navigated, no address |
+  | a global class's or interface's method | `definition`: its `definitionBlock` (SAP's position), the end derived, `shares` as for any part |
+  | a method of a local class in a global class's local include | its local class's `definitionBlock` entry |
+  | event handler, function module, any other informational element | no entry, no request |
+
+- `InterfaceAnswer.elements`: one per element with an entry, by `index` into `elements`, its
+  canonical `address` and `ref` for a part (none for a `PNM`), its `entry`. Each text is one entry,
+  named by every element that shares it.
+- Per-element refusals: SAP refusing its navigation or its include's `GET` (`SapAnswer`);
+  `start_mismatch`, `no_end`, `unlexable`, `inside_macro` from the scanner. Call-level: SAP
+  refusing the envelope.
+- Requests: §4.5 `interfaces`; a call whose elements all have no entry makes none.
+
+**`member(object, include, { outline })`** → `Located<{ include }>`.
+- An include is a source of the object when, in the outline, it is the root's own source, the
+  include of any element, or a listed include (`PROG/I`, `FUGR/I`) or module (`FUGR/FF`); a
+  class's local include is the class's by its address; a function module's one source is itself.
+- Refusal: `include_not_member`. Requests: none.
+
+**`insertion(object, container, element, { source, outline, located })`** →
+`Located<{ container, anchors }>`.
+- `located` is the locked `part`'s inner results for the container's sides, as they came: an
+  include container needs none; a class (global or local) both sides; an interface its
+  definition.
+- In this order: (1) a class whose one side located and whose other is `start_mismatch`
+  `include` (answered in another include) is `spans_includes`, naming `source.include` and that
+  refusal's `answered_include`, with no read of the other; any other refusal of a side is
+  returned as it is; (2) the new name present in the container's scope of `outline` is
+  `already_exists`; (3) `scanner.anchors`: `section_missing`, `shares_lines`.
+- Requests: none.
+
 ### 1.5 Refusals
 
 Every refusal is `{ code, message, …payload }`, a discriminated union on `code`. The message is
@@ -375,7 +434,7 @@ with the payload as fields.
 | `event_count_mismatch` | analyzer | `address`, `include`, `outline_count`, `found_count` |
 | `duplicate_address` | analyzer | `address` |
 | `ref_invalid` | analyzer | `reason` (`undecodable` \| `foreign_include`) |
-| `start_mismatch` | analyzer | `address`, `field` (`include` \| `type` \| `side` \| `name` \| `scope`), `line` |
+| `start_mismatch` | analyzer | `address`, `field` (`include` \| `type` \| `side` \| `name` \| `scope`), `line`, `answered_include?` (with `include`, when a navigation answered another include) |
 | `end_mismatch` | analyzer | `address`, `sap_end_line`, `derived_end_line` |
 | `include_not_member` | analyzer | `include`, `object` |
 | `bad_nesting` | analyzer | `address`, `line`, `statement` (its first keyword) |
@@ -400,10 +459,10 @@ with the payload as fields.
 | `hunk_mismatch` | lib | `edit`, `hunk`, `line` |
 | `hunk_outside` | lib | `edit`, `hunk`, `element_lines` |
 | `hunks_overlap`, `hunks_order` | lib | `edit`, `hunks: [number, number]` |
-| `shares_lines` | lib | `address`, `shares` |
-| `spans_includes` | lib | `includes: [string, string]` |
-| `section_missing` | lib | `address`, `section` |
-| `already_exists` | lib | `address` |
+| `shares_lines` | lib (merge), analyzer (`insertion` anchors) | `address`, `shares` |
+| `spans_includes` | analyzer (`insertion`) | `includes: [string, string]` |
+| `section_missing` | analyzer (`insertion`) | `address`, `section` |
+| `already_exists` | analyzer (`insertion`) | `address` |
 | `not_writable` | lib | `include` |
 | `insert_shape_mismatch` | lib | `container` (`class` \| `interface`), `edit` |
 
@@ -627,14 +686,11 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
 
 ### 4.1 Behaviour
 
-- `new AdtCodeAnalyzer(options: AdtCodeAnalyzerOptions)` implements `outline` and `part` by the
-  sequences of design §4.5. It builds members only through `options.client`: over `options.connection`,
+- `new AdtCodeAnalyzer(options: AdtCodeAnalyzerOptions)` implements the calls of spec §1.4, each
+  by its row of design §4.5. It builds members only through `options.client`: over `options.connection`,
   and over `new AdtBatchConnection(options.connection, { endpoint: 'communication' })` for the
   envelope. It never calls `makeAdtRequest` and writes no ADT path beyond the shape constants of
   spec §2.2.
-- **Readable and addresses** per design §5.0: `scope` from the outline's nesting;
-  `duplicateAddress` marking (a handler's `occurrence` keeps its address unique, spec §2.1); a
-  short form resolved only to exactly one match.
 - **One include** (the owner's rule). A local class and an event are part of the code unit
   that holds them, one include. For a local class's definition, a local method and an event,
   the part is read from that include, a definition's navigation body is that include's source,
@@ -650,14 +706,9 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     answers `…P01`, design §2). So `outline()` keeps a local method's address `provisional`
     and internal (no `address`, no `ref`), and one navigation makes it canonical: the `parts`
     view through `interfaces` (whose `elements` carry each canonical address and `ref`), a short
-    form in `part` and in the write path through `resolve`. Callers pass canonical addresses only.
-    **Matching a canonical address to an outline**: a local method's canonical address matches
-    the outline element of the same `type`, `name`, `scope` and `side` whose provisional include
-    is the link's; its `include` is then checked by navigation, not by the outline: an answer in
-    another include than `address.include` is refused, `start_mismatch` `include` on a read,
-    `source_changed` `include_moved` under the lock (the lock was taken on `address.include`, so
-    nothing is written). A caller that builds a local method's address with the link's include
-    gets that refusal, never a write to another include;
+    form in `part` and in the write path through `resolve`. Callers pass canonical addresses only;
+    a canonical local method matches the outline element of the same `type`, `name`, `scope` and
+    `side` whose provisional include is the link's, its include then checked by navigation.
   - a class's or an interface's element: the include of SAP's position; any other program
     element (form, module, local interface): the include its link names, its navigation's
     answer required there (`start_mismatch` `include`).
@@ -675,48 +726,15 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   program include (`/programs/includes/<i>/source/main`); for a function group, any include or
   module under `/functions/groups/<g>/`. That an include of the program shape is the program's
   own is not read without the outline: a read takes it as it is, and a write checks membership on
-  O under the lock (`include_not_member`).
-  A class or interface `ref` takes its `position`'s start; a program `ref` navigates its `link`.
-  Either way `scanner.locate` runs on the text read: identity, the end derived from the text, and
-  (class, interface) the comparison with SAP's end. Stale is `start_mismatch` or `end_mismatch`. A
-  write never takes the position or link as its location (spec §5.5).
+  O under the lock (`include_not_member`). How each call uses a `ref` is its entry in spec §1.4.
 - **The end is derived, always**: for every kind and every path, `firstLine`/`lastLine` come from
   `scanner.locate` over the text; SAP's `end` only feeds the `end_mismatch` comparison.
-- **`member`**: an include is a source of the object when, in the outline given, it is the root's
-  own source, the include of any element, or a listed include element (`PROG/I`, `FUGR/I`) or
-  module (`FUGR/FF`); a class's local include (`…/oo/classes/<the class>/includes/<x>`) is the
-  class's by its address, whether or not an element sits in it; a function module's one source is
-  itself. Otherwise `include_not_member`.
-- **`insertion`**: takes the container located by the call's one locked `part` (`located`: an
-  element container's parts, both sides of a class; an include container needs none) and makes
-  no request; checks the new name against the given outline's elements in the
-  container's scope (`already_exists`); asks `scanner.anchors`, which finds the section statement
-  and its last statement (`section_missing`), the `ENDCLASS` / `ENDINTERFACE` line, or the
-  include's last statement, each checked not to share its line (`shares_lines`); a class whose
-  definition and implementation are in two includes is `spans_includes`.
 - **Function modules**: a `FUGR/FF` element of a group's outline is readable, its address
   `{ include: <module source>, type: 'FUGR/FF', name, scope: [group], side: 'implementation' }`
   and a `ref` without position; its part is the whole module source. An object `FUGR/FF` is
   located the same way with no outline request; `getObjectOutline` is never called for it.
-- **`source` given**: every target is located in `source.text`; a target whose include differs
-  from `source.include` is `start_mismatch` `include`; no source `GET`. With `outline` given too
-  (the locked write) no outline is requested; only the navigation and, for an event handler
-  target, the context metadata `GET`s are; without it the outline is requested once, as for any
-  part read.
 - **The lexer and `BlockEndScanner`**: design §5.2 and §5.4 and spec §2.1; identity over the whole
   address, scope from the lexer's own block stack. Plain string code.
-- **A local class's definition start** (goal; design §5.2; measured onprem 2026-11-29): the
-  `definition` side is navigated with the source of the include the element's link names sent as
-  the body (`source`), so SAP answers its `CLASS <name> DEFINITION` statement; the block runs to
-  the first `ENDCLASS` after it. The `implementation` side is navigated without a body. Each start
-  then passes `locate` (identity, nesting, boundary): a start that reads as the other side is
-  `start_mismatch` `side`, and no statement is searched for instead. In a global class's local
-  includes the class outline gives the positions (spec §4.1's class path), so no navigation.
-- **Event handlers** are never navigated: `scanner.handler` on the include the outline names
-  (spec §2.1), each handler its own part. A handler's `ref` carries the outline's count of that
-  event's handlers in its include, so a `ref` read checks `event_count_mismatch` without an
-  outline; the locked write checks it on O.
-- **A local class's event (`PLE`)** is informational.
 - `LocatedPart.etag` is the `etag` header of the source read's wire answer.
 - No hashing, no cache, no regular expression, no timer.
 
@@ -735,66 +753,68 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
 - **Derived end** (unit): a class position with the right start and an end at a later method's
   `ENDMETHOD` is `end_mismatch`; a declaration whose SAP end spans `TYPES BEGIN OF` … `END OF` as
   separate statements is `end_mismatch` (fail-closed).
-- **`member` and `insertion`** (unit): a listed include, an element's include, a class local
-  include with no element, a module; an include of another program (`include_not_member`); each
-  anchor kind; `section_missing`; a shared `ENDCLASS` line; `already_exists`; `spans_includes`;
-  `insertion` on parts given by `part`, with a recording connection that fails on any request.
 - **`GET` rule** (unit): spec §2.1's `GET` cases by address, short form and `ref`, the `ref`
   read's trace holding the context metadata `GET`s and the source `GET`, no outline; the
   `GetContext` passed to the scanner asserted per case (a typecheck refuses a `handler` call
   without it).
 - **Boundary** (unit): `ENDMETHOD. METHOD b.`; a chained declaration; a trailing comment and pragma
   after the end (accepted); ABAP Doc above a declaration (outside the part).
-- **Addresses and `ref`** (unit): duplicates; the short form with zero, one, two matches; a
-  local method's short form with `include` `…P01` matched against its canonical include (its
-  provisional is `…D01`: resolved), with `include` `…D01` (`not_found`), without `include` and
-  two same-named methods of one class's scope in two includes after resolution (`ambiguous`, both
-  canonical addresses); lib passing a kept provisional element to `interfaces` (`address ??
-  provisional`) and the `parts` answer carrying its canonical address; `ref`
-  round trip, a program include's `ref` issued in its program's outline among them; each
-  `ref_invalid` reason (`foreign_include`: another class's include, another group's include); a
-  stale `ref` of each kind; `resolve`: a short form of a local method made canonical by one
-  navigation, a short form of a form matched with no request, a full address and a `ref`
-  returned as they are with no request, a refusal per target; `outline()` answering no
-  `address` or `ref` for a provisional element.
-- **Traces** (unit, recording connection): every row of design §4.5's target table and each of
-  its sequences exactly, per variant, alone and mixed: a handler and a form in one part read (the
-  outline, the context metadata, the envelope with the form only, one source `GET`); a function
-  module beside a form of its group (the module neither in the outline request's purpose nor in
-  the envelope; its source `GET`); a short form and a full address in one call (one envelope, the
-  resolved candidate not navigated again); `source` and `outline` given (no outline, no source
-  `GET`); a function module alone never requests an outline.
-- **No limits** (unit): 500 navigation targets go in one envelope, uncapped; SAP's refusal of the
-  envelope is the `SapAnswer`, never a partial success.
-- **Interfaces** (unit, recording connection, design §4.5's sequence exactly):
-  - a form whose opening statement runs over several lines with `USING`, `CHANGING`, `TABLES`,
-    `RAISING`, a `"` comment, a `*` comment line and a literal holding a `.` inside it: `text`
-    is the exact source through the closing period, its lines right; a module `MODULE x INPUT.`
-    and `MODULE x OUTPUT.`; a form in a function module's source (its include the module's);
-  - a navigated start that is not the element's statement (another form's, a `PERFORM`) is that
-    element's `start_mismatch`, the other elements answer; a statement with no period before the
-    include's end is `no_end`; an unlexable include refuses each element in it, naming the line;
-  - a local class's definition: the trace has the link include's `GET` before the envelope and
-    the navigation carries exactly that source as its body; the answered start read as
-    `CLASS x DEFINITION`, the block to the first `ENDCLASS`; planted: an answer that lands on
-    `CLASS x IMPLEMENTATION` (`start_mismatch` `side`, no further request, no search); one that
-    lands on another class's definition (`start_mismatch` `name`); a definition whose
-    `ENDCLASS` is missing (`no_end`); the implementation side navigated with no body;
-  - no event is navigated: a recording connection that fails the test on any navigation of a
-    `PE` or `PLE` fragment, run over every path (part by address, short form and `ref`,
-    `interfaces`, the locked write);
-  - a local interface; a local method (`PLM`) answers its local class's `definition` entry, with
-    the class's reads and the method's own navigation without a body (design §4.5's `PLM` row); a local interface method (`PNM`) answers its local interface's `definition` entry,
-    the interface navigated without a body and **the method not navigated** (design §4.5's `PNM` row); events, function modules and informational elements answer
-    nothing and cause no request; only such elements asked: zero requests; a class's and an interface's methods: their
-    declarations, one source `GET` per include, no navigation;
-  - SAP refusing one navigation inside the envelope, and one include's `GET`: only those
-    elements carry the `SapAnswer`; SAP refusing the envelope: the call's `SapAnswer`;
-  - 500 forms asked go in one envelope, uncapped.
-  The recordings are the navigation answers measured onprem on 2026-11-29 (design §2): a local
-  class navigated without a body (its implementation, in a one-include program) and with the
-  include's source as the body (its definition); recorded, sanitised, by the live run into the package's
-  fixtures.
+- **Per call** (unit, recording connection; each call's requests are its design §4.5 row exactly,
+  any other request or order failing the test; each refusal of its spec §1.4 entry is a planted
+  case asserting the code, the payload and that the other targets or elements still answer):
+  - `outline`: a class, an interface, a program, a program include, a function group (its two
+    requests), a function module (none); every element kind of design §4.5's kind table with its
+    status (`address` and `ref` for a part; `provisional` and neither for a local method; neither
+    for `PNM`, `PLE` and the rest; a handler's `occurrence` and `handlers` count; an abbreviated
+    name `abbreviated_name`); duplicates; SAP refusing the outline (call-level).
+  - `resolve`: a `ref` round trip, a program include's `ref` issued in its program's outline and a
+    function group include's and module's among them; `ref_invalid` `undecodable` and
+    `foreign_include` (another class's include, another group's, a shape the object cannot
+    hold); a full address returned with no request; a short form of a form matched with no
+    request; short forms with zero, one and two matches; a short form matching only an
+    informational element (a `PNM`: `not_readable` `informational`; an abbreviated name:
+    `abbreviated_name`), and one matching a part and an informational element (the part
+    resolved); a local method's short form navigated once (its `start` kept), with `include`
+    `…P01` (resolved), `…D01` (`not_found`), without `include` and two after resolution
+    (`ambiguous`, both canonical addresses), one candidate SAP refuses (dropped, the other
+    resolved; alone: `not_found` carrying the refusal); the envelope refused (call-level).
+  - `part`: every row of design §4.5's target table alone and mixed in one call (a handler and a
+    form; a function module beside a form; a short form beside a full address, the resolved
+    candidate not navigated again; a class's two sides), one envelope each time; the locked form
+    (`source` and `outline` given: no outline, no source `GET`, `source.text` as the body); a
+    handler by `ref` (context metadata and source `GET`, no outline, no navigation); every
+    per-target refusal of its entry once, in a call with another target that answers
+    (`not_readable` for a `PNM` address; `start_mismatch` `include` with `answered_include` and
+    no further request, `include` against `source.include`, `side`, `type`, `name`, `scope`;
+    `end_mismatch`; `bad_nesting`; `unbalanced`; `crosses_include`; `no_end`; `inside_macro`;
+    `unlexable`; `include_unknown`; `event_not_found`; `event_count_mismatch`;
+    `get_unclassified`; SAP refusing one navigation, one metadata read, one include's `GET`);
+    the outline and the envelope refused (call-level); 500 targets in one envelope, uncapped.
+  - `interfaces`: every row of its entry's table: a form whose opening statement runs over
+    several lines with `USING`, `CHANGING`, `TABLES`, `RAISING`, a `"` comment, a `*` comment
+    line and a literal holding a `.` (`text` exact through the period); `MODULE x INPUT.` and
+    `OUTPUT.`; a form in a function module's source; a local class's definition (its link
+    include's `GET` before the envelope, exactly that source as the body); a local interface
+    (no body); a local method alone (its class's reads and its own navigation, its canonical
+    `address`); a `PNM` alone (its interface navigated without a body, the method not, no
+    `address`); a global class's and interface's methods (one `GET` per include, no
+    navigation; a chained declaration `shares` `statement`); a method of a global class's local
+    class; two methods of one class naming one entry; handlers, function modules and other
+    informational elements only: zero requests; each per-element refusal (`start_mismatch`, e.g.
+    a navigated `PERFORM`; `no_end`; `unlexable` for each element of the include; `inside_macro`;
+    SAP refusing one navigation and one `GET`); the envelope refused (call-level); 500 forms in
+    one envelope.
+  - `member`: a listed include, an element's include, a class local include with no element, a
+    module; an include of another program (`include_not_member`); no request.
+  - `insertion`: each anchor kind; `section_missing`; a shared `ENDCLASS` line
+    (`shares_lines`); `already_exists`; a local class whose implementation side came back
+    `start_mismatch` `include` (`spans_includes`, naming both includes, no request); another
+    side refusal passed on as it is; a recording connection that fails on any request.
+  - no call navigates a `PE` or `PLE` fragment: a recording connection that fails on one, over
+    every call and path.
+  The recordings include the navigation answers measured onprem on 2026-11-29 (design §2): a
+  local class without a body and with its include's source as the body; recorded, sanitised, by
+  the live run into the package's fixtures.
 - **Sources** (unit): a scan of the package refuses `makeAdtRequest`, an ADT path literal outside
   the shape constants, a regular expression literal or `RegExp`, a timer, and any import or
   `require` of an `@abaplint/` module or `abaplint`; its `package.json` declares no such
@@ -803,34 +823,9 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
 
 ### 4.3 Docs
 
-The package README (what it answers, the interfaces of spec §4.4, the seams, the closed tables, the refusals, a custom
+The package README (what it answers, the interfaces of spec §1.4, the seams, the closed tables, the refusals, a custom
 `BlockEndScanner` example), its CHANGELOG — at least these. The repository's CLAUDE.md package list
 is the owner's to change.
-
-### 4.4 Interfaces
-
-`interfaces(object, elements, { version, outline })` answers, per element, the interface of
-design §6.1, by design §4.5's sequence:
-
-| Element | `ElementInterface` | How |
-|---|---|---|
-| form (`PU`), dialog module (`PM`) | `statement` | navigation gives the start; `scanner.statement` checks identity (the statement is `FORM <name>` / `MODULE <name>`, scope as the address) and finds the closing period by the lexer; `text` is the exact source from the statement's first keyword through that period, comments, blanks and line ends inside it kept; `firstLine` / `lastLine` its lines |
-| local class (`PL`), local interface (`PN`) | `definition` | the `definition` part of the element (spec §4.1: a local class navigated with its link include's source as the body): `LocatedPart`, whole lines, `shares` as for any part |
-| local method (`PLM`) | `definition` | its local class's definition, as that row; the same entry as the class's, read also when a filter kept the method and not its class |
-| local interface method (`PNM`), informational (not a part, design §4.5) | `definition` | its local interface's definition, as that row; the same entry, read also when a filter kept the method alone; the method itself is never navigated and has no address |
-| a global class's or interface's method (`CLAS/OC`, `INTF/OI`) | `definition` | its `definitionBlock` (SAP's position, design §5.1): the declaration, the end derived, `shares` as for any part (a chained `METHODS: a, b.` is `statement`) |
-| a method of a local class in a global class's local include | `definition` | its local class's `definitionBlock` (SAP's position), one entry per local class |
-| event (`PE`), function module (`FUGR/FF`), any informational element | — | no entry, no request |
-
-- `elements` are addresses of `outline`; an address not in it is `not_found` for that element.
-- Each element's `interface` is its own `Located`: SAP refusing its navigation (inside the
-  envelope) or its include's source `GET` is that element's `SapAnswer`; a scanner refusal
-  (`start_mismatch`, `no_end`, `unlexable`, `inside_macro`) is that element's `AnalyzerRefusal`. The other elements answer. SAP's
-  refusal of the envelope itself is the call's `SapAnswer`, never a partial success.
-- No limit: every element design §4.5 marks for navigation is navigated, in one envelope (a
-  local interface method, a class's or interface's element, a handler and a function module are
-  not); every entry's text is answered.
-- Event handlers have no interface; nothing here reads or classifies them.
 
 ## 5. mcp-abap-adt 24.3.0
 

@@ -279,12 +279,20 @@ interface CodeAnalyzer {
     version: AdtReadVersion; outline: SourceOutline;
   }): Promise<Located<InterfaceAnswer>>;
   /**
-   * Spec §4.1, "One include": each target made a canonical address and `ref`. A short form is
-   * matched in `outline`; when it matches a provisional local method, that method is navigated
-   * (one envelope) and takes the include SAP names; a full address or a `ref` is canonical by
-   * contract and returned as it is, with no request. A refusal is that target's. `part` and the
-   * write path resolve short forms through this; `interfaces` resolves the provisional elements
-   * it is given.
+   * Spec §4.1, "One include": each target made a canonical address and `ref`. A full address or a
+   * `ref` is canonical by contract and returned as it is, with no request. A short form is
+   * matched in three steps, always against canonical includes:
+   *   1. candidates: the outline's readable elements (provisional ones included) whose `type`,
+   *      `name`, `scope`, `side` and `occurrence` equal the fields the short form gives;
+   *   2. every provisional candidate is navigated (one envelope, without a body) and takes the
+   *      include SAP names; one whose navigation SAP refuses or the scanner refuses drops out
+   *      with its refusal kept;
+   *   3. when the short form gives `include`, only candidates whose canonical include equals it
+   *      remain (a provisional `…D01` is never compared, only its canonical `…P01`).
+   * Exactly one remaining is resolved; none is `not_found` (naming the dropped candidates'
+   * refusals when there are some); more than one is `ambiguous`, listing every canonical
+   * address. Nothing is chosen by order. A refusal is that target's. `part` and the write path
+   * resolve short forms through this; `interfaces` resolves the provisional elements it is given.
    */
   resolve(object: SourceObject, targets: readonly Target[], options: {
     version: AdtReadVersion; outline: SourceOutline;
@@ -543,6 +551,7 @@ cloud (both measured), one by one on any other variant.
 | part: class or interface, by address | the outline; one source `GET` per distinct include |
 | part: class or interface, by `ref` | one source `GET` per distinct include (no outline, no navigation) |
 | part: program, include or function group, by address | the outline (a group: both); navigation of every target but events; one source `GET` per distinct `address.include` (spec §4.1, "One include") |
+| part: program, include or function group, by short form | the outline (a group: both); `resolve` (spec §1.4): one envelope navigating every provisional candidate without a body; then the navigation of every other resolved target but handlers (a resolved local method's start is its `resolve` answer, not navigated again); one source `GET` per distinct `address.include` |
 | part: program, include or function group, by `ref` | navigation of every target but handlers; one source `GET` per distinct include; no outline |
 | part: an event handler, by address or short form | the outline; the context metadata (spec §2.1's cost: one program read, or an include's and its program's, none in a function group); the source `GET` of `address.include`; **never a navigation** |
 | part: an event handler, by `ref` | the context metadata as above; the source `GET` of `address.include` (the outline count is the `ref`'s, spec §4.1); no outline; **never a navigation** |
@@ -743,7 +752,12 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   without it).
 - **Boundary** (unit): `ENDMETHOD. METHOD b.`; a chained declaration; a trailing comment and pragma
   after the end (accepted); ABAP Doc above a declaration (outside the part).
-- **Addresses and `ref`** (unit): duplicates; the short form with zero, one, two matches; `ref`
+- **Addresses and `ref`** (unit): duplicates; the short form with zero, one, two matches; a
+  local method's short form with `include` `…P01` matched against its canonical include (its
+  provisional is `…D01`: resolved), with `include` `…D01` (`not_found`), without `include` and
+  two same-named methods of one class's scope in two includes after resolution (`ambiguous`, both
+  canonical addresses); lib passing a kept provisional element to `interfaces` (`address ??
+  provisional`) and the `parts` answer carrying its canonical address; `ref`
   round trip, a program include's `ref` issued in its program's outline among them; each
   `ref_invalid` reason (`foreign_include`: another class's include, another group's include); a
   stale `ref` of each kind; `resolve`: a short form of a local method made canonical by one
@@ -855,8 +869,11 @@ answers `[{ type, count }]` and `[{ include, count }]`; `parts` answers an `Outl
 element, with `address` and `ref` on the readable ones.
 
 **Interfaces in `parts`** (goal: the interface of each piece is in the outline; design §6.1).
-After the filters, lib calls `analyzer.interfaces(object, <the kept readable addresses>,
-{ version, outline })` with the outline it already read. The `parts` answer gains
+After the filters, lib calls `analyzer.interfaces(object, elements, { version, outline })` with
+the outline it already read, where `elements` is, for every kept readable element, its
+`address ?? provisional`: a local method has no `address` before resolution, so its
+`provisional` one is passed and never dropped. A local method's provisional element is
+`readable: true`. The `parts` answer gains
 `interfaces: [{ id, …entry }]`, each text once, and each kept element with an interface carries
 `interface: <id>`:
 
@@ -875,7 +892,8 @@ carries no address and answers its refusal.
 - `kinds` and the answer without `view` call no `interfaces` and stay as they are.
 - **The extra reads**, per call with `parts` (spec §2.3): for a class or an interface one source
   `GET` per distinct include holding a kept method's declaration, no navigation; for a program,
-  an include or a function group the link includes of the kept local classes, one envelope of
+  an include or a function group the link includes of the kept local classes and of the local
+  classes of kept local methods (their definitions are navigated with that source), one envelope of
   navigations (one per kept form, module, local class, local interface and local method, per
   local class of a kept local method, and per local interface of a kept local interface method)
   and one source `GET` per distinct include not yet read. A filter that

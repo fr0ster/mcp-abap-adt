@@ -352,6 +352,8 @@ kind. A kind is never offered as a part when the analyzer cannot locate it.
 The outline's `parts` view answers each readable element's address whole. `GetSourcePart` and
 `UpdateSourcePart` take it as it was answered. They also take a short form, `{ type, name }` with
 any of the other fields: it is resolved only when **exactly one** readable element matches.
+Matching is against canonical addresses: a local method's candidates are first navigated to the
+include SAP names (§5.2), and a given `include` is compared with that, never with its link's.
 None is `not_found`. More than one is refused `ambiguous`, listing every matching address. No
 match is ever chosen by order. `side` may be left out only where the element is readable on one
 side.
@@ -647,8 +649,12 @@ called, without reading any of them:
   navigation. A program, an include or a function group: the outline; the source of every
   include a kept local class's (or a kept local method's class's) link names, since its
   definition is navigated with that source as the body; then one envelope of navigations (one
-  per kept form, module, local class, local interface and local method); then one source read per
-  distinct include not yet read. An answer in another include than the element's is that
+  per kept form, module, local class, local interface and local method, per local class of a kept
+  local method and per local interface of a kept local interface method, also when the filter
+  excluded that class or interface; a local class with the body, every other without); then one
+  source read per distinct include not yet read. A local method's first navigation sets its
+  include (the include SAP names becomes its canonical address); for every other element, and
+  for a local method already canonical, an answer in another include than the element's is that
   element's refusal, with no read of that include. Events and function
   modules add nothing; a program without forms, modules and local classes costs the outline
   alone.

@@ -32,16 +32,20 @@ element, or a diff relative to the element it read, and the server writes the wh
      lives only in a program's global context: a program or its include, a function group's
      include, or a global class's local includes (`CLASS` cannot stand in a procedure). For a
      global class's local includes, SAP's class outline gives every block's position. For a
-     program or a function group, SAP names the class and the include; where SAP's navigation
-     lands on `CLASS … IMPLEMENTATION` in that include, the scanner finds the one
-     `CLASS <name> DEFINITION` statement that opens a declaration part in the same include
-     (`DEFINITION DEFERRED`, `DEFINITION LOCAL FRIENDS` and `DEFINITION LOAD` open none), up to the
-     first `ENDCLASS` after it. None or more than one is refused; no other include is searched.
-     A local method's interface is its class's definition block.
+     program or a function group, SAP's navigation gives the definition's start when the
+     include's source is sent with the request (measured: without it, SAP lands on
+     `CLASS … IMPLEMENTATION`); the block runs to the first `ENDCLASS` after it. A local method's
+     interface is its class's definition block. A local class's event is not a part of its own;
+     it is declared in that definition block.
+   - **An event's start is found by the scanner, never by navigation**, which on events dumps or
+     refuses (measured). SAP's outline names the event and the include it lives in; the scanner
+     finds that event's statements in that include (an event block may occur more than once and
+     is answered as one part). None is refused; no other include is searched.
    - **The pieces** are located by SAP where it states them: a class's and an interface's
      outline gives each block's position. A program's, an include's and a function group's
-     outline names each element, SAP's navigation gives its start, and our own scanner, plain
-     string code with no regular expression, finds its end. No abaplint, and no method include
+     outline names each element, SAP's navigation gives its start (an event's start excepted, found
+     by the scanner), and our own scanner, plain string code with no regular expression, finds
+     its end. No abaplint, and no method include
      (`CMxxx`).
 
 ## Invariants

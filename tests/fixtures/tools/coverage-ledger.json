@@ -284,6 +284,13 @@
       "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
     }
   },
+  "GetBehaviorDefinition#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "GetBehaviorDefinitionVersionDiff": {
     "unit": "src/__tests__/unit/pins/versions.pins.test.ts",
     "live": {
@@ -312,11 +319,25 @@
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
     }
   },
+  "GetBehaviorImplementation#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "GetBehaviorImplementation#source": {
     "unit": "src/__tests__/unit/pins/reads.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/reads.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
+    }
+  },
+  "GetClass#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "GetClassVersionDiff": {
@@ -338,6 +359,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/versions.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
+    }
+  },
+  "GetDdl#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "GetDdlVersionDiff": {
@@ -374,6 +402,20 @@
       "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
     }
   },
+  "GetFunctionInclude#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetFunctionModule#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "GetFunctionModule#source": {
     "unit": "src/__tests__/unit/pins/searchSource.pins.test.ts",
     "live": {
@@ -402,6 +444,20 @@
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
     }
   },
+  "GetInclude#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetInterface#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "GetInterfaceVersionDiff": {
     "unit": "src/__tests__/unit/pins/versions.pins.test.ts",
     "live": {
@@ -423,6 +479,62 @@
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
     }
   },
+  "GetLocalDefinitions#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetLocalDefinitions#source": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetLocalMacros#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetLocalMacros#source": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetLocalTestClass#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetLocalTestClass#source": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetLocalTypes#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetLocalTypes#source": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "GetMessageClass": {
     "unit": "src/__tests__/unit/pins/messageClass.pins.test.ts",
     "live": {
@@ -435,6 +547,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "GetMetadataExtension#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "GetMetadataExtensionVersionDiff": {
@@ -596,6 +715,13 @@
       "cloud": "src/__tests__/integration/coverage/outline.live.test.ts"
     }
   },
+  "GetObjectOutline#PROG/I": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "GetObjectOutline#PROG/P": {
     "unit": "src/__tests__/unit/pins/outline.pins.test.ts",
     "live": {
@@ -621,6 +747,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/reads.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
+    }
+  },
+  "GetProgram#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "GetProgramVersionDiff": {
@@ -665,11 +798,67 @@
       "cloud": "src/__tests__/integration/coverage/serviceBinding.live.test.ts"
     }
   },
+  "GetServiceDefinition#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetSourcePart#CLAS/OC": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetSourcePart#FUGR/F": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetSourcePart#FUGR/FF": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetSourcePart#INTF/OI": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetSourcePart#PROG/I": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetSourcePart#PROG/P": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "GetSqlQuery": {
     "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
+    }
+  },
+  "GetStructure#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "GetStructureVersionDiff": {
@@ -691,6 +880,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/versions.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
+    }
+  },
+  "GetTable#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "GetTableSettings": {
@@ -952,6 +1148,13 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#BEHAVIOR_DEFINITION#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "HandlerGet#BEHAVIOR_IMPLEMENTATION#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
@@ -959,11 +1162,25 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#BEHAVIOR_IMPLEMENTATION#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "HandlerGet#CLASS#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#CLASS#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "HandlerGet#CLASS_TEXT_ELEMENTS#source": {
@@ -985,6 +1202,13 @@
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#DDL#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "HandlerGet#DOMAIN#draft": {
@@ -1015,10 +1239,24 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#FUNCTION_MODULE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "HandlerGet#INCLUDE#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#INCLUDE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "HandlerGet#INTERFACE#draft": {
@@ -1028,6 +1266,41 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#INTERFACE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerGet#LOCAL_DEFINITIONS#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerGet#LOCAL_MACROS#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerGet#LOCAL_TEST_CLASS#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerGet#LOCAL_TYPES#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "HandlerGet#METADATA_EXTENSION#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
@@ -1035,10 +1308,24 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#METADATA_EXTENSION#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "HandlerGet#PROGRAM#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#PROGRAM#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "HandlerGet#PROGRAM_TEXT_ELEMENTS#source": {
@@ -1055,6 +1342,13 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#SERVICE_DEFINITION#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "HandlerGet#STRUCTURE#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
@@ -1062,11 +1356,25 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#STRUCTURE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
   "HandlerGet#TABLE#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#TABLE#size": {
+    "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
   "HandlerGet#TABLE_SETTINGS#source": {

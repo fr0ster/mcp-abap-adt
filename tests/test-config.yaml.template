@@ -1351,6 +1351,44 @@ include_cloud_read:
         # cloud: needed — a delivered include readable on the cloud system.
         include_name: ""
 
+# Source code read in parts: reads only, of objects that exist and are not
+# changed (delivered objects on ABAP cloud, where nothing can be created).
+# Read by coverage/sourceParts.live.test.ts. onprem, cloud. A case whose
+# object is left empty fails, naming it.
+source_parts_read:
+  test_cases:
+    - name: "read_in_parts"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Read objects' sizes, outlines and parts"
+      params:
+        # A class with methods, attributes and declaration blocks.
+        class_name: ""
+        # A program with forms, modules, local classes and a local interface.
+        program_name: ""
+        # A program with one event's handler twice, and that event's name.
+        events_program_name: ""
+        repeated_event: ""
+        # A program whose local classes' definitions and implementations are
+        # in two includes.
+        two_includes_program_name: ""
+        # A program include.
+        include_name: ""
+        # The objects whose size is read, one per source read: the shared
+        # objects of shared_dependencies, a function group's include among them.
+        shared_class_name: "ZCL_MCP_SHARED_CLS"
+        interface_name: "ZIF_MCP_SHARED"
+        function_group_name: "ZMCP_SHR_FGRP"
+        function_module_name: "Z_MCP_SHR_FM"
+        function_include_name: "LZMCP_SHR_FGRPTOP"
+        ddl_name: "ZMCP_SHR_I_ROOT"
+        behavior_definition_name: "ZMCP_SHR_I_ROOT"
+        behavior_implementation_name: "ZBP_MCP_SHR_I_ROOT"
+        service_definition_name: "ZMCP_SHR_SRVD01"
+        metadata_extension_name: "ZC_MCP_SHR_DDLX"
+        table_name: "ZMCP_SHR_RTABL"
+        structure_name: "ZMCP_SHR_STRUCT"
+
 # Text elements on ABAP cloud: the read of a delivered program's text
 # elements. Read by coverage/textElements.live.test.ts. cloud.
 text_elements_cloud_read:

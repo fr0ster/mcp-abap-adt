@@ -1,0 +1,745 @@
+/**
+ * The type group (`TYPE/DG`) tools, pinned on `recordingConnection` with
+ * real adt-clients code: the reads, the validation and the versions on each
+ * variant (both tables list them), the writes on premise only (ABAP cloud
+ * refuses a create `403` EU/519, measured on the trial). The name reaches
+ * SAP as the tool upper-cases it: adt-clients sends a type group's name as
+ * given (its `AdtTypeGroup`), and ABAP cloud answered the upper-case
+ * metadata read `200` (adt-clients' corpus `type-group-reads-abap-cloud`).
+ * SAP's answers are a minimal source, metadata document and version feed.
+ */
+import { pinCases } from '../../helpers/pinCases';
+
+const SOURCE = { status: 200, data: 'TYPE-POOL zpin.' };
+const SOURCE_NEW = {
+  status: 200,
+  data: 'TYPE-POOL zpin.\nTYPES zpin_x TYPE c LENGTH 1.',
+};
+const METADATA = {
+  status: 200,
+  data: '<?xml version="1.0" encoding="utf-8"?><atypgr:abapTypeGroup xmlns:atypgr="http://www.sap.com/adt/ddic/typegroups" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZPIN" adtcore:type="TYPE/DG" adtcore:description="pin"/>',
+};
+/** A free name: SAP answers an empty `200` (adt-clients' ERRATA). */
+const VALID = { status: 200, data: '' };
+/** A version feed of two entries. */
+const FEED = {
+  status: 200,
+  data: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Version List</atom:title><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content"/><atom:id>00002</atom:id><atom:updated>2026-01-02T00:00:00Z</atom:updated></atom:entry><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content"/><atom:id>00001</atom:id><atom:updated>2026-01-01T00:00:00Z</atom:updated></atom:entry></atom:feed>',
+};
+
+/** A compact activation run's start, its status and its results. */
+const runAnswers = () => [
+  { status: 202, headers: { location: '/sap/bc/adt/activation/runs/RUN0001' } },
+  {
+    status: 200,
+    data: '<?xml version="1.0" encoding="utf-8"?><runs:run xmlns:runs="http://www.sap.com/adt/activation/runs" runs:status="finished"/>',
+  },
+  {
+    status: 200,
+    data: '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties checkExecuted="true" activationExecuted="true" generationExecuted="true"/></chkl:messages>',
+  },
+];
+
+pinCases([
+  {
+    tool: 'GetTypeGroup',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+      part: 'source',
+    },
+    answers: [SOURCE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main?version=active',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroup',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+      part: 'metadata',
+    },
+    answers: [METADATA],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?version=active',
+        headers: {
+          Accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerGet',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      part: 'source',
+      type_group_name: 'ZPIN',
+    },
+    answers: [SOURCE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main?version=active',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerGet',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      part: 'metadata',
+      type_group_name: 'ZPIN',
+    },
+    answers: [METADATA],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?version=active',
+        headers: {
+          Accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerValidate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      object_name: 'ZPIN',
+    },
+    answers: [VALID],
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups/validation?objtype=TYPE%2FDG&objname=ZPIN',
+        headers: {
+          Accept: 'application/vnd.sap.as+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroupVersions',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+    },
+    answers: [FEED],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersions',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'type_group',
+      object_name: 'ZPIN',
+    },
+    answers: [FEED],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroupVersionSource',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      content_uri:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+    },
+    answers: [SOURCE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionSource',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'type_group',
+      content_uri:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+    },
+    answers: [SOURCE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroupVersionDiff',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      content_uri_from:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+      content_uri_to:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+    },
+    answers: [SOURCE, SOURCE_NEW],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionDiff',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'type_group',
+      content_uri_from:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+      content_uri_to:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+    },
+    answers: [SOURCE, SOURCE_NEW],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroup',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+      part: 'source',
+    },
+    answers: [SOURCE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main?version=active',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroup',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+      part: 'metadata',
+    },
+    answers: [METADATA],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?version=active',
+        headers: {
+          Accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerGet',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      part: 'source',
+      type_group_name: 'ZPIN',
+    },
+    answers: [SOURCE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main?version=active',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerGet',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      part: 'metadata',
+      type_group_name: 'ZPIN',
+    },
+    answers: [METADATA],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?version=active',
+        headers: {
+          Accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerValidate',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      object_name: 'ZPIN',
+    },
+    answers: [VALID],
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups/validation?objtype=TYPE%2FDG&objname=ZPIN',
+        headers: {
+          Accept: 'application/vnd.sap.as+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroupVersions',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+    },
+    answers: [FEED],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersions',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'type_group',
+      object_name: 'ZPIN',
+    },
+    answers: [FEED],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroupVersionSource',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      content_uri:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+    },
+    answers: [SOURCE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionSource',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'type_group',
+      content_uri:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+    },
+    answers: [SOURCE],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetTypeGroupVersionDiff',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      content_uri_from:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+      content_uri_to:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+    },
+    answers: [SOURCE, SOURCE_NEW],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectVersionDiff',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'type_group',
+      content_uri_from:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+      content_uri_to:
+        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+    },
+    answers: [SOURCE, SOURCE_NEW],
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+        headers: {
+          Accept: 'text/plain',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'CreateTypeGroup',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+      package_name: '$TMP',
+      description: 'pin',
+    },
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups',
+        headers: {
+          Accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+          'Content-Type': 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><atypgr:abapTypeGroup xmlns:atypgr="http://www.sap.com/adt/ddic/typegroups" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:description="pin" adtcore:name="ZPIN" adtcore:type="TYPE/DG">\n  <adtcore:packageRef adtcore:name="$TMP"/>\n</atypgr:abapTypeGroup>',
+      },
+    ],
+  },
+  {
+    tool: 'UpdateTypeGroup',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+      source_code: 'TYPE-POOL zpin.',
+    },
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?_action=LOCK&accessMode=MODIFY',
+        headers: {
+          Accept:
+            'application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9',
+        },
+        body: undefined,
+      },
+      {
+        method: 'PUT',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {
+          Accept: 'text/plain',
+          'Content-Type': 'text/plain; charset=utf-8',
+        },
+        body: 'TYPE-POOL zpin.',
+      },
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {},
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'DeleteTypeGroup',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+    },
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?_action=LOCK&accessMode=MODIFY',
+        headers: {
+          Accept:
+            'application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9',
+        },
+        body: undefined,
+      },
+      {
+        method: 'DELETE',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {
+          Accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+          'Content-Type': 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+        },
+        body: undefined,
+      },
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {},
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'ActivateTypeGroup',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      type_group_name: 'ZPIN',
+    },
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/activation?method=activate&preauditRequested=true',
+        headers: {
+          Accept: 'application/xml',
+          'Content-Type': 'application/vnd.sap.adt.activation+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/typegroups/ZPIN" adtcore:name="ZPIN"/>\n</adtcore:objectReferences>',
+      },
+    ],
+  },
+  {
+    tool: 'HandlerCreate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      type_group_name: 'ZPIN',
+      package_name: '$TMP',
+      description: 'pin',
+    },
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups',
+        headers: {
+          Accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+          'Content-Type': 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><atypgr:abapTypeGroup xmlns:atypgr="http://www.sap.com/adt/ddic/typegroups" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:description="pin" adtcore:name="ZPIN" adtcore:type="TYPE/DG">\n  <adtcore:packageRef adtcore:name="$TMP"/>\n</atypgr:abapTypeGroup>',
+      },
+    ],
+  },
+  {
+    tool: 'HandlerLock',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      object_name: 'ZPIN',
+    },
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?_action=LOCK&accessMode=MODIFY',
+        headers: {
+          Accept:
+            'application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerUpdate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      type_group_name: 'ZPIN',
+      source_code: 'TYPE-POOL zpin.',
+      lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
+    },
+    expected: [
+      {
+        method: 'PUT',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {
+          Accept: 'text/plain',
+          'Content-Type': 'text/plain; charset=utf-8',
+        },
+        body: 'TYPE-POOL zpin.',
+      },
+    ],
+  },
+  {
+    tool: 'HandlerDelete',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      type_group_name: 'ZPIN',
+      lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
+    },
+    expected: [
+      {
+        method: 'DELETE',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
+        headers: {
+          Accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+          'Content-Type': 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+        },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'HandlerActivate',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE_GROUP',
+      object_name: 'ZPIN',
+    },
+    answers: runAnswers(),
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/activation/runs?method=activate&preauditRequested=true',
+        headers: {
+          Accept: 'application/xml',
+          'Content-Type': 'application/xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/typegroups/ZPIN" adtcore:type="TYPE/DG" adtcore:name="ZPIN"/>\n</adtcore:objectReferences>',
+      },
+    ],
+  },
+]);

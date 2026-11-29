@@ -137,6 +137,11 @@ and their implementations share its one include; two delivered function groups):
   groups. A form can sit in a function module's source: its link names
   `…/fmodules/<module>/source/main`, and navigation answers its `FORM` statement there.
 - A dialog module navigates to its `MODULE <name> INPUT.` statement.
+- **A local class's definition, with and without the body** (2026-11-29, `SEWORKINGAREA`,
+  whose local class definitions are in `…FCL` and implementations in `…FC1`): navigated with the
+  include's source as the body, the local class's link answers its `CLASS … IMPLEMENTATION` in
+  `…FC1`; without the body, its `CLASS … DEFINITION` in `…FCL`. In a one-include program it is the
+  reverse (above). So neither request alone gives the definition everywhere; one of the two does.
 - **A repeated event** (two delivered executable programs, one with `START-OF-SELECTION` twice,
   one with `END-OF-SELECTION` twice): the outline lists one `PROG/PE` entry per block, each with
   the same name and the same link (`#type=PROG%2FPE;name=…`); nothing tells the entries apart.
@@ -252,7 +257,7 @@ each:
 
 - `getObjectOutline` (the outline);
 - `getNavigationTarget` (an element's start, programs and function groups only, never an event;
-  for a local class's definition with the include's source as the body, §5.2);
+  for a local class's definition first with the include's source as the body, then without, §5.2);
 - the include's source read;
 
 The one-member-one-endpoint rule therefore holds for every member it calls, while the analyzer
@@ -341,7 +346,7 @@ when a target of the call needs it; nothing else is requested.
 |---|---|---|---|---|
 | a class's or an interface's element (position) | by address or short form | — | no | its include |
 | form (`PU`), dialog module (`PM`), local interface (`PN`) | by address or short form | — | yes, without a body | the include SAP answered (it must be the address's) |
-| local class (`PL`), `definition` side | by address or short form | yes, its link include | yes, with that source as the body | — (already read) |
+| local class (`PL`), `definition` side | by address or short form | yes, its link include | yes, with that source as the body; when that answer's line is not `CLASS <name> DEFINITION`, once more **without** the body, in a second envelope after the source `GET`s that show it | the include SAP named in the answer used (the link include already read) |
 | local class (`PL`), `implementation` side | by address or short form | — | yes, without a body | the include SAP answered |
 | local method (`PLM`), canonical address or `ref` | by address | — | yes, without a body; and, when an outline is in use, every other provisional element of its `type`, `name`, `scope` and `side` (its siblings), also when a filter excluded them, so a shared canonical address is seen (a read by `ref` alone has no outline and no siblings) | `address.include` |
 | local method (`PLM`), short form | yes | — | each provisional candidate and its siblings, without a body: a candidate's answer resolves it **and is its start**, it is not navigated again | the resolved `address.include` |
@@ -356,8 +361,8 @@ when a target of the call needs it; nothing else is requested.
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
 | `member` | none (it reads the outline given) |
 | `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
-| `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (4) as above |
-| `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body; each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
+| `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class definition's first answer is not its definition: a second envelope with those definitions navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (4) as above |
+| `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
 | `insertion` | none: it takes the container parts the call's one `part` located |
 
 **Revalidation under the lock.** The locked `part` matches every target, a full address and a
@@ -487,10 +492,14 @@ element.
    checked, not trusted: the identity check must find `METHOD <name>` inside
    `CLASS <scope> IMPLEMENTATION`, else `start_mismatch`. The method's declaration is read as part
    of its local class's definition.
-   - **A local class's definition** is navigated with the source of the include its link names
-     sent as the request's body: SAP then answers `CLASS <name> DEFINITION` (measured, §2,
-     2026-11-29; without the body it answered the `IMPLEMENTATION` where both share an include).
-     The block runs to the first `ENDCLASS` after that statement. Its implementation is navigated
+   - **A local class's definition** (the owner's variant A): navigated first with the source of
+     the include its link names sent as the request's body; when the line SAP answers is not
+     `CLASS <name> DEFINITION`, navigated once more without the body. The answer whose line is
+     `CLASS <name> DEFINITION` is used, and the part is read from the include SAP names in it
+     (measured, §2: in a one-include program the body leads to the definition; in a program with
+     separate definition and implementation includes the request without the body does). At
+     most two navigations; neither answering the definition is refused (`start_mismatch`
+     `side`). The block runs to the first `ENDCLASS` after that statement. Its implementation is navigated
      without a body. Either start is checked by the identity rule; a start that reads as the other
      side is `start_mismatch` `side`, and the scanner never searches for one. A local class lives
      only in a program's global context (`CLASS` cannot stand in a procedure); in a global class's
@@ -501,7 +510,7 @@ element.
      source, and the lock target and the write are that include's. Navigation stays inside it: an
      answer in another include is refused, never followed, and no other include is searched.
      The unit is the address's include: for an event the include the outline names; for a local
-     class's definition the include its link names; for a local method the include SAP's
+     class's definition the include SAP names in the answer used (above); for a local method the include SAP's
      navigation names for its implementation, which the outline's `parts` view navigates to put
      in the address (a function group's local method's link names the definition include, its
      implementation is in another, §2: refusing it would leave every such method unreadable). A
@@ -693,8 +702,9 @@ called, without reading any of them:
 - **Text as SAP holds it.** A form's or a module's interface is the exact source from the
   statement's first keyword to its closing period: comments, line ends and blanks inside it kept.
   A definition block is the `definition` part of §5.2, whole lines.
-- **A local class's definition start** is SAP's navigation with the include's source as the body
-  (§5.2); the block runs to the first `ENDCLASS` after it. No scanner search for a definition.
+- **A local class's definition start** is SAP's navigation, with the include's source as the
+  body and, when that does not answer the definition, without it (§5.2); the block runs to the
+  first `ENDCLASS` after it. No scanner search for a definition.
 - **An event** has no interface and is never navigated.
 - **Per element, never all or nothing.** An element whose navigation SAP refuses, or whose
   statement the scanner refuses, carries that refusal in place of its interface; the outline still

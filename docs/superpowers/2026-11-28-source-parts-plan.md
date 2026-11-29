@@ -352,6 +352,8 @@ it; the same task, the same repository).
   given; the function module path; the etag from the wire answer; `resolve`, `part`, `member`
   and `insertion` exactly as their spec §1.4 entries state.
 - Tests first: `src/__tests__/calls.test.ts` (recording connection): spec §4.2's "Per call" cases
+  (the variant A definition cases among them, on the one-include and the `SEWORKINGAREA`
+  recordings, recorded read-only by task 4.13),
   for `resolve`, `part`, `member` and `insertion`, each call's design §4.5 row exactly, every
   refusal of its spec §1.4 entry as a planted case beside a target that answers, and the
   connection that fails on any navigation of a `PE` or `PLE` fragment.

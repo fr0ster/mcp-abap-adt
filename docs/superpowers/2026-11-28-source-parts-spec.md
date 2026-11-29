@@ -377,8 +377,10 @@ envelope as a whole is always the call's `SapAnswer`, never a partial success.
   counts O's) or the one this call reads; a read by `ref` alone uses no outline, so its address
   is taken as given and a handler's count is the `ref`'s. Then it is located by its kind's row of design §4.5's
   target table: a class's or interface's element at SAP's position; a form, module, local
-  interface, local class or local method by navigation (a local class's definition with its link
-  include's source as the body, or `source.text` when given); an event handler by
+  interface, local class or local method by navigation (a local class's definition first with
+  its link include's source as the body, or `source.text` when given, and, when that answer's
+  line is not `CLASS <name> DEFINITION`, once more without a body; the answer whose line is the
+  definition is used, read from the include SAP names in it; neither: `start_mismatch` `side`); an event handler by
   `scanner.handler` with the call's `GetHandlers` (spec §2.1: the outline's, or a `ref`'s), never
   navigated, also by `ref`; a function module as its whole source. Every start then passes
   `scanner.locate`: identity, the end derived from the text, the boundary check.
@@ -692,8 +694,9 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   another include is refused, never followed, and no other include is searched. The unit, which
   is `address.include`:
   - an event: the include the outline names; found there by the scanner (spec §2.1);
-  - a local class's definition: the include its outline link names; navigated with that
-    include's source as the body; an answer in another include is `start_mismatch` `include`;
+  - a local class's definition: the include SAP names in the answer used (variant A: with the
+    link include's source as the body, then, when that answer is not the definition, without it;
+    design §5.2); neither answer the definition: `start_mismatch` `side`;
   - a local method: the include SAP names for its implementation, the answer of its
     navigation without a body. The outline link may name another include (measured: a function
     group's local method's link names the class-definition include `…D01`, its navigation
@@ -796,6 +799,12 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     `unlexable`; `include_unknown`; `event_not_found`; `event_count_mismatch`; SAP refusing one
     navigation, one include's `GET`);
     the outline and the envelope refused (call-level); 500 targets in one envelope, uncapped.
+    A local class's definition (variant A): the body's answer the definition (one-include program
+    recording: one navigation, no second envelope); the body's answer the implementation in
+    `…FC1` and the bodyless answer the definition in `…FCL` (`SEWORKINGAREA` recording: the
+    second envelope after the `…FC1` source `GET`, the part read from `…FCL`); both answers the
+    implementation (`start_mismatch` `side`, no third navigation); the second navigation sent
+    without a body, asserted on the request.
   - `interfaces`: every row of its entry's table: a form whose opening statement runs over
     several lines with `USING`, `CHANGING`, `TABLES`, `RAISING`, a `"` comment, a `*` comment
     line and a literal holding a `.` (`text` exact through the period); `MODULE x INPUT.` and
@@ -1097,8 +1106,7 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     refusals, each with zero `PUT` under the lock and no source `GET`, `LOCK` or `PUT` of
     another include: the navigation under the lock answering
     `…D01` (`source_changed` `include_moved`); a part read whose navigation answers another
-    include than `address.include` (`start_mismatch` `include`); a local class's definition
-    navigated with the body answering another include (`start_mismatch` `include`); a local
+    include than `address.include` (`start_mismatch` `include`); a local
     class's `implementation` side whose navigation answers its definition (`start_mismatch`
     `side`); an event present only in another include than the outline's (`event_not_found`);
   - a failure after the lock (SAP refusing the `PUT`, a throw in the merge) still sends `UNLOCK`;

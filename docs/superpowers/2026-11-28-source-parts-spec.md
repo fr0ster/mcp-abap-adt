@@ -568,7 +568,12 @@ cloud (both measured), one by one on any other variant.
 
 ### 3.3 `@mcp-abap-adt/adt-strategies` (minor)
 
-- **Added**: `readNavigationTarget` (spec §1.2). `readObjectOutline` is unchanged: its links
+- **Added**: `readNavigationTarget` (spec §1.2). **Follow-up in PR B** (spec §2.1's context):
+  `readProgramLogicalDatabase` (a program's metadata → the logical database's name, or
+  `undefined` without `program:logicalDatabase`) and `readIncludeContexts` (an include's metadata
+  → every `include:contextRef` with its `adtcore:uri` and `adtcore:name`), plain parsing, no
+  regular expression; tests over the recorded metadata of a program with a logical database, one
+  without, and an include with one `contextRef`. `readObjectOutline` is unchanged: its links
   already carry `href`, the fragment and the position.
 - **Tests**: unit over the corpus answers (form, module, local class, type, local method; the
   `400` exception and a reference without `start` read as `undefined`); the public surface test.

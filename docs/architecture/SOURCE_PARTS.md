@@ -140,6 +140,11 @@ and their implementations share its one include; two delivered function groups):
 - **A repeated event** (two delivered executable programs, one with `START-OF-SELECTION` twice,
   one with `END-OF-SELECTION` twice): the outline lists one `PROG/PE` entry per block, each with
   the same name and the same link (`#type=PROG%2FPE;name=…`); nothing tells the entries apart.
+- **A program's logical database** (2026-11-29): `GET /sap/bc/adt/programs/programs/<p>` of an
+  executable program with one attached answers
+  `<program:logicalDatabase><program:ref adtcore:name="D$S"/></program:logicalDatabase>`; a
+  program without one has no such element. An include's metadata names its main program in
+  `include:contextRef` (with `include:contextRefCount`).
 - **An abbreviated event name**: `AT SELECTION-SCREEN ON VALUE-REQUEST FOR CHABASNM.` is listed as
   `AT ... VALUE ... CHABASNM` (its link carries the same name); `AT SELECTION-SCREEN OUTPUT` is
   listed in full. The other abbreviated forms are not measured.
@@ -519,8 +524,11 @@ The spec gives the full list of event statements and the test inputs of each rul
 
 
 **`GET` statements.** `GET <node>` opens a logical database handler, and `GET` also begins
-ordinary statements (`GET TIME`, …). The scanner classifies every `GET` of the include from the
-keyword documentation: ordinary when its second token is one of the documented forms (`BADI`,
+ordinary statements (`GET TIME`, …). A `GET <node>` handler exists only in a program with a
+logical database, and SAP states that in the program's metadata (§2): without one, every `GET`
+is ordinary and ends nothing; a program include takes its main program's (`include:contextRef`,
+exactly one, else its `GET`s are refused); a function group has none. With one, the scanner
+classifies every `GET` of the include from the keyword documentation: ordinary when its second token is one of the documented forms (`BADI`,
 `BIT`, `CURSOR`, `DATASET`, `LOCALE`, `PARAMETER`, `PERMISSIONS`, `PF-STATUS`, `PROPERTY`,
 `REFERENCE`, `RUN`, `TIME`), a handler when it is exactly `GET <node> [LATE] [FIELDS …].`, and
 refused otherwise or when both readings fit (`GET TIME.`): the scanner never guesses. A refused

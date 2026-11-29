@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
 import { handleUpdateClass } from '../../handlers/class/high/handleUpdateClass';
 import { handleCreateDomain } from '../../handlers/domain/high/handleCreateDomain';
 import { handleUpdateDomain } from '../../handlers/domain/high/handleUpdateDomain';
 import * as clients from '../../lib/clients';
+import { assertJudgesAsAnalyseActivation } from '../helpers/activationAnalyse';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
 import {
@@ -361,7 +361,7 @@ describe('high-tier writes that hold a lock, through withLock', () => {
     const order: string[] = [];
     fakeClient = recordingLifecycle(order, {
       activate: async (_c: unknown, o: any) => {
-        assert.equal(o.analyse, analyseActivation);
+        assertJudgesAsAnalyseActivation(o.analyse);
         return refusedResponse('Activation failed');
       },
     });

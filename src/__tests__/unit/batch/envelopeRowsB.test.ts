@@ -218,6 +218,8 @@ describe('group B reads in an envelope', () => {
       .envelope_handle as string;
     const recorded = await s.call('GetTableContents', {
       table_name: 'TAB_A',
+      // #391: the row count is required.
+      max_rows: 100,
       envelope_handle: handle,
     });
     assert.equal(payloadOf(recorded).number, 1);
@@ -245,6 +247,8 @@ describe('group B reads in an envelope', () => {
       .envelope_handle as string;
     const refused = await s.call('GetTableContents', {
       table_name: 'TAB_A',
+      // #391: the row count is required.
+      max_rows: 100,
       envelope_handle: handle,
     });
     assert.equal(refused.isError, true);

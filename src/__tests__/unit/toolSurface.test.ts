@@ -255,6 +255,10 @@ describe('the MCP tool surface', () => {
         // 50 went.
         'debug/MemorySnapshotGet': 'max_objects',
         'debug/MemorySnapshotDelta': 'max_objects',
+        // The same two in the readonly group, where they are served too
+        // (#408).
+        'readonly/MemorySnapshotGet': 'max_objects',
+        'readonly/MemorySnapshotDelta': 'max_objects',
       };
       const tightened = MAY_TIGHTEN_REQUIRED[tool];
       // **19.0.0, internal batches (spec §11).** A parallelism knob the

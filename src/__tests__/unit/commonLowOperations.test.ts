@@ -18,6 +18,7 @@ import { defineTool } from '../../lib/handlers/interfaces';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { analyseLock } from '../../lib/strategies/lockAnswer';
 import { structured } from '../../lib/strategies/reading';
+import { assertJudgesAsAnalyseActivation } from '../helpers/activationAnalyse';
 import { corpusBody, corpusSidecar } from '../helpers/adtCorpus';
 import { assertRejects } from '../helpers/assertions';
 import {
@@ -91,7 +92,11 @@ const refusalFrom = (
     [member]: async (_config: unknown, options: any) => {
       const status = Number(corpusSidecar(caseName).response.status);
       const wire = { data: corpusBody(caseName), status };
-      assert.equal(options.analyse, analyse);
+      if (analyse === analyseActivation) {
+        assertJudgesAsAnalyseActivation(options.analyse);
+      } else {
+        assert.equal(options.analyse, analyse);
+      }
       const verdict = options.analyse('adt:no-failure', wire);
       // The strategy's own verdict is the error, not a re-wrap of its
       // message — passing only `message` would let this test pass even if
@@ -375,7 +380,7 @@ describe('ActivateObjectLow', () => {
     const call = seen.calls[0];
     assert.equal(call.member, 'activate');
     assert.equal(call.carriedAnalyse, true);
-    assert.equal(call.analyse, analyseActivation);
+    assertJudgesAsAnalyseActivation(call.analyse);
     assert.deepStrictEqual(call.args[0], { className: 'ZCL_X' });
   });
 

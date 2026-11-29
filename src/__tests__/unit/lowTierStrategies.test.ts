@@ -36,10 +36,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import { handleActivateBehaviorDefinition } from '../../handlers/behavior_definition/low/handleActivateBehaviorDefinition';
@@ -97,6 +94,7 @@ import { analyseLock } from '../../lib/strategies/lockAnswer';
 import { structured, verbatim } from '../../lib/strategies/reading';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { sessionContext } from '../../lib/utils';
+import { assertJudgesAsAnalyseActivation } from '../helpers/activationAnalyse';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
 import {
@@ -298,7 +296,7 @@ for (const [_family, activate, factory, args] of [
       const activateCall = callTo('activate');
       assert.equal(activateCall?.factory, factory);
       assert.equal(activateCall?.carriedAnalyse, true);
-      assert.equal(activateCall?.analyse, analyseActivation);
+      assertJudgesAsAnalyseActivation(activateCall?.analyse);
     },
   );
 }
@@ -1096,7 +1094,7 @@ describe('service_binding — Activate only, over AdtServiceBinding', () => {
     assert.equal(call?.factory, 'getServiceBinding');
     assert.deepStrictEqual(call?.args[0], { bindingName: 'ZSB_X' });
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseActivation);
+    assertJudgesAsAnalyseActivation(call?.analyse);
   });
 
   it('ActivateServiceBindingLow reads a real corpus document (generic activation-verdict fixture) through terseActivation', async () => {
@@ -1162,7 +1160,7 @@ describe('service_definition — Activate only', () => {
       serviceDefinitionName: 'ZI_X_SRVD',
     });
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseActivation);
+    assertJudgesAsAnalyseActivation(call?.analyse);
   });
 
   it('ActivateServiceDefinitionLow reads a real corpus document (generic activation-verdict fixture) through terseActivation', async () => {

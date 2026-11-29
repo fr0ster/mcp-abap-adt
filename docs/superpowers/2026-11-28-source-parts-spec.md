@@ -913,11 +913,10 @@ carries no address and answers its refusal.
 - **The extra reads**, per call with `parts`: design §4.5's interfaces sequence; a filter that
   keeps only events, function modules and informational elements other than local interface
   methods adds none.
-- **Cloud**: programs have no outline there. `PROG/P` is not in the cloud's `object_type`
-  (`OUTLINE_TYPES` in `handleGetObjectOutline.ts`), so the schema refuses it before any request
-  and no interface arises; the model reads a cloud program by size, then whole or by line range.
-  A function group's interfaces, and those of its includes through `PROG/I`, are served as on
-  premise.
+- **Cloud**: programs and includes have outlines there as on premise (design §2, measured). The
+  cloud's `object_type` (`OUTLINE_TYPES` in `handleGetObjectOutline.ts`) gains `PROG/P` beside
+  the new `PROG/I`, so the outline views, the interfaces and `GetSourcePart` serve programs,
+  includes and function groups on both variants; the cloud schema refusing `PROG/P` is gone.
 - The `version` of the interface reads is the outline's.
 
 ### 5.4 `GetSourcePart` (read-only and full sets)
@@ -1009,7 +1008,9 @@ checked by `shared:check`: a test class with local classes, local test classes a
 test interface; a test function group with forms, modules, a local class (its definition in an
 include of its own) and a function module; onprem, a test program with events, forms (one whose
 opening statement runs over several lines), modules, local classes, a local interface and an
-include. "—" is not
+include. On cloud nothing can be created, so its program rows read delivered programs,
+read-only (`DEMO_ABAP_OBJECTS_EVENTS`, `RSA1H000`, `SEWORKINGAREA`, `/AIF/CHANGE_LOG` and its
+include `/AIF/CONTACT_LIST_TOP`; design §2). "—" is not
 available there; "unit" is covered by unit tests only.
 
 | Object kind | Operation | Onprem | Cloud |
@@ -1017,13 +1018,13 @@ available there; "unit" is covered by unit tests only.
 | class `source/main` | size, outline views, part (method implementation and definition, class definition) | live | live |
 | class local includes | part, ABAP Doc outside the part | live | live |
 | interface | size, outline views, part | live | live |
-| program (main) | size, outline views, part (event, form, module, local class definition and implementation, local method) | live | — (no outline) |
-| `GET` handlers | the delivered `RPLMIT00` (its outline names `GET PERNR`, design §2) and our test program `ZAC_SHR_PROG` (no `GET` handler): the outline's `GET` handler entries recorded as SAP writes them (`LATE`, `FIELDS` forms where a program has them), every handler located, its boundaries equal to the source read back, every other `GET` ordinary and not an end; a naming that does not match spec §2.1's identity recorded and refused, not assumed | live (read-only) | — |
-| program event handlers | each handler a part (an event with one handler and one with two, by occurrence), equal to its lines in the source read back; the trace without a navigation; a `PLE` target refused | live | — |
-| local class definition by navigation with the source | the program's and the function group's local classes: the `definition` part starts at `CLASS … DEFINITION` (the measured answer of design §2 on the program, measured on the function group by this run) | live | live (function group) |
-| program interfaces in `parts` | every form's and module's statement equal to its lines in the source read back; every local class's and local interface's definition equal to its definition part; every local method and local interface method naming its container's `definition` entry, also under a filter that keeps the method alone, and a local method's canonical address carrying the include SAP named; events none | live | — (no outline) |
+| program (main) | size, outline views, part (event, form, module, local class definition and implementation, local method) | live | live (delivered, read-only) |
+| `GET` handlers | the delivered `RPLMIT00` (its outline names `GET PERNR`, design §2) and our test program `ZAC_SHR_PROG` (no `GET` handler): the outline's `GET` handler entries recorded as SAP writes them (`LATE`, `FIELDS` forms where a program has them), every handler located, its boundaries equal to the source read back, every other `GET` ordinary and not an end; a naming that does not match spec §2.1's identity recorded and refused, not assumed | live (read-only) | — (no delivered program with a `GET` handler measured on cloud yet) |
+| program event handlers | each handler a part (an event with one handler and one with two, by occurrence), equal to its lines in the source read back; the trace without a navigation; a `PLE` target refused | live | live (`RSA1H000`, read-only) |
+| local class definition by navigation with the source | the program's and the function group's local classes: the `definition` part starts at `CLASS … DEFINITION` (the measured answer of design §2 on the program, measured on the function group by this run) | live | live (function group; `SEWORKINGAREA`, read-only) |
+| program interfaces in `parts` | every form's and module's statement equal to its lines in the source read back; every local class's and local interface's definition equal to its definition part; every local method and local interface method naming its container's `definition` entry, also under a filter that keeps the method alone, and a local method's canonical address carrying the include SAP named; events none | live | live (delivered, read-only) |
 | function group interfaces in `parts` | as for a program, on the shared function group (a local class defined in its own include among them) | live | live (records which statement a local class navigates to on cloud, into design §2) |
-| program include | size, part | live | — |
+| program include | size, part | live | live (`/AIF/CONTACT_LIST_TOP`, read-only) |
 | function group include | outline (by include), part (form, module, local method) | live | live |
 | function module | size, part | live | live |
 | local method links | identity decides the side | live | live |

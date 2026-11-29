@@ -58,11 +58,20 @@ it makes the answer smaller.
     attributes, the method signatures and the types, without any method body.
   - The ABAP Doc lines above a declaration lie outside its block.
 - **Interface (onprem and cloud, 2026-11-04).** Positions are given as for a class.
-- **Program (onprem).** The outline names events (`PROG/PE`), forms (`PU`), modules, local
+- **Program (onprem and cloud).** The outline names events (`PROG/PE`), forms (`PU`), modules, local
   classes (`PL`) and their methods (`PLM`), data, types and includes. It carries **no position**:
   each link is a name fragment, `…/source/main#type=PROG%2FPU;name=X`, in the include the element
   lives in. The outline of one large program is 3 MB, with 519 local classes and 2850 methods.
-  Programs on cloud have no outline.
+  - Cloud (trial, 2026-11-29, read-only; recorded in adt-clients' corpus as
+    `read-outline-program-abap-cloud`, `read-outline-include-abap-cloud` and
+    `navigate-local-class-*-two-includes-abap-cloud`): the repository search answers `PROG/P`
+    and `PROG/I` with delivered programs; `GET …/programs/programs/<p>/objectstructure` answers
+    `200`, shaped as on premise (`DEMO_ABAP_OBJECTS_EVENTS`, `/AIF/CHANGE_LOG`, `RSA1H000`); an
+    include's outline (`/AIF/CONTACT_LIST_TOP`) answers its main program's, rooted at `PROG/P`.
+    The analyzer ran unchanged there: all 18 parts of `DEMO_ABAP_OBJECTS_EVENTS`, both
+    `END-OF-SELECTION` handlers of `RSA1H000` by occurrence, all 163 of `SEWORKINGAREA`, variant A
+    (§5.2) as on premise. Programs can be read on cloud, not created: they are analysable, and
+    their live tests use delivered programs, read-only.
 - **Function group.**
   - On cloud, the group's own outline lists only its function modules and its includes.
   - The outline of **one of its includes** (`/programs/includes/<include>/objectstructure`)
@@ -664,7 +673,8 @@ include. A diff relative to the element (§7.3) uses the same numbering. A model
   hierarchical rows at `terse`, the tree at `medium` and `full`, SAP's document at `raw`. They are
   built from the document and the tree the analyzer keeps (§4.1), exactly as today. No address is
   added to them.
-- It gains `PROG/I`: an include's outline, served on cloud for function group includes (§2).
+- It gains `PROG/I`: an include's outline (a function group's include answers the group, a
+  program include its main program, on premise and on cloud, §2).
 - It gains two views, the new answers, given only when `view` is passed:
 
 | Argument | Answer |
@@ -720,8 +730,7 @@ called, without reading any of them:
   nothing. A local method's first navigation sets its include (the include SAP names becomes its
   canonical address); for every other element, and for a local method already canonical, an
   answer in another include than the element's is that element's refusal.
-- **Cloud.** Programs have no outline there, so no interfaces; a function group's are served as
-  on premise.
+- **Cloud.** Served as on premise for programs, includes and function groups (§2).
 
 ## 7. Partial update (next minor)
 
@@ -909,8 +918,8 @@ by each of its includes and modules. The answer names that source (its ADT addre
  `HandlerGet` gains the parts `size` and `source_part`, and the compact update
   gains the edits. The spec names the arguments.
 - **`available_in`:** as for the object kind's whole read and update today. Program and include
-  writes are onprem only. Program parts are onprem only: programs on cloud have no outline.
-  Function group parts work on both.
+  writes are onprem only (nothing is created on cloud). The outline, the part and the interface
+  reads of programs (`PROG/P`), includes (`PROG/I`) and function groups work on both.
 - **Batch mode:** the new tools run outside it (§4.4).
 - **Legacy (SAP_BASIS 7.40):** the new tools, `part: "size"` and the outline views are not served
   on the legacy sets until 7.40 is measured (§11). The legacy sets keep their whole reads

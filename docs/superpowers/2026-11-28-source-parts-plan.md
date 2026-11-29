@@ -383,8 +383,10 @@ it; the same task, the same repository).
 **Task 4.13 — live analyzer (Live: onprem and cloud).**
 - Files: `src/__tests__/integration/*.test.ts`.
 - Cases: spec §6's analyzer rows: every block of the test classes located and equal to the source
-  read back; function group parts on both; program parts onprem; `interfaces` of every form,
-  module, local class and local interface of the program (onprem) and of the function group (both),
+  read back; function group parts on both; program parts on both (on cloud on delivered
+  programs, read-only: `DEMO_ABAP_OBJECTS_EVENTS`, `RSA1H000`, `SEWORKINGAREA`, and the include
+  `/AIF/CONTACT_LIST_TOP`); `interfaces` of every form, module, local class and local interface
+  of the programs and of the function group (both),
   each equal to its lines in the source read back, and every method's declaration of the test
   class and interface; which statement a local class's link navigates to on cloud, recorded into
   design §2; the outline names of every selection-screen event form the shared program has,
@@ -456,6 +458,8 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 
 **Task 5.5 — `GetObjectOutline` views.**
 - Files: `src/handlers/system/readonly/handleGetObjectOutline.ts`.
+- Cloud: `OUTLINE_TYPES` gains `PROG/P` (and `PROG/I`) for cloud; `available_in` of
+  `GetSourcePart` covers programs and includes on cloud.
 - Tests first: without `view` byte-identical to today on the recorded documents (written before
   any change, green, then kept green); `PROG/I`; `kinds`; `parts` with each filter;
   `filter_without_parts` before any request; no view chosen by size; spec §5.8's "Interfaces in
@@ -466,8 +470,8 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
   every kept outline element passed to `interfaces` as it is: a provisional local method
   answered with its canonical address and `ref`, none dropped; a kept local interface method
   answered without an address and with its interface's definition entry;
-  one element refused); `PROG/P` on
-  the cloud schema refused with zero requests.
+  one element refused); `PROG/P` and
+  `PROG/I` accepted by the cloud schema and answered over the recorded cloud outlines.
 - Commit: `feat(outline): PROG/I, the kinds and parts views, each piece's interface`.
 
 **Task 5.6 — `GetSourcePart`.**

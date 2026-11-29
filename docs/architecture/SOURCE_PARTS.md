@@ -532,10 +532,14 @@ called, without reading any of them:
   that holds the definition alone, and the implementation statement where both share an include
   (§2, 2026-11-29). When the lexer reads the navigated statement as `CLASS <name> DEFINITION`, that
   is the start. When it reads `CLASS <name> IMPLEMENTATION`, SAP has not stated the definition's
-  start, and the scanner finds it in the include the element's link names: the one top-level
-  `CLASS <name> DEFINITION` statement without `DEFERRED`, `LOAD` or `LOCAL FRIENDS`. None, or more
-  than one, is refused for that element. This is the one place an element's start is not SAP's;
-  the same rule serves the `definition` part of a local class (§5.2).
+  start, and the scanner finds it in **the same include**, the one SAP named and navigation
+  answered: the one `CLASS <name> DEFINITION` statement that opens a declaration part
+  (`DEFINITION DEFERRED`, `DEFINITION LOCAL FRIENDS` and `DEFINITION LOAD` open none), up to the
+  first `ENDCLASS` after it. None, or more than one, is refused for that element; no other
+  include is searched. A local class lives only in a program's global context (`CLASS` cannot
+  stand in a procedure), and in a global class's local includes the class outline gives the
+  position, so this search is used only for programs, their includes and function groups. The
+  same rule serves the `definition` part of a local class (§5.2).
 - **Per element, never all or nothing.** An element whose navigation SAP refuses, or whose
   statement the scanner refuses, carries that refusal in place of its interface; the outline still
   answers. SAP's refusal of the whole envelope is the outline call's answer.

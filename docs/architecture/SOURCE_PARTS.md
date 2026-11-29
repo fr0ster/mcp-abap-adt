@@ -135,6 +135,12 @@ and their implementations share its one include; two delivered function groups):
   groups. A form can sit in a function module's source: its link names
   `…/fmodules/<module>/source/main`, and navigation answers its `FORM` statement there.
 - A dialog module navigates to its `MODULE <name> INPUT.` statement.
+- **A repeated event** (two delivered executable programs, one with `START-OF-SELECTION` twice,
+  one with `END-OF-SELECTION` twice): the outline lists one `PROG/PE` entry per block, each with
+  the same name and the same link (`#type=PROG%2FPE;name=…`); nothing tells the entries apart.
+- **An abbreviated event name**: `AT SELECTION-SCREEN ON VALUE-REQUEST FOR CHABASNM.` is listed as
+  `AT ... VALUE ... CHABASNM` (its link carries the same name); `AT SELECTION-SCREEN OUTPUT` is
+  listed in full. The other abbreviated forms are not measured.
 
 **The navigation handler, read on premise (2026-11-29).** The request runs in
 `CL_SEDI_ADT_RES_NAVIGATION=>POST` (found through the dump's call stack: `CL_REST_ROUTER` →
@@ -168,11 +174,9 @@ Measured against it on the same program, read-only:
   keyword has no target (`ED` `053`), and a local class's name in its `IMPLEMENTATION` statement
   leads to its `DEFINITION` (inference from the code; both answers measured).
 - A local class's event (`PLE`) is refused either way.
-- **Consequence for event parts.** Navigation gives no start for an event at column 0
-  (`START-OF-SELECTION`, `INITIALIZATION`, …): without a body SAP dumps, with one it refuses.
-  Only `AT …` events answer, and only without a body. As designed (§5.2), a part read of such an
-  event would answer `500` and write a short dump to the system's ST22 on every call. Reported to
-  the owner; no design change is made here.
+- So navigation gives no start for an event at column 0 (`START-OF-SELECTION`,
+  `INITIALIZATION`, …): without a body SAP dumps, with one it refuses; only `AT …` events answer,
+  and only without a body. This is why an event is never navigated (§5.2).
 
 **Navigation never decides the side.** Where a start comes from navigation, which side it is
 (definition or implementation) is decided by the lexer and the identity check (§5.2) on the text,
@@ -338,6 +342,12 @@ any of the other fields: it is resolved only when **exactly one** readable eleme
 None is `not_found`. More than one is refused `ambiguous`, listing every matching address. No
 match is ever chosen by order. `side` may be left out only where the element is readable on one
 side.
+
+**A repeated event is one element.** SAP lists an event once per block (§2, 2026-11-29). Before
+the rule below, every `PE` entry of the same name and include is consolidated into one element,
+whose part is every block (§5.2); a single entry for a repeated event gives the same element. An
+event whose outline name is abbreviated (`...`, §2) is informational until SAP's abbreviations
+are measured.
 
 **An address is unique, or there is none.** When two outline entries would have the same full
 address, all of them are marked informational with `duplicate_address`, listed without an
@@ -579,10 +589,10 @@ called, without reading any of them:
 
 | Element | Its interface | Where it comes from |
 |---|---|---|
-| a class's or an interface's method | its signature, in the class's (the interface's) definition | the `definition` part of the class itself (§5.1): SAP's position, no new read |
+| a class's or an interface's method | its signature: its declaration (`definitionBlock`) | SAP's position (§5.1); the include's source read for the text |
 | form (`PU`), dialog module (`PM`) | its opening statement, `FORM x USING … CHANGING ….` or `MODULE x INPUT.` | navigation gives the start; the scanner finds the statement's closing period |
 | local class (`PL`), local interface (`PN`) | its definition block: its methods' signatures and events, no bodies | navigation gives the start: a local class's with the include's source as the body (§5.2) |
-| local method (`PLM`), local interface method (`PNM`) | named by its local class's (interface's) definition block | no read of its own |
+| local method (`PLM`), local interface method (`PNM`); a method of a local class in a global class's local include | its local class's (interface's) definition block, in the answer even when a filter kept the method alone | the container's, as the row above (in a global class's include: SAP's position) |
 | event (`PE`) | none | no read |
 | function module (`FUGR/FF`) | named in the group's outline; its interface is its own read | no read |
 
@@ -595,11 +605,15 @@ called, without reading any of them:
 - **Per element, never all or nothing.** An element whose navigation SAP refuses, or whose
   statement the scanner refuses, carries that refusal in place of its interface; the outline still
   answers. SAP's refusal of the whole envelope is the outline call's answer.
-- **The cost** is the view's, and only for the elements the filters keep: the outline, then one
-  envelope of navigations (one per kept form, module, local class and local interface), then one
-  source read per distinct include they answer. Events, function modules and methods add nothing,
-  and a class or an interface adds nothing. A program without forms, modules and local classes
-  costs the outline alone.
+- **Each text once.** The answer lists every interface text once; elements that share one (the
+  methods of a local class, and the class) name the same entry.
+- **The cost** is the view's, and only for the elements the filters keep. A class or an
+  interface: one source read per distinct include holding a kept method's declaration, no
+  navigation. A program, an include or a function group: the outline, then one envelope of
+  navigations (one per kept form, module, local class, local interface, and per local class of a
+  kept method), then one source read per distinct include they answer. Events and function
+  modules add nothing; a program without forms, modules and local classes costs the outline
+  alone.
 - **Cloud.** Programs have no outline there, so no interfaces; a function group's are served as
   on premise.
 
@@ -811,7 +825,8 @@ dependency order. So:
 1. `@mcp-abap-adt/interfaces-adt`: the navigation and outline atoms.
 2. The clients release, in its `publishOrder`: `@mcp-abap-adt/adt-strategies`
    (`readNavigationTarget`), `@mcp-abap-adt/adt-clients` 49.0.0 (`getNavigationTarget`; it
-   depends on adt-strategies), `@mcp-abap-adt/adt-code-analyzer` 0.1.0 (first release).
+   depends on adt-strategies), `@mcp-abap-adt/adt-clients-legacy` (its peer is adt-clients),
+   `@mcp-abap-adt/adt-code-analyzer` 0.1.0 (first release).
 3. mcp-abap-adt 24.3.0.
 
 ## 11. SAP_BASIS 7.40

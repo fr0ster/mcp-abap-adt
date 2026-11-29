@@ -110,6 +110,55 @@ describe('compact HandlerGet: parity with the full tools', () => {
     assert.deepStrictEqual(ran.compact, ran.full);
   });
 
+  for (const [type, tool, name] of [
+    ['CLASS', 'GetClass', { class_name: 'ZCL_SP' }],
+    ['LOCAL_TYPES', 'GetLocalTypes', { class_name: 'ZCL_SP' }],
+    ['LOCAL_DEFINITIONS', 'GetLocalDefinitions', { class_name: 'ZCL_SP' }],
+    ['LOCAL_MACROS', 'GetLocalMacros', { class_name: 'ZCL_SP' }],
+    ['LOCAL_TEST_CLASS', 'GetLocalTestClass', { class_name: 'ZCL_SP' }],
+    ['INTERFACE', 'GetInterface', { interface_name: 'ZIF_SP' }],
+    ['INCLUDE', 'GetInclude', { include_name: 'ZSP_INCL' }],
+    ['DDL', 'GetDdl', { ddl_name: 'ZSP_DDL' }],
+    [
+      'BEHAVIOR_DEFINITION',
+      'GetBehaviorDefinition',
+      { behavior_definition_name: 'ZSP_BDEF' },
+    ],
+    [
+      'BEHAVIOR_IMPLEMENTATION',
+      'GetBehaviorImplementation',
+      { behavior_implementation_name: 'ZBP_SP' },
+    ],
+    [
+      'SERVICE_DEFINITION',
+      'GetServiceDefinition',
+      { service_definition_name: 'ZSP_SRVD' },
+    ],
+    [
+      'METADATA_EXTENSION',
+      'GetMetadataExtension',
+      { metadata_extension_name: 'ZSP_DDLX' },
+    ],
+    ['TABLE', 'GetTable', { table_name: 'ZSP_TAB' }],
+    ['STRUCTURE', 'GetStructure', { structure_name: 'ZSP_STRU' }],
+  ] as const) {
+    it(`part size of ${type} answers as ${tool} with part "size"`, async () => {
+      const full = recordingConnection([{ status: 200, data: 'A.\n' }]);
+      declareSystemKind(full, 'onprem');
+      const compact = recordingConnection([{ status: 200, data: 'A.\n' }]);
+      declareSystemKind(compact, 'onprem');
+      const fullAnswer = await run(tool, { ...name, part: 'size' }, full);
+      const compactAnswer = await run(
+        'HandlerGet',
+        { object_type: type, part: 'size', ...name },
+        compact,
+      );
+      assert.equal(JSON.parse(fullAnswer.text).part, 'size');
+      assert.deepStrictEqual(compactAnswer, fullAnswer);
+      assert.deepStrictEqual(compact.requests, full.requests);
+    });
+  }
+
   it('part size answers as the source read with part "size"', async () => {
     const ran = await both(
       ['GetProgram', { program_name: 'zprog', part: 'size' }],

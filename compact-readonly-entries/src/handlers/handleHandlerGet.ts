@@ -48,7 +48,7 @@ import {
   partsFor,
   routeCompactPart,
 } from './compactPartRoutes';
-import { routeCompactRead } from './compactReadRoutes';
+import { readIncludePart, routeCompactRead } from './compactReadRoutes';
 
 /** HandlerGet's fields on `variant`, before its rules. */
 function fieldsOn(variant: AbapSystemKind) {
@@ -367,8 +367,10 @@ export async function handleHandlerGet(
       );
     }
     // The type's source read with part "size": its own requests, the size
-    // answered.
-    return routeCompactRead(context, read);
+    // answered. The include's source route names its part itself.
+    return args.object_type === 'INCLUDE'
+      ? readIncludePart('size')(context, read)
+      : routeCompactRead(context, read);
   }
 
   return routeCompactPart(context, part, read, hasSource);

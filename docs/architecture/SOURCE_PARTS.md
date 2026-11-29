@@ -325,7 +325,7 @@ when a target of the call needs it; nothing else is requested.
 | local interface method (`PNM`) | **no**, informational: declared in its interface's definition, read with it | its interface's definition |
 | a local class's event (`PLE`) | no, informational: declared in its class's definition | no |
 | event handler (`PE`) | yes, `implementation`, by occurrence | no |
-| function module (`FUGR/FF`) | yes, its whole source | no (its interface is its own read) |
+| function module (`FUGR/FF`) | yes, its whole source: `replace` (the whole source), element-relative and include-relative diffs | no (its interface is its own read) |
 | data, types, constants, parameters, includes, the text pool, an abbreviated handler name | no, informational | no |
 
 **Which part targets need what** (a part read and the locked write):
@@ -348,10 +348,16 @@ when a target of the call needs it; nothing else is requested.
 |---|---|
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
 | `member` | none (it reads the outline given) |
-| `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms, without a body; nothing else |
+| `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms, without a body; nothing else. Two candidates that resolve to one canonical address are both `duplicate_address` |
 | `part` | (1) the outline, once, when any target needs it; (2) the context metadata, once per distinct read, when any target is a handler; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (2) and (4) as above |
 | `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body; each kept local method (its canonical address); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
 | `insertion` | none: it takes the container parts the call's one `part` located |
+
+**Revalidation under the lock.** The locked `part` matches every target, a full address and a
+decoded `ref` included, against O, never against the outline the model read: a target with no
+part of that address in O is `not_found`; a handler's count is O's, never the `ref`'s; a local
+method's include is checked by its navigation under the lock. Only a read by `ref` with no
+outline in use takes the `ref`'s count.
 
 **A partial update** (`UpdateSourcePart`), the only sequence that chains calls: before the lock,
 only when an edit is a short form, `outline`, then, when a short form matches provisional local
@@ -606,7 +612,8 @@ A function module has no outline (`404`, measured 2026-11-04). It is one element
 source:
 
 - read whole, or by line range with today's `start_line` / `end_line`;
-- changed by a `relative_to: "include"` diff against that source (§7.3).
+- changed by a `replace` of the whole source, an element-relative diff (the element is the whole
+  source, so its lines are the source's) or a `relative_to: "include"` diff (§7.3).
 
 ### 5.4 Whole lines, and a part that shares a line
 

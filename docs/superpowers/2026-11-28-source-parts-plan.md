@@ -348,7 +348,7 @@ it; the same task, the same repository).
   `AdtBatchConnection` on onprem and cloud, single navigation elsewhere; `source` and `outline`
   given; the function module path; the etag from the wire answer.
 - Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
-  exactly, per variant; the no-limits cases; the `GET`-event `ref` trace;
+  exactly, per variant; the no-limits cases; a handler `ref` trace with the source `GET` alone;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
   `insertion`; the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
   include" cases at the analyzer, with no request naming another include; a local class's

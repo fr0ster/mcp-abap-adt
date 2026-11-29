@@ -61,6 +61,7 @@ describe('the parts a compact read can answer', () => {
     );
     assert.deepStrictEqual(partsFor('CLASS' as never, true, 'onprem'), [
       'source',
+      'size',
       'metadata',
       'draft',
     ]);
@@ -73,12 +74,14 @@ describe('the parts a compact read can answer', () => {
   it("offers an include's main programs on premise only", () => {
     assert.deepStrictEqual(partsFor('INCLUDE', true, 'onprem'), [
       'source',
+      'size',
       'metadata',
       'main_programs',
       'draft',
     ]);
     assert.deepStrictEqual(partsFor('INCLUDE', true, 'cloud'), [
       'source',
+      'size',
       'metadata',
     ]);
   });
@@ -87,7 +90,7 @@ describe('the parts a compact read can answer', () => {
     // A class has a source and a metadata document, and no service URL.
     assert.match(
       await refusalOf({ object_type: 'CLASS', part: 'urls', class_name: 'X' }),
-      /part=urls is not available[\s\S]*CLASS[\s\S]*offers: source, metadata/,
+      /part=urls is not available[\s\S]*CLASS[\s\S]*offers: source, size, metadata/,
     );
   });
 

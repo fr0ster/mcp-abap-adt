@@ -1,0 +1,181 @@
+/**
+ * Compact parity (spec §5.7, §5.8): `HandlerGet`'s `outline`, `source_part`
+ * and `size` answer exactly what the full tools answer on the same
+ * recording, and send the same requests — `outline` as `GetObjectOutline`
+ * (with and without a view, the parts view's interfaces included),
+ * `source_part` as `GetSourcePart`, `size` as the type's source read with
+ * part "size". On a stated legacy system each is refused before any
+ * request; `size` on a type with no source to size is refused, nothing sent.
+ */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { ToolArgs } from '../../../lib/handlers/interfaces';
+import { declareSystemKind } from '../../../lib/systemKind';
+import { recordingConnection } from '../../helpers/recordingConnection';
+import { servedEntries } from '../../helpers/servedEntries';
+import { type PartsConnection, world } from '../../helpers/sourcePartsWorld';
+
+async function run(
+  tool: string,
+  args: ToolArgs,
+  connection: PartsConnection | ReturnType<typeof recordingConnection>,
+  systemType?: string,
+) {
+  const entry = servedEntries('onprem').get(tool);
+  assert.ok(entry !== undefined, tool);
+  const answer = await entry.call(
+    { connection, ...(systemType === undefined ? {} : { systemType }) },
+    args,
+  );
+  return {
+    isError: answer.isError,
+    text: answer.content?.map((part) => part.text).join('\n') ?? '',
+  };
+}
+
+/** The full tool and the compact part on one world each: their answers and traces. */
+async function both(full: [string, ToolArgs], compact: ToolArgs) {
+  const fullWorld = world();
+  const compactWorld = world();
+  const fullAnswer = await run(full[0], full[1], fullWorld);
+  const compactAnswer = await run('HandlerGet', compact, compactWorld);
+  return {
+    full: { ...fullAnswer, trace: fullWorld.lines() },
+    compact: { ...compactAnswer, trace: compactWorld.lines() },
+  };
+}
+
+describe('compact HandlerGet: parity with the full tools', () => {
+  for (const view of [undefined, 'kinds', 'parts'] as const) {
+    it(`part outline${view === undefined ? '' : ` view ${view}`} answers as GetObjectOutline`, async () => {
+      const given = view === undefined ? {} : { view };
+      const ran = await both(
+        [
+          'GetObjectOutline',
+          { object_type: 'PROG/P', object_name: 'zprog', ...given },
+        ],
+        {
+          part: 'outline',
+          object_adt_type: 'PROG/P',
+          object_name: 'zprog',
+          ...given,
+        },
+      );
+      assert.equal(ran.full.isError, false);
+      assert.deepStrictEqual(ran.compact, ran.full);
+    });
+  }
+
+  it('part outline with a filter: the same narrowed parts view', async () => {
+    const ran = await both(
+      [
+        'GetObjectOutline',
+        {
+          object_type: 'PROG/P',
+          object_name: 'zprog',
+          view: 'parts',
+          element_types: ['PROG/PLM'],
+        },
+      ],
+      {
+        part: 'outline',
+        object_adt_type: 'PROG/P',
+        object_name: 'zprog',
+        view: 'parts',
+        element_types: ['PROG/PLM'],
+      },
+    );
+    assert.deepStrictEqual(ran.compact, ran.full);
+  });
+
+  it('part source_part answers as GetSourcePart', async () => {
+    const targets = [
+      { address: { type: 'PROG/PU', name: 'CALC' } },
+      { address: { type: 'PROG/PE', name: 'END-OF-SELECTION', occurrence: 2 } },
+    ];
+    const ran = await both(
+      [
+        'GetSourcePart',
+        { object_type: 'PROG/P', object_name: 'zprog', targets },
+      ],
+      {
+        part: 'source_part',
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        targets,
+      },
+    );
+    assert.equal(ran.full.isError, false);
+    assert.deepStrictEqual(ran.compact, ran.full);
+  });
+
+  it('part size answers as the source read with part "size"', async () => {
+    const ran = await both(
+      ['GetProgram', { program_name: 'zprog', part: 'size' }],
+      { part: 'size', object_type: 'PROGRAM', program_name: 'zprog' },
+    );
+    assert.equal(ran.full.isError, false);
+    assert.deepStrictEqual(ran.compact, ran.full);
+  });
+});
+
+describe('compact HandlerGet: refused before any request', () => {
+  for (const args of [
+    { part: 'size', object_type: 'PROGRAM', program_name: 'zprog' },
+    {
+      part: 'source_part',
+      object_type: 'PROGRAM',
+      object_name: 'zprog',
+      targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }],
+    },
+    {
+      part: 'outline',
+      object_adt_type: 'PROG/P',
+      object_name: 'zprog',
+      view: 'parts',
+    },
+  ]) {
+    it(`a stated legacy system, part ${args.part}: not_served_on_legacy`, async () => {
+      const connection = recordingConnection();
+      declareSystemKind(connection, 'onprem');
+      const answer = await run('HandlerGet', args, connection, 'legacy');
+      assert.equal(answer.isError, true);
+      assert.equal(JSON.parse(answer.text).code, 'not_served_on_legacy');
+      assert.deepStrictEqual(connection.requests, []);
+    });
+  }
+
+  it('part size on a type with no source to size: refused, nothing sent', async () => {
+    const connection = recordingConnection();
+    declareSystemKind(connection, 'onprem');
+    await assert.rejects(
+      run(
+        'HandlerGet',
+        { part: 'size', object_type: 'DOMAIN', domain_name: 'ZD' },
+        connection,
+      ),
+      /part=size is not available for object_type=DOMAIN/,
+    );
+    assert.deepStrictEqual(connection.requests, []);
+  });
+
+  it('part source_part on a type not read in parts: refused, nothing sent', async () => {
+    const connection = recordingConnection();
+    declareSystemKind(connection, 'onprem');
+    await assert.rejects(
+      run(
+        'HandlerGet',
+        {
+          part: 'source_part',
+          object_type: 'DDL',
+          object_name: 'ZV',
+          targets: [{ address: { type: 'X', name: 'Y' } }],
+        },
+        connection,
+      ),
+      /not read in parts/,
+    );
+    assert.deepStrictEqual(connection.requests, []);
+  });
+});

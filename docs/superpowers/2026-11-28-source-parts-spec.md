@@ -58,6 +58,11 @@ interface IAdtNavigationTargetOptions {
   filter?: string | undefined;
   fullname?: string | undefined;
   accept?: string | undefined;
+  /**
+   * The source the navigation starts in, sent as the request's `text/plain` body: SAP's handler
+   * reads it as `source_code` (design §2, 2026-11-29). Absent: no body.
+   */
+  source?: string | undefined;
 }
 
 interface IAdtNavigationTargetReadable<R> {
@@ -130,9 +135,11 @@ interface LocatedPart {
   include: string;
   text: string;                       // the include's whole text as read (or as given)
   etag?: string | undefined;          // the read's `etag` header, where SAP sent one
-  firstLine: number; lastLine: number;
+  firstLine: number; lastLine: number;   // an event of several blocks: the first's first, the last's last
   columns?: { start: number; end: number } | undefined;
   shares: Shares;
+  /** An event (spec §2.1): its blocks in source order, each whole lines; one entry when it occurs once. */
+  blocks?: readonly { firstLine: number; lastLine: number }[] | undefined;
 }
 
 /** A refusal of the analyzer's own (spec §1.5). */
@@ -169,11 +176,12 @@ interface BlockEndScanner {
     | { kind: 'ok'; start: IOutlinePoint; end: IOutlinePoint }   // end: after the period
     | AnalyzerRefusal;
   /**
-   * The one `CLASS <name> DEFINITION` of `address` in `text` that opens a declaration part
-   * (spec §4.1); `text` is the include navigation answered, the only one searched.
+   * Every block of the event `address` names in `text`, the include the outline names for it
+   * (spec §2.1): found by its statement, never navigated; in source order.
    */
-  definitionStart(text: string, address: FullAddress):
-    | { kind: 'ok'; start: IOutlinePoint } | AnalyzerRefusal;
+  events(text: string, address: FullAddress):
+    | { kind: 'ok'; blocks: readonly { firstLine: number; lastLine: number }[] }
+    | AnalyzerRefusal;
 }
 
 /** Spec §4.4: how an element is called, without reading it. */
@@ -304,8 +312,7 @@ with the payload as fields.
 | `inside_macro` | analyzer | `address`, `line` |
 | `unlexable` | analyzer | `include`, `line` |
 | `include_unknown` | analyzer | `include` (a link of no shape of spec §2.2) |
-| `definition_not_found` | analyzer | `address`, `include` (no `CLASS <name> DEFINITION` opening a declaration part in the include navigation answered) |
-| `definition_ambiguous` | analyzer | `address`, `include`, `lines` (every candidate's line) |
+| `event_not_found` | analyzer | `address`, `include` (no statement opening that event in the include the outline names) |
 | `range_outside` | lib | `address`, `line_count` |
 | `range_needs_one_target` | lib | `targets` (the count) |
 | `range_with_size` | lib | — |
@@ -321,6 +328,7 @@ with the payload as fields.
 | `hunk_outside` | lib | `edit`, `hunk`, `element_lines` |
 | `hunks_overlap`, `hunks_order` | lib | `edit`, `hunks: [number, number]` |
 | `shares_lines` | lib | `address`, `shares` |
+| `event_repeated` | lib | `address`, `blocks: { first_line, last_line }[]` |
 | `spans_includes` | lib | `includes: [string, string]` |
 | `section_missing` | lib | `address`, `section` |
 | `already_exists` | lib | `address` |
@@ -351,8 +359,23 @@ An event statement is recognised by its leading tokens, compared case-insensitiv
 | `AT` with anything else (`AT FIRST`, `AT NEW`, `AT END OF`, `AT LAST`) | no: a control level in a loop |
 | `GET <node>` | not handled: `GET` is also an ordinary statement (`GET TIME`, …) |
 
+- **Start: never navigated** (goal; design §2, 2026-11-29: SAP's handler dumps `GETWA_NOT_ASSIGNED`
+  without a body and answers `ED` `053` with one). The outline names the event and its include;
+  `scanner.events` reads that include alone with the lexer and takes every statement that opens
+  an event block (the table) and whose name matches (identity, below). Nothing is requested for
+  it but the include's source `GET`.
 - **Identity**: the statement's tokens up to its `.`, blanks collapsed, equal the outline's name,
-  compared case-insensitively; else `start_mismatch` `name`.
+  compared case-insensitively. A statement that opens another event is not a candidate.
+- **Every occurrence is one part.** The ABAP keyword documentation (*Event blocks*,
+  `ABENEVENT_BLOCKS`): except for `AT SELECTION-SCREEN …` and `GET …`, an event block can be
+  specified several times in a program; when the event occurs, all its blocks run in the order
+  they occur. So the part is every block of the event in the include, in source order, each with
+  its own end (below), answered as `blocks`; the lines between blocks are not part of it.
+- **None** in the include is `event_not_found`; no other include is searched, so blocks of the
+  same event in another include of the program are not part of this one.
+- **Implicit `START-OF-SELECTION`.** The same documentation: `START-OF-SELECTION` can also exist
+  implicitly (statements outside any processing block of an executable program). Such statements
+  carry no event statement, so they are not found and are not part of the answer.
 - **End**: the last statement before the next statement that opens an event block (above), or
   `FORM`, `MODULE`, `FUNCTION`, `CLASS … IMPLEMENTATION`, or before the include's end.
 - **Refused inside an event's range**: `CLASS … DEFINITION`, `INTERFACE`, `DEFINE` (`bad_nesting`:
@@ -363,10 +386,21 @@ An event statement is recognised by its leading tokens, compared case-insensitiv
   already takes; by `ref`, a `PE` target makes the read take the program's outline too (spec
   §2.3), so a `ref` made before a `GET` event appeared is refused like any other; under the lock,
   on its one outline read under the lock.
+- **A local class's event (`PLE`) is not a part**: it is informational, declared in its class's
+  definition block and read with it (`not_readable` `informational` as a target).
 
-Unit inputs: every row as the start; every row as the end of a preceding event; `AT FIRST`,
-`AT NEW`, `GET TIME` inside an event (not an end); each refused statement inside an event; a
-program with a `GET` event.
+Unit inputs, each a planted case asserting its result and that no navigation is requested:
+every row as the start; every row as the end of a preceding event; `AT FIRST`, `AT NEW`,
+`GET TIME` inside an event (not an end); each refused statement inside an event; a program with
+a `GET` event; an event occurring once; `START-OF-SELECTION` occurring three times with a form
+and another event between (one part of three blocks, in source order, the lines between left
+out); the statement in another case (`start-of-selection.`), with a comment after it, chained
+(`START-OF-SELECTION.` on a line with another statement: `shares`), inside a comment, a literal
+or a macro body (not a candidate); `AT SELECTION-SCREEN ON p_a` beside `AT SELECTION-SCREEN ON
+p_b` (only the named one); the event only in another include of the program (`event_not_found`,
+no `GET` of any other include); no occurrence (`event_not_found`); statements before the first
+event of an executable program (implicit, not in the part); a `PLE` target (`not_readable`). Each
+rule proven load-bearing: the rule deleted, its case red, reverted.
 
 ### 2.2 Includes: link shape, reader, lock target, write
 
@@ -397,15 +431,16 @@ cloud (both measured), one by one on any other variant.
 | outline: function group | `GET <group>/objectstructure`, `GET <its first listed include>/objectstructure` |
 | part: class or interface, by address | the outline; one source `GET` per distinct include |
 | part: class or interface, by `ref` | one source `GET` per distinct include (no outline, no navigation) |
-| part: program, include or function group, by address | the outline (a group: both); navigation; one source `GET` per distinct include |
-| part: program, include or function group, by `ref` | navigation; one source `GET` per distinct include (no outline, except for an event target: then the outline first, for the `GET`-event rule) |
+| part: program, include or function group, by address | the outline (a group: both); navigation of every target but events; one source `GET` per distinct include |
+| part: program, include or function group, by `ref` | navigation of every target but events; one source `GET` per distinct include (no outline, except for an event target: then the outline first, for the `GET`-event rule and the event's include) |
+| part: an event, by any addressing | the outline; the source `GET` of the include the outline names for it; **never a navigation** |
 | part: several targets in one include | as above, the source `GET` once |
 | part: targets in two includes | as above, one source `GET` per include |
 | part: function module (`FUGR/FF`, as the object or by address or `ref`) | the module's source `GET` (no outline, no navigation) |
-| part with `source` and `outline` given (the locked write) | navigation where the path above has it; **no outline request, no source `GET`** |
-| part: a local class's `definition` side, program, include or function group | as the program row; when the navigated statement is the implementation, the definition is searched in the include already read: no further request |
+| part with `source` and `outline` given (the locked write) | navigation where the path above has it (a local class's definition with `source.text` as the body; never an event); **no outline request, no source `GET`** |
+| part: a local class's `definition` side, program, include or function group | the outline (by address); the source `GET` of the include the element's link names; its navigation with that source as the body (in the envelope); a source `GET` of the answered include when it is another. Its `implementation` side: navigation without a body, as any element |
 | `interfaces`: class or interface | none: no element of theirs has an interface of its own (spec §4.4) |
-| `interfaces`: program, include or function group | navigation of every form, module, local class and local interface asked (one envelope); one source `GET` per distinct include among the answers' includes (a local class's definition is searched in the include its navigation answered, never another); no outline request (it is given) |
+| `interfaces`: program, include or function group | the source `GET` of every distinct include a local class's link names; then one envelope: every form, module and local interface asked navigated without a body, every local class with its link include's source as the body; then one source `GET` per distinct answered include not yet read; no outline request (it is given), no navigation of an event |
 | `interfaces`: only events, function modules, local methods and local interface methods asked | none |
 | `member` | none (it reads the outline given) |
 | `insertion` | navigation where its container's `part` has it; no outline request, no source `GET` |
@@ -435,8 +470,13 @@ cloud (both measured), one by one on any other variant.
   - `AdtUtils` implements both atoms; `getObjectOutline` and `getNavigationTarget` leave
     `AwaitingItsAtom`. A type test asserts the real `AdtUtils` satisfies both interfaces-adt atoms.
   - No partial-update member, no reading.
+  - **Follow-up to clients #337** (merged without it): the `source` option of spec §1.1, sent as
+    the body with `Content-Type: text/plain; charset=utf-8`, exactly the text given; absent, no
+    body and no `Content-Type`, as today. In interfaces-adt the option is a minor; in adt-clients
+    it rides PR B (plan §4).
 - **Tests**:
-  - Unit: method, URL, the query for each option combination, headers, no body, one request per
+  - Unit: method, URL, the query for each option combination, headers, no body without `source`
+    and the exact body with it (an empty string, CRLF lines, non-ASCII), one request per
     call, stateless; slot and `analyse` applied; the regression checks stay green.
   - Live, onprem and cloud: a form fragment and a local method's `implementationIdentifier`
     answer `200` with a `#start=` reference; a local method's `definitionIdentifier` as measured
@@ -506,25 +546,16 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   requested once, as for any part read.
 - **The lexer and `BlockEndScanner`**: design §5.2 and §5.4 and spec §2.1; identity over the whole
   address, scope from the lexer's own block stack. Plain string code.
-- **A local class's definition start** (goal: located from what SAP states; design §6.1;
-  measured onprem 2026-11-29, design §2). A local class lives only in a program's global context
-  (`CLASS` cannot stand in a procedure, ABAP keyword documentation, `CLASS`). For a global
-  class's local includes the class outline gives every block's position (spec §4.1), so this
-  rule is not used there. For a program, an include or a function group, SAP names the class and
-  the include, and the local class's link navigates to one of its two statements:
-  - the lexer reads the navigated statement as `CLASS <name> DEFINITION` that opens a
-    declaration part: that is the start;
-  - it reads `CLASS <name> IMPLEMENTATION` and the `definition` side is wanted (a part read or an
-    interface): `scanner.definitionStart` searches **the same include**, the one the navigation
-    answered and the source `GET` already read, for the `CLASS <name> DEFINITION` statements that
-    open a declaration part. `CLASS <name> DEFINITION DEFERRED`, `… DEFINITION LOCAL FRIENDS …`
-    and `… DEFINITION LOAD` open none and are not candidates; other additions (`PUBLIC`,
-    `INHERITING FROM`, `ABSTRACT`, `FINAL`, `CREATE …`, `FOR TESTING`, `FRIENDS`, …) do. A
-    statement inside a macro body, a comment or a literal is no statement. Exactly one candidate
-    is the start; none is `definition_not_found`, more than one `definition_ambiguous`. **No
-    other include is searched**, and no other request is made;
-  - the block runs from that statement to the first `ENDCLASS` after it; `locate` then runs on
-    that start as on any other (identity, nesting, boundary).
+- **A local class's definition start** (goal; design §5.2; measured onprem 2026-11-29): the
+  `definition` side is navigated with the source of the include the element's link names sent as
+  the body (`source`), so SAP answers its `CLASS <name> DEFINITION` statement; the block runs to
+  the first `ENDCLASS` after it. The `implementation` side is navigated without a body. Each start
+  then passes `locate` (identity, nesting, boundary): a start that reads as the other side is
+  `start_mismatch` `side`, and no statement is searched for instead. In a global class's local
+  includes the class outline gives the positions (spec §4.1's class path), so no navigation.
+- **Events** are never navigated: `scanner.events` on the include the outline names (spec §2.1).
+  The `LocatedPart` carries `blocks`; `firstLine` / `lastLine` span them.
+- **A local class's event (`PLE`)** is informational.
 - `LocatedPart.etag` is the `etag` header of the source read's wire answer.
 - No hashing, no cache, no regular expression, no timer.
 
@@ -565,27 +596,15 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   - a navigated start that is not the element's statement (another form's, a `PERFORM`) is that
     element's `start_mismatch`, the other elements answer; a statement with no period before the
     include's end is `no_end`; an unlexable include refuses each element in it, naming the line;
-  - a local class whose navigation answers its definition in an include of its own (the
-    function group recording); one whose navigation answers its implementation in a shared
-    include (the program recording): the definition found by `definitionStart` in that include,
-    the trace with no request beyond spec §2.3's row;
-  - the definition-start rules, each a planted case with its refusal or acceptance asserted, and
-    the trace asserting no further request:
-    - `CLASS x DEFINITION DEFERRED.`, `CLASS x DEFINITION LOCAL FRIENDS y.` and
-      `CLASS x DEFINITION LOAD.` before the real definition: skipped, the real one taken;
-    - only such statements, no real one: `definition_not_found`;
-    - the definition in another include than the one navigation answered (the implementation's
-      include holds `CLASS x DEFINITION DEFERRED.` only): `definition_not_found`, and no `GET` of
-      any other include;
-    - two definitions of `x` in the include: `definition_ambiguous` with both lines;
-    - `CLASS x DEFINITION` inside a macro body, a `*` comment line, a `"` comment and a literal:
-      not candidates (alone: `definition_not_found`);
-    - `CLASS x DEFINITION PUBLIC INHERITING FROM y FINAL CREATE PRIVATE FOR TESTING.` spread over
-      several lines: a candidate, the block up to the first `ENDCLASS` after it;
-    - the definition of another class `x2` or `lcl_x` (a prefix of the name): not a candidate;
-    - a definition after the implementation in the include: taken (position does not matter);
-    - the block's `ENDCLASS` missing before the include's end: `no_end`;
-    - each rule proven load-bearing: the rule deleted, its case red, reverted;
+  - a local class's definition: the trace has the link include's `GET` before the envelope and
+    the navigation carries exactly that source as its body; the answered start read as
+    `CLASS x DEFINITION`, the block to the first `ENDCLASS`; planted: an answer that lands on
+    `CLASS x IMPLEMENTATION` (`start_mismatch` `side`, no further request, no search); one that
+    lands on another class's definition (`start_mismatch` `name`); a definition whose
+    `ENDCLASS` is missing (`no_end`); the implementation side navigated with no body;
+  - no event is navigated: a recording connection that fails the test on any navigation of a
+    `PE` or `PLE` fragment, run over every path (part by address, short form and `ref`,
+    `interfaces`, the locked write);
   - a local interface; a local method and a local interface method answer `in` and cause no
     request; events and function modules answer nothing and cause no request; only such
     elements asked: zero requests; a class's and an interface's elements: zero requests;
@@ -593,8 +612,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     elements carry the `SapAnswer`; SAP refusing the envelope: the call's `SapAnswer`;
   - 500 forms asked go in one envelope, uncapped.
   The recordings are the navigation answers measured onprem on 2026-11-29 (design §2): a local
-  class navigated to its implementation in a one-include program, and to its definition in a
-  function group's definition include; recorded, sanitised, by the live run into the package's
+  class navigated without a body (its implementation, in a one-include program) and with the
+  include's source as the body (its definition); recorded, sanitised, by the live run into the package's
   fixtures.
 - **Sources** (unit): a scan of the package refuses `makeAdtRequest`, an ADT path literal outside
   the shape constants, a regular expression literal or `RegExp`, and a timer.
@@ -614,7 +633,7 @@ design §6.1, by the trace of spec §2.3:
 | Element | `ElementInterface` | How |
 |---|---|---|
 | form (`PU`), dialog module (`PM`) | `statement` | navigation gives the start; `scanner.statement` checks identity (the statement is `FORM <name>` / `MODULE <name>`, scope as the address) and finds the closing period by the lexer; `text` is the exact source from the statement's first keyword through that period, comments, blanks and line ends inside it kept; `firstLine` / `lastLine` its lines |
-| local class (`PL`), local interface (`PN`) | `definition` | the `definition` part of the element (spec §4.1, with the definition start above for a local class): `LocatedPart`, whole lines, `shares` as for any part |
+| local class (`PL`), local interface (`PN`) | `definition` | the `definition` part of the element (spec §4.1: a local class navigated with its link include's source as the body): `LocatedPart`, whole lines, `shares` as for any part |
 | local method (`PLM`), local interface method (`PNM`) | `in` | the address of its local class's (interface's) `definition` side, when the outline gives that side an address (else no entry); no request |
 | event (`PE`), function module (`FUGR/FF`), any informational element | — | no entry, no request |
 | a class's or an interface's element (`CLAS/OC`, `INTF/OI`) | — | no entry: a method's signature is in the class's own `definition` part (design §5.1), which the model reads as a part |
@@ -622,8 +641,7 @@ design §6.1, by the trace of spec §2.3:
 - `elements` are addresses of `outline`; an address not in it is `not_found` for that element.
 - Each element's `interface` is its own `Located`: SAP refusing its navigation (inside the
   envelope) or its include's source `GET` is that element's `SapAnswer`; a scanner refusal
-  (`start_mismatch`, `no_end`, `unlexable`, `inside_macro`, `definition_not_found`,
-  `definition_ambiguous`) is that element's `AnalyzerRefusal`. The other elements answer. SAP's
+  (`start_mismatch`, `no_end`, `unlexable`, `inside_macro`) is that element's `AnalyzerRefusal`. The other elements answer. SAP's
   refusal of the envelope itself is the call's `SapAnswer`, never a partial success.
 - No limit: every element asked is navigated, in one envelope.
 - A `GET` event in the outline changes nothing here: events have no interface.
@@ -697,7 +715,10 @@ After the filters, lib calls `analyzer.interfaces(object, <the kept readable add
 `targets` (each `{ address }` or `{ ref }`, at least one, else `targets_empty`), `start_line` /
 `end_line` (relative to the element; only with one target, else `range_needs_one_target`).
 Answers per element: `address`, `include`, `text` (its lines, or the range), `first_line`,
-`last_line`, `line_count`, `shares`, and the include's `source_hash` and `etag?`. A range outside
+`last_line`, `line_count`, `shares`, and the include's `source_hash` and `etag?`. An event of
+several blocks answers `blocks: [{ first_line, last_line, text }]` in source order in place of
+`text`, `first_line` and `last_line` spanning them; `start_line` / `end_line` on it is
+`event_repeated`. A range outside
 the element is `range_outside`.
 
 ### 5.5 `UpdateSourcePart` (write sets)
@@ -732,7 +753,9 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
 
 ### 5.6 The merge and the diff grammar
 
-- `replace`: the element's whole lines; `shares_lines` when `shares` is not `none`.
+- `replace`: the element's whole lines; `shares_lines` when `shares` is not `none`; an event of
+  more than one block is `event_repeated` (as is an element-relative diff of it); a
+  `relative_to: "include"` diff stays open for it.
 - `insert`: lib splices the code at the anchors `analyzer.insertion` answered (after
   `afterLine`, after `definitionAfterLine` and before `implementationBeforeLine`, before
   `definitionBeforeLine`); every check is the analyzer's (spec §4.1), so lib runs no lexer of its
@@ -808,8 +831,8 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
 
     | Case | Trace |
     |---|---|
-    | full address, `ref`, include-relative diff, include container | `LOCK`; source `GET`; outline; navigation (program elements only); `PUT`; `UNLOCK` |
-    | at least one short form | outline (before the lock, for the include); `LOCK`; source `GET`; outline; navigation (program elements only); `PUT`; `UNLOCK` |
+    | full address, `ref`, include-relative diff, include container | `LOCK`; source `GET`; outline; navigation (program elements but events, which are never navigated); `PUT`; `UNLOCK` |
+    | at least one short form | outline (before the lock, for the include); `LOCK`; source `GET`; outline; navigation (program elements but events, which are never navigated); `PUT`; `UNLOCK` |
 
     `LOCK` and `UNLOCK` stateful, the rest stateless. The `PUT` body is T with the edits applied,
     byte for byte. Any request beyond its row fails the test: a second source `GET`, an outline
@@ -833,7 +856,9 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     right and whose end lies at a later method's `ENDMETHOD`** (`end_mismatch`); an
     include-relative diff and an include-container insert into an include of another object
     (`include_not_member`); a class-shaped method insert into an interface
-    (`insert_shape_mismatch`); an event `replace` in a program with a `GET` event;
+    (`insert_shape_mismatch`); an event `replace` in a program with a `GET` event; a `replace`
+    and an element-relative diff of an event of two blocks (`event_repeated`); an event `replace`
+    whose event T no longer holds (`event_not_found`), with no navigation in the trace;
 
   - a failure after the lock (SAP refusing the `PUT`, a throw in the merge) still sends `UNLOCK`;
   - the lock and write target of every row of spec §2.2.
@@ -884,6 +909,8 @@ available there; "unit" is covered by unit tests only.
 | class local includes | part, replace under the class's lock, ABAP Doc kept | live | live |
 | interface | size, outline views, part, replace, insert method | live | live |
 | program (main) | size, outline views, part (event, form, module, local class definition and implementation, local method), replace, insert form | live | — (no outline, no writes) |
+| program events | part of an event occurring once and of one occurring twice (`blocks`), each equal to its lines in the source read back; the trace without a navigation; `event_repeated` on its replace; a `PLE` target refused | live | — |
+| local class definition by navigation with the source | the program's and the function group's local classes: the `definition` part starts at `CLASS … DEFINITION` (the measured answer of design §2 on the program, measured on the function group by this run) | live | live (function group) |
 | program interfaces in `parts` | every form's and module's statement equal to its lines in the source read back; every local class's and local interface's definition equal to its definition part; local methods `in`; events none | live | — (no outline) |
 | function group interfaces in `parts` | as for a program, on the shared function group (a local class defined in its own include among them) | live | live (records which statement a local class navigates to on cloud, into design §2) |
 | program include | size, part, replace under the include's lock | live | — |

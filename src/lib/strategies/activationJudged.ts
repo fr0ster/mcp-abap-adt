@@ -14,7 +14,7 @@
  * MIGRATION-49 ("An activation sends the activation alone"):
  *
  * 1. the member's `activate`, its `analyse` recording the starting verdict
- *    and the answer and judging them with `analyseActivation`, as before;
+ *    and the answer and handing the verdict back unjudged;
  * 2. when `readUnstatedActivation` answers `silent` or `unstated`, one read
  *    of the inactive list, its answer kept whole — a credential refusal SAP
  *    never saw is thrown by either call, as it came;
@@ -97,44 +97,56 @@ export function inactiveListOn(
 export async function judgedActivation(
   context: { connection: IAbapConnection; logger?: ILogger | undefined },
   named: readonly string[],
-  activate: (
-    analyse: IAnalyse<IAdtActivationFailure>,
-  ) => Promise<ActivationAnswer>,
+  activate: (analyse: IAnalyse) => Promise<ActivationAnswer>,
   readInactiveList: InactiveListRead = inactiveListOn(
     context.connection,
     context.logger,
   ),
 ): Promise<ActivationAnswer> {
+  // MIGRATION-49, "An activation sends the activation alone", Remedy:
+  //   1. Call the member with an `analyse` that keeps the starting verdict
+  //      and the answer, unjudged.
+  //   2. If `readUnstatedActivation(answer)` (adt-strategies) answers
+  //      `silent` or `unstated`, read `getUtils({ ...utilDocuments,
+  //      inactive: wireItself }).getInactiveObjects()`.
+  //   3. Judge with `analyseActivation(verdict, answer, { activation: {
+  //      named, inactiveObjects } })`.
+  // So the member is handed its verdict back as it came, and the one
+  // judgement runs after the list read, with the list.
   let started: IAdtError | AdtNoFailure | undefined;
   let answer: IAdtWireResponse | undefined;
-  const answered = await activate((verdict, wire, given) => {
+  const answered = await activate((verdict, wire) => {
     started = verdict;
     answer = wire;
-    return analyseActivation(verdict, wire, given);
+    return verdict;
   });
   // The member answered without its `analyse`: its own answer stands.
   if (started === undefined || answer === undefined) return answered;
   const wire: IAdtWireResponse = answer;
   const kind = readUnstatedActivation(wire);
-  if (kind === undefined) return answered;
 
-  const listed = await readInactiveList();
   let verdict: IAdtError | AdtNoFailure = started;
   let given: IAdtAnalyseContext | undefined;
-  if (listed.ok) {
-    given = {
-      activation: { named, inactiveObjects: listed.getResult().value },
-    };
-  } else {
-    const cause = listed.getError();
-    if (kind === 'silent') {
-      verdict = { ...cause, message: `${SILENT_UNDECIDED}${cause.message}` };
-    } else if (cause.response !== undefined) {
-      given = { activation: { named, inactiveObjects: cause.response } };
+  if (kind !== undefined) {
+    const listed = await readInactiveList();
+    if (listed.ok) {
+      given = {
+        activation: { named, inactiveObjects: listed.getResult().value },
+      };
+    } else {
+      // Step 4: after `silent` the read's failure replaces the verdict, no
+      // list; after `unstated` the verdict stays, the refusal's response is
+      // the list, or none when no response came back.
+      const cause = listed.getError();
+      if (kind === 'silent') {
+        verdict = { ...cause, message: `${SILENT_UNDECIDED}${cause.message}` };
+      } else if (cause.response !== undefined) {
+        given = { activation: { named, inactiveObjects: cause.response } };
+      }
     }
   }
   const judged = analyseActivation(verdict, wire, given);
-  // The answer rebuilt with the verdict the list decided: no request.
+  // The answer rebuilt with the one judgement: no request.
   return answering(
     async () => wire,
     structured,

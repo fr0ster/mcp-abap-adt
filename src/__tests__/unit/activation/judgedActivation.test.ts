@@ -97,6 +97,33 @@ describe('judgedActivation', () => {
     assert.equal(list.calls(), 0);
   });
 
+  it("hands the member its starting verdict unjudged, and judges once, with the list (MIGRATION-49's order)", async () => {
+    // What the member's own analyse call answered, beside what it was given:
+    // a recipe that judged inside the member would hand back
+    // analyseActivation's "not decided" for this silent checklist, judged
+    // without the list it had not read yet.
+    const seen: { given: unknown; returned: unknown }[] = [];
+    const answered = await judgedActivation(
+      context,
+      functionGroupNamed(GROUP),
+      (analyse) =>
+        answering(
+          async () => wire(SILENT),
+          structured,
+          (verdict, answer) => {
+            const returned = analyse(verdict, answer);
+            seen.push({ given: verdict, returned });
+            return returned;
+          },
+        ),
+      listed(LISTED).read,
+    );
+    assert.equal(seen.length, 1);
+    assert.deepStrictEqual(seen[0]?.returned, seen[0]?.given);
+    assert.equal(answered.ok, false);
+    assert.match(answered.getError().message, /the inactive list still names/);
+  });
+
   it('a silent checklist whose list still names the group is an error', async () => {
     const list = listed(LISTED);
     const answered = await judgedActivation(

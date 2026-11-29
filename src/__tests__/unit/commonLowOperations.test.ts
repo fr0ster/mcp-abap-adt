@@ -18,7 +18,7 @@ import { defineTool } from '../../lib/handlers/interfaces';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { analyseLock } from '../../lib/strategies/lockAnswer';
 import { structured } from '../../lib/strategies/reading';
-import { assertJudgesAsAnalyseActivation } from '../helpers/activationAnalyse';
+import { assertRecordsTheActivationVerdict } from '../helpers/activationAnalyse';
 import { corpusBody, corpusSidecar } from '../helpers/adtCorpus';
 import { assertRejects } from '../helpers/assertions';
 import {
@@ -93,7 +93,7 @@ const refusalFrom = (
       const status = Number(corpusSidecar(caseName).response.status);
       const wire = { data: corpusBody(caseName), status };
       if (analyse === analyseActivation) {
-        assertJudgesAsAnalyseActivation(options.analyse);
+        assertRecordsTheActivationVerdict(options.analyse);
       } else {
         assert.equal(options.analyse, analyse);
       }
@@ -380,7 +380,7 @@ describe('ActivateObjectLow', () => {
     const call = seen.calls[0];
     assert.equal(call.member, 'activate');
     assert.equal(call.carriedAnalyse, true);
-    assertJudgesAsAnalyseActivation(call.analyse);
+    assertRecordsTheActivationVerdict(call.analyse);
     assert.deepStrictEqual(call.args[0], { className: 'ZCL_X' });
   });
 

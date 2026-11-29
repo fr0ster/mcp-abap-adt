@@ -36,6 +36,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
+import { answering } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
@@ -94,7 +95,7 @@ import { analyseLock } from '../../lib/strategies/lockAnswer';
 import { structured, verbatim } from '../../lib/strategies/reading';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { sessionContext } from '../../lib/utils';
-import { assertJudgesAsAnalyseActivation } from '../helpers/activationAnalyse';
+import { assertRecordsTheActivationVerdict } from '../helpers/activationAnalyse';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
 import {
@@ -296,7 +297,7 @@ for (const [_family, activate, factory, args] of [
       const activateCall = callTo('activate');
       assert.equal(activateCall?.factory, factory);
       assert.equal(activateCall?.carriedAnalyse, true);
-      assertJudgesAsAnalyseActivation(activateCall?.analyse);
+      assertRecordsTheActivationVerdict(activateCall?.analyse);
     },
   );
 }
@@ -1094,7 +1095,7 @@ describe('service_binding — Activate only, over AdtServiceBinding', () => {
     assert.equal(call?.factory, 'getServiceBinding');
     assert.deepStrictEqual(call?.args[0], { bindingName: 'ZSB_X' });
     assert.equal(call?.carriedAnalyse, true);
-    assertJudgesAsAnalyseActivation(call?.analyse);
+    assertRecordsTheActivationVerdict(call?.analyse);
   });
 
   it('ActivateServiceBindingLow reads a real corpus document (generic activation-verdict fixture) through terseActivation', async () => {
@@ -1121,22 +1122,19 @@ describe('service_binding — Activate only, over AdtServiceBinding', () => {
     // `analyseActivation` has to read the document itself to find it.
     const document = corpusBody('refusal-activation-fails--01-activation');
     fakeClient = fakeClientOf({
-      activate: async (_config: unknown, options: any) => {
-        const verdict = options.analyse(ADT_NO_FAILURE, {
-          data: document,
-          status: 200,
-        });
-        if (verdict === ADT_NO_FAILURE) {
-          throw new Error('test fixture expected a refusal, got none');
-        }
-        return {
-          ok: false,
-          getError: () => verdict,
-          getResult: () => {
-            throw new Error('asked for the result of a failure');
-          },
-        };
-      },
+      // As a member answers (adt-clients 49): the starting verdict to the
+      // analyse it was given, the response built from what that returns.
+      activate: async (_config: unknown, options: any) =>
+        answering(
+          async () => ({
+            data: document,
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+          }),
+          structured,
+          options.analyse,
+        ),
     });
 
     const result: any = await handleActivateServiceBinding(context as any, {
@@ -1160,7 +1158,7 @@ describe('service_definition — Activate only', () => {
       serviceDefinitionName: 'ZI_X_SRVD',
     });
     assert.equal(call?.carriedAnalyse, true);
-    assertJudgesAsAnalyseActivation(call?.analyse);
+    assertRecordsTheActivationVerdict(call?.analyse);
   });
 
   it('ActivateServiceDefinitionLow reads a real corpus document (generic activation-verdict fixture) through terseActivation', async () => {

@@ -367,12 +367,14 @@ it; the same task, the same repository).
   path through it (short forms only; canonical addresses as given); a canonical local-method
   address matched to O's provisional element by type, name, scope and side, its include checked
   by navigation; the context metadata reads and the `GetContext` handed to the scanner.
-- Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
-  exactly, per variant; the no-limits cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
+- Tests first: `src/__tests__/traces.test.ts` (recording connection): every row and sequence of design §4.5
+  exactly, per variant, alone and mixed (spec §4.2's "Traces": a handler and a form in one part
+  read, a function module beside a form, a short form beside a full address); the no-limits
+  cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
   `insertion`; a local method's short form matched against canonical includes (`include` `…P01`
   resolved, `…D01` `not_found`, two after resolution `ambiguous`, one of them SAP-answered but
-  failing its later identity check still `ambiguous`), the short-form trace of spec §2.3 with
+  failing its later identity check still `ambiguous`), the short-form trace of design §4.5 with
   one envelope for the call (a short form and a full address together); the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
   include" cases at the analyzer, with no request naming another include; a local class's
   `definition` part navigated with its link include's source as the body, and the planted answers of spec §4.2 (`start_mismatch` `side` and `name`, `no_end`);
@@ -385,7 +387,7 @@ it; the same task, the same repository).
   §4.4): the kept elements' navigations in one envelope, one source read per distinct include,
   a refusal per element, the envelope's refusal as the call's; each text once, named by entry.
 - Tests first: `src/__tests__/interfaces.test.ts` (recording connection): spec §4.2's
-  "Interfaces" cases and the `interfaces` rows of spec §2.3 exactly, per variant; a global
+  "Interfaces" cases and design §4.5's interfaces sequence exactly, per variant; a global
   class's and an interface's methods answer their declarations (one `GET` per include, no
   navigation); a chained `METHODS: a, b.` entry `shares` `statement`; a local method's address
   carries the include its navigation answered (`elements[].address`, its `from` the provisional
@@ -527,8 +529,8 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 **Task 5.9 — `UpdateSourcePart`.**
 - Files: `src/handlers/source/high/handleUpdateSourcePart.ts`, `src/lib/sourceParts/writeSequence.ts`
   (spec §5.5 over `withLock`), the write group registrations.
-- Tests first (recording connection, the shipped analyzer): every write-trace row of spec §5.8
-  exactly (full address, short form, a handler edit with its metadata order, a handler and a form);
+- Tests first (recording connection, the shipped analyzer): design §4.5's partial-update sequence
+  exactly in each case of spec §5.8 (full address, short form, a handler edit with its metadata order, a handler and a form);
   the drift table; every safety case (zero `PUT`, `UNLOCK` sent); unlock after a failure past the
   lock; the lock and write target per row of spec §2.2; `insert_shape_mismatch` both ways (a
   class-shaped insert into an interface, an interface-shaped insert into a class),

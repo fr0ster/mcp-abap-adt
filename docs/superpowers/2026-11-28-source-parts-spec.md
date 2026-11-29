@@ -220,7 +220,14 @@ interface InterfaceAnswer {
   }[];
 }
 /** Spec §4.1, `resolve`: a target made canonical. */
-interface Resolved { target: Target; address: FullAddress; ref: string }
+interface Resolved {
+  target: Target; address: FullAddress; ref: string;
+  /**
+   * The navigation answer that resolved a provisional candidate: kept as its start, so `part`
+   * does not navigate it again (design §4.5). Absent when no navigation was needed.
+   */
+  start?: INavigationTarget | undefined;
+}
 
 /** What an insert needs, all derived from the text the call works on. */
 type InsertElement =
@@ -292,8 +299,10 @@ interface CodeAnalyzer {
    *      remain (a provisional `…D01` is never compared, only its canonical `…P01`).
    * Exactly one remaining is resolved; none is `not_found` (naming the dropped candidates'
    * refusals when there are some); more than one is `ambiguous`, listing every canonical
-   * address. Nothing is chosen by order. A refusal is that target's. `part` and the write path
-   * resolve short forms through this; `interfaces` resolves the provisional elements it is given.
+   * address. Nothing is chosen by order. A refusal is that target's. Standalone (the write
+   * path's pre-lock step) it sends its own envelope of candidate navigations; inside `part` and
+   * `interfaces` the same navigations travel in that call's one envelope and each `start` is
+   * reused (design §4.5).
    */
   resolve(object: SourceObject, targets: readonly Target[], options: {
     version: AdtReadVersion; outline: SourceOutline;
@@ -455,10 +464,8 @@ documentation:
   is both (`both`: a node named like an ordinary form's second token, `GET TIME.` read as a node
   `TIME` or as `GET TIME`). The scanner never guesses.
 
-**The cost**: a handler's part read (by address, short form or `ref`) and a locked write of one
-read one program metadata `GET` for a program's main source, two (the include's, then its
-program's) for a program include, none in a function group, beside the include's source `GET`.
-Other parts read none.
+**The cost**: a handler adds the context metadata reads, one for a program's main source, two
+for a program include, none in a function group; where they come in each call is design §4.5.
 
 A refusal applies to every handler whose end is decided by a scan over that line: every handler
 of the include whose start precedes it and whose end would follow it. Blocks with their own
@@ -541,34 +548,13 @@ writes them (lower case); any other shape is `include_unknown`. Lock and write t
 
 ### 2.3 Request traces
 
-Each path makes exactly these requests in this order; any other request fails its unit test.
-"Navigation" is one request per element, all in one `/communication/batch` envelope on onprem and
-cloud (both measured), one by one on any other variant.
-
-| Path | Trace |
-|---|---|
-| outline: class, interface, program, include | `GET <object>/objectstructure` |
-| outline: function group | `GET <group>/objectstructure`, `GET <its first listed include>/objectstructure` |
-| part: class or interface, by address | the outline; one source `GET` per distinct include |
-| part: class or interface, by `ref` | one source `GET` per distinct include (no outline, no navigation) |
-| part: program, include or function group, by address | the outline (a group: both); the source `GET` of the link include of every local class whose `definition` side is a target; one envelope: every target but handlers navigated (a local class's definition with that source as the body); one source `GET` per distinct `address.include` not yet read (spec §4.1, "One include") |
-| part: program, include or function group, by short form | the outline (a group: both); the source `GET` of the link include of every local class whose `definition` side is a target; **one envelope** holding every navigation of the call: each provisional candidate of a short form (without a body; its answer resolves it and is its start, spec §1.4) and every other target but handlers (a local class's definition with its link include's source as the body); one source `GET` per distinct `address.include` not yet read; then each resolved target located and checked in its text |
-| part: program, include or function group, by `ref` | the source `GET` of a local class definition's link include where one is a target; one envelope: every target but handlers navigated; one source `GET` per distinct include not yet read; no outline |
-| part: an event handler, by address or short form | the outline; the context metadata (spec §2.1's cost: one program read, or an include's and its program's, none in a function group); the source `GET` of `address.include`; **never a navigation** |
-| part: an event handler, by `ref` | the context metadata as above; the source `GET` of `address.include` (the outline count is the `ref`'s, spec §4.1); no outline; **never a navigation** |
-| part: several targets in one include | as above, the source `GET` once |
-| part: targets in two includes | as above, one source `GET` per include |
-| part: function module (`FUGR/FF`, as the object or by address or `ref`) | the module's source `GET` (no outline, no navigation) |
-| part with `source` and `outline` given (the locked write) | navigation where the path above has it (a local class's definition with `source.text` as the body; never an event); for an event handler target the context metadata `GET`s of spec §2.1; **no outline request, no source `GET`** |
-| part: a local class's `definition` side, program, include or function group | the outline (by address); the source `GET` of the include the element's link names; its navigation with that source as the body (in the envelope); an answer in another include is `start_mismatch` `include`, and **no further request** follows (no `GET` of that include). Its `implementation` side: navigation without a body, as any element |
-| `interfaces`: class or interface | one source `GET` per distinct include holding a kept method's definition block (SAP's position: no navigation); no outline request |
-| `interfaces`: program, include or function group | the source `GET` of every distinct include a local class's link names; then one envelope: every form, module and local interface asked navigated without a body, every local method asked navigated without a body (its answer gives its `address.include`), every local class with its link include's source as the body; then one source `GET` per distinct include not yet read; an answer outside its unit is that element's refusal (spec §4.1); no outline request (it is given), no navigation of an event |
-| `interfaces`: a local method asked (alone or with others) | its local class's definition as that row prescribes (the class's link include's `GET`, the class navigated with that source as the body), also when the filter excluded the class; and the method's own navigation without a body for its canonical address, in the same envelope |
-| `interfaces`: a local interface method asked (alone or with others) | its local interface's definition: the interface navigated **without a body** (measured: `PN` answers its `INTERFACE` statement, design §2), also when the filter excluded the interface; then the source `GET` of its include; no navigation of the method (it has no implementation: its address keeps its link's include) |
-| `interfaces`: only events, function modules and informational elements asked | none |
-| `member` | none (it reads the outline given) |
-| `insertion` | navigation where its container's `part` has it; no outline request, no source `GET` |
-| update | spec §5.8, the write-path trace table |
+The requests of every call and their order are defined once, in design §4.5 (its target table
+and its part-read, interfaces, partial-update and standalone-`resolve` sequences); this spec
+restates none of them. "Navigation" there is one request per element, all of one call in one
+`/communication/batch` envelope on onprem and cloud (both measured), one by one on any other
+variant. Every trace test below asserts §4.5 exactly: any request it does not name, or any other
+order, fails the test. `member` makes no request; `insertion` makes its container's
+navigations only.
 
 
 ## 3. interfaces-adt, adt-clients, adt-strategies
@@ -638,7 +624,7 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
 ### 4.1 Behaviour
 
 - `new AdtCodeAnalyzer(options: AdtCodeAnalyzerOptions)` implements `outline` and `part` by the
-  traces of spec §2.3. It builds members only through `options.client`: over `options.connection`,
+  sequences of design §4.5. It builds members only through `options.client`: over `options.connection`,
   and over `new AdtBatchConnection(options.connection, { endpoint: 'communication' })` for the
   envelope. It never calls `makeAdtRequest` and writes no ADT path beyond the shape constants of
   spec §2.2.
@@ -765,11 +751,16 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   navigation, a short form of a form matched with no request, a full address and a `ref`
   returned as they are with no request, a refusal per target; `outline()` answering no
   `address` or `ref` for a provisional element.
-- **Traces** (unit, recording connection): every row of spec §2.3 exactly, per variant; a function
-  module never requests an outline; `source` given makes no source `GET`.
+- **Traces** (unit, recording connection): every row of design §4.5's target table and each of
+  its sequences exactly, per variant, alone and mixed: a handler and a form in one part read (the
+  outline, the context metadata, the envelope with the form only, one source `GET`); a function
+  module beside a form of its group (the module neither in the outline request's purpose nor in
+  the envelope; its source `GET`); a short form and a full address in one call (one envelope, the
+  resolved candidate not navigated again); `source` and `outline` given (no outline, no source
+  `GET`); a function module alone never requests an outline.
 - **No limits** (unit): 500 navigation targets go in one envelope, uncapped; SAP's refusal of the
   envelope is the `SapAnswer`, never a partial success.
-- **Interfaces** (unit, recording connection, the trace of spec §2.3 exactly):
+- **Interfaces** (unit, recording connection, design §4.5's sequence exactly):
   - a form whose opening statement runs over several lines with `USING`, `CHANGING`, `TABLES`,
     `RAISING`, a `"` comment, a `*` comment line and a literal holding a `.` inside it: `text`
     is the exact source through the closing period, its lines right; a module `MODULE x INPUT.`
@@ -787,10 +778,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
     `PE` or `PLE` fragment, run over every path (part by address, short form and `ref`,
     `interfaces`, the locked write);
   - a local interface; a local method (`PLM`) answers its local class's `definition` entry, with
-    the class's reads and the method's own navigation without a body (spec §2.3's local-method
-    row); a local interface method (`PNM`) answers its local interface's `definition` entry,
-    the interface navigated without a body and **the method not navigated** (spec §2.3's
-    local-interface-method row); events, function modules and informational elements answer
+    the class's reads and the method's own navigation without a body (design §4.5's `PLM` row); a local interface method (`PNM`) answers its local interface's `definition` entry,
+    the interface navigated without a body and **the method not navigated** (design §4.5's `PNM` row); events, function modules and informational elements answer
     nothing and cause no request; only such elements asked: zero requests; a class's and an interface's methods: their
     declarations, one source `GET` per include, no navigation;
   - SAP refusing one navigation inside the envelope, and one include's `GET`: only those
@@ -815,7 +804,7 @@ is the owner's to change.
 ### 4.4 Interfaces
 
 `interfaces(object, elements, { version, outline })` answers, per element, the interface of
-design §6.1, by the trace of spec §2.3:
+design §6.1, by design §4.5's sequence:
 
 | Element | `ElementInterface` | How |
 |---|---|---|
@@ -831,7 +820,9 @@ design §6.1, by the trace of spec §2.3:
   envelope) or its include's source `GET` is that element's `SapAnswer`; a scanner refusal
   (`start_mismatch`, `no_end`, `unlexable`, `inside_macro`) is that element's `AnalyzerRefusal`. The other elements answer. SAP's
   refusal of the envelope itself is the call's `SapAnswer`, never a partial success.
-- No limit: every element asked is navigated, in one envelope; every entry's text is answered.
+- No limit: every element design §4.5 marks for navigation is navigated, in one envelope (a
+  local interface method, a class's or interface's element, a handler and a function module are
+  not); every entry's text is answered.
 - Event handlers have no interface; nothing here reads or classifies them.
 
 ## 5. mcp-abap-adt 24.3.0
@@ -893,13 +884,7 @@ SAP's navigation named (spec §4.1, "One include"); a local method whose navigat
 carries no address and answers its refusal.
 
 - `kinds` and the answer without `view` call no `interfaces` and stay as they are.
-- **The extra reads**, per call with `parts` (spec §2.3): for a class or an interface one source
-  `GET` per distinct include holding a kept method's declaration, no navigation; for a program,
-  an include or a function group the link includes of the kept local classes and of the local
-  classes of kept local methods (their definitions are navigated with that source), one envelope of
-  navigations (one per kept form, module, local class, local interface and local method, per
-  local class of a kept local method, and per local interface of a kept local interface method)
-  and one source `GET` per distinct include not yet read. A filter that
+- **The extra reads**, per call with `parts`: design §4.5's interfaces sequence; a filter that
   keeps only events, function modules and informational elements adds none.
 - **Cloud**: programs have no outline there. `PROG/P` is not in the cloud's `object_type`
   (`OUTLINE_TYPES` in `handleGetObjectOutline.ts`), so the schema refuses it before any request
@@ -1023,7 +1008,8 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
   asked, `kinds` only when asked).
 - **Interfaces in `parts`** (unit, recording connection, the shipped analyzer): every
   `interface` shape of spec §5.3 on the recorded program and function group; the trace exactly:
-  the outline, then the envelope and the include `GET`s of spec §2.3; for a class and an
+  the outline, then design §4.5's interfaces sequence (the link-include sources, then the
+  envelope, then the remaining source `GET`s); for a class and an
   interface every kept method's declaration text in the answer (its `definitionBlock`), with one
   source `GET` per distinct include and no navigation; a filter keeping one local method and not
   its class answers the class's definition entry; two methods of one class name one entry;
@@ -1033,15 +1019,11 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
   `object_structure` with `view: "parts"` answers the same.
 - **Write path through the real analyzer** (unit; recording connection; the shipped
   `AdtCodeAnalyzer` and scanner, not a fake):
-  - the happy path's trace is exactly, per case ("outline" is one `GET …/objectstructure`, a
-    function group's two, a function module's none):
-
-    | Case | Trace |
-    |---|---|
-    | full address, `ref`, include-relative diff, include container | `LOCK`; source `GET`; outline; navigation (program elements but events, which are never navigated); `PUT`; `UNLOCK` |
-    | at least one short form | outline (before the lock, for the include); for a local method's short form its navigation (`resolve`, before the lock); `LOCK`; source `GET`; outline; navigation (program elements but events, which are never navigated); `PUT`; `UNLOCK` |
-    | an event handler edit | `LOCK`; source `GET`; the context metadata `GET`s (spec §2.1: the program's, or the include's then its program's; none in a function group); outline; `PUT`; `UNLOCK` (no navigation) |
-    | a handler edit and a form edit in one include | `LOCK`; source `GET`; the context metadata `GET`s; outline; navigation (the form's); `PUT`; `UNLOCK` |
+  - the happy path's trace is exactly design §4.5's partial-update sequence, for each of: a full
+    address, a `ref`, an include-relative diff and an include container; a short form (the
+    pre-lock outline, and the pre-lock envelope when it matches a local method); a handler edit
+    by address and by short form (the context metadata after the source `GET`, before O; no
+    navigation for the handler); a handler and a form in one include;
 
     `LOCK` and `UNLOCK` stateful, the rest stateless. The `PUT` body is T with the edits applied,
     byte for byte. Any request beyond its row fails the test: a second source `GET`, an outline

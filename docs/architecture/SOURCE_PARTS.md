@@ -254,7 +254,8 @@ each:
 - `getObjectOutline` (the outline);
 - `getNavigationTarget` (an element's start, programs and function groups only, never an event;
   for a local class's definition with the include's source as the body, §5.2);
-- the include's source read.
+- the include's source read;
+- the program's and the include's metadata reads, for an event handler's `GET` context (§5.2).
 
 The one-member-one-endpoint rule therefore holds for every member it calls, while the analyzer
 chains them. This is the same line adt-clients' decision 15 draws for a consumer's sequence:
@@ -373,8 +374,10 @@ of that event's handlers in its include, so a changed count is refused without a
 (§5.2). The model reads nothing inside a `ref`. A `ref` is
 checked before it is used:
 
-- it must decode, and its include must lie under the object's own ADT address (a plain prefix
-  check), else `ref_invalid`;
+- it must decode, and its include must have a shape the object can hold (the class's own
+  includes; a program's own source or any program include; a function group's includes and
+  modules), by plain string comparison, else `ref_invalid`; that a program include is the
+  program's own is checked on the outline under the lock for a write, not on a read;
 - the located block must pass the identity check (§5.2) against the address the `ref` carries; a
   stale `ref` is refused `start_mismatch` and the model reads the outline again.
 
@@ -535,7 +538,9 @@ refused otherwise or when both readings fit (`GET TIME.`): the scanner never gue
 `GET` refuses every handler whose range a scan over its line decides. The documentation's
 alphabetical list is marked out of maintenance and lacks the EML `GET PERMISSIONS`, so the
 ordinary forms are a closed table changed only with a documentation reference. The rule reads
-only the include, so no read of a handler needs the outline for it.
+the include and its context metadata (one read for a program, two for a program include, none
+in a function group), never the outline, so a handler's `ref` read needs no outline. The
+analyzer reads the metadata and hands the scanner the context; the scanner reads nothing.
 
 ### 5.3 A function module
 
@@ -634,9 +639,12 @@ called, without reading any of them:
   methods of a local class, and the class) name the same entry.
 - **The cost** is the view's, and only for the elements the filters keep. A class or an
   interface: one source read per distinct include holding a kept method's declaration, no
-  navigation. A program, an include or a function group: the outline, then one envelope of
-  navigations (one per kept form, module, local class, local interface, and per local class of a
-  kept method), then one source read per distinct include they answer. Events and function
+  navigation. A program, an include or a function group: the outline; the source of every
+  include a kept local class's (or a kept local method's class's) link names, since its
+  definition is navigated with that source as the body; then one envelope of navigations (one
+  per kept form, module, local class, local interface and local method); then one source read per
+  distinct include not yet read. An answer in another include than the element's is that
+  element's refusal, with no read of that include. Events and function
   modules add nothing; a program without forms, modules and local classes costs the outline
   alone.
 - **Cloud.** Programs have no outline there, so no interfaces; a function group's are served as
@@ -666,10 +674,12 @@ adt-clients takes the whole source, always. **Activation stays a separate call.*
 The sequence, one snapshot under one lock. Before it, the include of the edits must be known, to
 know the lock target: a full address, a `ref`, an include-relative diff and an insert into an
 include name it, and the call reads nothing before the lock; a **short form** names none, so the
-call reads the outline once before the lock, only to find that include. That outline is not
+call reads the outline once before the lock, only to find that include, and for a local method's
+short form also navigates it (its include is the one SAP names, §5.2). That outline is not
 trusted for anything else: everything is checked again on the one outline under the lock. So
 there are two traces: `LOCK`, source, outline, navigation, `PUT`, `UNLOCK`; and, with a short
-form, one outline before the `LOCK`, then the same.
+form, one outline (and a local method's navigation) before the `LOCK`, then the same. An event
+handler's edit adds its context metadata reads under the lock (§5.2).
 
 1. **Lock** the lock target of the include (table below).
  From here on, whatever ends the call

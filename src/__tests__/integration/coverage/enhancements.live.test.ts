@@ -29,6 +29,7 @@ import {
   liveSuite,
   throughServer,
 } from '../helpers/live';
+import { assertEquals } from '../helpers/liveAssert';
 import { member, payloadOf, succeeded } from './ownObjects';
 
 /** The names a search table lists of `type`: a header, then name, type, … per line. */
@@ -127,7 +128,27 @@ liveSuite(['cloud'], 'Source code plugin reads refused', () => {
       const payload = payloadOf(read);
       assert.equal(member(payload, 'status'), 403, read.text);
       assert.equal(member(payload, 'step'), 'read enhancement source');
-      assert.ok(read.text.includes('SADT_RESOURCE'), read.text);
+      assert.equal(
+        member(payload, 'adt_type'),
+        'ExceptionResourceNoAuthorization',
+        read.text,
+      );
+      const messages = member(payload, 'messages');
+      const first: unknown = Array.isArray(messages) ? messages[0] : undefined;
+      const t100 = member(first, 't100');
+      assertEquals(
+        {
+          code: member(first, 'code'),
+          id: member(t100, 'id'),
+          no: member(t100, 'no'),
+        },
+        {
+          code: 'ExceptionResourceNoAuthorization',
+          id: 'SADT_RESOURCE',
+          no: '003',
+        },
+      );
+      assert.equal(typeof member(first, 'text'), 'string', read.text);
     });
   });
 });

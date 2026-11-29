@@ -403,10 +403,34 @@ describe('GetEnhancementImpl', () => {
     });
     assert.equal(r.isError, true);
     const payload = JSON.parse(text(r));
-    assert.equal(payload.status, 403);
-    assert.match(text(r), /No authorization to access the resource/);
+    // SAP's error whole: its status, its exception type and namespace, its
+    // message with its T100 key, and the document it came in.
+    assert.deepStrictEqual(
+      {
+        status: payload.status,
+        adt_type: payload.adt_type,
+        namespace: payload.namespace,
+        messages: payload.messages,
+        raw_body: payload.raw_body,
+        step: payload.step,
+      },
+      {
+        status: 403,
+        adt_type: 'ExceptionResourceNoAuthorization',
+        namespace: 'com.sap.adt',
+        messages: [
+          {
+            type: 'E',
+            text: 'No authorization to access the resource',
+            code: 'ExceptionResourceNoAuthorization',
+            t100: { id: 'SADT_RESOURCE', no: '003' },
+          },
+        ],
+        raw_body: refusal,
+        step: 'read enhancement source',
+      },
+    );
     assert.doesNotMatch(text(r), /has no source/);
-    assert.equal(payload.step, 'read enhancement source');
     assert.equal(connection.calls.length, 1);
   });
 

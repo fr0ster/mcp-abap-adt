@@ -674,9 +674,17 @@ describe('the MCP tool surface', () => {
    * **24.2.0: `RuntimeGetGatewayErrorLog` is served on the cloud too.** The
    * gateway error feed answers there (adt-strategies 0.28.0 reads its cloud
    * ids, `{kind}/{opid}/{timestamp}`); the tool was on premise only.
+   *
+   * **24.3.0: `GetMainPrograms` and `GetEnhancementImpl` are served on the
+   * cloud too.** interfaces-adt 34.2.0 lists `mainPrograms` on the cloud
+   * `PROG/I` row (measured on ABAP cloud, 2026-11-29); the cloud answers a
+   * source code plugin read `403` `SADT_RESOURCE 003`, which the tool answers
+   * as SAP gave it (the owner's decision, 2026-11-29).
    */
   const WIDENED: Record<string, string> = {
     'system/RuntimeGetGatewayErrorLog': 'cloud, onprem',
+    'readonly/GetMainPrograms': 'cloud, onprem',
+    'readonly/GetEnhancementImpl': 'cloud, onprem',
   };
   it('changes no tool availability', () => {
     const now = availability(current);

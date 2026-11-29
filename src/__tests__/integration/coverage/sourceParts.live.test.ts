@@ -14,8 +14,9 @@
  *   and a function module whole;
  * - a program's interfaces in the parts view, each equal to its lines;
  * - an event twice: both handlers by occurrence;
- * - local classes in two includes: a definition read from the include SAP
- *   names, at `CLASS … DEFINITION`.
+ * - a function group whose local classes are defined in an include of their
+ *   own: a definition read from the include SAP names, at
+ *   `CLASS … DEFINITION`.
  */
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
@@ -683,15 +684,15 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
   });
 
   it('local classes in two includes: a definition read from the include SAP names, at CLASS … DEFINITION', async () => {
-    const name = configured('two_includes_program_name');
+    const name = configured('two_includes_function_group_name');
     if (name === undefined) {
-      throw new Error('source_parts_read: no two_includes_program_name');
+      throw new Error('source_parts_read: no two_includes_function_group_name');
     }
     const answer47 = await liveCall('GetObjectOutline', {
-      object_type: 'PROG/P',
+      object_type: 'FUGR/F',
       object_name: name,
       view: 'parts',
-      element_types: ['PROG/PL'],
+      element_types: ['FUGR/PL'],
     });
     const view = payloadOf('GetObjectOutline parts', answer47);
     const definition = list(view.elements).find(
@@ -699,7 +700,7 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
     );
     assert.ok(definition !== undefined, 'a local class definition is listed');
     const answer48 = await liveCall('GetSourcePart', {
-      object_type: 'PROG/P',
+      object_type: 'FUGR/F',
       object_name: name,
       targets: [{ ref: member(definition, 'ref') }],
     });

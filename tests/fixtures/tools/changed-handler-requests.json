@@ -5857,7 +5857,7 @@
   },
   "cloud HandlerGet PACKAGE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
   },
   "cloud HandlerGet PACKAGE part=draft": {
     "requests": [],
@@ -5901,7 +5901,7 @@
   },
   "cloud HandlerGet DOMAIN part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet DOMAIN part=draft": {
     "requests": [
@@ -5967,7 +5967,7 @@
   },
   "cloud HandlerGet DATA_ELEMENT part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet DATA_ELEMENT part=draft": {
     "requests": [
@@ -6049,7 +6049,7 @@
   },
   "cloud HandlerGet TABLE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet TABLE part=draft": {
     "requests": [
@@ -6131,7 +6131,7 @@
   },
   "cloud HandlerGet STRUCTURE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet STRUCTURE part=draft": {
     "requests": [
@@ -6197,7 +6197,7 @@
   },
   "cloud HandlerGet TABLE_TYPE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet TABLE_TYPE part=draft": {
     "requests": [
@@ -6279,7 +6279,7 @@
   },
   "cloud HandlerGet DDL part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet DDL part=draft": {
     "requests": [
@@ -6361,7 +6361,7 @@
   },
   "cloud HandlerGet SERVICE_DEFINITION part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet SERVICE_DEFINITION part=draft": {
     "requests": [
@@ -6462,7 +6462,7 @@
   },
   "cloud HandlerGet SERVICE_BINDING part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
   "cloud HandlerGet SERVICE_BINDING part=draft": {
     "requests": [],
@@ -6522,7 +6522,7 @@
   },
   "cloud HandlerGet CLASS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet CLASS part=draft": {
     "requests": [
@@ -6659,7 +6659,7 @@
   },
   "cloud HandlerGet LOCAL_TEST_CLASS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
   },
   "cloud HandlerGet LOCAL_TEST_CLASS part=draft": {
     "requests": [],
@@ -6711,7 +6711,7 @@
   },
   "cloud HandlerGet LOCAL_TYPES part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
   },
   "cloud HandlerGet LOCAL_TYPES part=draft": {
     "requests": [],
@@ -6763,7 +6763,7 @@
   },
   "cloud HandlerGet LOCAL_DEFINITIONS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
   },
   "cloud HandlerGet LOCAL_DEFINITIONS part=draft": {
     "requests": [],
@@ -6815,7 +6815,7 @@
   },
   "cloud HandlerGet LOCAL_MACROS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
   },
   "cloud HandlerGet LOCAL_MACROS part=draft": {
     "requests": [],
@@ -6875,7 +6875,7 @@
   },
   "cloud HandlerGet PROGRAM part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
   },
   "cloud HandlerGet PROGRAM part=draft": {
     "requests": [],
@@ -6907,11 +6907,11 @@
   },
   "cloud HandlerGet INCLUDE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=INCLUDE. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
   },
   "cloud HandlerGet INCLUDE part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INCLUDE. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
   },
   "cloud HandlerGet INCLUDE part=size": {
     "requests": [
@@ -6934,12 +6934,20 @@
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet INCLUDE part=main_programs": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/programs/includes/incl_a/mainprograms",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.programs.includes.mainprograms+xml"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "cloud HandlerGet INCLUDE part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=INCLUDE. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
   },
   "cloud HandlerGet INTERFACE part=source": {
     "requests": [
@@ -6995,7 +7003,7 @@
   },
   "cloud HandlerGet INTERFACE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet INTERFACE part=draft": {
     "requests": [
@@ -7061,7 +7069,7 @@
   },
   "cloud HandlerGet FUNCTION_GROUP part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=draft": {
     "requests": [
@@ -7157,7 +7165,7 @@
   },
   "cloud HandlerGet FUNCTION_MODULE part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_MODULE part=draft": {
     "requests": [
@@ -7239,7 +7247,7 @@
   },
   "cloud HandlerGet BEHAVIOR_DEFINITION part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet BEHAVIOR_DEFINITION part=draft": {
     "requests": [
@@ -7321,7 +7329,7 @@
   },
   "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=draft": {
     "requests": [
@@ -7466,7 +7474,7 @@
   },
   "cloud HandlerGet METADATA_EXTENSION part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet METADATA_EXTENSION part=draft": {
     "requests": [
@@ -7532,7 +7540,7 @@
   },
   "cloud HandlerGet UNIT_TEST part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
   "cloud HandlerGet UNIT_TEST part=draft": {
     "requests": [],
@@ -7576,7 +7584,7 @@
   },
   "cloud HandlerGet CDS_UNIT_TEST part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
   },
   "cloud HandlerGet CDS_UNIT_TEST part=draft": {
     "requests": [],
@@ -7628,7 +7636,7 @@
   },
   "cloud HandlerGet TRANSPORT part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
   "cloud HandlerGet TRANSPORT part=draft": {
     "requests": [],
@@ -7672,7 +7680,7 @@
   },
   "cloud HandlerGet TABLE_SETTINGS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
   },
   "cloud HandlerGet TABLE_SETTINGS part=draft": {
     "requests": [],
@@ -7730,7 +7738,7 @@
   },
   "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
   "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=draft": {
     "requests": [],
@@ -7788,7 +7796,7 @@
   },
   "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=draft": {
     "requests": [],
@@ -7832,7 +7840,7 @@
   },
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: Invalid option: expected one of \"source\"|\"metadata\"|\"urls\"|\"contents\"|\"object_structure\"|\"node_structure\"|\"virtual_folders\"|\"activation_status\"|\"activation_results\"|\"size\"|\"source_part\"|\"outline\"|\"draft\" at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=draft": {
     "requests": [],

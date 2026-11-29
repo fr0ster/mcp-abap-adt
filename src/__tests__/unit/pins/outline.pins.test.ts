@@ -1,7 +1,7 @@
 /**
  * `GetObjectOutline`, pinned by literal (plan D5): one key per value of its
- * `object_type` on each variant — class, interface and function group on
- * both, the program on premise only (the cloud has none). Each request is
+ * `object_type` on each variant — class, interface, program and function
+ * group on both (the cloud's programs are SAP's own). Each request is
  * D1's measured one: `GET <object uri>/objectstructure` with Accept
  * `application/vnd.sap.adt.objectstructure.v2+xml`, the version stated.
  * SAP's answers are the documents D1 captured.
@@ -93,6 +93,21 @@ pinCases([
   {
     tool: 'GetObjectOutline',
     variant: 'onprem',
+    stand: 'recording',
+    args: { object_type: 'PROG/P', object_name: 'ZMCP_D1_9E25_PR' },
+    answers: PROGRAM,
+    expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/programs/programs/zmcp_d1_9e25_pr/objectstructure?version=active',
+        headers: { Accept: 'application/vnd.sap.adt.objectstructure.v2+xml' },
+        body: undefined,
+      },
+    ],
+  },
+  {
+    tool: 'GetObjectOutline',
+    variant: 'cloud',
     stand: 'recording',
     args: { object_type: 'PROG/P', object_name: 'ZMCP_D1_9E25_PR' },
     answers: PROGRAM,

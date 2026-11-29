@@ -181,7 +181,7 @@ describe('the input schema every binary lists, per system type (WRITE_LISTED_SCH
     }
     assert.deepStrictEqual(Object.fromEntries(kinds), {
       onprem: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/F'],
-      cloud: ['CLAS/OC', 'INTF/OI', 'PROG/I', 'FUGR/F'],
+      cloud: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/F'],
     });
   });
 

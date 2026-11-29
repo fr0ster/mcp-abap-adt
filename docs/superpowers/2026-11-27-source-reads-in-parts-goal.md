@@ -32,9 +32,12 @@ element, or a diff relative to the element it read, and the server writes the wh
      lives only in a program's global context: a program or its include, a function group's
      include, or a global class's local includes (`CLASS` cannot stand in a procedure). For a
      global class's local includes, SAP's class outline gives every block's position. For a
-     program or a function group, SAP's navigation gives the definition's start when the
-     include's source is sent with the request (measured: without it, SAP lands on
-     `CLASS … IMPLEMENTATION`); the block runs to the first `ENDCLASS` after it. A local method's
+     program or a function group, SAP's navigation gives the definition's start: first with the
+     include's source sent with the request, then without it; the answer used is the one whose
+     line is `CLASS <name> DEFINITION`, read from the include SAP names (measured: in a one-include
+     program the body leads to the definition, in a program with separate definition and
+     implementation includes the request without the body does); the block runs to the first
+     `ENDCLASS` after it. Neither answering the definition is refused. A local method's
      interface is its class's definition block. A local class's event is not a part of its own;
      it is declared in that definition block.
    - **An event's start is found by the scanner, never by navigation**, which on events dumps or

@@ -241,7 +241,8 @@ It is **not a member** of any object client and builds **no request**: it never 
 each:
 
 - `getObjectOutline` (the outline);
-- `getNavigationTarget` (an element's start, programs and function groups only);
+- `getNavigationTarget` (an element's start, programs and function groups only, never an event;
+  for a local class's definition with the include's source as the body, §5.2);
 - the include's source read.
 
 The one-member-one-endpoint rule therefore holds for every member it calls, while the analyzer
@@ -311,7 +312,7 @@ be read as a part, and the outline marks which (`readable`):
 | Object | Readable, on these sides | Informational only |
 |---|---|---|
 | class, interface | every element whose links carry a block position, on each side SAP gives one: `definition` (a `definitionBlock`), `implementation` (an `implementationBlock`). The class itself has both. | elements with no block position (an alias, a friend, the text pool link) |
-| program, include, function group | the kinds of the scanner's table (§5.2), on the sides that table gives | every other kind: data, types, constants, parameters and the other declarations; includes (`PROG/I`, `FUGR/I`: read them as their own objects); the text pool |
+| program, include, function group | the kinds of the scanner's table (§5.2), on the sides that table gives | every other kind: data, types, constants, parameters and the other declarations; a local class's event (`PLE`), declared in its class's definition block and read with it; includes (`PROG/I`, `FUGR/I`: read them as their own objects); the text pool |
 | function group's function module (`FUGR/FF`) | its whole source, as the function module itself (§5.3) | — |
 
 An informational element is listed with its kind, name, scope and include, so the model knows it
@@ -385,15 +386,32 @@ element.
 1. **Find the element.** The outline names it, with its include and its name fragment. For a
    function group, the analyzer reads the group's outline for its includes, then the outline of
    one include, which answers the whole group (§2).
-2. **Find the start.** Navigation on the element's link gives its start line. For a local
-   method, the link is the `implementationIdentifier` (a function group's definition link is
-   refused on both systems; onprem a program's two links are one href). The include is the answer's, which may be another
-   include of the object than the link's. The start is then checked, not trusted: the identity check must find
-   `METHOD <name>` inside `CLASS <scope> IMPLEMENTATION`, else `start_mismatch`. The method's
-   declaration is read as part of its local class's definition. A local class's link navigates
-   to one of its two statements, not always the definition (§2, 2026-11-29); where the
-   `definition` side is asked and the start read is the implementation, the definition's start
-   is found as §6.1 states.
+2. **Find the start.** Navigation on the element's link gives its start line, **except for an
+   event**, which is never navigated (§2, 2026-11-29: SAP's handler dumps or refuses on events).
+   For a local method, the link is the `implementationIdentifier` (a function group's definition
+   link is refused on both systems; onprem a program's two links are one href). The include is
+   the answer's, which may be another include of the object than the link's. The start is then
+   checked, not trusted: the identity check must find `METHOD <name>` inside
+   `CLASS <scope> IMPLEMENTATION`, else `start_mismatch`. The method's declaration is read as part
+   of its local class's definition.
+   - **A local class's definition** is navigated with the source of the include its link names
+     sent as the request's body: SAP then answers `CLASS <name> DEFINITION` (measured, §2,
+     2026-11-29; without the body it answered the `IMPLEMENTATION` where both share an include).
+     The block runs to the first `ENDCLASS` after that statement. Its implementation is navigated
+     without a body. Either start is checked by the identity rule; a start that reads as the other
+     side is `start_mismatch` `side`, and the scanner never searches for one. A local class lives
+     only in a program's global context (`CLASS` cannot stand in a procedure); in a global class's
+     local includes the class outline gives the positions (§5.1).
+   - **An event's start is the scanner's.** The outline names the event and its include; the
+     scanner finds, in that include alone, every statement that opens that event (§5.2's table,
+     the name compared as the identity rule does). An event block may occur more than once: the
+     ABAP keyword documentation (*Event blocks*, `ABENEVENT_BLOCKS`) states that, except for
+     `AT SELECTION-SCREEN …` and `GET …`, an event block can be specified several times in a
+     program, and that all blocks of an event are executed in the order they occur. So every
+     occurrence in the include is one part, its blocks in source order, each with its own lines.
+     None is refused; no other include is searched. The same documentation states that
+     `START-OF-SELECTION` can also exist implicitly (statements outside any processing block); an
+     implicit block has no statement, so it is not found and not part of the answer.
 
 3. **Find the end.** The block-end scanner finds it from the include's text and the start.
 
@@ -425,7 +443,7 @@ kind is informational (§5.0) and refused as a part, naming the kind:
 | local class (`PL`) | implementation | `CLASS <name> IMPLEMENTATION` | the first `ENDCLASS` |
 | local method (`PLM`) | implementation | `METHOD <name>` | the first `ENDMETHOD` |
 | local interface (`PN`) | definition | `INTERFACE <name>`, with neither `DEFERRED` nor `LOAD` | the first `ENDINTERFACE` |
-| event (`PE`) | implementation | the event statement the outline names (`START-OF-SELECTION`, `AT SELECTION-SCREEN …`, …) | the last statement before the next statement that opens an event block or one of `FORM`, `MODULE`, `FUNCTION`, `CLASS … IMPLEMENTATION`, or before the include's end; the blank and comment lines between are not part of it |
+| event (`PE`) | implementation | the event statement the outline names (`START-OF-SELECTION`, `AT SELECTION-SCREEN …`, …), found by the scanner, every occurrence in the include | the last statement before the next statement that opens an event block or one of `FORM`, `MODULE`, `FUNCTION`, `CLASS … IMPLEMENTATION`, or before the include's end; the blank and comment lines between are not part of it |
 
 A local method's `definition` side is not in the table: it is read as part of its local class's
 `definition` (§2: SAP's navigation refuses its declaration link).
@@ -493,6 +511,11 @@ source:
 - **A part is whole lines**, from the block's first line to its last, exactly as SAP holds them
   (the goal's invariant). Because `end` stops before the period (§2), whole lines are what
   carries the period.
+- **An event of several blocks** (§5.2) is one part made of its blocks in source order, each
+  whole lines with its own first and last line; the lines between them are not part of it.
+  Replacing it by element, or an element-relative diff of it, is refused (`event_repeated`,
+  naming each block's lines), since one new text has no single place; a `relative_to: "include"`
+  diff stays open for it.
 - **Locating and checking are two steps.** Locating gives the block's start (SAP's position for a
   class or an interface, navigation elsewhere) and derives its end with the scanner from the text,
   for every kind. Checking runs the same lexer and decides whether the block's whole lines hold
@@ -558,7 +581,7 @@ called, without reading any of them:
 |---|---|---|
 | a class's or an interface's method | its signature, in the class's (the interface's) definition | the `definition` part of the class itself (§5.1): SAP's position, no new read |
 | form (`PU`), dialog module (`PM`) | its opening statement, `FORM x USING … CHANGING ….` or `MODULE x INPUT.` | navigation gives the start; the scanner finds the statement's closing period |
-| local class (`PL`), local interface (`PN`) | its definition block: its methods' signatures, no bodies | navigation gives the start when it answers the definition statement; see below |
+| local class (`PL`), local interface (`PN`) | its definition block: its methods' signatures and events, no bodies | navigation gives the start: a local class's with the include's source as the body (§5.2) |
 | local method (`PLM`), local interface method (`PNM`) | named by its local class's (interface's) definition block | no read of its own |
 | event (`PE`) | none | no read |
 | function module (`FUGR/FF`) | named in the group's outline; its interface is its own read | no read |
@@ -566,18 +589,9 @@ called, without reading any of them:
 - **Text as SAP holds it.** A form's or a module's interface is the exact source from the
   statement's first keyword to its closing period: comments, line ends and blanks inside it kept.
   A definition block is the `definition` part of §5.2, whole lines.
-- **A local class's definition start.** Navigation answers the definition statement in an include
-  that holds the definition alone, and the implementation statement where both share an include
-  (§2, 2026-11-29). When the lexer reads the navigated statement as `CLASS <name> DEFINITION`, that
-  is the start. When it reads `CLASS <name> IMPLEMENTATION`, SAP has not stated the definition's
-  start, and the scanner finds it in **the same include**, the one SAP named and navigation
-  answered: the one `CLASS <name> DEFINITION` statement that opens a declaration part
-  (`DEFINITION DEFERRED`, `DEFINITION LOCAL FRIENDS` and `DEFINITION LOAD` open none), up to the
-  first `ENDCLASS` after it. None, or more than one, is refused for that element; no other
-  include is searched. A local class lives only in a program's global context (`CLASS` cannot
-  stand in a procedure), and in a global class's local includes the class outline gives the
-  position, so this search is used only for programs, their includes and function groups. The
-  same rule serves the `definition` part of a local class (§5.2).
+- **A local class's definition start** is SAP's navigation with the include's source as the body
+  (§5.2); the block runs to the first `ENDCLASS` after it. No scanner search for a definition.
+- **An event** has no interface and is never navigated.
 - **Per element, never all or nothing.** An element whose navigation SAP refuses, or whose
   statement the scanner refuses, carries that refusal in place of its interface; the outline still
   answers. SAP's refusal of the whole envelope is the outline call's answer.

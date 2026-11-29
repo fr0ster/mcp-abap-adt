@@ -67,7 +67,7 @@ requests made (zero where the refusal comes before any). The task that writes it
 | `not_found` | 4.11: a short form with no match; a target not in the outline; 4.11a: an `interfaces` address not in the outline |
 | `ambiguous` | 4.11: a short form with two matches, every address listed |
 | `not_readable` | 4.9: `informational` (a data element, a `PLE`), `abbreviated_name` |
-| `get_unclassified` | 4.5: `both` (`GET TIME.`), `neither` (`GET spfli INTO x.`, `GET.`); 5.9: a handler `replace` spanning one |
+| `get_unclassified` | 4.5: `both` (`GET TIME.`), `neither` (`GET spfli INTO x.`, `GET.`), `no_context` (an include with no or two `contextRef`s); 5.9: a handler `replace` spanning one |
 | `event_count_mismatch` | 4.5: counts differ, one entry for two handlers; 4.10: a stale `ref`'s count; 5.9: under the lock |
 | `duplicate_address` | 4.9: two entries of one full address (not an event) |
 | `ref_invalid` | 4.10: `undecodable`, `foreign_include` |
@@ -230,6 +230,15 @@ it; the same task, the same repository).
   another include is the analyzer's `start_mismatch` `include`).
 - Commits: `chore(deps): interfaces-adt <version>`; `feat(utils): getNavigationTarget sends the source body`.
 
+**Task 4.0b — adt-strategies: the logical-database context readings** (in PR B).
+- Files: `packages/adt-strategies/src/results/programContext.ts`, `src/index.ts`; the recorded
+  metadata of a program with a logical database, one without and an include with one
+  `contextRef` (Live, onprem, read-only: recorded sanitised into the corpus).
+- Interfaces: `readProgramLogicalDatabase`, `readIncludeContexts` (spec §3.3), plain parsing.
+- Tests first: each recording; a metadata without `program:logicalDatabase` reads `undefined`; an
+  include with none and with two `contextRef`s; the public surface test.
+- Commit: `feat(results): a program's logical database and an include's contexts`.
+
 **Task 4.1 — the package.**
 - Files: `packages/adt-code-analyzer/{package.json, tsconfig.json, README.md, CHANGELOG.md, src/index.ts}`;
   the root `package.json` workspaces and `publishOrder` (last, after adt-strategies, adt-clients and adt-clients-legacy);
@@ -289,7 +298,10 @@ it; the same task, the same repository).
   `START-OF-SELECTION` handlers by occurrence 1–3, occurrence 4; the counts differing, one entry
   for two handlers; case, comment after, shared line, in a comment, a literal or a macro body;
   two `AT SELECTION-SCREEN ON …`; only in another include; the implicit `START-OF-SELECTION`; a
-  `PLE`; every ordinary `GET` form not an end; the four `GET <node>` shapes as starts;
+  `PLE`; the context of spec §2.1 (no logical database: every `GET` ordinary, `GET spfli.` and
+  `GET TIME.` end nothing; with one: the rule below; a program include with one, none and two
+  `contextRef`s, `no_context`; a function group: no metadata read); with a logical database,
+  every ordinary `GET` form not an end; the four `GET <node>` shapes as starts;
   `GET TIME.` `both`; `GET spfli INTO x.` and `GET.` `neither`; a refused `GET` refusing the
   handler spanning it and not a `FORM` containing it), each rule proven load-bearing.
 - Commit: `feat(analyzer): event handlers and the GET rule`.
@@ -348,7 +360,7 @@ it; the same task, the same repository).
   `AdtBatchConnection` on onprem and cloud, single navigation elsewhere; `source` and `outline`
   given; the function module path; the etag from the wire answer.
 - Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
-  exactly, per variant; the no-limits cases; a handler `ref` trace with the source `GET` alone;
+  exactly, per variant; the no-limits cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
   `insertion`; the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
   include" cases at the analyzer, with no request naming another include; a local class's

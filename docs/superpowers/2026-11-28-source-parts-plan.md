@@ -9,7 +9,8 @@ logical change per commit; every commit ends with the session's attribution line
 
 - Work goes in a worktree under each repository's `.worktrees/` (the main checkouts are shared
   and never switched). PRs, by repository:
-  - mcp-abap-adt-interfaces: one PR (section 1);
+  - mcp-abap-adt-interfaces: one PR (section 1, tasks 1.1–1.4), and one for the navigation's
+    source body (task 1.5), released before PR B's task 4.0;
   - mcp-abap-adt-clients, PR A: adt-clients and adt-strategies (sections 2 and 3), merged as
     clients #337;
   - mcp-abap-adt-clients, PR B: adt-code-analyzer (section 4). It starts now, from clients `main`,
@@ -77,6 +78,15 @@ logical change per commit; every commit ends with the session's attribution line
 - Tests first: a typecheck that a result set naming both slots is an `IUtilResults`, and that a
   wrong slot type is refused.
 - Commit: `feat(adt): IUtilResults slots for the outline and navigation`.
+
+**Task 1.5 — the navigation's source body** (a follow-up after the atom's release; its own PR in
+that repository, before PR B needs it).
+- Files: `src/adt/IAdtNavigation.ts`.
+- Adds: `source?: string | undefined` on `IAdtNavigationTargetOptions` (spec §1.1).
+- Tests first: the structural fixtures of 1.2 with and without `source`; a `source` of another
+  type refused.
+- Commit: `feat(adt): the navigation target's source body`. CHANGELOG under `[Unreleased]`; the
+  release is the controller's; the post-publication gate before PR B's task 4.0.
 
 **Task 1.4 — ready to publish.**
 - The "types and constants only" check and the export surface green; `test:check`, `build`, lint.
@@ -163,6 +173,18 @@ analyzer.
 
 ## 4. `@mcp-abap-adt/adt-code-analyzer` (same repository, new `packages/adt-code-analyzer`)
 
+**Task 4.0 — adt-clients: the navigation's source body** (in PR B: clients #337 merged without
+it; the same task, the same repository).
+- interfaces-adt to the release of task 1.5 (`packages/adt-clients/package.json`), lockfile check.
+- Files: `src/core/shared/navigationTarget.ts`, `src/core/shared/AdtUtils.ts`,
+  `docs/usage/CLIENT_API_REFERENCE.md`, `docs/usage/ERRATA.md` (design §2's handler reading: no
+  body dumps on an event, the definition answered with the source), CHANGELOG `[Unreleased]`.
+- Tests first: `navigationTarget.test.ts`: no body and no `Content-Type` without `source`; with
+  it, exactly the text as the `text/plain; charset=utf-8` body (empty, CRLF, non-ASCII); one
+  request, stateless. Live (onprem, and cloud on a function group): a local class's link with
+  its include's source answers `CLASS … DEFINITION`, recorded into the corpus.
+- Commits: `chore(deps): interfaces-adt <version>`; `feat(utils): getNavigationTarget sends the source body`.
+
 **Task 4.1 — the package.**
 - Files: `packages/adt-code-analyzer/{package.json, tsconfig.json, README.md, CHANGELOG.md, src/index.ts}`;
   the root `package.json` workspaces and `publishOrder` (last, after adt-strategies, adt-clients and adt-clients-legacy);
@@ -211,9 +233,14 @@ analyzer.
 **Task 4.5 — the scanner: events.**
 - Files: `src/scanner/events.ts`.
 - Interfaces: spec §2.1's table, its identity and end rules, the refused statements.
+- Interfaces: `BlockEndScanner.events` (spec §1.3): the event's every block in the named include,
+  found by its statement, never by navigation; `event_not_found`.
 - Tests first: `src/__tests__/events.test.ts`: every row as start and as end; `AT FIRST`, `AT NEW`,
-  `GET TIME` inside an event; each refused statement.
-- Commit: `feat(analyzer): event blocks`.
+  `GET TIME` inside an event; each refused statement; spec §2.1's planted cases (one occurrence,
+  three, the lines between left out, case, comment after, shared line, in a comment, a literal or
+  a macro body, two `AT SELECTION-SCREEN ON …`, only in another include, none, the implicit
+  `START-OF-SELECTION`, a `PLE`), each rule proven load-bearing.
+- Commit: `feat(analyzer): event blocks, every occurrence`.
 
 **Task 4.6 — identity, derived end, boundary.**
 - Files: `src/scanner/locate.ts` (`BlockEndScanner.locate`).
@@ -222,20 +249,14 @@ analyzer.
 - Tests first: `src/__tests__/locate.test.ts`: spec §4.2's identity, derived-end and boundary cases.
 - Commit: `feat(analyzer): locate, the identity and boundary checks`.
 
-**Task 4.6a — the opening statement and a local class's definition start.**
-- Files: `src/scanner/statement.ts` (`BlockEndScanner.statement`), `src/scanner/definitionStart.ts`
-  (`BlockEndScanner.definitionStart`).
-- Interfaces: spec §1.3's two members; `definition_not_found`, `definition_ambiguous`.
+**Task 4.6a — the opening statement.**
+- Files: `src/scanner/statement.ts` (`BlockEndScanner.statement`).
+- Interfaces: spec §1.3's member.
 - Tests first: `src/__tests__/statement.test.ts`: spec §4.2's interface cases of the scanner (a
   multi-line `FORM` statement with comments and a literal holding `.`, `MODULE … INPUT.` and
   `OUTPUT.`, a start on another statement, no period, an unlexable include, a start inside a
-  macro); `src/__tests__/definitionStart.test.ts`: spec §4.2's definition-start rules, a planted
-  case per rule and per refusal (`DEFERRED`, `LOCAL FRIENDS`, `LOAD` skipped; only those:
-  `definition_not_found`; the definition in another include: `definition_not_found` with no
-  request; two: `definition_ambiguous`; in a macro, a comment, a literal: not counted; a
-  multi-line definition with additions; a name prefix; `no_end`), each rule proven
-  load-bearing.
-- Commit: `feat(analyzer): the opening statement and the definition start`.
+  macro), a planted case per refusal, each rule proven load-bearing.
+- Commit: `feat(analyzer): the opening statement`.
 
 **Task 4.7 — insert anchors.**
 - Files: `src/scanner/anchors.ts` (`BlockEndScanner.anchors`).
@@ -271,7 +292,9 @@ analyzer.
 - Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
   exactly, per variant; the no-limits cases; the `GET`-event `ref` trace;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
-  `insertion`; a local class's `definition` part where navigation answers its implementation.
+  `insertion`; a local class's `definition` part navigated with its link include's source as the
+  body, and the planted answers of spec §4.2 (`start_mismatch` `side` and `name`, `no_end`);
+  the recording connection that fails on any navigation of an event, over every path.
 - Commit: `feat(analyzer): AdtCodeAnalyzer`.
 
 **Task 4.11a — `interfaces`.**
@@ -305,9 +328,10 @@ analyzer.
   module, local class and local interface of the program (onprem) and of the function group (both),
   each equal to its lines in the source read back; which statement a local class's link navigates
   to on cloud, recorded into design §2.
-- The navigation answers of a local class (its implementation in a one-include program, its
-  definition in an include of its own) recorded, sanitised, into the package's fixtures for task
-  4.11a.
+- The navigation answers of a local class (without a body: its implementation in a one-include
+  program; with the include's source as the body: its definition, program and function group)
+  recorded, sanitised, into the package's fixtures for task 4.11a; events: parts by the scanner,
+  the run's trace holding no navigation of an event.
 - Commit: `test(analyzer): live parts and interfaces, onprem and cloud`.
 
 **Task 4.14 — ready to publish.**

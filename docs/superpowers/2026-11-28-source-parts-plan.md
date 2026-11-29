@@ -57,6 +57,47 @@ logical change per commit; every commit ends with the session's attribution line
   trial system.
 - Each task's "proven load-bearing" step: break the rule the test protects, see it red, revert.
 
+## Every refusal and its test
+
+Each code of spec §1.5 has a test that asserts it by name, with its payload, and states the
+requests made (zero where the refusal comes before any). The task that writes it:
+
+| Code | Task: the case |
+|---|---|
+| `not_found` | 4.11: a short form with no match; a target not in the outline; 4.11a: an `interfaces` address not in the outline |
+| `ambiguous` | 4.11: a short form with two matches, every address listed |
+| `not_readable` | 4.9: `informational` (a data element, a `PLE`), `get_events`, `abbreviated_name` |
+| `duplicate_address` | 4.9: two entries of one full address (not an event) |
+| `ref_invalid` | 4.10: `undecodable`, `foreign_include` |
+| `start_mismatch` | 4.6: each address field alone; 4.11: `include` and `side` of the one-include rule |
+| `end_mismatch` | 4.6: a class position ending at a later method; a split `TYPES BEGIN OF` |
+| `include_not_member` | 4.11 (`member`); 5.9: an include diff and an include-container insert into another object |
+| `bad_nesting`, `unbalanced` | 4.4: each nesting row refused |
+| `crosses_include` | 4.5: `INCLUDE` inside an event |
+| `no_end` | 4.4; 4.6a: a statement without its period; 4.11: a definition without `ENDCLASS` |
+| `inside_macro` | 4.4: a start inside a macro body |
+| `unlexable` | 4.3: each case with its line; 4.11a: every element of the include refused |
+| `include_unknown` | 4.8: a link of no shape |
+| `event_not_found` | 4.5: none; only in another include |
+| `range_outside`, `range_needs_one_target` | 5.6 |
+| `range_with_size` | 5.4 |
+| `filter_without_parts` | 5.5 |
+| `targets_empty` | 5.6: zero targets, zero requests |
+| `edits_empty` | 5.9: zero edits, zero requests |
+| `edits_with_source` | 5.10 |
+| `source_changed` | 5.9: `hash`, `etag`, `include_moved` (a short form moved; a local method's navigation under the lock answering another include) |
+| `edits_span_includes`, `edits_overlap` | 5.9; 5.8 (`edits_overlap` in the merge) |
+| `relative_to_required` | 5.9: a diff without `relative_to`, refused by the schema, zero requests |
+| `diff_malformed` | 5.7: each `reason` |
+| `hunk_mismatch`, `hunk_outside`, `hunks_overlap`, `hunks_order` | 5.7 / 5.8 |
+| `shares_lines` | 5.8; 5.9: a chained declaration, a single-block event sharing its line |
+| `event_repeated` | 5.6: a line range on a repeated event; 5.8 / 5.9: its `replace` and element diff |
+| `spans_includes` | 4.11 (`insertion`); 5.9 |
+| `section_missing` | 4.7; 5.9 |
+| `already_exists` | 4.11 (`insertion`); 5.9 |
+| `not_writable` | 5.9: a function group's main source |
+| `insert_shape_mismatch` | 5.9: both directions |
+
 ## 1. `@mcp-abap-adt/interfaces-adt` (repository mcp-abap-adt-interfaces, `packages/interfaces-adt`)
 
 **Task 1.1 — the outline atom.**
@@ -182,7 +223,10 @@ it; the same task, the same repository).
 - Tests first: `navigationTarget.test.ts`: no body and no `Content-Type` without `source`; with
   it, exactly the text as the `text/plain; charset=utf-8` body (empty, CRLF, non-ASCII); one
   request, stateless. Live (onprem, and cloud on a function group): a local class's link with
-  its include's source answers `CLASS … DEFINITION`, recorded into the corpus.
+  its include's source answers `CLASS … DEFINITION`, recorded into the corpus; on a function
+  group whose class definition and implementation are in two includes, which include the
+  answer names with the body (not measured yet; recorded into design §2, and an answer in
+  another include is the analyzer's `start_mismatch` `include`).
 - Commits: `chore(deps): interfaces-adt <version>`; `feat(utils): getNavigationTarget sends the source body`.
 
 **Task 4.1 — the package.**
@@ -202,8 +246,10 @@ it; the same task, the same repository).
   If not, a minimal setup (`tsc` into `.test-build/`, `node --test` over it) is added, named as
   temporary in the package README, and replaced at the rebase.
 - Tests first: the source scan (`src/__tests__/sources.test.ts`): no `makeAdtRequest`, no ADT path
-  literal outside the shape constants, no regular expression literal or `RegExp`, no timer —
-  green on the empty package, proven load-bearing by a planted violation.
+  literal outside the shape constants, no regular expression literal or `RegExp`, no timer, no
+  import or `require` of `abaplint` or an `@abaplint/` module, and no such name in any
+  dependency section of the package's `package.json` — green on the empty package, each proven
+  load-bearing by a planted violation.
 - Commit: `feat(analyzer): the adt-code-analyzer package and its source rules`.
 
 **Task 4.2 — the contracts.**
@@ -237,8 +283,9 @@ it; the same task, the same repository).
   found by its statement, never by navigation; `event_not_found`.
 - Tests first: `src/__tests__/events.test.ts`: every row as start and as end; `AT FIRST`, `AT NEW`,
   `GET TIME` inside an event; each refused statement; spec §2.1's planted cases (one occurrence,
-  three, the lines between left out, case, comment after, shared line, in a comment, a literal or
-  a macro body, two `AT SELECTION-SCREEN ON …`, only in another include, none, the implicit
+  three, the lines between left out, case, comment after, shared line (each block's `shares` and
+  the part's aggregate: `statement` over `line` over `none`), in a comment, a literal or a macro
+  body, two `AT SELECTION-SCREEN ON …`, only in another include, none, the implicit
   `START-OF-SELECTION`, a `PLE`), each rule proven load-bearing.
 - Commit: `feat(analyzer): event blocks, every occurrence`.
 
@@ -276,7 +323,11 @@ it; the same task, the same repository).
   `scope`; addresses; `duplicateAddress`; the `GET`-event rule; the function group's two-outline
   path; `FUGR/FF` elements.
 - Tests first: `src/__tests__/outline.test.ts` over the recorded outlines (class, interface,
-  program, function group and its include).
+  program, function group and its include); a repeated event as SAP lists it (one entry per
+  block, the recorded `END-OF-SELECTION` twice) and as one entry: either way one readable
+  element, consolidated before the duplicate rule, its part every block; an abbreviated name
+  (`AT ... VALUE ... CHABASNM`) `not_readable` `abbreviated_name`; a genuine duplicate address of
+  another kind still informational.
 - Commit: `feat(analyzer): the outline and its addresses`.
 
 **Task 4.10 — `ref`.**
@@ -292,8 +343,9 @@ it; the same task, the same repository).
 - Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
   exactly, per variant; the no-limits cases; the `GET`-event `ref` trace;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
-  `insertion`; a local class's `definition` part navigated with its link include's source as the
-  body, and the planted answers of spec §4.2 (`start_mismatch` `side` and `name`, `no_end`);
+  `insertion`; the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
+  include" cases at the analyzer, with no request naming another include; a local class's
+  `definition` part navigated with its link include's source as the body, and the planted answers of spec §4.2 (`start_mismatch` `side` and `name`, `no_end`);
   the recording connection that fails on any navigation of an event, over every path.
 - Commit: `feat(analyzer): AdtCodeAnalyzer`.
 
@@ -301,9 +353,13 @@ it; the same task, the same repository).
 - Files: `src/interfaces.ts`, `src/AdtCodeAnalyzer.ts` (the member), `src/index.ts`.
 - Interfaces: `ElementInterface`, `InterfaceAnswer`, `AdtCodeAnalyzer.interfaces` (spec §1.3, §1.4,
   §4.4): the kept elements' navigations in one envelope, one source read per distinct include,
-  a refusal per element, the envelope's refusal as the call's.
+  a refusal per element, the envelope's refusal as the call's; each text once, named by entry.
 - Tests first: `src/__tests__/interfaces.test.ts` (recording connection): spec §4.2's
-  "Interfaces" cases and the `interfaces` rows of spec §2.3 exactly, per variant. Until task
+  "Interfaces" cases and the `interfaces` rows of spec §2.3 exactly, per variant; a global
+  class's and an interface's methods answer their declarations (one `GET` per include, no
+  navigation); a chained `METHODS: a, b.` entry `shares` `statement`; a local method's address
+  carries the include its navigation answered; a filter keeping a local method alone answers its
+  class's definition; two methods of one class name one entry. Until task
   4.13 records the onprem answers, the recordings are hand-written from design §2's measured
   shapes; 4.13 replaces them with the sanitised recordings and the tests stay green.
 - Commit: `feat(analyzer): each element's interface`.
@@ -326,8 +382,10 @@ it; the same task, the same repository).
 - Cases: spec §6's analyzer rows: every block of the test classes located and equal to the source
   read back; function group parts on both; program parts onprem; `interfaces` of every form,
   module, local class and local interface of the program (onprem) and of the function group (both),
-  each equal to its lines in the source read back; which statement a local class's link navigates
-  to on cloud, recorded into design §2.
+  each equal to its lines in the source read back, and every method's declaration of the test
+  class and interface; which statement a local class's link navigates to on cloud, recorded into
+  design §2; the outline names of every selection-screen event form the shared program has,
+  recorded into design §2 (the abbreviations).
 - The navigation answers of a local class (without a body: its implementation in a one-include
   program; with the include's source as the body: its definition, program and function group)
   recorded, sanitised, into the package's fixtures for task 4.11a; events: parts by the scanner,
@@ -338,8 +396,9 @@ it; the same task, the same repository).
 - PR B is on #317's runner (rebased, the minimal setup gone); the root gate green; the common
   release gate; every `package.json` of the clients release declares semver ranges only; the
   package README (spec §4.3, a custom `BlockEndScanner` example), CHANGELOG under `[Unreleased]`
-  (its first release, 0.1.0, is the controller's); `npm pack` installed into an empty directory
-  and its entry loads (before publishing).
+  (its first release, 0.1.0, is the controller's). Before publishing, the package is built and
+  tested on the workspace siblings only; no install of it outside the repository is attempted
+  then (its released dependencies are not on the registry yet).
 - Commit: `docs(analyzer): README; CHANGELOG`. PR B is reviewed and merged. The controller's
   clients release publishes in `publishOrder` (adt-strategies, adt-clients 49.0.0,
   adt-clients-legacy, adt-code-analyzer 0.1.0); then the post-publication gate: a clean install of
@@ -380,8 +439,10 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 - Files: `src/lib/handlers/readPart.ts`, `src/lib/handlers/sourceRange.ts` (the size answer from
   the one GET, `range_with_size`), the 17 handlers of spec §5.2, lib's source reading keeping
   `etag`.
-- Tests first: per tool: the size answer, empty / final line feed / CRLF / mixed, `etag` present
-  and absent, `range_with_size` before any request; legacy schemas without `size`.
+- Tests first: per tool, written and green before any change: the call without `part` answers
+  byte for byte its recorded answer and sends the same requests (spec §5.8, "Whole reads
+  unchanged"), then kept green; then the size answer, empty / final line feed / CRLF / mixed,
+  `etag` present and absent, `range_with_size` before any request; legacy schemas without `size`.
 - Commit: `feat(read): part "size" on every source read`.
 
 **Task 5.5 — `GetObjectOutline` views.**
@@ -389,15 +450,19 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 - Tests first: without `view` byte-identical to today on the recorded documents (written before
   any change, green, then kept green); `PROG/I`; `kinds`; `parts` with each filter;
   `filter_without_parts` before any request; no view chosen by size; spec §5.8's "Interfaces in
-  `parts`" cases (every `interface` shape, the trace exactly, nothing for `kinds`, a class or an
-  interface, a filter keeping no form, module or local class, one element refused); `PROG/P` on
+  `parts`" cases (every entry shape; the trace exactly; a class's and an interface's methods
+  carrying their declarations' text in the answer, one source `GET` per include; a filter keeping
+  one local method and not its class still answering the class's definition text; nothing for
+  `kinds` or without `view`; a filter keeping only events and function modules: the outline alone;
+  one element refused); `PROG/P` on
   the cloud schema refused with zero requests.
 - Commit: `feat(outline): PROG/I, the kinds and parts views, each piece's interface`.
 
 **Task 5.6 — `GetSourcePart`.**
 - Files: `src/handlers/source/readonly/handleGetSourcePart.ts`, the read-only and full group
   registrations.
-- Tests first: schema shapes; `targets_empty`, `range_needs_one_target`, `range_outside`; the
+- Tests first: schema shapes; `targets_empty`, `range_needs_one_target`, `range_outside`,
+  `event_repeated` for a line range on a repeated event; a repeated event's `blocks` answer; the
   answer per element over a recording connection with the shipped analyzer.
 - Commit: `feat(read): GetSourcePart`.
 
@@ -420,8 +485,13 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
   (spec §5.5 over `withLock`), the write group registrations.
 - Tests first (recording connection, the shipped analyzer): both write traces of spec §5.8 exactly;
   the drift table; every safety case (zero `PUT`, `UNLOCK` sent); unlock after a failure past the
-  lock; the lock and write target per row of spec §2.2; `insert_shape_mismatch`,
-  `edits_span_includes`, `include_not_member`, `not_writable`.
+  lock; the lock and write target per row of spec §2.2; `insert_shape_mismatch` both ways (a
+  class-shaped insert into an interface, an interface-shaped insert into a class),
+  `edits_span_includes`, `include_not_member`, `not_writable`; spec §5.8's events under the lock
+  (a single-block event written, `shares_lines`, `event_repeated` on `replace` and element diff,
+  the include diff written) and its one-include cases (the `…P01` local method written there,
+  each planted refusal with zero `PUT`); `edits_empty` and `relative_to_required` with zero
+  requests; every row of "Every refusal and its test" assigned to this task.
 - Commit: `feat(update): UpdateSourcePart`.
 
 **Task 5.10 — compact.**

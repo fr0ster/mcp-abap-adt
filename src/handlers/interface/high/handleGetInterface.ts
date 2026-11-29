@@ -1,4 +1,4 @@
-import { interfaceDocuments } from '@mcp-abap-adt/adt-clients';
+import { interfaceDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -6,7 +6,7 @@ import { createAdtClient } from '../../../lib/clients';
 import { sourceReader, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { READ_PART_FIELD, readPartOf } from '../../../lib/handlers/readPart';
+import { readPartOf } from '../../../lib/handlers/readPart';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import {
   answerSourceRead,
@@ -14,6 +14,12 @@ import {
   SOURCE_RANGE_SHAPE,
   sourceRangeOf,
 } from '../../../lib/handlers/sourceRange';
+import {
+  answerSizeRead,
+  READ_PART_SIZED_FIELD,
+  sizeRefusal,
+  sourceSegment,
+} from '../../../lib/handlers/sourceSize';
 import { readInterfaceMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -32,7 +38,7 @@ export const TOOL_DEFINITION = {
     interface_name: requiredText('interface_name is required').describe(
       'Interface name.',
     ),
-    part: READ_PART_FIELD,
+    part: READ_PART_SIZED_FIELD,
     version: READ_VERSION_FIELD,
     ...SOURCE_RANGE_SHAPE,
   }),
@@ -46,13 +52,34 @@ export async function handleGetInterface(
 ) {
   const { connection, logger } = context;
   const { interface_name, version = 'active' } = args;
-  const part = readPartOf(args.part);
-  const range = sourceRangeOf(args, part);
-  if (range instanceof Error) return return_error(range);
 
   const interfaceName = interface_name.toUpperCase();
   const client = createAdtClient(connection, logger);
   const obj = client.getInterface(resultsFor(interfaceDocuments));
+
+  // part "size": the same one GET, answered as its size alone.
+  if (args.part === 'size') {
+    const sized = client.getInterface({
+      ...resultsFor(interfaceDocuments),
+      source: wireItself,
+    });
+    return (
+      sizeRefusal(context, args) ??
+      answerSizeRead(
+        { tool: 'GetInterface', detail: 'terse' },
+        {
+          address: `/sap/bc/adt/oo/interfaces/${sourceSegment(interfaceName)}/source/main`,
+          version,
+          fields: { interface_name: interfaceName },
+        },
+        () =>
+          sized.read({ interfaceName }, version, { analyse: analyseException }),
+      )
+    );
+  }
+  const part = readPartOf(args.part);
+  const range = sourceRangeOf(args, part);
+  if (range instanceof Error) return return_error(range);
 
   // One request per call: the part asked for, and only it.
   if (part === 'metadata') {

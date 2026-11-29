@@ -98,7 +98,12 @@ export type LibRefusal =
   | { code: 'range_needs_one_target'; message: string; targets: number }
   | { code: 'range_with_size'; message: string }
   | { code: 'filter_without_parts'; message: string; filters: string[] }
-  | { code: 'targets_empty'; message: string };
+  | { code: 'targets_empty'; message: string }
+  /**
+   * A source-parts read on a stated legacy system (SAP_BASIS 7.40, not
+   * measured): refused before anything is sent (design §11).
+   */
+  | { code: 'not_served_on_legacy'; message: string };
 
 /** Every refusal a source-parts read answers: the analyzer's and lib's. */
 export type SourcePartsRefusal = SourcePartRefusal | LibRefusal;

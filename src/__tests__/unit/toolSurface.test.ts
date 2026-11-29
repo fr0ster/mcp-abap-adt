@@ -467,10 +467,17 @@ describe('the MCP tool surface', () => {
         'readonly/GetMetadataExtension': ['start_line', 'end_line'],
         'readonly/GetFunctionModule': ['start_line', 'end_line'],
         'readonly/GetFunctionInclude': ['start_line', 'end_line'],
-        'high/GetLocalDefinitions': ['start_line', 'end_line'],
-        'high/GetLocalTypes': ['start_line', 'end_line'],
-        'high/GetLocalMacros': ['start_line', 'end_line'],
-        'high/GetLocalTestClass': ['start_line', 'end_line'],
+        // 24.3.0 (#401, part "size" on every source read): a class's local
+        // includes had no `part`; they take it now, source | size, optional,
+        // default source — without it the read is as before.
+        'high/GetLocalDefinitions': ['part', 'start_line', 'end_line'],
+        'high/GetLocalTypes': ['part', 'start_line', 'end_line'],
+        'high/GetLocalMacros': ['part', 'start_line', 'end_line'],
+        'high/GetLocalTestClass': ['part', 'start_line', 'end_line'],
+        'readonly/GetLocalDefinitions': ['part'],
+        'readonly/GetLocalTypes': ['part'],
+        'readonly/GetLocalMacros': ['part'],
+        'readonly/GetLocalTestClass': ['part'],
         // 24.0.0 (D2): each lost one argument (`REMOVED`) and gained none.
         'high/CreateClass': [],
         'high/CreateProgram': [],

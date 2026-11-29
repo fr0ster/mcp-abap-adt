@@ -1,4 +1,4 @@
-import { ddlDocuments } from '@mcp-abap-adt/adt-clients';
+import { ddlDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -6,7 +6,7 @@ import { createAdtClient } from '../../../lib/clients';
 import { sourceReader, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { READ_PART_FIELD, readPartOf } from '../../../lib/handlers/readPart';
+import { readPartOf } from '../../../lib/handlers/readPart';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import {
   answerSourceRead,
@@ -14,6 +14,12 @@ import {
   SOURCE_RANGE_SHAPE,
   sourceRangeOf,
 } from '../../../lib/handlers/sourceRange';
+import {
+  answerSizeRead,
+  READ_PART_SIZED_FIELD,
+  sizeRefusal,
+  sourceSegment,
+} from '../../../lib/handlers/sourceSize';
 import { readDdlMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -30,7 +36,7 @@ export const TOOL_DEFINITION = {
   ),
   inputSchema: z.object({
     ddl_name: requiredText('ddl_name is required').describe('DDL source name.'),
-    part: READ_PART_FIELD,
+    part: READ_PART_SIZED_FIELD,
     version: READ_VERSION_FIELD,
     ...SOURCE_RANGE_SHAPE,
   }),
@@ -41,13 +47,33 @@ type GetDdlArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 export async function handleGetDdl(context: HandlerContext, args: GetDdlArgs) {
   const { connection, logger } = context;
   const { ddl_name, version = 'active' } = args;
-  const part = readPartOf(args.part);
-  const range = sourceRangeOf(args, part);
-  if (range instanceof Error) return return_error(range);
 
   const ddlName = ddl_name.toUpperCase();
   const client = createAdtClient(connection, logger);
   const obj = client.getDdl(resultsFor(ddlDocuments));
+
+  // part "size": the same one GET, answered as its size alone.
+  if (args.part === 'size') {
+    const sized = client.getDdl({
+      ...resultsFor(ddlDocuments),
+      source: wireItself,
+    });
+    return (
+      sizeRefusal(context, args) ??
+      answerSizeRead(
+        { tool: 'GetDdl', detail: 'terse' },
+        {
+          address: `/sap/bc/adt/ddic/ddl/sources/${sourceSegment(ddlName)}/source/main`,
+          version,
+          fields: { ddl_name: ddlName },
+        },
+        () => sized.read({ ddlName }, version, { analyse: analyseException }),
+      )
+    );
+  }
+  const part = readPartOf(args.part);
+  const range = sourceRangeOf(args, part);
+  if (range instanceof Error) return return_error(range);
 
   // One request per call: the part asked for, and only it.
   if (part === 'metadata') {

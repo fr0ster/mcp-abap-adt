@@ -371,8 +371,9 @@ it; the same task, the same repository).
   exactly, per variant; the no-limits cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
   `insertion`; a local method's short form matched against canonical includes (`include` `…P01`
-  resolved, `…D01` `not_found`, two after resolution `ambiguous`), the short-form trace of spec
-  §2.3; the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
+  resolved, `…D01` `not_found`, two after resolution `ambiguous`, one of them SAP-answered but
+  failing its later identity check still `ambiguous`), the short-form trace of spec §2.3 with
+  one envelope for the call (a short form and a full address together); the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
   include" cases at the analyzer, with no request naming another include; a local class's
   `definition` part navigated with its link include's source as the body, and the planted answers of spec §4.2 (`start_mismatch` `side` and `name`, `no_end`);
   the recording connection that fails on any navigation of an event, over every path.
@@ -526,7 +527,8 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
 **Task 5.9 — `UpdateSourcePart`.**
 - Files: `src/handlers/source/high/handleUpdateSourcePart.ts`, `src/lib/sourceParts/writeSequence.ts`
   (spec §5.5 over `withLock`), the write group registrations.
-- Tests first (recording connection, the shipped analyzer): both write traces of spec §5.8 exactly;
+- Tests first (recording connection, the shipped analyzer): every write-trace row of spec §5.8
+  exactly (full address, short form, a handler edit with its metadata order, a handler and a form);
   the drift table; every safety case (zero `PUT`, `UNLOCK` sent); unlock after a failure past the
   lock; the lock and write target per row of spec §2.2; `insert_shape_mismatch` both ways (a
   class-shaped insert into an interface, an interface-shaped insert into a class),

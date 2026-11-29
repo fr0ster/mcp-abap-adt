@@ -300,8 +300,13 @@ There are two seams, each a contract declared where it is accepted (adt-clients'
 
 ### 4.4 Batching
 
-When one `part` call names several elements whose starts come from navigation, the analyzer can
-send their navigation requests in one envelope, through adt-clients' `AdtBatchConnection`.
+When one `part` call names several elements whose starts come from navigation, the analyzer
+sends all of that call's navigation requests in one envelope, through adt-clients'
+`AdtBatchConnection`: a short form's provisional local-method candidates (whose answers resolve
+them, §5.0) beside every other target's. What must come before the envelope does: the source of
+a local class's link include, since its definition is navigated with that source as the body.
+The write path's pre-lock resolution of a short form is its own envelope, before the lock; the
+navigation under the lock is another.
 Measured on cloud, that is one round trip with each request answered as if sent alone. Each
 navigation is still its own member call with one request; the envelope belongs to
 `AdtBatchConnection`, not to the member.
@@ -353,7 +358,9 @@ The outline's `parts` view answers each readable element's address whole. `GetSo
 `UpdateSourcePart` take it as it was answered. They also take a short form, `{ type, name }` with
 any of the other fields: it is resolved only when **exactly one** readable element matches.
 Matching is against canonical addresses: a local method's candidates are first navigated to the
-include SAP names (§5.2), and a given `include` is compared with that, never with its link's.
+include SAP names (§5.2), and a given `include` is compared with that, never with its link's. A
+candidate SAP answered stays a candidate; its text is checked only when the resolved element is
+located, so two answered candidates are `ambiguous` even if one would later fail its check.
 None is `not_found`. More than one is refused `ambiguous`, listing every matching address. No
 match is ever chosen by order. `side` may be left out only where the element is readable on one
 side.
@@ -690,7 +697,10 @@ short form also navigates it (its include is the one SAP names, §5.2). That out
 trusted for anything else: everything is checked again on the one outline under the lock. So
 there are two traces: `LOCK`, source, outline, navigation, `PUT`, `UNLOCK`; and, with a short
 form, one outline (and a local method's navigation) before the `LOCK`, then the same. An event
-handler's edit adds its context metadata reads under the lock (§5.2).
+handler's edit adds its context metadata reads under the lock, in this order: `LOCK`, source,
+the context metadata (the program's, or the include's then its program's; none in a function
+group), outline, navigation of any other element of the call (none for the handler), `PUT`,
+`UNLOCK` (§5.2).
 
 1. **Lock** the lock target of the include (table below).
  From here on, whatever ends the call

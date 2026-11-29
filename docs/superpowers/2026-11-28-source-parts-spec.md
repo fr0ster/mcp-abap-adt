@@ -284,9 +284,10 @@ interface CodeAnalyzer {
    * matched in three steps, always against canonical includes:
    *   1. candidates: the outline's readable elements (provisional ones included) whose `type`,
    *      `name`, `scope`, `side` and `occurrence` equal the fields the short form gives;
-   *   2. every provisional candidate is navigated (one envelope, without a body) and takes the
-   *      include SAP names; one whose navigation SAP refuses or the scanner refuses drops out
-   *      with its refusal kept;
+   *   2. every provisional candidate is navigated (without a body) and takes the include SAP
+   *      names; one whose navigation SAP refuses drops out with its refusal kept. No source is
+   *      read and the scanner does not run here: a candidate SAP answered stays a candidate, and
+   *      its text is checked once the resolved target is located (`part`'s identity check);
    *   3. when the short form gives `include`, only candidates whose canonical include equals it
    *      remain (a provisional `…D01` is never compared, only its canonical `…P01`).
    * Exactly one remaining is resolved; none is `not_found` (naming the dropped candidates'
@@ -550,9 +551,9 @@ cloud (both measured), one by one on any other variant.
 | outline: function group | `GET <group>/objectstructure`, `GET <its first listed include>/objectstructure` |
 | part: class or interface, by address | the outline; one source `GET` per distinct include |
 | part: class or interface, by `ref` | one source `GET` per distinct include (no outline, no navigation) |
-| part: program, include or function group, by address | the outline (a group: both); navigation of every target but events; one source `GET` per distinct `address.include` (spec §4.1, "One include") |
-| part: program, include or function group, by short form | the outline (a group: both); `resolve` (spec §1.4): one envelope navigating every provisional candidate without a body; then the navigation of every other resolved target but handlers (a resolved local method's start is its `resolve` answer, not navigated again); one source `GET` per distinct `address.include` |
-| part: program, include or function group, by `ref` | navigation of every target but handlers; one source `GET` per distinct include; no outline |
+| part: program, include or function group, by address | the outline (a group: both); the source `GET` of the link include of every local class whose `definition` side is a target; one envelope: every target but handlers navigated (a local class's definition with that source as the body); one source `GET` per distinct `address.include` not yet read (spec §4.1, "One include") |
+| part: program, include or function group, by short form | the outline (a group: both); the source `GET` of the link include of every local class whose `definition` side is a target; **one envelope** holding every navigation of the call: each provisional candidate of a short form (without a body; its answer resolves it and is its start, spec §1.4) and every other target but handlers (a local class's definition with its link include's source as the body); one source `GET` per distinct `address.include` not yet read; then each resolved target located and checked in its text |
+| part: program, include or function group, by `ref` | the source `GET` of a local class definition's link include where one is a target; one envelope: every target but handlers navigated; one source `GET` per distinct include not yet read; no outline |
 | part: an event handler, by address or short form | the outline; the context metadata (spec §2.1's cost: one program read, or an include's and its program's, none in a function group); the source `GET` of `address.include`; **never a navigation** |
 | part: an event handler, by `ref` | the context metadata as above; the source `GET` of `address.include` (the outline count is the `ref`'s, spec §4.1); no outline; **never a navigation** |
 | part: several targets in one include | as above, the source `GET` once |
@@ -785,10 +786,12 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   - no event is navigated: a recording connection that fails the test on any navigation of a
     `PE` or `PLE` fragment, run over every path (part by address, short form and `ref`,
     `interfaces`, the locked write);
-  - a local interface; a local method and a local interface method answer their container's
-    `definition` entry, with the container's reads and the method's own navigation of spec
-    §2.3's row; events, function modules and informational elements answer nothing and cause no
-    request; only such elements asked: zero requests; a class's and an interface's methods: their
+  - a local interface; a local method (`PLM`) answers its local class's `definition` entry, with
+    the class's reads and the method's own navigation without a body (spec §2.3's local-method
+    row); a local interface method (`PNM`) answers its local interface's `definition` entry,
+    the interface navigated without a body and **the method not navigated** (spec §2.3's
+    local-interface-method row); events, function modules and informational elements answer
+    nothing and cause no request; only such elements asked: zero requests; a class's and an interface's methods: their
     declarations, one source `GET` per include, no navigation;
   - SAP refusing one navigation inside the envelope, and one include's `GET`: only those
     elements carry the `SapAnswer`; SAP refusing the envelope: the call's `SapAnswer`;
@@ -1037,8 +1040,8 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     |---|---|
     | full address, `ref`, include-relative diff, include container | `LOCK`; source `GET`; outline; navigation (program elements but events, which are never navigated); `PUT`; `UNLOCK` |
     | at least one short form | outline (before the lock, for the include); for a local method's short form its navigation (`resolve`, before the lock); `LOCK`; source `GET`; outline; navigation (program elements but events, which are never navigated); `PUT`; `UNLOCK` |
-    | an event handler edit | as its row, with the context metadata `GET`s (spec §2.1) after the source `GET` under the lock |
-    | a handler edit and a form edit in one include | as the full-address row, the context metadata `GET`s after the source `GET`, the form's navigation after them |
+    | an event handler edit | `LOCK`; source `GET`; the context metadata `GET`s (spec §2.1: the program's, or the include's then its program's; none in a function group); outline; `PUT`; `UNLOCK` (no navigation) |
+    | a handler edit and a form edit in one include | `LOCK`; source `GET`; the context metadata `GET`s; outline; navigation (the form's); `PUT`; `UNLOCK` |
 
     `LOCK` and `UNLOCK` stateful, the rest stateless. The `PUT` body is T with the edits applied,
     byte for byte. Any request beyond its row fails the test: a second source `GET`, an outline

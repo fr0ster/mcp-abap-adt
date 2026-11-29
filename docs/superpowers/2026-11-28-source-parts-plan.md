@@ -364,7 +364,9 @@ it; the same task, the same repository).
 - Interfaces: `AdtCodeAnalyzerOptions`; the members only through `client`; the envelope over
   `AdtBatchConnection` on onprem and cloud, single navigation elsewhere; `source` and `outline`
   given; the function module path; the etag from the wire answer; `resolve` (spec §1.4) and every
-  path through it; the context metadata reads and the `GetContext` handed to the scanner.
+  path through it (short forms only; canonical addresses as given); a canonical local-method
+  address matched to O's provisional element by type, name, scope and side, its include checked
+  by navigation; the context metadata reads and the `GetContext` handed to the scanner.
 - Tests first: `src/__tests__/traces.test.ts` (recording connection): every row of spec §2.3
   exactly, per variant; the no-limits cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
   `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
@@ -385,7 +387,9 @@ it; the same task, the same repository).
   navigation); a chained `METHODS: a, b.` entry `shares` `statement`; a local method's address
   carries the include its navigation answered (`elements[].address`, its `from` the provisional
   one); a filter keeping a local method alone answers its class's definition, with the class's
-  reads and the method's navigation in the trace; two methods of one class name one entry; only
+  reads and the method's navigation in the trace; a filter keeping a local interface method
+  alone answers its interface's definition, the interface navigated without a body and the
+  method not navigated; two methods of one class name one entry; only
   events, function modules and informational elements: zero requests. Until task
   4.13 records the onprem answers, the recordings are hand-written from design §2's measured
   shapes; 4.13 replaces them with the sanitised recordings and the tests stay green.

@@ -214,8 +214,9 @@ interface InterfaceAnswer {
   entries: readonly { id: number; interface: Located<ElementInterface> }[];
   /** One per element asked that has an interface (events, function modules: absent). */
   elements: readonly {
-    from: FullAddress;                 // as asked (a local method's possibly provisional)
-    address: Located<{ address: FullAddress; ref: string }>;  // canonical (spec §4.1 `resolve`)
+    index: number;                     // into the `elements` given
+    /** Readable elements only (a local method's canonical, spec §4.1 `resolve`); a `PNM` has none. */
+    address?: Located<{ address: FullAddress; ref: string }> | undefined;
     entry: number;
   }[];
 }
@@ -274,15 +275,16 @@ interface CodeAnalyzer {
     outline?: SourceOutline | undefined;
   }): Promise<Located<readonly LocatedPart[]>>;
   /**
-   * Spec §4.4: the interface of each of `elements` (readable addresses of `outline`, and a local
-   * method's `provisional` one, which this call resolves), read at
+   * Spec §4.4: the interface of each of `elements` (the outline's own elements, as kept by the
+   * filters: readable ones, a local method's `provisional` one, which this call resolves, and an
+   * informational local interface method, whose interface is its interface's definition), read at
    * `version`. Every element that has an interface names its entry; events and function
    * modules none. An entry's text is in the answer itself, also when a filter kept a method but
    * not its class.
    * A refusal of one element is that element's; only SAP's refusal of the whole envelope is the
    * call's `SapAnswer`.
    */
-  interfaces(object: SourceObject, elements: readonly FullAddress[], options: {
+  interfaces(object: SourceObject, elements: readonly OutlineElement[], options: {
     version: AdtReadVersion; outline: SourceOutline;
   }): Promise<Located<InterfaceAnswer>>;
   /**
@@ -311,12 +313,15 @@ interface CodeAnalyzer {
   member(object: SourceObject, include: string, options: { outline: SourceOutline }):
     Located<{ include: string }>;
   /**
-   * Spec §5.6: the container located in `source.text` (by `part`, with the same outline), the new
-   * name checked absent in its scope of `outline` (`already_exists`), the anchors from the scanner.
+   * Spec §5.6: the new name checked absent in its container's scope of `outline`
+   * (`already_exists`) and the anchors from the scanner, on the container that the call's one
+   * locked `part` located (`located`: its parts, both sides of a class; an include container
+   * needs none). It makes **no request** (design §4.5).
    */
   insertion(object: SourceObject, container: InsertContainer, element: InsertElement, options: {
-    version: AdtReadVersion; source: { include: string; text: string }; outline: SourceOutline;
-  }): Promise<Located<{ container: ContainerBlock; anchors: InsertAnchors }>>;
+    source: { include: string; text: string }; outline: SourceOutline;
+    located: readonly LocatedPart[];
+  }): Located<{ container: ContainerBlock; anchors: InsertAnchors }>;
 }
 type CodeAnalyzerFactory =
   (client: AnalyzerMembersFactory, connection: IAbapConnection) => CodeAnalyzer;
@@ -548,13 +553,12 @@ writes them (lower case); any other shape is `include_unknown`. Lock and write t
 
 ### 2.3 Request traces
 
-The requests of every call and their order are defined once, in design §4.5 (its target table
-and its part-read, interfaces, partial-update and standalone-`resolve` sequences); this spec
-restates none of them. "Navigation" there is one request per element, all of one call in one
+The element kinds, the requests of every call and their order are defined once, in design §4.5
+(its element-kind table, its target table, its table of every analyzer call and the
+partial-update sequence); this spec restates none of them. "Navigation" there is one request per element, all of one call in one
 `/communication/batch` envelope on onprem and cloud (both measured), one by one on any other
 variant. Every trace test below asserts §4.5 exactly: any request it does not name, or any other
-order, fails the test. `member` makes no request; `insertion` makes its container's
-navigations only.
+order, fails the test.
 
 
 ## 3. interfaces-adt, adt-clients, adt-strategies
@@ -683,8 +687,9 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   module (`FUGR/FF`); a class's local include (`…/oo/classes/<the class>/includes/<x>`) is the
   class's by its address, whether or not an element sits in it; a function module's one source is
   itself. Otherwise `include_not_member`.
-- **`insertion`**: locates the container in `source.text` (an element container through `part`,
-  both sides of a class); checks the new name against the given outline's elements in the
+- **`insertion`**: takes the container located by the call's one locked `part` (`located`: an
+  element container's parts, both sides of a class; an include container needs none) and makes
+  no request; checks the new name against the given outline's elements in the
   container's scope (`already_exists`); asks `scanner.anchors`, which finds the section statement
   and its last statement (`section_missing`), the `ENDCLASS` / `ENDINTERFACE` line, or the
   include's last statement, each checked not to share its line (`shares_lines`); a class whose
@@ -732,7 +737,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
   separate statements is `end_mismatch` (fail-closed).
 - **`member` and `insertion`** (unit): a listed include, an element's include, a class local
   include with no element, a module; an include of another program (`include_not_member`); each
-  anchor kind; `section_missing`; a shared `ENDCLASS` line; `already_exists`; `spans_includes`.
+  anchor kind; `section_missing`; a shared `ENDCLASS` line; `already_exists`; `spans_includes`;
+  `insertion` on parts given by `part`, with a recording connection that fails on any request.
 - **`GET` rule** (unit): spec §2.1's `GET` cases by address, short form and `ref`, the `ref`
   read's trace holding the context metadata `GET`s and the source `GET`, no outline; the
   `GetContext` passed to the scanner asserted per case (a typecheck refuses a `handler` call
@@ -810,7 +816,8 @@ design §6.1, by design §4.5's sequence:
 |---|---|---|
 | form (`PU`), dialog module (`PM`) | `statement` | navigation gives the start; `scanner.statement` checks identity (the statement is `FORM <name>` / `MODULE <name>`, scope as the address) and finds the closing period by the lexer; `text` is the exact source from the statement's first keyword through that period, comments, blanks and line ends inside it kept; `firstLine` / `lastLine` its lines |
 | local class (`PL`), local interface (`PN`) | `definition` | the `definition` part of the element (spec §4.1: a local class navigated with its link include's source as the body): `LocatedPart`, whole lines, `shares` as for any part |
-| local method (`PLM`), local interface method (`PNM`) | `definition` | its local class's (interface's) definition, as that row; the same entry as its container's, read also when a filter kept the method and not its container |
+| local method (`PLM`) | `definition` | its local class's definition, as that row; the same entry as the class's, read also when a filter kept the method and not its class |
+| local interface method (`PNM`), informational (not a part, design §4.5) | `definition` | its local interface's definition, as that row; the same entry, read also when a filter kept the method alone; the method itself is never navigated and has no address |
 | a global class's or interface's method (`CLAS/OC`, `INTF/OI`) | `definition` | its `definitionBlock` (SAP's position, design §5.1): the declaration, the end derived, `shares` as for any part (a chained `METHODS: a, b.` is `statement`) |
 | a method of a local class in a global class's local include | `definition` | its local class's `definitionBlock` (SAP's position), one entry per local class |
 | event (`PE`), function module (`FUGR/FF`), any informational element | — | no entry, no request |
@@ -864,10 +871,10 @@ element, with `address` and `ref` on the readable ones.
 
 **Interfaces in `parts`** (goal: the interface of each piece is in the outline; design §6.1).
 After the filters, lib calls `analyzer.interfaces(object, elements, { version, outline })` with
-the outline it already read, where `elements` is, for every kept readable element, its
-`address ?? provisional`: a local method has no `address` before resolution, so its
-`provisional` one is passed and never dropped. A local method's provisional element is
-`readable: true`. The `parts` answer gains
+the outline it already read, where `elements` is every kept outline element itself: a local
+method, which has no `address` before resolution, is passed with its `provisional` one and never
+dropped (its element is `readable: true`); a local interface method, informational, is passed so
+it gets its interface's definition entry. The `parts` answer gains
 `interfaces: [{ id, …entry }]`, each text once, and each kept element with an interface carries
 `interface: <id>`:
 
@@ -923,13 +930,14 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
    - `analyzer.member(object, include, { outline: O })` for every call, whatever its edits: the
      include must be a source of the object by O, else `include_not_member`. This is the only
      authority for an include-relative diff and an include container;
-   - `analyzer.part(object, targets, { version: 'inactive', source: { include, text: T }, outline: O })`
-     for every replace and element-relative diff target: navigation where needed, located in T,
-     the end derived from T, identity and boundary checks on T. A target now in another include
-     is `source_changed` `include_moved`;
-   - `analyzer.insertion(…, { version: 'inactive', source: { include, text: T }, outline: O })` for
-     every insert, and the method shape checked against the resolved container
-     (`insert_shape_mismatch`).
+   - **one** `analyzer.part(object, targets, { version: 'inactive', source: { include, text: T }, outline: O })`
+     whose targets are every replace and element-relative diff target and every insert's element
+     container (both sides of a class): its context metadata and its one envelope (design §4.5),
+     located in T, the end derived from T, identity and boundary checks on T. A target now in
+     another include is `source_changed` `include_moved`;
+   - `analyzer.insertion(…, { source: { include, text: T }, outline: O, located })` for every
+     insert, with its container's parts from that one `part` (no request), and the method shape
+     checked against the resolved container (`insert_shape_mismatch`).
    Every pre-lock location is discarded.
 4. The merge on T (spec §5.6); one write of the merged text with the lock target's handle; unlock.
 5. The answer: each edit with its new line range, and `sent_hash`.
@@ -999,6 +1007,9 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
   before any change, green, then kept green).
 - **Size** (unit): every tool of spec §5.2; empty source, final line feed, CRLF, mixed line ends;
   `etag` taken from the wire answer's header and absent when SAP sends none; hash known vectors.
+- **Local interface methods** (unit): a `PNM` target by address, short form or `ref` is
+  `not_readable` `informational`, with no request; the `parts` view lists it without an address
+  and with its interface's definition entry.
 - **Handlers in the outline** (unit): SAP's one entry per handler (the recorded
   `END-OF-SELECTION` twice) gives two readable elements, occurrence 1 and 2, each its own
   address and `ref`; a single entry for two handlers is `event_count_mismatch` for both; an
@@ -1022,8 +1033,10 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
   - the happy path's trace is exactly design §4.5's partial-update sequence, for each of: a full
     address, a `ref`, an include-relative diff and an include container; a short form (the
     pre-lock outline, and the pre-lock envelope when it matches a local method); a handler edit
-    by address and by short form (the context metadata after the source `GET`, before O; no
-    navigation for the handler); a handler and a form in one include;
+    by address and by short form (the context metadata after O, from the locked `part`; no
+    navigation for the handler); a handler and a form in one include; a `replace` of a form, a
+    method `insert` into a local class and an element diff of a local method in one call (one
+    locked `part`, **one** envelope, `insertion` adding no request);
 
     `LOCK` and `UNLOCK` stateful, the rest stateless. The `PUT` body is T with the edits applied,
     byte for byte. Any request beyond its row fails the test: a second source `GET`, an outline

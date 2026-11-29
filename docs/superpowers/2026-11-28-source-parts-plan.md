@@ -66,7 +66,7 @@ requests made (zero where the refusal comes before any). The task that writes it
 |---|---|
 | `not_found` | 4.11: a short form with no match; a target not in the outline; 4.11a: an `interfaces` address not in the outline |
 | `ambiguous` | 4.11: a short form with two matches, every address listed |
-| `not_readable` | 4.9: `informational` (a data element, a `PLE`), `abbreviated_name` |
+| `not_readable` | 4.9: `informational` (a data element, a `PLE`, a `PNM`), `abbreviated_name` |
 | `get_unclassified` | 4.5: `both` (`GET TIME.`), `neither` (`GET spfli INTO x.`, `GET.`), `no_context` (an include with no or two `contextRef`s); 5.9: a handler `replace` spanning one |
 | `event_count_mismatch` | 4.5: counts differ, one entry for two handlers; 4.10: a stale `ref`'s count; 5.9: under the lock |
 | `duplicate_address` | 4.9: two entries of one full address (not an event) |
@@ -371,8 +371,9 @@ it; the same task, the same repository).
   exactly, per variant, alone and mixed (spec §4.2's "Traces": a handler and a form in one part
   read, a function module beside a form, a short form beside a full address); the no-limits
   cases; a handler `ref` trace with the context metadata and the source `GET`, no outline;
-  `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member`,
-  `insertion`; a local method's short form matched against canonical includes (`include` `…P01`
+  `src/__tests__/analyzer.test.ts`: addresses and short forms, stale `ref`s, `member` and
+  `insertion` (each making no request), every element kind of design §4.5's kind table as a
+  target (a part, or `not_readable` `informational` for `PNM`, `PLE` and the rest); a local method's short form matched against canonical includes (`include` `…P01`
   resolved, `…D01` `not_found`, two after resolution `ambiguous`, one of them SAP-answered but
   failing its later identity check still `ambiguous`), the short-form trace of design §4.5 with
   one envelope for the call (a short form and a full address together); the one-include rule (spec §4.1): every planted refusal of spec §5.8's "one
@@ -498,8 +499,9 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
   carrying their declarations' text in the answer, one source `GET` per include; a filter keeping
   one local method and not its class still answering the class's definition text; nothing for
   `kinds` or without `view`; a filter keeping only events and function modules: the outline alone;
-  every kept provisional local method passed to `interfaces` as `address ?? provisional` and
-  answered with its canonical address and `ref`, none dropped;
+  every kept outline element passed to `interfaces` as it is: a provisional local method
+  answered with its canonical address and `ref`, none dropped; a kept local interface method
+  answered without an address and with its interface's definition entry;
   one element refused); `PROG/P` on
   the cloud schema refused with zero requests.
 - Commit: `feat(outline): PROG/I, the kinds and parts views, each piece's interface`.
@@ -537,7 +539,9 @@ declares them); `npm install`; lockfile check. Commit: `chore(deps): …`.
   `edits_span_includes`, `include_not_member`, `not_writable`; spec §5.8's events under the lock
   (the second of two handlers replaced, the first untouched; an element diff of one handler;
   `shares_lines`; `get_unclassified`; `event_not_found`; `event_count_mismatch`) and its one-include cases (the `…P01` local method written there,
-  each planted refusal with zero `PUT`); `edits_empty` and `relative_to_required` with zero
+  each planted refusal with zero `PUT`); a form `replace`, a method `insert` into a local class
+  and a local method's element diff in one call: one locked `part`, one envelope, `insertion`
+  making no request; `edits_empty` and `relative_to_required` with zero
   requests; every row of "Every refusal and its test" assigned to this task.
 - Commit: `feat(update): UpdateSourcePart`.
 

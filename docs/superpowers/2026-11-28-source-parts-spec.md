@@ -153,6 +153,8 @@ interface AnalyzerMembers {
   outline: IAdtObjectOutlineReadable<string>;          // rawDocument
   navigation: IAdtNavigationTargetReadable<string>;    // rawDocument
   sources: IncludeReaders;                             // wireItself: text and headers
+  /** Spec §2.1's logical-database context: the program's and the include's metadata reads (rawDocument). */
+  metadata: { program: ProgramMetadataReader; include: IncludeMetadataReader };
 }
 type AnalyzerMembersFactory = (connection: IAbapConnection) => AnalyzerMembers;
 
@@ -215,7 +217,11 @@ interface AdtCodeAnalyzerOptions {
   client: AnalyzerMembersFactory;
   connection: IAbapConnection;
   variant: 'onprem' | 'cloud';
-  readings: { outline: typeof readObjectOutline; navigation: typeof readNavigationTarget };
+  readings: { outline: typeof readObjectOutline; navigation: typeof readNavigationTarget;
+    /** adt-strategies: `program:logicalDatabase/program:ref/@adtcore:name`, absent when none. */
+    logicalDatabase: typeof readProgramLogicalDatabase;
+    /** adt-strategies: every `include:contextRef` of an include's metadata. */
+    includeContexts: typeof readIncludeContexts };
   scanner: BlockEndScanner;
   logger?: ILogger | undefined;
 }
@@ -307,7 +313,7 @@ with the payload as fields.
 | `not_found` | analyzer | `target` |
 | `ambiguous` | analyzer | `target`, `matches: FullAddress[]` |
 | `not_readable` | analyzer | `address` or `type`, `reason` (`informational` \| `abbreviated_name`) |
-| `get_unclassified` | analyzer | `address`, `include`, `line`, `reason` (`neither` \| `both`): a `GET` statement the scanner cannot classify (spec §2.1) |
+| `get_unclassified` | analyzer | `address`, `include`, `line`, `reason` (`neither` \| `both` \| `no_context`): a `GET` statement the scanner cannot classify (spec §2.1) |
 | `event_count_mismatch` | analyzer | `address`, `include`, `outline_count`, `found_count` |
 | `duplicate_address` | analyzer | `address` |
 | `ref_invalid` | analyzer | `reason` (`undecodable` \| `foreign_include`) |
@@ -375,8 +381,22 @@ keywords, compared case-insensitively by their leading tokens:
 | `GET <node> [LATE] [FIELDS f1 f2 …]` (`ABAPGET-`: a logical database event) | yes, when the `GET` rule below classifies it so |
 | `AT` with anything else (`AT FIRST`, `AT NEW`, `AT END OF`, `AT LAST`) | no: a control level in a loop |
 
-**The `GET` rule.** Every statement in the include whose first token is `GET` is classified,
-from the keyword documentation:
+**The `GET` rule.** A `GET <node>` handler exists only in an executable program with a logical
+database attached (keyword documentation, `ABAPGET-`). SAP states the attachment in the
+program's metadata (measured onprem 2026-11-29, design §2): `GET /sap/bc/adt/programs/programs/<p>`
+answers `<program:logicalDatabase><program:ref adtcore:name="…"/></program:logicalDatabase>` for
+a program with one and no such element for a program without; an include's metadata
+(`/programs/includes/<i>`) names its main program in `include:contextRef`. So, before
+classifying, the analyzer reads the context of the include holding the handler:
+
+- a program's main source: that program's metadata;
+- a program include: the include's metadata, then the metadata of its one `contextRef`
+  program; no `contextRef`, or more than one, is `no_context` for every `GET` of the include;
+- a function group's include or module: none (a function pool has no logical database), no read.
+
+**Without a logical database no `GET` is a handler**: every `GET` statement is ordinary and ends
+nothing. **With one**, every statement whose first token is `GET` is classified from the keyword
+documentation:
 
 - **ordinary**: its second token is one of `BADI`, `BIT`, `CURSOR`, `DATASET`, `LOCALE`,
   `PARAMETER`, `PERMISSIONS`, `PF-STATUS`, `PROPERTY`, `REFERENCE`, `RUN` (`GET RUN TIME`) or
@@ -390,6 +410,11 @@ from the keyword documentation:
 - **refused**, `get_unclassified`, naming its line: a `GET` that is neither (`neither`), or that
   is both (`both`: a node named like an ordinary form's second token, `GET TIME.` read as a node
   `TIME` or as `GET TIME`). The scanner never guesses.
+
+**The cost**: a handler's part read (by address, short form or `ref`) and a locked write of one
+read one program metadata `GET` for a program's main source, two (the include's, then its
+program's) for a program include, none in a function group, beside the include's source `GET`.
+Other parts read none.
 
 A refusal applies to every handler whose end is decided by a scan over that line: every handler
 of the include whose start precedes it and whose end would follow it. Blocks with their own
@@ -443,7 +468,13 @@ each ordinary form (`GET TIME FIELD t.`, `GET TIME STAMP FIELD ts.`, `GET RUN TI
 an end; `GET spfli.`, `GET spfli LATE.`, `GET spfli FIELDS carrid connid.`, `GET spfli LATE FIELDS
 carrid.` as handler starts ending the handler before; `GET TIME.` (`get_unclassified` `both`);
 `GET spfli INTO x.` and `GET.` (`neither`); a `GET` line refusing the handler whose range spans it
-and not a `FORM` that contains it; a `ref` read of a handler with no outline request. Each rule
+and not a `FORM` that contains it; a `ref` read of a handler with no outline request; the
+context: a program without a logical database whose include holds `GET spfli.` and `GET TIME.`
+(both ordinary, no end, no refusal); the same text with a logical database (`GET spfli.` a
+handler start, `GET TIME.` `both`); a program include with one `contextRef` (two metadata reads),
+with none and with two (`no_context` on its `GET`s, its handlers without a `GET` read as usual);
+a function group include (no metadata read, every `GET` ordinary); the recorded metadata of a
+program with a logical database and of one without. Each rule
 proven load-bearing: the rule deleted, its case red, reverted.
 
 ### 2.2 Includes: link shape, reader, lock target, write
@@ -477,8 +508,8 @@ cloud (both measured), one by one on any other variant.
 | part: class or interface, by `ref` | one source `GET` per distinct include (no outline, no navigation) |
 | part: program, include or function group, by address | the outline (a group: both); navigation of every target but events; one source `GET` per distinct `address.include` (spec §4.1, "One include") |
 | part: program, include or function group, by `ref` | navigation of every target but handlers; one source `GET` per distinct include; no outline |
-| part: an event handler, by address or short form | the outline; the source `GET` of `address.include`; **never a navigation** |
-| part: an event handler, by `ref` | the source `GET` of `address.include` only (the outline count is the `ref`'s, spec §4.1); **never a navigation** |
+| part: an event handler, by address or short form | the outline; the context metadata (spec §2.1's cost: one program read, or an include's and its program's, none in a function group); the source `GET` of `address.include`; **never a navigation** |
+| part: an event handler, by `ref` | the context metadata as above; the source `GET` of `address.include` (the outline count is the `ref`'s, spec §4.1); no outline; **never a navigation** |
 | part: several targets in one include | as above, the source `GET` once |
 | part: targets in two includes | as above, one source `GET` per include |
 | part: function module (`FUGR/FF`, as the object or by address or `ref`) | the module's source `GET` (no outline, no navigation) |
@@ -920,6 +951,7 @@ Arguments: `UpdateSourcePartArgs` (spec §1.4). The sequence:
     |---|---|
     | full address, `ref`, include-relative diff, include container | `LOCK`; source `GET`; outline; navigation (program elements but events, which are never navigated); `PUT`; `UNLOCK` |
     | at least one short form | outline (before the lock, for the include); `LOCK`; source `GET`; outline; navigation (program elements but events, which are never navigated); `PUT`; `UNLOCK` |
+    | an event handler edit | as its row, with the context metadata `GET`s (spec §2.1) after the source `GET` under the lock |
 
     `LOCK` and `UNLOCK` stateful, the rest stateless. The `PUT` body is T with the edits applied,
     byte for byte. Any request beyond its row fails the test: a second source `GET`, an outline

@@ -54,6 +54,7 @@ import { readIncludePart, routeCompactRead } from './compactReadRoutes';
 /** HandlerGet's fields on `variant`, before its rules. */
 function fieldsOn(variant: AbapSystemKind) {
   return compactGetSchemaWithNamesFor(
+    variant,
     COMPACT_READ[variant],
     COMPACT_MAIN_PROGRAMS[variant],
     undefined,

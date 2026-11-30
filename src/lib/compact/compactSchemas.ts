@@ -677,6 +677,7 @@ function readPartFor(
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
   members: readonly ReadMember[] = [],
+  variant?: keyof typeof COMPACT_READ,
 ) {
   const programTexts =
     members.includes('PROGRAM') && members.includes('PROGRAM_TEXT_ELEMENTS');
@@ -698,7 +699,7 @@ function readPartFor(
       : []),
     ...(programTexts
       ? [
-          'text_elements (PROGRAM, program_name*): the text symbols, selection texts and list headings of the program in its original language.',
+          `text_elements (PROGRAM, program_name*): the text symbols, selection texts and list headings of ${variant === 'cloud' ? 'an SAP-delivered program' : 'the program'} in its original language.`,
         ]
       : []),
   ];
@@ -835,6 +836,7 @@ function getParts<const M extends readonly ReadMember[]>(
 export function compactGetSchemaWithNamesFor<
   const M extends readonly ReadMember[],
 >(
+  variant: keyof typeof COMPACT_READ,
   members: M,
   mainPrograms: readonly ReadMember[] = [],
   codes?: readonly string[],
@@ -850,7 +852,7 @@ export function compactGetSchemaWithNamesFor<
     ...offeredProperties,
     background: properties.background,
     object_type: properties.object_type,
-    part: readPartFor(mainPrograms, draftTypes, members),
+    part: readPartFor(mainPrograms, draftTypes, members, variant),
     ...codeArgument,
   });
 }
@@ -881,6 +883,7 @@ export function compactGetSchemaWithoutNamesFor(
 
 /** HandlerGet's schema on `members`: with names, or without when none is left. */
 export function compactGetSchemaFor<const M extends readonly ReadMember[]>(
+  variant: keyof typeof COMPACT_READ,
   members: M,
   mainPrograms: readonly ReadMember[] = [],
   codes?: readonly string[],
@@ -889,6 +892,7 @@ export function compactGetSchemaFor<const M extends readonly ReadMember[]>(
 ) {
   return members.length > 0
     ? compactGetSchemaWithNamesFor(
+        variant,
         members,
         mainPrograms,
         codes,
@@ -899,6 +903,7 @@ export function compactGetSchemaFor<const M extends readonly ReadMember[]>(
 }
 
 export const compactGetSchema = compactGetSchemaWithNamesFor(
+  'onprem',
   COMPACT_READ.onprem,
   COMPACT_MAIN_PROGRAMS.onprem,
   undefined,

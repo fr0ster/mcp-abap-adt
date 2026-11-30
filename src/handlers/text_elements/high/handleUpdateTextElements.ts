@@ -145,10 +145,13 @@ export const TOOL_DEFINITION = {
   ...byVariant((variant) => ({
     description: updateTool({
       object:
-        'the text elements of an existing ABAP program, function group or class',
+        variant === 'cloud'
+          ? 'the text elements of an existing ABAP function group or class'
+          : 'the text elements of an existing ABAP program, function group or class',
       how: ', each part given replacing its stored one, activating the object when asked',
     }),
     inputSchema: updateSchema(variant),
+    members: kindsOn(variant),
   })),
 } as const;
 

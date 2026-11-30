@@ -14,7 +14,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Read-only and compact binaries**: the twelve binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](HANDLERS_MANAGEMENT.md), [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md)
 - **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](PROMPTS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](BATCH_MODE.md)
-- **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, and one element at a time (`GetSourcePart`) — [Source Parts](SOURCE_PARTS.md)
+- **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, and one element at a time (`GetSourcePart` or Compact `HandlerGetPartial`) — [Source Parts](SOURCE_PARTS.md)
 - **Background long reads**: a handle at once, the result read or cancelled later — [Background runs](README.md#background-runs-of-the-long-reads)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](TOOL_SEARCH.md)
@@ -79,7 +79,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
 - **[PROMPTS.md](PROMPTS.md)** - The MCP prompts per binary and kind: the prompts, their `object_type` values, how a client shows them, the refusal (auto-generated)
 - **[BATCH_MODE.md](BATCH_MODE.md)** - Batch mode (the compact binaries, `HandlerBatch`) and the read envelopes (the core binaries, `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
-- **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Reading source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, their compact parts, and their refusals
+- **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Reading source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, and their refusals
 - **[TOOL_SEARCH.md](TOOL_SEARCH.md)** - Tool search: the three texts per tool (`description`, `keywords` for BM25, `semantic` for vectors), where a client reads them
 - **[DEBUGGER.md](DEBUGGER.md)** - The debugger (the write binaries; no `-ro` one): debug sessions, the SAP ids, transports, what ends a session
 - **abapGit** - The git loop on a package, full and compact, on premise and on ABAP Cloud: the tools per system, long runs, what an import writes ([README](../../README.md#abapgit-the-git-loop-on-a-package)); git credentials bound to approved endpoints — stdio's `<name>.abapgit.yaml`, the `x-abapgit-*` headers over HTTP and SSE — for any git host over HTTPS ([AUTHENTICATION.md](AUTHENTICATION.md#abapgit-remotes-approved-endpoints)); link and pull refused under access restrictions ([ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md#abapgit))
@@ -219,6 +219,10 @@ activation run (more than one object, or a type activated as a group) names the 
 is about as `objectName` and `uri`, and its source as `source_uri` beside `position`.
 
 ### Text elements
+
+Read program text symbols, selection texts and headings on premise and in ABAP Cloud with
+`GetTextElements` (`object_kind: program`) or Compact `HandlerGet` (`object_type: PROGRAM_TEXT_ELEMENTS`).
+Program text writes are available on premise. Function group and class text writes are available on both system types.
 
 A write of text elements (`UpdateTextElements` with `activate: false`) lands inactive beside its
 object, and an activation naming the object alone activates nothing: its answer lists the text

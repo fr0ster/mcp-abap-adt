@@ -941,8 +941,8 @@ by each of its includes and modules. The answer names that source (its ADT addre
 - `source_hash`: §7.2.
 
 - **Compact sets:**
- `HandlerGet` gains the parts `size` and `source_part`, and the compact update
-  gains the edits. The spec names the arguments.
+ `HandlerGet` gains the part `size`, `HandlerGetPartial` reads the outline and the
+  parts, and the compact update gains the edits. The spec names the arguments.
 - **`available_in`:** as for the object kind's whole read and update today. Program and include
   writes are onprem only (nothing is created on cloud). The outline, the part and the interface
   reads of programs (`PROG/P`), includes (`PROG/I`) and function groups work on both.
@@ -990,3 +990,11 @@ measurement run. The legacy sets do not list them, and nothing is sent. Navigati
 by one there in any case (§4.4: the envelope only where measured). Turning them on is that run
 (the outline per object, navigation and the positions on 7.40), then a change of `available_in`.
 
+
+## Compact partial-source tool
+
+`HandlerGetPartial` shares the Core analyzer and source-part response.
+Its default outline reports counts by type and source file. Its Compact index
+filters the existing outline and returns the client's requested page without
+fetching interfaces. The explicit parts view uses the Core outline and
+includes interfaces. Existing Compact routes remain available to callers.

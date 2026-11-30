@@ -1,7 +1,7 @@
 # @mcp-abap-adt/compact
 
-The compact MCP server over **stdio** — the command that serves all 29, the four debugger tools, the
-leftover sessions, background runs and batch mode (`HandlerBatch`). The 17 that change nothing alone are
+The compact MCP server over **stdio** — the command that serves all 30, the four debugger tools, the
+leftover sessions, background runs and batch mode (`HandlerBatch`). The 18 that change nothing alone are
 [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro)
 (`mcp-abap-adt-compact-ro`): the binary fixes the tool set (19.0.0), there is no `--exposition`.
 Streamable HTTP is [`@mcp-abap-adt/compact-http`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http)
@@ -73,19 +73,22 @@ smaller install, and it is not a sandbox — code that deliberately reaches into
 
 ```bash
 npm install -g @mcp-abap-adt/compact
-mcp-abap-adt-compact --system-type=<onprem|cloud> # stdio: all 29, the debugger tools, leftover sessions, background runs
+mcp-abap-adt-compact --system-type=<onprem|cloud> # stdio: all 30, the debugger tools, leftover sessions, background runs
 mcp-abap-adt-compact --version
 
 npm install -g @mcp-abap-adt/compact-ro
-mcp-abap-adt-compact-ro --system-type=<onprem|cloud> # the 17 that change nothing, the leftover-session list
+mcp-abap-adt-compact-ro --system-type=<onprem|cloud> # the 18 that change nothing, the leftover-session list
 ```
 
-**The binary fixes the tool set.** `mcp-abap-adt-compact` serves all 29 tools (every access, which
+For partial source reads, `HandlerGetPartial` summarizes the object, browses
+its elements, and retrieves selected code. See [Source Parts](../docs/user-guide/SOURCE_PARTS.md#compact-tools).
+
+**The binary fixes the tool set.** `mcp-abap-adt-compact` serves all 30 tools (every access, which
 is what a local server gives), the four debugger tools, the debugger batch (`HandlerDebugBatch`),
-the leftover-session list and logoff, the background-run tools and `HandlerBatch` — 39; `HandlerGetData`, one of the 29, only with `--enable-data-tools` (40). `mcp-abap-adt-compact-ro` serves the 17 tools that change nothing — the reads, searches,
+the leftover-session list and logoff, the background-run tools and `HandlerBatch` — 40; `HandlerGetData`, one of the 30, only with `--enable-data-tools` (41). `mcp-abap-adt-compact-ro` serves the 18 tools that change nothing — the reads, searches,
 where-used, checks and validations, the unit-test status and result reads, the profiler list and
 view, the dump list and view, the service-binding type list, the abapGit reads (`HandlerAbapGitGet`) — with the background-run tools, `HandlerBatch` and the
-leftover-session list — 21, `HandlerGetData` (one of the 17) only with `--enable-data-tools` (22); its tool list is exactly these, so a client calls only them. `--exposition`
+leftover-session list — 22, `HandlerGetData` (one of the 18) only with `--enable-data-tools` (23); its tool list is exactly these, so a client calls only them. `--exposition`
 (`ro`, `rw`, `debug`, any word) and a config file's `exposition` stop the start with a sentence
 naming the binary to install instead, e.g. *--exposition is gone (19.0.0): the binary fixes its tool
 set, so remove it; the compact tools that change nothing are served by `mcp-abap-adt-compact-ro`

@@ -2418,11 +2418,19 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="gettextelements-read-only-text-elements"></a>
 #### GetTextElements (Read-Only / Text Elements)
-**Description:** [read-only] Reads the text elements of an ABAP program (PROG), function group (FUGR) or class (CLAS) in its original language at the version asked: text symbols, selection texts and headings.
+**Description:** [read-only] Reads original-language text symbols, selection texts and headings of an ABAP program (PROG) or function group (FUGR), or text symbols of a class (CLAS).
 
 **Source:** `src/handlers/text_elements/readonly/handleGetTextElements.ts`
 
 **Parameters:**
+- `object_kind` (string, required, one of: `program`, `function_group`, `class`) - Kind of object: program, function_group or class.
+- `object_name` (string, required) - Name of the program, function group or class.
+- `parts` (array, optional) - Parts to read: symbols, selections, headings. Default: every part of the object; a class has symbols only.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+**On ABAP Cloud (`cloud`):** [read-only] Reads original-language text symbols, selection texts and headings of an ABAP function group (FUGR) or SAP-delivered program (PROG), or text symbols of a class (CLAS).
+
+**Parameters (`cloud`):**
 - `object_kind` (string, required, one of: `program`, `function_group`, `class`) - Kind of object: program, function_group or class.
 - `object_name` (string, required) - Name of the program, function group or class.
 - `parts` (array, optional) - Parts to read: symbols, selections, headings. Default: every part of the object; a class has symbols only.
@@ -5425,7 +5433,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 - `symbols` (array, optional) - The text symbols: the whole list; symbols left out are deleted.
 - `transport_request` (string, optional) - Transport request number, not a task. Optional if the object is local or already in a transport request.
 
-**On ABAP Cloud (`cloud`):** Updates the text elements of an existing ABAP program (PROG), function group (FUGR) or class (CLAS), each part given replacing its stored one, activating the object when asked.
+**On ABAP Cloud (`cloud`):** Updates the text elements of an existing ABAP function group (FUGR) or class (CLAS), each part given replacing its stored one, activating the object when asked.
 
 **Parameters (`cloud`):**
 - `activate` (boolean, required) - true activates the object together with its text elements after the write; false leaves them inactive.

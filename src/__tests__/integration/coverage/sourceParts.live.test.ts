@@ -588,6 +588,85 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${name}`, answer40, targets.length);
+    const compact40 = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      targets,
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial CLASS', compact40),
+      payloadOf('GetSourcePart CLASS', answer40),
+    );
+
+    // HandlerGetPartial without targets: kinds by default, parts on request,
+    // each the full tool's answer.
+    const compactKinds = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial kinds', compactKinds),
+      kinds,
+    );
+    const compactParts = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      view: 'parts',
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial parts', compactParts),
+      view,
+    );
+
+    // The index in two pages — five elements, then the rest from next_offset:
+    // every element of the parts view, once and in order, its total the
+    // parts view's count.
+    const identityOf = (element: unknown) => ({
+      type: member(element, 'type'),
+      name: member(element, 'name'),
+      scope: member(element, 'scope'),
+    });
+    const total = list(view.elements).length;
+    const firstAnswer = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      limit: 5,
+    });
+    const first = payloadOf('HandlerGetPartial index, first page', firstAnswer);
+    assert.equal(first.view, 'index');
+    assert.equal(first.total, total);
+    assert.equal(first.offset, 0);
+    const restAt =
+      typeof first.next_offset === 'number' ? first.next_offset : total;
+    assert.equal(restAt, Math.min(5, total));
+    const restAnswer = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      limit: Math.max(1, total),
+      offset: restAt,
+    });
+    const rest = payloadOf('HandlerGetPartial index, the rest', restAnswer);
+    assert.equal(rest.total, total);
+    assert.equal(rest.next_offset, undefined);
+    const paged = [...list(first.elements), ...list(rest.elements)];
+    assert.deepStrictEqual(
+      paged.map(identityOf),
+      list(view.elements).map(identityOf),
+    );
+
+    // An element the index names is read by its ref.
+    const named = paged.find(
+      (element) =>
+        member(element, 'readable') === true &&
+        typeof member(element, 'ref') === 'string',
+    );
+    assert.ok(named !== undefined, 'the index names a readable element by ref');
+    const byRef = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      targets: [{ ref: member(named, 'ref') }],
+    });
+    await checkParts(`HandlerGetPartial ${name} by ref`, byRef, 1);
   });
 
   it('an interface: every part equal to its lines', async () => {
@@ -608,6 +687,15 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${name}`, answer42, targets.length);
+    const compact42 = await liveCall('HandlerGetPartial', {
+      object_type: 'INTERFACE',
+      object_name: name,
+      targets,
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial INTERFACE', compact42),
+      payloadOf('GetSourcePart INTERFACE', answer42),
+    );
   });
 
   it('a program: every interface equal to its lines, every part read', async () => {
@@ -650,6 +738,15 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${name}`, answer44, targets.length);
+    const compact44 = await liveCall('HandlerGetPartial', {
+      object_type: 'PROGRAM',
+      object_name: name,
+      targets,
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial PROGRAM', compact44),
+      payloadOf('GetSourcePart PROGRAM', answer44),
+    );
   });
 
   it('an event twice: both handlers by occurrence, each equal to its lines', async () => {
@@ -761,6 +858,15 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${includeName}`, answer51, targets.length);
+    const compact51 = await liveCall('HandlerGetPartial', {
+      object_type: 'INCLUDE',
+      object_name: includeName,
+      targets,
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial INCLUDE', compact51),
+      payloadOf('GetSourcePart INCLUDE', answer51),
+    );
   });
 
   it('a function group: every part equal to its lines; a function module whole', async () => {
@@ -784,6 +890,15 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets,
     });
     await checkParts(`GetSourcePart ${group}`, answer53, targets.length);
+    const compact53 = await liveCall('HandlerGetPartial', {
+      object_type: 'FUNCTION_GROUP',
+      object_name: group,
+      targets,
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial FUNCTION_GROUP', compact53),
+      payloadOf('GetSourcePart FUNCTION_GROUP', answer53),
+    );
     const answer54 = await liveCall('GetSourcePart', {
       object_type: 'FUGR/FF',
       object_name: module,
@@ -791,5 +906,15 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       targets: [{ address: { type: 'FUGR/FF', name: module } }],
     });
     await checkParts(`GetSourcePart ${module}`, answer54, 1);
+    const compact54 = await liveCall('HandlerGetPartial', {
+      object_type: 'FUNCTION_MODULE',
+      object_name: module,
+      function_group_name: group,
+      targets: [{ address: { type: 'FUGR/FF', name: module } }],
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial FUNCTION_MODULE', compact54),
+      payloadOf('GetSourcePart FUNCTION_MODULE', answer54),
+    );
   });
 });

@@ -73,6 +73,10 @@ does not see it and cannot call it. No call checks a deny list.
   entry. A tool with every name denied but codes left (HandlerActivate, HandlerGet's address
   parts) loses `object_type`; a variant with nothing left drops out of the tool's
   `available_in`.
+- **HandlerGetPartial is narrowed by object type.** `HandlerGetPartial.CLASS`
+  removes class outlines and class source parts from the tool. Existing
+  `HandlerGet` denials carry over: `HandlerGet` removes the new tool and
+  `HandlerGet.CLASS` or `HandlerGet.CLAS/OC` removes its class reads.
 - **HandlerLock is narrowed by `action` too.** `HandlerLock.unlock` removes the unlock from the
   `action` enum, the description and the schema (`lock_handle` goes with it); `HandlerLock.lock`
   leaves `action: unlock` required. Both together leave HandlerLock out. `HandlerLock.<TYPE>`

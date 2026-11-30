@@ -231,6 +231,8 @@ function readPairs(member: ReadMember): string[] {
       return ["reads an ABAP Unit run's result"];
     case 'CDS_UNIT_TEST':
       return ["reads a CDS unit test run's result"];
+    case 'PROGRAM_TEXT_ELEMENTS':
+      return ['reads the text elements of a program in its original language'];
     default:
       if (PART_WORDS.includes(member)) return [`reads ${withArticle(word)}`];
       if (METADATA_ONLY.includes(member)) return [of('metadata')];

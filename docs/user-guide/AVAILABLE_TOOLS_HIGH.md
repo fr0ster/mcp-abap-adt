@@ -3140,7 +3140,7 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 - `symbols` (array, optional) - The text symbols: the whole list; symbols left out are deleted.
 - `transport_request` (string, optional) - Transport request number, not a task. Optional if the object is local or already in a transport request.
 
-**On ABAP Cloud (`cloud`):** Updates the text elements of an existing ABAP program (PROG), function group (FUGR) or class (CLAS), each part given replacing its stored one, activating the object when asked.
+**On ABAP Cloud (`cloud`):** Updates the text elements of an existing ABAP function group (FUGR) or class (CLAS), each part given replacing its stored one, activating the object when asked.
 
 **Parameters (`cloud`):**
 - `activate` (boolean, required) - true activates the object together with its text elements after the write; false leaves them inactive.

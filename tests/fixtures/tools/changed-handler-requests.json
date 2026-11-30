@@ -1445,14 +1445,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
   },
-  "onprem HandlerGet PACKAGE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=PACKAGE is not read in parts at object_type"
-  },
-  "onprem HandlerGet PACKAGE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet PACKAGE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
@@ -1488,14 +1480,6 @@
   "onprem HandlerGet DOMAIN part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
-  },
-  "onprem HandlerGet DOMAIN part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=DOMAIN is not read in parts at object_type"
-  },
-  "onprem HandlerGet DOMAIN part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet DOMAIN part=main_programs": {
     "requests": [],
@@ -1554,14 +1538,6 @@
   "onprem HandlerGet DATA_ELEMENT part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
-  },
-  "onprem HandlerGet DATA_ELEMENT part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=DATA_ELEMENT is not read in parts at object_type"
-  },
-  "onprem HandlerGet DATA_ELEMENT part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet DATA_ELEMENT part=main_programs": {
     "requests": [],
@@ -1637,14 +1613,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet TABLE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TABLE is not read in parts at object_type"
-  },
-  "onprem HandlerGet TABLE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet TABLE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
@@ -1719,14 +1687,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet STRUCTURE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=STRUCTURE is not read in parts at object_type"
-  },
-  "onprem HandlerGet STRUCTURE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet STRUCTURE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
@@ -1784,14 +1744,6 @@
   "onprem HandlerGet TABLE_TYPE part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
-  },
-  "onprem HandlerGet TABLE_TYPE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TABLE_TYPE is not read in parts at object_type"
-  },
-  "onprem HandlerGet TABLE_TYPE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet TABLE_TYPE part=main_programs": {
     "requests": [],
@@ -1867,14 +1819,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet DDL part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=DDL is not read in parts at object_type"
-  },
-  "onprem HandlerGet DDL part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet DDL part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
@@ -1948,14 +1892,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "onprem HandlerGet SERVICE_DEFINITION part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=SERVICE_DEFINITION is not read in parts at object_type"
-  },
-  "onprem HandlerGet SERVICE_DEFINITION part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet SERVICE_DEFINITION part=main_programs": {
     "requests": [],
@@ -2050,14 +1986,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
-  "onprem HandlerGet SERVICE_BINDING part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=SERVICE_BINDING is not read in parts at object_type"
-  },
-  "onprem HandlerGet SERVICE_BINDING part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet SERVICE_BINDING part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
@@ -2109,14 +2037,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "onprem HandlerGet CLASS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "onprem HandlerGet CLASS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet CLASS part=main_programs": {
     "requests": [],
@@ -2247,14 +2167,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet LOCAL_TEST_CLASS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=LOCAL_TEST_CLASS is not read in parts at object_type"
-  },
-  "onprem HandlerGet LOCAL_TEST_CLASS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet LOCAL_TEST_CLASS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
@@ -2298,14 +2210,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "onprem HandlerGet LOCAL_TYPES part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=LOCAL_TYPES is not read in parts at object_type"
-  },
-  "onprem HandlerGet LOCAL_TYPES part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet LOCAL_TYPES part=main_programs": {
     "requests": [],
@@ -2351,14 +2255,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet LOCAL_DEFINITIONS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=LOCAL_DEFINITIONS is not read in parts at object_type"
-  },
-  "onprem HandlerGet LOCAL_DEFINITIONS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet LOCAL_DEFINITIONS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
@@ -2402,14 +2298,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "onprem HandlerGet LOCAL_MACROS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=LOCAL_MACROS is not read in parts at object_type"
-  },
-  "onprem HandlerGet LOCAL_MACROS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet LOCAL_MACROS part=main_programs": {
     "requests": [],
@@ -2462,14 +2350,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "onprem HandlerGet PROGRAM part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "onprem HandlerGet PROGRAM part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet PROGRAM part=main_programs": {
     "requests": [],
@@ -2545,14 +2425,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet INCLUDE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "onprem HandlerGet INCLUDE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet INCLUDE part=main_programs": {
     "requests": [
       {
@@ -2611,14 +2483,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
   },
-  "onprem HandlerGet TYPE_GROUP part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TYPE_GROUP is not read in parts at object_type"
-  },
-  "onprem HandlerGet TYPE_GROUP part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet TYPE_GROUP part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
@@ -2670,14 +2534,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "onprem HandlerGet INTERFACE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "onprem HandlerGet INTERFACE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet INTERFACE part=main_programs": {
     "requests": [],
@@ -2736,14 +2592,6 @@
   "onprem HandlerGet FUNCTION_GROUP part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
-  },
-  "onprem HandlerGet FUNCTION_GROUP part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "onprem HandlerGet FUNCTION_GROUP part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=main_programs": {
     "requests": [],
@@ -2833,14 +2681,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet FUNCTION_MODULE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "onprem HandlerGet FUNCTION_MODULE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet FUNCTION_MODULE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
@@ -2915,14 +2755,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet BEHAVIOR_DEFINITION part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=BEHAVIOR_DEFINITION is not read in parts at object_type"
-  },
-  "onprem HandlerGet BEHAVIOR_DEFINITION part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet BEHAVIOR_DEFINITION part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
@@ -2996,14 +2828,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=BEHAVIOR_IMPLEMENTATION is not read in parts at object_type"
-  },
-  "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=main_programs": {
     "requests": [],
@@ -3142,14 +2966,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerGet METADATA_EXTENSION part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=METADATA_EXTENSION is not read in parts at object_type"
-  },
-  "onprem HandlerGet METADATA_EXTENSION part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet METADATA_EXTENSION part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
@@ -3208,14 +3024,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
-  "onprem HandlerGet UNIT_TEST part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=UNIT_TEST is not read in parts at object_type"
-  },
-  "onprem HandlerGet UNIT_TEST part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet UNIT_TEST part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=UNIT_TEST. It offers: source. at part"
@@ -3251,14 +3059,6 @@
   "onprem HandlerGet CDS_UNIT_TEST part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
-  },
-  "onprem HandlerGet CDS_UNIT_TEST part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=CDS_UNIT_TEST is not read in parts at object_type"
-  },
-  "onprem HandlerGet CDS_UNIT_TEST part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet CDS_UNIT_TEST part=main_programs": {
     "requests": [],
@@ -3304,14 +3104,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
-  "onprem HandlerGet TRANSPORT part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TRANSPORT is not read in parts at object_type"
-  },
-  "onprem HandlerGet TRANSPORT part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet TRANSPORT part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
@@ -3347,14 +3139,6 @@
   "onprem HandlerGet TABLE_SETTINGS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
-  },
-  "onprem HandlerGet TABLE_SETTINGS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TABLE_SETTINGS is not read in parts at object_type"
-  },
-  "onprem HandlerGet TABLE_SETTINGS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet TABLE_SETTINGS part=main_programs": {
     "requests": [],
@@ -3406,14 +3190,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
-  "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=PROGRAM_TEXT_ELEMENTS is not read in parts at object_type"
-  },
-  "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -3464,14 +3240,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
-  "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=FUNCTION_GROUP_TEXT_ELEMENTS is not read in parts at object_type"
-  },
-  "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -3507,14 +3275,6 @@
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
-  },
-  "onprem HandlerGet CLASS_TEXT_ELEMENTS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=CLASS_TEXT_ELEMENTS is not read in parts at object_type"
-  },
-  "onprem HandlerGet CLASS_TEXT_ELEMENTS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
@@ -5933,14 +5693,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
   },
-  "cloud HandlerGet PACKAGE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=PACKAGE is not read in parts at object_type"
-  },
-  "cloud HandlerGet PACKAGE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet PACKAGE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
@@ -5976,14 +5728,6 @@
   "cloud HandlerGet DOMAIN part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
-  },
-  "cloud HandlerGet DOMAIN part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=DOMAIN is not read in parts at object_type"
-  },
-  "cloud HandlerGet DOMAIN part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet DOMAIN part=main_programs": {
     "requests": [],
@@ -6042,14 +5786,6 @@
   "cloud HandlerGet DATA_ELEMENT part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
-  },
-  "cloud HandlerGet DATA_ELEMENT part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=DATA_ELEMENT is not read in parts at object_type"
-  },
-  "cloud HandlerGet DATA_ELEMENT part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet DATA_ELEMENT part=main_programs": {
     "requests": [],
@@ -6125,14 +5861,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet TABLE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TABLE is not read in parts at object_type"
-  },
-  "cloud HandlerGet TABLE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet TABLE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
@@ -6207,14 +5935,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet STRUCTURE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=STRUCTURE is not read in parts at object_type"
-  },
-  "cloud HandlerGet STRUCTURE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet STRUCTURE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
@@ -6272,14 +5992,6 @@
   "cloud HandlerGet TABLE_TYPE part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
-  },
-  "cloud HandlerGet TABLE_TYPE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TABLE_TYPE is not read in parts at object_type"
-  },
-  "cloud HandlerGet TABLE_TYPE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet TABLE_TYPE part=main_programs": {
     "requests": [],
@@ -6355,14 +6067,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet DDL part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=DDL is not read in parts at object_type"
-  },
-  "cloud HandlerGet DDL part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet DDL part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
@@ -6436,14 +6140,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "cloud HandlerGet SERVICE_DEFINITION part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=SERVICE_DEFINITION is not read in parts at object_type"
-  },
-  "cloud HandlerGet SERVICE_DEFINITION part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet SERVICE_DEFINITION part=main_programs": {
     "requests": [],
@@ -6538,14 +6234,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
-  "cloud HandlerGet SERVICE_BINDING part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=SERVICE_BINDING is not read in parts at object_type"
-  },
-  "cloud HandlerGet SERVICE_BINDING part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet SERVICE_BINDING part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
@@ -6597,14 +6285,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "cloud HandlerGet CLASS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "cloud HandlerGet CLASS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet CLASS part=main_programs": {
     "requests": [],
@@ -6735,14 +6415,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet LOCAL_TEST_CLASS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=LOCAL_TEST_CLASS is not read in parts at object_type"
-  },
-  "cloud HandlerGet LOCAL_TEST_CLASS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet LOCAL_TEST_CLASS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
@@ -6786,14 +6458,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "cloud HandlerGet LOCAL_TYPES part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=LOCAL_TYPES is not read in parts at object_type"
-  },
-  "cloud HandlerGet LOCAL_TYPES part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet LOCAL_TYPES part=main_programs": {
     "requests": [],
@@ -6839,14 +6503,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet LOCAL_DEFINITIONS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=LOCAL_DEFINITIONS is not read in parts at object_type"
-  },
-  "cloud HandlerGet LOCAL_DEFINITIONS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet LOCAL_DEFINITIONS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
@@ -6890,14 +6546,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "cloud HandlerGet LOCAL_MACROS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=LOCAL_MACROS is not read in parts at object_type"
-  },
-  "cloud HandlerGet LOCAL_MACROS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet LOCAL_MACROS part=main_programs": {
     "requests": [],
@@ -6951,14 +6599,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet PROGRAM part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "cloud HandlerGet PROGRAM part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet PROGRAM part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
@@ -7011,14 +6651,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet INCLUDE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "cloud HandlerGet INCLUDE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet INCLUDE part=main_programs": {
     "requests": [
       {
@@ -7054,14 +6686,6 @@
   "cloud HandlerGet TYPE_GROUP part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
-  },
-  "cloud HandlerGet TYPE_GROUP part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TYPE_GROUP is not read in parts at object_type"
-  },
-  "cloud HandlerGet TYPE_GROUP part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet TYPE_GROUP part=main_programs": {
     "requests": [],
@@ -7114,14 +6738,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "cloud HandlerGet INTERFACE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "cloud HandlerGet INTERFACE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet INTERFACE part=main_programs": {
     "requests": [],
@@ -7180,14 +6796,6 @@
   "cloud HandlerGet FUNCTION_GROUP part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
-  },
-  "cloud HandlerGet FUNCTION_GROUP part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "cloud HandlerGet FUNCTION_GROUP part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=main_programs": {
     "requests": [],
@@ -7277,14 +6885,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet FUNCTION_MODULE part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetSourcePart: Invalid input: expected string, received undefined at object_name\nGetSourcePart: Invalid input: expected array, received undefined at targets"
-  },
-  "cloud HandlerGet FUNCTION_MODULE part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet FUNCTION_MODULE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
@@ -7359,14 +6959,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet BEHAVIOR_DEFINITION part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=BEHAVIOR_DEFINITION is not read in parts at object_type"
-  },
-  "cloud HandlerGet BEHAVIOR_DEFINITION part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet BEHAVIOR_DEFINITION part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
@@ -7440,14 +7032,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=BEHAVIOR_IMPLEMENTATION is not read in parts at object_type"
-  },
-  "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=main_programs": {
     "requests": [],
@@ -7586,14 +7170,6 @@
     ],
     "ended": "answered"
   },
-  "cloud HandlerGet METADATA_EXTENSION part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=METADATA_EXTENSION is not read in parts at object_type"
-  },
-  "cloud HandlerGet METADATA_EXTENSION part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet METADATA_EXTENSION part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
@@ -7652,14 +7228,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
-  "cloud HandlerGet UNIT_TEST part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=UNIT_TEST is not read in parts at object_type"
-  },
-  "cloud HandlerGet UNIT_TEST part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet UNIT_TEST part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=UNIT_TEST. It offers: source. at part"
@@ -7695,14 +7263,6 @@
   "cloud HandlerGet CDS_UNIT_TEST part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
-  },
-  "cloud HandlerGet CDS_UNIT_TEST part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=CDS_UNIT_TEST is not read in parts at object_type"
-  },
-  "cloud HandlerGet CDS_UNIT_TEST part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet CDS_UNIT_TEST part=main_programs": {
     "requests": [],
@@ -7748,14 +7308,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
-  "cloud HandlerGet TRANSPORT part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TRANSPORT is not read in parts at object_type"
-  },
-  "cloud HandlerGet TRANSPORT part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet TRANSPORT part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
@@ -7791,14 +7343,6 @@
   "cloud HandlerGet TABLE_SETTINGS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
-  },
-  "cloud HandlerGet TABLE_SETTINGS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TABLE_SETTINGS is not read in parts at object_type"
-  },
-  "cloud HandlerGet TABLE_SETTINGS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet TABLE_SETTINGS part=main_programs": {
     "requests": [],
@@ -7850,14 +7394,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
-  "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=PROGRAM_TEXT_ELEMENTS is not read in parts at object_type"
-  },
-  "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -7908,14 +7444,6 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
-  "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=FUNCTION_GROUP_TEXT_ELEMENTS is not read in parts at object_type"
-  },
-  "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
-  },
   "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -7951,14 +7479,6 @@
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
-  },
-  "cloud HandlerGet CLASS_TEXT_ELEMENTS part=source_part": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=CLASS_TEXT_ELEMENTS is not read in parts at object_type"
-  },
-  "cloud HandlerGet CLASS_TEXT_ELEMENTS part=outline": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
   },
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=main_programs": {
     "requests": [],

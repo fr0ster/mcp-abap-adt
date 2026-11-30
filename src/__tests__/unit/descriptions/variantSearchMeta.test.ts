@@ -23,7 +23,7 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import type { ServerVariant } from '../../../lib/clients';
 import { SYSTEM_ACTIONS } from '../../../lib/compact';
 import { TOOL_SEARCH_META_KEY, toolSearchText } from '../../../lib/toolSearch';
-import { registryOf, type ToolSet } from '../../../lib/toolSet';
+import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
 import { PROJECTED_ARGUMENTS } from '../../helpers/projectedArguments';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
@@ -40,6 +40,18 @@ const SETS: Readonly<Record<string, ToolSet>> = {
   compact: compactToolSet,
   'compact-ro': compactRoSet,
 };
+
+/** Every definition the full and compact sets serve, by name. */
+const DEFINITIONS = new Map(
+  [fullToolSet, ...Object.values(SETS)].flatMap((set) =>
+    registryOf(set, 'stdio', { dataTools: true })
+      .getHandlerGroups()
+      .flatMap((group) => group.getHandlers())
+      .map(
+        (entry) => [entry.toolDefinition.name, entry.toolDefinition] as const,
+      ),
+  ),
+);
 
 type Listed = Awaited<ReturnType<Client['listTools']>>['tools'][number];
 
@@ -74,7 +86,15 @@ function membersOf(
       (argument.argument === 'object_type' ||
         argument.argument === 'target_type'),
   );
-  return projected?.values;
+  if (projected !== undefined) return projected.values;
+  // A tool whose members ride on another argument (UpdateTextElements'
+  // object_kind) declares them per variant, as its search meta reads them.
+  const variants = DEFINITIONS.get(tool)?.variants;
+  if (variants === undefined) return undefined;
+  const onprem = variants.onprem.members;
+  const cloud = variants.cloud.members;
+  if (onprem === undefined && cloud === undefined) return undefined;
+  return { onprem: onprem ?? [], cloud: cloud ?? [] };
 }
 
 /** The search texts a listed tool carries. */

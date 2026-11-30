@@ -3351,6 +3351,10 @@
       "interface",
       "program",
       "report",
+      "program text elements",
+      "text symbols",
+      "selection texts",
+      "list headings",
       "include",
       "table",
       "structure",
@@ -3369,7 +3373,7 @@
       "transport"
     ],
     "semantic": {
-      "before": "Read the source code or metadata of any ABAP object: ",
+      "before": "Read ABAP repository objects and their documents: ",
       "items": [
         {
           "member": "CLASS",
@@ -3378,6 +3382,10 @@
         {
           "member": "PROGRAM",
           "text": "program"
+        },
+        {
+          "member": "PROGRAM_TEXT_ELEMENTS",
+          "text": "the text symbols, selection texts and list headings of a program"
         },
         {
           "member": "DDL",
@@ -3413,6 +3421,12 @@
       "SERVICE_BINDING": ["service binding"],
       "CLASS": ["class"],
       "PROGRAM": ["program", "report"],
+      "PROGRAM_TEXT_ELEMENTS": [
+        "program text elements",
+        "text symbols",
+        "selection texts",
+        "list headings"
+      ],
       "INCLUDE": ["include"],
       "INTERFACE": ["interface"],
       "FUNCTION_GROUP": ["function group"],
@@ -3455,6 +3469,18 @@
       "session"
     ],
     "semantic": "Log off a leftover SAP session so that its locks are released."
+  },
+  "HandlerGetPartial": {
+    "keywords": [
+      "partial source",
+      "outline",
+      "read method",
+      "source part",
+      "element address",
+      "method body",
+      "source structure"
+    ],
+    "semantic": "Browse the structure of ABAP source and read selected code elements by address or reference."
   },
   "HandlerLock": {
     "keywords": [
@@ -4782,7 +4808,21 @@
       "function group",
       "class"
     ],
-    "semantic": "Change the text elements of an ABAP program, function group or class: write, edit or delete its text symbols, selection texts and headings."
+    "semantic": {
+      "before": "Change the text elements of an ABAP ",
+      "items": [
+        { "member": "program", "text": "program" },
+        { "member": "function_group", "text": "function group" },
+        { "member": "class", "text": "class" }
+      ],
+      "join": "or",
+      "after": ": write, edit or delete its text symbols, selection texts and headings."
+    },
+    "members": {
+      "program": ["program", "report"],
+      "function_group": ["function group"],
+      "class": ["class"]
+    }
   },
   "ListAbapGitRepos": {
     "keywords": [

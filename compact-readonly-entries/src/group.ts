@@ -1,6 +1,6 @@
 /**
- * The compact tools that change nothing — sixteen of the twenty-eight: the
- * fifteen of `compactReadOnlyEntries`, and the data tool `HandlerGetData`,
+ * The compact tools that change nothing — seventeen of the twenty-nine: the
+ * sixteen of `compactReadOnlyEntries`, and the data tool `HandlerGetData`,
  * opt-in, of `compactDataEntries`.
  *
  * **Why a group of its own, and why it matters what it imports.** Compact is a
@@ -62,6 +62,10 @@ import {
   handleHandlerGetData,
 } from './handlers/handleHandlerGetData';
 import {
+  TOOL_DEFINITION as HandlerGetPartial_Tool,
+  handleHandlerGetPartial,
+} from './handlers/handleHandlerGetPartial';
+import {
   TOOL_DEFINITION as HandlerProfileList_Tool,
   handleHandlerProfileList,
 } from './handlers/handleHandlerProfileList';
@@ -101,6 +105,7 @@ import {
 export function compactReadOnlyEntries(): HandlerEntry[] {
   return [
     defineTool(HandlerGet_Tool, handleHandlerGet),
+    defineTool(HandlerGetPartial_Tool, handleHandlerGetPartial),
     defineTool(HandlerSystem_Tool, handleHandlerSystem),
     defineTool(HandlerValidate_Tool, handleHandlerValidate),
     defineTool(HandlerCheckRun_Tool, handleHandlerCheckRun),

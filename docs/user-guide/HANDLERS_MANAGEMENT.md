@@ -37,13 +37,13 @@ description ends with one sentence about it — see
 Tool counts (the tool sets as registered, by the tests and `fullToolSet` / `fullReadOnlyToolSet`),
 on premise, stdio / Streamable HTTP / SSE: core 287 / 287 / 285 (with the debugger batch's 3,
 the read envelopes' 4, `GetSourcePart` and the keyword documentation); core-ro 135 / 136 / 134 (each with the 3 background-run tools, the read
-envelopes' 4 and the 3 memory snapshot reads); compact 39 / 38 / 37 (28 of the 29 +
-4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 21 / 21 / 20
-(16 of the 17 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 275 (the include writes and the program writes are on
+envelopes' 4 and the 3 memory snapshot reads); compact 40 / 39 / 38 (29 of the 30 +
+4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 22 / 22 / 21
+(17 of the 18 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 275 (the include writes and the program writes are on
 premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGitErrorLog` on the cloud only,
-`SwitchAbapGitBranch` on premise only), core-ro 135, compact 39, compact-ro 21. Each count is without the data tools:
+`SwitchAbapGitBranch` on premise only), core-ro 135, compact 40, compact-ro 22. Each count is without the data tools:
 `--enable-data-tools` adds `GetSqlQuery` and `GetTableContents` to core and core-ro, and
-`HandlerGetData` (the 29th, the 17th) to compact and compact-ro. stdio adds the leftover-session tools — list and logoff in the full sets, the
+`HandlerGetData` (the 30th, the 18th) to compact and compact-ro. stdio adds the leftover-session tools — list and logoff in the full sets, the
 list alone in the read-only ones; Streamable HTTP
 adds the long session instead — `SessionOpen` and `SessionClose` in the full sets, `HandlerSession`
 in the compact ones — and declares an optional `state_handle` argument on every tool
@@ -76,7 +76,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
 4. **compact** - Compact facade operations — served by their own commands, `mcp-abap-adt-compact`
    (`@mcp-abap-adt/compact`, every tool below and four debugger tools: `HandlerDebugBreakpoints`,
    `HandlerDebugSession`, `HandlerDebugStep`, `HandlerDebugMaintain`) and `mcp-abap-adt-compact-ro`
-   (`@mcp-abap-adt/compact-ro`, the 17 that change nothing: the reads, the system-wide reads,
+   (`@mcp-abap-adt/compact-ro`, the 18 that change nothing: the reads, the system-wide reads,
    checks and validations, the unit-test status and result reads, the profiler list and view,
    the dump list and view, the service-binding type list and the abapGit reads).
    - `HandlerValidate`
@@ -92,6 +92,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerTransportCreate`, `HandlerTransportSortAndCompress`, `HandlerTransportMoveObjects`
    - `HandlerCreate`
    - `HandlerGet`
+   - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).
    - `HandlerSystem` — the system-wide reads by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
    - `HandlerAbapGitGet` (the abapGit reads), `HandlerAbapGit` (link, unlink, pull, push, branch switch and branch info) — see [abapGit](../../README.md#abapgit-the-git-loop-on-a-package)

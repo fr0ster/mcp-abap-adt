@@ -330,8 +330,8 @@ exporter's.
 
 ## The source-parts analyzer
 
-`GetSourcePart`, `GetObjectOutline`'s views and compact `HandlerGet`'s
-`outline` (with a view) and `source_part` parts read an object's source in parts
+`GetSourcePart`, `GetObjectOutline`'s views and Compact `HandlerGetPartial`
+read an object's source in parts
 through an analyzer (`docs/architecture/SOURCE_PARTS.md`). The shipped one is
 `@mcp-abap-adt/adt-code-analyzer`'s `AdtCodeAnalyzer` (`shippedCodeAnalyzer`).
 An embedder replaces it with the `codeAnalyzer` option of `HandlerExporter` or

@@ -134,6 +134,29 @@ describe('withoutDenied', () => {
     });
   });
 
+  it('keeps old HandlerGet restrictions on partial reads', async () => {
+    assert.equal(
+      namesOf(compact('HandlerGet')).includes('HandlerGetPartial'),
+      false,
+    );
+    for (const deny of [
+      'HandlerGet.CLASS',
+      'HandlerGet.CLAS/OC',
+      'HandlerGetPartial.CLASS',
+    ]) {
+      const entry = entryOf(compact(deny), 'HandlerGetPartial');
+      const types = enumOf(entry.toolDefinition, 'object_type');
+      assert.ok(types.includes('PROGRAM'));
+      assert.equal(types.includes('CLASS'), false);
+      await refuses(entry, { object_type: 'CLASS', object_name: 'ZC' });
+      await refuses(entry, {
+        object_type: 'CLASS',
+        object_name: 'ZC',
+        targets: [{ address: { type: 'CLAS/OM', name: 'RUN' } }],
+      });
+    }
+  });
+
   it('HandlerActivate.CLAS* removes CLASS and CLAS/OC', async () => {
     const entry = entryOf(compact('HandlerActivate.CLAS*'), 'HandlerActivate');
     assert.equal(

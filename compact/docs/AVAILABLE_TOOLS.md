@@ -135,7 +135,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Reads the outline of a class (CLAS), reads chosen methods and other elements of a class (CLAS), reads the outline of an interface (INTF), reads chosen elements of an interface (INTF), reads the outline of a program (PROG), reads chosen forms and other elements of a program (PROG), reads the outline of an include (PROG), reads chosen elements of an include (PROG), reads the outline of a function group (FUGR), reads chosen elements of a function group (FUGR), reads a function module (FUGR) or chosen lines of it.
+**Description:** [read-only] Reads the outline of a class (CLAS), reads chosen methods and other elements of a class (CLAS), reads the outline of an interface (INTF), reads chosen elements of an interface (INTF), reads the outline of a program (PROG), reads chosen forms and other elements of a program (PROG), reads the outline of an include (PROG), reads chosen elements of an include (PROG), reads the outline of a function group (FUGR), reads chosen elements of a function group (FUGR), reads the source code of a function module (FUGR) or a chosen range of it.
 
 **Available in:** cloud, onprem
 

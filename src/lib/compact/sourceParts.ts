@@ -62,7 +62,9 @@ const PARTIAL_PAIRS: {
     'reads the outline of a function group',
     'reads chosen elements of a function group',
   ],
-  FUNCTION_MODULE: ['reads a function module or chosen lines of it'],
+  FUNCTION_MODULE: [
+    'reads the source code of a function module or a chosen range of it',
+  ],
 };
 
 const partialOutlineFields = {

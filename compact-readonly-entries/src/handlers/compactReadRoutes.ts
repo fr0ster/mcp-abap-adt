@@ -45,6 +45,7 @@ import {
   handleGetTableType,
   handleGetTextElements,
   handleGetTransport,
+  handleGetTypeGroupPart,
   handleGetUnitTestResultOnce,
   handleReadTransportObjects,
   READ_DEFINITIONS,
@@ -106,6 +107,7 @@ const route = {
   LOCAL_MACROS: defineTool(D.GetLocalMacros, handleGetLocalMacros).call,
   PROGRAM: defineTool(D.GetProgram, handleGetProgram).call,
   INCLUDE: defineTool(D.GetInclude, handleGetIncludePart).call,
+  TYPE_GROUP: defineTool(D.GetTypeGroup, handleGetTypeGroupPart).call,
   INTERFACE: defineTool(D.GetInterface, handleGetInterface).call,
   FUNCTION_GROUP: defineTool(D.GetFunctionGroup, handleGetFunctionGroup).call,
   FUNCTION_MODULE: defineTool(D.GetFunctionModule, handleGetFunctionModule)
@@ -145,6 +147,12 @@ export const readIncludePart =
   (context, args) =>
     route.INCLUDE(context, { ...args, part });
 
+/** A type group's read of `part`: GetTypeGroup's, with the part fixed. */
+export const readTypeGroupPart =
+  (part: 'source' | 'metadata'): CompactHandler =>
+  (context, args) =>
+    route.TYPE_GROUP(context, { ...args, part });
+
 /** An include's main programs (`part: 'main_programs'`): GetMainPrograms'. */
 export const readMainPrograms: CompactHandler = defineTool(
   D.GetMainPrograms,
@@ -183,6 +191,7 @@ export const compactReadRouterMap: CompactRouterMap = {
   LOCAL_MACROS: { get: route.LOCAL_MACROS },
   PROGRAM: { get: route.PROGRAM },
   INCLUDE: { get: readIncludePart('source') },
+  TYPE_GROUP: { get: readTypeGroupPart('source') },
   INTERFACE: { get: route.INTERFACE },
   FUNCTION_GROUP: { get: route.FUNCTION_GROUP },
   FUNCTION_MODULE: { get: route.FUNCTION_MODULE },

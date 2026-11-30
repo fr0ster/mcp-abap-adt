@@ -42,6 +42,7 @@ import {
   readMainPrograms,
   readTableType,
   readTransport,
+  readTypeGroupPart,
   compactSourceRoutes as route,
 } from './compactReadRoutes';
 
@@ -64,6 +65,7 @@ export const compactMetadataRoutes: Partial<
   CLASS: route.CLASS,
   PROGRAM: route.PROGRAM,
   INCLUDE: readIncludePart('metadata'),
+  TYPE_GROUP: readTypeGroupPart('metadata'),
   INTERFACE: route.INTERFACE,
   FUNCTION_GROUP: route.FUNCTION_GROUP,
   FUNCTION_MODULE: route.FUNCTION_MODULE,

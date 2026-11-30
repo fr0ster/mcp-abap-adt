@@ -269,6 +269,10 @@ const CREATE_PROPERTIES = {
   data_element_name: z.string().optional().describe('Data element name.'),
   interface_name: z.string().optional().describe('Interface name.'),
   include_name: z.string().optional().describe('Include name.'),
+  type_group_name: z
+    .string()
+    .optional()
+    .describe('Type group name, up to 5 characters.'),
   table_type_name: z.string().optional().describe('Table type name.'),
   service_definition_name: z
     .string()
@@ -370,6 +374,7 @@ export const COMPACT_CREATE_TAKES = takesOf<
     ],
     PROGRAM: ['program_name', 'application', 'master_language'],
     INCLUDE: ['include_name', 'master_language'],
+    TYPE_GROUP: ['type_group_name', 'master_language'],
     INTERFACE: ['interface_name', 'master_language'],
     FUNCTION_GROUP: ['function_group_name', 'master_language'],
     FUNCTION_MODULE: ['function_module_name', 'function_group_name'],
@@ -466,6 +471,7 @@ const BACKGROUND_READS = [
   'LOCAL_MACROS',
   'PROGRAM',
   'INCLUDE',
+  'TYPE_GROUP',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -517,6 +523,10 @@ const GET_PROPERTIES = {
   interface_name: z.string().optional().describe('Interface name.'),
   program_name: z.string().optional().describe('Program name.'),
   include_name: z.string().optional().describe('Include name.'),
+  type_group_name: z
+    .string()
+    .optional()
+    .describe('Type group name, up to 5 characters.'),
   domain_name: z.string().optional().describe('Domain name.'),
   data_element_name: z.string().optional().describe('Data element name.'),
   table_name: z.string().optional().describe('Table name.'),
@@ -749,6 +759,7 @@ export const COMPACT_READ_TAKES = takesOf<
     LOCAL_MACROS: ['class_name', 'version'],
     PROGRAM: ['program_name', 'version'],
     INCLUDE: ['include_name', 'version'],
+    TYPE_GROUP: ['type_group_name', 'version'],
     INTERFACE: ['interface_name', 'version'],
     FUNCTION_GROUP: ['function_group_name', 'version'],
     FUNCTION_MODULE: ['function_module_name', 'function_group_name', 'version'],
@@ -941,6 +952,10 @@ const UPDATE_PROPERTIES = {
   data_element_name: z.string().optional().describe('Data element name.'),
   interface_name: z.string().optional().describe('Interface name.'),
   include_name: z.string().optional().describe('Include name.'),
+  type_group_name: z
+    .string()
+    .optional()
+    .describe('Type group name, up to 5 characters.'),
   table_type_name: z.string().optional().describe('Table type name.'),
   service_definition_name: z
     .string()
@@ -1048,6 +1063,7 @@ export const COMPACT_UPDATE_TAKES = takesOf<
     CDS_UNIT_TEST: ['class_name', 'test_class_source', 'source_code'],
     PROGRAM: ['program_name', 'source_code'],
     INCLUDE: ['include_name', 'source_code', 'part'],
+    TYPE_GROUP: ['type_group_name', 'source_code'],
     INTERFACE: ['interface_name', 'source_code'],
     FUNCTION_MODULE: [
       'function_module_name',
@@ -1195,6 +1211,10 @@ const DELETE_PROPERTIES = {
   data_element_name: z.string().optional().describe('Data element name.'),
   interface_name: z.string().optional().describe('Interface name.'),
   include_name: z.string().optional().describe('Include name.'),
+  type_group_name: z
+    .string()
+    .optional()
+    .describe('Type group name, up to 5 characters.'),
   table_type_name: z.string().optional().describe('Table type name.'),
   service_definition_name: z
     .string()
@@ -1271,6 +1291,8 @@ export const COMPACT_DELETE_TAKES = takesOf<
     CDS_UNIT_TEST: [DELETION_NAME_FIELDS.CDS_UNIT_TEST],
     PROGRAM: [DELETION_NAME_FIELDS.PROGRAM],
     INCLUDE: [DELETION_NAME_FIELDS.INCLUDE],
+    // No deletion check for a type group: its name is its own.
+    TYPE_GROUP: ['type_group_name', 'lock_handle'],
     INTERFACE: [DELETION_NAME_FIELDS.INTERFACE],
     FUNCTION_GROUP: [DELETION_NAME_FIELDS.FUNCTION_GROUP],
     FUNCTION_MODULE: [
@@ -1291,7 +1313,14 @@ export const COMPACT_DELETE_TAKES = takesOf<
 /** HandlerDelete's texts that name more than one member. */
 function deleteTexts(left: Left) {
   return {
-    lock_handle: `The lock handle of the class (${left.of(EMPTIED_INCLUDE_TYPES).join(', ')}): the include is written empty under it.`,
+    lock_handle: [
+      `The lock handle of the class (${left.of(EMPTIED_INCLUDE_TYPES).join(', ')}): the include is written empty under it.`,
+      ...(left.has('TYPE_GROUP')
+        ? [
+            'The lock handle of the type group (TYPE_GROUP): it is deleted under it.',
+          ]
+        : []),
+    ].join(' '),
   };
 }
 

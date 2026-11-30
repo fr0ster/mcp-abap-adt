@@ -120,6 +120,11 @@ import { TOOL_DEFINITION as DeleteTableType } from '../../handlers/table_type/hi
 import { TOOL_DEFINITION as GetTableType } from '../../handlers/table_type/high/handleGetTableType.js';
 import { TOOL_DEFINITION as UpdateTableType } from '../../handlers/table_type/high/handleUpdateTableType.js';
 import { TOOL_DEFINITION as ActivateTableType } from '../../handlers/table_type/low/handleActivateTableType.js';
+import { TOOL_DEFINITION as CreateTypeGroup } from '../../handlers/type_group/high/handleCreateTypeGroup.js';
+import { TOOL_DEFINITION as DeleteTypeGroup } from '../../handlers/type_group/high/handleDeleteTypeGroup.js';
+import { TOOL_DEFINITION as UpdateTypeGroup } from '../../handlers/type_group/high/handleUpdateTypeGroup.js';
+import { TOOL_DEFINITION as ActivateTypeGroup } from '../../handlers/type_group/low/handleActivateTypeGroup.js';
+import { TOOL_DEFINITION as GetTypeGroup } from '../../handlers/type_group/readonly/handleGetTypeGroup.js';
 import { TOOL_DEFINITION as CreateCdsUnitTest } from '../../handlers/unit_test/high/handleCreateCdsUnitTest.js';
 import { TOOL_DEFINITION as CreateUnitTest } from '../../handlers/unit_test/high/handleCreateUnitTest.js';
 import { TOOL_DEFINITION as DeleteCdsUnitTest } from '../../handlers/unit_test/high/handleDeleteCdsUnitTest.js';
@@ -225,6 +230,7 @@ export const FULL_ROWS: {
     CDS_UNIT_TEST: fullRow(CreateCdsUnitTest, 'class_name'),
     PROGRAM: fullRow(CreateProgram, 'program_name'),
     INCLUDE: fullRow(CreateInclude, 'include_name'),
+    TYPE_GROUP: fullRow(CreateTypeGroup, 'type_group_name'),
     INTERFACE: fullRow(CreateInterface, 'interface_name'),
     FUNCTION_GROUP: fullRow(CreateFunctionGroup, 'function_group_name'),
     FUNCTION_MODULE: fullRow(CreateFunctionModule, 'function_module_name'),
@@ -255,6 +261,7 @@ export const FULL_ROWS: {
     LOCAL_MACROS: fullRow(GetLocalMacros, 'class_name'),
     PROGRAM: fullRow(GetProgram, 'program_name'),
     INCLUDE: fullRow(GetInclude, 'include_name'),
+    TYPE_GROUP: fullRow(GetTypeGroup, 'type_group_name'),
     INTERFACE: fullRow(GetInterface, 'interface_name'),
     FUNCTION_GROUP: fullRow(GetFunctionGroup, 'function_group_name'),
     FUNCTION_MODULE: fullRow(GetFunctionModule, 'function_module_name'),
@@ -308,6 +315,9 @@ export const FULL_ROWS: {
     }),
     PROGRAM: fullRow(UpdateProgram, 'program_name', { content: 'source_code' }),
     INCLUDE: fullRow(UpdateInclude, 'include_name', { content: 'source_code' }),
+    TYPE_GROUP: fullRow(UpdateTypeGroup, 'type_group_name', {
+      content: 'source_code',
+    }),
     INTERFACE: fullRow(UpdateInterface, 'interface_name', {
       content: 'source_code',
     }),
@@ -349,6 +359,7 @@ export const FULL_ROWS: {
     LOCAL_MACROS: fullRow(DeleteLocalMacros, 'class_name'),
     PROGRAM: fullRow(DeleteProgram, 'program_name'),
     INCLUDE: fullRow(DeleteInclude, 'include_name'),
+    TYPE_GROUP: fullRow(DeleteTypeGroup, 'type_group_name'),
     INTERFACE: fullRow(DeleteInterface, 'interface_name'),
     FUNCTION_GROUP: fullRow(DeleteFunctionGroup, 'function_group_name'),
     FUNCTION_MODULE: fullRow(DeleteFunctionModule, 'function_module_name'),
@@ -397,6 +408,10 @@ export const FULL_ROWS: {
     INCLUDE: fullRow(
       listedAs(ActivateInclude, 'ActivateInclude'),
       'include_name',
+    ),
+    TYPE_GROUP: fullRow(
+      listedAs(ActivateTypeGroup, 'ActivateTypeGroup'),
+      'type_group_name',
     ),
     INTERFACE: fullRow(
       listedAs(ActivateInterface, 'ActivateInterface'),
@@ -511,6 +526,7 @@ export const COMPACT_ROWS = {
       CLASS: 'class_name',
       PROGRAM: 'program_name',
       INCLUDE: 'include_name',
+      TYPE_GROUP: 'type_group_name',
       INTERFACE: 'interface_name',
       FUNCTION_GROUP: 'function_group_name',
       FUNCTION_MODULE: 'function_module_name',
@@ -546,6 +562,7 @@ export const COMPACT_ROWS = {
       LOCAL_MACROS: 'class_name',
       PROGRAM: 'program_name',
       INCLUDE: 'include_name',
+      TYPE_GROUP: 'type_group_name',
       INTERFACE: 'interface_name',
       FUNCTION_GROUP: 'function_group_name',
       FUNCTION_MODULE: 'function_module_name',
@@ -577,6 +594,7 @@ export const COMPACT_ROWS = {
       CDS_UNIT_TEST: 'class_name',
       PROGRAM: 'program_name',
       INCLUDE: 'include_name',
+      TYPE_GROUP: 'type_group_name',
       INTERFACE: 'interface_name',
       FUNCTION_MODULE: 'function_module_name',
       BEHAVIOR_DEFINITION: 'name',
@@ -603,6 +621,7 @@ export const COMPACT_ROWS = {
       CDS_UNIT_TEST: 'test_class_source',
       PROGRAM: 'source_code',
       INCLUDE: 'source_code',
+      TYPE_GROUP: 'source_code',
       INTERFACE: 'source_code',
       FUNCTION_MODULE: 'source_code',
       BEHAVIOR_DEFINITION: 'source_code',
@@ -629,6 +648,7 @@ export const COMPACT_ROWS = {
       CDS_UNIT_TEST: 'class_name',
       PROGRAM: 'program_name',
       INCLUDE: 'include_name',
+      TYPE_GROUP: 'type_group_name',
       INTERFACE: 'interface_name',
       FUNCTION_GROUP: 'function_group_name',
       FUNCTION_MODULE: 'function_module_name',
@@ -650,6 +670,7 @@ export const COMPACT_ROWS = {
       CLASS: 'object_name',
       PROGRAM: 'object_name',
       INCLUDE: 'object_name',
+      TYPE_GROUP: 'object_name',
       INTERFACE: 'object_name',
       FUNCTION_GROUP: 'object_name',
       TABLE: 'object_name',

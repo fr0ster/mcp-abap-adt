@@ -31,6 +31,7 @@ import {
   structureDocuments,
   tableDocuments,
   tableTypeDocuments,
+  typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { UNLOCK_KINDS, type UnlockKind } from '../../../lib/adtProjections';
@@ -176,6 +177,13 @@ export async function unlockObject(
         return createOnPremAdtClient(connection, logger)
           .getInclude(resultsFor(includeDocuments))
           .unlock({ includeName: objectName }, lock_handle, {
+            analyse: analyseException,
+          });
+      case 'type_group':
+        // A type group is unlocked on premise only (`ADT_TYPES_ONPREM`).
+        return createOnPremAdtClient(connection, logger)
+          .getTypeGroup(resultsFor(typeGroupDocuments))
+          .unlock({ typeGroupName: objectName }, lock_handle, {
             analyse: analyseException,
           });
       case 'table_type':

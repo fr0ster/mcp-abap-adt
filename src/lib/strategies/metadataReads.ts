@@ -28,6 +28,7 @@ import {
   structureDocuments,
   tableDocuments,
   tableTypeDocuments,
+  typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
@@ -97,6 +98,19 @@ export const readTableTypeMetadata = (
 ) =>
   c
     .getTableType(resultsFor(tableTypeDocuments))
+    .readMetadata(config, at(version));
+
+/**
+ * A type group's metadata (`GetTypeGroup`). Not in {@link READS}: the
+ * package walk's answers stay as they are.
+ */
+export const readTypeGroupMetadata = (
+  c: Client,
+  config: { typeGroupName: string },
+  version: ReadVersion,
+) =>
+  c
+    .getTypeGroup(resultsFor(typeGroupDocuments))
     .readMetadata(config, at(version));
 
 /** A CDS view's metadata (`GetDdl`). */

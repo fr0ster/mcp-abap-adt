@@ -3,7 +3,7 @@
  *  - Get<Display>Versions dispatches to the right client accessor per type and
  *    forwards the natural name param as the resolver config;
  *  - Get<Display>VersionSource forwards content_uri to getVersionSource;
- *  - the factory registers all 28 expected tool names (9 versioned types ×
+ *  - the factory registers all 31 expected tool names (10 versioned types ×
  *    {Versions, VersionSource, VersionDiff}, and the table type's Versions
  *    alone: SAP refuses its version source) with the per-type available_in
  *    copied from each high-level Get<X> (program is onprem);
@@ -169,7 +169,7 @@ describe('per-object high-level version tools (#30)', () => {
     assert.equal(data.source, 'DEFINE TABLE zmy_table.');
   });
 
-  it('registers all 28 expected tool names', () => {
+  it('registers all 31 expected tool names', () => {
     const names = buildObjectVersionTools().map((e) => e.toolDefinition.name);
     const displays = [
       'Class',
@@ -181,6 +181,7 @@ describe('per-object high-level version tools (#30)', () => {
       'Ddl',
       'BehaviorDefinition',
       'MetadataExtension',
+      'TypeGroup',
     ];
     const expected = [
       ...displays.flatMap((d) => [
@@ -191,7 +192,7 @@ describe('per-object high-level version tools (#30)', () => {
       'GetTableTypeVersions',
     ];
     assert.deepStrictEqual(names.sort(), expected.sort());
-    assert.equal(new Set(names).size, 28);
+    assert.equal(new Set(names).size, 31);
   });
 
   it('does not register version tools for non-versioned types', () => {

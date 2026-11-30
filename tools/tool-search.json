@@ -249,6 +249,21 @@
     ],
     "semantic": "Activate an ABAP table type after it was created or changed, so the change is in force."
   },
+  "ActivateTypeGroup": {
+    "keywords": [
+      "activate",
+      "activation",
+      "make active",
+      "inactive",
+      "type group",
+      "ABAP type group",
+      "TYPE",
+      "TYPE-POOL",
+      "type pool",
+      "TYPES"
+    ],
+    "semantic": "Activate an ABAP type group once it was created or changed, so the change is in force."
+  },
   "AddTransportObject": {
     "keywords": [
       "add to transport",
@@ -881,6 +896,21 @@
     ],
     "semantic": "Create a new ABAP table type with its row type, access type and key, in a package and recorded on a transport request."
   },
+  "CreateTypeGroup": {
+    "keywords": [
+      "create",
+      "new",
+      "generate",
+      "make",
+      "type group",
+      "ABAP type group",
+      "TYPE",
+      "TYPE-POOL",
+      "type pool",
+      "TYPES"
+    ],
+    "semantic": "Create a new ABAP type group in a package and recorded on a transport request, inactive, ready for its source to be written."
+  },
   "CreateTransport": {
     "keywords": [
       "new transport request",
@@ -1424,6 +1454,21 @@
       "internal table type"
     ],
     "semantic": "Delete an existing ABAP table type from the system."
+  },
+  "DeleteTypeGroup": {
+    "keywords": [
+      "delete",
+      "drop",
+      "erase",
+      "get rid of",
+      "type group",
+      "ABAP type group",
+      "TYPE",
+      "TYPE-POOL",
+      "type pool",
+      "TYPES"
+    ],
+    "semantic": "Delete an existing ABAP type group from the system."
   },
   "DeleteUnitTest": {
     "keywords": [
@@ -2812,6 +2857,72 @@
       "DDIC type"
     ],
     "semantic": "Show what a DDIC type is: a domain, data element, table type or structure with its technical type."
+  },
+  "GetTypeGroup": {
+    "keywords": [
+      "read type group",
+      "type group source",
+      "type group metadata",
+      "type group",
+      "ABAP type group",
+      "TYPE",
+      "TYPE-POOL",
+      "type pool",
+      "TYPES"
+    ],
+    "semantic": "Read the source code or the metadata of an ABAP type group by its name."
+  },
+  "GetTypeGroupVersions": {
+    "keywords": [
+      "version history",
+      "versions",
+      "revisions",
+      "who changed",
+      "when changed",
+      "change history",
+      "transport history",
+      "type group",
+      "ABAP type group",
+      "TYPE",
+      "TYPE-POOL",
+      "type pool",
+      "TYPES"
+    ],
+    "semantic": "List the version history of an ABAP type group: who changed it, when, and in which transport request."
+  },
+  "GetTypeGroupVersionSource": {
+    "keywords": [
+      "old version",
+      "previous version",
+      "earlier version",
+      "version source",
+      "source of a version",
+      "restore",
+      "type group",
+      "ABAP type group",
+      "TYPE",
+      "TYPE-POOL",
+      "type pool",
+      "TYPES"
+    ],
+    "semantic": "Read the source code of an earlier version of an ABAP type group."
+  },
+  "GetTypeGroupVersionDiff": {
+    "keywords": [
+      "compare versions",
+      "diff",
+      "difference",
+      "changes between versions",
+      "what changed",
+      "compare with previous version",
+      "type group",
+      "ABAP type group",
+      "TYPE",
+      "TYPE-POOL",
+      "type pool",
+      "TYPES"
+    ],
+    "semantic": "Compare two versions of an ABAP type group and see what changed between them."
   },
   "GetUnitTestResult": {
     "keywords": ["unit test result", "test run result", "run id", "ABAP Unit"],
@@ -4507,6 +4618,26 @@
       "internal table type"
     ],
     "semantic": "Change an existing ABAP table type: its row type, access type, key or description."
+  },
+  "UpdateTypeGroup": {
+    "keywords": [
+      "update",
+      "change",
+      "modify",
+      "edit",
+      "write",
+      "fix",
+      "save",
+      "rewrite",
+      "source code",
+      "type group",
+      "ABAP type group",
+      "TYPE",
+      "TYPE-POOL",
+      "type pool",
+      "TYPES"
+    ],
+    "semantic": "Change the code of an ABAP type group and save its whole new source."
   },
   "UpdateUnitTest": {
     "keywords": [

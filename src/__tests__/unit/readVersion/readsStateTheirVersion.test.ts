@@ -119,6 +119,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   ActivateStructure: 'activates',
   ActivateTable: 'activates',
   ActivateTableType: 'activates',
+  ActivateTypeGroup: 'activates',
   GetMainPrograms: "lists an include's main programs (no version to state)",
   ListATCResults: 'lists the stored ATC results',
   AddTransportObject: 'works on transport requests',
@@ -154,6 +155,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   CreateStructure: 'creates',
   CreateTable: 'creates',
   CreateTransport: 'works on transport requests',
+  CreateTypeGroup: 'creates',
   CreateTransportTask: 'works on transport requests',
   CreateUnitTest: 'creates',
   DeleteBehaviorDefinition: 'deletes',
@@ -180,6 +182,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   DeleteStructure: 'deletes',
   DeleteTable: 'deletes',
   DeleteTableType: 'deletes',
+  DeleteTypeGroup: 'deletes',
   DeleteUnitTest: 'deletes',
   DescribeByList: 'describes objects from repository searches',
   GetAdtTypes: 'lists the object types',
@@ -258,6 +261,12 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
     'reads the version list, or a listed version by its own address',
   GetTransaction: 'reads a transaction through the object properties',
   GetTransport: 'works on transport requests',
+  GetTypeGroupVersionDiff:
+    'reads the version list, or a listed version by its own address',
+  GetTypeGroupVersions:
+    'reads the version list, or a listed version by its own address',
+  GetTypeGroupVersionSource:
+    'reads the version list, or a listed version by its own address',
   GetUnitTestResult: 'runs ABAP Unit or reads a run',
   GetWhereUsed: 'reads the where-used list',
   HandlerActivate: 'activates',
@@ -343,6 +352,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   UpdateStructure: 'writes the source it is given under a lock',
   UpdateTable: 'writes the source it is given under a lock',
   UpdateTextElements: 'writes each part given whole, reading none',
+  UpdateTypeGroup: 'writes the source it is given under a lock',
   UpdateUnitTest: 'writes the source it is given under a lock',
   ValidateServiceBinding: 'validates a binding name',
 };

@@ -290,6 +290,7 @@ const SOURCE_READS: Array<[string, Record<string, unknown>]> = [
   ['LOCAL_MACROS', { class_name: 'CLAS_A' }],
   ['PROGRAM', { program_name: 'PROG_A' }],
   ['INCLUDE', { include_name: 'INCL_A' }],
+  ['TYPE_GROUP', { type_group_name: 'TG_A' }],
   ['INTERFACE', { interface_name: 'INTF_A' }],
   ['BEHAVIOR_DEFINITION', { behavior_definition_name: 'BDEF_A' }],
   ['BEHAVIOR_IMPLEMENTATION', { behavior_implementation_name: 'BIMP_A' }],
@@ -312,6 +313,7 @@ const METADATA_READS: Array<[string, Record<string, unknown>]> = [
   ['CLASS', { class_name: 'CLAS_A' }],
   ['PROGRAM', { program_name: 'PROG_A' }],
   ['INCLUDE', { include_name: 'INCL_A' }],
+  ['TYPE_GROUP', { type_group_name: 'TG_A' }],
   ['INTERFACE', { interface_name: 'INTF_A' }],
   ['FUNCTION_MODULE', CORPUS_MODULE],
   [
@@ -332,6 +334,7 @@ const LOCKED_TYPES: Array<[string, string]> = [
   ['CLASS', 'CLAS_A'],
   ['PROGRAM', 'PROG_A'],
   ['INCLUDE', 'INCL_A'],
+  ['TYPE_GROUP', 'TG_A'],
   ['TABLE_TYPE', 'TTYP_A'],
   ['INTERFACE', 'INTF_A'],
   ['FUNCTION_GROUP', 'FUGR_A'],
@@ -366,6 +369,7 @@ const SOURCE_WRITES: Array<[string, Record<string, unknown>]> = [
   ['FUNCTION_GROUP', { function_group_name: 'FUGR_A', source_code: DOCUMENT }],
   ['TABLE_TYPE', { table_type_name: 'TTYP_A', source_code: DOCUMENT }],
   ['INCLUDE', { include_name: 'INCL_A', source_code: 'source text' }],
+  ['TYPE_GROUP', { type_group_name: 'TG_A', source_code: 'source text' }],
   [
     'INCLUDE',
     { include_name: 'INCL_A', part: 'metadata', source_code: DOCUMENT },
@@ -664,6 +668,16 @@ const DELETE_CASES: BatchEntryCase[] = [
       transport_request: TRANSPORT,
     },
   })),
+  // A type group: its DELETE under its own `lock_handle`.
+  {
+    tool: 'HandlerDelete',
+    args: {
+      object_type: 'TYPE_GROUP',
+      type_group_name: 'TG_A',
+      lock_handle: LOCK_HANDLE,
+      transport_request: TRANSPORT,
+    },
+  },
   ...DELETION_CHECKS.map(([object_type, object_name]) => ({
     tool: 'HandlerDeletionCheck',
     args: { object_type, object_name },
@@ -716,6 +730,7 @@ const CREATES: Array<[string, Record<string, unknown>]> = [
   ],
   ['METADATA_EXTENSION', { name: 'DDLX_A', package_name: 'PKG_A' }],
   ['INCLUDE', { include_name: 'INCL_A', package_name: 'PKG_A' }],
+  ['TYPE_GROUP', { type_group_name: 'TG_A', package_name: 'PKG_A' }],
   ['TABLE_TYPE', { table_type_name: 'TTYP_A', package_name: 'PKG_A' }],
 ];
 
@@ -821,6 +836,7 @@ const WRITES: BatchEntryCase[] = [
     'SERVICE_DEFINITION',
     'SERVICE_BINDING',
     'INCLUDE',
+    'TYPE_GROUP',
     'TABLE_TYPE',
     'PROGRAM_TEXT_ELEMENTS',
     'FUNCTION_GROUP_TEXT_ELEMENTS',

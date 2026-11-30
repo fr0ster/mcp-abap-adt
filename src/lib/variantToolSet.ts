@@ -64,6 +64,7 @@ export function variantServes(variant: ServerVariant, need: AdtNeed): boolean {
 const TOOL_NEEDS_BY_NAME = {
   GetInclude: { api: 'include', operation: 'read' },
   GetMainPrograms: { api: 'include', operation: 'mainPrograms' },
+  GetTypeGroup: { api: 'typeGroup', operation: 'read' },
   GetEnhancementSpot: { api: 'enhancement', operation: 'readMetadata' },
   GetEnhancementImpl: { api: 'enhancement', operation: 'read' },
   GetTransport: { api: 'request', operation: 'readMetadata' },
@@ -218,6 +219,10 @@ const TOOL_NEEDS_BY_NAME = {
   UpdateIncludeMetadata: { api: 'include', operation: 'updateMetadata' },
   DeleteInclude: { api: 'include', operation: 'delete' },
   ActivateInclude: { api: 'include', operation: 'activate' },
+  CreateTypeGroup: { api: 'typeGroup', operation: 'create' },
+  UpdateTypeGroup: { api: 'typeGroup', operation: 'update' },
+  DeleteTypeGroup: { api: 'typeGroup', operation: 'delete' },
+  ActivateTypeGroup: { api: 'typeGroup', operation: 'activate' },
   CreateProgram: { api: 'program', operation: 'create' },
   UpdateProgram: { api: 'program', operation: 'update' },
   DeleteProgram: { api: 'program', operation: 'delete' },
@@ -317,6 +322,9 @@ const TOOL_NEEDS_BY_NAME = {
     operation: 'versions',
   },
   GetTableTypeVersions: { api: 'tableType', operation: 'versions' },
+  GetTypeGroupVersions: { api: 'typeGroup', operation: 'versions' },
+  GetTypeGroupVersionSource: { api: 'typeGroup', operation: 'versions' },
+  GetTypeGroupVersionDiff: { api: 'typeGroup', operation: 'versions' },
   RuntimeRunClass: { api: 'class', operation: 'run' },
   RuntimeRunProgram: { api: 'program', operation: 'run' },
 } as const satisfies Readonly<Record<string, AdtNeed>>;

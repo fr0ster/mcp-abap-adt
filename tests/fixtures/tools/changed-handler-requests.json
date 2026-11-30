@@ -41,6 +41,20 @@
     ],
     "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
   },
+  "onprem HandlerActivate TYPE_GROUP": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/activation/runs?method=activate&preauditRequested=true",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><adtcore:objectReferences xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <adtcore:objectReference adtcore:uri=\"/sap/bc/adt/ddic/typegroups/OBJ_A\" adtcore:type=\"TYPE/DG\" adtcore:name=\"OBJ_A\"/>\n</adtcore:objectReferences>",
+        "headers": {
+          "Accept": "application/xml",
+          "Content-Type": "application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
+  },
   "onprem HandlerActivate INTERFACE": {
     "requests": [
       {
@@ -688,6 +702,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerCreate TYPE_GROUP": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool CreateTypeGroup: Invalid input: expected string, received undefined at type_group_name"
+  },
   "onprem HandlerCreate INTERFACE": {
     "requests": [
       {
@@ -956,6 +974,10 @@
       }
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+  },
+  "onprem HandlerDelete TYPE_GROUP": {
+    "requests": [],
+    "ended": "error answer: type_group_name is required"
   },
   "onprem HandlerDelete INTERFACE": {
     "requests": [
@@ -2569,6 +2591,42 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet TYPE_GROUP part=source": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetTypeGroup: Type group name is required at type_group_name"
+  },
+  "onprem HandlerGet TYPE_GROUP part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetTypeGroup: Type group name is required at type_group_name"
+  },
+  "onprem HandlerGet TYPE_GROUP part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "onprem HandlerGet TYPE_GROUP part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "onprem HandlerGet TYPE_GROUP part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "onprem HandlerGet TYPE_GROUP part=source_part": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TYPE_GROUP is not read in parts at object_type"
+  },
+  "onprem HandlerGet TYPE_GROUP part=outline": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
+  },
+  "onprem HandlerGet TYPE_GROUP part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "onprem HandlerGet TYPE_GROUP part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
   "onprem HandlerGet INTERFACE part=source": {
     "requests": [
       {
@@ -3505,6 +3563,18 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerLock TYPE_GROUP": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/ddic/typegroups/OBJ_A?_action=LOCK&accessMode=MODIFY",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
   "onprem HandlerLock INTERFACE": {
     "requests": [
       {
@@ -4006,6 +4076,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerUpdate TYPE_GROUP": {
+    "requests": [],
+    "ended": "error answer: type_group_name is required"
+  },
   "onprem HandlerUpdate INTERFACE": {
     "requests": [
       {
@@ -4152,6 +4226,18 @@
       }
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"ValidateObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for ValidateObjectLow\"}"
+  },
+  "onprem HandlerValidate TYPE_GROUP": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/ddic/typegroups/validation?objtype=TYPE%2FDG&objname=OBJ_A",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "onprem HandlerValidate INTERFACE": {
     "requests": [
@@ -6949,6 +7035,42 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
   },
+  "cloud HandlerGet TYPE_GROUP part=source": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetTypeGroup: Type group name is required at type_group_name"
+  },
+  "cloud HandlerGet TYPE_GROUP part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetTypeGroup: Type group name is required at type_group_name"
+  },
+  "cloud HandlerGet TYPE_GROUP part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "cloud HandlerGet TYPE_GROUP part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "cloud HandlerGet TYPE_GROUP part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "cloud HandlerGet TYPE_GROUP part=source_part": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source_part reads CLASS, INTERFACE, PROGRAM, INCLUDE, FUNCTION_GROUP, FUNCTION_MODULE; object_type=TYPE_GROUP is not read in parts at object_type"
+  },
+  "cloud HandlerGet TYPE_GROUP part=outline": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=outline requires object_adt_type and object_name at part"
+  },
+  "cloud HandlerGet TYPE_GROUP part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "cloud HandlerGet TYPE_GROUP part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
   "cloud HandlerGet INTERFACE part=source": {
     "requests": [
       {
@@ -8437,6 +8559,18 @@
       }
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"ValidateObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for ValidateObjectLow\"}"
+  },
+  "cloud HandlerValidate TYPE_GROUP": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/ddic/typegroups/validation?objtype=TYPE%2FDG&objname=OBJ_A",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "cloud HandlerValidate INTERFACE": {
     "requests": [

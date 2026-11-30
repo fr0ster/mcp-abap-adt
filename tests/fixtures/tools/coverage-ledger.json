@@ -82,6 +82,12 @@
       "cloud": "src/__tests__/integration/coverage/activatePerType.live.test.ts"
     }
   },
+  "ActivateTypeGroup": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
   "AmdpDebugCancel": {
     "unit": "src/__tests__/unit/pins/amdpDebugger.pins.test.ts",
     "live": {
@@ -131,6 +137,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/readEnvelopes.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/readEnvelopes.live.test.ts"
+    }
+  },
+  "CreateTypeGroup": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
   "DebugBatchAnswers": {
@@ -222,6 +234,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/messageClass.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/messageClass.live.test.ts"
+    }
+  },
+  "DeleteTypeGroup": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
   "DiscardBackgroundRun": {
@@ -751,6 +769,27 @@
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
     }
   },
+  "GetObjectVersionDiff#type_group": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "GetObjectVersionSource#type_group": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "GetObjectVersions#type_group": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
   "GetObjectsByType": {
     "unit": "src/__tests__/unit/pins/objectsByType.pins.test.ts",
     "live": {
@@ -961,11 +1000,53 @@
       "cloud": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts"
     }
   },
+  "GetTypeGroup#metadata": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "GetTypeGroup#source": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "GetTypeGroupVersionDiff": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "GetTypeGroupVersionSource": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "GetTypeGroupVersions": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
   "GetUnitTestResult": {
     "unit": "src/__tests__/unit/pins/unitTests.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/unitTests.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
+    }
+  },
+  "GetWhereUsed": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
   "HandlerAbapGit#branch_info": {
@@ -1080,6 +1161,12 @@
       }
     }
   },
+  "HandlerActivate#TYPE_GROUP": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
   "HandlerBackgroundRunDiscard": {
     "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
     "live": {
@@ -1115,6 +1202,12 @@
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
     }
   },
+  "HandlerCreate#TYPE_GROUP": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
   "HandlerDebugBatch#answers": {
     "unit": "src/__tests__/unit/pins/debugger.pins.test.ts",
     "live": {
@@ -1134,6 +1227,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/debugger.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/debugger.live.test.ts"
+    }
+  },
+  "HandlerDelete#TYPE_GROUP": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
   "HandlerDumpList": {
@@ -1421,6 +1520,20 @@
       "cloud": "src/__tests__/integration/coverage/transportTaskRead.live.test.ts"
     }
   },
+  "HandlerGet#TYPE_GROUP#metadata": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "HandlerGet#TYPE_GROUP#source": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
   "HandlerGetData": {
     "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
     "live": {
@@ -1467,6 +1580,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/tableSettings.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/tableSettings.live.test.ts"
+    }
+  },
+  "HandlerLock#TYPE_GROUP": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
   "HandlerProfileList": {
@@ -1645,6 +1764,19 @@
       "cloud": "src/__tests__/integration/coverage/tableSettings.live.test.ts"
     }
   },
+  "HandlerUpdate#TYPE_GROUP": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
+  "HandlerValidate#TYPE_GROUP": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
   "LinkAbapGitRepo": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
@@ -1796,6 +1928,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
+  "UpdateTypeGroup": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
   "ValidateServiceBinding": {

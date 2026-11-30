@@ -167,7 +167,6 @@
   "GetTableContents",
   "GetTableType",
   "GetTypeInfo",
-  "GetWhereUsed",
   "HandlerActivate#BEHAVIOR_DEFINITION",
   "HandlerActivate#BEHAVIOR_IMPLEMENTATION",
   "HandlerActivate#CLASS",

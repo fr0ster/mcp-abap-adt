@@ -36,6 +36,7 @@ import {
   structureDocuments,
   tableDocuments,
   tableTypeDocuments,
+  typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { VALIDATE_KINDS, type ValidateKind } from '../../../lib/adtProjections';
@@ -52,6 +53,7 @@ import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseValidation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
+import type { XmlRead } from '../../../lib/xml/tree';
 
 export const TOOL_DEFINITION = {
   name: 'ValidateObjectLow',
@@ -330,6 +332,18 @@ export async function validateObject(
               },
               { analyse: analyseException },
             );
+        case 'type_group':
+          // Validated on both kinds (both tables list it): a free name
+          // answers an empty `200`, a taken or too long one `400`
+          // (adt-clients' ERRATA, "Type groups").
+          return client.getTypeGroup(resultsFor(typeGroupDocuments)).validate(
+            {
+              typeGroupName: objectName,
+              packageName,
+              description: normalizedDescription,
+            },
+            { analyse: analyseException },
+          );
         case 'table_type':
           return client.getTableType(resultsFor(tableTypeDocuments)).validate(
             {
@@ -484,6 +498,21 @@ export async function validateObject(
             );
       }
     },
-    project(detail, terseValidation),
+    project(
+      detail,
+      normalizedType === 'type_group'
+        ? terseTypeGroupValidation
+        : terseValidation,
+    ),
   );
+}
+
+/**
+ * A type group's validation, read by its status (adt-clients' ERRATA, "Type
+ * groups"): a free name answers an empty `200`, not a `CHECK_RESULT`
+ * document, and a taken or too long one `400 InvalidTypeGroupName`, which is
+ * the call's failure before this reads anything. So a `2xx` is admissible.
+ */
+function terseTypeGroupValidation(value: XmlRead, status: number) {
+  return terseValidation(value, status) ?? { admissible: true };
 }

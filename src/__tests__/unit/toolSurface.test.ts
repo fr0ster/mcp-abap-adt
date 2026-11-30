@@ -656,7 +656,12 @@ describe('the MCP tool surface', () => {
    * view, located by `@mcp-abap-adt/adt-code-analyzer`. Every other row was
    * checked unchanged.
    *
-   * **24.3.0: `GetAbapKeywordDocumentation` arrived** (system group, on
+   * **24.3.0: the type group tools arrived** (`TYPE/DG`, adt-clients 49's
+   * `getTypeGroup`): `GetTypeGroup` and its three version tools on premise
+   * and cloud (in the readonly and the high groups), `CreateTypeGroup`,
+   * `UpdateTypeGroup`, `DeleteTypeGroup` and `ActivateTypeGroup` on premise
+   * only (ABAP cloud refuses a type group's create `403` EU/519, measured).
+   * **24.3.0: `GetAbapKeywordDocumentation` arrived too** (system group, on
    * premise and cloud, a long read): the ABAP keyword documentation of the
    * system, through adt-clients 49's `getKeywordDocumentation()`. Every other
    * row was checked unchanged.

@@ -214,7 +214,11 @@ const INCLUDES: Array<[string, string]> = [
   ['UNIT_TEST', 'testclasses'],
 ];
 
-const ALL_TYPES = [...DELETIONS.map(([t]) => t), ...INCLUDES.map(([t]) => t)];
+const ALL_TYPES = [
+  ...DELETIONS.map(([t]) => t),
+  ...INCLUDES.map(([t]) => t),
+  'TYPE_GROUP',
+];
 
 describe('HandlerDelete is one request', () => {
   it('covers every type of the delete route', () => {
@@ -330,6 +334,45 @@ describe('HandlerDelete is one request', () => {
       },
     );
   }
+
+  it('TYPE_GROUP: exactly one DELETE on its address under the given lock_handle — no lock, unlock or check — the same held, answered or 404', async () => {
+    const args = {
+      object_type: 'TYPE_GROUP',
+      type_group_name: 'ztg_a',
+      lock_handle: LOCK,
+      transport_request: TRANSPORT,
+    };
+    const held = await run('pending', args);
+    const answered = await run('answered', args);
+    const notFound = await run('not-found', args);
+
+    assert.equal(held.sent.length, 1);
+    const [removal] = held.sent;
+    assert.equal(removal.method, 'DELETE');
+    assert.ok(removal.url.startsWith('/sap/bc/adt/ddic/typegroups/ZTG_A?'));
+    assert.ok(removal.url.includes(`lockHandle=${LOCK}`));
+    assert.ok(removal.url.includes(`corrNr=${TRANSPORT}`));
+
+    assert.deepStrictEqual(answered.sent, held.sent);
+    assert.deepStrictEqual(notFound.sent, held.sent);
+    assert.notEqual(answered.answer?.isError, true);
+    assert.equal(notFound.answer?.isError, true);
+  });
+
+  it('TYPE_GROUP: without lock_handle or its name refused before any request', async () => {
+    for (const args of [
+      { type_group_name: 'ZTG_A' },
+      { type_group_name: 'ZTG_A', lock_handle: '  ' },
+      { lock_handle: LOCK },
+    ]) {
+      const answered = await run('answered', {
+        object_type: 'TYPE_GROUP',
+        ...args,
+      });
+      assert.deepStrictEqual(answered.sent, []);
+      assert.equal(answered.answer?.isError, true);
+    }
+  });
 
   for (const [objectType] of INCLUDES) {
     it(
@@ -484,7 +527,7 @@ describe('the HandlerDelete schema and description', () => {
     assert.doesNotMatch(TOOL_DEFINITION.description, /Handler[A-Z]/);
   });
 
-  it('advertises every type it deletes, with only schema arguments; lock_handle for the includes alone', () => {
+  it('advertises every type it deletes, with only schema arguments; lock_handle for the includes and the type group alone', () => {
     const description: string = memberTokens('HandlerDelete', 'onprem');
     const start = description.indexOf('object_type required:');
     assert.ok(start >= 0);
@@ -503,7 +546,8 @@ describe('the HandlerDelete schema and description', () => {
       advertised.map(([type]) => type).sort(),
       [...ALL_TYPES].sort(),
     );
-    const includeTypes = INCLUDES.map(([t]) => t);
+    // A type group is deleted under its own lock (`handleDeleteOnly`).
+    const includeTypes = [...INCLUDES.map(([t]) => t), 'TYPE_GROUP'];
     for (const [type, args] of advertised) {
       assert.deepStrictEqual(
         {

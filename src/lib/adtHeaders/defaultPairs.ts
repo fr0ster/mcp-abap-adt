@@ -786,6 +786,21 @@ export const DEFAULT_ADT_HEADERS = Object.freeze({
     'application/vnd.sap.adt.deletion.request.v1+xml',
   ),
   'transformation.update': pair('text/plain', 'text/plain; charset=utf-8'),
+  // Type groups (`TYPE/DG`): the pairs adt-clients measured on S/4HANA 2025
+  // (its corpus `type-group-cycle-s4-2025`).
+  'typeGroup.activate': pair(
+    'application/xml',
+    'application/vnd.sap.adt.activation+xml',
+  ),
+  'typeGroup.create': pair(
+    'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+    'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+  ),
+  'typeGroup.delete': pair(
+    'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+    'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+  ),
+  'typeGroup.update': pair('text/plain', 'text/plain; charset=utf-8'),
   'utils.activateObjects': pair('application/xml', 'application/xml'),
   'utils.activateObjectsGroup': pair('application/xml', 'application/xml'),
   'utils.checkDeletionGroup': pair(

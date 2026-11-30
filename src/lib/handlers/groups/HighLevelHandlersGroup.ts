@@ -547,6 +547,22 @@ import {
   TOOL_DEFINITION as SortAndCompressTransportTask_Tool,
 } from '../../../handlers/transport/high/handleSortAndCompressTransportTask';
 import {
+  TOOL_DEFINITION as CreateTypeGroup_Tool,
+  handleCreateTypeGroup,
+} from '../../../handlers/type_group/high/handleCreateTypeGroup';
+import {
+  TOOL_DEFINITION as DeleteTypeGroup_Tool,
+  handleDeleteTypeGroup,
+} from '../../../handlers/type_group/high/handleDeleteTypeGroup';
+import {
+  handleUpdateTypeGroup,
+  TOOL_DEFINITION as UpdateTypeGroup_Tool,
+} from '../../../handlers/type_group/high/handleUpdateTypeGroup';
+import {
+  TOOL_DEFINITION as ActivateTypeGroup_Tool,
+  handleActivateTypeGroup,
+} from '../../../handlers/type_group/low/handleActivateTypeGroup';
+import {
   TOOL_DEFINITION as CreateCdsUnitTest_Tool,
   handleCreateCdsUnitTest,
 } from '../../../handlers/unit_test/high/handleCreateCdsUnitTest';
@@ -749,6 +765,17 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       ),
       defineTool(
         {
+          ...ActivateTypeGroup_Tool,
+          name: 'ActivateTypeGroup',
+          description: activateTool({
+            object: 'an ABAP type group',
+            how: ', so its inactive version is in force',
+          }),
+        },
+        handleActivateTypeGroup,
+      ),
+      defineTool(
+        {
           ...ActivateFunctionModule_Tool,
           name: 'ActivateFunctionModule',
           description: activateTool({
@@ -926,6 +953,9 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       defineTool(UpdateInclude_Tool, handleUpdateInclude),
       defineTool(UpdateIncludeMetadata_Tool, handleUpdateIncludeMetadata),
       defineTool(DeleteInclude_Tool, handleDeleteInclude),
+      defineTool(CreateTypeGroup_Tool, handleCreateTypeGroup),
+      defineTool(UpdateTypeGroup_Tool, handleUpdateTypeGroup),
+      defineTool(DeleteTypeGroup_Tool, handleDeleteTypeGroup),
       defineTool(CreateProgram_Tool, handleCreateProgram),
       defineTool(GetProgram_Tool, handleGetProgram),
       defineTool(UpdateProgramHigh_Tool, handleUpdateProgramHigh),

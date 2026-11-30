@@ -14,10 +14,15 @@
  *   under the caller's `lock_handle` — the class lock. Locking, unlocking and
  *   activating the class are the consumer's own calls.
  *
+ * - A type group (TYPE_GROUP): one `DELETE` on its address under the
+ *   caller's `lock_handle` — its own lock (SAP lists no deletion request and
+ *   no deletion check for it; measured on S/4HANA 2025, 2026-11-09).
+ *
  * CDS_UNIT_TEST's deletion removes its test class (`deletionTargets.ts`).
  * The full sets' `Delete<Type>` tools keep their chains.
  */
 
+import { typeGroupDocuments } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type * as z from 'zod';
 import { adtOperation } from '../../../lib/adtHeaders/defaultPairs';
@@ -25,7 +30,11 @@ import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { COMPACT_DELETE, supported } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
 import { answer } from '../../../lib/answer';
-import { createAdtClient, variantOf } from '../../../lib/clients';
+import {
+  createAdtClient,
+  createOnPremAdtClient,
+  variantOf,
+} from '../../../lib/clients';
 import type { compactDeleteSchema } from '../../../lib/compact/compactSchemas';
 import {
   DELETION_CHECK_TYPES,
@@ -42,6 +51,7 @@ import {
   terseDeletion,
   terseWrite,
 } from '../../../lib/strategies/projections';
+import { resultsFor } from '../../../lib/strategies/resultSets';
 import { atStep } from '../../../lib/strategies/step';
 import type { ToolResultLike } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
@@ -119,6 +129,42 @@ export async function handleDeleteOnly(
                   lockHandle,
                   analyse: analyseException,
                 },
+              ),
+          ),
+        )(),
+      project('terse', terseWrite),
+    );
+  }
+
+  if (member === 'TYPE_GROUP') {
+    const lockHandle = text(args.lock_handle);
+    if (lockHandle === undefined) {
+      return return_error(
+        new Error(
+          'lock_handle is required: the type group is deleted under its own lock handle.',
+        ),
+      );
+    }
+    if (!lockHeldHere(context.heldLocks, lockHandle)) {
+      return return_error(new Error(lockNotHeldWords(context.heldLocks)));
+    }
+    const name = text(args.type_group_name);
+    if (name === undefined) {
+      return return_error(new Error('type_group_name is required'));
+    }
+    return answer(
+      ANSWER,
+      () =>
+        atStep('delete', () =>
+          withAdtHeaders(context, 'typeGroup.delete', (headers) =>
+            createOnPremAdtClient(connection, logger)
+              .getTypeGroup(resultsFor(typeGroupDocuments))
+              .delete(
+                {
+                  typeGroupName: name.toUpperCase(),
+                  ...(transportRequest ? { transportRequest } : {}),
+                },
+                { headers, lockHandle, analyse: analyseException },
               ),
           ),
         )(),

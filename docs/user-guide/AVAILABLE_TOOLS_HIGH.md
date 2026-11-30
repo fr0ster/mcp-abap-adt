@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 - Level: High-Level
-- Total tools: 196
+- Total tools: 203
 
 ## Navigation
 
@@ -84,6 +84,9 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
     - [GetTableVersionDiff](#gettableversiondiff-high-level-common)
     - [GetTableVersions](#gettableversions-high-level-common)
     - [GetTableVersionSource](#gettableversionsource-high-level-common)
+    - [GetTypeGroupVersionDiff](#gettypegroupversiondiff-high-level-common)
+    - [GetTypeGroupVersions](#gettypegroupversions-high-level-common)
+    - [GetTypeGroupVersionSource](#gettypegroupversionsource-high-level-common)
   - [Data Element](#high-level-data-element)
     - [ActivateDataElement](#activatedataelement-high-level-data-element)
     - [CheckDataElement](#checkdataelement-high-level-data-element)
@@ -217,6 +220,11 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
     - [MoveTransportObjects](#movetransportobjects-high-level-transport)
     - [RemoveTransportObject](#removetransportobject-high-level-transport)
     - [SortAndCompressTransportTask](#sortandcompresstransporttask-high-level-transport)
+  - [Type Group](#high-level-type-group)
+    - [ActivateTypeGroup](#activatetypegroup-high-level-type-group)
+    - [CreateTypeGroup](#createtypegroup-high-level-type-group)
+    - [DeleteTypeGroup](#deletetypegroup-high-level-type-group)
+    - [UpdateTypeGroup](#updatetypegroup-high-level-type-group)
   - [Unit Test](#high-level-unit-test)
     - [CreateCdsUnitTest](#createcdsunittest-high-level-unit-test)
     - [CreateFunctionGroupUnitTest](#createfunctiongroupunittest-high-level-unit-test)
@@ -1240,6 +1248,40 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 **Parameters:**
 - `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP table's version history.
+
+---
+
+<a id="gettypegroupversiondiff-high-level-common"></a>
+#### GetTypeGroupVersionDiff (High-Level / Common)
+**Description:** [read-only] Reads two versions of the same ABAP type group from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP type group's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP type group's version history.
+
+---
+
+<a id="gettypegroupversions-high-level-common"></a>
+#### GetTypeGroupVersions (High-Level / Common)
+**Description:** [read-only] Reads the version history of an ABAP type group.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `type_group_name` (string, required) - ABAP type group name.
+
+---
+
+<a id="gettypegroupversionsource-high-level-common"></a>
+#### GetTypeGroupVersionSource (High-Level / Common)
+**Description:** [read-only] Reads an older version of the source code of an ABAP type group from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP type group's version history.
 
 ---
 
@@ -3211,6 +3253,73 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `transport_number` (string, required) - Number of the transport task to sort and compress.
+
+---
+
+<a id="high-level-type-group"></a>
+### High-Level / Type Group
+
+<a id="activatetypegroup-high-level-type-group"></a>
+#### ActivateTypeGroup (High-Level / Type Group)
+**Description:** Activates an ABAP type group, so its inactive version is in force.
+
+**Source:** `src/handlers/type_group/low/handleActivateTypeGroup.ts`
+
+**Prompt:** the `activate` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `type_group_name` (string, required) - Type group name.
+
+---
+
+<a id="createtypegroup-high-level-type-group"></a>
+#### CreateTypeGroup (High-Level / Type Group)
+**Description:** Creates an ABAP type group, with its description; SAP writes its first statement into it, recorded in the transport given.
+
+**Source:** `src/handlers/type_group/high/handleCreateTypeGroup.ts`
+
+**Prompt:** the `create` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `description` (string, optional) - Type group description. If not provided, type_group_name is used.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `master_language` (string, optional) - Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.
+- `package_name` (string, required) - Package name.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
+- `type_group_name` (string, required) - Type group name, up to 5 characters.
+
+---
+
+<a id="deletetypegroup-high-level-type-group"></a>
+#### DeleteTypeGroup (High-Level / Type Group)
+**Description:** Deletes an ABAP type group, recorded in the transport given.
+
+**Source:** `src/handlers/type_group/high/handleDeleteTypeGroup.ts`
+
+**Prompt:** the `delete` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable objects. Optional for local objects.
+- `type_group_name` (string, required) - Type group name.
+
+---
+
+<a id="updatetypegroup-high-level-type-group"></a>
+#### UpdateTypeGroup (High-Level / Type Group)
+**Description:** Updates the source code of an existing ABAP type group, activating it when asked, recorded in the transport given.
+
+**Source:** `src/handlers/type_group/high/handleUpdateTypeGroup.ts`
+
+**Prompt:** the `update` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `activate` (boolean, optional) - Activate the type group after the write. Default: false.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `source_code` (string, required) - Complete ABAP source of the type group.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
+- `type_group_name` (string, required) - Type group name. The type group must already exist.
 
 ---
 

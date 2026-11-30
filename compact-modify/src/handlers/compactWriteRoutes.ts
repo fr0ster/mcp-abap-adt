@@ -169,6 +169,11 @@ export const compactWriteRouterMap: CompactRouterMap = {
     update,
     delete: remove,
   },
+  TYPE_GROUP: {
+    create,
+    update,
+    delete: remove,
+  },
   INTERFACE: {
     create,
     update,

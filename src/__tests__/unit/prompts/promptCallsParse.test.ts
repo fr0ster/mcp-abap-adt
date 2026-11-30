@@ -74,7 +74,10 @@ const SENT_FIXTURE: Readonly<Record<string, string>> = {
 /** A value with no earlier-step source in the fixture. */
 const STAND_IN = 'X1';
 
-/** Spec §6, re-measured 2026-11-20: the served values per prompt, per family and kind. */
+/**
+ * Spec §6, re-measured 2026-11-20: the served values per prompt, per family
+ * and kind; type groups (24.3.0) one more of each operation they serve.
+ */
 const SERVED_COUNTS: Readonly<
   Record<
     ToolSetKind,
@@ -83,11 +86,11 @@ const SERVED_COUNTS: Readonly<
 > = {
   core: {
     onprem: {
-      create: 20,
-      get: 22,
-      update: 24,
-      delete: 24,
-      activate: 16,
+      create: 21,
+      get: 23,
+      update: 25,
+      delete: 25,
+      activate: 17,
       check: 14,
       unit_test: 6,
       where_used: 18,
@@ -95,7 +98,7 @@ const SERVED_COUNTS: Readonly<
     },
     cloud: {
       create: 18,
-      get: 22,
+      get: 23,
       update: 22,
       delete: 22,
       activate: 14,
@@ -106,16 +109,16 @@ const SERVED_COUNTS: Readonly<
     },
   },
   'core-ro': {
-    onprem: { get: 22, check: 14, where_used: 18, transport: 4 },
-    cloud: { get: 22, check: 14, where_used: 18, transport: 4 },
+    onprem: { get: 23, check: 14, where_used: 18, transport: 4 },
+    cloud: { get: 23, check: 14, where_used: 18, transport: 4 },
   },
   compact: {
     onprem: {
-      create: 18,
-      get: 22,
-      update: 24,
-      delete: 24,
-      activate: 18,
+      create: 19,
+      get: 23,
+      update: 25,
+      delete: 25,
+      activate: 19,
       check: 14,
       unit_test: 6,
       where_used: 18,
@@ -123,7 +126,7 @@ const SERVED_COUNTS: Readonly<
     },
     cloud: {
       create: 16,
-      get: 22,
+      get: 23,
       update: 22,
       delete: 22,
       activate: 16,
@@ -134,8 +137,8 @@ const SERVED_COUNTS: Readonly<
     },
   },
   'compact-ro': {
-    onprem: { get: 22, check: 14, where_used: 18, transport: 3 },
-    cloud: { get: 22, check: 14, where_used: 18, transport: 3 },
+    onprem: { get: 23, check: 14, where_used: 18, transport: 3 },
+    cloud: { get: 23, check: 14, where_used: 18, transport: 3 },
   },
 };
 

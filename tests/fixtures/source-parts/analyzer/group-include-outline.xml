@@ -1,0 +1,22 @@
+<abapsource:objectStructureElement xml:base="/sap/bc/adt/programs/includes/lzfgtop/source/main" adtcore:name="ZFG" adtcore:type="FUGR/F" xmlns:adtcore="http://www.sap.com/adt/core" xmlns:abapsource="http://www.sap.com/adt/abapsource" xmlns:atom="http://www.w3.org/2005/Atom">
+  <atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="/sap/bc/adt/functions/groups/zfg/source/main"/>
+  <abapsource:objectStructureElement adtcore:name="LCL_FG" include="LZFGD01" adtcore:type="FUGR/PL">
+    <atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="/sap/bc/adt/functions/groups/zfg/includes/lzfgd01/source/main#type=FUGR%2FPL;name=LCL_FG"/>
+    <abapsource:objectStructureElement adtcore:name="RUN" clif_name="LCL_FG" adtcore:type="FUGR/PLM" visibility="public">
+      <atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="/sap/bc/adt/functions/groups/zfg/includes/lzfgd01/source/main#type=FUGR%2FPLM;name=LCL_FG%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20RUN"/>
+      <atom:link rel="http://www.sap.com/adt/relations/source/implementationIdentifier" href="/sap/bc/adt/functions/groups/zfg/includes/lzfgd01/source/main#type=FUGR%2FPLM;name=LCL_FG%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20RUN"/>
+    </abapsource:objectStructureElement>
+  </abapsource:objectStructureElement>
+  <abapsource:objectStructureElement adtcore:name="FG_FORM" adtcore:type="FUGR/PU">
+    <atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="/sap/bc/adt/functions/groups/zfg/includes/lzfgf01/source/main#type=FUGR%2FPU;name=FG_FORM"/>
+  </abapsource:objectStructureElement>
+  <abapsource:objectStructureElement adtcore:name="FG_MODULE" adtcore:type="FUGR/PM">
+    <atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="/sap/bc/adt/functions/groups/zfg/includes/lzfgi01/source/main#type=FUGR%2FPM;name=FG_MODULE"/>
+  </abapsource:objectStructureElement>
+  <abapsource:objectStructureElement adtcore:name="LZFGTOP" adtcore:type="FUGR/I">
+    <atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="/sap/bc/adt/functions/groups/zfg/includes/lzfgtop/source/main"/>
+  </abapsource:objectStructureElement>
+  <abapsource:objectStructureElement adtcore:name="Z_FG_RUN" adtcore:type="FUGR/FF">
+    <atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="/sap/bc/adt/functions/groups/zfg/fmodules/z_fg_run/source/main"/>
+  </abapsource:objectStructureElement>
+</abapsource:objectStructureElement>

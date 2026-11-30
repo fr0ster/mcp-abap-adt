@@ -144,8 +144,9 @@ describe('the coverage ledger guard', () => {
     // listed: thirteen full tools and two compact ones, fifteen more.
     // HandlerUnlock is HandlerLock's action unlock: one fewer.
     // The read envelopes' four tools (#392): four more.
+    // GetSourcePart (#401): one more.
     // Type groups (24.3.0): eight full tools, eight more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 341);
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 342);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

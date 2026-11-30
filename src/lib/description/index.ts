@@ -24,6 +24,8 @@ export {
   lockAnswersStateHandle,
   longRunning,
   type Note,
+  outlineViews,
+  sourcePartTargets,
   stateHandleAnswered,
   underLock,
   unlockUnderLock,

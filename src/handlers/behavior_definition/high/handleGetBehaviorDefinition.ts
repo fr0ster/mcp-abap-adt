@@ -1,4 +1,7 @@
-import { behaviorDefinitionDocuments } from '@mcp-abap-adt/adt-clients';
+import {
+  behaviorDefinitionDocuments,
+  wireItself,
+} from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -6,7 +9,7 @@ import { createAdtClient } from '../../../lib/clients';
 import { sourceReader, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { READ_PART_FIELD, readPartOf } from '../../../lib/handlers/readPart';
+import { readPartOf } from '../../../lib/handlers/readPart';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import {
   answerSourceRead,
@@ -14,6 +17,12 @@ import {
   SOURCE_RANGE_SHAPE,
   sourceRangeOf,
 } from '../../../lib/handlers/sourceRange';
+import {
+  answerSizeRead,
+  READ_PART_SIZED_FIELD,
+  sizeRefusal,
+  sourceSegment,
+} from '../../../lib/handlers/sourceSize';
 import { readBehaviorDefinitionMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -32,7 +41,7 @@ export const TOOL_DEFINITION = {
     behavior_definition_name: requiredText(
       'behavior_definition_name is required',
     ).describe('BehaviorDefinition name.'),
-    part: READ_PART_FIELD,
+    part: READ_PART_SIZED_FIELD,
     version: READ_VERSION_FIELD,
     ...SOURCE_RANGE_SHAPE,
   }),
@@ -46,9 +55,6 @@ export async function handleGetBehaviorDefinition(
 ) {
   const { connection, logger } = context;
   const { behavior_definition_name, version = 'active' } = args;
-  const part = readPartOf(args.part);
-  const range = sourceRangeOf(args, part);
-  if (range instanceof Error) return return_error(range);
 
   // The config field is `name`, not `behaviorDefinitionName` — confirmed
   // against `IBehaviorDefinitionConfig`, and the pre-migration handler
@@ -58,6 +64,32 @@ export async function handleGetBehaviorDefinition(
   const obj = client.getBehaviorDefinition(
     resultsFor(behaviorDefinitionDocuments),
   );
+
+  // part "size": the same one GET, answered as its size alone.
+  if (args.part === 'size') {
+    const sized = client.getBehaviorDefinition({
+      ...resultsFor(behaviorDefinitionDocuments),
+      source: wireItself,
+    });
+    return (
+      sizeRefusal(context, args) ??
+      answerSizeRead(
+        { tool: 'GetBehaviorDefinition', detail: 'terse' },
+        {
+          address: `/sap/bc/adt/bo/behaviordefinitions/${sourceSegment(behaviorDefinitionName)}/source/main`,
+          version,
+          fields: { behavior_definition_name: behaviorDefinitionName },
+        },
+        () =>
+          sized.read({ name: behaviorDefinitionName }, version, {
+            analyse: analyseException,
+          }),
+      )
+    );
+  }
+  const part = readPartOf(args.part);
+  const range = sourceRangeOf(args, part);
+  if (range instanceof Error) return return_error(range);
 
   // One request per call: the part asked for, and only it.
   if (part === 'metadata') {

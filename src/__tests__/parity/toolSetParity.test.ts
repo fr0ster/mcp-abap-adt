@@ -969,10 +969,11 @@ for (const transportName of [
         // A table's technical settings and the text elements: four more.
         // abapGit on premise, always listed: ten more.
         // The read envelopes' four tools (#392): four more.
+        // GetSourcePart (#401): one more.
         // Type groups (24.3.0): GetTypeGroup, its three version tools,
         // CreateTypeGroup, UpdateTypeGroup, DeleteTypeGroup and
         // ActivateTypeGroup, eight more.
-        assert.equal(full.tools.length, onStdio ? 293 : onHttp ? 293 : 291);
+        assert.equal(full.tools.length, onStdio ? 294 : onHttp ? 294 : 292);
         {
           const actual = full.tools;
           for (const expected of [
@@ -997,9 +998,10 @@ for (const transportName of [
         // The other reads of core (24.3.0): the 14 checks, the
         // service binding types and validation, the 28 per-type version
         // tools and the 3 memory snapshot reads, 47 more.
+        // GetSourcePart (#401): one more.
         // Type groups (24.3.0): GetTypeGroup and its three version tools,
         // four more.
-        assert.equal(fullRo.tools.length, onStdio ? 137 : onHttp ? 138 : 136);
+        assert.equal(fullRo.tools.length, onStdio ? 138 : onHttp ? 139 : 137);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

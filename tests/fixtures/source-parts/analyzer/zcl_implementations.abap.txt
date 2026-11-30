@@ -1,0 +1,6 @@
+*"* local class implementation
+CLASS lcl_helper IMPLEMENTATION.
+  METHOD help.
+    RETURN.
+  ENDMETHOD.
+ENDCLASS.

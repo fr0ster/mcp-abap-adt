@@ -2305,6 +2305,19 @@
     ],
     "semantic": "List what a class, interface, program or function group defines — its methods, attributes, types, events, forms or modules — with their visibility and the source lines each occupies."
   },
+  "GetSourcePart": {
+    "keywords": [
+      "source part",
+      "one method",
+      "one form",
+      "event handler",
+      "element source",
+      "line range",
+      "large class",
+      "large program"
+    ],
+    "semantic": "Read only the parts of a large class, interface, program, include or function group that are needed — one method, form, module, event handler or local class, or some lines of it — by the addresses the outline's parts view gives."
+  },
   "GetObjectStructure": {
     "keywords": ["object structure", "ADT structure", "tree", "components"],
     "semantic": "Show the structure of a repository object as a tree of its parts."

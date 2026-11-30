@@ -1,4 +1,4 @@
-import { classDocuments } from '@mcp-abap-adt/adt-clients';
+import { classDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { createAdtClient } from '../../../lib/clients';
@@ -16,6 +16,12 @@ import {
   SOURCE_RANGE_SHAPE,
   sourceRangeOf,
 } from '../../../lib/handlers/sourceRange';
+import {
+  answerSizeRead,
+  SOURCE_PART_SIZED_FIELD,
+  sizeRefusal,
+  sourceSegment,
+} from '../../../lib/handlers/sourceSize';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
 
@@ -32,6 +38,7 @@ export const TOOL_DEFINITION = {
     class_name: requiredText('class_name is required').describe(
       'Parent class name.',
     ),
+    part: SOURCE_PART_SIZED_FIELD,
     version: READ_VERSION_FIELD,
     ...SOURCE_RANGE_SHAPE,
   }),
@@ -45,8 +52,6 @@ export async function handleGetLocalTestClass(
 ) {
   const { connection, logger } = context;
   const { class_name, version = 'active' } = args;
-  const range = sourceRangeOf(args);
-  if (range instanceof Error) return return_error(range);
 
   // `getLocalTestClass()` is typed against `classDocuments`/`IClassResults`,
   // same shipped set as `getClass()` — confirmed against `AdtClient.d.ts`.
@@ -54,6 +59,28 @@ export async function handleGetLocalTestClass(
   const obj = createAdtClient(connection, logger).getLocalTestClass(
     resultsFor(classDocuments),
   );
+
+  // part "size": the same one GET, answered as its size alone.
+  if (args.part === 'size') {
+    const sized = createAdtClient(connection, logger).getLocalTestClass({
+      ...resultsFor(classDocuments),
+      source: wireItself,
+    });
+    return (
+      sizeRefusal(context, args) ??
+      answerSizeRead(
+        { tool: 'GetLocalTestClass', detail: 'terse' },
+        {
+          address: `/sap/bc/adt/oo/classes/${sourceSegment(className)}/includes/testclasses`,
+          version,
+          fields: { class_name: className },
+        },
+        () => sized.read({ className }, version, { analyse: analyseException }),
+      )
+    );
+  }
+  const range = sourceRangeOf(args);
+  if (range instanceof Error) return return_error(range);
 
   return answerSourceRead(
     { tool: 'GetLocalTestClass', detail: 'terse' },

@@ -33,6 +33,7 @@ import type {
 } from '../lib/requestSystemResolution.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
+import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import type { HeldLocks } from '../lib/state/heldLocks.js';
 import type { StateLogger } from '../lib/state/InstanceState.js';
 import type { IAdtSystemContext } from '../lib/systemContext.js';
@@ -121,6 +122,12 @@ export interface EmbeddableMcpServerBaseOptions {
    * hits. Absent: the shipped one, `substringLineMatch`.
    */
   lineMatchStrategy?: LineMatchStrategy;
+  /**
+   * The analyzer the source-parts reads call (`GetSourcePart`, the outline
+   * views): `codeAnalyzer(client, connection)` builds it per call. Absent:
+   * the shipped one, `shippedCodeAnalyzer`.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory;
   /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries: a positive whole number, else the constructor throws. Absent: no
@@ -372,6 +379,9 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       }),
       ...(options.lineMatchStrategy !== undefined && {
         lineMatchStrategy: options.lineMatchStrategy,
+      }),
+      ...(options.codeAnalyzer !== undefined && {
+        codeAnalyzer: options.codeAnalyzer,
       }),
       ...(options.partsPerEnvelope !== undefined && {
         partsPerEnvelope: options.partsPerEnvelope,

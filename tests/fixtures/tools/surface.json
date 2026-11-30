@@ -1513,6 +1513,12 @@
   },
   {
     "group": "system",
+    "name": "GetSourcePart",
+    "inputs": "object_type*, object_name*, function_group, version, targets*, start_line, end_line",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
     "name": "GetObjectNodeFromCache",
     "inputs": "object_type*, object_name*, tech_name*",
     "available_in": "cloud, onprem"

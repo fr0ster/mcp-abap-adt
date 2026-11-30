@@ -971,7 +971,25 @@
     "tool": "GetObjectOutline",
     "set": "core",
     "handler": "src/handlers/system/readonly/handleGetObjectOutline.ts#handleGetObjectOutline",
-    "sends": "one request: GET the object's outline at the version asked"
+    "sends": "one request: GET the object's outline at the version asked (a view reads through the analyzer, several requests: it runs outside batch mode)",
+    "when": [
+      {
+        "argument": "view",
+        "present": false
+      },
+      {
+        "argument": "element_types",
+        "present": false
+      },
+      {
+        "argument": "element_name",
+        "present": false
+      },
+      {
+        "argument": "parent",
+        "present": false
+      }
+    ]
   },
   {
     "tool": "GetInactiveObjects",

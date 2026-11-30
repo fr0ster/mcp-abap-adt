@@ -143,7 +143,7 @@ const route = {
 
 /** An include's read of `part`: GetInclude's, with the part fixed. */
 export const readIncludePart =
-  (part: 'source' | 'metadata'): CompactHandler =>
+  (part: 'source' | 'metadata' | 'size'): CompactHandler =>
   (context, args) =>
     route.INCLUDE(context, { ...args, part });
 

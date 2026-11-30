@@ -60,6 +60,13 @@ const typeGroupPart =
   (args, variant, ctx) =>
     of(D.GetTypeGroup)({ ...args, part }, variant, ctx);
 
+const programTextElements: RouteRefusal = (args, variant, ctx) =>
+  of(D.GetTextElements)(
+    textElementsArgsOf('program', args.program_name, args),
+    variant,
+    ctx,
+  );
+
 /** The source read of each object type (`compactReadRouterMap`'s `get`). */
 export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
   {
@@ -93,12 +100,7 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
     BEHAVIOR_IMPLEMENTATION: of(D.GetBehaviorImplementation),
     METADATA_EXTENSION: of(D.GetMetadataExtension),
     TABLE_SETTINGS: of(D.GetTableSettings),
-    PROGRAM_TEXT_ELEMENTS: (args, variant, ctx) =>
-      of(D.GetTextElements)(
-        textElementsArgsOf('program', args.program_name, args),
-        variant,
-        ctx,
-      ),
+    PROGRAM_TEXT_ELEMENTS: programTextElements,
     FUNCTION_GROUP_TEXT_ELEMENTS: (args, variant, ctx) =>
       of(D.GetTextElements)(
         textElementsArgsOf('function_group', args.function_group_name, args),
@@ -112,6 +114,10 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
         ctx,
       ),
   };
+
+export const TEXT_ELEMENTS_REFUSALS: Partial<
+  Record<CompactObjectType, RouteRefusal>
+> = { PROGRAM: programTextElements };
 
 /** `part: 'metadata'` (`compactMetadataRoutes`). */
 export const METADATA_REFUSALS: Partial<

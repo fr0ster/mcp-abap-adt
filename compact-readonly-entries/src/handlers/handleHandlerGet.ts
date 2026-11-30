@@ -40,6 +40,7 @@ import {
   mainProgramsRefusals,
   type RouteRefusal,
   SOURCE_REFUSALS,
+  TEXT_ELEMENTS_REFUSALS,
   URL_REFUSALS,
 } from './compactGetRefusals';
 import {
@@ -395,6 +396,7 @@ function partRefusals(
   if (part === 'contents') return CONTENTS_REFUSALS;
   if (part === 'main_programs') return mainProgramsRefusals(variant);
   if (part === 'draft') return draftRefusals(variant);
+  if (part === 'text_elements') return TEXT_ELEMENTS_REFUSALS;
   return URL_REFUSALS;
 }
 

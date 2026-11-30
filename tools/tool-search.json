@@ -3351,6 +3351,10 @@
       "interface",
       "program",
       "report",
+      "program text elements",
+      "text symbols",
+      "selection texts",
+      "list headings",
       "include",
       "table",
       "structure",
@@ -3369,7 +3373,7 @@
       "transport"
     ],
     "semantic": {
-      "before": "Read the source code or metadata of any ABAP object: ",
+      "before": "Read ABAP repository objects and their documents: ",
       "items": [
         {
           "member": "CLASS",
@@ -3378,6 +3382,10 @@
         {
           "member": "PROGRAM",
           "text": "program"
+        },
+        {
+          "member": "PROGRAM_TEXT_ELEMENTS",
+          "text": "the text symbols, selection texts and list headings of a program"
         },
         {
           "member": "DDL",
@@ -3413,6 +3421,12 @@
       "SERVICE_BINDING": ["service binding"],
       "CLASS": ["class"],
       "PROGRAM": ["program", "report"],
+      "PROGRAM_TEXT_ELEMENTS": [
+        "program text elements",
+        "text symbols",
+        "selection texts",
+        "list headings"
+      ],
       "INCLUDE": ["include"],
       "INTERFACE": ["interface"],
       "FUNCTION_GROUP": ["function group"],

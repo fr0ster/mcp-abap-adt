@@ -386,11 +386,19 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
       program_name: N.program,
       version: 'active',
     });
+    const texts = payloadOf(
+      succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS', read),
+    );
+    assert.deepEqual(symbolKeys(texts), ['003']);
+    const byProgram = await liveCall('HandlerGet', {
+      object_type: 'PROGRAM',
+      part: 'text_elements',
+      program_name: N.program,
+      version: 'active',
+    });
     assert.deepEqual(
-      symbolKeys(
-        payloadOf(succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS', read)),
-      ),
-      ['003'],
+      payloadOf(succeeded('HandlerGet PROGRAM text_elements', byProgram)),
+      texts,
     );
   });
 
@@ -533,6 +541,18 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     assert.deepEqual(
       payloadOf(
         succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS delivered', compact),
+      ),
+      texts,
+    );
+    const byProgram = await liveCall('HandlerGet', {
+      object_type: 'PROGRAM',
+      part: 'text_elements',
+      program_name: name,
+      version: 'active',
+    });
+    assert.deepEqual(
+      payloadOf(
+        succeeded('HandlerGet PROGRAM text_elements delivered', byProgram),
       ),
       texts,
     );

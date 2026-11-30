@@ -21,6 +21,7 @@ import {
   dispatchCompact,
   HANDLER_GET_DRAFT_TYPES,
   isSourceless,
+  subResourceRefusal,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { ToolResultLike } from '@mcp-abap-adt/lib/handlers';
 import {
@@ -98,6 +99,17 @@ export const compactContentsRoutes: Partial<
   // GetPackageContents' answer at the level asked (compact parity): every
   // member, nothing cut.
   PACKAGE: packageContents,
+};
+
+/** A program's text elements, addressed by its program name. */
+export const compactTextElementsRoutes: Partial<
+  Record<CompactObjectType, CompactHandler>
+> = {
+  PROGRAM: async (context, args) => {
+    const refusal = subResourceRefusal(context, 'PROGRAM_TEXT_ELEMENTS');
+    if (refusal !== undefined) return return_error(new Error(refusal));
+    return route.PROGRAM_TEXT_ELEMENTS(context, args);
+  },
 };
 
 /** A system type of `COMPACT_MAIN_PROGRAMS`. */
@@ -182,6 +194,7 @@ export type CompactReadPart =
   | 'contents'
   | 'main_programs'
   | 'draft'
+  | 'text_elements'
   | 'size';
 
 /**
@@ -233,6 +246,7 @@ export function partsFor(
   if (compactMetadataRoutes[objectType]) parts.push('metadata');
   if (compactUrlRoutes[objectType]) parts.push('urls');
   if (compactContentsRoutes[objectType]) parts.push('contents');
+  if (compactTextElementsRoutes[objectType]) parts.push('text_elements');
   if (compactMainProgramsRoutes(variant)[objectType]) {
     parts.push('main_programs');
   }
@@ -257,7 +271,9 @@ export async function routeCompactPart(
           ? compactMainProgramsRoutes(variant)
           : part === 'draft'
             ? compactDraftRoutes(variant)
-            : compactUrlRoutes;
+            : part === 'text_elements'
+              ? compactTextElementsRoutes
+              : compactUrlRoutes;
   const routed = routes[args.object_type];
   if (routed === undefined) {
     // Answered as a refusal rather than thrown, the way the router answers an

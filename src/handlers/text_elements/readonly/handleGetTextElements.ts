@@ -54,7 +54,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Reads the text elements of an ABAP program, function group or class in its original language at the version asked: text symbols, selection texts and headings.',
+      'Reads original-language text elements of function groups, classes and programs, including SAP-delivered reports on ABAP Cloud.',
     ),
   }),
   inputSchema: z

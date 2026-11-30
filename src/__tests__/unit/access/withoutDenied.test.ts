@@ -76,6 +76,18 @@ async function refuses(entry: HandlerEntry, args: Record<string, unknown>) {
 }
 
 describe('withoutDenied', () => {
+  it('HandlerGet: direct program text reads honor both member denials', async () => {
+    for (const member of ['PROGRAM', 'PROGRAM_TEXT_ELEMENTS']) {
+      const get = entryOf(compact(`HandlerGet.${member}`), 'HandlerGet');
+      assert.ok(!enumOf(get.toolDefinition, 'part').includes('text_elements'));
+      await refuses(get, {
+        object_type: 'PROGRAM',
+        program_name: 'RSA1H000',
+        part: 'text_elements',
+      });
+    }
+  });
+
   it('leaves a denied tool out, and every tool a prefix names', () => {
     const full = withoutDenied(groupsOf(fullToolSet), denied('DeleteClass'));
     assert.equal(namesOf(full).includes('DeleteClass'), false);

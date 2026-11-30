@@ -1450,6 +1450,13 @@
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
+  "HandlerGet#PROGRAM#text_elements": {
+    "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
+    }
+  },
   "HandlerGet#PROGRAM_TEXT_ELEMENTS#source": {
     "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
     "live": {

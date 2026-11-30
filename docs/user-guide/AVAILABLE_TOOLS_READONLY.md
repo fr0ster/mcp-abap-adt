@@ -2244,7 +2244,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="gettextelements-read-only-text-elements"></a>
 #### GetTextElements (Read-Only / Text Elements)
-**Description:** [read-only] Reads the text elements of an ABAP program (PROG), function group (FUGR) or class (CLAS) in its original language at the version asked: text symbols, selection texts and headings.
+**Description:** [read-only] Reads original-language text elements of function groups (FUGR), classes (CLAS) and programs (PROG), including SAP-delivered reports on ABAP Cloud.
 
 **Source:** `src/handlers/text_elements/readonly/handleGetTextElements.ts`
 

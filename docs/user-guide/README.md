@@ -221,7 +221,9 @@ is about as `objectName` and `uri`, and its source as `source_uri` beside `posit
 ### Text elements
 
 Read program text symbols, selection texts and headings on premise and in ABAP Cloud with
-`GetTextElements` (`object_kind: program`) or Compact `HandlerGet` (`object_type: PROGRAM_TEXT_ELEMENTS`).
+`GetTextElements` (`object_kind: program`, `object_name`) or Compact `HandlerGet`
+(`object_type: PROGRAM`, `part: text_elements`, `program_name`). Compact also accepts
+`object_type: PROGRAM_TEXT_ELEMENTS` with `program_name`.
 Program text writes are available on premise. Function group and class text writes are available on both system types.
 
 A write of text elements (`UpdateTextElements` with `activate: false`) lands inactive beside its

@@ -670,15 +670,20 @@ export const COMPACT_MAIN_PROGRAMS = {
 
 /**
  * `HandlerGet`'s `part`, with `main_programs` where a member serves it and
- * `draft` for the members the draft part reads.
+ * `draft` for the members the draft part reads, and `text_elements` when
+ * both the program and its text elements are offered.
  */
 function readPartFor(
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
+  members: readonly ReadMember[] = [],
 ) {
-  const extra: ('main_programs' | 'draft')[] = [
+  const programTexts =
+    members.includes('PROGRAM') && members.includes('PROGRAM_TEXT_ELEMENTS');
+  const extra: ('main_programs' | 'draft' | 'text_elements')[] = [
     ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
+    ...(programTexts ? (['text_elements'] as const) : []),
   ];
   const words = [
     ...(mainPrograms.length > 0
@@ -689,6 +694,11 @@ function readPartFor(
     ...(draftTypes.length > 0
       ? [
           `draft (${draftTypes.join(', ')}): whether each part of the object holds an unactivated change, and whose.`,
+        ]
+      : []),
+    ...(programTexts
+      ? [
+          'text_elements (PROGRAM, program_name*): text symbols, selection texts and list headings in the original language, including for SAP-delivered reports on ABAP Cloud.',
         ]
       : []),
   ];
@@ -840,7 +850,7 @@ export function compactGetSchemaWithNamesFor<
     ...offeredProperties,
     background: properties.background,
     object_type: properties.object_type,
-    part: readPartFor(mainPrograms, draftTypes),
+    part: readPartFor(mainPrograms, draftTypes, members),
     ...codeArgument,
   });
 }

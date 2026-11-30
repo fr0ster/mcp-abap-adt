@@ -1461,6 +1461,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
   },
+  "onprem HandlerGet PACKAGE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+  },
   "onprem HandlerGet DOMAIN part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
@@ -1527,6 +1531,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet DOMAIN part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
+  },
   "onprem HandlerGet DATA_ELEMENT part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
@@ -1592,6 +1600,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet DATA_ELEMENT part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet TABLE part=source": {
     "requests": [
@@ -1675,6 +1687,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet TABLE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet STRUCTURE part=source": {
     "requests": [
       {
@@ -1757,6 +1773,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet STRUCTURE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet TABLE_TYPE part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
@@ -1822,6 +1842,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet TABLE_TYPE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet DDL part=source": {
     "requests": [
@@ -1905,6 +1929,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet DDL part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet SERVICE_DEFINITION part=source": {
     "requests": [
       {
@@ -1987,6 +2015,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet SERVICE_DEFINITION part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet SERVICE_BINDING part=source": {
     "requests": [
       {
@@ -2065,6 +2097,10 @@
   "onprem HandlerGet SERVICE_BINDING part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
+  },
+  "onprem HandlerGet SERVICE_BINDING part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
   "onprem HandlerGet CLASS part=source": {
     "requests": [
@@ -2211,6 +2247,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet CLASS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet LOCAL_TEST_CLASS part=source": {
     "requests": [
       {
@@ -2262,6 +2302,10 @@
   "onprem HandlerGet LOCAL_TEST_CLASS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_TEST_CLASS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
   },
   "onprem HandlerGet LOCAL_TYPES part=source": {
     "requests": [
@@ -2315,6 +2359,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
   },
+  "onprem HandlerGet LOCAL_TYPES part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
+  },
   "onprem HandlerGet LOCAL_DEFINITIONS part=source": {
     "requests": [
       {
@@ -2366,6 +2414,10 @@
   "onprem HandlerGet LOCAL_DEFINITIONS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
+  },
+  "onprem HandlerGet LOCAL_DEFINITIONS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
   },
   "onprem HandlerGet LOCAL_MACROS part=source": {
     "requests": [
@@ -2419,6 +2471,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
   },
+  "onprem HandlerGet LOCAL_MACROS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
+  },
   "onprem HandlerGet PROGRAM part=source": {
     "requests": [
       {
@@ -2445,11 +2501,11 @@
   },
   "onprem HandlerGet PROGRAM part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM. It offers: source, size, metadata, text_elements, draft. at part"
   },
   "onprem HandlerGet PROGRAM part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata, text_elements, draft. at part"
   },
   "onprem HandlerGet PROGRAM part=size": {
     "requests": [
@@ -2473,7 +2529,7 @@
   },
   "onprem HandlerGet PROGRAM part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata, text_elements, draft. at part"
   },
   "onprem HandlerGet PROGRAM part=draft": {
     "requests": [
@@ -2500,6 +2556,32 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet PROGRAM part=text_elements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/textelements/programs/prog_a/source/symbols?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.textelements.symbols.v1"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/textelements/programs/prog_a/source/selections?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.textelements.selections.v1"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/textelements/programs/prog_a/source/headings?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.textelements.headings.v1"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"client_threw\",\"tool\":\"GetTextElements\",\"detail\":\"terse\",\"message\":\"text elements headings: 0 line(s), not 6\"}"
   },
   "onprem HandlerGet INCLUDE part=source": {
     "requests": [
@@ -2591,6 +2673,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet INCLUDE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft. at part"
+  },
   "onprem HandlerGet TYPE_GROUP part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetTypeGroup: Type group name is required at type_group_name"
@@ -2626,6 +2712,10 @@
   "onprem HandlerGet TYPE_GROUP part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "onprem HandlerGet TYPE_GROUP part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
   },
   "onprem HandlerGet INTERFACE part=source": {
     "requests": [
@@ -2709,6 +2799,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet INTERFACE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet FUNCTION_GROUP part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
@@ -2774,6 +2868,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet FUNCTION_GROUP part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
   },
   "onprem HandlerGet FUNCTION_MODULE part=source": {
     "requests": [
@@ -2871,6 +2969,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet FUNCTION_MODULE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet BEHAVIOR_DEFINITION part=source": {
     "requests": [
       {
@@ -2952,6 +3054,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet BEHAVIOR_DEFINITION part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
   "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=source": {
     "requests": [
@@ -3098,6 +3204,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet METADATA_EXTENSION part=source": {
     "requests": [
       {
@@ -3180,6 +3290,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet METADATA_EXTENSION part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
+  },
   "onprem HandlerGet UNIT_TEST part=source": {
     "requests": [
       {
@@ -3224,6 +3338,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
+  "onprem HandlerGet UNIT_TEST part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=UNIT_TEST. It offers: source. at part"
+  },
   "onprem HandlerGet CDS_UNIT_TEST part=source": {
     "requests": [
       {
@@ -3267,6 +3385,10 @@
   "onprem HandlerGet CDS_UNIT_TEST part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
+  },
+  "onprem HandlerGet CDS_UNIT_TEST part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
   },
   "onprem HandlerGet TRANSPORT part=source": {
     "requests": [
@@ -3320,6 +3442,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
+  "onprem HandlerGet TRANSPORT part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
+  },
   "onprem HandlerGet TABLE_SETTINGS part=source": {
     "requests": [
       {
@@ -3363,6 +3489,10 @@
   "onprem HandlerGet TABLE_SETTINGS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
+  },
+  "onprem HandlerGet TABLE_SETTINGS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
   },
   "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=source": {
     "requests": [
@@ -3422,6 +3552,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=source": {
     "requests": [
       {
@@ -3480,6 +3614,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=source": {
     "requests": [
       {
@@ -3523,6 +3661,10 @@
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "onprem HandlerGet CLASS_TEXT_ELEMENTS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
   "onprem HandlerLock CLASS": {
     "requests": [
@@ -5949,6 +6091,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
   },
+  "cloud HandlerGet PACKAGE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
+  },
   "cloud HandlerGet DOMAIN part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
@@ -6015,6 +6161,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet DOMAIN part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
+  },
   "cloud HandlerGet DATA_ELEMENT part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
@@ -6080,6 +6230,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerGet DATA_ELEMENT part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet TABLE part=source": {
     "requests": [
@@ -6163,6 +6317,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet TABLE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet STRUCTURE part=source": {
     "requests": [
       {
@@ -6245,6 +6403,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet STRUCTURE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet TABLE_TYPE part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
@@ -6310,6 +6472,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerGet TABLE_TYPE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet DDL part=source": {
     "requests": [
@@ -6393,6 +6559,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet DDL part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet SERVICE_DEFINITION part=source": {
     "requests": [
       {
@@ -6475,6 +6645,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet SERVICE_DEFINITION part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=SERVICE_DEFINITION. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet SERVICE_BINDING part=source": {
     "requests": [
       {
@@ -6553,6 +6727,10 @@
   "cloud HandlerGet SERVICE_BINDING part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
+  },
+  "cloud HandlerGet SERVICE_BINDING part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
   "cloud HandlerGet CLASS part=source": {
     "requests": [
@@ -6699,6 +6877,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet CLASS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet LOCAL_TEST_CLASS part=source": {
     "requests": [
       {
@@ -6750,6 +6932,10 @@
   "cloud HandlerGet LOCAL_TEST_CLASS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
+  },
+  "cloud HandlerGet LOCAL_TEST_CLASS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
   },
   "cloud HandlerGet LOCAL_TYPES part=source": {
     "requests": [
@@ -6803,6 +6989,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
   },
+  "cloud HandlerGet LOCAL_TYPES part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=LOCAL_TYPES. It offers: source, size. at part"
+  },
   "cloud HandlerGet LOCAL_DEFINITIONS part=source": {
     "requests": [
       {
@@ -6854,6 +7044,10 @@
   "cloud HandlerGet LOCAL_DEFINITIONS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
+  },
+  "cloud HandlerGet LOCAL_DEFINITIONS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
   },
   "cloud HandlerGet LOCAL_MACROS part=source": {
     "requests": [
@@ -6907,6 +7101,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
   },
+  "cloud HandlerGet LOCAL_MACROS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
+  },
   "cloud HandlerGet PROGRAM part=source": {
     "requests": [
       {
@@ -6933,11 +7131,11 @@
   },
   "cloud HandlerGet PROGRAM part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM. It offers: source, size, metadata, text_elements. at part"
   },
   "cloud HandlerGet PROGRAM part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata, text_elements. at part"
   },
   "cloud HandlerGet PROGRAM part=size": {
     "requests": [
@@ -6961,11 +7159,37 @@
   },
   "cloud HandlerGet PROGRAM part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata, text_elements. at part"
   },
   "cloud HandlerGet PROGRAM part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PROGRAM. It offers: source, size, metadata, text_elements. at part"
+  },
+  "cloud HandlerGet PROGRAM part=text_elements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/textelements/programs/prog_a/source/symbols?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.textelements.symbols.v1"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/textelements/programs/prog_a/source/selections?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.textelements.selections.v1"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/textelements/programs/prog_a/source/headings?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.textelements.headings.v1"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"client_threw\",\"tool\":\"GetTextElements\",\"detail\":\"terse\",\"message\":\"text elements headings: 0 line(s), not 6\"}"
   },
   "cloud HandlerGet INCLUDE part=source": {
     "requests": [
@@ -7035,6 +7259,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
   },
+  "cloud HandlerGet INCLUDE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
+  },
   "cloud HandlerGet TYPE_GROUP part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: GetTypeGroup: Type group name is required at type_group_name"
@@ -7070,6 +7298,10 @@
   "cloud HandlerGet TYPE_GROUP part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "cloud HandlerGet TYPE_GROUP part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
   },
   "cloud HandlerGet INTERFACE part=source": {
     "requests": [
@@ -7153,6 +7385,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet INTERFACE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet FUNCTION_GROUP part=source": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
@@ -7218,6 +7454,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerGet FUNCTION_GROUP part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
   },
   "cloud HandlerGet FUNCTION_MODULE part=source": {
     "requests": [
@@ -7315,6 +7555,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet FUNCTION_MODULE part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet BEHAVIOR_DEFINITION part=source": {
     "requests": [
       {
@@ -7396,6 +7640,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerGet BEHAVIOR_DEFINITION part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
   },
   "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=source": {
     "requests": [
@@ -7542,6 +7790,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=BEHAVIOR_IMPLEMENTATION. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet METADATA_EXTENSION part=source": {
     "requests": [
       {
@@ -7624,6 +7876,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet METADATA_EXTENSION part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
+  },
   "cloud HandlerGet UNIT_TEST part=source": {
     "requests": [
       {
@@ -7668,6 +7924,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
+  "cloud HandlerGet UNIT_TEST part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=UNIT_TEST. It offers: source. at part"
+  },
   "cloud HandlerGet CDS_UNIT_TEST part=source": {
     "requests": [
       {
@@ -7711,6 +7971,10 @@
   "cloud HandlerGet CDS_UNIT_TEST part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
+  },
+  "cloud HandlerGet CDS_UNIT_TEST part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
   },
   "cloud HandlerGet TRANSPORT part=source": {
     "requests": [
@@ -7764,6 +8028,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
+  "cloud HandlerGet TRANSPORT part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
+  },
   "cloud HandlerGet TABLE_SETTINGS part=source": {
     "requests": [
       {
@@ -7807,6 +8075,10 @@
   "cloud HandlerGet TABLE_SETTINGS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
+  },
+  "cloud HandlerGet TABLE_SETTINGS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
   },
   "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=source": {
     "requests": [
@@ -7866,6 +8138,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=source": {
     "requests": [
       {
@@ -7924,6 +8200,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
+  },
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=source": {
     "requests": [
       {
@@ -7967,6 +8247,10 @@
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "cloud HandlerGet CLASS_TEXT_ELEMENTS part=text_elements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=text_elements is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
   "cloud HandlerLock CLASS": {
     "requests": [

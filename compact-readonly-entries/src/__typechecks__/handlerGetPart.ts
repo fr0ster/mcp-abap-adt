@@ -19,9 +19,7 @@ type ReadPart =
   | 'virtual_folders'
   | 'activation_status'
   | 'activation_results'
-  | 'size'
-  | 'source_part'
-  | 'outline';
+  | 'size';
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2

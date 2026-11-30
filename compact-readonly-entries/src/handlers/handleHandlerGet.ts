@@ -4,7 +4,6 @@ import {
   byVariant,
   COMPACT_MAIN_PROGRAMS,
   COMPACT_READ,
-  COMPACT_SOURCE_PART_CODES,
   compactGetParts,
   compactGetSchemaWithNamesFor,
   HANDLER_GET_DRAFT_TYPES,
@@ -25,9 +24,7 @@ import {
   handleGetActivationResults,
   handleGetActivationStatus,
   handleGetNodeStructureOnce,
-  handleGetObjectOutline,
   handleGetObjectStructure,
-  handleGetSourcePart,
   handleGetVirtualFolders,
   READ_DEFINITIONS,
 } from '@mcp-abap-adt/lib/handlers/read';
@@ -107,49 +104,6 @@ const objectStructure = defineTool(
 ).call;
 
 /** The source-parts reads' entries: each tool's, so its schema parses the call. */
-const objectOutline = defineTool(
-  READ_DEFINITIONS.GetObjectOutline,
-  handleGetObjectOutline,
-).call;
-const sourcePart = defineTool(
-  READ_DEFINITIONS.GetSourcePart,
-  handleGetSourcePart,
-).call;
-
-/** `part: 'outline'`'s arguments: GetObjectOutline's, from the address arguments. */
-function outlineArgsOf(args: ToolArgs): ToolArgs {
-  return {
-    object_type: args.object_adt_type,
-    object_name: args.object_name,
-    version: args.version,
-    detail: args.detail,
-    view: args.view,
-    element_types: args.element_types,
-    element_name: args.element_name,
-    parent: args.parent,
-  };
-}
-
-/** `part: 'source_part'`'s arguments: GetSourcePart's, the compact type as its ADT code. */
-function sourcePartArgsOf(
-  objectType: CompactObjectType,
-  args: ToolArgs,
-): ToolArgs | string {
-  const code = COMPACT_SOURCE_PART_CODES.get(objectType);
-  if (code === undefined) {
-    return `part=source_part reads ${[...COMPACT_SOURCE_PART_CODES.keys()].join(', ')}; object_type=${objectType} is not read in parts`;
-  }
-  return {
-    object_type: code,
-    object_name: args.object_name,
-    function_group: args.function_group_name,
-    version: args.version,
-    targets: args.targets,
-    start_line: args.start_line,
-    end_line: args.end_line,
-  };
-}
-
 /** An address part's read: its target and the arguments it hands it, or the refusal. */
 type AddressRead =
   | {
@@ -302,13 +256,6 @@ export async function handleHandlerGet(
       });
     case 'activation_results':
       return handleGetActivationResults(context, { run_id: args.run_id });
-    case 'outline':
-      if (!args.object_adt_type || !args.object_name) {
-        return return_error(
-          new Error('part=outline requires object_adt_type and object_name'),
-        );
-      }
-      return objectOutline(context, outlineArgsOf(args));
   }
   // Every other part reads an object: without object_type the router
   // refuses it, in its own words and through its log, whatever the part.
@@ -316,12 +263,6 @@ export async function handleHandlerGet(
     return routeCompactRead(context, args);
   }
   const hasSource = hasSourcePart(args.object_type);
-
-  if (part === 'source_part') {
-    const routed = sourcePartArgsOf(args.object_type, args);
-    if (typeof routed === 'string') return return_error(new Error(routed));
-    return sourcePart(context, routed);
-  }
 
   let read = { ...args, object_type: args.object_type };
   if (
@@ -440,31 +381,9 @@ function handlerGetRules(variant: AbapSystemKind) {
     if (part === 'activation_status' || part === 'activation_results') {
       return;
     }
-    if (part === 'outline') {
-      if (!read.object_adt_type || !read.object_name) {
-        refuse('part=outline requires object_adt_type and object_name', 'part');
-        return;
-      }
-      targetRule(
-        READ_DEFINITIONS.GetObjectOutline,
-        outlineArgsOf(read),
-        variant,
-        ctx,
-      );
-      return;
-    }
     const objectType = read.object_type;
     if (!objectType) {
       refuse('object_type is required', 'object_type');
-      return;
-    }
-    if (part === 'source_part') {
-      const routedPart = sourcePartArgsOf(objectType, read);
-      if (typeof routedPart === 'string') {
-        refuse(routedPart, 'object_type');
-        return;
-      }
-      targetRule(READ_DEFINITIONS.GetSourcePart, routedPart, variant, ctx);
       return;
     }
     let routed = { ...read, object_type: objectType };

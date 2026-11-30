@@ -45,12 +45,13 @@ views and `GetSourcePart`).
 | `GetTableContents` | `max_rows` | 100 when absent (`0` too) | required, sent as given | `max_rows: 100` |
 | compact `HandlerGetData` | `max_rows` | 100 when absent | required, sent as given | `max_rows: 100` |
 | `MemorySnapshotGet`, `MemorySnapshotDelta` | `max_objects` | 50 when absent | required (SAP answers `400` without a count) | `max_objects: 50` |
-| `AmdpDebugGetTable`, compact AMDP `getDataPreview` | `row_number` | always 100 | required (SAP answers `400` SY 530 without a count, both kinds) | `row_number: 100` |
+| `AmdpDebugGetTable` | `row_number` (new) | always 100 | required (SAP answers `400` SY 530 without a count, both kinds) | `row_number: 100` |
+| compact AMDP `getDataPreview` | `row_number` | handed on when given, else none sent | required, refused by the handler before any request | `row_number: 100` |
 
 A call without the argument is refused before any request to SAP: by its schema, and compact AMDP
 `getDataPreview` by its handler. For the SQL data tools SAP refuses `0` and a negative row count
 with `400`, and accepts at most 2147483646 (measured on the BTP ABAP environment, 2026-11-27); the
-AMDP schemas take a count of at least 1. When fewer records are listed than the selection holds, the answer says
+AMDP schemas take a count of at least 1. For the SQL data tools, when fewer records are listed than the selection holds, the answer says
 so: terse `# rows <listed> of <total>, cut at row_number <n>`, medium and full `rows_listed` and
 `cut_by`.
 

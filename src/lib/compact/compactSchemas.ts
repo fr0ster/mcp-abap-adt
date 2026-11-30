@@ -698,7 +698,7 @@ function readPartFor(
       : []),
     ...(programTexts
       ? [
-          'text_elements (PROGRAM, program_name*): text symbols, selection texts and list headings in the original language, including for SAP-delivered reports on ABAP Cloud.',
+          'text_elements (PROGRAM, program_name*): the text symbols, selection texts and list headings of the program in its original language.',
         ]
       : []),
   ];

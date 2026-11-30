@@ -2418,11 +2418,19 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="gettextelements-read-only-text-elements"></a>
 #### GetTextElements (Read-Only / Text Elements)
-**Description:** [read-only] Reads original-language text elements of function groups (FUGR), classes (CLAS) and programs (PROG), including SAP-delivered reports on ABAP Cloud.
+**Description:** [read-only] Reads the text symbols, selection texts and headings of an ABAP program (PROG), function group (FUGR) or class (CLAS) in its original language.
 
 **Source:** `src/handlers/text_elements/readonly/handleGetTextElements.ts`
 
 **Parameters:**
+- `object_kind` (string, required, one of: `program`, `function_group`, `class`) - Kind of object: program, function_group or class.
+- `object_name` (string, required) - Name of the program, function group or class.
+- `parts` (array, optional) - Parts to read: symbols, selections, headings. Default: every part of the object; a class has symbols only.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+**On ABAP Cloud (`cloud`):** [read-only] Reads the text symbols, selection texts and headings of an ABAP function group (FUGR), class (CLAS) or SAP-delivered program (PROG) in its original language.
+
+**Parameters (`cloud`):**
 - `object_kind` (string, required, one of: `program`, `function_group`, `class`) - Kind of object: program, function_group or class.
 - `object_name` (string, required) - Name of the program, function group or class.
 - `parts` (array, optional) - Parts to read: symbols, selections, headings. Default: every part of the object; a class has symbols only.

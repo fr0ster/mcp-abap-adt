@@ -33,12 +33,14 @@ import type {
   TextElementsPart,
 } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
+import type { ProjectionVariant } from '../../../lib/adtProjections';
 import { answer } from '../../../lib/answer';
 import { textElementsClientOf } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import { succeeded } from '../../../lib/strategies/stepResponse';
+import { byVariant } from '../../../lib/variantDefinition';
 import {
   libraryKind,
   OBJECT_KINDS,
@@ -48,45 +50,58 @@ import {
   partsOf,
 } from '../textElementsShared';
 
+/**
+ * The objects whose texts it reads, by variant: on ABAP Cloud every program
+ * is one SAP delivered, since none can be created there.
+ */
+const READ_OBJECTS: Readonly<Record<ProjectionVariant, string>> = {
+  onprem: 'an ABAP program, function group or class',
+  cloud: 'an ABAP function group, class or SAP-delivered program',
+};
+
+const GET_TEXT_ELEMENTS_SCHEMA = z
+  .object({
+    object_kind: z
+      .enum(OBJECT_KINDS)
+      .describe('Kind of object: program, function_group or class.'),
+    object_name: OBJECT_NAME_FIELD,
+    parts: z
+      .array(z.enum(PARTS))
+      .min(1)
+      .optional()
+      .describe(
+        'Parts to read: symbols, selections, headings. Default: every part of the object; a class has symbols only.',
+      ),
+    version: READ_VERSION_FIELD,
+  })
+  .superRefine((args, ctx) => {
+    const served = partsOf(args.object_kind);
+    for (const part of args.parts ?? []) {
+      if (!served.includes(part)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `A ${args.object_kind} has no ${part}: it has ${served.join(', ')}`,
+          path: ['parts'],
+        });
+      }
+    }
+  });
+
 export const TOOL_DEFINITION = {
   name: 'GetTextElements',
   available_in: ['onprem', 'cloud'] as const,
-  description: toolDescription({
-    tag: 'read-only',
-    purpose: purpose(
-      'Reads original-language text elements of function groups, classes and programs, including SAP-delivered reports on ABAP Cloud.',
-    ),
-  }),
-  inputSchema: z
-    .object({
-      object_kind: z
-        .enum(OBJECT_KINDS)
-        .describe('Kind of object: program, function_group or class.'),
-      object_name: OBJECT_NAME_FIELD,
-      parts: z
-        .array(z.enum(PARTS))
-        .min(1)
-        .optional()
-        .describe(
-          'Parts to read: symbols, selections, headings. Default: every part of the object; a class has symbols only.',
-        ),
-      version: READ_VERSION_FIELD,
-    })
-    .superRefine((args, ctx) => {
-      const served = partsOf(args.object_kind);
-      for (const part of args.parts ?? []) {
-        if (!served.includes(part)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `A ${args.object_kind} has no ${part}: it has ${served.join(', ')}`,
-            path: ['parts'],
-          });
-        }
-      }
+  ...byVariant((variant) => ({
+    description: toolDescription({
+      tag: 'read-only',
+      purpose: purpose(
+        `Reads the text symbols, selection texts and headings of ${READ_OBJECTS[variant]} in its original language.`,
+      ),
     }),
+    inputSchema: GET_TEXT_ELEMENTS_SCHEMA,
+  })),
 } as const;
 
-type GetTextElementsArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
+type GetTextElementsArgs = z.output<typeof GET_TEXT_ELEMENTS_SCHEMA>;
 
 /** The text elements read, part by part, as the tool answers them. */
 export interface TextElementsAnswer {

@@ -1,6 +1,6 @@
 import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
-import { purpose, toolDescription } from '../description';
+import { pairsPurpose, toolDescription } from '../description';
 import { nonBlankText, requiredText } from '../handlers/argumentRules';
 import { OUTLINE_VIEW_SHAPE } from '../sourceParts/outlineViews';
 import { SOURCE_PART_SHAPE } from '../sourceParts/schema';
@@ -37,6 +37,33 @@ export const COMPACT_SOURCE_PART_CODES: ReadonlyMap<
     COMPACT_SOURCE_PART_ADT_TYPES[type],
   ]),
 );
+
+/** Each type's reads as action and object pairs (owner): its outline, then its elements. */
+const PARTIAL_PAIRS: {
+  readonly [K in (typeof COMPACT_PARTIAL_TYPES)[number]]: readonly string[];
+} = {
+  CLASS: [
+    'reads the outline of a class',
+    'reads chosen methods and other elements of a class',
+  ],
+  INTERFACE: [
+    'reads the outline of an interface',
+    'reads chosen elements of an interface',
+  ],
+  PROGRAM: [
+    'reads the outline of a program',
+    'reads chosen forms and other elements of a program',
+  ],
+  INCLUDE: [
+    'reads the outline of an include',
+    'reads chosen elements of an include',
+  ],
+  FUNCTION_GROUP: [
+    'reads the outline of a function group',
+    'reads chosen elements of a function group',
+  ],
+  FUNCTION_MODULE: ['reads a function module or chosen lines of it'],
+};
 
 const partialOutlineFields = {
   element_types: OUTLINE_VIEW_SHAPE.element_types.describe(
@@ -171,8 +198,10 @@ export function handlerGetPartialDefinitionFor(
   return {
     description: toolDescription({
       tag: 'read-only',
-      purpose: purpose(
-        "Reads an ABAP object's source outline or selected elements of its code.",
+      purpose: pairsPurpose(
+        COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type)).flatMap(
+          (type) => PARTIAL_PAIRS[type],
+        ),
       ),
     }),
     inputSchema,

@@ -70,7 +70,7 @@ describe('the parts a compact read can answer', () => {
     ]);
   });
 
-  it("offers an include's main programs on premise only", () => {
+  it("offers an include's main programs on premise and on the cloud", () => {
     assert.deepStrictEqual(partsFor('INCLUDE', true, 'onprem'), [
       'source',
       'metadata',
@@ -80,6 +80,7 @@ describe('the parts a compact read can answer', () => {
     assert.deepStrictEqual(partsFor('INCLUDE', true, 'cloud'), [
       'source',
       'metadata',
+      'main_programs',
     ]);
   });
 

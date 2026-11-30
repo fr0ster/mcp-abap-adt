@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Three reads served on ABAP Cloud too.**
+  - `GetObjectOutline` takes `PROG/P` on the cloud: the programs there are SAP's own, and their outline answers `200` (measured on ABAP Cloud, 2026-11-29, three delivered programs).
+  - `GetMainPrograms` and compact `HandlerGet` `INCLUDE` part `main_programs` are listed on the cloud: interfaces-adt 34.2.0 lists `mainPrograms` on the cloud `PROG/I` row (measured: a delivered include answers its main program).
+  - `GetEnhancementImpl` is listed on the cloud. ABAP Cloud answers a source code plugin read `403` `SADT_RESOURCE 003` ("No authorization"; measured on the trial); the tool answers that refusal as SAP gave it (the owner's decision). On both kinds a `403` is no longer followed by the repository search that explains the name's type: SAP's answer is the tool's.
+  - Live cases on the cloud read delivered objects only (`outline_cloud_read`, `include_main_programs` in the test config); `coverage/mainPrograms.live.test.ts` replaces `readOnly/include/IncludeMainProgramsHandlers.test.ts` and runs on both kinds.
 - **Type groups (`TYPE/DG`), through adt-clients 49's `getTypeGroup` (fr0ster/mcp-abap-adt-clients#305).**
   - On premise and on ABAP Cloud: `GetTypeGroup` (part `source` or `metadata`, at a version), its version tools `GetTypeGroupVersions`, `GetTypeGroupVersionSource`, `GetTypeGroupVersionDiff`, `type_group` in `GetObjectVersions` / `GetObjectVersionSource` / `GetObjectVersionDiff`, compact `HandlerGet` `TYPE_GROUP` (both parts) and `HandlerValidate` `TYPE_GROUP` (a free name answers an empty `200`, read as admissible).
   - On premise only: `CreateTypeGroup`, `UpdateTypeGroup` (lock, the source `PUT`, unlock, optional activation), `DeleteTypeGroup` (lock, `DELETE`, unlock: SAP lists no deletion check), `ActivateTypeGroup`, and compact `HandlerCreate`, `HandlerLock` (lock and unlock), `HandlerUpdate`, `HandlerDelete` (one `DELETE` under the caller's `lock_handle`) and `HandlerActivate` of `TYPE_GROUP`. ABAP Cloud refuses a type group's create `403` EU/519 (`S_DEVELOP`, measured on the trial 2026-11-28 and 2026-11-30), so the writes are not offered there.

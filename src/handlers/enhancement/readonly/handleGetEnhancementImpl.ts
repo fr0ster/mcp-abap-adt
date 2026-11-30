@@ -54,9 +54,12 @@ function explainByType(
 
 export const TOOL_DEFINITION = {
   name: 'GetEnhancementImpl',
-  // On premise only: it reads a source code plugin (`ENHO/XHH`), which ABAP
-  // Cloud does not support (SAP's CL_ENH_ADT_HOOK_IMPL_WB_ACCESS says so).
-  available_in: ['onprem'] as const,
+  // On premise and on ABAP cloud: both tables list the read of a source code
+  // plugin (`ENHO/XHH`). ABAP cloud answers it `403` `SADT_RESOURCE 003`
+  // (measured on the trial, 2026-11-15 and 2026-11-29); the tool stays
+  // served there and that answer goes back as SAP gave it (the owner's
+  // decision, 2026-11-29).
+  available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
@@ -222,10 +225,14 @@ export async function handleGetEnhancementImpl(
 
     // The read failed: if the name says what it is, say why — a type ADT does
     // not expose, a BAdI implementation with no source. A credential failure
-    // ends the call as it came; anything else is the method's error as it is,
-    // with the step.
+    // and SAP's `403` (no authorization: ABAP cloud's answer to every plugin
+    // read) end the call as they came, with no search; anything else is the
+    // method's error as it is, with the step.
     const error = answer.getError();
-    if (!isCredentialPayload(failureEntry(error, step))) {
+    if (
+      error.response?.status !== 403 &&
+      !isCredentialPayload(failureEntry(error, step))
+    ) {
       const why = await explained();
       if (why) return return_error(why);
     }

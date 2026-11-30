@@ -381,6 +381,59 @@ describe('GetEnhancementImpl', () => {
     assert.equal(JSON.parse(text(r)).step, 'read enhancement source');
   });
 
+  // The owner's decision (2026-11-29): SAP's 403 is the answer. The ABAP
+  // cloud answers the plugin read 403 `SADT_RESOURCE 003` (measured on the
+  // trial); a name the search would explain is not explained over it.
+  it('a 403 on the plugin goes back as SAP answered it, with no search', async () => {
+    const refusal =
+      '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework">' +
+      '<namespace id="com.sap.adt"/><type id="ExceptionResourceNoAuthorization"/>' +
+      '<message lang="EN">No authorization to access the resource</message>' +
+      '<properties><entry key="T100KEY-ID">SADT_RESOURCE</entry><entry key="T100KEY-NO">003</entry></properties></exc:exception>';
+    const connection = connectionAnswering([
+      [/\/enhancements\/enhoxhh\//, { status: 403, data: refusal }],
+      [
+        /informationsystem\/search/,
+        { status: 200, data: searchHit('ZPLUGIN', 'ENHO/XHB') },
+      ],
+    ]);
+    const r = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_spot: 'enhoxhh',
+      enhancement_name: 'ZPLUGIN',
+    });
+    assert.equal(r.isError, true);
+    const payload = JSON.parse(text(r));
+    // SAP's error whole: its status, its exception type and namespace, its
+    // message with its T100 key, and the document it came in.
+    assert.deepStrictEqual(
+      {
+        status: payload.status,
+        adt_type: payload.adt_type,
+        namespace: payload.namespace,
+        messages: payload.messages,
+        raw_body: payload.raw_body,
+        step: payload.step,
+      },
+      {
+        status: 403,
+        adt_type: 'ExceptionResourceNoAuthorization',
+        namespace: 'com.sap.adt',
+        messages: [
+          {
+            type: 'E',
+            text: 'No authorization to access the resource',
+            code: 'ExceptionResourceNoAuthorization',
+            t100: { id: 'SADT_RESOURCE', no: '003' },
+          },
+        ],
+        raw_body: refusal,
+        step: 'read enhancement source',
+      },
+    );
+    assert.doesNotMatch(text(r), /has no source/);
+    assert.equal(connection.calls.length, 1);
+  });
+
   it('a 401 on the plugin ends as it came, with no search', async () => {
     const connection = connectionAnswering([
       [/\/enhancements\/enhoxhh\//, { status: 401, data: '' }],

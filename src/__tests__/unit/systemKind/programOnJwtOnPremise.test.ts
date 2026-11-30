@@ -246,7 +246,6 @@ describe('a cloud system with a basic credential', () => {
       'CreateProgramUnitTest',
       'UpdateProgramUnitTest',
       'RuntimeRunProgram',
-      'GetMainPrograms',
     ]) {
       assert.deepStrictEqual(
         { tool, listed: listed.has(tool) },
@@ -263,6 +262,7 @@ describe('a cloud system with a basic credential', () => {
       'GetProgramVersionDiff',
       'CheckProgram',
       'RunProgramUnitTest',
+      'GetMainPrograms',
     ]) {
       assert.deepStrictEqual(
         { tool, listed: listed.has(tool) },

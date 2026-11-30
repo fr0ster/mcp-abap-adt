@@ -1320,19 +1320,20 @@ create_include:
           * Include for the include high-level integration test
           DATA gv_incl_test TYPE string VALUE 'include-roundtrip'.
 
-# An include's main programs, on premise: a delivered include, read only
-# (GetMainPrograms and compact HandlerGet part main_programs). LSVIMTOP is an
-# include of function group SVIM.
-# Read by readOnly/include/IncludeMainProgramsHandlers.test.ts (systemsDescribe
-# onprem). onprem.
+# An include's main programs: a delivered include, read only (GetMainPrograms
+# and compact HandlerGet part main_programs). LSVIMTOP is an include of
+# function group SVIM, on premise; on ABAP cloud name a delivered include of
+# that system. Empty include_name: the case is skipped, naming the reason.
+# Read by coverage/mainPrograms.live.test.ts. onprem, cloud.
 include_main_programs:
   test_cases:
     - name: "delivered_include"
       # enabled, available_in: no longer read (where it runs is decided in code).
       enabled: true
-      available_in: ["onprem"]
+      available_in: ["onprem", "cloud"]
       description: "Read the main programs of a delivered include"
       params:
+        # cloud: needed — a delivered include of this system.
         include_name: "LSVIMTOP"
 
 # Type groups (TYPE/DG): a delivered type group, read only (GetTypeGroup,
@@ -1349,6 +1350,21 @@ type_group_read:
       description: "Read a delivered type group"
       params:
         type_group_name: "ABAP"
+
+# A delivered program's outline on ABAP cloud, read only (GetObjectOutline
+# PROG/P): the cloud holds no program of the customer's. Empty program_name:
+# the case is skipped, naming the reason.
+# Read by coverage/outline.live.test.ts. cloud.
+outline_cloud_read:
+  test_cases:
+    - name: "read_delivered_program"
+      # enabled, available_in: no longer read (where it runs is decided in code).
+      enabled: true
+      available_in: ["cloud"]
+      description: "Read a delivered program's outline on ABAP cloud"
+      params:
+        # cloud: needed — a delivered program readable on the cloud system.
+        program_name: ""
 
 # Program include read on ABAP cloud: a delivered include, read only (both
 # parts). Empty include_name: the case is skipped, naming the reason.

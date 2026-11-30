@@ -684,8 +684,8 @@ export class AmdpSession<O = HandlerContext> {
 
   getTable(
     variable: string,
-    query?: string,
-    rowNumber?: number,
+    query: string | undefined,
+    rowNumber: number,
   ): Promise<
     DebugView<{ rows: Array<Record<string, string>>; columns: string[] }>
   > {
@@ -700,7 +700,7 @@ export class AmdpSession<O = HandlerContext> {
             debuggerId: open.mainId,
             debuggeeId: this.requireDebuggee(),
             variableName: variable.toUpperCase(),
-            ...(rowNumber === undefined ? {} : { rowNumber }),
+            rowNumber,
             ...(query ? { query } : {}),
             headers,
           }),
@@ -814,14 +814,15 @@ export class AmdpSession<O = HandlerContext> {
     return { value: 'moving', raw: '' };
   }
   /**
-   * Batch path: the rows of a table variable at the break, as many as asked;
-   * none asked, SAP's own count (no bound of the server's, #391).
+   * Batch path: the rows of a table variable at the break, as many as asked.
+   * SAP requires the count: a request without one is refused `400`, SY 530
+   * (on premise and on the cloud, measured 2026-11-30).
    */
   async recordTable(
     recorder: IAbapConnection,
     variable: string,
-    query?: string,
-    rowNumber?: number,
+    query: string | undefined,
+    rowNumber: number,
   ): Promise<
     DebugView<{ rows: Array<Record<string, string>>; columns: string[] }>
   > {
@@ -835,7 +836,7 @@ export class AmdpSession<O = HandlerContext> {
           debuggerId: open.mainId,
           debuggeeId: debuggee,
           variableName: variable.toUpperCase(),
-          ...(rowNumber === undefined ? {} : { rowNumber }),
+          rowNumber,
           ...(query ? { query } : {}),
           headers,
         }),
@@ -869,7 +870,7 @@ export class AmdpSession<O = HandlerContext> {
       debuggeeId: string;
       variable: string;
       query?: string;
-      rowNumber?: number;
+      rowNumber: number;
     },
   ): Promise<
     DebugView<{ rows: Array<Record<string, string>>; columns: string[] }>
@@ -884,9 +885,7 @@ export class AmdpSession<O = HandlerContext> {
           debuggerId: once.mainId,
           debuggeeId: options.debuggeeId,
           variableName: options.variable.toUpperCase(),
-          ...(options.rowNumber !== undefined
-            ? { rowNumber: options.rowNumber }
-            : {}),
+          rowNumber: options.rowNumber,
           ...(options.query ? { query: options.query } : {}),
           headers,
         }),
@@ -1070,7 +1069,7 @@ export class AmdpSession<O = HandlerContext> {
     debuggeeId: string;
     variable: string;
     query?: string;
-    rowNumber?: number;
+    rowNumber: number;
   }): Promise<
     DebugView<{ rows: Array<Record<string, string>>; columns: string[] }>
   > {
@@ -1085,9 +1084,7 @@ export class AmdpSession<O = HandlerContext> {
             debuggerId: once.mainId,
             debuggeeId: options.debuggeeId,
             variableName: options.variable.toUpperCase(),
-            ...(options.rowNumber !== undefined
-              ? { rowNumber: options.rowNumber }
-              : {}),
+            rowNumber: options.rowNumber,
             ...(options.query ? { query: options.query } : {}),
             headers,
           }),

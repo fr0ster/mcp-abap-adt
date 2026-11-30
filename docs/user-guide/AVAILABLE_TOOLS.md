@@ -5906,7 +5906,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `query` (string, optional) - A SELECT over the variable.
-- `row_number` (integer, optional) - How many records SAP answers; SAP's own count when omitted.
+- `row_number` (integer, required) - How many records SAP answers, at least 1; SAP requires it.
 - `state_handle` (string, required) - Opaque handle identifying the server-held state this operation works on.
 - `variable` (string, required) - The table variable to read.
 

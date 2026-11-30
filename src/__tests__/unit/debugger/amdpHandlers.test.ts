@@ -246,10 +246,12 @@ describe('AMDP debugger handlers', () => {
       state_handle: state.handle,
       variable: 'lt_x',
       query: 'SELECT 1 FROM :lt_x',
+      row_number: 5,
     });
     await handleAmdpDebugGetTable(context, {
       state_handle: state.handle,
       variable: 'lt_x',
+      row_number: 5,
     });
     assert.deepStrictEqual(f.calls, [
       ['getTable', 'lt_x', 'SELECT 1 FROM :lt_x'],
@@ -260,6 +262,7 @@ describe('AMDP debugger handlers', () => {
       const e: any = await handleAmdpDebugGetTable(context, {
         state_handle: state.handle,
         variable,
+        row_number: 5,
       });
       assert.equal(e.isError, true);
     }
@@ -283,6 +286,7 @@ describe('AMDP debugger handlers', () => {
       state_handle: 'NOPE',
       action: 'over' as const,
       variable: 'v',
+      row_number: 5,
       breakpoints: [{ class_name: 'ZCL_A', line: 1 }],
     };
     for (const h of [

@@ -350,7 +350,10 @@ describe('the AMDP debugger batch over Streamable HTTP, behind one state handle'
       assert.equal(payloadOf(begun)?.state_handle, handle);
       batchOpen = true;
       for (const [name, args] of [
-        ['AmdpDebugGetTable', { state_handle: handle, variable: 'LT_ROWS' }],
+        [
+          'AmdpDebugGetTable',
+          { state_handle: handle, variable: 'LT_ROWS', row_number: 100 },
+        ],
         ['AmdpDebugStep', { state_handle: handle, action: 'over' }],
       ] as const) {
         const recorded = await call(held, name, args);

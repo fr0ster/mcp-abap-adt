@@ -519,10 +519,11 @@ const CASES: Array<{
       operation: 'getDataPreview',
       debuggee_id: 'D1',
       variable_name: 'lt_rows',
+      row_number: 100,
     },
     setup: 'amdp',
     request:
-      'POST /sap/bc/adt/datapreview/amdpdebugger?sessionId=&debuggerId=MAIN1&debuggeeId=D1&variableName=LT_ROWS',
+      'POST /sap/bc/adt/datapreview/amdpdebugger?rowNumber=100&sessionId=&debuggerId=MAIN1&debuggeeId=D1&variableName=LT_ROWS',
     step: 'read table',
   },
 ];
@@ -902,6 +903,26 @@ describe("the chain is the consumer's", () => {
       answer.content[0].text.includes(
         'operation: kind amdp takes getDataPreview; getStack is outside them',
       ),
+    );
+  });
+
+  // SAP refuses a data preview without a record count (`400`, SY 530; on
+  // premise and on the cloud, 2026-11-30): the call is refused before it is sent.
+  it('getDataPreview without row_number is refused before any request', async () => {
+    const t = install();
+    const started = await prepare(t, 'amdp');
+    t.wire.mode = 'document';
+    const answer = await t.call('HandlerDebugMaintain', {
+      ...started,
+      kind: 'amdp',
+      operation: 'getDataPreview',
+      debuggee_id: 'D1',
+      variable_name: 'lt_rows',
+    });
+    assert.deepStrictEqual(t.wire.sent, []);
+    assert.equal(answer.isError, true);
+    assert.ok(
+      answer.content[0].text.includes('row_number: needed for getDataPreview'),
     );
   });
 

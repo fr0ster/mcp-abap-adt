@@ -10,6 +10,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import { readLeftovers } from '../../integration/coverageReport/reportFormat';
 import { heldLocksOf } from '../../integration/helpers/heldLiveLocks';
 import { markCredentialRefused } from '../../integration/helpers/refusalGuard';
 import { StepFailure } from '../../integration/helpers/stepOutcome';
@@ -63,6 +64,10 @@ class FailedTester extends LambdaTester {
   /** As if the test body passed. */
   markPassed(): void {
     this.testFailed = false;
+  }
+  /** The object the test names, as a case's object name. */
+  names(objectName: string): void {
+    if (this.context) this.context.objectName = objectName;
   }
   /** What `run` does before the body: the locks owned at the start. */
   async startTest(): Promise<void> {
@@ -165,6 +170,33 @@ describe("a failed test's warning says what happens to its objects", () => {
     lines.length = 0;
     await tester.afterEach();
     assert.match(lines.join('\n'), /kept for analysis/);
+  });
+
+  // A kept object stays on the system: the next run's create of the same
+  // name is refused (`ExceptionResourceAlreadyExists`, on premise
+  // 2026-11-30), so the warning and the run report name it.
+  it('a kept object is named in the warning and in the run report as left behind', async () => {
+    const tester = new FailedTester(connection());
+    tester.names('ZMCP_BLD_KEPT');
+    lines.length = 0;
+    await tester.afterEach();
+    assert.equal(tester.deleted, 0);
+    assert.match(lines.join('\n'), /kept for analysis: ZMCP_BLD_KEPT/);
+    assert.deepStrictEqual(
+      readLeftovers().filter((l) => l.includes('ZMCP_BLD_KEPT')).length,
+      1,
+    );
+  });
+
+  it('a suite that deletes in its own after reports nothing left behind', async () => {
+    const tester = new FailedTester(connection());
+    tester.names('ZMCP_BLD_GONE');
+    tester.deletesInItsOwnAfter();
+    await tester.afterEach();
+    assert.deepStrictEqual(
+      readLeftovers().filter((l) => l.includes('ZMCP_BLD_GONE')),
+      [],
+    );
   });
 });
 

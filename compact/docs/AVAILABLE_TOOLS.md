@@ -926,7 +926,7 @@ per request.
 - `value` — abap setVariableValue: the new value.
 - `debuggee_id` — amdp getDataPreview: the debuggee id of the break event.
 - `query` — amdp getDataPreview: a SELECT over the table variable; every column when omitted.
-- `row_number` — amdp getDataPreview: how many rows SAP answers; SAP's own count when omitted.
+- `row_number` — amdp getDataPreview: how many rows SAP answers, at least 1; SAP requires it.
 - `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 
 ### HandlerDebugBatch

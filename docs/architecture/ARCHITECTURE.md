@@ -681,6 +681,15 @@ const broker = new AuthBroker({
 });
 ```
 
+### 5.1a A custom source analyzer
+
+The reads of a source in parts (`GetSourcePart`, `GetObjectOutline`'s views)
+call an analyzer through lib's `CodeAnalyzer` contract; the shipped one is
+`@mcp-abap-adt/adt-code-analyzer`'s `AdtCodeAnalyzer`. An embedder passes its
+own factory as the `codeAnalyzer` option of `EmbeddableMcpServer` or
+`HandlerExporter` (an example: `HANDLER_EXPORTER.md`, "The source-parts
+analyzer"); the design is `SOURCE_PARTS.md`.
+
 ### 5.2 Custom Authentication Logic
 
 To add an authentication the server serves:

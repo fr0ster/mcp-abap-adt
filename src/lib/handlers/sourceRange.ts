@@ -110,13 +110,22 @@ function linesOf(source: string): string[] {
   return lines;
 }
 
+/**
+ * How many lines `source` has, as the ranges count them: a line ends at a
+ * line feed, a final line feed closes the last line and opens none, and an
+ * empty source has none.
+ */
+export function lineCountOf(source: string): number {
+  return source === '' ? 0 : linesOf(source).length;
+}
+
 /** The lines of `source` that `range` names, or the refusal when it lies outside. */
 export function cutSource(
   source: string,
   range: SourceRange,
 ): SourceCut | Error {
   const lines = linesOf(source);
-  const count = source === '' ? 0 : lines.length;
+  const count = lineCountOf(source);
   const start = range.start ?? 1;
   const end = range.end ?? count;
   if (start > count || end > count) {

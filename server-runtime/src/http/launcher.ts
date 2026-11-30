@@ -14,6 +14,7 @@ import {
   readStartupConfig,
 } from '@mcp-abap-adt/lib/config';
 import {
+  shippedCodeAnalyzer,
   skipSapAnswers,
   substringLineMatch,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -220,6 +221,7 @@ export async function launch(
     // SearchSource's strategies: the shipped ones (DO22, DO24).
     sapAnswerStrategy: skipSapAnswers,
     lineMatchStrategy: substringLineMatch,
+    codeAnalyzer: shippedCodeAnalyzer,
     // --batch-parts-per-envelope: the consumer's bound; absent, none.
     ...(config.batchPartsPerEnvelope !== undefined && {
       partsPerEnvelope: config.batchPartsPerEnvelope,

@@ -24,12 +24,17 @@ import {
   type IOutlinePoint,
   readObjectOutline,
 } from '@mcp-abap-adt/adt-strategies';
+import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { ServerOutlineCode } from '../../../lib/adtClientContract';
 import type { ProjectionVariant } from '../../../lib/adtProjections';
-import { answer } from '../../../lib/answer';
+import { answer, answerThrown } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
-import { purpose, toolDescription } from '../../../lib/description';
+import {
+  outlineViews,
+  purpose,
+  toolDescription,
+} from '../../../lib/description';
 import {
   type AnswerTable,
   about,
@@ -51,6 +56,14 @@ import {
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
+import { failedAnswer } from '../../../lib/sourceParts/answers';
+import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
+import { legacyRefusal } from '../../../lib/sourceParts/legacy';
+import {
+  filterRefusal,
+  OUTLINE_VIEW_SHAPE,
+  outlineViewAnswer,
+} from '../../../lib/sourceParts/outlineViews';
 import {
   DETAIL_SHAPE,
   detailOf,
@@ -62,8 +75,8 @@ import { byVariant } from '../../../lib/variantDefinition';
 
 /** The kinds SAP serves an outline for, per variant (measured). */
 export const OUTLINE_TYPES = {
-  onprem: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'FUGR/F'],
-  cloud: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'FUGR/F'],
+  onprem: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/F'],
+  cloud: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/F'],
 } as const satisfies Record<ProjectionVariant, readonly ServerOutlineCode[]>;
 
 /** A kind the tool takes on some variant. */
@@ -75,11 +88,12 @@ function outlineSchema(variant: ProjectionVariant) {
     object_type: z
       .enum(OUTLINE_TYPES[variant])
       .describe(
-        `ADT type of the object: ${OUTLINE_TYPES[variant].join(', ')} (class, interface, program, function group).`,
+        `ADT type of the object: ${OUTLINE_TYPES[variant].join(', ')} (class, interface, program, include, function group). An include answers the outline of its main program or function group.`,
       ),
     object_name: z.string().describe('Object name.'),
     version: READ_VERSION_FIELD,
     ...DETAIL_SHAPE,
+    ...OUTLINE_VIEW_SHAPE,
   });
 }
 
@@ -96,8 +110,9 @@ export const TOOL_DEFINITION = {
     description: toolDescription({
       tag: 'read-only',
       purpose: purpose(
-        'Reads the components of an ABAP class, interface, program or function group, with where each one is defined in its source.',
+        'Reads the components of an ABAP class, interface, program, include or function group, with where each one is defined in its source.',
       ),
+      notes: [outlineViews],
     }),
     inputSchema: outlineSchema(variant),
   })),
@@ -385,6 +400,42 @@ function outlineAnswers(
   };
 }
 
+/**
+ * A view of the outline (spec §5.3): read through the analyzer's `outline`
+ * (its requests: design §4.5's `outline` row), then answered by the view.
+ */
+async function outlineView(
+  context: HandlerContext,
+  args: GetObjectOutlineArgs,
+  view: 'kinds' | 'parts',
+  objectType: OutlineType,
+  objectName: string,
+  version: AdtReadVersion,
+) {
+  const ctx = { tool: 'GetObjectOutline', detail: 'terse' } as const;
+  try {
+    const analyzer = codeAnalyzerOf(context);
+    const object = { type: objectType, name: objectName };
+    const outline = await analyzer.outline(object, { version });
+    if (outline.kind !== 'ok') return failedAnswer(outline);
+    return await outlineViewAnswer(
+      analyzer,
+      object,
+      outline.value,
+      { ...args, view },
+      version,
+      {
+        success: true,
+        object_type: objectType,
+        object_name: objectName,
+        version,
+      },
+    );
+  } catch (thrown) {
+    return answerThrown(thrown, ctx);
+  }
+}
+
 export async function handleGetObjectOutline(
   context: HandlerContext,
   args: GetObjectOutlineArgs,
@@ -402,6 +453,19 @@ export async function handleGetObjectOutline(
     );
   }
   const objectName = object_name.toUpperCase();
+  if (
+    args.view !== undefined ||
+    args.element_types !== undefined ||
+    args.element_name !== undefined ||
+    args.parent !== undefined
+  ) {
+    const refused = legacyRefusal(context) ?? filterRefusal(args);
+    if (refused !== undefined) return refused;
+  }
+  const view = args.view;
+  if (view !== undefined) {
+    return outlineView(context, args, view, object_type, objectName, version);
+  }
   const detail = detailOf(args);
   const shown = listAnswerAt(
     outlineAnswers(object_type, objectName, version),

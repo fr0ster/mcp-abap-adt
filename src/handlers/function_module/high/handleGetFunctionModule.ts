@@ -1,4 +1,4 @@
-import { functionModuleDocuments } from '@mcp-abap-adt/adt-clients';
+import { functionModuleDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -9,7 +9,7 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { READ_PART_FIELD, readPartOf } from '../../../lib/handlers/readPart';
+import { readPartOf } from '../../../lib/handlers/readPart';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import {
   answerSourceRead,
@@ -17,6 +17,12 @@ import {
   SOURCE_RANGE_SHAPE,
   sourceRangeOf,
 } from '../../../lib/handlers/sourceRange';
+import {
+  answerSizeRead,
+  READ_PART_SIZED_FIELD,
+  sizeRefusal,
+  sourceSegment,
+} from '../../../lib/handlers/sourceSize';
 import {
   inCheckedGroupOn,
   inGroupStated,
@@ -43,7 +49,7 @@ export const TOOL_DEFINITION = {
     function_group_name: z
       .string()
       .describe('Function group containing the function module.'),
-    part: READ_PART_FIELD,
+    part: READ_PART_SIZED_FIELD,
     version: READ_VERSION_FIELD,
     ...SOURCE_RANGE_SHAPE,
   }),
@@ -65,14 +71,46 @@ export async function handleGetFunctionModule(
     return return_error(
       new Error('function_module_name and function_group_name are required'),
     );
-  const part = readPartOf(args.part);
-  const range = sourceRangeOf(args, part);
-  if (range instanceof Error) return return_error(range);
-
   const functionModuleName = function_module_name.toUpperCase();
   const functionGroupName = function_group_name.toUpperCase();
   const client = createAdtClient(connection, logger);
   const obj = client.getFunctionModule(resultsFor(functionModuleDocuments));
+
+  // part "size": the whole read's requests (the metadata naming the group,
+  // then the source), answered as the source's size alone.
+  if (args.part === 'size') {
+    const refused = sizeRefusal(context, args);
+    if (refused !== undefined) return refused;
+    const sized = client.getFunctionModule({
+      ...resultsFor(functionModuleDocuments),
+      source: wireItself,
+    });
+    return answerSizeRead(
+      { tool: 'GetFunctionModule', detail: 'terse' },
+      {
+        address: `/sap/bc/adt/functions/groups/${sourceSegment(functionGroupName)}/fmodules/${sourceSegment(functionModuleName)}/source/main`,
+        version,
+        fields: {
+          function_module_name: functionModuleName,
+          function_group_name: functionGroupName,
+        },
+      },
+      () =>
+        inCheckedGroupOn(
+          client,
+          functionGroupName,
+          functionModuleName,
+          () =>
+            sized.read({ functionModuleName, functionGroupName }, version, {
+              analyse: analyseException,
+            }),
+          version,
+        ),
+    );
+  }
+  const part = readPartOf(args.part);
+  const range = sourceRangeOf(args, part);
+  if (range instanceof Error) return return_error(range);
 
   // The metadata names the group holding the module, and SAP ignores the
   // group of the address (#2): the metadata read is the answer to part

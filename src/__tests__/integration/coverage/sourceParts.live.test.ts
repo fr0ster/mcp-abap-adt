@@ -1,0 +1,795 @@
+/**
+ * Source code read in parts, live (spec §6), reads only: objects that exist
+ * and are not changed — the shared objects and, on ABAP Cloud where nothing
+ * can be created, delivered ones — named by the config case
+ * `source_parts_read` (`tests/test-config.yaml.template`). A case whose
+ * object is not named fails, naming the parameter.
+ *
+ * - `part: "size"` on every source read and every compact type that has one:
+ *   the size of the one read, its `bytes` those of the whole read's text;
+ * - `GetObjectOutline` of an include;
+ * - `GetSourcePart` on each kind: every readable element of a class, a
+ *   program, an include, an interface and a function group read in one
+ *   call, each part's lines equal to its include's lines read back whole,
+ *   and a function module whole;
+ * - a program's interfaces in the parts view, each equal to its lines;
+ * - an event twice: both handlers by occurrence;
+ * - a function group whose local classes are defined in an include of their
+ *   own: a definition read from the include SAP names, at
+ *   `CLASS … DEFINITION`.
+ */
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { getTestCase } from '../helpers/configHelpers';
+import {
+  type LiveAnswer,
+  liveCall,
+  livePrepare,
+  liveSuite,
+} from '../helpers/live';
+
+/** The configured name of `param`, or `undefined` when none is given. */
+function configured(param: string): string | undefined {
+  const value = getTestCase('source_parts_read', 'read_in_parts')?.params?.[
+    param
+  ];
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/** The answer's JSON payload; the case fails naming the step when SAP or the server refused. */
+function payloadOf(step: string, answer: LiveAnswer): Record<string, unknown> {
+  if (answer.isError) throw new Error(`${step}: ${answer.text}`);
+  return JSON.parse(answer.text);
+}
+
+/** A member of a JSON value, read by shape. */
+function member(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/** The source a whole read answered: its `source`, or its text. */
+function sourceOf(answer: LiveAnswer): string {
+  if (answer.isError) throw new Error(answer.text);
+  try {
+    const source = member(JSON.parse(answer.text), 'source');
+    if (typeof source === 'string') return source;
+  } catch {
+    // GetInclude answers its source as text.
+  }
+  return answer.text;
+}
+
+/** A size answer checked against the whole read of the same source. */
+async function checkSize(
+  step: string,
+  sized: LiveAnswer,
+  whole: { tool: string; args: Record<string, unknown> },
+): Promise<void> {
+  const size = payloadOf(step, sized);
+  assert.equal(size.part, 'size');
+  assert.equal('text' in size, false);
+  assert.equal(typeof size.source_hash, 'string');
+  const text = sourceOf(await livePrepare(whole.tool, whole.args));
+  assert.equal(size.bytes, Buffer.byteLength(text, 'utf8'), step);
+}
+
+/** The tool and arguments that read an include whole, from its ADT address. */
+function wholeRead(include: string): {
+  tool: string;
+  args: Record<string, unknown>;
+} {
+  // /sap/bc/adt/<area>/<kind>/<name>/…: the name at 6.
+  const seg = include.split('?')[0]?.split('/') ?? [];
+  const name = (at: number) => decodeURIComponent(seg[at] ?? '').toUpperCase();
+  if (include.startsWith('/sap/bc/adt/oo/classes/')) {
+    const local: Record<string, string> = {
+      implementations: 'GetLocalTypes',
+      definitions: 'GetLocalDefinitions',
+      macros: 'GetLocalMacros',
+      testclasses: 'GetLocalTestClass',
+    };
+    const tool =
+      seg[7] === 'includes' ? (local[seg[8] ?? ''] ?? 'GetClass') : 'GetClass';
+    return { tool, args: { class_name: name(6) } };
+  }
+  if (include.startsWith('/sap/bc/adt/oo/interfaces/')) {
+    return { tool: 'GetInterface', args: { interface_name: name(6) } };
+  }
+  if (include.startsWith('/sap/bc/adt/programs/programs/')) {
+    return { tool: 'GetProgram', args: { program_name: name(6) } };
+  }
+  if (include.startsWith('/sap/bc/adt/programs/includes/')) {
+    return { tool: 'GetInclude', args: { include_name: name(6) } };
+  }
+  if (seg[7] === 'fmodules') {
+    return {
+      tool: 'GetFunctionModule',
+      args: { function_group_name: name(6), function_module_name: name(8) },
+    };
+  }
+  return {
+    tool: 'GetFunctionInclude',
+    args: { function_group_name: name(6), include_name: name(8) },
+  };
+}
+
+/** Lines `first`..`last` of `text`, the last without its line end. */
+function linesOf(text: string, first: number, last: number): string {
+  const cut = text
+    .split('\n')
+    .slice(first - 1, last)
+    .join('\n');
+  return cut.endsWith('\r') ? cut.slice(0, -1) : cut;
+}
+
+/** The refs of a parts view's readable elements. */
+function refsOf(view: Record<string, unknown>): string[] {
+  return list(view.elements)
+    .map((element) => member(element, 'ref'))
+    .filter((ref): ref is string => typeof ref === 'string');
+}
+
+/** Each part of an answer equal to its include's lines read back whole; the count located. */
+async function checkParts(
+  step: string,
+  answer: LiveAnswer,
+  asked: number,
+): Promise<void> {
+  const parts = list(payloadOf(step, answer).parts);
+  assert.equal(parts.length, asked, step);
+  const refused = parts.filter((part) => member(part, 'kind') !== 'part');
+  assert.deepStrictEqual(refused, [], `${step}: every part located`);
+  const texts = new Map<string, string>();
+  for (const part of parts) {
+    const include = String(member(part, 'include'));
+    let text = texts.get(include);
+    if (text === undefined) {
+      const read = wholeRead(include);
+      text = sourceOf(await livePrepare(read.tool, read.args));
+      texts.set(include, text);
+    }
+    assert.equal(
+      member(part, 'text'),
+      linesOf(
+        text,
+        Number(member(part, 'first_line')),
+        Number(member(part, 'last_line')),
+      ),
+      `${step}: ${JSON.stringify(member(part, 'address'))}`,
+    );
+  }
+  console.log(`[source parts] ${step}: ${parts.length} parts located`);
+}
+
+/** The targets of every readable element of a view. */
+const targetsOf = (view: Record<string, unknown>) =>
+  refsOf(view).map((ref) => ({ ref }));
+
+liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
+  it('part "size" on each source read: the size of the one read', async () => {
+    const cls = configured('shared_class_name');
+    const intf = configured('interface_name');
+    const prog = configured('program_name');
+    const incl = configured('include_name');
+    const group = configured('function_group_name');
+    const module = configured('function_module_name');
+    const fInclude = configured('function_include_name');
+    const ddl = configured('ddl_name');
+    const bdef = configured('behavior_definition_name');
+    const bimpl = configured('behavior_implementation_name');
+    const srvd = configured('service_definition_name');
+    const ddlx = configured('metadata_extension_name');
+    const table = configured('table_name');
+    const structure = configured('structure_name');
+    if (
+      [
+        cls,
+        intf,
+        prog,
+        incl,
+        group,
+        module,
+        fInclude,
+        ddl,
+        bdef,
+        bimpl,
+        srvd,
+        ddlx,
+        table,
+        structure,
+      ].includes(undefined)
+    ) {
+      throw new Error('source_parts_read: a size object is not named');
+    }
+    const named = (value: string | undefined): string => value ?? '';
+    const c = { class_name: named(cls) };
+    const answer1 = await liveCall('GetClass', {
+      class_name: c.class_name,
+      part: 'size',
+    });
+    await checkSize('GetClass size', answer1, { tool: 'GetClass', args: c });
+    const answer2 = await liveCall('GetLocalTypes', {
+      class_name: c.class_name,
+      part: 'size',
+    });
+    await checkSize('GetLocalTypes size', answer2, {
+      tool: 'GetLocalTypes',
+      args: c,
+    });
+    const answer3 = await liveCall('GetLocalDefinitions', {
+      class_name: c.class_name,
+      part: 'size',
+    });
+    await checkSize('GetLocalDefinitions size', answer3, {
+      tool: 'GetLocalDefinitions',
+      args: c,
+    });
+    const answer4 = await liveCall('GetLocalMacros', {
+      class_name: c.class_name,
+      part: 'size',
+    });
+    await checkSize('GetLocalMacros size', answer4, {
+      tool: 'GetLocalMacros',
+      args: c,
+    });
+    const answer5 = await liveCall('GetLocalTestClass', {
+      class_name: c.class_name,
+      part: 'size',
+    });
+    await checkSize('GetLocalTestClass size', answer5, {
+      tool: 'GetLocalTestClass',
+      args: c,
+    });
+    const answer6 = await liveCall('GetInterface', {
+      interface_name: named(intf),
+      part: 'size',
+    });
+    await checkSize('GetInterface size', answer6, {
+      tool: 'GetInterface',
+      args: { interface_name: named(intf) },
+    });
+    const answer7 = await liveCall('GetProgram', {
+      program_name: named(prog),
+      part: 'size',
+    });
+    await checkSize('GetProgram size', answer7, {
+      tool: 'GetProgram',
+      args: { program_name: named(prog) },
+    });
+    const answer8 = await liveCall('GetInclude', {
+      include_name: named(incl),
+      part: 'size',
+    });
+    await checkSize('GetInclude size', answer8, {
+      tool: 'GetInclude',
+      args: { include_name: named(incl) },
+    });
+    const fm = {
+      function_group_name: named(group),
+      function_module_name: named(module),
+    };
+    const answer9 = await liveCall('GetFunctionModule', {
+      function_group_name: fm.function_group_name,
+      function_module_name: fm.function_module_name,
+      part: 'size',
+    });
+    await checkSize('GetFunctionModule size', answer9, {
+      tool: 'GetFunctionModule',
+      args: fm,
+    });
+    const fi = {
+      function_group_name: named(group),
+      include_name: named(fInclude),
+    };
+    const answer10 = await liveCall('GetFunctionInclude', {
+      function_group_name: fi.function_group_name,
+      include_name: fi.include_name,
+      part: 'size',
+    });
+    await checkSize('GetFunctionInclude size', answer10, {
+      tool: 'GetFunctionInclude',
+      args: fi,
+    });
+    const answer11 = await liveCall('GetDdl', {
+      ddl_name: named(ddl),
+      part: 'size',
+    });
+    await checkSize('GetDdl size', answer11, {
+      tool: 'GetDdl',
+      args: { ddl_name: named(ddl) },
+    });
+    const answer12 = await liveCall('GetBehaviorDefinition', {
+      behavior_definition_name: named(bdef),
+      part: 'size',
+    });
+    await checkSize('GetBehaviorDefinition size', answer12, {
+      tool: 'GetBehaviorDefinition',
+      args: { behavior_definition_name: named(bdef) },
+    });
+    const answer13 = await liveCall('GetBehaviorImplementation', {
+      behavior_implementation_name: named(bimpl),
+      part: 'size',
+    });
+    await checkSize('GetBehaviorImplementation size', answer13, {
+      tool: 'GetBehaviorImplementation',
+      args: { behavior_implementation_name: named(bimpl) },
+    });
+    const answer14 = await liveCall('GetServiceDefinition', {
+      service_definition_name: named(srvd),
+      part: 'size',
+    });
+    await checkSize('GetServiceDefinition size', answer14, {
+      tool: 'GetServiceDefinition',
+      args: { service_definition_name: named(srvd) },
+    });
+    const answer15 = await liveCall('GetMetadataExtension', {
+      metadata_extension_name: named(ddlx),
+      part: 'size',
+    });
+    await checkSize('GetMetadataExtension size', answer15, {
+      tool: 'GetMetadataExtension',
+      args: { metadata_extension_name: named(ddlx) },
+    });
+    const answer16 = await liveCall('GetTable', {
+      table_name: named(table),
+      part: 'size',
+    });
+    await checkSize('GetTable size', answer16, {
+      tool: 'GetTable',
+      args: { table_name: named(table) },
+    });
+    const answer17 = await liveCall('GetStructure', {
+      structure_name: named(structure),
+      part: 'size',
+    });
+    await checkSize('GetStructure size', answer17, {
+      tool: 'GetStructure',
+      args: { structure_name: named(structure) },
+    });
+  });
+
+  it('the local includes read with part "source", as without it', async () => {
+    const cls = configured('shared_class_name');
+    if (cls === undefined) {
+      throw new Error('source_parts_read: no shared_class_name');
+    }
+    const c = { class_name: cls };
+    const answer18 = await liveCall('GetLocalTypes', {
+      class_name: c.class_name,
+      part: 'source',
+    });
+    const answer19 = await liveCall('GetLocalDefinitions', {
+      class_name: c.class_name,
+      part: 'source',
+    });
+    const answer20 = await liveCall('GetLocalMacros', {
+      class_name: c.class_name,
+      part: 'source',
+    });
+    const answer21 = await liveCall('GetLocalTestClass', {
+      class_name: c.class_name,
+      part: 'source',
+    });
+    for (const [tool, answer] of [
+      ['GetLocalTypes', answer18],
+      ['GetLocalDefinitions', answer19],
+      ['GetLocalMacros', answer20],
+      ['GetLocalTestClass', answer21],
+    ] as const) {
+      const without = await livePrepare(tool, c);
+      assert.equal(sourceOf(answer), sourceOf(without), tool);
+    }
+  });
+
+  it('compact part "size" on each type that has one: as the full read', async () => {
+    const cls = configured('shared_class_name');
+    const intf = configured('interface_name');
+    const prog = configured('program_name');
+    const incl = configured('include_name');
+    const group = configured('function_group_name');
+    const module = configured('function_module_name');
+    const ddl = configured('ddl_name');
+    const bdef = configured('behavior_definition_name');
+    const bimpl = configured('behavior_implementation_name');
+    const srvd = configured('service_definition_name');
+    const ddlx = configured('metadata_extension_name');
+    const table = configured('table_name');
+    const structure = configured('structure_name');
+    if (
+      [
+        cls,
+        intf,
+        prog,
+        incl,
+        group,
+        module,
+        ddl,
+        bdef,
+        bimpl,
+        srvd,
+        ddlx,
+        table,
+        structure,
+      ].includes(undefined)
+    ) {
+      throw new Error('source_parts_read: a size object is not named');
+    }
+    const named = (value: string | undefined): string => value ?? '';
+    const c = { class_name: named(cls) };
+    const answer22 = await liveCall('HandlerGet', {
+      object_type: 'CLASS',
+      part: 'size',
+      class_name: c.class_name,
+    });
+    const answer23 = await liveCall('HandlerGet', {
+      object_type: 'LOCAL_TYPES',
+      part: 'size',
+      class_name: c.class_name,
+    });
+    const answer24 = await liveCall('HandlerGet', {
+      object_type: 'LOCAL_DEFINITIONS',
+      part: 'size',
+      class_name: c.class_name,
+    });
+    const answer25 = await liveCall('HandlerGet', {
+      object_type: 'LOCAL_MACROS',
+      part: 'size',
+      class_name: c.class_name,
+    });
+    const answer26 = await liveCall('HandlerGet', {
+      object_type: 'LOCAL_TEST_CLASS',
+      part: 'size',
+      class_name: c.class_name,
+    });
+    const answer27 = await liveCall('HandlerGet', {
+      object_type: 'INTERFACE',
+      part: 'size',
+      interface_name: named(intf),
+    });
+    const answer28 = await liveCall('HandlerGet', {
+      object_type: 'PROGRAM',
+      part: 'size',
+      program_name: named(prog),
+    });
+    const answer29 = await liveCall('HandlerGet', {
+      object_type: 'INCLUDE',
+      part: 'size',
+      include_name: named(incl),
+    });
+    const answer30 = await liveCall('HandlerGet', {
+      object_type: 'FUNCTION_MODULE',
+      part: 'size',
+      function_group_name: named(group),
+      function_module_name: named(module),
+    });
+    const answer31 = await liveCall('HandlerGet', {
+      object_type: 'DDL',
+      part: 'size',
+      ddl_name: named(ddl),
+    });
+    const answer32 = await liveCall('HandlerGet', {
+      object_type: 'BEHAVIOR_DEFINITION',
+      part: 'size',
+      behavior_definition_name: named(bdef),
+    });
+    const answer33 = await liveCall('HandlerGet', {
+      object_type: 'BEHAVIOR_IMPLEMENTATION',
+      part: 'size',
+      behavior_implementation_name: named(bimpl),
+    });
+    const answer34 = await liveCall('HandlerGet', {
+      object_type: 'SERVICE_DEFINITION',
+      part: 'size',
+      service_definition_name: named(srvd),
+    });
+    const answer35 = await liveCall('HandlerGet', {
+      object_type: 'METADATA_EXTENSION',
+      part: 'size',
+      metadata_extension_name: named(ddlx),
+    });
+    const answer36 = await liveCall('HandlerGet', {
+      object_type: 'TABLE',
+      part: 'size',
+      table_name: named(table),
+    });
+    const answer37 = await liveCall('HandlerGet', {
+      object_type: 'STRUCTURE',
+      part: 'size',
+      structure_name: named(structure),
+    });
+    const sized = [
+      [answer22, { tool: 'GetClass', args: c }],
+      [answer23, { tool: 'GetLocalTypes', args: c }],
+      [answer24, { tool: 'GetLocalDefinitions', args: c }],
+      [answer25, { tool: 'GetLocalMacros', args: c }],
+      [answer26, { tool: 'GetLocalTestClass', args: c }],
+      [
+        answer27,
+        { tool: 'GetInterface', args: { interface_name: named(intf) } },
+      ],
+      [answer28, { tool: 'GetProgram', args: { program_name: named(prog) } }],
+      [answer29, { tool: 'GetInclude', args: { include_name: named(incl) } }],
+      [
+        answer30,
+        {
+          tool: 'GetFunctionModule',
+          args: {
+            function_group_name: named(group),
+            function_module_name: named(module),
+          },
+        },
+      ],
+      [answer31, { tool: 'GetDdl', args: { ddl_name: named(ddl) } }],
+      [
+        answer32,
+        {
+          tool: 'GetBehaviorDefinition',
+          args: { behavior_definition_name: named(bdef) },
+        },
+      ],
+      [
+        answer33,
+        {
+          tool: 'GetBehaviorImplementation',
+          args: { behavior_implementation_name: named(bimpl) },
+        },
+      ],
+      [
+        answer34,
+        {
+          tool: 'GetServiceDefinition',
+          args: { service_definition_name: named(srvd) },
+        },
+      ],
+      [
+        answer35,
+        {
+          tool: 'GetMetadataExtension',
+          args: { metadata_extension_name: named(ddlx) },
+        },
+      ],
+      [answer36, { tool: 'GetTable', args: { table_name: named(table) } }],
+      [
+        answer37,
+        { tool: 'GetStructure', args: { structure_name: named(structure) } },
+      ],
+    ] as const;
+    for (const [answer, whole] of sized) {
+      await checkSize(`HandlerGet size ${whole.tool}`, answer, whole);
+    }
+  });
+
+  it('a class: its kinds, and every part equal to its lines', async () => {
+    const name = configured('class_name');
+    if (name === undefined) throw new Error('source_parts_read: no class_name');
+    const answer38 = await liveCall('GetObjectOutline', {
+      object_type: 'CLAS/OC',
+      object_name: name,
+      view: 'kinds',
+    });
+    const kinds = payloadOf('GetObjectOutline kinds', answer38);
+    assert.ok(list(kinds.kinds).length > 0);
+    const answer39 = await liveCall('GetObjectOutline', {
+      object_type: 'CLAS/OC',
+      object_name: name,
+      view: 'parts',
+    });
+    const view = payloadOf('GetObjectOutline parts', answer39);
+    const targets = targetsOf(view);
+    const answer40 = await liveCall('GetSourcePart', {
+      object_type: 'CLAS/OC',
+      object_name: name,
+      targets,
+    });
+    await checkParts(`GetSourcePart ${name}`, answer40, targets.length);
+  });
+
+  it('an interface: every part equal to its lines', async () => {
+    const name = configured('interface_name');
+    if (name === undefined) {
+      throw new Error('source_parts_read: no interface_name');
+    }
+    const answer41 = await liveCall('GetObjectOutline', {
+      object_type: 'INTF/OI',
+      object_name: name,
+      view: 'parts',
+    });
+    const view = payloadOf('GetObjectOutline parts', answer41);
+    const targets = targetsOf(view);
+    const answer42 = await liveCall('GetSourcePart', {
+      object_type: 'INTF/OI',
+      object_name: name,
+      targets,
+    });
+    await checkParts(`GetSourcePart ${name}`, answer42, targets.length);
+  });
+
+  it('a program: every interface equal to its lines, every part read', async () => {
+    const name = configured('program_name');
+    if (name === undefined)
+      throw new Error('source_parts_read: no program_name');
+    const answer43 = await liveCall('GetObjectOutline', {
+      object_type: 'PROG/P',
+      object_name: name,
+      view: 'parts',
+    });
+    const view = payloadOf('GetObjectOutline parts', answer43);
+    const texts = new Map<string, string>();
+    for (const entry of list(view.interfaces)) {
+      const kind = member(entry, 'kind');
+      if (kind !== 'statement' && kind !== 'definition') {
+        throw new Error(`a refused interface: ${JSON.stringify(entry)}`);
+      }
+      const include = String(member(entry, 'include'));
+      let text = texts.get(include);
+      if (text === undefined) {
+        const read = wholeRead(include);
+        text = sourceOf(await livePrepare(read.tool, read.args));
+        texts.set(include, text);
+      }
+      const lines = linesOf(
+        text,
+        Number(member(entry, 'first_line')),
+        Number(member(entry, 'last_line')),
+      );
+      const entryText = String(member(entry, 'text'));
+      if (kind === 'definition') assert.equal(entryText, lines);
+      // A statement runs from its keyword through its period.
+      else assert.ok(lines.includes(entryText.split('\n')[0] ?? ''));
+    }
+    const targets = targetsOf(view);
+    const answer44 = await liveCall('GetSourcePart', {
+      object_type: 'PROG/P',
+      object_name: name,
+      targets,
+    });
+    await checkParts(`GetSourcePart ${name}`, answer44, targets.length);
+  });
+
+  it('an event twice: both handlers by occurrence, each equal to its lines', async () => {
+    const name = configured('events_program_name');
+    const event = configured('repeated_event');
+    if (name === undefined || event === undefined) {
+      throw new Error(
+        'source_parts_read: no events_program_name or repeated_event',
+      );
+    }
+    const answer45 = await liveCall('GetObjectOutline', {
+      object_type: 'PROG/P',
+      object_name: name,
+      view: 'parts',
+      element_types: ['PROG/PE'],
+      element_name: event,
+    });
+    const view = payloadOf('GetObjectOutline parts', answer45);
+    assert.deepStrictEqual(
+      list(view.elements).map((element) =>
+        member(member(element, 'address'), 'occurrence'),
+      ),
+      [1, 2],
+    );
+    const targets = targetsOf(view);
+    const answer46 = await liveCall('GetSourcePart', {
+      object_type: 'PROG/P',
+      object_name: name,
+      targets,
+    });
+    await checkParts(`GetSourcePart ${name} ${event}`, answer46, 2);
+  });
+
+  it('local classes in two includes: a definition read from the include SAP names, at CLASS … DEFINITION', async () => {
+    const name = configured('two_includes_function_group_name');
+    if (name === undefined) {
+      throw new Error('source_parts_read: no two_includes_function_group_name');
+    }
+    const answer47 = await liveCall('GetObjectOutline', {
+      object_type: 'FUGR/F',
+      object_name: name,
+      view: 'parts',
+      element_types: ['FUGR/PL'],
+    });
+    const view = payloadOf('GetObjectOutline parts', answer47);
+    const definition = list(view.elements).find(
+      (element) => member(member(element, 'address'), 'side') === 'definition',
+    );
+    assert.ok(definition !== undefined, 'a local class definition is listed');
+    const answer48 = await liveCall('GetSourcePart', {
+      object_type: 'FUGR/F',
+      object_name: name,
+      targets: [{ ref: member(definition, 'ref') }],
+    });
+    const answer = payloadOf('GetSourcePart definition', answer48);
+    const [part] = list(answer.parts);
+    assert.equal(member(part, 'kind'), 'part', JSON.stringify(part));
+    const opening = String(member(part, 'text')).trimStart().toUpperCase();
+    assert.ok(
+      opening.startsWith(
+        `CLASS ${String(member(definition, 'name')).toUpperCase()} DEFINITION`,
+      ),
+      opening.slice(0, 80),
+    );
+  });
+
+  it('an include: its outline, and its own elements read in parts', async () => {
+    const name = configured('include_name');
+    if (name === undefined)
+      throw new Error('source_parts_read: no include_name');
+    const answer49 = await liveCall('GetObjectOutline', {
+      object_type: 'PROG/I',
+      object_name: name,
+      detail: 'medium',
+    });
+    payloadOf('GetObjectOutline PROG/I', answer49);
+    const answer50 = await liveCall('GetObjectOutline', {
+      object_type: 'PROG/I',
+      object_name: name,
+      view: 'parts',
+    });
+    const view = payloadOf('GetObjectOutline PROG/I parts', answer50);
+    // An include's outline answers its main program's or group's. The
+    // include read in parts is the program include of its readable elements
+    // (the configured one when it holds any: a TOP include holds
+    // declarations alone, informational).
+    const includeOf = (element: unknown): string | undefined => {
+      const include = String(member(member(element, 'address'), 'include'));
+      const at = include.indexOf('/programs/includes/');
+      if (typeof member(element, 'ref') !== 'string' || at < 0)
+        return undefined;
+      return decodeURIComponent(
+        include.slice(at + '/programs/includes/'.length).split('/')[0] ?? '',
+      ).toUpperCase();
+    };
+    const readable = list(view.elements).filter(
+      (element) => includeOf(element) !== undefined,
+    );
+    const chosen =
+      readable.find((element) => includeOf(element) === name.toUpperCase()) ??
+      readable[0];
+    const includeName = includeOf(chosen) ?? name.toUpperCase();
+    const targets = readable
+      .filter((element) => includeOf(element) === includeName)
+      .map((element) => ({ ref: member(element, 'ref') }));
+    const answer51 = await liveCall('GetSourcePart', {
+      object_type: 'PROG/I',
+      object_name: includeName,
+      targets,
+    });
+    await checkParts(`GetSourcePart ${includeName}`, answer51, targets.length);
+  });
+
+  it('a function group: every part equal to its lines; a function module whole', async () => {
+    const group = configured('function_group_name');
+    const module = configured('function_module_name');
+    if (group === undefined || module === undefined) {
+      throw new Error(
+        'source_parts_read: no function_group_name or function_module_name',
+      );
+    }
+    const answer52 = await liveCall('GetObjectOutline', {
+      object_type: 'FUGR/F',
+      object_name: group,
+      view: 'parts',
+    });
+    const view = payloadOf('GetObjectOutline FUGR/F parts', answer52);
+    const targets = targetsOf(view);
+    const answer53 = await liveCall('GetSourcePart', {
+      object_type: 'FUGR/F',
+      object_name: group,
+      targets,
+    });
+    await checkParts(`GetSourcePart ${group}`, answer53, targets.length);
+    const answer54 = await liveCall('GetSourcePart', {
+      object_type: 'FUGR/FF',
+      object_name: module,
+      function_group: group,
+      targets: [{ address: { type: 'FUGR/FF', name: module } }],
+    });
+    await checkParts(`GetSourcePart ${module}`, answer54, 1);
+  });
+});

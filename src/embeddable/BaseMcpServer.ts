@@ -237,6 +237,7 @@ import {
   sessionKeepAliveMsOf,
   withRequestMark,
 } from '../lib/sessionKeepAlive.js';
+import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import { HeldLocks, lockNotHeldWords } from '../lib/state/heldLocks.js';
 import {
   InstanceState,
@@ -497,6 +498,8 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly searchSapAnswers: SapAnswerStrategy | undefined;
   /** `SearchSource`'s line-match strategy, from the options; absent, none set. */
   private readonly searchLineMatch: LineMatchStrategy | undefined;
+  /** The source-parts reads' analyzer (`codeAnalyzer` option); absent: the shipped one. */
+  private readonly sourcePartsAnalyzer: CodeAnalyzerFactory | undefined;
   /** The consumer's bound on the parts of one envelope, from the options; absent, none. */
   private readonly envelopeBound: number | undefined;
   private readonly inFlightBound: number | undefined;
@@ -647,6 +650,13 @@ export abstract class BaseMcpServer extends McpServer {
      * hits. Absent: the shipped one, `substringLineMatch`.
      */
     lineMatchStrategy?: LineMatchStrategy | undefined;
+    /**
+     * The analyzer the source-parts reads call (`GetSourcePart`, the outline
+     * views): `codeAnalyzer(client, connection)` builds it per call over the
+     * members `client` builds. Absent: the shipped one, `shippedCodeAnalyzer`
+     * (`AdtCodeAnalyzer`).
+     */
+    codeAnalyzer?: CodeAnalyzerFactory | undefined;
     /**
      * The consumer's bound on the parts (requests) one ADT batch envelope of a call
      * carries (`--batch-parts-per-envelope`): a positive whole number, else
@@ -800,6 +810,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.backgroundRuns = options.backgroundRuns;
     this.searchSapAnswers = options.sapAnswerStrategy;
     this.searchLineMatch = options.lineMatchStrategy;
+    this.sourcePartsAnalyzer = options.codeAnalyzer;
     this.envelopeBound =
       options.partsPerEnvelope === undefined
         ? undefined
@@ -1435,10 +1446,14 @@ export abstract class BaseMcpServer extends McpServer {
     HandlerContext,
     | 'sapAnswerStrategy'
     | 'lineMatchStrategy'
+    | 'codeAnalyzer'
     | 'partsPerEnvelope'
     | 'requestsInFlight'
   > {
     return {
+      ...(this.sourcePartsAnalyzer !== undefined && {
+        codeAnalyzer: this.sourcePartsAnalyzer,
+      }),
       ...(this.envelopeBound !== undefined && {
         partsPerEnvelope: this.envelopeBound,
       }),

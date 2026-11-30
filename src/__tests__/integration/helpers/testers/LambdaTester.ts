@@ -11,6 +11,7 @@
 
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ToolResultLike } from '../../../../lib/toolResult';
+import { appendLeftover } from '../../coverageReport/reportFormat';
 import {
   getCleanupAfter,
   getCleanupAfterRun,
@@ -532,10 +533,19 @@ export class LambdaTester {
     // finally/unlock steps; only the delete is withheld.
     if (!getCleanupAfterRun(this.testCase, this.testFailed)) {
       if (this.testFailed) {
+        if (this.suiteDeletesWhateverTheOutcome) {
+          this.context.logger?.warn?.(
+            '🔎 Test failed — the after-each delete is skipped; the suite deletes its objects in its own after hook, whatever the outcome.',
+          );
+          return;
+        }
+        // A kept object stays on the system, and the next run's create of
+        // the same name is refused: the run report names it as left behind.
+        const kept = this.context.objectName;
+        if (kept)
+          appendLeftover(`${kept} (kept for analysis: its test failed)`);
         this.context.logger?.warn?.(
-          this.suiteDeletesWhateverTheOutcome
-            ? '🔎 Test failed — the after-each delete is skipped; the suite deletes its objects in its own after hook, whatever the outcome.'
-            : '🔎 Test failed — cleanup skipped, its objects are kept for analysis. Delete them once analysed, or set test_settings.cleanup_on_failure: true to have them deleted anyway.',
+          `🔎 Test failed — cleanup skipped, its objects are kept for analysis${kept ? `: ${kept}` : ''}. Delete them once analysed, or set test_settings.cleanup_on_failure: true to have them deleted anyway.`,
         );
         return;
       }

@@ -815,8 +815,8 @@ export class AmdpSession<O = HandlerContext> {
   }
   /**
    * Batch path: the rows of a table variable at the break, as many as asked.
-   * SAP requires the count: on premise a request without one is refused
-   * `400`, SY 530 (measured 2026-11-30).
+   * SAP requires the count: a request without one is refused `400`, SY 530
+   * (on premise and on the cloud, measured 2026-11-30).
    */
   async recordTable(
     recorder: IAbapConnection,

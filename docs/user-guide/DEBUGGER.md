@@ -771,7 +771,7 @@ class (`class_name`, `line`).
   there, not where the call stands.
 - `AmdpDebugStep` steps `over` or `continue`s;
   `AmdpDebugGetTable` reads a table variable's rows (as many as `row_number`,
-  required: on premise SAP refuses a preview without a count; an optional
+  required: SAP refuses a preview without a count, on premise and on the cloud; an optional
   SELECT over it); `AmdpDebugCancel` cancels the execution.
 - **A failed event read** fails the next wait (or a start waiting for its sync). SAP's refusal is
   carried as it is with the step `read events`; a read that threw on our side (not an answer of

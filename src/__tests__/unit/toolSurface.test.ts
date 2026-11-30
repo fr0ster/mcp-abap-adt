@@ -330,8 +330,8 @@ describe('the MCP tool surface', () => {
         'compact/HandlerDumpList': ['feed_type'],
         // #391 (the owner: no bound of the server's): the AMDP table read
         // asked SAP for 100 records whatever the caller wanted; `row_number`,
-        // required, no default: on premise SAP refuses a data preview
-        // without a count (`400`, SY 530; measured 2026-11-30).
+        // required, no default: SAP refuses a data preview without a
+        // count, on premise and on the cloud (`400`, SY 530; measured 2026-11-30).
         'debug/AmdpDebugGetTable': ['row_number*'],
         // #391: the object types list asked SAP for 999 whatever the caller
         // wanted; `max_item_count`, optional, no default.

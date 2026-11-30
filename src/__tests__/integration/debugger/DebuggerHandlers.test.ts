@@ -1987,8 +1987,8 @@ describe('Debugger handlers (integration)', () => {
         assert.equal(first.hit?.line, tfLine);
 
         // The table variable at the table function's break.
-        // SAP requires the record count (on premise `400`, SY 530, without
-        // one; measured 2026-11-30).
+        // SAP requires the record count (`400`, SY 530, without one, on
+        // premise and on the cloud; measured 2026-11-30).
         const table = await call(inst, 'AmdpDebugGetTable', {
           state_handle: handle,
           variable: 'LT_ROWS',

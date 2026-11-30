@@ -2,10 +2,10 @@
  * The service definition sources of the committed template
  * (`tests/test-config.yaml.template`) are ones SAP activates.
  *
- * On premise (2026-11-30) SAP refused the activation of a service definition
- * exposing an entity `as _View`: `SDDIC_ADT_SRVD(009)` "Alias '_View' must
- * start with a letter", with "Activation was cancelled.". Every string of
- * the template holding `define service` is checked.
+ * On premise and on the cloud (2026-11-30) SAP refused the activation of a
+ * service definition exposing an entity `as _View`: `SDDIC_ADT_SRVD(009)`
+ * "Alias '_View' must start with a letter". Every string of the template
+ * holding `define service` is checked.
  */
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';

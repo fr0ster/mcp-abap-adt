@@ -115,9 +115,9 @@ describe('AmdpDebugGetTable (#391, item 14): row_number is the consumer’s, and
     tables.length = 0;
   });
 
-  // On premise SAP refuses a data preview without a record count: `400`,
-  // "Cannot fetch data - Invalid value for parameter record limit" (SY 530;
-  // measured 2026-11-30). So the consumer states it, as `max_objects`.
+  // SAP refuses a data preview without a record count: `400`, "Cannot
+  // fetch data - Invalid value for parameter record limit" (SY 530; on
+  // premise and on the cloud, measured 2026-11-30). So the consumer states it, as `max_objects`.
   it('the schema refuses a call without row_number', () => {
     const parsed = AmdpDebugGetTable.inputSchema.safeParse({
       variable: 'LT',

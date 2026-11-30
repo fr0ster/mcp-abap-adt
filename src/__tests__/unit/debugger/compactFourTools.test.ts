@@ -906,8 +906,8 @@ describe("the chain is the consumer's", () => {
     );
   });
 
-  // On premise SAP refuses a data preview without a record count (`400`,
-  // SY 530, measured 2026-11-30): the call is refused before it is sent.
+  // SAP refuses a data preview without a record count (`400`, SY 530; on
+  // premise and on the cloud, 2026-11-30): the call is refused before it is sent.
   it('getDataPreview without row_number is refused before any request', async () => {
     const t = install();
     const started = await prepare(t, 'amdp');

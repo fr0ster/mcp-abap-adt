@@ -228,8 +228,8 @@ export async function handleHandlerDebugMaintain(
             'variable_name: needed for getDataPreview',
           ),
           ...(args.query ? { query: args.query } : {}),
-          // On premise SAP refuses a data preview without a record count
-          // (`400`, SY 530; measured 2026-11-30): the consumer states it.
+          // SAP refuses a data preview without a record count (`400`, SY 530;
+          // on premise and on the cloud, 2026-11-30): the consumer states it.
           rowNumber: needed(
             args.row_number,
             'row_number: needed for getDataPreview',

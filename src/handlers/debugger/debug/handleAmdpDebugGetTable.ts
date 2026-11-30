@@ -22,9 +22,9 @@ export const TOOL_DEFINITION = {
     ...STATE_HANDLE_PROPERTY,
     variable: z.string().describe('The table variable to read.'),
     query: z.string().optional().describe('A SELECT over the variable.'),
-    // No bound of the server's (#391), and required: on premise SAP refuses
-    // a data preview without one (`400`, SY 530, "Invalid value for
-    // parameter record limit"; measured 2026-11-30).
+    // No bound of the server's (#391), and required: SAP refuses a data
+    // preview without one (`400`, SY 530, "Invalid value for parameter
+    // record limit"; on premise and on the cloud, measured 2026-11-30).
     row_number: z
       .number()
       .int()

@@ -95,7 +95,7 @@ const partialOutlineFields = {
     .nonnegative()
     .optional()
     .describe(
-      'Zero-based index offset. Use next_offset from the previous page with the same filters and limit.',
+      'Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.',
     ),
 };
 
@@ -139,7 +139,7 @@ export function handlerGetPartialDefinitionFor(
         .min(1)
         .optional()
         .describe(
-          'Selected elements, each named by its address or its ref. Omit to browse the outline.',
+          'Selected elements by address or ref from the outline. Copy refs verbatim. Omit targets to browse the outline. With targets, omit view, filters, limit and offset.',
         ),
       start_line: SOURCE_PART_SHAPE.start_line,
       end_line: SOURCE_PART_SHAPE.end_line,

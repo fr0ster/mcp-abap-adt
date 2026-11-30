@@ -10,6 +10,7 @@ import {
   handleUpdateTextElements,
   TOOL_DEFINITION,
 } from '../../../handlers/text_elements/high/handleUpdateTextElements';
+import { listedTool } from '../../../lib/listedTool';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { readOnlyToolNames } from '../../../lib/toolSet';
 import { corpusBody } from '../../helpers/adtCorpus';
@@ -292,6 +293,21 @@ describe('UpdateTextElements', () => {
   it('is served by the full sets, never by the read-only ones', () => {
     assert.equal(readOnlyToolNames().has(TOOL_DEFINITION.name), false);
     assert.deepEqual([...TOOL_DEFINITION.available_in], ['onprem', 'cloud']);
+  });
+
+  it('advertises program text writes on premise only', () => {
+    const onprem = listedTool(TOOL_DEFINITION, 'onprem');
+    const cloud = listedTool(TOOL_DEFINITION, 'cloud');
+    assert.ok(onprem.listed && cloud.listed);
+    assert.match(onprem.description, /\bprogram\b/i);
+    assert.doesNotMatch(cloud.description, /\bprogram\b/i);
+    assert.match(cloud.description, /function group.* or class/i);
+    const onpremSearch = onprem.search._meta?.['mcp-abap-adt/search'];
+    const cloudSearch = cloud.search._meta?.['mcp-abap-adt/search'];
+    assert.ok(onpremSearch && cloudSearch);
+    assert.ok(onpremSearch.keywords.includes('report'));
+    assert.ok(!cloudSearch.keywords.includes('report'));
+    assert.doesNotMatch(cloudSearch.semantic, /\bprogram\b/i);
   });
 
   describe('the schema', () => {

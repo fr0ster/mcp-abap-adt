@@ -4794,7 +4794,21 @@
       "function group",
       "class"
     ],
-    "semantic": "Change the text elements of an ABAP program, function group or class: write, edit or delete its text symbols, selection texts and headings."
+    "semantic": {
+      "before": "Change the text elements of an ABAP ",
+      "items": [
+        { "member": "program", "text": "program" },
+        { "member": "function_group", "text": "function group" },
+        { "member": "class", "text": "class" }
+      ],
+      "join": "or",
+      "after": ": write, edit or delete its text symbols, selection texts and headings."
+    },
+    "members": {
+      "program": ["program", "report"],
+      "function_group": ["function group"],
+      "class": ["class"]
+    }
   },
   "ListAbapGitRepos": {
     "keywords": [

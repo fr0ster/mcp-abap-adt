@@ -145,7 +145,7 @@ per request.
 - `object_name` (required) — ABAP object name.
 - `function_group_name` — Enclosing function group. Required for a function module.
 - `version` — The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
-- `targets` — Selected elements, each named by its address or its ref. Omit to browse the outline.
+- `targets` — Selected elements by address or ref from the outline. Copy refs verbatim. Omit targets to browse the outline. With targets, omit view, filters, limit and offset.
 - `start_line` — First line to answer, counted from the element's first line (1). Only with one target.
 - `end_line` — Last line to answer, included, counted from the element's first line. Only with one target.
 - `element_types` — Index or parts view: keep these ADT element types.
@@ -153,7 +153,7 @@ per request.
 - `parent` — Index or parts view: keep children of this enclosing element name, case ignored.
 - `view` — Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.
 - `limit` — Maximum number of elements in an index page.
-- `offset` — Zero-based index offset. Use next_offset from the previous page with the same filters and limit.
+- `offset` — Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.
 
 ### HandlerSystem
 

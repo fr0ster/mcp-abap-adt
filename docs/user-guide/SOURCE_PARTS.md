@@ -48,7 +48,8 @@ and `object_name` in both steps.
   selects the `index` view by default. The index lists element names,
   types, and addresses or refs where available. It skips interface reads.
   To page, set `limit` and pass the returned `next_offset` as `offset`
-  with the same filters and limit. Omit the offset for the first page.
+  with the same filters. Supply a limit on each page and omit the offset
+  for the first page.
 - Request `view: "parts"` for the same outline and element interfaces as
   Core's `GetObjectOutline`. Pass `targets` to retrieve code with the
   same result as Core's `GetSourcePart`. A target accepts an address or

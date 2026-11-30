@@ -530,6 +530,11 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
       program_name: name,
       version: 'active',
     });
-    succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS delivered', compact);
+    assert.deepEqual(
+      payloadOf(
+        succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS delivered', compact),
+      ),
+      texts,
+    );
   });
 });

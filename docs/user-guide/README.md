@@ -220,6 +220,10 @@ is about as `objectName` and `uri`, and its source as `source_uri` beside `posit
 
 ### Text elements
 
+Read program text symbols, selection texts and headings on premise and in ABAP Cloud with
+`GetTextElements` (`object_kind: program`) or Compact `HandlerGet` (`object_type: PROGRAM_TEXT_ELEMENTS`).
+Program text writes are available on premise. Function group and class text writes are available on both system types.
+
 A write of text elements (`UpdateTextElements` with `activate: false`) lands inactive beside its
 object, and an activation naming the object alone activates nothing: its answer lists the text
 elements in `still_inactive` (measured on premise). Name both: `PROG/PX` is a program's text

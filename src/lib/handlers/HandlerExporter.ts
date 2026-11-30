@@ -27,6 +27,7 @@ import {
 } from '../requestSystemResolution.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
+import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
 import { statedSystemKind } from '../systemKind.js';
 import { readOnlyToolNames } from '../toolSet.js';
 import { return_error } from '../utils.js';
@@ -119,6 +120,14 @@ export interface HandlerExporterOptions {
    * applies. Absent: the shipped one, `substringLineMatch`.
    */
   lineMatchStrategy?: LineMatchStrategy;
+
+  /**
+   * The analyzer the source-parts reads call (`GetSourcePart`, the outline
+   * views). As `sapAnswerStrategy`, on `getHandlerEntries()` and
+   * `registerOnServer`; on `createRegistry()` the hosting server's option
+   * applies. Absent: the shipped one, `shippedCodeAnalyzer`.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory;
 
   /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
@@ -269,6 +278,7 @@ export class HandlerExporter {
   private readonly systemType: string | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
+  private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
   private readonly partsPerEnvelope: number | undefined;
   private readonly requestsInFlight: number | undefined;
   private readonly access:
@@ -280,6 +290,7 @@ export class HandlerExporter {
     this.statedLogger = options?.logger;
     this.sapAnswerStrategy = options?.sapAnswerStrategy;
     this.lineMatchStrategy = options?.lineMatchStrategy;
+    this.codeAnalyzer = options?.codeAnalyzer;
     this.partsPerEnvelope =
       options?.partsPerEnvelope === undefined
         ? undefined
@@ -478,6 +489,7 @@ export class HandlerExporter {
     const {
       sapAnswerStrategy: _sap,
       lineMatchStrategy: _lines,
+      codeAnalyzer: _analyzer,
       partsPerEnvelope: _bound,
       requestsInFlight: _inFlight,
       ...rest
@@ -494,10 +506,14 @@ export class HandlerExporter {
     HandlerContext,
     | 'sapAnswerStrategy'
     | 'lineMatchStrategy'
+    | 'codeAnalyzer'
     | 'partsPerEnvelope'
     | 'requestsInFlight'
   > {
     return {
+      ...(this.codeAnalyzer !== undefined && {
+        codeAnalyzer: this.codeAnalyzer,
+      }),
       ...(this.partsPerEnvelope !== undefined && {
         partsPerEnvelope: this.partsPerEnvelope,
       }),

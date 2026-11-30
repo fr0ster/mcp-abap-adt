@@ -7,6 +7,7 @@ import type {
   TlsConfig,
 } from '@mcp-abap-adt/lib/config';
 import type {
+  CodeAnalyzerFactory,
   ConnectionContext,
   IBackgroundRuns,
   IHttpApplication,
@@ -161,6 +162,11 @@ export interface SseServerOptions {
    */
   lineMatchStrategy?: LineMatchStrategy | undefined;
   /**
+   * The analyzer the source-parts reads call, handed to the instance (the
+   * launcher's: the shipped `shippedCodeAnalyzer`). Absent: the handler's default.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory | undefined;
+  /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries (`--batch-parts-per-envelope`), handed to every instance.
    * Absent: no bound.
@@ -231,6 +237,7 @@ export class SseServer {
   private readonly abapGitRestrictions: AbapGitRestrictionSignal | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
+  private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
   private readonly partsPerEnvelope: number | undefined;
   private readonly requestsInFlight: number | undefined;
   /** The SAP system type every stream's instance builds for. */
@@ -283,6 +290,7 @@ export class SseServer {
     this.abapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;
     this.lineMatchStrategy = opts?.lineMatchStrategy;
+    this.codeAnalyzer = opts?.codeAnalyzer;
     this.partsPerEnvelope = opts?.partsPerEnvelope;
     this.requestsInFlight = opts?.requestsInFlight;
     this.batchSettings =
@@ -488,6 +496,7 @@ export class SseServer {
           backgroundRunOwner?: BackgroundRunOwner;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
+          codeAnalyzer?: CodeAnalyzerFactory;
           partsPerEnvelope?: number;
           requestsInFlight?: number;
           batch?: InstanceBatch;
@@ -532,6 +541,9 @@ export class SseServer {
         }),
         ...(this.lineMatchStrategy !== undefined && {
           lineMatchStrategy: this.lineMatchStrategy,
+        }),
+        ...(this.codeAnalyzer !== undefined && {
+          codeAnalyzer: this.codeAnalyzer,
         }),
         ...(this.partsPerEnvelope !== undefined && {
           partsPerEnvelope: this.partsPerEnvelope,

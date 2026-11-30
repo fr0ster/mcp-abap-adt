@@ -19,6 +19,7 @@ import type {
 } from '../lib/requestSystemResolution';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure';
+import type { CodeAnalyzerFactory } from '../lib/sourceParts/types';
 import type { HeldLockPort } from '../lib/state/heldLocks';
 import type { InstanceState } from '../lib/state/InstanceState';
 import type { LongSessionPort } from '../lib/state/longSession';
@@ -87,6 +88,14 @@ export interface HandlerContext {
    * (`substringLineMatch`). Kept in every context derived from this one.
    */
   lineMatchStrategy?: LineMatchStrategy;
+  /**
+   * @internal Set by the server from its options; not part of the context a
+   * consumer builds. The analyzer the source-parts reads call (`GetSourcePart`,
+   * the outline views): the embedder's factory. Absent, the tools take the
+   * shipped one (`shippedCodeAnalyzer`). Kept in every context derived from
+   * this one.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory;
   /**
    * @internal Set by the server from its options; not part of the context a
    * consumer builds. The consumer's bound on the parts (requests) one ADT batch

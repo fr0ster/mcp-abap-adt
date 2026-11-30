@@ -64,6 +64,7 @@ export {
   SERVICE_DEFINITION_NAME_REQUIRED,
 } from '../../handlers/service_binding/high/handleValidateServiceBinding.js';
 export { handleGetServiceDefinition } from '../../handlers/service_definition/high/handleGetServiceDefinition.js';
+export { handleGetSourcePart } from '../../handlers/source/readonly/handleGetSourcePart.js';
 export { handleGetStructure } from '../../handlers/structure/high/handleGetStructure.js';
 export { handleGetPackageTree } from '../../handlers/system/high/handleGetPackageTree.js';
 // The metadata readers and the preview-URL tool: `part` on the compact read
@@ -75,6 +76,7 @@ export {
 } from '../../handlers/system/low/handleGetNodeStructure.js';
 export { handleGetVirtualFolders } from '../../handlers/system/low/handleGetVirtualFolders.js';
 export { handleGetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
+export { handleGetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
 export { handleGetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
 export { handleGetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
 export { handleGetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery.js';

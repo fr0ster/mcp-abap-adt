@@ -146,12 +146,16 @@ describe('Get<Type>: one request per call, only the part asked for (a function m
 
   for (const [_name, t] of SOURCE_TYPES.map((t) => [t.tool, t] as const)) {
     describe(format('%s', _name), () => {
-      it('declares part source | metadata, default source', () => {
+      it('declares part source | metadata (| size on a source read), default source', () => {
         const entry = tools.get(t.tool);
         if (entry === undefined) throw new Error(`no served tool ${t.tool}`);
         const schema = listedJson(entry.toolDefinition.inputSchema);
         assertMatchObject(jsonAt(schema, 'part'), {
-          enum: ['source', 'metadata'],
+          // A service binding has no source to size (spec §5.2).
+          enum:
+            t.tool === 'GetServiceBinding'
+              ? ['source', 'metadata']
+              : ['source', 'metadata', 'size'],
           default: 'source',
         });
       });
@@ -236,13 +240,13 @@ describe('Get<Type>: one request per call, only the part asked for (a function m
       'get /sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm/source/main?version=active';
     const lower = (sent: readonly string[]) => sent.map((s) => s.toLowerCase());
 
-    it('declares part source | metadata, default source', () => {
+    it('declares part source | metadata | size, default source', () => {
       const entry = tools.get('GetFunctionModule');
       if (entry === undefined)
         throw new Error('no served tool GetFunctionModule');
       const schema = listedJson(entry.toolDefinition.inputSchema);
       assertMatchObject(jsonAt(schema, 'part'), {
-        enum: ['source', 'metadata'],
+        enum: ['source', 'metadata', 'size'],
         default: 'source',
       });
     });
@@ -453,7 +457,7 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
     assert.equal(schema.type, 'object');
     assert.deepStrictEqual(schema.required, ['include_name']);
     assertMatchObject(jsonAt(schema, 'part'), {
-      enum: ['source', 'metadata'],
+      enum: ['source', 'metadata', 'size'],
       default: 'source',
     });
     assert.deepStrictEqual(jsonAt(schema, 'version').enum, [
@@ -537,13 +541,13 @@ describe('GetInclude: the source as text, the metadata as GetProgram answers it'
     );
   }
 
-  it('another part is refused by the schema before any request, naming the two', async () => {
+  it('another part is refused by the schema before any request, naming the three', async () => {
     const ran = await run({ include_name: 'INCL_A', part: 'urls' }, 'document');
     assert.deepStrictEqual(ran.sent, []);
     assert.equal(ran.answer, undefined);
     assert.ok(
       String(ran.threw).includes(
-        'Invalid arguments for tool GetInclude: Invalid option: expected one of "source"|"metadata" at part',
+        'Invalid arguments for tool GetInclude: Invalid option: expected one of "source"|"metadata"|"size" at part',
       ),
     );
   });

@@ -19,6 +19,10 @@ import {
   TOOL_DEFINITION as RunATC_Tool,
 } from '../../../handlers/atc/high/handleRunATC';
 import {
+  TOOL_DEFINITION as GetSourcePart_Tool,
+  handleGetSourcePart,
+} from '../../../handlers/source/readonly/handleGetSourcePart';
+import {
   TOOL_DEFINITION as GetPackageTree_Tool,
   handleGetPackageTree,
 } from '../../../handlers/system/high/handleGetPackageTree';
@@ -168,6 +172,7 @@ export class SystemHandlersGroup extends BaseHandlerGroup {
       defineTool(GetAdtTypes_Tool, handleGetAdtTypes),
       defineTool(GetObjectStructure_Tool, handleGetObjectStructure),
       defineTool(GetObjectOutline_Tool, handleGetObjectOutline),
+      defineTool(GetSourcePart_Tool, handleGetSourcePart),
       defineTool(GetObjectNodeFromCache_Tool, handleGetObjectNodeFromCache),
       defineTool(DescribeByList_Tool, handleDescribeByList),
       // High-level handler for package tree

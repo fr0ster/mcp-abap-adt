@@ -15,6 +15,7 @@ import type {
 } from '@mcp-abap-adt/lib/config';
 import {
   BaseMcpServer,
+  type CodeAnalyzerFactory,
   type IBackgroundRuns,
   type InstanceBatch,
   type InstanceEnvelopes,
@@ -91,6 +92,11 @@ export interface StdioServerOptions {
    * launcher's: the shipped `substringLineMatch`). Absent: the handler's default.
    */
   lineMatchStrategy?: LineMatchStrategy;
+  /**
+   * The analyzer the source-parts reads call, handed to the instance (the
+   * launcher's: the shipped `shippedCodeAnalyzer`). Absent: the handler's default.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory;
   /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries (`--batch-parts-per-envelope`), handed to the instance. Absent:
@@ -198,6 +204,9 @@ export class StdioServer extends BaseMcpServer {
       }),
       ...(opts?.lineMatchStrategy !== undefined && {
         lineMatchStrategy: opts.lineMatchStrategy,
+      }),
+      ...(opts?.codeAnalyzer !== undefined && {
+        codeAnalyzer: opts.codeAnalyzer,
       }),
       ...(opts?.partsPerEnvelope !== undefined && {
         partsPerEnvelope: opts.partsPerEnvelope,

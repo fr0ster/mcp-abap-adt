@@ -1,4 +1,4 @@
-import { programDocuments } from '@mcp-abap-adt/adt-clients';
+import { programDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -10,7 +10,7 @@ import {
 } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { READ_PART_FIELD, readPartOf } from '../../../lib/handlers/readPart';
+import { readPartOf } from '../../../lib/handlers/readPart';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import {
   answerSourceRead,
@@ -18,6 +18,12 @@ import {
   SOURCE_RANGE_SHAPE,
   sourceRangeOf,
 } from '../../../lib/handlers/sourceRange';
+import {
+  answerSizeRead,
+  READ_PART_SIZED_FIELD,
+  sizeRefusal,
+  sourceSegment,
+} from '../../../lib/handlers/sourceSize';
 import { readProgramMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -39,7 +45,7 @@ export const TOOL_DEFINITION = {
     program_name: requiredText('program_name is required').describe(
       'Program name.',
     ),
-    part: READ_PART_FIELD,
+    part: READ_PART_SIZED_FIELD,
     version: READ_VERSION_FIELD,
     ...SOURCE_RANGE_SHAPE,
   }),
@@ -53,13 +59,34 @@ export async function handleGetProgram(
 ) {
   const { connection, logger } = context;
   const { program_name, version = 'active' } = args;
-  const part = readPartOf(args.part);
-  const range = sourceRangeOf(args, part);
-  if (range instanceof Error) return return_error(range);
 
   const programName = program_name.toUpperCase();
   const client = createAdtClient(connection, logger);
   const obj = client.getProgram(resultsFor(programDocuments));
+
+  // part "size": the same one GET, answered as its size alone.
+  if (args.part === 'size') {
+    const sized = client.getProgram({
+      ...resultsFor(programDocuments),
+      source: wireItself,
+    });
+    return (
+      sizeRefusal(context, args) ??
+      answerSizeRead(
+        { tool: 'GetProgram', detail: 'terse' },
+        {
+          address: `/sap/bc/adt/programs/programs/${sourceSegment(programName)}/source/main`,
+          version,
+          fields: { program_name: programName },
+        },
+        () =>
+          sized.read({ programName }, version, { analyse: analyseException }),
+      )
+    );
+  }
+  const part = readPartOf(args.part);
+  const range = sourceRangeOf(args, part);
+  if (range instanceof Error) return return_error(range);
 
   // One request per call: the part asked for, and only it.
   if (part === 'metadata') {

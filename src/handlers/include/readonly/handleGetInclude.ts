@@ -1,4 +1,4 @@
-import { includeDocuments } from '@mcp-abap-adt/adt-clients';
+import { includeDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
@@ -6,7 +6,7 @@ import { createAdtClient } from '../../../lib/clients';
 import { sourceReader, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { READ_PART_FIELD, readPartOf } from '../../../lib/handlers/readPart';
+import { readPartOf } from '../../../lib/handlers/readPart';
 import {
   READ_VERSION_FIELD_UNDEFAULTED,
   type ReadVersion,
@@ -18,6 +18,12 @@ import {
   type SourceCut,
   sourceRangeOf,
 } from '../../../lib/handlers/sourceRange';
+import {
+  answerSizeRead,
+  READ_PART_SIZED_FIELD,
+  sizeRefusal,
+  sourceSegment,
+} from '../../../lib/handlers/sourceSize';
 import { readIncludeMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -36,7 +42,7 @@ export const TOOL_DEFINITION = {
     include_name: requiredText('Include name is required').describe(
       'Include name.',
     ),
-    part: READ_PART_FIELD,
+    part: READ_PART_SIZED_FIELD,
     version: READ_VERSION_FIELD_UNDEFAULTED,
     ...SOURCE_RANGE_SHAPE,
   }),
@@ -64,11 +70,32 @@ async function readInclude<R>(
 ) {
   const { connection, logger } = context;
   const { include_name, version } = args;
+  const includeName = include_name.toUpperCase();
+
+  // part "size": the same one GET, answered as its size alone.
+  if (args.part === 'size') {
+    const refused = sizeRefusal(context, args);
+    if (refused !== undefined) return refused;
+    logger?.info(`Fetching include: ${includeName}`);
+    return answerSizeRead(
+      { tool: 'GetInclude', detail: 'terse' },
+      {
+        address: `/sap/bc/adt/programs/includes/${sourceSegment(includeName)}/source/main`,
+        version: version ?? 'active',
+        fields: { include_name: includeName },
+      },
+      () =>
+        createAdtClient(connection, logger)
+          .getInclude({ ...resultsFor(includeDocuments), source: wireItself })
+          .read({ includeName }, version ?? 'active', {
+            analyse: analyseException,
+          }),
+    );
+  }
   const part = readPartOf(args.part);
   const range = sourceRangeOf(args, part);
   if (range instanceof Error) return return_error(range);
 
-  const includeName = include_name.toUpperCase();
   logger?.info(`Fetching include: ${includeName}`);
   const client = createAdtClient(connection, logger);
 

@@ -1,0 +1,4 @@
+FORM inc_form.
+ENDFORM.
+GET pernr.
+  WRITE 'p'.

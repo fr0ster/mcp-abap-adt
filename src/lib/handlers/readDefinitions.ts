@@ -35,11 +35,13 @@ import { TOOL_DEFINITION as GetServiceBinding } from '../../handlers/service_bin
 import { TOOL_DEFINITION as ListServiceBindingTypes } from '../../handlers/service_binding/high/handleListServiceBindingTypes.js';
 import { TOOL_DEFINITION as ValidateServiceBinding } from '../../handlers/service_binding/high/handleValidateServiceBinding.js';
 import { TOOL_DEFINITION as GetServiceDefinition } from '../../handlers/service_definition/high/handleGetServiceDefinition.js';
+import { TOOL_DEFINITION as GetSourcePart } from '../../handlers/source/readonly/handleGetSourcePart.js';
 import { TOOL_DEFINITION as GetStructure } from '../../handlers/structure/high/handleGetStructure.js';
 import { TOOL_DEFINITION as GetPackageTree } from '../../handlers/system/high/handleGetPackageTree.js';
 import { TOOL_DEFINITION as GetNodeStructureLow } from '../../handlers/system/low/handleGetNodeStructure.js';
 import { TOOL_DEFINITION as GetVirtualFoldersLow } from '../../handlers/system/low/handleGetVirtualFolders.js';
 import { TOOL_DEFINITION as GetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
+import { TOOL_DEFINITION as GetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
 import { TOOL_DEFINITION as GetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
 import { TOOL_DEFINITION as GetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
 import { TOOL_DEFINITION as GetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery.js';
@@ -91,6 +93,8 @@ export const READ_DEFINITIONS = {
   GetNodeStructureLow,
   GetVirtualFoldersLow,
   GetObjectStructure,
+  GetObjectOutline,
+  GetSourcePart,
   GetServiceBindingPreviewUrl,
   GetTable,
   GetTableSettings,

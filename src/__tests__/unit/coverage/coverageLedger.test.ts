@@ -144,8 +144,9 @@ describe('the coverage ledger guard', () => {
     // listed: thirteen full tools and two compact ones, fifteen more.
     // HandlerUnlock is HandlerLock's action unlock: one fewer.
     // The read envelopes' four tools (#392): four more.
+    // GetSourcePart (#401): one more.
     // The ABAP keyword documentation (24.3.0): one more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 334);
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 335);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

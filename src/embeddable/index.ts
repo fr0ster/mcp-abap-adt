@@ -124,6 +124,19 @@ export {
   skipSapAnswers,
 } from '../lib/search-source/readFailure.js';
 export { sessionKeepAliveMsOf } from '../lib/sessionKeepAlive.js';
+/**
+ * The source-parts reads' analyzer (`docs/architecture/SOURCE_PARTS.md`),
+ * the consumer's: passed as the `codeAnalyzer` option of
+ * `EmbeddableMcpServer` (or `HandlerExporter`); absent, the shipped one,
+ * `shippedCodeAnalyzer` (`@mcp-abap-adt/adt-code-analyzer`'s
+ * `AdtCodeAnalyzer`), answers. A factory builds the analyzer of one call
+ * over the members its `client` argument builds.
+ */
+export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
+export type {
+  CodeAnalyzer,
+  CodeAnalyzerFactory,
+} from '../lib/sourceParts/types.js';
 export * from './BaseMcpServer.js';
 export * from './ConnectionContext.js';
 export * from './EmbeddableMcpServer.js';

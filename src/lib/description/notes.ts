@@ -55,6 +55,18 @@ export const classLocalIncludes: Note = new Note(
   'The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own.',
 );
 
+/** GetObjectOutline: its two views. */
+export const outlineViews: Note = new Note(
+  minted,
+  'With a view: the kinds of its elements with their counts, or every element with its address and the interface of each piece, for reading a source in parts.',
+);
+
+/** GetSourcePart: how its elements are named and what it answers. */
+export const sourcePartTargets: Note = new Note(
+  minted,
+  "Each element is named by its address or ref from the outline's parts view; each comes with its text as SAP holds it, where it stands in its include and the include's hash.",
+);
+
 /** Whether and how `tool` runs in batch mode. */
 export function batchable(tool: string): Note {
   return new Note(minted, batchSentence(tool));

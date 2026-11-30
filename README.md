@@ -7,14 +7,14 @@
 
 What you can do, grouped by what you want; each item links to its page. Where it matters, an item
 names its binaries and systems: `-ro` is a read-only binary, compact a binary of the compact tool
-set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. **New in 25.0.0** is marked.
+set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in 25.0.0** or **new in 26.0.0** is marked.
 
 **Analyse code and its impact**
 - **Where-used and impact analysis**: find every object that uses a class, table, CDS view, function module or text element before you change it — [GetWhereUsed](docs/user-guide/AVAILABLE_TOOLS.md#read-only-system).
 - **Search objects and source text**: find objects by name and type, and search ABAP source inside packages — `SearchObject`, `SearchSource`, [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
 - **Read any repository object**: source and metadata of classes, interfaces, programs, includes, function groups and modules, DDIC, CDS, RAP behavior, service definitions and bindings, message classes, enhancements, type groups (**new in 25.0.0**) — [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
 - **Structure and outline**: an object's components with the source lines each occupies, package trees and contents, includes and main programs (onprem and cloud) — `GetObjectOutline`, `GetObjectStructure`, `GetPackageTree`.
-- **Source code in parts** (**new in 25.0.0**): an object's size without its text (`part: "size"`), its outline by element kind or element with each piece's interface (`GetObjectOutline` `view`), and one element at a time (`GetSourcePart`). Compact offers `HandlerGetPartial` for browsing structure and reading selected code — [Source Parts](docs/user-guide/SOURCE_PARTS.md).
+- **Source code in parts** (**new in 25.0.0**): an object's size without its text (`part: "size"`), its outline by element kind or element with each piece's interface (`GetObjectOutline` `view`), and one element at a time (`GetSourcePart`). Compact reads them with `HandlerGetPartial` (**new in 26.0.0**): the structure, browsed, and selected code — [Source Parts](docs/user-guide/SOURCE_PARTS.md).
 - **ABAP keyword documentation** (**new in 25.0.0**): the connected system's own documentation, a page for a word or a topic a link names — `GetAbapKeywordDocumentation`, compact `HandlerSystem` `keyword_documentation`.
 - **Versions and diffs**: list an object's versions, read an old version, compare two — [Common tools](docs/user-guide/AVAILABLE_TOOLS.md#high-level-common).
 - **Draft detection**: see whether an object holds an unactivated change, and whose — `GetObjectDraft` (compact `HandlerGet` `part: 'draft'`), [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#getobjectdraft-and-handlerget-part-draft).

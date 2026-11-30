@@ -61,15 +61,17 @@ available_in: ['onprem', 'legacy'] as const,  // not available on cloud
 
 Values: `'onprem'` | `'cloud'` | `'legacy'`. If omitted, tool is available everywhere. Test-level `available_in` is controlled separately in `test-config.yaml.template`.
 
-**Data tools (24.0.0).** `GetSqlQuery`, `GetTableContents` and compact `HandlerGetData` are served only with `--enable-data-tools` (`MCP_ENABLE_DATA_TOOLS`, YAML `enable-data-tools`; off by default, SAP API Policy FAQ v1.3 Q33; the customer decides). They live in `DataHandlersGroup` / `compactDataEntries` / `CompactDataHandlersGroup`, added by a set's `groups(context, transport, { dataTools })`; a new tool that reads business data goes there.
+**Data tools (24.0.0).** `GetSqlQuery`, `GetTableContents` and compact `HandlerGetData` are served only with `--enable-data-tools` (`MCP_ENABLE_DATA_TOOLS`, YAML `enable-data-tools`; off by default, SAP API Policy FAQ v1.3 Q33; the customer decides). They live in `DataHandlersGroup` / `compactDataEntries` / `CompactDataHandlersGroup`, added by a set's `groups(context, transport, { dataTools })`; a new tool that reads business data goes there. Their row count is required (25.0.0, #391: `row_number` / `max_rows`, sent as given): the server chooses no limit of its own — every count, depth and parallelism (`--requests-in-flight`) is the consumer's or SAP's.
 
 ### Cloud vs On-Prem
 
-- Programs on ABAP Cloud: read, source, versions, check and the unit run are served (SAP programs; `ADT_TYPES_CLOUD`); create, update, delete, activate, lock and validate are on premise only
+- Programs on ABAP Cloud: read, source, versions, check, the outline (`GetObjectOutline` `PROG/P`), source parts (`GetSourcePart` `PROG/P`) and the unit run are served (SAP programs; `ADT_TYPES_CLOUD`); create, update, delete, activate, lock and validate are on premise only
 - Runtime profiling (class-based) and dumps work on both cloud and onprem
 - `RuntimeRunProgram*` tools are on premise only (a program cannot be run on cloud)
-- Program includes (`PROG/I`) on ABAP Cloud: read, source, metadata, deletion check and where-used are served; create, update, delete, activate, lock and validate are on premise only. Table types (`TTYP/DA`) are served whole on both; their version list is served, their version source is not (SAP answers `403` on both).
-- An include's main programs (`GetMainPrograms`, compact `HandlerGet` part `main_programs`) are read on premise only: the ABAP cloud table lists no `mainPrograms`.
+- Program includes (`PROG/I`) on ABAP Cloud: read, source, metadata, main programs, source parts (`GetSourcePart`), deletion check and where-used are served; create, update, delete, activate, lock and validate are on premise only. Table types (`TTYP/DA`) are served whole on both; their version list is served, their version source is not (SAP answers `403` on both).
+- Type groups (`TYPE/DG`): read (source, metadata), versions, validation and where-used on both; create, update, delete, lock and activate on premise only (ABAP Cloud refuses a create `403` EU/519, `S_DEVELOP`, measured on the trial 2026-11-28 and 2026-11-30).
+- `GetEnhancementImpl` is listed on ABAP Cloud too; the cloud answers a source code plugin read `403` `SADT_RESOURCE 003`, and the tool answers that refusal as SAP gave it (the owner's decision); on both kinds no repository search follows a `403`.
+- An include's main programs (`GetMainPrograms`, compact `HandlerGet` part `main_programs`) are read on premise and on ABAP Cloud: interfaces-adt 34.2.0 lists `mainPrograms` on the cloud `PROG/I` row (measured: a delivered include answers its main program; `coverage/mainPrograms.live.test.ts` runs on both kinds).
 
 ## npm Package Verification
 
@@ -162,24 +164,25 @@ scripts and steal npm and GitHub tokens. So:
 
 ## The SAP errata: ambiguity we account for, not defects we fix
 
-`node_modules/@mcp-abap-adt/adt-clients/docs/usage/ERRATA.md` — 25 entries of
-measured SAP behaviour, each with Symptom, Cause, Rule, Workaround, Evidence and
-"where it bites", and an object tree saying which types answer something the
-others do not. Read it **before** measuring a surprising ADT answer again.
+`node_modules/@mcp-abap-adt/adt-clients/docs/usage/ERRATA.md` — the measured SAP
+behaviour a caller would misread (20 entries in adt-clients 49), each opening with
+its Symptom, then what Eclipse does and why the library has a strategy for it.
+Read it **before** measuring a surprising ADT answer again.
 
 **What it is.** Not our bug list, and not a to-do. It records where the platform
 is *ambiguous*, and the ambiguity is ours to account for. The canonical case:
 `403` on the LOCK before a service binding's publication. It is neither an error
 nor a success — it means an editing session holds the binding — and Eclipse ADT
 ignores it and posts the job, because the job needs no lock of the caller's. The
-errata even hands the choice over: *"If the `403` should stop you, pass
-`analyseException` instead."*
+errata even hands the choice over: *"A caller who wants the `403` to stop
+them passes `analyseException` instead."*
 
 **Where the choice lives: the `analyse` at the call site.** Three shapes of it:
 
 - **treat as no failure what looks like one** — `analysePublicationLock` on that
-  `403`; `activationExecuted="false"` with no messages ("nothing to do"); an
-  untyped `S::000` beside `isDeleted="true"`;
+  `403`; `activationExecuted="false"` with no messages, once the inactive list read
+  after it names none of the objects ("nothing to do"; the server reads that list,
+  `src/lib/strategies/activationJudged.ts`); an untyped `S::000` beside `isDeleted="true"`;
 - **treat as a failure what looks like success** — `200` with
   `isDeleted="false"`, `activationExecuted="false"` with `<msg type="E">`, `200`
   with an empty body where a `404` was meant;
@@ -192,7 +195,8 @@ strategy it names. Choosing differently from Eclipse is allowed, and then the
 reason belongs in a comment at the call site, because it is our decision about an
 ambiguous answer, not the system's behaviour.
 
-Two entries are the connector's, not a reading's: **PAK/058** ("a package can be
+Two behaviours are the connector's, not a reading's (no longer errata entries in
+adt-clients 49): **PAK/058** ("a package can be
 saved only once per ABAP session" — the message says *locked*, but it is
 `CL_PACKAGE`'s in-memory instance buffer) and the session-type header.
 `@mcp-abap-adt/connection` handles both — HTTP from 9.3.1, RFC from 9.3.2, and
@@ -307,7 +311,10 @@ stays agnostic because we do not know who indexes it, where, or how.
 `state_handle` identifies an LLM session's state — not a user, not an MCP
 session. Whoever continues the LLM session presents it; protecting it (HTTPS,
 isolation, logs) is the deployer's, and SECURITY.md says so. There is no owner:
-no caller proof, no per-user listing, no per-user registry of ours.
+no caller proof, no per-user listing, no per-user registry of ours. This holds for
+`state_handle` alone: a read envelope's `envelope_handle` (25.0.0) is bound to the
+session that created it, and an unknown and another session's handle answer
+`envelope_unavailable` alike.
 
 What bounds parallel debug sessions is SAP's listener conflict, measured on
 premise (2026-10-10, both conflict modes, all four combinations of the ids):

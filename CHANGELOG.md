@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [26.0.0] - 2026-12-01
 
 A major (the owner's decision): compact keeps one way to each read, so the
 outline and the source parts leave `HandlerGet` for `HandlerGetPartial` (see
@@ -17,6 +17,17 @@ outline and the source parts leave `HandlerGet` for `HandlerGetPartial` (see
   elements. It provides a compact summary, a filterable and pageable index,
   and the same full outline and source parts as Core. Access restrictions on
   `HandlerGet`'s object types carry over to it.
+
+### Changed
+
+- `GetTextElements` states per system type what it reads: on premise a
+  program's or function group's text symbols, selection texts and headings,
+  on ABAP Cloud a function group's or SAP-delivered program's, and a class's
+  text symbols on both.
+- `UpdateTextElements` on ABAP Cloud names function groups and classes only,
+  in its description and search words: writing a delivered program's text
+  elements is refused there (measured on ABAP Cloud: the lock answers `403`,
+  EU 519 `S_DEVELOP`).
 
 ### Breaking
 

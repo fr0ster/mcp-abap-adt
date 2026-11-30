@@ -14,7 +14,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Read-only and compact binaries**: the twelve binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](HANDLERS_MANAGEMENT.md), [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md)
 - **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](PROMPTS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](BATCH_MODE.md)
-- **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, and one element at a time (`GetSourcePart` or Compact `HandlerGetPartial`) — [Source Parts](SOURCE_PARTS.md)
+- **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, and one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0) — [Source Parts](SOURCE_PARTS.md)
 - **Background long reads**: a handle at once, the result read or cancelled later — [Background runs](README.md#background-runs-of-the-long-reads)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](TOOL_SEARCH.md)

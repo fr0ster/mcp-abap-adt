@@ -1631,7 +1631,7 @@ create_service_definition:
           @EndUserText.label: 'ServiceDefinitionBuilder workflow service definition (updated)'
           define service ZMCP_BLD_SRVD01 {
             expose ZMCP_SHR_C_ROOT as View1;
-            expose ZMCP_SHR_C_ROOT as _View2;
+            expose ZMCP_SHR_C_ROOT as View2;
           }
 
 # Service Binding (Service Binding - High-Level)

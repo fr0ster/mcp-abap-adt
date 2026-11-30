@@ -6,8 +6,9 @@ own** ([#391](https://github.com/fr0ster/mcp-abap-adt/issues/391),
 now the consumer's or SAP's. Every change a caller on the 24.x contract can notice, and what it
 does now:
 
-- **Two arguments are required**: the data tools' `row_number` / `max_rows`, and `max_objects` of
-  the memory snapshots — pass them ("Callers of the data tools and the memory snapshots", below).
+- **Three arguments are required**: the data tools' `row_number` / `max_rows`, `max_objects` of
+  the memory snapshots and `row_number` of the AMDP data preview — pass them ("Callers of the data
+  tools, the memory snapshots and the AMDP data preview", below).
 - **The server's default limits are gone**: pass the former value where you relied on it ("Callers
   that relied on a default limit", below); start with `--requests-in-flight=8` for the former
   parallelism.
@@ -36,7 +37,7 @@ ADT dependencies move to `@mcp-abap-adt/adt-clients` 49, `@mcp-abap-adt/adt-stra
 `@mcp-abap-adt/interfaces-adt` 34.2; `@mcp-abap-adt/adt-code-analyzer` 0.1.1 is new (the outline
 views and `GetSourcePart`).
 
-## Callers of the data tools and the memory snapshots: the count is required
+## Callers of the data tools, the memory snapshots and the AMDP data preview: the count is required
 
 | Tool | Argument | Before | Now | For the former answer |
 |---|---|---|---|---|
@@ -44,6 +45,7 @@ views and `GetSourcePart`).
 | `GetTableContents` | `max_rows` | 100 when absent (`0` too) | required, sent as given | `max_rows: 100` |
 | compact `HandlerGetData` | `max_rows` | 100 when absent | required, sent as given | `max_rows: 100` |
 | `MemorySnapshotGet`, `MemorySnapshotDelta` | `max_objects` | 50 when absent | required (SAP answers `400` without a count) | `max_objects: 50` |
+| `AmdpDebugGetTable`, compact AMDP `getDataPreview` | `row_number` | always 100 | required (SAP answers `400` SY 530 without a count, both kinds) | `row_number: 100` |
 
 A call without the argument is refused by its schema, before any request. SAP refuses `0` and a
 negative row count with `400`, and accepts at most 2147483646 (measured on the BTP ABAP
@@ -66,7 +68,6 @@ Without the argument, these calls read what SAP gives — usually more than befo
 | `GetEnhancements` | `max_includes` | 50 (`0` too) | every nested include |
 | `RuntimeAnalyzeProfilerTrace`, compact profile `analyze` | `top` | 10 (`0` became 1) | every row |
 | `RunATC` | `max_findings` | 100 | no cap sent (`maximumVerdicts` absent) |
-| `AmdpDebugGetTable` | `row_number` (new) | always 100 | SAP's own count |
 | `GetAdtTypes` | `max_item_count` (new) | always 999 | SAP's own: 100 of 375 object types (measured); pass `999` for all |
 
 The parallelism is the consumer's too: `SearchSource` on a destination without an ADT batch kept 8

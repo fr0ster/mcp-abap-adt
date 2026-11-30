@@ -639,7 +639,7 @@ async function amdpBatchOn(kind: Kind, testCase: any): Promise<void> {
     const calls: Array<{ tool: string; args: Record<string, unknown> }> = [
       {
         tool: 'AmdpDebugGetTable',
-        args: { state_handle: handle, variable: 'LT_ROWS' },
+        args: { state_handle: handle, variable: 'LT_ROWS', row_number: 100 },
       },
       { tool: 'AmdpDebugStep', args: { state_handle: handle, action: 'over' } },
     ];

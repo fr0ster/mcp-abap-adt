@@ -266,7 +266,7 @@ At an AMDP break, one request each:
 | Operation | Full set | Compact |
 |---|---|---|
 | step over, continue | `AmdpDebugStep` `over` / `continue` | `HandlerDebugStep` `kind: 'amdp'`, `stepOver` / `stepContinue` (`debuggee_id` required) |
-| data preview of a table variable | `AmdpDebugGetTable` | `HandlerDebugMaintain` `kind: 'amdp'`, `getDataPreview` (`debuggee_id`, `variable_name` required) |
+| data preview of a table variable | `AmdpDebugGetTable` | `HandlerDebugMaintain` `kind: 'amdp'`, `getDataPreview` (`debuggee_id`, `variable_name`, `row_number` required) |
 
 Begin picks the stop it works on: the ABAP stop when one is held, else the AMDP break — the full
 set's AMDP session with a stopped debuggee (`AmdpDebugWait` answered `ON_BREAK`), or the compact
@@ -770,7 +770,8 @@ class (`class_name`, `line`).
   its object only: the system answers its method's first line and native line 0
   there, not where the call stands.
 - `AmdpDebugStep` steps `over` or `continue`s;
-  `AmdpDebugGetTable` reads a table variable's rows (at most 100; an optional
+  `AmdpDebugGetTable` reads a table variable's rows (as many as `row_number`,
+  required: SAP refuses a preview without a count, on premise and on the cloud; an optional
   SELECT over it); `AmdpDebugCancel` cancels the execution.
 - **A failed event read** fails the next wait (or a start waiting for its sync). SAP's refusal is
   carried as it is with the step `read events`; a read that threw on our side (not an answer of

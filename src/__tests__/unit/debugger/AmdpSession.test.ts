@@ -206,7 +206,10 @@ describe('AmdpSession', () => {
     await until(() => w.reads.length === 3);
     w.reads[2].resolve(okResponse(END));
     await until(() => w.reads.length === 4);
-    await assertRejects(w.session.getTable('LT_ROWS'), /no AMDP debuggee/);
+    await assertRejects(
+      w.session.getTable('LT_ROWS', undefined, 100),
+      /no AMDP debuggee/,
+    );
   });
 
   it('stop cancels a suspended debuggee and sends the stop only once the debuggee ended — its end event and the run returned — then logs off', async () => {
@@ -526,7 +529,10 @@ describe('AmdpSession', () => {
       return real(...(a as [any, any, any]));
     };
     await w.session.step('continue');
-    assert.notEqual(await w.session.getTable('LT_ROWS'), undefined);
+    assert.notEqual(
+      await w.session.getTable('LT_ROWS', undefined, 100),
+      undefined,
+    );
     assert.ok(w.calls.includes('preview:LT_ROWS:D3')); // D3 is the stopped debuggee
   });
 

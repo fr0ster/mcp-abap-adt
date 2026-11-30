@@ -154,7 +154,7 @@ const PREVIEW_PROPERTIES = {
     .min(1)
     .optional()
     .describe(
-      "amdp getDataPreview: how many rows SAP answers; SAP's own count when omitted.",
+      'amdp getDataPreview: how many rows SAP answers, at least 1; SAP requires it.',
     ),
 };
 
@@ -228,9 +228,12 @@ export async function handleHandlerDebugMaintain(
             'variable_name: needed for getDataPreview',
           ),
           ...(args.query ? { query: args.query } : {}),
-          ...(args.row_number !== undefined
-            ? { rowNumber: args.row_number }
-            : {}),
+          // SAP refuses a data preview without a record count (`400`, SY 530;
+          // on premise and on the cloud, 2026-11-30): the consumer states it.
+          rowNumber: needed(
+            args.row_number,
+            'row_number: needed for getDataPreview',
+          ),
         };
         return recorder !== undefined
           ? d.amdp.recordDataPreviewOnce(recorder, options)

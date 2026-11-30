@@ -99,7 +99,7 @@ describe('GetEnhancements (#391, item 10): max_includes is the consumer’s', ()
   }
 });
 
-describe('AmdpDebugGetTable (#391, item 14): row_number is the consumer’s or SAP’s', () => {
+describe('AmdpDebugGetTable (#391, item 14): row_number is the consumer’s, and required', () => {
   const tables: unknown[][] = [];
   mock.method(debuggerAccess, 'debugBatchRecorder', () => undefined);
   mock.method(debuggerAccess, 'requireDebugger', () => ({
@@ -115,20 +115,24 @@ describe('AmdpDebugGetTable (#391, item 14): row_number is the consumer’s or S
     tables.length = 0;
   });
 
-  it('the schema takes row_number, with no default of its own', () => {
-    const parsed = AmdpDebugGetTable.inputSchema.parse({
+  // SAP refuses a data preview without a record count: `400`, "Cannot
+  // fetch data - Invalid value for parameter record limit" (SY 530; on
+  // premise and on the cloud, measured 2026-11-30). So the consumer states it, as `max_objects`.
+  it('the schema refuses a call without row_number', () => {
+    const parsed = AmdpDebugGetTable.inputSchema.safeParse({
       variable: 'LT',
       state_handle: 'H',
     });
-    assert.equal('row_number' in parsed, false, JSON.stringify(parsed));
+    assert.equal(parsed.success, false);
   });
 
-  it('without row_number the read is handed no bound', async () => {
-    await handleAmdpDebugGetTable(context, {
+  it('the schema refuses a row_number below 1', () => {
+    const parsed = AmdpDebugGetTable.inputSchema.safeParse({
       variable: 'LT',
       state_handle: 'H',
+      row_number: 0,
     });
-    assert.deepStrictEqual(tables, [['LT', undefined, undefined]]);
+    assert.equal(parsed.success, false);
   });
 
   it('row_number is handed on as given', async () => {

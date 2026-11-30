@@ -1533,6 +1533,19 @@
     ],
     "semantic": "Check whether an ABAP Test Cockpit (ATC) run has finished."
   },
+  "GetAbapKeywordDocumentation": {
+    "keywords": [
+      "ABAP keyword documentation",
+      "language help",
+      "F1 help",
+      "statement",
+      "syntax",
+      "what does this statement do",
+      "ABAP documentation",
+      "keyword"
+    ],
+    "semantic": "Read the ABAP keyword documentation of the connected system: what an ABAP statement or keyword does, as SAP documents it for that release."
+  },
   "GetAdtTypes": {
     "keywords": [
       "object types",

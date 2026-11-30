@@ -4,8 +4,8 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 373
-- Read-only tools: 135
+- Total tools: 374
+- Read-only tools: 136
 - High-level tools: 203
 - Debug tools: 33
 - Session tools: 2
@@ -157,6 +157,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
     - [GetStructuresList](#getstructureslist-read-only-structure)
   - [System](#read-only-system)
     - [DescribeByList](#describebylist-read-only-system)
+    - [GetAbapKeywordDocumentation](#getabapkeyworddocumentation-read-only-system)
     - [GetAdtTypes](#getadttypes-read-only-system)
     - [GetInactiveObjects](#getinactiveobjects-read-only-system)
     - [GetObjectInfo](#getobjectinfo-read-only-system)
@@ -1977,6 +1978,22 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `objects` (array, required)
+
+---
+
+<a id="getabapkeyworddocumentation-read-only-system"></a>
+#### GetAbapKeywordDocumentation (Read-Only / System)
+**Description:** [read-only] Reads the ABAP keyword documentation of the system: its page for a word or phrase, or a topic a documentation link names, with the page's text and links. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+
+**Source:** `src/handlers/system/readonly/handleGetAbapKeywordDocumentation.ts`
+
+**Parameters:**
+- `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `language` (string, optional) - The documentation's language, as a link carries it or as asked; without it, the system's default answers.
+- `query` (string, optional) - A word or phrase to search the documentation for. Give query or topic, not both.
+- `topic` (string, optional) - A topic name, as a documentation link of an earlier answer carries it (its object). Give query or topic, not both.
+- `topic_version` (string, optional) - The version that documentation link carries, sent as given; taken only with topic.
 
 ---
 

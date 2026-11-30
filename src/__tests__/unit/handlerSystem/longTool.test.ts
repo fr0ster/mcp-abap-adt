@@ -53,6 +53,7 @@ const ARGS: Readonly<Record<SystemAction, Record<string, unknown>>> = {
   atc_findings: { worklist_id: 'worklist-placeholder-1' },
   atc_results: { created_by: '*' },
   atc_result: { display_id: 'result-placeholder-1' },
+  keyword_documentation: { query: 'placeholder' },
 };
 
 const argsOf = (action: SystemAction) => ({ action, ...ARGS[action] });

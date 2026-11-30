@@ -43,13 +43,21 @@ export const LOCK_SUCCESS_XML =
   '<MODIFICATION_SUPPORT>NoModification</MODIFICATION_SUPPORT><LINK_UP_MODE/>' +
   '<CORR_LOCKS/><CORR_CONTENTS/><SCOPE_MESSAGES/></DATA></asx:values></asx:abap>';
 
-/** A discovery listing the activation collections, `/activation/runs` among them. */
+/**
+ * A discovery listing the activation collections, `/activation/runs` among
+ * them, and the keyword documentation with its two templates, as S/4HANA
+ * 2025 lists them (adt-clients' corpus `system-description-s4-2025`).
+ */
 export const RUNS_DISCOVERY =
   '<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app"><app:workspace>' +
   '<app:collection href="/sap/bc/adt/activation/inactiveobjects"/>' +
   '<app:collection href="/sap/bc/adt/activation"/>' +
   '<app:collection href="/sap/bc/adt/activation/runs"/>' +
   '<app:collection href="/sap/bc/adt/activation/results"/>' +
+  '<app:collection href="/sap/bc/adt/docu/abap/langu"><adtcomp:templateLinks xmlns:adtcomp="http://www.sap.com/adt/compatibility">' +
+  '<adtcomp:templateLink template="/sap/bc/adt/docu/abap/langu{?format,language,uri,version}"/>' +
+  '<adtcomp:templateLink template="/sap/bc/adt/docu/abap/langu{?format,language,query,version}"/>' +
+  '</adtcomp:templateLinks></app:collection>' +
   '</app:workspace></app:service>';
 
 /** What a recorded discovery read carries for its random `sap-adt-request-id`. */

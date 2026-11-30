@@ -295,6 +295,13 @@
       "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
     }
   },
+  "GetAbapKeywordDocumentation": {
+    "unit": "src/__tests__/unit/pins/keywordDocumentation.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts"
+    }
+  },
   "GetBackgroundRun": {
     "unit": "src/__tests__/unit/pins/backgroundRuns.pins.test.ts",
     "live": {
@@ -1642,6 +1649,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/atc.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/atc.live.test.ts"
+    }
+  },
+  "HandlerSystem#keyword_documentation": {
+    "unit": "src/__tests__/unit/pins/keywordDocumentation.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts"
     }
   },
   "HandlerSystem#package_tree": {

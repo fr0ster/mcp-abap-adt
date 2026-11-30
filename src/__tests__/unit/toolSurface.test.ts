@@ -661,7 +661,10 @@ describe('the MCP tool surface', () => {
    * and cloud (in the readonly and the high groups), `CreateTypeGroup`,
    * `UpdateTypeGroup`, `DeleteTypeGroup` and `ActivateTypeGroup` on premise
    * only (ABAP cloud refuses a type group's create `403` EU/519, measured).
-   * Every other row was checked unchanged.
+   * **24.3.0: `GetAbapKeywordDocumentation` arrived too** (system group, on
+   * premise and cloud, a long read): the ABAP keyword documentation of the
+   * system, through adt-clients 49's `getKeywordDocumentation()`. Every other
+   * row was checked unchanged.
    */
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(

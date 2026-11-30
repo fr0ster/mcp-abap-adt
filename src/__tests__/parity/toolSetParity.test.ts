@@ -973,7 +973,8 @@ for (const transportName of [
         // Type groups (24.3.0): GetTypeGroup, its three version tools,
         // CreateTypeGroup, UpdateTypeGroup, DeleteTypeGroup and
         // ActivateTypeGroup, eight more.
-        assert.equal(full.tools.length, onStdio ? 294 : onHttp ? 294 : 292);
+        // The ABAP keyword documentation (24.3.0): one more.
+        assert.equal(full.tools.length, onStdio ? 295 : onHttp ? 295 : 293);
         {
           const actual = full.tools;
           for (const expected of [
@@ -1001,7 +1002,8 @@ for (const transportName of [
         // GetSourcePart (#401): one more.
         // Type groups (24.3.0): GetTypeGroup and its three version tools,
         // four more.
-        assert.equal(fullRo.tools.length, onStdio ? 138 : onHttp ? 139 : 137);
+        // The ABAP keyword documentation (24.3.0): one more.
+        assert.equal(fullRo.tools.length, onStdio ? 139 : onHttp ? 140 : 138);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

@@ -2228,6 +2228,7 @@ export const SYSTEM_ACTIONS = [
   'atc_findings',
   'atc_results',
   'atc_result',
+  'keyword_documentation',
 ] as const;
 
 /** One of {@link SYSTEM_ACTIONS}. */
@@ -2243,6 +2244,7 @@ export const SYSTEM_ACTION_TOOLS = {
   atc_findings: 'GetATCFindings',
   atc_results: 'ListATCResults',
   atc_result: 'GetATCResult',
+  keyword_documentation: 'GetAbapKeywordDocumentation',
 } as const satisfies Readonly<Record<SystemAction, string>>;
 
 /** What a property's words say, per action that takes it. */
@@ -2283,6 +2285,8 @@ const ACTION_WORDS: Readonly<Record<SystemAction, string>> = {
   atc_findings: 'atc_findings (the findings of an ATC run)',
   atc_results: 'atc_results (the stored ATC results)',
   atc_result: 'atc_result (one stored ATC result)',
+  keyword_documentation:
+    'keyword_documentation (the ABAP keyword documentation)',
 };
 
 /**
@@ -2308,6 +2312,35 @@ function systemProperties(
         said(actions, {
           search_source:
             'primary substring to match (case-insensitive, ABAP CS).',
+          keyword_documentation:
+            'a word or phrase to search the documentation for; give query or topic, not both.',
+        }),
+      ),
+    topic: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, {
+          keyword_documentation:
+            'a topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.',
+        }),
+      ),
+    topic_version: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, {
+          keyword_documentation:
+            'the version that documentation link carries, sent as given; taken only with topic.',
+        }),
+      ),
+    language: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, {
+          keyword_documentation:
+            "the documentation's language, as a link carries it or as asked; without it, the system's default answers.",
         }),
       ),
     query2: z
@@ -2463,6 +2496,7 @@ function systemProperties(
           atc_findings: DETAIL_WORDS,
           atc_results: DETAIL_WORDS,
           atc_result: DETAIL_WORDS,
+          keyword_documentation: DETAIL_WORDS,
         }),
       ),
     objects: z
@@ -2692,6 +2726,13 @@ export const COMPACT_SYSTEM_TAKES = takesOf<SystemProperty, SystemAction>()({
     atc_findings: ['worklist_id', 'detail'],
     atc_results: ['created_by', 'central_only', 'age_min', 'age_max', 'detail'],
     atc_result: ['display_id', 'detail'],
+    keyword_documentation: [
+      'query',
+      'topic',
+      'topic_version',
+      'language',
+      'detail',
+    ],
   },
 });
 
@@ -2762,6 +2803,7 @@ const SYSTEM_PAIRS: Readonly<Record<SystemAction, string>> = {
   atc_findings: "reads an ATC run's findings",
   atc_results: 'reads the stored ATC results',
   atc_result: 'reads one stored ATC result with its findings',
+  keyword_documentation: 'reads the ABAP keyword documentation',
 };
 
 /**

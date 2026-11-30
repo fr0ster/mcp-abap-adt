@@ -7,22 +7,24 @@
 
 What you can do, grouped by what you want; each item links to its page. Where it matters, an item
 names its binaries and systems: `-ro` is a read-only binary, compact a binary of the compact tool
-set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. **New in 24.2.0** is marked.
+set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. **New in 24.3.0** is marked.
 
 **Analyse code and its impact**
 - **Where-used and impact analysis**: find every object that uses a class, table, CDS view, function module or text element before you change it — [GetWhereUsed](docs/user-guide/AVAILABLE_TOOLS.md#read-only-system).
 - **Search objects and source text**: find objects by name and type, and search ABAP source inside packages — `SearchObject`, `SearchSource`, [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
-- **Read any repository object**: source and metadata of classes, interfaces, programs, includes, function groups and modules, DDIC, CDS, RAP behavior, service definitions and bindings, message classes, enhancements (implementations onprem only) — [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
-- **Structure and outline**: an object's components with the source lines each occupies, package trees and contents, includes and main programs — `GetObjectOutline`, `GetObjectStructure`, `GetPackageTree`.
+- **Read any repository object**: source and metadata of classes, interfaces, programs, includes, function groups and modules, DDIC, CDS, RAP behavior, service definitions and bindings, message classes, enhancements, type groups (**new in 24.3.0**) — [Read-only tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md).
+- **Structure and outline**: an object's components with the source lines each occupies, package trees and contents, includes and main programs (onprem and cloud) — `GetObjectOutline`, `GetObjectStructure`, `GetPackageTree`.
+- **Source code in parts** (**new in 24.3.0**): an object's size without its text (`part: "size"`), its outline by element kind or element with each piece's interface (`GetObjectOutline` `view`), and one element at a time (`GetSourcePart`) — [Source Parts](docs/user-guide/SOURCE_PARTS.md).
+- **ABAP keyword documentation** (**new in 24.3.0**): the connected system's own documentation, a page for a word or a topic a link names — `GetAbapKeywordDocumentation`, compact `HandlerSystem` `keyword_documentation`.
 - **Versions and diffs**: list an object's versions, read an old version, compare two — [Common tools](docs/user-guide/AVAILABLE_TOOLS.md#high-level-common).
 - **Draft detection**: see whether an object holds an unactivated change, and whose — `GetObjectDraft` (compact `HandlerGet` `part: 'draft'`), [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#getobjectdraft-and-handlerget-part-draft).
 
 **Develop and change**
-- **Full CRUD**: create, read, update, delete, check and activate classes (with their local includes), interfaces, programs and includes (onprem), function groups and modules, packages, domains, data elements, tables, structures, table types, CDS views, RAP behavior definitions and implementations, metadata extensions, service definitions and bindings, message classes — [High-level tools](docs/user-guide/AVAILABLE_TOOLS_HIGH.md), compact `HandlerCreate` / `HandlerUpdate` / `HandlerDelete`.
+- **Full CRUD**: create, read, update, delete, check and activate classes (with their local includes), interfaces, programs and includes (onprem), function groups and modules, packages, domains, data elements, tables, structures, table types, CDS views, RAP behavior definitions and implementations, metadata extensions, service definitions and bindings, message classes, type groups (onprem, **new in 24.3.0**) — [High-level tools](docs/user-guide/AVAILABLE_TOOLS_HIGH.md), compact `HandlerCreate` / `HandlerUpdate` / `HandlerDelete`.
 - **Activation**: activate one object or a list together — `ActivateObjects`, compact `HandlerActivate`.
 - **Table settings and text elements**: read and write a table's technical settings, and the text symbols, selection texts and headings of a program, function group or class (onprem and cloud) — [Text elements](docs/user-guide/AVAILABLE_TOOLS.md#high-level-text-elements).
-- **Packages with no super package** (**new in 24.2.0**): a structure package or a local (LOCAL) package can be created, locked and unlocked with no super package — `CreatePackage`, compact `HandlerCreate` `PACKAGE`.
-- **abapGit** (**new in 24.2.0**): find a package's repository, link it, pull, see what changed, stage, commit and push, switch branches and read the run log — on premise and on ABAP Cloud, full and compact, with any git host over HTTPS, the git credential bound to approved endpoints and kept out of every argument, log line and answer — [abapGit](#abapgit-the-git-loop-on-a-package).
+- **Packages with no super package**: a structure package or a local (LOCAL) package can be created, locked and unlocked with no super package — `CreatePackage`, compact `HandlerCreate` `PACKAGE`.
+- **abapGit**: find a package's repository, link it, pull, see what changed, stage, commit and push, switch branches and read the run log — on premise and on ABAP Cloud, full and compact, with any git host over HTTPS, the git credential bound to approved endpoints and kept out of every argument, log line and answer — [abapGit](#abapgit-the-git-loop-on-a-package).
 
 **Test and quality**
 - **ATC**: run the ABAP Test Cockpit over several objects, read its findings, and list and read the stored ATC results — [ATC tools](docs/user-guide/AVAILABLE_TOOLS.md#high-level-atc).
@@ -39,15 +41,15 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. **New in 24.2.0*
 
 **Govern and secure**
 - **Access restrictions**: deny tools or values (`--deny-actions`), and allow only listed packages, transport requests or tables (`--allowed-packages`, `--allowed-requests`, `--allowed-tables` / `--denied-tables`), set at start in every binary — [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md).
-- **Read-only binaries**: `mcp-abap-adt-ro`, `-http-ro`, `-sse-ro` and the compact `-ro` three serve nothing that changes the system — [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
+- **Read-only binaries**: `mcp-abap-adt-ro`, `-http-ro`, `-sse-ro` and the compact `-ro` three serve nothing that changes the system, and (**new in 24.3.0**) every read `mcp-abap-adt` serves — [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
 - **Data tools off by default**: freestyle SQL and table preview (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`) are not listed unless the server is started with `--enable-data-tools` — [The data tools](#the-data-tools-off-unless-enabled).
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
 **Work with agents**
-- **MCP prompts** (**new in 24.2.0**): nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`) — [MCP Prompts](docs/user-guide/PROMPTS.md).
-- **Terse answers** (**new in 24.2.0**): every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
+- **MCP prompts**: nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`) — [MCP Prompts](docs/user-guide/PROMPTS.md).
+- **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries, `-ro` included) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
-- **Read envelopes**: collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries, `-ro` included) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
+- **Read envelopes** (**new in 24.3.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries, `-ro` included) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 - **Background long reads**: where-used, search, package walks and other long reads answer a handle at once and are read or cancelled later, in every binary — [Background runs](docs/user-guide/README.md#background-runs-of-the-long-reads).
 - **Tool search texts**: every tool carries keywords for BM25 and a sentence for vector search beside its description — [Tool Search](docs/user-guide/TOOL_SEARCH.md).
 - **Long session by `state_handle`**: keep one SAP session across a run of calls over Streamable HTTP — `SessionOpen` / `SessionClose` (compact `HandlerSession`), the `-http` binaries — [Held state and the long session](http/README.md#held-state-and-the-long-session).
@@ -148,6 +150,7 @@ such as `CheckClass` in the same MCP call after SAP returns a CSRF 403 and the
 connector detects session replacement. See
 [Syntax checks after session loss](docs/user-guide/AUTHENTICATION.md#syntax-checks-after-session-loss).
 
+Coming from 24.2.x? See the [24.3 migration note](docs/MIGRATION-24.3.md) — the server chooses no limit of its own: `row_number` / `max_rows` of the data tools and `max_objects` of the memory snapshots are required, and a call that relied on a default count or depth (`maxResults`, `max_results`, `max_depth`, `maxDepth`, `max_includes`, `top`, `max_findings`, `max_item_count`) or on 8 requests in flight (`--requests-in-flight`) passes it; the read-only binaries list every read.
 Coming from 23.x? See the [24.0 migration note](docs/MIGRATION-24.0.md) — an RFC destination states its address (`SAP_ASHOST` and `SAP_SYSNR`, or the message-server keys), `SAP_CLIENT` and `SAP_LANGUAGE`, and no `SAP_URL`; over MCP two arguments become required (`CreateDomain`'s `package_name`, compact `HandlerCreate` `BEHAVIOR_IMPLEMENTATION`'s `behavior_definition`) and a few tools declare arguments their handlers already read; compact `HandlerSearch` and `HandlerWhereUsed` became `HandlerSystem`'s `search_object` and `where_used`, beside six reads compact did not have; an embedder writes a tool's `inputSchema` in zod, builds an entry with `defineTool`, calls it as `entry.call(context, args)` and registers it with `registerTool(server, entry)`.
 Coming from 22.x? See the [23.0 migration note](docs/MIGRATION-23.0.md) — `CreateProgram` no longer offers `include` (create an include with `CreateInclude`); an embedder registering the `./handlers` groups on its own `McpServer` states `systemType` (`SAP_SYSTEM_TYPE` is not read there), and `HandlerExporter` serves no background run and no debugger.
 Coming from 21.x? See the [22.0 migration note](docs/MIGRATION-22.0.md) — the tools, their enums and the object types each argument accepts are the declared system type's (onprem or cloud), inspection needs `--system-type` too, `function` / `func` are the function module, main types stand for their one code, `RunATC` on cloud offers no program, and `ValidateServiceBinding` requires `package_name`.
@@ -482,9 +485,9 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🎓 Classes**: `GetClass`, `CreateClass`, `UpdateClass`, `DeleteClass`, `CheckClass`, `ActivateClass`, and the local includes: `Get`/`Update`/`Delete` of `LocalDefinitions`, `LocalTypes`, `LocalMacros`, `LocalTestClass`
 - **🔌 Interfaces**: `GetInterface`, `CreateInterface`, `UpdateInterface`, `DeleteInterface`, `CheckInterface`, `ActivateInterface`
 - **📝 Programs** (onprem): `GetProgram`, `CreateProgram`, `UpdateProgram`, `DeleteProgram`, `CheckProgram`, `ActivateProgram`
-- **📋 Includes**: `GetInclude` (source or metadata), `GetIncludesList` (recursive), `GetMainPrograms`; writes onprem: `CreateInclude`, `UpdateInclude`, `UpdateIncludeMetadata`, `DeleteInclude`, `ActivateInclude`
+- **📋 Includes**: `GetInclude` (source or metadata), `GetIncludesList` (recursive), `GetMainPrograms` (onprem and cloud); writes onprem: `CreateInclude`, `UpdateInclude`, `UpdateIncludeMetadata`, `DeleteInclude`, `ActivateInclude`
 - **🧩 Function groups and modules**: `GetFunctionGroup`, `CreateFunctionGroup`, `UpdateFunctionGroup`, `DeleteFunctionGroup`, `CheckFunctionGroup`, `ActivateFunctionGroup`; `GetFunctionModule`, `CreateFunctionModule`, `UpdateFunctionModule`, `DeleteFunctionModule`, `CheckFunctionModule`, `ActivateFunctionModule`; function includes: `GetFunctionInclude`, `CreateFunctionInclude`, `UpdateFunctionInclude`, `DeleteFunctionInclude`, `ListFunctionGroupIncludes`, `ListFunctionModules`
-- **📦 Packages**: `GetPackage`, `GetPackageContents`, `GetPackageTree`, `CreatePackage` (a structure package or a local (LOCAL) package needs no `super_package`, new in 24.2.0), `UpdatePackage`, `DeletePackage`, `CheckPackage`
+- **📦 Packages**: `GetPackage`, `GetPackageContents`, `GetPackageTree`, `CreatePackage` (a structure package or a local (LOCAL) package needs no `super_package`), `UpdatePackage`, `DeletePackage`, `CheckPackage`
 - **🏗️ Domains and data elements**: `GetDomain`, `CreateDomain`, `UpdateDomain`, `DeleteDomain`, `CheckDomain`, `ActivateDomain`; `GetDataElement`, `CreateDataElement`, `UpdateDataElement`, `DeleteDataElement`, `CheckDataElement`, `ActivateDataElement`
 - **🗄️ Tables and structures**: `GetTable`, `CreateTable`, `UpdateTable`, `DeleteTable`, `CheckTable`, `ActivateTable`; `GetStructure`, `GetStructuresList`, `CreateStructure`, `UpdateStructure`, `DeleteStructure`, `CheckStructure`, `ActivateStructure`
 - **🧾 Table types**: `GetTableType`, `CreateTableType`, `UpdateTableType`, `DeleteTableType`, `CheckTableType`, `ActivateTableType` — the create and the update take the definition (row type, access, key) and answer the definition SAP stored
@@ -495,13 +498,14 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **📋 Metadata extensions**: `GetMetadataExtension`, `CreateMetadataExtension`, `UpdateMetadataExtension`, `DeleteMetadataExtension`, `CheckMetadataExtension`, `ActivateMetadataExtension`
 - **🌐 Service definitions and bindings**: `GetServiceDefinition`, `CreateServiceDefinition`, `UpdateServiceDefinition`, `DeleteServiceDefinition`, `ActivateServiceDefinition`; `GetServiceBinding`, `CreateServiceBinding`, `UpdateServiceBinding`, `DeleteServiceBinding`, `ActivateServiceBinding`, `ValidateServiceBinding`, `ListServiceBindingTypes`; `GetServiceBindingPreviewUrl` — the browser URL of a published binding's Fiori preview, beside its OData service and `$metadata` URLs (OData V2 and V4)
 - **✉️ Message classes**: `GetMessageClass`, `CreateMessageClass`, `UpdateMessageClass`, `DeleteMessageClass`, and one message: `GetMessageClassMessage`, `CreateMessageClassMessage`, `UpdateMessageClassMessage`, `DeleteMessageClassMessage`
+- **🔣 Type groups** (new in 24.3.0): `GetTypeGroup` (source or metadata) and its version tools on onprem and cloud; `CreateTypeGroup`, `UpdateTypeGroup`, `DeleteTypeGroup`, `ActivateTypeGroup` onprem (ABAP Cloud refuses a type group's create)
 - **🔍 Enhancements**: `GetEnhancements`, `GetEnhancementSpot`, `GetEnhancementImpl` (ABAP Cloud answers its read `403`, passed on as SAP gave it)
 - **⚡ Activation**: `ActivateObjects` — one object or a list, together, text elements included; `GetInactiveObjects` lists what waits for activation
 - **🕓 Versions and drafts**: `GetObjectVersions`, `GetObjectVersionSource`, `GetObjectVersionDiff`, and per type (`Get<Type>Versions`, `…VersionSource`, `…VersionDiff`); `GetObjectDraft` — whether an object holds an unactivated change, and whose
 
 **Analysis and search**:
 - **🔎 Where-used and search**: `GetWhereUsed`, `SearchObject`, `SearchSource` (ABAP source text inside packages), `GetObjectsByType`, `GetObjectsList`
-- **🧭 Structure and metadata**: `GetObjectOutline` (components with their source lines), `GetObjectStructure`, `GetObjectInfo`, `DescribeByList`, `GetObjectNodeFromCache`, `GetTypeInfo`, `GetAdtTypes`, `GetTransaction`
+- **🧭 Structure and metadata**: `GetObjectOutline` (components with their source lines; its `kinds` and `parts` views new in 24.3.0), `GetSourcePart` (one element's source, new in 24.3.0), `GetObjectStructure`, `GetObjectInfo`, `DescribeByList`, `GetObjectNodeFromCache`, `GetTypeInfo`, `GetAdtTypes`, `GetTransaction`
 - **📖 ABAP keyword documentation**: `GetAbapKeywordDocumentation` (the system's own documentation: a page for a word or phrase, or a topic a link names), compact `HandlerSystem` `keyword_documentation`
 
 **Test and quality**:
@@ -520,7 +524,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🔗 Long session over Streamable HTTP** (`mcp-abap-adt-http`, `-compact-http` and their `-ro`): every tool takes an optional `state_handle` argument that routes the call to the instance holding that state (a lock, a batch, a debug session); `SessionOpen` / `SessionClose` (compact: `HandlerSession`) keep one instance and its SAP session for a run of calls and log it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
 - **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, and in the write binaries `LogoffLeftoverSession` — the SAP sessions an ended process left
 - **📦 Batch mode** (compact binaries): `HandlerBatch` — see [Batch mode](#batch-mode)
-- **💬 MCP prompts** (new in 24.2.0): nine prompts beside the tools — see [Prompts](#prompts)
+- **💬 MCP prompts**: nine prompts beside the tools — see [Prompts](#prompts)
 - **🛡️ Access restrictions**: `--deny-actions`, `--allowed-packages`, `--allowed-requests`, `--denied-tables` / `--allowed-tables` — see [Access restrictions](#access-restrictions)
 - **🚀 SAP BTP Support**: JWT/XSUAA authentication with browser-based token helper
 - **🔑 Destination-Based Authentication**: Service key-based authentication with automatic token management (see [Client Configuration](docs/user-guide/CLIENT_CONFIGURATION.md#destinations))

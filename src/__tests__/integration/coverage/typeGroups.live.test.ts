@@ -5,6 +5,9 @@
  *   on a delivered type group the configuration names (`type_group_read`,
  *   case `read_delivered_type_group`), read only; the validation of a free
  *   run name sends nothing that creates.
+ * - GetWhereUsed of `TYPE/DG`: on the cloud the delivered type group's; on
+ *   premise the run's own (the delivered `ABAP` answered `500` "SAP Paging
+ *   overflow when storing data in the ABAP memory", 2026-11-30).
  * - On premise: the write cycle of the full tools and of the compact ones,
  *   each on a type group of its own in the package the coverage suites
  *   create in (`ownPackage`), its name read free first and recorded for
@@ -163,7 +166,26 @@ liveSuite(['onprem', 'cloud'], 'A delivered type group, read', () => {
     succeeded('GetObjectVersionDiff type_group', objectDiff);
   });
 
-  it('GetWhereUsed lists the users of the delivered type group', async () => {
+  it('HandlerValidate admits a free name', async () => {
+    const validated = await liveCall('HandlerValidate', {
+      object_type: 'TYPE_GROUP',
+      object_name: FREE,
+    });
+    assert.equal(
+      member(payloadOf(succeeded('HandlerValidate', validated)), 'admissible'),
+      true,
+      validated.text,
+    );
+  });
+});
+
+liveSuite(['cloud'], 'A delivered type group, its where-used', () => {
+  // On ABAP cloud the where-used of the delivered type group answers (200,
+  // measured 2026-11-30). On premise it does not: SAP answered `500`
+  // "SAP Paging overflow when storing data in the ABAP memory" for `ABAP`
+  // (2026-11-30), a type group with very many users; the on-premise case
+  // reads the run's own type group (the write suite).
+  it('GetWhereUsed answers the users of the delivered type group', async () => {
     const name = deliveredName();
     if (name === undefined) {
       skipRunningTest(NOT_SET);
@@ -178,18 +200,6 @@ liveSuite(['onprem', 'cloud'], 'A delivered type group, read', () => {
     });
     succeeded('GetWhereUsed TYPE/DG', used);
     assert.ok(used.text.length > 0);
-  });
-
-  it('HandlerValidate admits a free name', async () => {
-    const validated = await liveCall('HandlerValidate', {
-      object_type: 'TYPE_GROUP',
-      object_name: FREE,
-    });
-    assert.equal(
-      member(payloadOf(succeeded('HandlerValidate', validated)), 'admissible'),
-      true,
-      validated.text,
-    );
   });
 });
 
@@ -241,6 +251,17 @@ liveSuite(['onprem'], 'A type group of the run, written', () => {
       }),
     );
     assert.ok(read.text.toLowerCase().includes(`${FULL.toLowerCase()}_x`));
+    // Its where-used: SAP answers the type group no object uses yet (a
+    // prerequisite read, livePrepare: GetWhereUsed's coverage row is the
+    // debt list's).
+    succeeded(
+      'GetWhereUsed TYPE/DG of the run',
+      await livePrepare('GetWhereUsed', {
+        object_type: 'TYPE/DG',
+        object_name: FULL,
+        background: false,
+      }),
+    );
     const deleted = await liveCall('DeleteTypeGroup', {
       type_group_name: FULL,
       transport_request: request(),

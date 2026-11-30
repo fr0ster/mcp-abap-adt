@@ -1351,6 +1351,19 @@ outline_cloud_read:
         # cloud: needed — a delivered program readable on the cloud system.
         program_name: ""
 
+# The ABAP keyword documentation, read only (GetAbapKeywordDocumentation,
+# compact HandlerSystem keyword_documentation): the keyword a query asks for.
+# Read by coverage/keywordDocumentation.live.test.ts. onprem, cloud.
+keyword_documentation:
+  test_cases:
+    - name: "query"
+      # enabled, available_in: no longer read (where it runs is decided in code).
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Query the keyword documentation for a keyword"
+      params:
+        keyword: "SELECT"
+
 # Program include read on ABAP cloud: a delivered include, read only (both
 # parts). Empty include_name: the case is skipped, naming the reason.
 # Read by high/include/IncludeHighHandlers.test.ts (servedSuite GetInclude,

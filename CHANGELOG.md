@@ -5,16 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [24.3.0] - 2026-11-30
+## [25.0.0] - 2026-11-30
 
-A minor of reads. Source code is read in parts (an object's size, its outline with each piece's
+A major, by the owner's decision, for the required counts and the removed answer fields; the rest is reads. Source code is read in parts (an object's size, its outline with each piece's
 interface, one element at a time with `GetSourcePart`); type groups are served; the ABAP keyword
 documentation of the connected system is read; the core binaries gather independent reads into
 read envelopes; the read-only binaries serve every read `mcp-abap-adt` serves; and three reads are
 served on ABAP Cloud too. The server chooses no limit of its own any more: every count, depth and
-parallelism is the consumer's or SAP's — by the owner's decision this changes defaults and makes
-two arguments required in a minor (see **Breaking** and **Migration** below,
-[MIGRATION-24.3](docs/MIGRATION-24.3.md)). On `@mcp-abap-adt/adt-clients` 49,
+parallelism is the consumer's or SAP's — this changes defaults, removes answer fields and makes
+two arguments required (see **Breaking** and **Migration** below,
+[MIGRATION-25.0](docs/MIGRATION-25.0.md)). On `@mcp-abap-adt/adt-clients` 49,
 `@mcp-abap-adt/adt-strategies` 0.30, `@mcp-abap-adt/interfaces-adt` 34.2 and
 `@mcp-abap-adt/adt-code-analyzer` 0.1.1.
 
@@ -23,7 +23,7 @@ owner's decision: the legacy system was unavailable).
 
 ### Added
 
-- **Source code read in parts** (#401; [SOURCE_PARTS.md](docs/user-guide/SOURCE_PARTS.md), design `docs/architecture/SOURCE_PARTS.md`). Reads only in 24.3.0; the partial update is the next minor's. On a stated legacy system (SAP_BASIS 7.40, not measured) every one of these reads is refused before any request (`not_served_on_legacy`), as the compact sub-resources are; the schemas stay shared with on premise.
+- **Source code read in parts** (#401; [SOURCE_PARTS.md](docs/user-guide/SOURCE_PARTS.md), design `docs/architecture/SOURCE_PARTS.md`). Reads only in 25.0.0; the partial update is the next minor's. On a stated legacy system (SAP_BASIS 7.40, not measured) every one of these reads is refused before any request (`not_served_on_legacy`), as the compact sub-resources are; the schemas stay shared with on premise.
   - **`part: "size"` on every source read** (`GetClass`, the four local-include reads — which gain `part`, `source` | `size` —, `GetInterface`, `GetProgram`, `GetInclude`, `GetFunctionModule`, `GetFunctionInclude`, `GetDdl`, `GetBehaviorDefinition`, `GetBehaviorImplementation`, `GetServiceDefinition`, `GetMetadataExtension`, `GetTable`, `GetStructure`): the source's ADT address, `version`, `bytes`, `lines`, `source_hash` (SHA-256 hex of the text as received) and the `etag` SAP sent, no text, from the whole read's own requests. SAP gives no size without the body (measured on premise, 2026-11-29), so it saves the model's context, not SAP's work. `start_line` / `end_line` with it is `range_with_size`, before any request. A call without `part` answers and sends exactly what it did (pinned, `tests/fixtures/source-parts/whole-reads.json`).
   - **`GetObjectOutline`: `PROG/I` and two views.** An include's outline (a program include answers its main program's, a function group's include the group's). `view: "kinds"` answers each element type with its count and each include with its element count, no names; `view: "parts"` every element flat — `readable`, a part with its `address` and `ref` for `GetSourcePart`, an informational element with its reason (`informational`, `abbreviated_name`, `duplicate_address`) — and the interface of each piece in `interfaces` (each text once, named by each element's `interface` id): a class's or an interface's method its declaration, a form or a dialog module its opening statement through the period, a local class or local interface its definition, a local method its class's definition (its canonical address the include SAP's navigation names), a local interface method its interface's definition; events and function modules none. `element_types`, `element_name` (exact or a `*` mask) and `parent` narrow the parts view; without it they are `filter_without_parts`, before any request. Without `view` the answer is today's at every `detail`. The views read through `@mcp-abap-adt/adt-code-analyzer`: the outline, then the interfaces' link-include sources, one navigation envelope and one source `GET` per include (design §4.5); an embedder replaces the analyzer with the `codeAnalyzer` option of `EmbeddableMcpServer` / `HandlerExporter`.
   - **`GetSourcePart`** (read-only and full sets, on premise and cloud; `PROG/P` and `PROG/I` on cloud read delivered programs): `object_type` (`CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`, `FUGR/FF` with `function_group`), `object_name`, `version`, `targets` (each an `address` or the outline's `ref`; a short form `{ type, name, … }` resolves only when exactly one element matches, else `not_found` / `ambiguous`), and `start_line` / `end_line` relative to one element. Each element answers its whole lines as SAP holds them, `first_line` / `last_line` in its include, `line_count`, `shares` (`none`, `line`, `statement`) and the include's `source_hash` and `etag`; one element's refusal (the analyzer's codes, or SAP's answer as `{ kind: "sap", … }`) stands beside the others' answers. An event handler is addressed by its `occurrence` and found by the scanner, never navigated. `targets_empty` and `range_needs_one_target` before any request, `range_outside` after the read. It runs outside batch mode.
@@ -32,7 +32,7 @@ owner's decision: the legacy system was unavailable).
   - `query`: the system's page for a word or phrase (a hit list, the topic, or a "Not found" page, which is a success); `topic` with `topic_version` and `language`: a topic exactly as a documentation link of an earlier answer carries it, `''` included (a link is followed only by sending its `version`: measured on both kinds).
   - `detail`: terse the title, the page text and one row per link (`kind`, `object`, `version`, `language`, `label`, `href`); medium and full the whole page read (adt-strategies' `docuPage`: title, text, every link, the version choices); raw the HTML as sent. A body that is no page is answered as sent at every level; SAP's failures (the `500` of `version=1`) are answered with SAP's status, message and page.
   - Served where the system's discovery lists `/sap/bc/adt/docu/abap/langu` (the query form: with its `query` template), read once per connection; elsewhere `support_read_not_served`, the read not sent. A long read (a first page took up to about 100 s on SAP's side on ABAP cloud). On premise and cloud, core and core-ro (one more tool each), compact and compact-ro (one more action); not on `legacy`, and the position form (`uri=`) is offered nowhere (the one position tried answered the start page).
-  - **Not in 24.3.0, by the owner's decision:** the definitions of application log objects, job catalogs and job templates (APLO, SAJC, SAJT) — a definition without its content is of no use, and ADT serves neither the application log entries (SLG1) nor the job list, run status or job log (SM37): no collection in the discovery, no feed of either kind, no resource controller (measured on premise and on ABAP cloud, 2026-11-30). Those contents come after 24.3.0: over RFC on premise, over OData on cloud once measured.
+  - **Not in 25.0.0, by the owner's decision:** the definitions of application log objects, job catalogs and job templates (APLO, SAJC, SAJT) — a definition without its content is of no use, and ADT serves neither the application log entries (SLG1) nor the job list, run status or job log (SM37): no collection in the discovery, no feed of either kind, no resource controller (measured on premise and on ABAP cloud, 2026-11-30). Those contents come after 25.0.0: over RFC on premise, over OData on cloud once measured.
 - **Three reads served on ABAP Cloud too.**
   - `GetObjectOutline` takes `PROG/P` on the cloud: the programs there are SAP's own, and their outline answers `200` (measured on ABAP Cloud, 2026-11-29, three delivered programs).
   - `GetMainPrograms` and compact `HandlerGet` `INCLUDE` part `main_programs` are listed on the cloud: interfaces-adt 34.2.0 lists `mainPrograms` on the cloud `PROG/I` row (measured: a delivered include answers its main program).
@@ -78,7 +78,7 @@ owner's decision: the legacy system was unavailable).
 
 ### Deprecated
 
-- **`messageClassMessage.create` and `messageClassMessage.delete` of `DEFAULT_ADT_HEADERS` / `AdtOperation` (`@mcp-abap-adt/lib/adt-headers`)** are marked `@deprecated`: they have no effect since adt-clients 48 (the message tools send `messageClassMessage.update`), and they are removed in the next major. They stay in 24.3.0, since removing them would change the exported type in a minor. A type annotation only: nothing reads them at runtime.
+- **`messageClassMessage.create` and `messageClassMessage.delete` of `DEFAULT_ADT_HEADERS` / `AdtOperation` (`@mcp-abap-adt/lib/adt-headers`)** are marked `@deprecated`: they have no effect since adt-clients 48 (the message tools send `messageClassMessage.update`), and they are removed in the next major. They stay in 25.0.0: removing them is not part of this release. A type annotation only: nothing reads them at runtime.
 
 ### Fixed
 
@@ -104,7 +104,7 @@ owner's decision: the legacy system was unavailable).
 ### Breaking
 
 Each of these is described under **Fixed** or **Changed** above; they are listed here because a
-consumer on the 24.2 contract can notice them.
+consumer on the 24.x contract can notice them.
 
 - **Two arguments are required** (#391): the data tools' row count — `row_number` of `GetSqlQuery`, `max_rows` of `GetTableContents` and compact `HandlerGetData` — and `max_objects` of `MemorySnapshotGet` / `MemorySnapshotDelta`. A call without them is refused by its schema.
 - **No default limit of the server's**: `SearchObject` / compact `search_object` (`maxResults`), `RuntimeListFeeds` (`max_results`), `GetPackageTree` / compact `package_tree` (`max_depth`), `GetObjectInfo` (`maxDepth`), `GetIncludesList` (its fixed depth), `GetEnhancements` (`max_includes`), `RuntimeAnalyzeProfilerTrace` / compact profile `analyze` (`top`), `RunATC` (`max_findings`), `AmdpDebugGetTable` (its fixed 100 records), `GetAdtTypes` (its fixed 999) and the in-flight requests of `SearchSource` and the package walks (8). Without the argument a call reads what SAP gives — more for most, fewer for `GetAdtTypes` (100 of 375 object types) —, and one request is kept in flight.
@@ -116,7 +116,7 @@ consumer on the 24.2 contract can notice them.
 
 ### Migration
 
-See [MIGRATION-24.3](docs/MIGRATION-24.3.md) for each case.
+See [MIGRATION-25.0](docs/MIGRATION-25.0.md) for each case.
 
 - **Required arguments:** pass `row_number: 100` (`GetSqlQuery`) or `max_rows: 100` (`GetTableContents`, `HandlerGetData`) for the former answer, and `max_objects: 50` (`MemorySnapshotGet`, `MemorySnapshotDelta`).
 - **The former defaults:** a consumer that relied on another default passes it: `maxResults: 100`, `max_results: 50`, `max_depth: 5`, `maxDepth: 1`, `max_includes: 50`, `top: 10`, `max_findings: 100`, `row_number: 100` (`AmdpDebugGetTable`), `max_item_count: 999` (`GetAdtTypes`); without one a call now reads what SAP gives, which can be far more or, for `GetAdtTypes`, fewer. For the old parallelism start with `--requests-in-flight=8`.

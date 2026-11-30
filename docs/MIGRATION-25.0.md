@@ -1,14 +1,13 @@
-# Migrating to 24.3.0
+# Migrating to 25.0.0
 
-24.3.0 is a minor, but by the owner's decision it carries one change a caller on the 24.2 contract
-must act on: **the server chooses no limit of its own** ([#391](https://github.com/fr0ster/mcp-abap-adt/issues/391),
+25.0.0 is a major for one change a caller on the 24.x contract must act on: **the server chooses no limit of its own** ([#391](https://github.com/fr0ster/mcp-abap-adt/issues/391),
 [#400](https://github.com/fr0ster/mcp-abap-adt/pull/400)). Every count, depth and parallelism is
 now the consumer's or SAP's: two arguments become required, and the defaults the server used to
-fill in are gone. Everything else in 24.3.0 adds tools or reads and changes no existing call.
+fill in are gone. Everything else in 25.0.0 adds tools or reads and changes no existing call.
 Go through the section that fits how you use the server; the [CHANGELOG](../CHANGELOG.md) has
 every item.
 
-The packages are the eighteen of 24.2.x, all at **24.3.0**, every sibling range at `^24.3.0`. The
+The packages are the eighteen of 24.2.x, all at **25.0.0**, every sibling range at `^25.0.0`. The
 ADT dependencies move to `@mcp-abap-adt/adt-clients` 49, `@mcp-abap-adt/adt-strategies` 0.30 and
 `@mcp-abap-adt/interfaces-adt` 34.2; `@mcp-abap-adt/adt-code-analyzer` 0.1.1 is new (the outline
 views and `GetSourcePart`).
@@ -92,7 +91,7 @@ checks them on `package_name`: the restrictions check the write tools alone
 ## Activation and table settings: no change for a caller
 
 The activation tools and `UpdateTableSettings` / compact `HandlerUpdate` `TABLE_SETTINGS` send the
-same requests and answer as in 24.2: with adt-clients 49 the server itself reads the inactive
+same requests and answer as in 24.2.2: with adt-clients 49 the server itself reads the inactive
 objects after a checklist that leaves the outcome open (`src/lib/strategies/activationJudged.ts`),
 and the table settings are read with their ETag, patched and written whole with `If-Match` — the
 same GET and PUT under the same lock. An embedder that calls `@mcp-abap-adt/adt-clients` directly
@@ -102,8 +101,8 @@ follows the library's MIGRATION-49.
 
 - `messageClassMessage.create` and `messageClassMessage.delete` of `DEFAULT_ADT_HEADERS` /
   `AdtOperation` (`@mcp-abap-adt/lib/adt-headers`) are deprecated: they have no effect since
-  adt-clients 48 (the message tools send `messageClassMessage.update`) and are removed in the next
-  major.
+  adt-clients 48 (the message tools send `messageClassMessage.update`) and are removed in a later
+  major (they stay in 25.0.0: removing them is not part of this release).
 - `DEFAULT_ADT_HEADERS` gains `tableSettings.updateMetadata` (the table settings PUT) and the type
   group pairs; a header port that states every operation states them too.
 - `requestsInFlight` (`BaseMcpServer`, `EmbeddableMcpServer`, `HandlerExporter`) and

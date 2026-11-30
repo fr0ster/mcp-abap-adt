@@ -23,7 +23,7 @@ The model works in four steps, each optional:
 2. **Outline.** It reads the kinds of elements with their counts, then the elements of the kinds
    or names it wants.
 3. **Part.** It reads one element, several elements, or a line range inside one element.
-4. **Partial update** (the next minor; 24.3.0 is reads only). It replaces an element by name and kind, adds one, or sends a diff
+4. **Partial update** (the next minor; 25.0.0 is reads only). It replaces an element by name and kind, adds one, or sends a diff
    relative to the element it read. The server merges that into the whole source and writes the
    whole source.
 
@@ -760,7 +760,7 @@ called, without reading any of them:
 
 ## 7. Partial update (next minor)
 
-24.3.0 is reads only (the goal); this section is the next minor's design, kept so it starts from it.
+25.0.0 is reads only (the goal); this section is the next minor's design, kept so it starts from it.
 
 ### 7.1 The layer
 
@@ -971,7 +971,7 @@ dependency order. So:
    (`readNavigationTarget`), `@mcp-abap-adt/adt-clients` 49.0.0 (`getNavigationTarget`; it
    depends on adt-strategies), `@mcp-abap-adt/adt-clients-legacy` (its peer is adt-clients),
    `@mcp-abap-adt/adt-code-analyzer` 0.1.0 (first release).
-3. mcp-abap-adt 24.3.0.
+3. mcp-abap-adt 25.0.0.
 
 ## 11. SAP_BASIS 7.40
 

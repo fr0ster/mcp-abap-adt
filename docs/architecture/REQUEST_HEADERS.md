@@ -8,8 +8,8 @@ describes the members, the default pairs, how the library sends and corrects the
 embedder and a direct adt-clients consumer do.
 
 Versions: `@mcp-abap-adt/adt-clients` `^49.0.0`, `@mcp-abap-adt/interfaces-adt` `^34.2.0`,
-`@mcp-abap-adt/adt-strategies` `^0.30.0`, `@mcp-abap-adt/lib` 24.3.0 (the pairs below are unchanged since adt-clients 36.0.2,
-but for the rows whose source names a later release: the table settings' write of adt-clients 49 and the type groups of 24.3.0). The source of every pair
+`@mcp-abap-adt/adt-strategies` `^0.30.0`, `@mcp-abap-adt/lib` 25.0.0 (the pairs below are unchanged since adt-clients 36.0.2,
+but for the rows whose source names a later release: the table settings' write of adt-clients 49 and the type groups of 25.0.0). The source of every pair
 below is adt-clients' `docs/usage/MIGRATION-36.md` (shipped in the package,
 `node_modules/@mcp-abap-adt/adt-clients/docs/usage/MIGRATION-36.md`): its tables "The pairs 35.0.0 sent", "The completed pairs,
 measured" and "The corrected pairs, measured".
@@ -484,10 +484,10 @@ adt-clients 48 has no message `create` or `delete`: the three message tools send
 
 | Member | Accept | Content-Type | Source |
 |---|---|---|---|
-| `activate` | `application/xml` | `application/vnd.sap.adt.activation+xml` | 24.3.0, as adt-clients measured them (fr0ster/mcp-abap-adt-clients#305) |
-| `create` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | 24.3.0, as above |
-| `delete` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | 24.3.0, as above |
-| `update` | `text/plain` | `text/plain; charset=utf-8` | 24.3.0, as above |
+| `activate` | `application/xml` | `application/vnd.sap.adt.activation+xml` | 25.0.0, as adt-clients measured them (fr0ster/mcp-abap-adt-clients#305) |
+| `create` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | 25.0.0, as above |
+| `delete` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | 25.0.0, as above |
+| `update` | `text/plain` | `text/plain; charset=utf-8` | 25.0.0, as above |
 
 #### `utils`
 

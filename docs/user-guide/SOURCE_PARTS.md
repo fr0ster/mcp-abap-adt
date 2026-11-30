@@ -6,7 +6,7 @@ far beyond any context. So a model can read an ABAP object's source whole, as
 before, or in the parts it needs: first its size, then its outline, then any
 element of it. The design is [`docs/architecture/SOURCE_PARTS.md`](../architecture/SOURCE_PARTS.md).
 
-In 24.3.0 these are reads only. Changing one part (replacing an element or a
+In 25.0.0 these are reads only. Changing one part (replacing an element or a
 diff, written whole under the lock) comes in the next minor.
 
 They are served on premise and on ABAP Cloud (on the cloud, programs and

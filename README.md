@@ -502,6 +502,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 **Analysis and search**:
 - **🔎 Where-used and search**: `GetWhereUsed`, `SearchObject`, `SearchSource` (ABAP source text inside packages), `GetObjectsByType`, `GetObjectsList`
 - **🧭 Structure and metadata**: `GetObjectOutline` (components with their source lines), `GetObjectStructure`, `GetObjectInfo`, `DescribeByList`, `GetObjectNodeFromCache`, `GetTypeInfo`, `GetAdtTypes`, `GetTransaction`
+- **📖 ABAP keyword documentation**: `GetAbapKeywordDocumentation` (the system's own documentation: a page for a word or phrase, or a topic a link names), compact `HandlerSystem` `keyword_documentation`
 
 **Test and quality**:
 - **✅ ATC**: `RunATC`, `GetATCRunStatus`, `GetATCFindings` — one run over several objects, findings read back by worklist; `ListATCResults`, `GetATCResult` — the stored ATC results, central and users' runs

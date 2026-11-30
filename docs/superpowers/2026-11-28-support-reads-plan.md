@@ -255,8 +255,8 @@ are gone. The branch is #404's, rebased onto main.
 
 1. **The scope in the documents.** The goal, the spec and this plan state the narrowed scope,
    the measured table and what moves out. One commit.
-2. **The refusal codes** `support_read_not_eligible` and `support_read_not_served`, with
-   their fixed words (§4.5, §4.6). Unit test first.
+2. **The refusal code** `support_read_not_served`, with its fixed words (§4.5, §4.6); no
+   `support_read_not_eligible` (§4.5). Unit test first.
 3. **The eligibility table** (`src/lib/supportReads/eligibility.ts`): the three keyword
    documentation forms per kind (§4.5), each eligible row naming its live test, with its unit
    test; its equality with `available_in` and the compact action's kinds.

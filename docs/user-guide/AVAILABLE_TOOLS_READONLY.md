@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads, which run in the background by default. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 137
+- Total tools: 138
 
 ## Navigation
 
@@ -152,6 +152,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
     - [RuntimeGetDumpById](#runtimegetdumpbyid-read-only-system)
     - [RuntimeAnalyzeProfilerTrace](#runtimeanalyzeprofilertrace-read-only-system)
     - [RuntimeListFeeds](#runtimelistfeeds-read-only-system)
+    - [GetAbapKeywordDocumentation](#getabapkeyworddocumentation-read-only-system)
     - [RuntimeListSystemMessages](#runtimelistsystemmessages-read-only-system)
     - [RuntimeGetGatewayErrorLog](#runtimegetgatewayerrorlog-read-only-system)
     - [GetWhereUsed](#getwhereused-read-only-system)
@@ -1834,6 +1835,22 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
+<a id="getabapkeyworddocumentation-read-only-system"></a>
+#### GetAbapKeywordDocumentation (Read-Only / System)
+**Description:** [read-only] Reads the ABAP keyword documentation of the system: its page for a word or phrase, or a topic a documentation link names, with the page's text and links. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+
+**Source:** `src/handlers/system/readonly/handleGetAbapKeywordDocumentation.ts`
+
+**Parameters:**
+- `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `language` (string, optional) - The documentation's language, as a link carries it or as asked; without it, the system's default answers.
+- `query` (string, optional) - A word or phrase to search the documentation for. Give query or topic, not both.
+- `topic` (string, optional) - A topic name, as a documentation link of an earlier answer carries it (its object). Give query or topic, not both.
+- `topic_version` (string, optional) - The version that documentation link carries, sent as given; taken only with topic.
+
+---
+
 <a id="runtimelistsystemmessages-read-only-system"></a>
 #### RuntimeListSystemMessages (Read-Only / System)
 **Description:** [read-only] Lists the system messages of the SAP system, the ones SM02 shows, optionally by one author. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
@@ -2278,4 +2295,4 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-11-30*

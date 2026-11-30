@@ -499,7 +499,7 @@ unreadable success stays a success.
 
 | `detail` | Answer |
 |---|---|
-| `terse` (default) | Text, written by the listing writer:<br>• `# title <title>`<br>• the page text as one line<br>• `# links <count>`<br>• one TSV row per link, in page order: `topic`, object, version (`-` for `null`), language (`-` for `null`), label, href; or `other`, href, label |
+| `terse` (default) | Text, written by the listing writer:<br>• `# title <title>`<br>• `# text <the page text as one line>`<br>• `# links <count>`<br>• a header `kind object version language label href`, then one TSV row per link, in page order: `topic`, object, version (`-` for `null`), language (`-` for `null`), label, href; or `other`, `-`, `-`, `-`, label, href |
 | `medium`, `full` | JSON `{ title, text, links, versions }`, the whole `docuPage` reading |
 | `raw` | The HTML as sent |
 
@@ -547,15 +547,19 @@ How the table is used:
   - on `legacy` the full tools are not registered (`available_in`);
   - the compact action is left out of the schemas registered for `legacy`
     (`statedEnvironment`, as `subResources.ts` reads it).
-- **The guarantee is at call time.** A form that is not eligible on the stated kind is
-  refused `support_read_not_eligible` before any request, the discovery read included:
-  "this read is not served on this kind of system; nothing was sent".
-- A unit test keeps the table, `available_in` and the compact schemas equal.
+- **No call-time eligibility refusal.** As built, every offered form is eligible on every kind
+  the tool is offered on (query and topic on premise and cloud; the position form offered
+  nowhere; `legacy` listing nothing), so no call can reach an ineligible form and no
+  `support_read_not_eligible` code exists. A form made ineligible later brings the refusal with
+  it.
+- A unit test keeps the table and `available_in` equal.
 
 **Runtime: discovery.**
 
-`src/lib/supportReads/served.ts` reads the discovery once per system key with
-`utilDiscoveryTemplates`. It keeps the answer as `abapGit/availability.ts` keeps its own:
+`src/lib/supportReads/served.ts` reads the discovery once per connection with
+`utilDiscoveryTemplates` (as built: the handler holds the connection, not the system key the
+server's abapGit gate is handed; a background long read's own session reads its own). It
+keeps the answer as `abapGit/availability.ts` keeps its own:
 
 - one read is shared by concurrent callers;
 - a failed or `undefined` read is not kept, and answers "not served";
@@ -592,8 +596,9 @@ The requests each refusal sends:
   - `topic_version` without `topic`;
   - a property `GetAbapKeywordDocumentation` does not declare;
   - an unknown `detail`.
-- **`support_read_not_eligible`** and **`support_read_not_served`**: new `ServerRefusal`
-  codes in `src/lib/auth/serverRefusal.ts`, with the fixed words of §4.5.
+- **`support_read_not_served`**: a new `ServerRefusal` code in
+  `src/lib/auth/serverRefusal.ts`, with the fixed words of §4.5 (no `support_read_not_eligible`:
+  §4.5).
 - **The existing refusals** apply as they do to every tool: `system_type_required`, a denied
   action, a `background` on a non-long call.
 - **SAP's own answers** (§4.4) are failures, not refusals.
@@ -671,7 +676,8 @@ asserts the eligibility condition of its form, as §3.3 defines it:
     case-insensitively, to the topic asked for (§3.3);
   - a no-hit query: the "Not found" page as a success.
 
-  Each runs once in the call (`background: false`) and once in the background.
+  Each runs in the call (`background: false`); the background run of the long read is the unit
+  long-tool tests' (`longTools/`), on a recording connection.
 - **Compact:** one call of the action through `HandlerSystem`.
 
 ### 4.8 Docs

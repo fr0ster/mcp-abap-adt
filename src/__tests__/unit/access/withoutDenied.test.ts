@@ -196,6 +196,7 @@ describe('withoutDenied', () => {
           'HandlerSystem.package_tree',
           'HandlerSystem.transports',
           'HandlerSystem.atc_*',
+          'HandlerSystem.keyword_documentation',
         ),
       ).includes('HandlerSystem'),
       false,

@@ -655,6 +655,11 @@ describe('the MCP tool surface', () => {
    * ABAP object's source by the addresses or refs of the outline's parts
    * view, located by `@mcp-abap-adt/adt-code-analyzer`. Every other row was
    * checked unchanged.
+   *
+   * **24.3.0: `GetAbapKeywordDocumentation` arrived** (system group, on
+   * premise and cloud, a long read): the ABAP keyword documentation of the
+   * system, through adt-clients 49's `getKeywordDocumentation()`. Every other
+   * row was checked unchanged.
    */
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(

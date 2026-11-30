@@ -320,6 +320,17 @@ value of the constant named `ACCEPT_FUNCTION_GROUP`, gets a **406** from this
 system, which serves v3. The client's own read sends `*/*`, and so does the
 capture.
 
+## The ABAP keyword documentation (from adt-clients-v49.0.0)
+
+`read-keyword-documentation-{query,topic,topic-link,no-hit}-{abap-cloud,s4-2025}--01-*` and
+`refusal-keyword-documentation-version-1-{abap-cloud,s4-2025}--01-topic`: the pages of
+`/sap/bc/adt/docu/abap/langu` recorded 2026-11-28 by a GET-only probe on ABAP cloud (trial) and
+on premise (S/4HANA 2025), scrubbed of host, user fields (`SAPUSER01`), `sap-client` and the
+application server name. Taken from fr0ster/mcp-abap-adt-clients at tag `adt-clients-v49.0.0`
+(`packages/adt-clients/corpus/adt/answers/`, by `git show` of each file); each sidecar carries the
+page's links (`links`) as the probe counted them. Read by
+`unit/keywordDocumentation/keywordDocumentation.test.ts` and `unit/pins/keywordDocumentation.pins.test.ts`.
+
 ## Validation is not a check run
 
 Two different questions, two different documents, and the word "check" appears

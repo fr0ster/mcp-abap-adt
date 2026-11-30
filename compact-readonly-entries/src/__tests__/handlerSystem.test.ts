@@ -1,5 +1,5 @@
 /**
- * `HandlerSystem` (D25, DO21): one compact tool, eight actions, each the
+ * `HandlerSystem` (D25, DO21): one compact tool, nine actions, each the
  * call of exactly one full tool's entry, picked by `action` alone.
  *
  * Each case runs real adt-clients code over a recording connection declared
@@ -23,6 +23,7 @@ import {
   type ToolArgs,
 } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleGetAbapKeywordDocumentation,
   handleGetATCFindings,
   handleGetATCResult,
   handleGetPackageTree,
@@ -88,6 +89,13 @@ const FULL: Readonly<
     tool: 'GetATCResult',
     call: defineTool(D.GetATCResult, handleGetATCResult).call,
   },
+  keyword_documentation: {
+    tool: 'GetAbapKeywordDocumentation',
+    call: defineTool(
+      D.GetAbapKeywordDocumentation,
+      handleGetAbapKeywordDocumentation,
+    ).call,
+  },
 };
 
 /** Each action's arguments: valid, enough for its first request. Placeholder names only. */
@@ -100,6 +108,7 @@ const ARGS: Readonly<Record<SystemAction, ToolArgs>> = {
   atc_findings: { worklist_id: 'WORKLIST_A' },
   atc_results: { created_by: '*' },
   atc_result: { display_id: 'RESULT_A' },
+  keyword_documentation: { query: 'placeholder' },
 };
 
 /** A well-typed argument only another action takes, per action. */
@@ -112,6 +121,7 @@ const FOREIGN: Readonly<Record<SystemAction, ToolArgs>> = {
   atc_findings: { package_name: 'ZPKG_A' },
   atc_results: { worklist_id: 'WORKLIST_A' },
   atc_result: { packages: ['Z*'] },
+  keyword_documentation: { display_id: 'RESULT_A' },
 };
 
 /** A wrong-typed argument only another action takes, per action. */
@@ -124,6 +134,7 @@ const FOREIGN_WRONG: Readonly<Record<SystemAction, ToolArgs>> = {
   atc_findings: { package_name: 5 },
   atc_results: { worklist_id: 9 },
   atc_result: { packages: 'Z*' },
+  keyword_documentation: { display_id: 1 },
 };
 
 /** A wrong-typed or ill-valued argument of the action itself, per action. */
@@ -136,6 +147,7 @@ const MALFORMED: Readonly<Record<SystemAction, ToolArgs>> = {
   atc_findings: { worklist_id: 7 },
   atc_results: { created_by: '*', age_min: '1' },
   atc_result: { display_id: 'RESULT_A', detail: 'everything' },
+  keyword_documentation: { query: 'placeholder', topic: 'TOPIC_A' },
 };
 
 /** What a call answered, thrown or returned, as text. */
@@ -202,6 +214,7 @@ function recordingTargets() {
     atc_findings: double('atc_findings'),
     atc_results: double('atc_results'),
     atc_result: double('atc_result'),
+    keyword_documentation: double('keyword_documentation'),
   };
   return { seen, targets };
 }
@@ -231,7 +244,7 @@ describe('HandlerSystem', () => {
     SYSTEM_ACTIONS.map((action) => [action, variant] as const),
   );
 
-  it('offers exactly the eight actions, each one full tool', () => {
+  it('offers exactly the nine actions, each one full tool', () => {
     assert.deepStrictEqual(SYSTEM_ACTIONS, [
       'search_source',
       'search_object',
@@ -241,6 +254,7 @@ describe('HandlerSystem', () => {
       'atc_findings',
       'atc_results',
       'atc_result',
+      'keyword_documentation',
     ]);
     assert.deepStrictEqual(
       Object.values(FULL).map((full) => full.tool),
@@ -253,6 +267,7 @@ describe('HandlerSystem', () => {
         'GetATCFindings',
         'ListATCResults',
         'GetATCResult',
+        'GetAbapKeywordDocumentation',
       ],
     );
   });
@@ -473,7 +488,35 @@ describe('HandlerSystem', () => {
     }
   });
 
-  for (const [action, variant] of perVariant) {
+  // keyword_documentation's full tool is strict (the spec, §4.2): another
+  // action's argument given with it is refused by name, nothing sent.
+  for (const variant of VARIANTS) {
+    it(
+      format(
+        "a well-typed argument of another action is refused by keyword_documentation's strict tool on %s",
+        variant,
+      ),
+      async () => {
+        const foreign = await run(
+          variant,
+          systemOf('keyword_documentation', {
+            ...ARGS.keyword_documentation,
+            ...FOREIGN.keyword_documentation,
+          }),
+        );
+        assert.equal(foreign.sent, 0);
+        assert.ok(
+          foreign.answered.includes('Unrecognized key'),
+          foreign.answered,
+        );
+        assert.ok(foreign.answered.includes('display_id'), foreign.answered);
+      },
+    );
+  }
+
+  for (const [action, variant] of perVariant.filter(
+    ([action]) => action !== 'keyword_documentation',
+  )) {
     it(
       format(
         'a well-typed argument of another action is dropped: %s on %s',

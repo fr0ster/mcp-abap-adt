@@ -185,6 +185,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   GetAdtTypes: 'lists the object types',
   GetATCFindings: 'runs ATC or reads its findings',
   GetATCResult: 'reads a stored ATC result',
+  GetAbapKeywordDocumentation: 'reads a page of the keyword documentation',
   GetATCRunStatus: 'runs ATC or reads its findings',
   GetBehaviorDefinitionVersionDiff:
     'reads the version list, or a listed version by its own address',

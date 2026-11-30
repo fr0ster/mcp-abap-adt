@@ -26,6 +26,7 @@ import {
   type ToolResultLike,
 } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleGetAbapKeywordDocumentation,
   handleGetATCFindings,
   handleGetATCResult,
   handleGetPackageTree,
@@ -62,6 +63,10 @@ const SYSTEM_TARGETS = {
   atc_findings: defineTool(D.GetATCFindings, handleGetATCFindings).call,
   atc_results: defineTool(D.ListATCResults, handleListATCResults).call,
   atc_result: defineTool(D.GetATCResult, handleGetATCResult).call,
+  keyword_documentation: defineTool(
+    D.GetAbapKeywordDocumentation,
+    handleGetAbapKeywordDocumentation,
+  ).call,
 } as const satisfies Readonly<Record<SystemAction, SystemTarget>>;
 
 type HandlerSystemArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;

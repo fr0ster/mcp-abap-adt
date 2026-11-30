@@ -63,6 +63,7 @@ export type ServerRefusalCode =
   | 'abapgit_url_refused'
   | 'abapgit_endpoint_refused'
   | 'abapgit_not_admitted'
+  | 'support_read_not_served'
   | AccessRefusalCode;
 
 /**
@@ -81,6 +82,13 @@ export type AccessRefusalCode =
  */
 export const ABAPGIT_NOT_SERVED_WORDS =
   'abapGit is not served by this system: its discovery does not list it, or could not be read; nothing was sent';
+
+/**
+ * A keyword documentation read on a system whose discovery does not list
+ * what its form needs, or could not be read (the goal's "Availability").
+ */
+export const SUPPORT_READ_NOT_SERVED_WORDS =
+  "this system's discovery does not list this read, or could not be read; the read was not sent";
 
 /** Link or pull while an allowed-packages or allowed-requests entry is configured (spec §4.3). */
 export const ABAPGIT_IMPORT_NOT_ALLOWED_WORDS =
@@ -507,6 +515,7 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   long_session_unavailable: LONG_SESSION_UNAVAILABLE_WORDS,
   connection_provider_failed: CONNECTION_PROVIDER_FAILED_WORDS,
   abapgit_not_served: ABAPGIT_NOT_SERVED_WORDS,
+  support_read_not_served: SUPPORT_READ_NOT_SERVED_WORDS,
   abapgit_import_not_allowed: ABAPGIT_IMPORT_NOT_ALLOWED_WORDS,
   abapgit_background_not_declared: ABAPGIT_BACKGROUND_NOT_DECLARED_WORDS,
   abapgit_package_required: ABAPGIT_PACKAGE_REQUIRED_WORDS,

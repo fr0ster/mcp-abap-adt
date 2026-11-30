@@ -118,6 +118,8 @@ const LONG_BY_REQUESTS: Readonly<
   GetObjectInfo: 'chained',
   DescribeByList: 'chained',
   SearchSource: 'chained',
+  // The discovery read first (when none is kept), then the page.
+  GetAbapKeywordDocumentation: 'chained',
   HandlerDumpList: 'independent',
 };
 

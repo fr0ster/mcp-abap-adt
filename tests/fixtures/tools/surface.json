@@ -1411,6 +1411,12 @@
   },
   {
     "group": "system",
+    "name": "GetAbapKeywordDocumentation",
+    "inputs": "background, query, topic, topic_version, language, detail",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "system",
     "name": "RuntimeListSystemMessages",
     "inputs": "user, max_results, from, to",
     "available_in": "cloud, onprem"

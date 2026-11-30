@@ -40,6 +40,7 @@ import { TOOL_DEFINITION as GetStructure } from '../../handlers/structure/high/h
 import { TOOL_DEFINITION as GetPackageTree } from '../../handlers/system/high/handleGetPackageTree.js';
 import { TOOL_DEFINITION as GetNodeStructureLow } from '../../handlers/system/low/handleGetNodeStructure.js';
 import { TOOL_DEFINITION as GetVirtualFoldersLow } from '../../handlers/system/low/handleGetVirtualFolders.js';
+import { TOOL_DEFINITION as GetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
 import { TOOL_DEFINITION as GetObjectOutline } from '../../handlers/system/readonly/handleGetObjectOutline.js';
 import { TOOL_DEFINITION as GetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
 import { TOOL_DEFINITION as GetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
@@ -65,6 +66,7 @@ import { TOOL_DEFINITION as GetUnitTestResult } from '../../handlers/unit_test/h
 import { TOOL_DEFINITION as GetUnitTestStatus } from '../../handlers/unit_test/high/handleGetUnitTestStatus.js';
 
 export const READ_DEFINITIONS = {
+  GetAbapKeywordDocumentation,
   GetBehaviorDefinition,
   GetBehaviorImplementation,
   GetClass,

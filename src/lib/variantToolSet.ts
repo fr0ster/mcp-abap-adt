@@ -364,6 +364,7 @@ export const TOOLS_WITHOUT_NEED: ReadonlySet<string> = new Set([
   'RuntimeAnalyzeProfilerTrace',
   'RuntimeListFeeds',
   'RuntimeListSystemMessages',
+  'GetAbapKeywordDocumentation',
   'RuntimeGetGatewayErrorLog',
   'GetSqlQuery',
   'GetWhereUsed',

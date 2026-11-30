@@ -74,6 +74,7 @@ export {
   handleGetNodeStructureOnce,
 } from '../../handlers/system/low/handleGetNodeStructure.js';
 export { handleGetVirtualFolders } from '../../handlers/system/low/handleGetVirtualFolders.js';
+export { handleGetAbapKeywordDocumentation } from '../../handlers/system/readonly/handleGetAbapKeywordDocumentation.js';
 export { handleGetObjectStructure } from '../../handlers/system/readonly/handleGetObjectStructure.js';
 export { handleGetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl.js';
 export { handleGetSqlQuery } from '../../handlers/system/readonly/handleGetSqlQuery.js';

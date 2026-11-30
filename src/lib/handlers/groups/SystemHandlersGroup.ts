@@ -25,6 +25,10 @@ import {
 import { TOOL_DEFINITION as DescribeByList_Tool } from '../../../handlers/system/readonly/handleDescribeByList';
 import { handleDescribeByList } from '../../../handlers/system/readonly/handleDescribeByList.js';
 import {
+  TOOL_DEFINITION as GetAbapKeywordDocumentation_Tool,
+  handleGetAbapKeywordDocumentation,
+} from '../../../handlers/system/readonly/handleGetAbapKeywordDocumentation';
+import {
   TOOL_DEFINITION as GetAdtTypes_Tool,
   handleGetAdtTypes,
 } from '../../../handlers/system/readonly/handleGetAllTypes';
@@ -143,6 +147,10 @@ export class SystemHandlersGroup extends BaseHandlerGroup {
         handleRuntimeAnalyzeProfilerTrace,
       ),
       defineTool(RuntimeListFeeds_Tool, handleRuntimeListFeeds),
+      defineTool(
+        GetAbapKeywordDocumentation_Tool,
+        handleGetAbapKeywordDocumentation,
+      ),
       defineTool(
         RuntimeListSystemMessages_Tool,
         handleRuntimeListSystemMessages,

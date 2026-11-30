@@ -48,6 +48,12 @@
     "sends": "in ADT batch envelopes (POST /sap/bc/adt/communication/batch): every object's first read (a program's or include's source GET, a function group's nodestructure POST, then its includes node), then per depth up to 20 the source GET of every include first reached there; objects reads several objects in the same envelopes; for a single class one metadata GET; sequential reads where the system has no communication batch"
   },
   {
+    "tool": "GetAbapKeywordDocumentation",
+    "set": "full",
+    "handler": "src/handlers/system/readonly/handleGetAbapKeywordDocumentation.ts#handleGetAbapKeywordDocumentation",
+    "sends": "the discovery GET (/sap/bc/adt/discovery) when no answer is kept for the connection, then one GET /sap/bc/adt/docu/abap/langu?query=… or ?object=…[&language=…][&version=…]"
+  },
+  {
     "tool": "RuntimeListFeeds",
     "set": "full",
     "handler": "src/handlers/system/readonly/handleRuntimeListFeeds.ts#handleRuntimeListFeeds",

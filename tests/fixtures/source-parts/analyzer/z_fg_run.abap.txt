@@ -1,0 +1,4 @@
+FUNCTION z_fg_run.
+*"  IMPORTING
+*"     VALUE(IV) TYPE  I
+ENDFUNCTION.

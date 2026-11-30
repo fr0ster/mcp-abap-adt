@@ -44,9 +44,10 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. **New in 24.2.0*
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
 **Work with agents**
-- **MCP prompts** (**new in 24.2.0**): nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `where_used`, `transport`, compact `-ro` also `check`) — [MCP Prompts](docs/user-guide/PROMPTS.md).
+- **MCP prompts** (**new in 24.2.0**): nine ready-made requests — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — that a client shows as slash commands, each answering the tools to call in order; every binary on onprem and cloud (the `-ro` ones `get`, `check`, `where_used`, `transport`) — [MCP Prompts](docs/user-guide/PROMPTS.md).
 - **Terse answers** (**new in 24.2.0**): every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries, `-ro` included) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
+- **Read envelopes**: collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries, `-ro` included) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 - **Background long reads**: where-used, search, package walks and other long reads answer a handle at once and are read or cancelled later, in every binary — [Background runs](docs/user-guide/README.md#background-runs-of-the-long-reads).
 - **Tool search texts**: every tool carries keywords for BM25 and a sentence for vector search beside its description — [Tool Search](docs/user-guide/TOOL_SEARCH.md).
 - **Long session by `state_handle`**: keep one SAP session across a run of calls over Streamable HTTP — `SessionOpen` / `SessionClose` (compact `HandlerSession`), the `-http` binaries — [Held state and the long session](http/README.md#held-state-and-the-long-session).
@@ -350,6 +351,12 @@ happens, and `action: 'answers'` reads each call's answer by its number — the 
 gives outside batch mode for what SAP answered. The full binaries serve no batch mode; their
 debugger batch reads its answers with `DebugBatchAnswers`.
 
+The core binaries (the `-ro` ones included) batch reads by an explicit handle instead:
+`CreateReadEnvelope` answers an `envelope_handle`; a read called with it is recorded under the
+next number and sends nothing; `ExecuteReadEnvelope` sends every recorded read together and
+answers each by its number; `DiscardReadEnvelope` and `ListReadEnvelopes` end or list the open
+envelopes. See [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
+
 A tool that builds a request from an earlier answer is refused in batch mode — a high-level
 create or update, a fallback after a `404`, a poll. Run such work as phases, each its own batch,
 with the single-step tools: create (compact `HandlerCreate`, one request), lock (`HandlerLock`;
@@ -373,6 +380,11 @@ is the answer. To bound it, start with `--batch-parts-per-envelope=<parts>`
 (`MCP_BATCH_PARTS_PER_ENVELOPE`, YAML `batch.partsPerEnvelope`): the most parts (requests) in one
 envelope, each read's requests kept together. 24.2.1 and earlier split at 300 reads in some of
 those tools; `--batch-parts-per-envelope=300` gives about that size.
+
+Where such a tool reads one request at a time instead (`SearchSource` on a destination without an
+ADT batch, the package walks with descriptions), the server keeps one request in flight unless the
+consumer sets more: `--requests-in-flight=<requests>` (`MCP_REQUESTS_IN_FLIGHT`, YAML
+`requests.inFlight`). Over RFC it is always one. 24.2.2 and earlier kept 8.
 
 ## Prompts
 
@@ -470,7 +482,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🎓 Classes**: `GetClass`, `CreateClass`, `UpdateClass`, `DeleteClass`, `CheckClass`, `ActivateClass`, and the local includes: `Get`/`Update`/`Delete` of `LocalDefinitions`, `LocalTypes`, `LocalMacros`, `LocalTestClass`
 - **🔌 Interfaces**: `GetInterface`, `CreateInterface`, `UpdateInterface`, `DeleteInterface`, `CheckInterface`, `ActivateInterface`
 - **📝 Programs** (onprem): `GetProgram`, `CreateProgram`, `UpdateProgram`, `DeleteProgram`, `CheckProgram`, `ActivateProgram`
-- **📋 Includes**: `GetInclude` (source or metadata), `GetIncludesList` (recursive), `GetMainPrograms` (onprem); writes onprem: `CreateInclude`, `UpdateInclude`, `UpdateIncludeMetadata`, `DeleteInclude`, `ActivateInclude`
+- **📋 Includes**: `GetInclude` (source or metadata), `GetIncludesList` (recursive), `GetMainPrograms`; writes onprem: `CreateInclude`, `UpdateInclude`, `UpdateIncludeMetadata`, `DeleteInclude`, `ActivateInclude`
 - **🧩 Function groups and modules**: `GetFunctionGroup`, `CreateFunctionGroup`, `UpdateFunctionGroup`, `DeleteFunctionGroup`, `CheckFunctionGroup`, `ActivateFunctionGroup`; `GetFunctionModule`, `CreateFunctionModule`, `UpdateFunctionModule`, `DeleteFunctionModule`, `CheckFunctionModule`, `ActivateFunctionModule`; function includes: `GetFunctionInclude`, `CreateFunctionInclude`, `UpdateFunctionInclude`, `DeleteFunctionInclude`, `ListFunctionGroupIncludes`, `ListFunctionModules`
 - **📦 Packages**: `GetPackage`, `GetPackageContents`, `GetPackageTree`, `CreatePackage` (a structure package or a local (LOCAL) package needs no `super_package`, new in 24.2.0), `UpdatePackage`, `DeletePackage`, `CheckPackage`
 - **🏗️ Domains and data elements**: `GetDomain`, `CreateDomain`, `UpdateDomain`, `DeleteDomain`, `CheckDomain`, `ActivateDomain`; `GetDataElement`, `CreateDataElement`, `UpdateDataElement`, `DeleteDataElement`, `CheckDataElement`, `ActivateDataElement`
@@ -483,7 +495,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **📋 Metadata extensions**: `GetMetadataExtension`, `CreateMetadataExtension`, `UpdateMetadataExtension`, `DeleteMetadataExtension`, `CheckMetadataExtension`, `ActivateMetadataExtension`
 - **🌐 Service definitions and bindings**: `GetServiceDefinition`, `CreateServiceDefinition`, `UpdateServiceDefinition`, `DeleteServiceDefinition`, `ActivateServiceDefinition`; `GetServiceBinding`, `CreateServiceBinding`, `UpdateServiceBinding`, `DeleteServiceBinding`, `ActivateServiceBinding`, `ValidateServiceBinding`, `ListServiceBindingTypes`; `GetServiceBindingPreviewUrl` — the browser URL of a published binding's Fiori preview, beside its OData service and `$metadata` URLs (OData V2 and V4)
 - **✉️ Message classes**: `GetMessageClass`, `CreateMessageClass`, `UpdateMessageClass`, `DeleteMessageClass`, and one message: `GetMessageClassMessage`, `CreateMessageClassMessage`, `UpdateMessageClassMessage`, `DeleteMessageClassMessage`
-- **🔍 Enhancements**: `GetEnhancements`, `GetEnhancementSpot`, `GetEnhancementImpl` (onprem)
+- **🔍 Enhancements**: `GetEnhancements`, `GetEnhancementSpot`, `GetEnhancementImpl` (ABAP Cloud answers its read `403`, passed on as SAP gave it)
 - **⚡ Activation**: `ActivateObjects` — one object or a list, together, text elements included; `GetInactiveObjects` lists what waits for activation
 - **🕓 Versions and drafts**: `GetObjectVersions`, `GetObjectVersionSource`, `GetObjectVersionDiff`, and per type (`Get<Type>Versions`, `…VersionSource`, `…VersionDiff`); `GetObjectDraft` — whether an object holds an unactivated change, and whose
 
@@ -879,6 +891,13 @@ wins over the environment, which wins over the configuration file):
 `false` in a higher form turns them off again. A value other than empty, null, `true` or `false`
 stops the start; an empty value or YAML null counts as not given, as for every parameter, and the
 next form decides.
+
+**How many records.** The count is the consumer's, and required: `row_number` (`GetSqlQuery`),
+`max_rows` (`GetTableContents`, `HandlerGetData`), sent to SAP as given. SAP refuses `0` (and a
+negative count) with `400`, and 2147483646 is the largest count it accepts (measured on the BTP
+ABAP environment, 2026-11-27). When fewer records come back than the selection holds, the answer
+says so in its head — `# rows 50 of 899, cut at row_number 50` — and at `medium` / `full` in
+`rows_listed` against `total_rows`, with `cut_by`.
 
 On Streamable HTTP and SSE it is a start parameter of the server; no request header turns it on.
 Without it the tools are not listed, and a call of one is answered that the tool is not found.

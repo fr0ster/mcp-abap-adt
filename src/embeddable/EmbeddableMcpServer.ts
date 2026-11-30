@@ -6,6 +6,7 @@ import type { IAccessChecks } from '../lib/access/accessChecks.js';
 import type { AdtHeaderPairs } from '../lib/adtHeaders/AdtHeaderPairs.js';
 import type { IBackgroundRuns } from '../lib/backgroundRuns/contract.js';
 import type { InstanceBatch } from '../lib/batch/InstanceBatch.js';
+import type { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes.js';
 import { noopLogger } from '../lib/handlerLogger.js';
 import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
 import { DataHandlersGroup } from '../lib/handlers/groups/DataHandlersGroup.js';
@@ -32,6 +33,7 @@ import type {
 } from '../lib/requestSystemResolution.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
+import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import type { HeldLocks } from '../lib/state/heldLocks.js';
 import type { StateLogger } from '../lib/state/InstanceState.js';
 import type { IAdtSystemContext } from '../lib/systemContext.js';
@@ -121,11 +123,23 @@ export interface EmbeddableMcpServerBaseOptions {
    */
   lineMatchStrategy?: LineMatchStrategy;
   /**
+   * The analyzer the source-parts reads call (`GetSourcePart`, the outline
+   * views): `codeAnalyzer(client, connection)` builds it per call. Absent:
+   * the shipped one, `shippedCodeAnalyzer`.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory;
+  /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries: a positive whole number, else the constructor throws. Absent: no
    * bound — a phase's independent reads go in one envelope.
    */
   partsPerEnvelope?: number;
+  /**
+   * The consumer's bound on the requests a call keeps in flight at once
+   * where it reads several objects one request each: a positive whole
+   * number, else the constructor throws. Absent: one at a time.
+   */
+  requestsInFlight?: number;
 
   /**
    * The corrected request header pairs of the systems this instance talks
@@ -143,6 +157,16 @@ export interface EmbeddableMcpServerBaseOptions {
    * `batch_mode_unavailable`.
    */
   batch?: InstanceBatch;
+
+  /**
+   * The owner of this instance's read envelopes, created by the embedder for
+   * this instance alone — `new InstanceEnvelopes({ keepRawParts,
+   * openEnvelopes })`, `openEnvelopes` the consumer's bound on the open
+   * envelopes (a positive whole number, else the owner's constructor
+   * throws; absent, no bound) — never shared with another instance.
+   * Absent: the envelope tools answer `envelopes_unavailable`.
+   */
+  envelopes?: InstanceEnvelopes;
 
   /**
    * The locks this instance takes, created by the embedder for this instance
@@ -356,10 +380,17 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       ...(options.lineMatchStrategy !== undefined && {
         lineMatchStrategy: options.lineMatchStrategy,
       }),
+      ...(options.codeAnalyzer !== undefined && {
+        codeAnalyzer: options.codeAnalyzer,
+      }),
       ...(options.partsPerEnvelope !== undefined && {
         partsPerEnvelope: options.partsPerEnvelope,
       }),
+      ...(options.requestsInFlight !== undefined && {
+        requestsInFlight: options.requestsInFlight,
+      }),
       ...(options.batch !== undefined && { batch: options.batch }),
+      ...(options.envelopes !== undefined && { envelopes: options.envelopes }),
       ...(options.heldLocks !== undefined && {
         heldLocks: options.heldLocks,
       }),

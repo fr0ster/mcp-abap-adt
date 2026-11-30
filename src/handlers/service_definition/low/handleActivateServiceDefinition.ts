@@ -6,13 +6,16 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getServiceDefinition().activate from @mcp-abap-adt/adt-clients 19.
  */
 
-import { serviceDefinitionDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import {
+  buildObjectUri,
+  serviceDefinitionDocuments,
+} from '@mcp-abap-adt/adt-clients';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -54,12 +57,14 @@ export async function handleActivateServiceDefinition(
     { tool: 'ActivateServiceDefinitionLow', detail },
     () =>
       withAdtHeaders(context, 'serviceDefinition.activate', (headers) =>
-        createAdtClient(connection, logger)
-          .getServiceDefinition(resultsFor(serviceDefinitionDocuments))
-          .activate(
-            { serviceDefinitionName },
-            { headers, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(serviceDefinitionName, 'SRVD/SRV')],
+          (analyse) =>
+            createAdtClient(connection, logger)
+              .getServiceDefinition(resultsFor(serviceDefinitionDocuments))
+              .activate({ serviceDefinitionName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

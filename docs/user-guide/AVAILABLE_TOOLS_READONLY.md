@@ -2,10 +2,10 @@
 
 Generated from the tool definitions the server builds (not from docs).
 
-Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads, which run in the background by default. Batch mode is the compact binaries' (`HandlerBatch`, [BATCH_MODE.md](BATCH_MODE.md)): none is served here. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
+Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads, which run in the background by default. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 82
+- Total tools: 138
 
 ## Navigation
 
@@ -30,25 +30,71 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
     - [DiscardBackgroundRun](#discardbackgroundrun-read-only-background-run)
   - [Behavior Definition](#read-only-behavior-definition)
     - [GetBehaviorDefinition](#getbehaviordefinition-read-only-behavior-definition)
+    - [CheckBehaviorDefinition](#checkbehaviordefinition-read-only-behavior-definition)
   - [Behavior Implementation](#read-only-behavior-implementation)
     - [GetBehaviorImplementation](#getbehaviorimplementation-read-only-behavior-implementation)
   - [Class](#read-only-class)
     - [GetClass](#getclass-read-only-class)
+    - [GetLocalDefinitions](#getlocaldefinitions-read-only-class)
+    - [GetLocalTypes](#getlocaltypes-read-only-class)
+    - [GetLocalMacros](#getlocalmacros-read-only-class)
+    - [GetLocalTestClass](#getlocaltestclass-read-only-class)
+    - [CheckClass](#checkclass-read-only-class)
   - [Common](#read-only-common)
     - [GetObjectVersions](#getobjectversions-read-only-common)
     - [GetObjectDraft](#getobjectdraft-read-only-common)
     - [GetObjectVersionSource](#getobjectversionsource-read-only-common)
     - [GetObjectVersionDiff](#getobjectversiondiff-read-only-common)
+    - [GetClassVersions](#getclassversions-read-only-common)
+    - [GetClassVersionSource](#getclassversionsource-read-only-common)
+    - [GetClassVersionDiff](#getclassversiondiff-read-only-common)
+    - [GetProgramVersions](#getprogramversions-read-only-common)
+    - [GetProgramVersionSource](#getprogramversionsource-read-only-common)
+    - [GetProgramVersionDiff](#getprogramversiondiff-read-only-common)
+    - [GetInterfaceVersions](#getinterfaceversions-read-only-common)
+    - [GetInterfaceVersionSource](#getinterfaceversionsource-read-only-common)
+    - [GetInterfaceVersionDiff](#getinterfaceversiondiff-read-only-common)
+    - [GetFunctionModuleVersions](#getfunctionmoduleversions-read-only-common)
+    - [GetFunctionModuleVersionSource](#getfunctionmoduleversionsource-read-only-common)
+    - [GetFunctionModuleVersionDiff](#getfunctionmoduleversiondiff-read-only-common)
+    - [GetTableVersions](#gettableversions-read-only-common)
+    - [GetTableVersionSource](#gettableversionsource-read-only-common)
+    - [GetTableVersionDiff](#gettableversiondiff-read-only-common)
+    - [GetStructureVersions](#getstructureversions-read-only-common)
+    - [GetStructureVersionSource](#getstructureversionsource-read-only-common)
+    - [GetStructureVersionDiff](#getstructureversiondiff-read-only-common)
+    - [GetDdlVersions](#getddlversions-read-only-common)
+    - [GetDdlVersionSource](#getddlversionsource-read-only-common)
+    - [GetDdlVersionDiff](#getddlversiondiff-read-only-common)
+    - [GetBehaviorDefinitionVersions](#getbehaviordefinitionversions-read-only-common)
+    - [GetBehaviorDefinitionVersionSource](#getbehaviordefinitionversionsource-read-only-common)
+    - [GetBehaviorDefinitionVersionDiff](#getbehaviordefinitionversiondiff-read-only-common)
+    - [GetMetadataExtensionVersions](#getmetadataextensionversions-read-only-common)
+    - [GetMetadataExtensionVersionSource](#getmetadataextensionversionsource-read-only-common)
+    - [GetMetadataExtensionVersionDiff](#getmetadataextensionversiondiff-read-only-common)
+    - [GetTableTypeVersions](#gettabletypeversions-read-only-common)
   - [Data Element](#read-only-data-element)
     - [GetDataElement](#getdataelement-read-only-data-element)
+    - [CheckDataElement](#checkdataelement-read-only-data-element)
   - [Ddl](#read-only-ddl)
     - [GetDdl](#getddl-read-only-ddl)
+    - [CheckDdl](#checkddl-read-only-ddl)
+  - [Ddlx](#read-only-ddlx)
+    - [CheckMetadataExtension](#checkmetadataextension-read-only-ddlx)
+  - [Debugger](#read-only-debugger)
+    - [MemorySnapshotList](#memorysnapshotlist-read-only-debugger)
+    - [MemorySnapshotGet](#memorysnapshotget-read-only-debugger)
+    - [MemorySnapshotDelta](#memorysnapshotdelta-read-only-debugger)
   - [Domain](#read-only-domain)
     - [GetDomain](#getdomain-read-only-domain)
+    - [CheckDomain](#checkdomain-read-only-domain)
   - [Enhancement](#read-only-enhancement)
     - [GetEnhancements](#getenhancements-read-only-enhancement)
     - [GetEnhancementSpot](#getenhancementspot-read-only-enhancement)
     - [GetEnhancementImpl](#getenhancementimpl-read-only-enhancement)
+  - [Function](#read-only-function)
+    - [CheckFunctionGroup](#checkfunctiongroup-read-only-function)
+    - [CheckFunctionModule](#checkfunctionmodule-read-only-function)
   - [Function Group](#read-only-function-group)
     - [GetFunctionGroup](#getfunctiongroup-read-only-function-group)
   - [Function Include](#read-only-function-include)
@@ -63,6 +109,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
     - [GetMainPrograms](#getmainprograms-read-only-include)
   - [Interface](#read-only-interface)
     - [GetInterface](#getinterface-read-only-interface)
+    - [CheckInterface](#checkinterface-read-only-interface)
   - [Leftover Session](#read-only-leftover-session)
     - [ListLeftoverSessions](#listleftoversessions-read-only-leftover-session)
   - [Message Class](#read-only-message-class)
@@ -73,19 +120,31 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
   - [Package](#read-only-package)
     - [GetPackageContents](#getpackagecontents-read-only-package)
     - [GetPackage](#getpackage-read-only-package)
+    - [CheckPackage](#checkpackage-read-only-package)
   - [Program](#read-only-program)
     - [GetProgram](#getprogram-read-only-program)
+    - [CheckProgram](#checkprogram-read-only-program)
+  - [Read Envelope](#read-only-read-envelope)
+    - [CreateReadEnvelope](#createreadenvelope-read-only-read-envelope)
+    - [ExecuteReadEnvelope](#executereadenvelope-read-only-read-envelope)
+    - [DiscardReadEnvelope](#discardreadenvelope-read-only-read-envelope)
+    - [ListReadEnvelopes](#listreadenvelopes-read-only-read-envelope)
   - [Search](#read-only-search)
     - [SearchObject](#searchobject-read-only-search)
     - [GetObjectsList](#getobjectslist-read-only-search)
     - [GetObjectsByType](#getobjectsbytype-read-only-search)
   - [Service Binding](#read-only-service-binding)
     - [GetServiceBinding](#getservicebinding-read-only-service-binding)
+    - [ListServiceBindingTypes](#listservicebindingtypes-read-only-service-binding)
+    - [ValidateServiceBinding](#validateservicebinding-read-only-service-binding)
   - [Service Definition](#read-only-service-definition)
     - [GetServiceDefinition](#getservicedefinition-read-only-service-definition)
+  - [Source](#read-only-source)
+    - [GetSourcePart](#getsourcepart-read-only-source)
   - [Structure](#read-only-structure)
     - [GetStructuresList](#getstructureslist-read-only-structure)
     - [GetStructure](#getstructure-read-only-structure)
+    - [CheckStructure](#checkstructure-read-only-structure)
   - [System](#read-only-system)
     - [GetServiceBindingPreviewUrl](#getservicebindingpreviewurl-read-only-system)
     - [GetTypeInfo](#gettypeinfo-read-only-system)
@@ -111,9 +170,11 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
   - [Table](#read-only-table)
     - [GetTableSettings](#gettablesettings-read-only-table)
     - [GetTable](#gettable-read-only-table)
+    - [CheckTable](#checktable-read-only-table)
     - [GetTableContents](#gettablecontents-read-only-table)
   - [Table Type](#read-only-table-type)
     - [GetTableType](#gettabletype-read-only-table-type)
+    - [CheckTableType](#checktabletype-read-only-table-type)
   - [Text Elements](#read-only-text-elements)
     - [GetTextElements](#gettextelements-read-only-text-elements)
   - [Transport](#read-only-transport)
@@ -232,7 +293,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `check_variant` (string, optional) - ATC check variant. Omitted, the system's own default variant is used.
-- `max_findings` (integer, optional (default: 100)) - Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Default 100.
+- `max_findings` (integer, optional) - Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.
 - `objects` (array, required) - The objects to check. One run may cover several; each needs a name and a type.
 - `wait` (boolean, optional (default: false)) - Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.
 
@@ -251,20 +312,21 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getatcfindings-read-only-atc"></a>
 #### GetATCFindings (Read-Only / Atc)
-**Description:** [read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+**Description:** [read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/atc/high/handleGetATCFindings.ts`
 
 **Parameters:**
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `worklist_id` (string, required) - Worklist identifier an ATC run answered.
 
 ---
 
 <a id="listatcresults-read-only-atc"></a>
 #### ListATCResults (Read-Only / Atc)
-**Description:** [read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+**Description:** [read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/atc/high/handleListATCResults.ts`
 
@@ -275,12 +337,13 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `central_only` (boolean, optional) - true lists central results only; absent lists every kind.
 - `created_by` (string, required) - Whose results: a user name, or * for every user.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 
 ---
 
 <a id="getatcresult-read-only-atc"></a>
 #### GetATCResult (Read-Only / Atc)
-**Description:** [read-only] Reads a stored ATC result by its display ID: its findings and the counts per priority. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+**Description:** [read-only] Reads a stored ATC result by its display ID: its findings and the counts per priority. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/atc/high/handleGetATCResult.ts`
 
@@ -288,6 +351,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `display_id` (string, required) - Display ID of a stored ATC result.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 
 ---
 
@@ -332,7 +396,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getbehaviordefinition-read-only-behavior-definition"></a>
 #### GetBehaviorDefinition (Read-Only / Behavior Definition)
-**Description:** [read-only] Reads the current source code of a RAP behavior definition (BDEF), or its metadata.
+**Description:** [read-only] Reads the current source code of a RAP behavior definition (BDEF), or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/behavior_definition/high/handleGetBehaviorDefinition.ts`
 
@@ -341,9 +405,24 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 **Parameters:**
 - `behavior_definition_name` (string, required) - BehaviorDefinition name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkbehaviordefinition-read-only-behavior-definition"></a>
+#### CheckBehaviorDefinition (Read-Only / Behavior Definition)
+**Description:** [read-only] Checks the syntax of a RAP behavior definition (BDEF).
+
+**Source:** `src/handlers/behavior_definition/high/handleCheckBehaviorDefinition.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `name` (string, required) - BehaviorDefinition name.
+- `version` (string, optional, one of: `active`, `inactive`) - Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
 
 ---
 
@@ -352,7 +431,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getbehaviorimplementation-read-only-behavior-implementation"></a>
 #### GetBehaviorImplementation (Read-Only / Behavior Implementation)
-**Description:** [read-only] Reads the current source code of a RAP behavior implementation class (CLAS), or its metadata.
+**Description:** [read-only] Reads the current source code of a RAP behavior implementation class (CLAS), or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/behavior_implementation/high/handleGetBehaviorImplementation.ts`
 
@@ -361,7 +440,8 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 **Parameters:**
 - `behavior_implementation_name` (string, required) - BehaviorImplementation name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
@@ -372,7 +452,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getclass-read-only-class"></a>
 #### GetClass (Read-Only / Class)
-**Description:** [read-only] Reads the current source code of an ABAP class (CLAS), or its metadata.
+**Description:** [read-only] Reads the current source code of an ABAP class (CLAS), or its metadata. The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/class/high/handleGetClass.ts`
 
@@ -381,9 +461,93 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 **Parameters:**
 - `class_name` (string, required) - Class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="getlocaldefinitions-read-only-class"></a>
+#### GetLocalDefinitions (Read-Only / Class)
+**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS).
+
+**Source:** `src/handlers/class/high/handleGetLocalDefinitions.ts`
+
+**Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `class_name` (string, required) - Parent class name.
+- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
+- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="getlocaltypes-read-only-class"></a>
+#### GetLocalTypes (Read-Only / Class)
+**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS).
+
+**Source:** `src/handlers/class/high/handleGetLocalTypes.ts`
+
+**Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `class_name` (string, required) - Parent class name.
+- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
+- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="getlocalmacros-read-only-class"></a>
+#### GetLocalMacros (Read-Only / Class)
+**Description:** [read-only] Reads the local macros of an ABAP class (CLAS).
+
+**Source:** `src/handlers/class/high/handleGetLocalMacros.ts`
+
+**Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `class_name` (string, required) - Parent class name.
+- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
+- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="getlocaltestclass-read-only-class"></a>
+#### GetLocalTestClass (Read-Only / Class)
+**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS).
+
+**Source:** `src/handlers/class/high/handleGetLocalTestClass.ts`
+
+**Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `class_name` (string, required) - Parent class name.
+- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
+- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkclass-read-only-class"></a>
+#### CheckClass (Read-Only / Class)
+**Description:** [read-only] Checks the syntax of an ABAP class (CLAS) as stored or as the source given.
+
+**Source:** `src/handlers/class/high/handleCheckClass.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `class_name` (string, required) - Class name.
+- `source_code` (string, optional) - Optional: source code to validate. If provided, validates hypothetical code without creating object. Must include complete CLASS DEFINITION and IMPLEMENTATION sections.
+- `version` (string, optional, one of: `active`, `inactive`) - Version to check: 'active' (last activated) or 'inactive' (current unsaved). Default: active.
 
 ---
 
@@ -392,12 +556,13 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getobjectversions-read-only-common"></a>
 #### GetObjectVersions (Read-Only / Common)
-**Description:** [read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS) or other versioned object.
+**Description:** [read-only] Reads the version history of an ABAP class (CLAS), program (PROG), interface (INTF), function module (FUGR), table (TABL), structure (TABL), CDS view (DDLS) or other versioned object. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersions.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `function_group_name` (string, optional) - Owning function group name. Required when object_type is function_module.
 - `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `table_type`) - Object type.
@@ -406,18 +571,20 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getobjectdraft-read-only-common"></a>
 #### GetObjectDraft (Read-Only / Common)
-**Description:** [read-only] Reads whether an ABAP class (CLAS), interface (INTF), program (PROG), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose.
+**Description:** [read-only] Reads whether an ABAP class (CLAS), interface (INTF), program (PROG), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/common/readonly/handleGetObjectDraft.ts`
 
 **Parameters:**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `function_group_name` (string, optional) - The function group of a FUNCTION_MODULE (required for it).
 - `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `PROGRAM`, `INCLUDE`, `INTERFACE`, `CLASS`, `BEHAVIOR_IMPLEMENTATION`, `FUNCTION_MODULE`, `FUNCTION_GROUP`, `DDL`, `BEHAVIOR_DEFINITION`, `METADATA_EXTENSION`, `SERVICE_DEFINITION`, `TABLE`, `STRUCTURE`, `DOMAIN`, `DATA_ELEMENT`, `TABLE_TYPE`) - Object type.
 
-**On ABAP Cloud (`cloud`):** [read-only] Reads whether an ABAP class (CLAS), interface (INTF), function module (FUGR), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose.
+**On ABAP Cloud (`cloud`):** [read-only] Reads whether an ABAP class (CLAS), interface (INTF), function module (FUGR), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Parameters (`cloud`):**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `function_group_name` (string, optional) - The function group of a FUNCTION_MODULE (required for it).
 - `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `INTERFACE`, `CLASS`, `BEHAVIOR_IMPLEMENTATION`, `FUNCTION_MODULE`, `FUNCTION_GROUP`, `DDL`, `BEHAVIOR_DEFINITION`, `METADATA_EXTENSION`, `SERVICE_DEFINITION`, `TABLE`, `STRUCTURE`, `DOMAIN`, `DATA_ELEMENT`, `TABLE_TYPE`) - Object type.
@@ -426,26 +593,346 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getobjectversionsource-read-only-common"></a>
 #### GetObjectVersionSource (Read-Only / Common)
-**Description:** [read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS) or other versioned object from its version history.
+**Description:** [read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS) or other versioned object from its version history. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersionSource.ts`
 
 **Parameters:**
 - `content_uri` (string, required) - Opaque content_uri of a version, from the object's version history.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`) - Object type (the same value the version history was read with).
 
 ---
 
 <a id="getobjectversiondiff-read-only-common"></a>
 #### GetObjectVersionDiff (Read-Only / Common)
-**Description:** [read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them.
+**Description:** [read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersionDiff.ts`
 
 **Parameters:**
 - `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version (from the object's version history).
 - `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version (from the object's version history).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`) - Object type (the same value the version history was read with).
+
+---
+
+<a id="getclassversions-read-only-common"></a>
+#### GetClassVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of an ABAP class (CLAS).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `class_name` (string, required) - ABAP class name.
+
+---
+
+<a id="getclassversionsource-read-only-common"></a>
+#### GetClassVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of an ABAP class (CLAS) from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP class's version history.
+
+---
+
+<a id="getclassversiondiff-read-only-common"></a>
+#### GetClassVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same ABAP class (CLAS) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP class's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP class's version history.
+
+---
+
+<a id="getprogramversions-read-only-common"></a>
+#### GetProgramVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of an ABAP program (PROG), on ABAP Cloud one of SAP's standard programs.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `program_name` (string, required) - ABAP program name.
+
+---
+
+<a id="getprogramversionsource-read-only-common"></a>
+#### GetProgramVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of an ABAP program (PROG), on ABAP Cloud one of SAP's standard programs from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP program's version history.
+
+---
+
+<a id="getprogramversiondiff-read-only-common"></a>
+#### GetProgramVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same ABAP program (PROG) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP program's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP program's version history.
+
+---
+
+<a id="getinterfaceversions-read-only-common"></a>
+#### GetInterfaceVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of an ABAP interface (INTF).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `interface_name` (string, required) - ABAP interface name.
+
+---
+
+<a id="getinterfaceversionsource-read-only-common"></a>
+#### GetInterfaceVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of an ABAP interface (INTF) from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP interface's version history.
+
+---
+
+<a id="getinterfaceversiondiff-read-only-common"></a>
+#### GetInterfaceVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same ABAP interface (INTF) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP interface's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP interface's version history.
+
+---
+
+<a id="getfunctionmoduleversions-read-only-common"></a>
+#### GetFunctionModuleVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of an ABAP function module (FUGR).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `function_group_name` (string, required) - Owning function group name (required).
+- `function_module_name` (string, required) - ABAP function module name.
+
+---
+
+<a id="getfunctionmoduleversionsource-read-only-common"></a>
+#### GetFunctionModuleVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of an ABAP function module (FUGR) from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP function module's version history.
+
+---
+
+<a id="getfunctionmoduleversiondiff-read-only-common"></a>
+#### GetFunctionModuleVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same ABAP function module (FUGR) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP function module's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP function module's version history.
+
+---
+
+<a id="gettableversions-read-only-common"></a>
+#### GetTableVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of an ABAP table (TABL).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `table_name` (string, required) - ABAP table name.
+
+---
+
+<a id="gettableversionsource-read-only-common"></a>
+#### GetTableVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of an ABAP table (TABL) from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP table's version history.
+
+---
+
+<a id="gettableversiondiff-read-only-common"></a>
+#### GetTableVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same ABAP table (TABL) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP table's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP table's version history.
+
+---
+
+<a id="getstructureversions-read-only-common"></a>
+#### GetStructureVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of an ABAP structure (TABL).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `structure_name` (string, required) - ABAP structure name.
+
+---
+
+<a id="getstructureversionsource-read-only-common"></a>
+#### GetStructureVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of an ABAP structure (TABL) from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP structure's version history.
+
+---
+
+<a id="getstructureversiondiff-read-only-common"></a>
+#### GetStructureVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same ABAP structure (TABL) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP structure's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP structure's version history.
+
+---
+
+<a id="getddlversions-read-only-common"></a>
+#### GetDdlVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of a CDS view (DDLS).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `ddl_name` (string, required) - CDS view name.
+
+---
+
+<a id="getddlversionsource-read-only-common"></a>
+#### GetDdlVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of a CDS view (DDLS) from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the CDS view's version history.
+
+---
+
+<a id="getddlversiondiff-read-only-common"></a>
+#### GetDdlVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same CDS view (DDLS) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the CDS view's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the CDS view's version history.
+
+---
+
+<a id="getbehaviordefinitionversions-read-only-common"></a>
+#### GetBehaviorDefinitionVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of a RAP behavior definition (BDEF).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `behavior_definition_name` (string, required) - RAP behavior definition name.
+
+---
+
+<a id="getbehaviordefinitionversionsource-read-only-common"></a>
+#### GetBehaviorDefinitionVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of a RAP behavior definition (BDEF) from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the RAP behavior definition's version history.
+
+---
+
+<a id="getbehaviordefinitionversiondiff-read-only-common"></a>
+#### GetBehaviorDefinitionVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same RAP behavior definition (BDEF) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the RAP behavior definition's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the RAP behavior definition's version history.
+
+---
+
+<a id="getmetadataextensionversions-read-only-common"></a>
+#### GetMetadataExtensionVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of a CDS metadata extension (DDLX).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `metadata_extension_name` (string, required) - CDS metadata extension name.
+
+---
+
+<a id="getmetadataextensionversionsource-read-only-common"></a>
+#### GetMetadataExtensionVersionSource (Read-Only / Common)
+**Description:** [read-only] Reads an older version of the source code of a CDS metadata extension (DDLX) from its version history.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri` (string, required) - Opaque content_uri of a version, from the CDS metadata extension's version history.
+
+---
+
+<a id="getmetadataextensionversiondiff-read-only-common"></a>
+#### GetMetadataExtensionVersionDiff (Read-Only / Common)
+**Description:** [read-only] Reads two versions of the same CDS metadata extension (DDLX) from its version history and compares them.
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the CDS metadata extension's version history.
+- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the CDS metadata extension's version history.
+
+---
+
+<a id="gettabletypeversions-read-only-common"></a>
+#### GetTableTypeVersions (Read-Only / Common)
+**Description:** [read-only] Reads the version history of an ABAP table type (TTYP).
+
+**Source:** `src/handlers/common/high/objectVersionTools.ts`
+
+**Parameters:**
+- `table_type_name` (string, required) - ABAP table type name.
 
 ---
 
@@ -454,7 +941,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getdataelement-read-only-data-element"></a>
 #### GetDataElement (Read-Only / Data Element)
-**Description:** [read-only] Reads an ABAP data element (DTEL) at the version asked, with its domain (DOMA) or built-in type, its labels, search help, package (DEVC) and description.
+**Description:** [read-only] Reads an ABAP data element (DTEL) at the version asked, with its domain (DOMA) or built-in type, its labels, search help, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/data_element/high/handleGetDataElement.ts`
 
@@ -462,7 +949,22 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `data_element_name` (string, required) - Data element name.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkdataelement-read-only-data-element"></a>
+#### CheckDataElement (Read-Only / Data Element)
+**Description:** [read-only] Checks the syntax of an ABAP data element (DTEL).
+
+**Source:** `src/handlers/data_element/high/handleCheckDataElement.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `data_element_name` (string, required) - Data element name.
+- `version` (string, optional, one of: `active`, `inactive`) - Which version to check. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
 
 ---
 
@@ -471,7 +973,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getddl-read-only-ddl"></a>
 #### GetDdl (Read-Only / Ddl)
-**Description:** [read-only] Reads the current source code of a CDS view (DDLS) or classic DDL view, or its metadata.
+**Description:** [read-only] Reads the current source code of a CDS view (DDLS) or classic DDL view, or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/ddl/high/handleGetDdl.ts`
 
@@ -480,9 +982,88 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 **Parameters:**
 - `ddl_name` (string, required) - DDL source name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkddl-read-only-ddl"></a>
+#### CheckDdl (Read-Only / Ddl)
+**Description:** [read-only] Checks the syntax of a CDS view (DDLS) as stored or as the source given.
+
+**Source:** `src/handlers/ddl/high/handleCheckDdl.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `ddl_name` (string, required) - CDS view name to check, passed as ddl_name.
+- `ddl_source` (string, optional) - Optional: DDL source code to validate instead of the saved version.
+- `version` (string, optional, one of: `active`, `inactive`) - Version to check: 'active' or 'inactive'. Without `version` the active version is checked.
+
+---
+
+<a id="read-only-ddlx"></a>
+### Read-Only / Ddlx
+
+<a id="checkmetadataextension-read-only-ddlx"></a>
+#### CheckMetadataExtension (Read-Only / Ddlx)
+**Description:** [read-only] Checks the syntax of a CDS metadata extension (DDLX).
+
+**Source:** `src/handlers/ddlx/high/handleCheckMetadataExtension.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `name` (string, required) - Metadata extension name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`) - Which version to check: 'active' (default) or 'inactive', the unsaved one right after a write. This endpoint does not fall back to whichever exists.
+
+---
+
+<a id="read-only-debugger"></a>
+### Read-Only / Debugger
+
+<a id="memorysnapshotlist-read-only-debugger"></a>
+#### MemorySnapshotList (Read-Only / Debugger)
+**Description:** [read-only] Lists the memory snapshots the system holds, of one user when asked.
+
+**Source:** `src/handlers/debugger/debug/handleMemorySnapshotList.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `user` (string, optional) - Only the snapshots of this SAP user.
+
+---
+
+<a id="memorysnapshotget-read-only-debugger"></a>
+#### MemorySnapshotGet (Read-Only / Debugger)
+**Description:** [read-only] Reads one memory snapshot in a view: its header, memory by kind, largest objects, an object's children or its referrers.
+
+**Source:** `src/handlers/debugger/debug/handleMemorySnapshotGet.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `key` (string, optional) - Object key, for children and references.
+- `max_objects` (integer, required) - Most objects in a ranking, children or references answer, required; SAP requires a count for these views.
+- `snapshot_id` (string, required) - Snapshot id.
+- `view` (string, optional (default: overview), one of: `header`, `overview`, `ranking`, `children`, `references`) - header: the snapshot; overview: memory by kind; ranking: the largest objects; children: what an object holds; references: what holds an object.
+
+---
+
+<a id="memorysnapshotdelta-read-only-debugger"></a>
+#### MemorySnapshotDelta (Read-Only / Debugger)
+**Description:** [read-only] Compares two memory snapshots in a view: memory by kind, largest objects, an object's children or its referrers.
+
+**Source:** `src/handlers/debugger/debug/handleMemorySnapshotDelta.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `from_id` (string, required) - Snapshot id to compare from.
+- `key` (string, optional) - Object key, for children and references.
+- `max_objects` (integer, required) - Most objects in a ranking, children or references answer, required; SAP requires a count for these views.
+- `to_id` (string, required) - Snapshot id to compare to.
+- `view` (string, optional (default: overview), one of: `overview`, `ranking`, `children`, `references`) - overview: memory by kind; ranking: the largest objects; children: what an object holds; references: what holds an object.
 
 ---
 
@@ -491,7 +1072,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getdomain-read-only-domain"></a>
 #### GetDomain (Read-Only / Domain)
-**Description:** [read-only] Reads an ABAP domain (DOMA) at the version asked, with its data type, length, output format, value table, fixed values, package (DEVC) and description.
+**Description:** [read-only] Reads an ABAP domain (DOMA) at the version asked, with its data type, length, output format, value table, fixed values, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/domain/high/handleGetDomain.ts`
 
@@ -499,7 +1080,22 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `domain_name` (string, required) - Domain name.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkdomain-read-only-domain"></a>
+#### CheckDomain (Read-Only / Domain)
+**Description:** [read-only] Checks the syntax of an ABAP domain (DOMA).
+
+**Source:** `src/handlers/domain/high/handleCheckDomain.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `domain_name` (string, required) - Domain name.
+- `version` (string, optional, one of: `active`, `inactive`) - Which version to check. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
 
 ---
 
@@ -516,7 +1112,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `detailed` (boolean, optional) - [read-only] true: every field of each enhancement, as read; false (default): each enhancement by name, type and source. Either way every object read is answered, one without enhancements with total_enhancements 0
 - `include_nested` (boolean, optional) - [read-only] true: also the enhancements of every include of a program or function group
-- `max_includes` (integer, optional) - [read-only] With include_nested: how many includes are read (default 50)
+- `max_includes` (integer, optional) - [read-only] With include_nested: how many includes are read; absent, every include found
 - `object_name` (string, optional) - Name of the ABAP object (with object_type; or give objects)
 - `object_type` (string, optional) - [read-only] Type of the ABAP object
 - `objects` (array, optional) - [read-only] Several objects, read together (give this or object_name and object_type)
@@ -547,18 +1143,51 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
+<a id="read-only-function"></a>
+### Read-Only / Function
+
+<a id="checkfunctiongroup-read-only-function"></a>
+#### CheckFunctionGroup (Read-Only / Function)
+**Description:** [read-only] Checks the syntax of an ABAP function group (FUGR).
+
+**Source:** `src/handlers/function/high/handleCheckFunctionGroup.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `function_group_name` (string, required) - Function group name.
+- `version` (string, optional, one of: `active`, `inactive`) - Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
+
+---
+
+<a id="checkfunctionmodule-read-only-function"></a>
+#### CheckFunctionModule (Read-Only / Function)
+**Description:** [read-only] Checks the syntax of an ABAP function module (FUGR) of a function group (FUGR).
+
+**Source:** `src/handlers/function/high/handleCheckFunctionModule.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `function_group_name` (string, required) - Function group name containing the function module.
+- `function_module_name` (string, required) - Function module name.
+- `version` (string, optional, one of: `active`, `inactive`) - Version to check: 'active' or 'inactive'. Default: active.
+
+---
+
 <a id="read-only-function-group"></a>
 ### Read-Only / Function Group
 
 <a id="getfunctiongroup-read-only-function-group"></a>
 #### GetFunctionGroup (Read-Only / Function Group)
-**Description:** [read-only] Reads an ABAP function group (FUGR) at the version asked, with its package (DEVC), description and contents.
+**Description:** [read-only] Reads an ABAP function group (FUGR) at the version asked, with its package (DEVC), description and contents. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/function_group/high/handleGetFunctionGroup.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `function_group_name` (string, required) - FunctionGroup name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
@@ -593,15 +1222,16 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getfunctioninclude-read-only-function-include"></a>
 #### GetFunctionInclude (Read-Only / Function Include)
-**Description:** [read-only] Reads the current source code of an include (FUGR) of an ABAP function group (FUGR), or its metadata.
+**Description:** [read-only] Reads the current source code of an include (FUGR) of an ABAP function group (FUGR), or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/function_include/readonly/handleGetFunctionInclude.ts`
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `function_group_name` (string, required) - Function group containing the include.
 - `include_name` (string, required) - Include name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
@@ -612,7 +1242,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getfunctionmodule-read-only-function-module"></a>
 #### GetFunctionModule (Read-Only / Function Module)
-**Description:** [read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata.
+**Description:** [read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata, with envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/function_module/high/handleGetFunctionModule.ts`
 
@@ -620,9 +1250,10 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `function_group_name` (string, required) - Function group containing the function module.
 - `function_module_name` (string, required) - Function module name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
@@ -633,7 +1264,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getinclude-read-only-include"></a>
 #### GetInclude (Read-Only / Include)
-**Description:** [read-only] Reads the current source code of an ABAP include (PROG), or its metadata.
+**Description:** [read-only] Reads the current source code of an ABAP include (PROG), or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/include/readonly/handleGetInclude.ts`
 
@@ -641,8 +1272,9 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `include_name` (string, required) - Include name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional, one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
@@ -666,12 +1298,13 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getmainprograms-read-only-include"></a>
 #### GetMainPrograms (Read-Only / Include)
-**Description:** [read-only] Reads the main programs (PROG) of an ABAP include (PROG): each program that includes it, or the function group (FUGR) it belongs to.
+**Description:** [read-only] Reads the main programs (PROG) of an ABAP include (PROG): each program that includes it, or the function group (FUGR) it belongs to. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/include/readonly/handleGetMainPrograms.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `include_name` (string, required) - Include name.
 
 ---
@@ -681,7 +1314,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getinterface-read-only-interface"></a>
 #### GetInterface (Read-Only / Interface)
-**Description:** [read-only] Reads the current source code of an ABAP interface (INTF), or its metadata.
+**Description:** [read-only] Reads the current source code of an ABAP interface (INTF), or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/interface/high/handleGetInterface.ts`
 
@@ -689,10 +1322,25 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `interface_name` (string, required) - Interface name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkinterface-read-only-interface"></a>
+#### CheckInterface (Read-Only / Interface)
+**Description:** [read-only] Checks the syntax of an ABAP interface (INTF).
+
+**Source:** `src/handlers/interface/high/handleCheckInterface.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `interface_name` (string, required) - Interface name.
+- `version` (string, optional, one of: `active`, `inactive`) - Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
 
 ---
 
@@ -715,23 +1363,25 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getmessageclass-read-only-message-class"></a>
 #### GetMessageClass (Read-Only / Message Class)
-**Description:** [read-only] Reads an ABAP message class (MSAG): its messages with their numbers and texts, and its master language.
+**Description:** [read-only] Reads an ABAP message class (MSAG): its messages with their numbers and texts, and its master language. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/message_class/high/handleGetMessageClass.ts`
 
 **Parameters:**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `message_class_name` (string, required) - Message class name.
 
 ---
 
 <a id="getmessageclassmessage-read-only-message-class"></a>
 #### GetMessageClassMessage (Read-Only / Message Class)
-**Description:** [read-only] Reads one message of an ABAP message class (MSAG) at its active version, with its number, text, self-explanatory and long-text flags, last changer and change time.
+**Description:** [read-only] Reads one message of an ABAP message class (MSAG) at its active version, with its number, text, self-explanatory and long-text flags, last changer and change time. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/message_class/high/handleGetMessageClassMessage.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `message_class_name` (string, required) - Parent message class name.
 - `msgno` (string, required) - Message number (e.g., "001").
 
@@ -742,7 +1392,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getmetadataextension-read-only-metadata-extension"></a>
 #### GetMetadataExtension (Read-Only / Metadata Extension)
-**Description:** [read-only] Reads the current source code of a CDS metadata extension (DDLX), or its metadata.
+**Description:** [read-only] Reads the current source code of a CDS metadata extension (DDLX), or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/metadata_extension/high/handleGetMetadataExtension.ts`
 
@@ -750,8 +1400,9 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `metadata_extension_name` (string, required) - MetadataExtension name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
@@ -771,7 +1422,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `include_descriptions` (boolean, optional) - Include each object's description in the response. The walk's levels are then read as single requests, several at a time, rather than in ADT batch envelopes (default: false)
 - `include_subpackages` (boolean, optional) - Include contents of subpackages recursively (default: false)
-- `max_depth` (number, optional) - Maximum depth for recursive package traversal (default: 5)
+- `max_depth` (number, optional) - Maximum depth for recursive package traversal; absent, every level
 - `package_name` (string, optional) - Name of the ABAP package (give this or package_names)
 - `package_names` (array, optional) - Names of several ABAP packages, read together (give this or package_name)
 
@@ -779,7 +1430,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getpackage-read-only-package"></a>
 #### GetPackage (Read-Only / Package)
-**Description:** [read-only] Reads an ABAP package (DEVC) at the version asked.
+**Description:** [read-only] Reads an ABAP package (DEVC) at the version asked. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/package/high/handleGetPackage.ts`
 
@@ -787,8 +1438,23 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `package_name` (string, required) - Package name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkpackage-read-only-package"></a>
+#### CheckPackage (Read-Only / Package)
+**Description:** [read-only] Checks the syntax of an ABAP package (DEVC).
+
+**Source:** `src/handlers/package/high/handleCheckPackage.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `package_name` (string, required) - Package name.
+- `super_package` (string, optional) - Optional, and not read by the check endpoint — see CheckPackageLow. Requiring it refused the call before any request was made, for a package with no parent.
 
 ---
 
@@ -797,7 +1463,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getprogram-read-only-program"></a>
 #### GetProgram (Read-Only / Program)
-**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata.
+**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/program/high/handleGetProgram.ts`
 
@@ -805,10 +1471,72 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `program_name` (string, required) - Program name.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkprogram-read-only-program"></a>
+#### CheckProgram (Read-Only / Program)
+**Description:** [read-only] Checks the syntax of an ABAP program (PROG) or report.
+
+**Source:** `src/handlers/program/high/handleCheckProgram.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `program_name` (string, required) - Program name.
+- `version` (string, optional, one of: `active`, `inactive`) - Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
+
+---
+
+<a id="read-only-read-envelope"></a>
+### Read-Only / Read Envelope
+
+<a id="createreadenvelope-read-only-read-envelope"></a>
+#### CreateReadEnvelope (Read-Only / Read Envelope)
+**Description:** [read-only] Creates a collection of read calls under a handle that each of those calls names, sent to SAP together when the collection is executed.
+
+**Source:** `src/handlers/read_envelope/readonly/readEnvelopeTools.ts`
+
+**Parameters:**
+- None
+
+---
+
+<a id="executereadenvelope-read-only-read-envelope"></a>
+#### ExecuteReadEnvelope (Read-Only / Read Envelope)
+**Description:** [read-only] Executes a collection of recorded read calls, sending them to SAP together and giving each call's result under its number, in recording order.
+
+**Source:** `src/handlers/read_envelope/readonly/readEnvelopeTools.ts`
+
+**Parameters:**
+- `envelope_handle` (string, required) - The handle of the collection, as its creation gave it.
+
+---
+
+<a id="discardreadenvelope-read-only-read-envelope"></a>
+#### DiscardReadEnvelope (Read-Only / Read Envelope)
+**Description:** [read-only] Discards a collection of recorded read calls and ends its handle, giving how many calls it held.
+
+**Source:** `src/handlers/read_envelope/readonly/readEnvelopeTools.ts`
+
+**Parameters:**
+- `envelope_handle` (string, required) - The handle of the collection, as its creation gave it.
+
+---
+
+<a id="listreadenvelopes-read-only-read-envelope"></a>
+#### ListReadEnvelopes (Read-Only / Read Envelope)
+**Description:** [read-only] Lists this session's open collections of read calls, each with its handle and how many calls it has recorded.
+
+**Source:** `src/handlers/read_envelope/readonly/readEnvelopeTools.ts`
+
+**Parameters:**
+- None
 
 ---
 
@@ -817,14 +1545,15 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="searchobject-read-only-search"></a>
 #### SearchObject (Read-Only / Search)
-**Description:** [read-only] Finds ABAP repository objects by name or name pattern, of any type or of one: classes (CLAS), programs (PROG), tables (TABL), interfaces (INTF) and every other kind. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+**Description:** [read-only] Finds ABAP repository objects by name or name pattern, of any type or of one: classes (CLAS), programs (PROG), tables (TABL), interfaces (INTF) and every other kind. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/search/readonly/handleSearchObject.ts`
 
 **Parameters:**
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
-- `maxResults` (number, optional (default: 100)) - [read-only] Maximum number of results to return
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `maxResults` (number, optional) - [read-only] Most results to read. Absent: SAP gives at most 200.
 - `object_name` (string, required) - [read-only] Object name or mask (e.g. 'MARA*')
 - `object_type` (string, optional) - [read-only] Optional: restrict the search to one type: a name of the system's object types list — a main type (e.g. CLAS, DEVC, TABL), an alias of one subtype (e.g. STRU for structures, DTAB for database tables, FUNC for function modules) or a group — or an ADT type code, which stands for the name that selects it (e.g. TABL/DS for STRU, FUGR/FF for FUNC, ENHO/XHH for ENHO), either case; or a name standing for a code, written in lower case (e.g. class, structure, table, function), read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class).
 
@@ -849,11 +1578,12 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getobjectsbytype-read-only-search"></a>
 #### GetObjectsByType (Read-Only / Search)
-**Description:** [read-only] Reads the objects of one type, such as classes (CLAS), tables (TABL), programs (PROG) or interfaces (INTF), in an ABAP package (DEVC) or other composite object.
+**Description:** [read-only] Reads the objects of one type, such as classes (CLAS), tables (TABL), programs (PROG) or interfaces (INTF), in an ABAP package (DEVC) or other composite object. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/search/readonly/handleGetObjectsByType.ts`
 
 **Parameters:**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `format` (string, optional) - [read-only] Output format: 'parsed' (default). 'raw' is accepted for backward compatibility and answers the same TSV.
 - `node_id` (string, required) - [read-only] Node ID
 - `parent_name` (string, required) - [read-only] Parent object name
@@ -868,16 +1598,45 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getservicebinding-read-only-service-binding"></a>
 #### GetServiceBinding (Read-Only / Service Binding)
-**Description:** [read-only] Reads an OData service binding (SRVB) at its active version, with its binding definition, or its package (DEVC), person responsible and description, in the format asked.
+**Description:** [read-only] Reads an OData service binding (SRVB) at its active version, with its binding definition, or its package (DEVC), person responsible and description, in the format asked. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/service_binding/high/handleGetServiceBinding.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
 - `response_format` (string, optional (default: xml), one of: `xml`, `json`, `plain`) - Preferred response format. "json" requests JSON from endpoint, "xml" parses XML payload, "plain" returns raw text.
 - `service_binding_name` (string, required) - Service binding name. Case-insensitive.
+
+---
+
+<a id="listservicebindingtypes-read-only-service-binding"></a>
+#### ListServiceBindingTypes (Read-Only / Service Binding)
+**Description:** [read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
+
+**Source:** `src/handlers/service_binding/high/handleListServiceBindingTypes.ts`
+
+**Parameters:**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `response_format` (string, optional (default: xml), one of: `xml`, `json`, `plain`) - Shape of the answer: the document as the server sent it, the same parsed, or a flat list of the type names.
+
+---
+
+<a id="validateservicebinding-read-only-service-binding"></a>
+#### ValidateServiceBinding (Read-Only / Service Binding)
+**Description:** [read-only] Validates a new OData service binding (SRVB) for a service definition (SRVD), in the package (DEVC) and version given, by SAP's transport check of its name and package.
+
+**Source:** `src/handlers/service_binding/high/handleValidateServiceBinding.ts`
+
+**Parameters:**
+- `description` (string, optional) - Optional description used during validation.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `package_name` (string, required) - ABAP package of the binding, which the validation checks.
+- `service_binding_name` (string, required) - Service binding name to validate.
+- `service_binding_version` (string, optional) - Service binding version (for example: 1.0). Accepted for backward compatibility; the transport check this now runs does not read it.
+- `service_definition_name` (string, required) - Service definition linked to binding. Accepted for backward compatibility; the transport check this now runs does not read it.
 
 ---
 
@@ -886,7 +1645,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getservicedefinition-read-only-service-definition"></a>
 #### GetServiceDefinition (Read-Only / Service Definition)
-**Description:** [read-only] Reads the current source code of a service definition (SRVD), or its metadata.
+**Description:** [read-only] Reads the current source code of a service definition (SRVD), or its metadata. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/service_definition/high/handleGetServiceDefinition.ts`
 
@@ -894,9 +1653,30 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `service_definition_name` (string, required) - ServiceDefinition name.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="read-only-source"></a>
+### Read-Only / Source
+
+<a id="getsourcepart-read-only-source"></a>
+#### GetSourcePart (Read-Only / Source)
+**Description:** [read-only] Reads one or several elements of the source of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), whole or in a range. Each element is named by its address or ref from the outline's parts view; each comes with its text as SAP holds it, where it stands in its include and the include's hash.
+
+**Source:** `src/handlers/source/readonly/handleGetSourcePart.ts`
+
+**Parameters:**
+- `end_line` (integer, optional) - Last line to answer, included, counted from the element's first line. Only with one target.
+- `function_group` (string, optional) - The function group of a function module (FUGR/FF): required with it.
+- `object_name` (string, required) - Object name.
+- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`, `FUGR/FF`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/P, PROG/I, FUGR/F, FUGR/FF (class, interface, program, include, function group, function module).
+- `start_line` (integer, optional) - First line to answer, counted from the element's first line (1). Only with one target.
+- `targets` (array, required) - The elements to read, at least one.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
 ---
@@ -922,7 +1702,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getstructure-read-only-structure"></a>
 #### GetStructure (Read-Only / Structure)
-**Description:** [read-only] Reads an ABAP structure (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description.
+**Description:** [read-only] Reads an ABAP structure (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/structure/high/handleGetStructure.ts`
 
@@ -930,10 +1710,26 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `structure_name` (string, required) - Structure name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checkstructure-read-only-structure"></a>
+#### CheckStructure (Read-Only / Structure)
+**Description:** [read-only] Checks the syntax of an ABAP structure (TABL) as stored or as the source given.
+
+**Source:** `src/handlers/structure/high/handleCheckStructure.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `ddl_code` (string, optional) - Optional: DDL source code to validate instead of the saved version.
+- `structure_name` (string, required) - Structure name.
+- `version` (string, optional, one of: `active`, `inactive`) - Version to check: 'active' or 'inactive'. Without `version` the active version is checked.
 
 ---
 
@@ -970,36 +1766,39 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="gettransaction-read-only-system"></a>
 #### GetTransaction (Read-Only / System)
-**Description:** [read-only] Reads the properties of an ABAP transaction code.
+**Description:** [read-only] Reads the properties of an ABAP transaction code. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleGetTransaction.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `transaction_name` (string, required) - Name of the ABAP transaction
 
 ---
 
 <a id="runtimelistprofilertracefiles-read-only-system"></a>
 #### RuntimeListProfilerTraceFiles (Read-Only / System)
-**Description:** [read-only] Lists the ABAP profiler traces recorded in the system.
+**Description:** [read-only] Lists the ABAP profiler traces recorded in the system. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleRuntimeListProfilerTraceFiles.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 
 ---
 
 <a id="runtimegetprofilertracedata-read-only-system"></a>
 #### RuntimeGetProfilerTraceData (Read-Only / System)
-**Description:** [read-only] Reads one view of an ABAP profiler trace: its hit list, its statements or its database accesses. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+**Description:** [read-only] Reads one view of an ABAP profiler trace: its hit list, its statements or its database accesses. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleRuntimeGetProfilerTraceData.ts`
 
 **Parameters:**
 - `auto_drill_down_threshold` (number, optional) - Auto drill-down threshold (for statements view).
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `id` (number, optional) - Statement node ID (for statements view).
 - `trace_id_or_uri` (string, required) - Profiler trace ID or full ADT trace URI.
 - `view` (string, required, one of: `hitlist`, `statements`, `db_accesses`) - Trace view to retrieve.
@@ -1010,12 +1809,13 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="runtimegetdumpbyid-read-only-system"></a>
 #### RuntimeGetDumpById (Read-Only / System)
-**Description:** [read-only] Reads an ABAP runtime dump by its id, with a summary of where and why its program (PROG) terminated.
+**Description:** [read-only] Reads an ABAP runtime dump by its id, with a summary of where and why its program (PROG) terminated. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleRuntimeGetDumpById.ts`
 
 **Parameters:**
 - `dump_id` (string, required) - The dump's id, or its URI as a dumps feed entry carries it.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `response_mode` (string, optional, one of: `payload`, `summary`, `both`) - What is returned: "payload" — the parsed dump, "summary" — runtime error, exception, terminated program, time, user and termination position, "both" — summary and payload. "summary" and "both" need view "default". Default: "both" with view "default", "payload" with the other views.
 - `view` (string, optional (default: default), one of: `default`, `summary`, `formatted`) - Dump view mode: default payload, summary section, or formatted long text. The summary fields are read from view "default" only.
 
@@ -1023,13 +1823,14 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="runtimeanalyzeprofilertrace-read-only-system"></a>
 #### RuntimeAnalyzeProfilerTrace (Read-Only / System)
-**Description:** [read-only] Analyzes one view of an ABAP profiler trace, its hit list, its statements or its database accesses, ranked by time. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+**Description:** [read-only] Analyzes one view of an ABAP profiler trace, its hit list, its statements or its database accesses, ranked by time. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleRuntimeAnalyzeProfilerTrace.ts`
 
 **Parameters:**
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
-- `top` (number, optional) - Number of top rows for summary. Default: 10.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `top` (number, optional) - Number of top-ranked rows for the summary; absent, every row, ranked.
 - `trace_id_or_uri` (string, required) - Profiler trace ID or full trace URI.
 - `view` (string, optional (default: hitlist), one of: `hitlist`, `statements`, `db_accesses`)
 - `with_system_events` (boolean, optional) - Include system events.
@@ -1050,7 +1851,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `feed_type` (string, optional, one of: `descriptors`, `variants`, `dumps`, `system_messages`, `gateway_errors`) - Feed to read. "descriptors" lists available feeds, "variants" lists feed variants, others read that specific feed. Default: descriptors.
 - `feed_types` (array, optional) - Several feeds, read together with the same filters (give this or feed_type).
 - `from` (string, optional) - Start of time range in YYYYMMDDHHMMSS format.
-- `max_results` (number, optional) - Most entries to return, up to 1000; SAP answers at most 100 per request and the pages are read in turn. An answer holds whole seconds, so it may hold a few entries fewer, or a crowded second more, than asked. Default: 50.
+- `max_results` (integer, optional) - Most entries to return, a whole number of at least 1; absent, every entry of the range. SAP answers at most 100 per request and the pages are read in turn. An answer holds whole seconds, so it may hold a few entries fewer, or a crowded second more, than asked.
 - `object_name` (string, optional) - Dumps whose terminated object name contains this text, in any case.
 - `package` (string, optional) - Dumps whose object package contains this text, in any case.
 - `runtime_error` (string, optional) - Dumps whose runtime error contains this text, in any case.
@@ -1061,12 +1862,13 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="runtimelistsystemmessages-read-only-system"></a>
 #### RuntimeListSystemMessages (Read-Only / System)
-**Description:** [read-only] Lists the system messages of the SAP system, the ones SM02 shows, optionally by one author.
+**Description:** [read-only] Lists the system messages of the SAP system, the ones SM02 shows, optionally by one author. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleRuntimeListSystemMessages.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `from` (string, optional) - Start of time range in YYYYMMDDHHMMSS format.
 - `max_results` (number, optional) - Maximum number of messages to return.
 - `to` (string, optional) - End of time range in YYYYMMDDHHMMSS format.
@@ -1076,13 +1878,14 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="runtimegetgatewayerrorlog-read-only-system"></a>
 #### RuntimeGetGatewayErrorLog (Read-Only / System)
-**Description:** [read-only] Reads the errors of the SAP Gateway error log, the one /IWFND/ERROR_LOG shows, or the detail of one error.
+**Description:** [read-only] Reads the errors of the SAP Gateway error log, the one /IWFND/ERROR_LOG shows, or the detail of one error. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleRuntimeGetGatewayErrorLog.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `detail_kind` (string, optional) - The error's detail_kind, from the list: the kind its detail is read under. Required with opid.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `error_url` (string, optional) - An error's detailUri, from the list at detail medium or full: answers that error's detail instead of the list.
 - `from` (string, optional) - Start of time range in YYYYMMDDHHMMSS format.
 - `max_results` (number, optional) - Maximum number of errors to return.
@@ -1131,7 +1934,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `enrich` (boolean, optional (default: true)) - [read-only] Whether to add description and package via SearchObject (default true)
 - `include_descriptions` (boolean, optional (default: false)) - [read-only] Include each leaf's description, read from the leaf's metadata once the structure is read: one more read per leaf (in ADT batch envelopes where the system serves them), which on a large tree takes most of the call (default false)
-- `maxDepth` (integer, optional (default: 1)) - [read-only] Maximum tree depth (default depends on type). Every object's own type folders and their contents are always shown (one tier); a higher value only descends further for PACKAGES, expanding nested subpackages that many tiers deep — no captured node-structure document shows a non-package object usefully recursable beyond its own type folders, so other object types are capped at one tier regardless of a higher value here.
+- `maxDepth` (integer, optional) - [read-only] Maximum tree depth; absent, every level. 0 is the object alone. Every object's own type folders and their contents are shown at depth 1; a higher value only descends further for PACKAGES, expanding nested subpackages that many tiers deep — no captured node-structure document shows a non-package object usefully recursable beyond its own type folders, so other object types stay at one tier whatever the value.
 - `objects` (array, optional) - [read-only] Several objects, read together (give this or parent_type and parent_name)
 - `parent_name` (string, optional) - [read-only] Parent object name
 - `parent_type` (string, optional) - [read-only] Parent object type (e.g. DEVC/K, CLAS/OC, PROG/P); with parent_name, or give objects
@@ -1140,35 +1943,39 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getinactiveobjects-read-only-system"></a>
 #### GetInactiveObjects (Read-Only / System)
-**Description:** [read-only] Reads the inactive ABAP objects of the system: classes (CLAS), tables (TABL), CDS views (DDLS) and other objects changed and awaiting activation.
+**Description:** [read-only] Reads the inactive ABAP objects of the system: classes (CLAS), tables (TABL), CDS views (DDLS) and other objects changed and awaiting activation. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleGetInactiveObjects.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 
 ---
 
 <a id="getadttypes-read-only-system"></a>
 #### GetAdtTypes (Read-Only / System)
-**Description:** [read-only] Reads the repository object types the ABAP system knows, by their type codes.
+**Description:** [read-only] Reads the repository object types the ABAP system knows, by their type codes. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleGetAllTypes.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `max_item_count` (integer, optional) - Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.
 - `validate_type` (string, optional) - Type name to validate (optional)
 
 ---
 
 <a id="getobjectstructure-read-only-system"></a>
 #### GetObjectStructure (Read-Only / System)
-**Description:** [read-only] Reads the structure (TABL) of an ABAP repository object, such as a CDS view (DDLS): its parts and their parts, down to the last level.
+**Description:** [read-only] Reads the structure (TABL) of an ABAP repository object, such as a CDS view (DDLS): its parts and their parts, down to the last level. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleGetObjectStructure.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `objectname` (string, required) - ADT object name (e.g. /CBY/ACQ_DDL)
 - `objecttype` (string, required) - ADT object type (e.g. DDLS/DF)
 
@@ -1176,23 +1983,20 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getobjectoutline-read-only-system"></a>
 #### GetObjectOutline (Read-Only / System)
-**Description:** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG) or function group (FUGR), with where each one is defined in its source.
+**Description:** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG), include (FUGR) or function group (FUGR), with where each one is defined in its source. With a view: the kinds of its elements with their counts, or every element with its address and the interface of each piece, for reading a source in parts. When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleGetObjectOutline.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `element_name` (string, optional) - With view "parts": only elements of this name, exact or with * for any run of characters, case ignored.
+- `element_types` (array, optional) - With view "parts": only elements of these ADT types.
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `object_name` (string, required) - Object name.
-- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/P, FUGR/F (class, interface, program, function group).
+- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/P, PROG/I, FUGR/F (class, interface, program, include, function group). An include answers the outline of its main program or function group.
+- `parent` (string, optional) - With view "parts": only the children of the element of this name (its innermost enclosing name), case ignored.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
-
-**On ABAP Cloud (`cloud`):** [read-only] Reads the components of an ABAP class (CLAS), interface (INTF), program (PROG) or function group (FUGR), with where each one is defined in its source.
-
-**Parameters (`cloud`):**
-- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
-- `object_name` (string, required) - Object name.
-- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `FUGR/F`) - ADT type of the object: CLAS/OC, INTF/OI, FUGR/F (class, interface, function group).
-- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+- `view` (string, optional, one of: `kinds`, `parts`) - A view of the outline: "kinds" each element type with its count and each include with its element count, no names; "parts" every element flat, a readable one with its address and ref for reading it in parts, and the interface of each piece (a method's declaration, a form's or module's opening statement, a local class's or interface's definition). Without it the outline answers as at detail.
 
 ---
 
@@ -1234,7 +2038,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
 - `include_descriptions` (boolean, optional (default: false)) - Include each object's description in the response. The package metadata and the walk's levels are then read as single requests, several at a time, rather than in ADT batch envelopes. Default: false
 - `include_subpackages` (boolean, optional (default: true)) - Include subpackages recursively in the tree. If false, subpackages are shown as first-level objects but not recursively expanded. Default: true
-- `max_depth` (integer, optional (default: 5)) - Maximum depth for recursive package traversal. Default: 5
+- `max_depth` (integer, optional) - Maximum depth for recursive package traversal. Absent: every level.
 - `package_name` (string, optional) - Package name (give this or package_names)
 - `package_names` (array, optional) - Several package names, read together (give this or package_name)
 
@@ -1242,7 +2046,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getsqlquery-read-only-system"></a>
 #### GetSqlQuery (Read-Only / System)
-**Description:** [read-only] Reads the data an ABAP SQL SELECT selects from database tables (TABL) and CDS views (DDLS), up to the number of records asked. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+**Description:** [read-only] Reads the data an ABAP SQL SELECT selects from database tables (TABL) and CDS views (DDLS), up to the number of records asked. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/system/readonly/handleGetSqlQuery.ts`
 
@@ -1251,7 +2055,8 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 **Parameters:**
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
-- `row_number` (number, optional (default: 100)) - [read-only] Maximum number of rows to return
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `row_number` (number, required) - [read-only] Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.
 - `sql_query` (string, required) - SQL query to execute
 
 ---
@@ -1285,11 +2090,12 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="gettablesettings-read-only-table"></a>
 #### GetTableSettings (Read-Only / Table)
-**Description:** [read-only] Reads the technical settings of an ABAP database table (TABL) at the version asked.
+**Description:** [read-only] Reads the technical settings of an ABAP database table (TABL) at the version asked. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/table/readonly/handleGetTableSettings.ts`
 
 **Parameters:**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `table_name` (string, required) - Table name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
@@ -1297,7 +2103,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="gettable-read-only-table"></a>
 #### GetTable (Read-Only / Table)
-**Description:** [read-only] Reads an ABAP database table (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description.
+**Description:** [read-only] Reads an ABAP database table (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/table/high/handleGetTable.ts`
 
@@ -1305,16 +2111,32 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `table_name` (string, required) - Table name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
 
 ---
 
+<a id="checktable-read-only-table"></a>
+#### CheckTable (Read-Only / Table)
+**Description:** [read-only] Checks the syntax of an ABAP database table (TABL) as stored or as the source given.
+
+**Source:** `src/handlers/table/high/handleCheckTable.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `ddl_code` (string, optional) - Optional: DDL source code to validate instead of the saved version.
+- `table_name` (string, required) - Table name.
+- `version` (string, optional, one of: `active`, `inactive`, `new`) - Version to check: 'active', 'inactive', or 'new'. Without `version` the active version is checked.
+
+---
+
 <a id="gettablecontents-read-only-table"></a>
 #### GetTableContents (Read-Only / Table)
-**Description:** [read-only] Reads the data of an ABAP database table (TABL) or CDS view (DDLS), as SE16 previews it, up to the number of records asked. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.
+**Description:** [read-only] Reads the data of an ABAP database table (TABL) or CDS view (DDLS), as SE16 previews it, up to the number of records asked. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/table/readonly/handleGetTableContents.ts`
 
@@ -1323,7 +2145,8 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 **Parameters:**
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
-- `max_rows` (number, optional) - Maximum number of rows to retrieve
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
+- `max_rows` (number, required) - [read-only] Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.
 - `table_name` (string, required) - Name of the ABAP table
 
 ---
@@ -1333,15 +2156,30 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="gettabletype-read-only-table-type"></a>
 #### GetTableType (Read-Only / Table Type)
-**Description:** [read-only] Reads an ABAP table type (TTYP) at the version asked, with its element type, access, key, package (DEVC) and description.
+**Description:** [read-only] Reads an ABAP table type (TTYP) at the version asked, with its element type, access, key, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/table_type/high/handleGetTableType.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
+- `envelope_handle` (string, optional) - The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.
 - `table_type_name` (string, required) - Table type name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+
+---
+
+<a id="checktabletype-read-only-table-type"></a>
+#### CheckTableType (Read-Only / Table Type)
+**Description:** [read-only] Checks an ABAP table type (TTYP) for errors and warnings.
+
+**Source:** `src/handlers/table_type/high/handleCheckTableType.ts`
+
+**Prompt:** the `check` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Parameters:**
+- `table_type_name` (string, required) - Table type name.
+- `version` (string, optional, one of: `active`, `inactive`) - Which version to check. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
 
 ---
 
@@ -1470,4 +2308,4 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
-*Last updated: 2026-11-27*
+*Last updated: 2026-11-30*

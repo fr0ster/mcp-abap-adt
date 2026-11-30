@@ -26,9 +26,11 @@ import {
 } from '@mcp-abap-adt/lib/config';
 import {
   InstanceBatch,
+  InstanceEnvelopes,
   LeftoverSessions,
   runtimeDirectory,
   sapAnswerOf,
+  shippedCodeAnalyzer,
   skipSapAnswers,
   substringLineMatch,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -1004,9 +1006,14 @@ async function launchStdio(
       // SearchSource's strategies: the shipped ones (DO22, DO24).
       sapAnswerStrategy: skipSapAnswers,
       lineMatchStrategy: substringLineMatch,
+      codeAnalyzer: shippedCodeAnalyzer,
       // --batch-parts-per-envelope: the consumer's bound; absent, none.
       ...(config.batchPartsPerEnvelope !== undefined && {
         partsPerEnvelope: config.batchPartsPerEnvelope,
+      }),
+      // --requests-in-flight: the consumer's bound; absent, one at a time.
+      ...(config.requestsInFlight !== undefined && {
+        requestsInFlight: config.requestsInFlight,
       }),
       ...(restricted.accessChecks !== undefined && {
         accessChecks: restricted.accessChecks,
@@ -1014,6 +1021,12 @@ async function launchStdio(
       // Batch mode: the one instance's batch state, owned here.
       batch: new InstanceBatch({
         keepRawParts: config.batchKeepRawParts === true,
+      }),
+      // The read envelopes: the one instance's, owned here.
+      envelopes: new InstanceEnvelopes({
+        keepRawParts: config.batchKeepRawParts === true,
+        // --batch-open-envelopes: the consumer's bound; absent, none.
+        openEnvelopes: config.batchOpenEnvelopes,
       }),
       stateLogger: stateLoggerForTransport,
       logger: loggerForTransport,

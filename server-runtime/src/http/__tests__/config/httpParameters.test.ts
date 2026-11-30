@@ -504,6 +504,7 @@ describe('the YAML template and validation come from the table', () => {
         'batch',
         'enable-data-tools',
         'http',
+        'requests',
         'restrictions',
         'session-keep-alive-minutes',
         'shutdown-timeout',
@@ -514,8 +515,10 @@ describe('the YAML template and validation come from the table', () => {
     // No bound is the server's own: the template states none.
     assert.deepStrictEqual(parsed.batch, {
       keepRawParts: false,
+      openEnvelopes: null,
       partsPerEnvelope: null,
     });
+    assert.deepStrictEqual(parsed.requests, { inFlight: null });
     assert.deepStrictEqual(
       Object.keys(parsed.http as object).sort(),
       [

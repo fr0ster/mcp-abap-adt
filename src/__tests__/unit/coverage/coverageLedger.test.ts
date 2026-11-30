@@ -143,7 +143,9 @@ describe('the coverage ledger guard', () => {
     // text elements: their reads and writes, four more. abapGit, always
     // listed: thirteen full tools and two compact ones, fifteen more.
     // HandlerUnlock is HandlerLock's action unlock: one fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 329);
+    // The read envelopes' four tools (#392): four more.
+    // GetSourcePart (#401): one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 334);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

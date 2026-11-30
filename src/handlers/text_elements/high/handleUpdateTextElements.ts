@@ -35,10 +35,7 @@ import {
   textElementsActivationReferences,
   textElementsDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtResponse,
@@ -56,6 +53,10 @@ import {
 } from '../../../lib/clients';
 import { updateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  activationUri,
+  judgedActivation,
+} from '../../../lib/strategies/activationJudged';
 import { DETAIL_SHAPE, detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
@@ -380,27 +381,41 @@ export async function handleUpdateTextElements(
         written,
         atStep('activate', () =>
           withAdtHeaders(context, 'utils.activateObjects', (headers) =>
-            object.objectKind === 'program'
-              ? createOnPremAdtClient(connection, logger)
-                  .getUtils(ourUtils)
-                  .activateObjects(
-                    textElementsActivationReferences({
-                      objectKind: 'program',
-                      objectName,
-                    }),
-                    true,
-                    { headers, analyse: analyseActivation },
-                  )
-              : createAdtClient(connection, logger)
-                  .getUtils(ourUtils)
-                  .activateObjects(
-                    textElementsActivationReferences({
-                      objectKind: object.objectKind,
-                      objectName,
-                    }),
-                    true,
-                    { headers, analyse: analyseActivation },
-                  ),
+            judgedActivation(
+              context,
+              (object.objectKind === 'program'
+                ? textElementsActivationReferences({
+                    objectKind: 'program',
+                    objectName,
+                  })
+                : textElementsActivationReferences({
+                    objectKind: object.objectKind,
+                    objectName,
+                  })
+              ).map(activationUri),
+              (analyse) =>
+                object.objectKind === 'program'
+                  ? createOnPremAdtClient(connection, logger)
+                      .getUtils(ourUtils)
+                      .activateObjects(
+                        textElementsActivationReferences({
+                          objectKind: 'program',
+                          objectName,
+                        }),
+                        true,
+                        { headers, analyse },
+                      )
+                  : createAdtClient(connection, logger)
+                      .getUtils(ourUtils)
+                      .activateObjects(
+                        textElementsActivationReferences({
+                          objectKind: object.objectKind,
+                          objectName,
+                        }),
+                        true,
+                        { headers, analyse },
+                      ),
+            ),
           ),
         ),
       );

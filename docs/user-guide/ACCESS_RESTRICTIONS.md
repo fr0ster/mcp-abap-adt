@@ -102,7 +102,9 @@ does not see it and cannot call it. No call checks a deny list.
 ## Allowed packages, allowed requests
 
 Checked once per call, at the handler's start, before the call's own requests are sent (a subtree
-entry first reads the package tree, below). A call that names a package (`package_name`; with
+entry first reads the package tree, below). Only the tools a `-ro` binary does not serve are checked:
+no read is, `CheckPackage` and `ValidateServiceBinding` among them, whatever package they name. A
+write call that names a package (`package_name`; with
 `object_type` `PACKAGE`, the `object_name` of a lock or an unlock; on a package create, the parent
 `super_package`; the `target.name` of a unit run whose `target.kind` is `package`: `RunAbapUnit`,
 compact `HandlerUnitTestRun`; the `name` of each `objects[]` entry an activation reads as a package,
@@ -241,7 +243,8 @@ action leaves the tool's `action` enum and its description; a denied action give
 
 ## Refusals
 
-A refused call runs no handler, sends nothing of its own and takes no batch number. The model
+A refused call runs no handler, sends nothing of its own and takes no batch number — nor a
+number of a read envelope: a read given an `envelope_handle` is checked when it is recorded. The model
 gets an error answer with a code:
 
 | Code | Words |

@@ -324,7 +324,7 @@ one module, `src/lib/adtHeaders/defaultPairs.ts` (`DEFAULT_ADT_HEADERS`).
 
 #### `messageClassMessage`
 
-adt-clients 48 has no message `create` or `delete`: the three message tools send `update`'s pair (the PUT of the class document). The `create` and `delete` rows stay for the exported `AdtOperation`; no call site sends them.
+adt-clients 48 has no message `create` or `delete`: the three message tools send `update`'s pair (the PUT of the class document). The `create` and `delete` rows stay for the exported `AdtOperation`; no call site sends them. **Deprecated:** `messageClassMessage.create` and `messageClassMessage.delete` have no effect since adt-clients 48 and are removed in the next major; their `DEFAULT_ADT_HEADERS` properties carry `@deprecated` (an `AdtOperation` literal itself cannot). Use `messageClassMessage.update`.
 
 | Member | Accept | Content-Type | Source |
 |---|---|---|---|
@@ -518,6 +518,9 @@ adt-clients 48 has no message `create` or `delete`: the three message tools send
   round: what that envelope answers is the call's answer.
 - **The batch end** (`HandlerBatch` `action: 'end'`) is unchanged: a call recorded in batch mode is made once, and its part's `406` /
   `415` is that call's answer.
+- **A read envelope's execution** (`ExecuteReadEnvelope`) corrects nothing either: it sends through the
+  phases' sender with the correction off (`sendPlanned`, `correction: false`), so a recorded read's
+  `406` / `415` is its number's answer. The phases keep their correction.
 - A member without a header pair (a search, a source or metadata read) is sent as it is; its
   `406` is its answer.
 

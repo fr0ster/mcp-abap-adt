@@ -7,12 +7,15 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import { functionGroupDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  functionGroupNamed,
+  judgedActivation,
+} from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { projectActivation } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -52,12 +55,14 @@ export async function handleActivateFunctionGroup(
     { tool: 'ActivateFunctionGroupLow', detail },
     () =>
       withAdtHeaders(context, 'functionGroup.activate', (headers) =>
-        createAdtClient(connection, logger)
-          .getFunctionGroup(resultsFor(functionGroupDocuments))
-          .activate(
-            { functionGroupName },
-            { headers, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          functionGroupNamed(functionGroupName),
+          (analyse) =>
+            createAdtClient(connection, logger)
+              .getFunctionGroup(resultsFor(functionGroupDocuments))
+              .activate({ functionGroupName }, { headers, analyse }),
+        ),
       ),
     projectActivation(detail),
   );

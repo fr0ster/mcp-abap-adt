@@ -55,6 +55,8 @@ import { MASTER_LANGUAGE_DESCRIPTION } from '../masterLanguage';
 import { ANSWER_LEVELS } from '../search-source/answerLevel';
 import { SCAN_OBJECT_TYPES } from '../search-source/packageEnumerator';
 import { SEARCH_TYPE_DESCRIPTION } from '../searchTypes';
+import { OUTLINE_VIEW_SHAPE } from '../sourceParts/outlineViews';
+import { SOURCE_PART_SHAPE } from '../sourceParts/schema';
 import { DETAIL_SHAPE } from '../strategies/detail';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import { byVariant } from '../variantDefinition';
@@ -432,10 +434,13 @@ const READ_PARTS = [
   'virtual_folders',
   'activation_status',
   'activation_results',
+  'size',
+  'source_part',
+  'outline',
 ] as const;
 
 const READ_PART_WORDS =
-  'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced).';
+  'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Three read a source in parts: size (the size of the source alone: its address, bytes, lines, source_hash and etag, no text), outline (object_adt_type*, object_name*: the outline of the object, its view kinds or parts and their filters) and source_part (object_type* of a class, an interface, a program, an include, a function group or a function module, object_name*, function_group_name for a module, targets*, start_line, end_line: elements of the source by the addresses or refs the outline answers).';
 
 const readPartSchema = z
   .enum(READ_PARTS)
@@ -586,6 +591,29 @@ const GET_PROPERTIES = {
     .string()
     .optional()
     .describe('Node id to expand (node_structure); the root when absent.'),
+  targets: SOURCE_PART_SHAPE.targets
+    .optional()
+    .describe(
+      "The elements to read (part source_part): each an address or the outline's ref, at least one.",
+    ),
+  start_line: SOURCE_PART_SHAPE.start_line.describe(
+    "First line to answer (part source_part), counted from the element's first line (1). Only with one target.",
+  ),
+  end_line: SOURCE_PART_SHAPE.end_line.describe(
+    "Last line to answer, included (part source_part), counted from the element's first line. Only with one target.",
+  ),
+  view: OUTLINE_VIEW_SHAPE.view.describe(
+    'A view of the outline (part outline): "kinds" each element type with its count and each include with its element count; "parts" every element with its address and ref, and the interface of each piece.',
+  ),
+  element_types: OUTLINE_VIEW_SHAPE.element_types.describe(
+    'With part outline and view "parts": only elements of these ADT types.',
+  ),
+  element_name: OUTLINE_VIEW_SHAPE.element_name.describe(
+    'With part outline and view "parts": only elements of this name, exact or with * for any run of characters, case ignored.',
+  ),
+  parent: OUTLINE_VIEW_SHAPE.parent.describe(
+    'With part outline and view "parts": only the children of the element of this name, case ignored.',
+  ),
   with_short_descriptions: z
     .boolean()
     .optional()
@@ -622,12 +650,12 @@ type ReadMember = (typeof COMPACT_READ.onprem)[number];
 
 /**
  * The read members whose `part: 'main_programs'` is served, per system type:
- * an include's main programs are read on premise only (the ABAP cloud table
- * lists no `mainPrograms`).
+ * an include's main programs, on both (both tables list `mainPrograms` on
+ * `PROG/I`, interfaces-adt 34.2.0).
  */
 export const COMPACT_MAIN_PROGRAMS = {
   onprem: ['INCLUDE'],
-  cloud: [],
+  cloud: ['INCLUDE'],
 } as const satisfies Record<ProjectionVariant, readonly ReadMember[]>;
 
 /**
@@ -682,6 +710,13 @@ export const COMPACT_READ_TAKES = takesOf<
     'with_long_polling',
     'object_adt_type',
     'object_name',
+    'targets',
+    'start_line',
+    'end_line',
+    'view',
+    'element_types',
+    'element_name',
+    'parent',
     'node_id',
     'with_short_descriptions',
     'object_search_pattern',
@@ -1464,7 +1499,7 @@ export const compactProfileViewSchema = z.object({
     .number()
     .optional()
     .describe(
-      'Number of top-ranked rows to include when mode is "analyze". Default 10. Ignored for mode "raw".',
+      'Number of top-ranked rows to include when mode is "analyze"; absent, every row, ranked. Ignored for mode "raw".',
     ),
   with_system_events: z
     .boolean()
@@ -2383,7 +2418,7 @@ function systemProperties(
       .optional()
       .describe(
         said(actions, {
-          search_object: 'maximum number of results to return (default 100).',
+          search_object: 'most results to read; absent, SAP gives at most 200.',
         }),
       ),
     detail: z
@@ -2495,7 +2530,7 @@ function systemProperties(
       .optional()
       .describe(
         said(actions, {
-          package_tree: 'maximum depth of the walk (default 5).',
+          package_tree: 'maximum depth of the walk; absent, every level.',
         }),
       ),
     include_descriptions: z
@@ -2762,12 +2797,17 @@ function getDataProperties(sql: boolean) {
   };
 }
 
+/**
+ * The row count: required, the consumer's, sent as given (#391). Measured on
+ * the BTP ABAP environment (2026-11-27): SAP refuses 0, and 2147483646 is the
+ * largest it accepts.
+ */
 const MAX_ROWS = {
   max_rows: z
     .number()
-    .default(100)
-    .optional()
-    .describe('Maximum number of rows returned.'),
+    .describe(
+      'Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.',
+    ),
 };
 
 /** `detail`, the data tools' own: how much of the rows' answer to return. */

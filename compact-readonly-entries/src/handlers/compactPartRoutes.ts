@@ -13,6 +13,7 @@
  * parts the type does offer is what lets the caller correct itself in one step.
  * Which is why these are two separate maps: what is absent from them is the answer.
  */
+
 import {
   COMPACT_MAIN_PROGRAMS,
   type CompactHandler,
@@ -178,7 +179,37 @@ export type CompactReadPart =
   | 'urls'
   | 'contents'
   | 'main_programs'
-  | 'draft';
+  | 'draft'
+  | 'size';
+
+/**
+ * The types whose source read answers `part: 'size'` (spec §5.2): the
+ * compact twins of the 17 sized reads (a function include has no compact
+ * type).
+ */
+const SIZED_TYPES: ReadonlySet<CompactObjectType> = new Set([
+  'CLASS',
+  'LOCAL_TYPES',
+  'LOCAL_DEFINITIONS',
+  'LOCAL_MACROS',
+  'LOCAL_TEST_CLASS',
+  'INTERFACE',
+  'PROGRAM',
+  'INCLUDE',
+  'FUNCTION_MODULE',
+  'DDL',
+  'BEHAVIOR_DEFINITION',
+  'BEHAVIOR_IMPLEMENTATION',
+  'SERVICE_DEFINITION',
+  'METADATA_EXTENSION',
+  'TABLE',
+  'STRUCTURE',
+]);
+
+/** Whether `part: 'size'` reads something for this type. */
+export function hasSizePart(objectType: CompactObjectType): boolean {
+  return SIZED_TYPES.has(objectType);
+}
 
 /** Whether `part: 'source'` reads something for this type. */
 export function hasSourcePart(objectType: CompactObjectType): boolean {
@@ -196,6 +227,7 @@ export function partsFor(
 ): CompactReadPart[] {
   const parts: CompactReadPart[] = [];
   if (hasSource) parts.push('source');
+  if (hasSizePart(objectType)) parts.push('size');
   if (compactMetadataRoutes[objectType]) parts.push('metadata');
   if (compactUrlRoutes[objectType]) parts.push('urls');
   if (compactContentsRoutes[objectType]) parts.push('contents');
@@ -209,7 +241,7 @@ export function partsFor(
 /** Route a non-source part, or refuse naming what this type does offer. */
 export async function routeCompactPart(
   context: HandlerContext,
-  part: Exclude<CompactReadPart, 'source'>,
+  part: Exclude<CompactReadPart, 'source' | 'size'>,
   args: { readonly object_type: CompactObjectType } & ToolArgs,
   hasSource: boolean,
 ): Promise<ToolResultLike> {

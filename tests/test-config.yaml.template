@@ -1320,20 +1320,36 @@ create_include:
           * Include for the include high-level integration test
           DATA gv_incl_test TYPE string VALUE 'include-roundtrip'.
 
-# An include's main programs, on premise: a delivered include, read only
-# (GetMainPrograms and compact HandlerGet part main_programs). LSVIMTOP is an
-# include of function group SVIM.
-# Read by readOnly/include/IncludeMainProgramsHandlers.test.ts (systemsDescribe
-# onprem). onprem.
+# An include's main programs: a delivered include, read only (GetMainPrograms
+# and compact HandlerGet part main_programs). LSVIMTOP is an include of
+# function group SVIM, on premise; on ABAP cloud name a delivered include of
+# that system. Empty include_name: the case is skipped, naming the reason.
+# Read by coverage/mainPrograms.live.test.ts. onprem, cloud.
 include_main_programs:
   test_cases:
     - name: "delivered_include"
       # enabled, available_in: no longer read (where it runs is decided in code).
       enabled: true
-      available_in: ["onprem"]
+      available_in: ["onprem", "cloud"]
       description: "Read the main programs of a delivered include"
       params:
+        # cloud: needed — a delivered include of this system.
         include_name: "LSVIMTOP"
+
+# A delivered program's outline on ABAP cloud, read only (GetObjectOutline
+# PROG/P): the cloud holds no program of the customer's. Empty program_name:
+# the case is skipped, naming the reason.
+# Read by coverage/outline.live.test.ts. cloud.
+outline_cloud_read:
+  test_cases:
+    - name: "read_delivered_program"
+      # enabled, available_in: no longer read (where it runs is decided in code).
+      enabled: true
+      available_in: ["cloud"]
+      description: "Read a delivered program's outline on ABAP cloud"
+      params:
+        # cloud: needed — a delivered program readable on the cloud system.
+        program_name: ""
 
 # Program include read on ABAP cloud: a delivered include, read only (both
 # parts). Empty include_name: the case is skipped, naming the reason.
@@ -1350,6 +1366,44 @@ include_cloud_read:
       params:
         # cloud: needed — a delivered include readable on the cloud system.
         include_name: ""
+
+# Source code read in parts: reads only, of objects that exist and are not
+# changed (delivered objects on ABAP cloud, where nothing can be created).
+# Read by coverage/sourceParts.live.test.ts. onprem, cloud. A case whose
+# object is left empty fails, naming it.
+source_parts_read:
+  test_cases:
+    - name: "read_in_parts"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Read objects' sizes, outlines and parts"
+      params:
+        # A class with methods, attributes and declaration blocks.
+        class_name: ""
+        # A program with forms, modules, local classes and a local interface.
+        program_name: ""
+        # A program with one event's handler twice, and that event's name.
+        events_program_name: ""
+        repeated_event: ""
+        # A function group whose local classes' definitions and implementations
+        # are in two includes.
+        two_includes_function_group_name: ""
+        # A program include.
+        include_name: ""
+        # The objects whose size is read, one per source read: the shared
+        # objects of shared_dependencies, a function group's include among them.
+        shared_class_name: "ZCL_MCP_SHARED_CLS"
+        interface_name: "ZIF_MCP_SHARED"
+        function_group_name: "ZMCP_SHR_FGRP"
+        function_module_name: "Z_MCP_SHR_FM"
+        function_include_name: "LZMCP_SHR_FGRPTOP"
+        ddl_name: "ZMCP_SHR_I_ROOT"
+        behavior_definition_name: "ZMCP_SHR_I_ROOT"
+        behavior_implementation_name: "ZBP_MCP_SHR_I_ROOT"
+        service_definition_name: "ZMCP_SHR_SRVD01"
+        metadata_extension_name: "ZC_MCP_SHR_DDLX"
+        table_name: "ZMCP_SHR_RTABL"
+        structure_name: "ZMCP_SHR_STRUCT"
 
 # Text elements on ABAP cloud: the read of a delivered program's text
 # elements. Read by coverage/textElements.live.test.ts. cloud.
@@ -1932,6 +1986,13 @@ batch:
         domain_name: "ZMCP_BTC_DOM"
         # package_name: "ZMCP_TEST"
         # transport_request: ""
+    # Read by batch/readEnvelopes.test.ts (getTestCase): the read envelopes of the
+    # core server over stdio — one envelope of a read of each shared object, its
+    # answers compared with the same reads outside it. Reads only. onprem, cloud.
+    - name: "read_envelopes"
+      enabled: false
+      available_in: ["onprem", "cloud"]
+      description: "Read envelopes through the served core tools: CreateReadEnvelope, the reads, ExecuteReadEnvelope"
     # src/__tests__/integration/batch/debuggerBatch.test.ts: the full server
     # started over stdio stops in the shared class (shared_dependencies), and
     # DebugBatchEnd sends a step, the stack and a variable in one envelope;

@@ -17,6 +17,7 @@ import {
   withoutBackgroundParameter,
 } from '../backgroundRuns/tools.js';
 import { partsPerEnvelopeOf } from '../batch/phases.js';
+import { requestsInFlightOf } from '../connectionKind.js';
 import { noopLogger } from '../handlerLogger.js';
 import { isLongTool } from '../longTools.js';
 import {
@@ -26,6 +27,7 @@ import {
 } from '../requestSystemResolution.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
+import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
 import { statedSystemKind } from '../systemKind.js';
 import { readOnlyToolNames } from '../toolSet.js';
 import { return_error } from '../utils.js';
@@ -120,6 +122,14 @@ export interface HandlerExporterOptions {
   lineMatchStrategy?: LineMatchStrategy;
 
   /**
+   * The analyzer the source-parts reads call (`GetSourcePart`, the outline
+   * views). As `sapAnswerStrategy`, on `getHandlerEntries()` and
+   * `registerOnServer`; on `createRegistry()` the hosting server's option
+   * applies. Absent: the shipped one, `shippedCodeAnalyzer`.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory;
+
+  /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries: a positive whole number, else the constructor throws. As
    * `sapAnswerStrategy`, on `getHandlerEntries()` and `registerOnServer`;
@@ -127,6 +137,14 @@ export interface HandlerExporterOptions {
    * bound — a phase's independent reads go in one envelope.
    */
   partsPerEnvelope?: number;
+
+  /**
+   * The consumer's bound on the requests a call keeps in flight at once
+   * where it reads several objects one request each: a positive whole
+   * number, else the constructor throws. As `partsPerEnvelope`. Absent: one
+   * at a time.
+   */
+  requestsInFlight?: number;
 
   /**
    * The denied actions (`readAccessRestrictions`, `parseDeniedEntry`):
@@ -260,7 +278,9 @@ export class HandlerExporter {
   private readonly systemType: string | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
+  private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
   private readonly partsPerEnvelope: number | undefined;
+  private readonly requestsInFlight: number | undefined;
   private readonly access:
     | { readonly checks: IAccessChecks; readonly readOnly: ReadonlySet<string> }
     | undefined;
@@ -270,10 +290,15 @@ export class HandlerExporter {
     this.statedLogger = options?.logger;
     this.sapAnswerStrategy = options?.sapAnswerStrategy;
     this.lineMatchStrategy = options?.lineMatchStrategy;
+    this.codeAnalyzer = options?.codeAnalyzer;
     this.partsPerEnvelope =
       options?.partsPerEnvelope === undefined
         ? undefined
         : partsPerEnvelopeOf(options.partsPerEnvelope, 'partsPerEnvelope');
+    this.requestsInFlight =
+      options?.requestsInFlight === undefined
+        ? undefined
+        : requestsInFlightOf(options.requestsInFlight, 'requestsInFlight');
     this.systemType = options?.systemType;
     this.systemContextResolver = options?.systemContextResolver ?? null;
     this.systemContextRules = options?.systemContextRules ?? null;
@@ -464,7 +489,9 @@ export class HandlerExporter {
     const {
       sapAnswerStrategy: _sap,
       lineMatchStrategy: _lines,
+      codeAnalyzer: _analyzer,
       partsPerEnvelope: _bound,
+      requestsInFlight: _inFlight,
       ...rest
     } = context;
     return {
@@ -477,11 +504,21 @@ export class HandlerExporter {
   /** This exporter's `SearchSource` strategies and envelope bound: a field per option given. */
   private strategies(): Pick<
     HandlerContext,
-    'sapAnswerStrategy' | 'lineMatchStrategy' | 'partsPerEnvelope'
+    | 'sapAnswerStrategy'
+    | 'lineMatchStrategy'
+    | 'codeAnalyzer'
+    | 'partsPerEnvelope'
+    | 'requestsInFlight'
   > {
     return {
+      ...(this.codeAnalyzer !== undefined && {
+        codeAnalyzer: this.codeAnalyzer,
+      }),
       ...(this.partsPerEnvelope !== undefined && {
         partsPerEnvelope: this.partsPerEnvelope,
+      }),
+      ...(this.requestsInFlight !== undefined && {
+        requestsInFlight: this.requestsInFlight,
       }),
       ...(this.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: this.sapAnswerStrategy,

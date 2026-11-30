@@ -15,8 +15,10 @@ import type {
 } from '@mcp-abap-adt/lib/config';
 import {
   BaseMcpServer,
+  type CodeAnalyzerFactory,
   type IBackgroundRuns,
   type InstanceBatch,
+  type InstanceEnvelopes,
   type LeftoverSessions,
   type LineMatchStrategy,
   type ResolvedConnection,
@@ -91,17 +93,33 @@ export interface StdioServerOptions {
    */
   lineMatchStrategy?: LineMatchStrategy;
   /**
+   * The analyzer the source-parts reads call, handed to the instance (the
+   * launcher's: the shipped `shippedCodeAnalyzer`). Absent: the handler's default.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory;
+  /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries (`--batch-parts-per-envelope`), handed to the instance. Absent:
    * no bound.
    */
   partsPerEnvelope?: number | undefined;
   /**
+   * The consumer's bound on the requests a call keeps in flight
+   * (`--requests-in-flight`), handed to the instance. Absent: one at a time.
+   */
+  requestsInFlight?: number | undefined;
+  /**
    * The owner of this instance's batch state (the launcher's, one for the
    * process's one instance). Absent: the batch tools answer
    * `batch_mode_unavailable`.
    */
   batch?: InstanceBatch;
+  /**
+   * The owner of this instance's read envelopes (the launcher's, one for
+   * the process's one instance). Absent: the envelope tools answer
+   * `envelopes_unavailable`.
+   */
+  envelopes?: InstanceEnvelopes;
   /**
    * `--deferred-logon`: the launcher calls no `connectAtStart`; the first
    * tool call that needs the connection makes it. Absent: `false`.
@@ -187,10 +205,17 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.lineMatchStrategy !== undefined && {
         lineMatchStrategy: opts.lineMatchStrategy,
       }),
+      ...(opts?.codeAnalyzer !== undefined && {
+        codeAnalyzer: opts.codeAnalyzer,
+      }),
       ...(opts?.partsPerEnvelope !== undefined && {
         partsPerEnvelope: opts.partsPerEnvelope,
       }),
+      ...(opts?.requestsInFlight !== undefined && {
+        requestsInFlight: opts.requestsInFlight,
+      }),
       ...(opts?.batch !== undefined && { batch: opts.batch }),
+      ...(opts?.envelopes !== undefined && { envelopes: opts.envelopes }),
       // --deferred-logon --restore-session: the first call's birth takes up
       // the destination's leftover session.
       restoreAtFirstBirth: opts?.restoreAtFirstBirth === true,

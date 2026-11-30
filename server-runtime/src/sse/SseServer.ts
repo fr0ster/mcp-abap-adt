@@ -7,6 +7,7 @@ import type {
   TlsConfig,
 } from '@mcp-abap-adt/lib/config';
 import type {
+  CodeAnalyzerFactory,
   ConnectionContext,
   IBackgroundRuns,
   IHttpApplication,
@@ -20,6 +21,7 @@ import {
   BaseMcpServer,
   closeInstance,
   InstanceBatch,
+  InstanceEnvelopes,
   sessionKeepAliveMsOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
@@ -86,7 +88,7 @@ export interface SseServerOptions {
    * its own, created with these settings (the launcher's). Absent: no
    * instance has one, and the batch tools answer `batch_mode_unavailable`.
    */
-  batch?: { keepRawParts: boolean };
+  batch?: { keepRawParts: boolean; openEnvelopes?: number | undefined };
   /**
    * Host to bind to (refused beside an external app)
    * @default "127.0.0.1"
@@ -160,11 +162,22 @@ export interface SseServerOptions {
    */
   lineMatchStrategy?: LineMatchStrategy | undefined;
   /**
+   * The analyzer the source-parts reads call, handed to the instance (the
+   * launcher's: the shipped `shippedCodeAnalyzer`). Absent: the handler's default.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory | undefined;
+  /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries (`--batch-parts-per-envelope`), handed to every instance.
    * Absent: no bound.
    */
   partsPerEnvelope?: number | undefined;
+  /**
+   * The consumer's bound on the requests a call keeps in flight
+   * (`--requests-in-flight`), handed to every instance. Absent: one at a
+   * time.
+   */
+  requestsInFlight?: number | undefined;
 }
 
 type SessionEntry = {
@@ -224,12 +237,16 @@ export class SseServer {
   private readonly abapGitRestrictions: AbapGitRestrictionSignal | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
+  private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
   private readonly partsPerEnvelope: number | undefined;
+  private readonly requestsInFlight: number | undefined;
   /** The SAP system type every stream's instance builds for. */
   private readonly systemType: SapEnvironment | undefined;
   /** The running background runs' owner: this server's, shared by every stream's instance. */
   private readonly runOwner = new BackgroundRunOwner();
-  private readonly batchSettings: { keepRawParts: boolean } | undefined;
+  private readonly batchSettings:
+    | { keepRawParts: boolean; openEnvelopes?: number | undefined }
+    | undefined;
   /** The corrected header pairs: the process's, shared by every stream's instance. */
   private readonly adtHeaderPairs = new AdtHeaderPairs();
 
@@ -273,11 +290,16 @@ export class SseServer {
     this.abapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;
     this.lineMatchStrategy = opts?.lineMatchStrategy;
+    this.codeAnalyzer = opts?.codeAnalyzer;
     this.partsPerEnvelope = opts?.partsPerEnvelope;
+    this.requestsInFlight = opts?.requestsInFlight;
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
-        : { keepRawParts: opts.batch.keepRawParts === true };
+        : {
+            keepRawParts: opts.batch.keepRawParts === true,
+            openEnvelopes: opts.batch.openEnvelopes,
+          };
   }
 
   /**
@@ -474,8 +496,11 @@ export class SseServer {
           backgroundRunOwner?: BackgroundRunOwner;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
+          codeAnalyzer?: CodeAnalyzerFactory;
           partsPerEnvelope?: number;
+          requestsInFlight?: number;
           batch?: InstanceBatch;
+          envelopes?: InstanceEnvelopes;
           heldLocks: HeldLocks;
           adtHeaderPairs?: AdtHeaderPairs;
         },
@@ -517,8 +542,14 @@ export class SseServer {
         ...(this.lineMatchStrategy !== undefined && {
           lineMatchStrategy: this.lineMatchStrategy,
         }),
+        ...(this.codeAnalyzer !== undefined && {
+          codeAnalyzer: this.codeAnalyzer,
+        }),
         ...(this.partsPerEnvelope !== undefined && {
           partsPerEnvelope: this.partsPerEnvelope,
+        }),
+        ...(this.requestsInFlight !== undefined && {
+          requestsInFlight: this.requestsInFlight,
         }),
         ...(this.accessChecks !== undefined && {
           accessChecks: this.accessChecks,
@@ -535,6 +566,8 @@ export class SseServer {
         // Batch mode: this connection's own, never shared with another.
         ...(this.batchSettings !== undefined && {
           batch: new InstanceBatch(this.batchSettings),
+          // The read envelopes: this instance's own, never shared.
+          envelopes: new InstanceEnvelopes(this.batchSettings),
         }),
         // The locks this connection's instance took: a write, a delete or
         // an unlock under a lock_handle is sent only under one it holds.

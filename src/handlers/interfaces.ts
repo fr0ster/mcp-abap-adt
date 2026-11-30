@@ -6,6 +6,10 @@ import type { AdtHeaderPort } from '../lib/adtHeaders/AdtHeaderPairs';
 import type { BackgroundRunTools } from '../lib/backgroundRuns/port';
 import type { BatchAvailability } from '../lib/batch/availability';
 import type { InstanceBatch } from '../lib/batch/InstanceBatch';
+import type {
+  InstanceEnvelopes,
+  SessionKey,
+} from '../lib/batch/InstanceEnvelopes';
 import type { DebuggerInstance } from '../lib/debugger/DebuggerInstance';
 import type { LeftoverSessions } from '../lib/leftoverSessions/LeftoverSessions';
 import type { LeftoverSessionTools } from '../lib/leftoverSessions/port';
@@ -15,6 +19,7 @@ import type {
 } from '../lib/requestSystemResolution';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure';
+import type { CodeAnalyzerFactory } from '../lib/sourceParts/types';
 import type { HeldLockPort } from '../lib/state/heldLocks';
 import type { InstanceState } from '../lib/state/InstanceState';
 import type { LongSessionPort } from '../lib/state/longSession';
@@ -50,6 +55,13 @@ export interface HandlerContext {
    */
   batch?: InstanceBatch;
   /**
+   * The instance's read envelopes (spec §3), and the session key of the
+   * call (§4): what the envelope tools and a read given an
+   * `envelope_handle` work on. Absent: `envelopes_unavailable`.
+   */
+  envelopes?: InstanceEnvelopes;
+  envelopeKey?: () => SessionKey;
+  /**
    * Whether the call's destination has the communication batch, for the
    * internal batches of the multi-request reads (`runPhase`,
    * `withSequentialFallback`): the port of the destination record the
@@ -78,12 +90,29 @@ export interface HandlerContext {
   lineMatchStrategy?: LineMatchStrategy;
   /**
    * @internal Set by the server from its options; not part of the context a
+   * consumer builds. The analyzer the source-parts reads call (`GetSourcePart`,
+   * the outline views): the embedder's factory. Absent, the tools take the
+   * shipped one (`shippedCodeAnalyzer`). Kept in every context derived from
+   * this one.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory;
+  /**
+   * @internal Set by the server from its options; not part of the context a
    * consumer builds. The consumer's bound on the parts (requests) one ADT batch
    * envelope of the call carries (`envelopesOf`, `src/lib/batch/phases.ts`):
    * a positive whole number. Absent: no bound — a phase's independent reads
    * go in one envelope. Kept in every context derived from this one.
    */
   partsPerEnvelope?: number;
+  /**
+   * @internal Set by the server from its options; not part of the context a
+   * consumer builds. The consumer's bound on the requests a call keeps in
+   * flight at once where it reads several objects one request each
+   * (`--requests-in-flight`): a positive whole number. Absent: one at a time.
+   * A connection that answers one call at a time (RFC) keeps one whatever
+   * this says (`readsInFlight`). Kept in every context derived from this one.
+   */
+  requestsInFlight?: number;
   /**
    * The request header pairs of the call's system (`AdtHeaderPairs`): the
    * pair a header-taking member is called with (`withAdtHeaders`), and

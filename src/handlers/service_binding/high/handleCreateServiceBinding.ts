@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { createArguments } from '../../../lib/handlers/createArguments';
 import { MASTER_LANGUAGE_DESCRIPTION } from '../../../lib/masterLanguage';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
+
 /**
  * CreateServiceBinding Handler - Create an ABAP service binding; when asked,
  * activate it and read the service group it publishes.
@@ -31,10 +32,8 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * the caller can activate it, delete it, or leave it.
  */
 
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri } from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   type IAdtError,
   type IAdtResponse,
@@ -46,6 +45,7 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { createTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseWrite } from '../../../lib/strategies/projections';
 import type { AdtReading } from '../../../lib/strategies/reading';
@@ -187,9 +187,14 @@ export async function handleCreateServiceBinding(
 
       const activated = await atStep('activate', () =>
         withAdtHeaders(context, 'serviceBinding.activate', (headers) =>
-          obj.activate(
-            { bindingName: serviceBindingName },
-            { headers, analyse: analyseActivation },
+          judgedActivation(
+            context,
+            [buildObjectUri(serviceBindingName, 'SRVB/SVB')],
+            (analyse) =>
+              obj.activate(
+                { bindingName: serviceBindingName },
+                { headers, analyse },
+              ),
           ),
         ),
       )();

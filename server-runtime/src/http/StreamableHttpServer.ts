@@ -15,9 +15,11 @@ import {
   type AdtHeaderPairs,
   type BackgroundRunOwner,
   BaseMcpServer,
+  type CodeAnalyzerFactory,
   closeInstance,
   type IBackgroundRuns,
   InstanceBatch,
+  InstanceEnvelopes,
   type LineMatchStrategy,
   type SapAnswerStrategy,
   sessionKeepAliveMsOf,
@@ -95,7 +97,7 @@ export interface StreamableHttpServerOptions {
    * launcher's). Absent: no instance has one, and the batch tools answer
    * `batch_mode_unavailable`.
    */
-  batch?: { keepRawParts: boolean };
+  batch?: { keepRawParts: boolean; openEnvelopes?: number | undefined };
   /**
    * Host to bind to (refused beside an external app)
    * @default "127.0.0.1"
@@ -169,11 +171,22 @@ export interface StreamableHttpServerOptions {
    */
   lineMatchStrategy?: LineMatchStrategy | undefined;
   /**
+   * The analyzer the source-parts reads call, handed to the instance (the
+   * launcher's: the shipped `shippedCodeAnalyzer`). Absent: the handler's default.
+   */
+  codeAnalyzer?: CodeAnalyzerFactory | undefined;
+  /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries (`--batch-parts-per-envelope`), handed to every instance.
    * Absent: no bound.
    */
   partsPerEnvelope?: number | undefined;
+  /**
+   * The consumer's bound on the requests a call keeps in flight
+   * (`--requests-in-flight`), handed to every instance. Absent: one at a
+   * time.
+   */
+  requestsInFlight?: number | undefined;
 }
 
 /** What the pool keeps of a per-request server, and what the request handler drives on it. */
@@ -270,8 +283,12 @@ export class StreamableHttpServer extends BaseMcpServer {
     | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
+  private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
   private readonly partsPerEnvelope: number | undefined;
-  private readonly batchSettings: { keepRawParts: boolean } | undefined;
+  private readonly requestsInFlight: number | undefined;
+  private readonly batchSettings:
+    | { keepRawParts: boolean; openEnvelopes?: number | undefined }
+    | undefined;
 
   constructor(
     private readonly handlersRegistry: IHandlersRegistry,
@@ -305,11 +322,16 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.instanceAbapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;
     this.lineMatchStrategy = opts?.lineMatchStrategy;
+    this.codeAnalyzer = opts?.codeAnalyzer;
     this.partsPerEnvelope = opts?.partsPerEnvelope;
+    this.requestsInFlight = opts?.requestsInFlight;
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
-        : { keepRawParts: opts.batch.keepRawParts === true };
+        : {
+            keepRawParts: opts.batch.keepRawParts === true,
+            openEnvelopes: opts.batch.openEnvelopes,
+          };
     this.version = opts?.version ?? RUNTIME_VERSION;
     this.host = opts?.host ?? '127.0.0.1';
     this.port = opts?.port ?? 3000;
@@ -651,8 +673,11 @@ export class StreamableHttpServer extends BaseMcpServer {
           backgroundRunOwner?: BackgroundRunOwner;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
+          codeAnalyzer?: CodeAnalyzerFactory;
           partsPerEnvelope?: number;
+          requestsInFlight?: number;
           batch?: InstanceBatch;
+          envelopes?: InstanceEnvelopes;
           heldLocks?: HeldLocks;
           longSession?: LongSession;
           adtHeaderPairs?: AdtHeaderPairs;
@@ -721,8 +746,14 @@ export class StreamableHttpServer extends BaseMcpServer {
         ...(this.lineMatchStrategy !== undefined && {
           lineMatchStrategy: this.lineMatchStrategy,
         }),
+        ...(this.codeAnalyzer !== undefined && {
+          codeAnalyzer: this.codeAnalyzer,
+        }),
         ...(this.partsPerEnvelope !== undefined && {
           partsPerEnvelope: this.partsPerEnvelope,
+        }),
+        ...(this.requestsInFlight !== undefined && {
+          requestsInFlight: this.requestsInFlight,
         }),
         ...(this.instanceAccessChecks !== undefined && {
           accessChecks: this.instanceAccessChecks,
@@ -739,6 +770,8 @@ export class StreamableHttpServer extends BaseMcpServer {
         // Batch mode: this pooled instance's own, never shared with another.
         ...(this.batchSettings !== undefined && {
           batch: new InstanceBatch(this.batchSettings),
+          // The read envelopes: this instance's own, never shared.
+          envelopes: new InstanceEnvelopes(this.batchSettings),
         }),
         // An instance lasts one request unless it holds state: a lock taken
         // here is kept as state, so the write and the unlock under it reach

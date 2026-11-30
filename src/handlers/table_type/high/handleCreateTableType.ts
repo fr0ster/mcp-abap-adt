@@ -27,19 +27,18 @@ import { ASSEMBLED_DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import {
+  buildObjectUri,
   patchTableTypeDocument,
   tableTypeDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer, type McpResult } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { createTool } from '../../../lib/description';
 import { wireAnswer } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import { tableTypeChanges } from '../../../lib/strategies/documentChanges';
 import { patchedDocument } from '../../../lib/strategies/documentPatch';
@@ -345,9 +344,11 @@ async function answeredCreateTableType(
         checked,
         atStep('activate', () =>
           withAdtHeaders(context, 'tableType.activate', (headers) =>
-            obj.activate(
-              { tableTypeName },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(tableTypeName, 'TTYP/DA')],
+              (analyse) =>
+                obj.activate({ tableTypeName }, { headers, analyse }),
             ),
           ),
         ),

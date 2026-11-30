@@ -12,17 +12,15 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * directly, under the class's own lock via `withLock`.
  */
 
-import { classDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { buildObjectUri, classDocuments } from '@mcp-abap-adt/adt-clients';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { deleteTool, purpose } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { judgedActivation } from '../../../lib/strategies/activationJudged';
 import { detailOf } from '../../../lib/strategies/detail';
 import { analyseLock } from '../../../lib/strategies/lockAnswer';
 import { project, terseWrite } from '../../../lib/strategies/projections';
@@ -102,9 +100,10 @@ export async function handleDeleteLocalMacros(
         deleted,
         atStep('activate', () =>
           withAdtHeaders(context, 'localMacros.activate', (headers) =>
-            obj.activate(
-              { className },
-              { headers, analyse: analyseActivation },
+            judgedActivation(
+              context,
+              [buildObjectUri(className, 'CLAS/OC')],
+              (analyse) => obj.activate({ className }, { headers, analyse }),
             ),
           ),
         ),

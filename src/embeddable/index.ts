@@ -63,6 +63,10 @@ export {
   type RawPart,
   type RecordedCall,
 } from '../lib/batch/InstanceBatch.js';
+export {
+  InstanceEnvelopes,
+  type SessionKey,
+} from '../lib/batch/InstanceEnvelopes.js';
 /**
  * Closing an embedder's own instance when its client closed: the latch of that instance, its connections logged off at once and
  * its calls interrupted in the same tick — no running tool awaited —, its
@@ -120,6 +124,19 @@ export {
   skipSapAnswers,
 } from '../lib/search-source/readFailure.js';
 export { sessionKeepAliveMsOf } from '../lib/sessionKeepAlive.js';
+/**
+ * The source-parts reads' analyzer (`docs/architecture/SOURCE_PARTS.md`),
+ * the consumer's: passed as the `codeAnalyzer` option of
+ * `EmbeddableMcpServer` (or `HandlerExporter`); absent, the shipped one,
+ * `shippedCodeAnalyzer` (`@mcp-abap-adt/adt-code-analyzer`'s
+ * `AdtCodeAnalyzer`), answers. A factory builds the analyzer of one call
+ * over the members its `client` argument builds.
+ */
+export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
+export type {
+  CodeAnalyzer,
+  CodeAnalyzerFactory,
+} from '../lib/sourceParts/types.js';
 export * from './BaseMcpServer.js';
 export * from './ConnectionContext.js';
 export * from './EmbeddableMcpServer.js';

@@ -77,10 +77,7 @@ import {
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
 import { buildObjectUri, TEXT_ELEMENTS } from '@mcp-abap-adt/adt-clients/core';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtUtilityCode,
   IAdtError,
@@ -119,6 +116,11 @@ import {
 import { activateTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { activationRunsOffered } from '../../../lib/strategies/activationEndpoint';
+import {
+  activationUri,
+  functionGroupNamed,
+  judgedActivation,
+} from '../../../lib/strategies/activationJudged';
 import {
   type ActivationMessage,
   type ActivationRunOutcome,
@@ -394,23 +396,6 @@ function textElementsAddress(
 }
 
 /**
- * The address a group activation sends a reference at, as the library builds
- * it (`referenceUri`, adt-clients 46.1.0): a `PROG/PX` reference's own `uri`,
- * else its code's address. The inactive list read after a silent run is
- * matched against these.
- */
-function sentUri(reference: {
-  readonly name: string;
-  readonly type: Parameters<typeof buildObjectUri>[1];
-  readonly uri?: string | undefined;
-  readonly parentName?: string | undefined;
-}): string {
-  return reference.type === 'PROG/PX' && reference.uri !== undefined
-    ? reference.uri
-    : buildObjectUri(reference.name, reference.type, reference.parentName);
-}
-
-/**
  * A group activation's first request, `POST /activation/runs`, on the
  * variant its references are typed for: the on-premise client for an
  * on-premise group (it may hold codes only `ADT_TYPES_ONPREM` activates), the
@@ -453,19 +438,21 @@ function activateSynchronously(
 ) {
   const { connection, logger } = context;
   return withAdtHeaders(context, 'utils.activateObjects', (headers) =>
-    group.variant === 'onprem'
-      ? createOnPremAdtClient(connection, logger)
-          .getUtils(ourUtils)
-          .activateObjects(group.references, preaudit, {
-            headers,
-            analyse: analyseActivation,
-          })
-      : createAdtClient(connection, logger)
-          .getUtils(ourUtils)
-          .activateObjects(group.references, preaudit, {
-            headers,
-            analyse: analyseActivation,
-          }),
+    judgedActivation(context, group.references.map(activationUri), (analyse) =>
+      group.variant === 'onprem'
+        ? createOnPremAdtClient(connection, logger)
+            .getUtils(ourUtils)
+            .activateObjects(group.references, preaudit, {
+              headers,
+              analyse,
+            })
+        : createAdtClient(connection, logger)
+            .getUtils(ourUtils)
+            .activateObjects(group.references, preaudit, {
+              headers,
+              analyse,
+            }),
+    ),
   );
 }
 
@@ -486,103 +473,146 @@ function activateFamily(
   switch (api) {
     case 'class':
       return withAdtHeaders(context, 'class.activate', (headers) =>
-        client
-          .getClass(resultsFor(classDocuments))
-          .activate(
-            { className: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'CLAS/OC')],
+          (analyse) =>
+            client
+              .getClass(resultsFor(classDocuments))
+              .activate(
+                { className: name },
+                { headers, preauditRequested, analyse },
+              ),
+        ),
       );
     case 'program':
       // A program is activated on premise only (`ADT_TYPES_ONPREM`).
       return withAdtHeaders(context, 'program.activate', (headers) =>
-        createOnPremAdtClient(context.connection, context.logger)
-          .getProgram(resultsFor(programDocuments))
-          .activate(
-            { programName: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(context, [buildObjectUri(name, 'PROG/P')], (analyse) =>
+          createOnPremAdtClient(context.connection, context.logger)
+            .getProgram(resultsFor(programDocuments))
+            .activate(
+              { programName: name },
+              { headers, preauditRequested, analyse },
+            ),
+        ),
       );
     case 'interface':
       return withAdtHeaders(context, 'interface.activate', (headers) =>
-        client
-          .getInterface(resultsFor(interfaceDocuments))
-          .activate(
-            { interfaceName: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'INTF/OI')],
+          (analyse) =>
+            client
+              .getInterface(resultsFor(interfaceDocuments))
+              .activate(
+                { interfaceName: name },
+                { headers, preauditRequested, analyse },
+              ),
+        ),
       );
     case 'functionGroup':
       return withAdtHeaders(context, 'functionGroup.activate', (headers) =>
-        client
-          .getFunctionGroup(resultsFor(functionGroupDocuments))
-          .activate(
-            { functionGroupName: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(context, functionGroupNamed(name), (analyse) =>
+          client
+            .getFunctionGroup(resultsFor(functionGroupDocuments))
+            .activate(
+              { functionGroupName: name },
+              { headers, preauditRequested, analyse },
+            ),
+        ),
       );
     case 'table':
       return withAdtHeaders(context, 'table.activate', (headers) =>
-        client
-          .getTable(resultsFor(tableDocuments))
-          .activate(
-            { tableName: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'TABL/DT')],
+          (analyse) =>
+            client
+              .getTable(resultsFor(tableDocuments))
+              .activate(
+                { tableName: name },
+                { headers, preauditRequested, analyse },
+              ),
+        ),
       );
     case 'structure':
       return withAdtHeaders(context, 'structure.activate', (headers) =>
-        client
-          .getStructure(resultsFor(structureDocuments))
-          .activate(
-            { structureName: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'TABL/DS')],
+          (analyse) =>
+            client
+              .getStructure(resultsFor(structureDocuments))
+              .activate(
+                { structureName: name },
+                { headers, preauditRequested, analyse },
+              ),
+        ),
       );
     case 'ddl':
       return withAdtHeaders(context, 'ddl.activate', (headers) =>
-        client
-          .getDdl(resultsFor(ddlDocuments))
-          .activate(
-            { ddlName: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'DDLS/DF')],
+          (analyse) =>
+            client
+              .getDdl(resultsFor(ddlDocuments))
+              .activate(
+                { ddlName: name },
+                { headers, preauditRequested, analyse },
+              ),
+        ),
       );
     case 'domain':
       return withAdtHeaders(context, 'domain.activate', (headers) =>
-        client
-          .getDomain(resultsFor(domainDocuments))
-          .activate(
-            { domainName: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'DOMA/DD')],
+          (analyse) =>
+            client
+              .getDomain(resultsFor(domainDocuments))
+              .activate(
+                { domainName: name },
+                { headers, preauditRequested, analyse },
+              ),
+        ),
       );
     case 'dataElement':
       return withAdtHeaders(context, 'dataElement.activate', (headers) =>
-        client
-          .getDataElement(resultsFor(dataElementDocuments))
-          .activate(
-            { dataElementName: name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'DTEL/DE')],
+          (analyse) =>
+            client
+              .getDataElement(resultsFor(dataElementDocuments))
+              .activate(
+                { dataElementName: name },
+                { headers, preauditRequested, analyse },
+              ),
+        ),
       );
     case 'behaviorDefinition':
       return withAdtHeaders(context, 'behaviorDefinition.activate', (headers) =>
-        client
-          .getBehaviorDefinition(resultsFor(behaviorDefinitionDocuments))
-          .activate(
-            { name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'BDEF/BDO')],
+          (analyse) =>
+            client
+              .getBehaviorDefinition(resultsFor(behaviorDefinitionDocuments))
+              .activate({ name }, { headers, preauditRequested, analyse }),
+        ),
       );
     case 'metadataExtension':
       return withAdtHeaders(context, 'metadataExtension.activate', (headers) =>
-        client
-          .getMetadataExtension(resultsFor(metadataExtensionDocuments))
-          .activate(
-            { name },
-            { headers, preauditRequested, analyse: analyseActivation },
-          ),
+        judgedActivation(
+          context,
+          [buildObjectUri(name, 'DDLX/EX')],
+          (analyse) =>
+            client
+              .getMetadataExtension(resultsFor(metadataExtensionDocuments))
+              .activate({ name }, { headers, preauditRequested, analyse }),
+        ),
       );
   }
 }
@@ -729,7 +759,7 @@ export async function handleActivateObject(
         plan.group.references.map((reference) => ({
           name: reference.name,
           type: reference.type,
-          uri: sentUri(reference),
+          uri: activationUri(reference),
         })),
       );
       // Reading the run failed: the method's error as it is, with its step.

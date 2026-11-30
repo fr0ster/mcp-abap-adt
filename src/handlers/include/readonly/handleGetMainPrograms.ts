@@ -3,7 +3,7 @@ import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { XMLParser } from 'fast-xml-parser';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
-import { createOnPremAdtClient } from '../../../lib/clients';
+import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
@@ -59,7 +59,9 @@ export const MAIN_PROGRAMS_HEADS = [headShape('include', "the include's name")];
 
 export const TOOL_DEFINITION = {
   name: 'GetMainPrograms',
-  available_in: ['onprem'] as const,
+  // On premise and on ABAP cloud: both tables list `mainPrograms` on
+  // `PROG/I` (interfaces-adt 34.2.0; measured on ABAP cloud, 2026-11-29).
+  available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
@@ -169,7 +171,7 @@ export async function handleGetMainPrograms(
   return answer(
     { tool: 'GetMainPrograms', detail: detailOf(args) },
     () =>
-      createOnPremAdtClient(connection, logger)
+      createAdtClient(connection, logger)
         .getInclude({
           ...resultsFor(includeDocuments),
           mainPrograms: readingAt(

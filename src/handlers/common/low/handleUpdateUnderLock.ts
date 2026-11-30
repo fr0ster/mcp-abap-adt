@@ -661,8 +661,8 @@ export async function handleUpdateUnderLock(
         source_code: args.source_code,
       });
     case 'TABLE_SETTINGS': {
-      // The settings' one operation under the settings' lock: the library's
-      // read and guarded PUT (`patchMetadata`), nothing else.
+      // The settings' write under the settings' lock: the read, the patch
+      // (`patchTableSettings`) and the guarded PUT, nothing else.
       const name = text(args.table_name);
       if (name === undefined) {
         return return_error(new Error('table_name is required'));

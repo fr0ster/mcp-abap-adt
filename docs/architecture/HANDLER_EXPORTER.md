@@ -328,6 +328,44 @@ server the registry is handed to: there the server's own `systemType`, resolver,
 rules, logger and `sapAnswerStrategy` / `lineMatchStrategy` options apply, never the
 exporter's.
 
+## The source-parts analyzer
+
+`GetSourcePart`, `GetObjectOutline`'s views and compact `HandlerGet`'s
+`outline` (with a view) and `source_part` parts read an object's source in parts
+through an analyzer (`docs/architecture/SOURCE_PARTS.md`). The shipped one is
+`@mcp-abap-adt/adt-code-analyzer`'s `AdtCodeAnalyzer` (`shippedCodeAnalyzer`).
+An embedder replaces it with the `codeAnalyzer` option of `HandlerExporter` or
+of the hosting server: a factory `(client, connection) => CodeAnalyzer`, called
+once per call. `client` builds the members the analyzer calls over any
+connection it is given (the call's, or an ADT batch envelope over it);
+`connection` is the call's.
+
+```ts
+import { blockEndScanner, AdtCodeAnalyzer } from "@mcp-abap-adt/adt-code-analyzer";
+import { readNavigationTarget, readObjectOutline } from "@mcp-abap-adt/adt-strategies";
+import { HandlerExporter } from "@mcp-abap-adt/lib/handlers";
+import type { CodeAnalyzerFactory } from "@mcp-abap-adt/lib/embeddable";
+
+// The shipped analyzer with a scanner of the embedder's own.
+const codeAnalyzer: CodeAnalyzerFactory = (client, connection) =>
+  new AdtCodeAnalyzer({
+    client,
+    connection,
+    variant: "onprem",
+    readings: { outline: readObjectOutline, navigation: readNavigationTarget },
+    scanner: { ...blockEndScanner /* , locate: … */ },
+  });
+
+const exporter = new HandlerExporter({ systemType: "onprem", codeAnalyzer });
+```
+
+The contract (`CodeAnalyzer`: `outline`, `resolve`, `part`, `interfaces`) and
+the factory type are exported from `@mcp-abap-adt/lib/embeddable`; each
+call's requests are design §4.5's. As for `SearchSource`'s strategies, on
+`getHandlerEntries()` and `registerOnServer` the exporter's option applies; on
+`createRegistry()` the hosting server's. The source hash (`source_hash`) is
+lib's, not the analyzer's: a replaced analyzer changes no hash.
+
 ## Parts per batch envelope
 
 `partsPerEnvelope` (a positive whole number, else the constructor throws) is
@@ -341,6 +379,26 @@ bound — a phase's independent reads go in one envelope, and SAP's answer to
 it is the answer. It applies as the strategies above do: the exporter's on
 `getHandlerEntries()` and `registerOnServer`, the hosting server's
 (`EmbeddableMcpServer`'s `partsPerEnvelope`) on `createRegistry()`.
+
+## Requests in flight
+
+`requestsInFlight` (a positive whole number, else the constructor throws) is
+the consumer's bound on the requests a call keeps in flight at once where a
+tool reads several objects one request each (`SearchSource` without an ADT
+batch, the package walks with descriptions). Absent: one at a time; over RFC
+always one. It applies as `partsPerEnvelope` does (`EmbeddableMcpServer`'s
+`requestsInFlight` on `createRegistry()`).
+
+## Read envelopes
+
+An embedder that serves the core sets gives each instance its own owner of
+the read envelopes: `EmbeddableMcpServer`'s `envelopes` option, `new
+InstanceEnvelopes({ keepRawParts, openEnvelopes })` — never shared between
+instances. `openEnvelopes` is the consumer's bound on the envelopes one
+instance holds open (a positive whole number, else the owner's constructor
+throws; absent, no bound). Without an owner the envelope tools, and every
+read given an `envelope_handle`, answer `envelopes_unavailable`. See
+[Envelopes in the core binaries](../user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 
 ## Logging
 

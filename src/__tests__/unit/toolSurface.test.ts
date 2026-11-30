@@ -246,6 +246,19 @@ describe('the MCP tool surface', () => {
         'debug/DebugTakeOverListener': 'breakpoints',
         'high/ValidateServiceBinding': 'package_name',
         'high/CreateDomain': 'package_name',
+        // **A fourth, decided by the owner (#391).** The data tools' row
+        // count is required: the model states it, the server picks none.
+        'data/GetSqlQuery': 'row_number',
+        'data/GetTableContents': 'max_rows',
+        // and MemorySnapshotGet/Delta's `max_objects`: SAP requires a count
+        // of the ranking, children and references views, and the server's
+        // 50 went.
+        'debug/MemorySnapshotGet': 'max_objects',
+        'debug/MemorySnapshotDelta': 'max_objects',
+        // The same two in the readonly group, where they are served too
+        // (#408).
+        'readonly/MemorySnapshotGet': 'max_objects',
+        'readonly/MemorySnapshotDelta': 'max_objects',
       };
       const tightened = MAY_TIGHTEN_REQUIRED[tool];
       // **19.0.0, internal batches (spec §11).** A parallelism knob the
@@ -315,6 +328,13 @@ describe('the MCP tool surface', () => {
         'runtime/RuntimeRunProgram': ['background'],
         'compact/HandlerProfileView': ['mode', 'top'],
         'compact/HandlerDumpList': ['feed_type'],
+        // #391 (the owner: no bound of the server's): the AMDP table read
+        // asked SAP for 100 records whatever the caller wanted; `row_number`,
+        // optional, no default, as compact getDataPreview already took it.
+        'debug/AmdpDebugGetTable': ['row_number'],
+        // #391: the object types list asked SAP for 999 whatever the caller
+        // wanted; `max_item_count`, optional, no default.
+        'system/GetAdtTypes': ['max_item_count'],
         // Issue #261: the dumps feed filters on the attributes its descriptor
         // declares; the user filter was the only one reachable before.
         // 19.0.0, several feeds per call (spec §11): `feed_types` beside
@@ -447,10 +467,38 @@ describe('the MCP tool surface', () => {
         'readonly/GetMetadataExtension': ['start_line', 'end_line'],
         'readonly/GetFunctionModule': ['start_line', 'end_line'],
         'readonly/GetFunctionInclude': ['start_line', 'end_line'],
-        'high/GetLocalDefinitions': ['start_line', 'end_line'],
-        'high/GetLocalTypes': ['start_line', 'end_line'],
-        'high/GetLocalMacros': ['start_line', 'end_line'],
-        'high/GetLocalTestClass': ['start_line', 'end_line'],
+        // 24.3.0 (#401, part "size" on every source read): a class's local
+        // includes had no `part`; they take it now, source | size, optional,
+        // default source — without it the read is as before.
+        'high/GetLocalDefinitions': ['part', 'start_line', 'end_line'],
+        'high/GetLocalTypes': ['part', 'start_line', 'end_line'],
+        'high/GetLocalMacros': ['part', 'start_line', 'end_line'],
+        'high/GetLocalTestClass': ['part', 'start_line', 'end_line'],
+        'readonly/GetLocalDefinitions': ['part'],
+        'readonly/GetLocalTypes': ['part'],
+        'readonly/GetLocalMacros': ['part'],
+        'readonly/GetLocalTestClass': ['part'],
+        // 24.3.0 (#401): the outline's views, `view` (kinds | parts) and the
+        // parts view's filters, each optional — without them the outline is
+        // answered as before.
+        // 24.3.0 (#401): HandlerGet's parts size, source_part and outline
+        // take the targets, a range and the outline's view and filters,
+        // each optional.
+        'compact/HandlerGet': [
+          'targets',
+          'start_line',
+          'end_line',
+          'view',
+          'element_types',
+          'element_name',
+          'parent',
+        ],
+        'system/GetObjectOutline': [
+          'view',
+          'element_types',
+          'element_name',
+          'parent',
+        ],
         // 24.0.0 (D2): each lost one argument (`REMOVED`) and gained none.
         'high/CreateClass': [],
         'high/CreateProgram': [],
@@ -590,6 +638,23 @@ describe('the MCP tool surface', () => {
    * `UpdateTextElements`, on premise and cloud): adt-clients 46.1.0's
    * `getTableSettings()` and `getTextElements()`. Every other row was checked
    * unchanged.
+   *
+   * **24.3.0: the reads of a class's local includes joined the readonly
+   * group** (`GetLocalDefinitions`, `GetLocalTypes`, `GetLocalMacros`,
+   * `GetLocalTestClass`): copies of the high-level tools, same name, schema
+   * and handler, so a read-only binary reads them. So did every other read
+   * core served outside it: the per-type checks (`Check<Type>`, 14),
+   * `ListServiceBindingTypes`, `ValidateServiceBinding`, the per-type
+   * version tools (`Get<Type>Versions`, `…VersionSource`, `…VersionDiff`,
+   * 28) and the memory snapshot reads (`MemorySnapshotList`, `…Get`,
+   * `…Delta`, copies of the debug tools). Every other row was checked
+   * unchanged.
+   *
+   * **24.3.0: `GetSourcePart` arrived** (#401, system group beside
+   * `GetObjectOutline`, on premise and cloud): one or several elements of an
+   * ABAP object's source by the addresses or refs of the outline's parts
+   * view, located by `@mcp-abap-adt/adt-code-analyzer`. Every other row was
+   * checked unchanged.
    */
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(
@@ -609,9 +674,17 @@ describe('the MCP tool surface', () => {
    * **24.2.0: `RuntimeGetGatewayErrorLog` is served on the cloud too.** The
    * gateway error feed answers there (adt-strategies 0.28.0 reads its cloud
    * ids, `{kind}/{opid}/{timestamp}`); the tool was on premise only.
+   *
+   * **24.3.0: `GetMainPrograms` and `GetEnhancementImpl` are served on the
+   * cloud too.** interfaces-adt 34.2.0 lists `mainPrograms` on the cloud
+   * `PROG/I` row (measured on ABAP cloud, 2026-11-29); the cloud answers a
+   * source code plugin read `403` `SADT_RESOURCE 003`, which the tool answers
+   * as SAP gave it (the owner's decision, 2026-11-29).
    */
   const WIDENED: Record<string, string> = {
     'system/RuntimeGetGatewayErrorLog': 'cloud, onprem',
+    'readonly/GetMainPrograms': 'cloud, onprem',
+    'readonly/GetEnhancementImpl': 'cloud, onprem',
   };
   it('changes no tool availability', () => {
     const now = availability(current);

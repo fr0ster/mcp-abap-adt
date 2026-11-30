@@ -321,6 +321,26 @@ export type TypeName = keyof typeof TYPE_NAMES;
 /** The names of {@link TYPE_NAMES} whose code is one of `P`. */
 export type TypeNameFor<P> = ServedCodeName<typeof TYPE_NAMES, P>;
 
+/**
+ * The codes the interface tables list (interfaces-adt 34) that no tool of
+ * this server serves yet: type groups (`TYPE/DG`), whose tools are
+ * fr0ster/mcp-abap-adt#305's, and the application log objects and the
+ * application job catalogs and templates (`APLO/TYP`, `SAJC`, `SAJT`),
+ * fr0ster/mcp-abap-adt#404's. Left out of every projection that lists codes
+ * from the tables (where-used, activation, every code of a table), so no
+ * schema names them before their tools exist; each of those changes takes
+ * its codes out of this list.
+ */
+export const NOT_YET_SERVED = [
+  'TYPE/DG',
+  'APLO/TYP',
+  'SAJC',
+  'SAJT',
+] as const satisfies readonly AdtTypeCode[];
+
+/** A code of {@link NOT_YET_SERVED}. */
+export type NotYetServedCode = (typeof NOT_YET_SERVED)[number];
+
 // ---------------------------------------------------------------------------
 // Where-used (GetWhereUsed, HandlerSystem's where_used)
 // ---------------------------------------------------------------------------
@@ -335,7 +355,7 @@ export type TypeNameFor<P> = ServedCodeName<typeof TYPE_NAMES, P>;
  */
 export type WhereUsedCode<V extends ProjectionVariant> = Exclude<
   AdtWhereUsedCode<V>,
-  (typeof NOT_WHERE_USED)[number]
+  (typeof NOT_WHERE_USED)[number] | NotYetServedCode
 >;
 
 /** The where-used codes GetWhereUsed leaves out ({@link WhereUsedCode}). */
@@ -490,7 +510,10 @@ export function whereUsedTypeDescription(variant: ProjectionVariant): string {
  * text elements (`PROG/PX`, `CLAS/OCX`) among them: each an ordinary
  * reference at its own address (`handleActivateObject`).
  */
-export type ActivationCode<V extends ProjectionVariant> = AdtActivationCode<V>;
+export type ActivationCode<V extends ProjectionVariant> = Exclude<
+  AdtActivationCode<V>,
+  NotYetServedCode
+>;
 
 /** ActivateObjects' `objects[].type` codes: what a group activation takes. */
 export const ACTIVATION_CODES = projected<
@@ -1656,8 +1679,8 @@ const TABLE_CODE_LIST = [
 
 /** Every code of each variant's table. */
 export const TABLE_CODES = projected<
-  AdtTypeCodeOf<'onprem'>,
-  AdtTypeCodeOf<'cloud'>
+  Exclude<AdtTypeCodeOf<'onprem'>, NotYetServedCode>,
+  Exclude<AdtTypeCodeOf<'cloud'>, NotYetServedCode>
 >()({ onprem: TABLE_CODE_LIST, cloud: TABLE_CODE_LIST });
 
 // ---------------------------------------------------------------------------

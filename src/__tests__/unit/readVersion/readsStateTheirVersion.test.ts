@@ -289,6 +289,9 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   HandlerValidate: 'validates a name',
   ListServiceBindingTypes: 'lists the binding types',
   ListTransports: 'works on transport requests',
+  MemorySnapshotDelta: 'reads the memory snapshots the system holds',
+  MemorySnapshotGet: 'reads the memory snapshots the system holds',
+  MemorySnapshotList: 'reads the memory snapshots the system holds',
   MoveTransportObjects: 'works on transport requests',
   ReadTransportActionLog: 'works on transport requests',
   ReadTransportObjects: 'works on transport requests',
@@ -356,6 +359,32 @@ interface Sample {
 
 /** Sample calls for tools whose required arguments alone end before a read. */
 const SAMPLES: Readonly<Record<string, Sample>> = {
+  // A method by the outline's ref: no outline, its include's source read.
+  GetSourcePart: {
+    args: {
+      object_type: 'CLAS/OC',
+      object_name: 'CLAS_A',
+      targets: [
+        {
+          ref: Buffer.from(
+            JSON.stringify({
+              v: 1,
+              address: {
+                include: '/sap/bc/adt/oo/classes/clas_a/source/main',
+                type: 'CLAS/OM',
+                name: 'M',
+                scope: ['CLAS_A'],
+                side: 'implementation',
+              },
+              link: '/sap/bc/adt/oo/classes/clas_a/source/main#start=1,0;end=2,0',
+              position: { start: [1, 0], end: [2, 0] },
+            }),
+            'utf8',
+          ).toString('base64url'),
+        },
+      ],
+    },
+  },
   // A setting to write: the patch reads the working area first.
   UpdateTableSettings: {
     args: { table_name: 'TABL_A', data_class: 'APPL0', activate: false },

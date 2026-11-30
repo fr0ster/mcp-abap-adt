@@ -1,0 +1,33 @@
+REPORT zprog.
+INTERFACE lif.
+  METHODS do.
+ENDINTERFACE.
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES lif.
+    METHODS go.
+    EVENTS clicked.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD go.
+    WRITE 'go'.
+  ENDMETHOD.
+  METHOD lif~do.
+  ENDMETHOD.
+ENDCLASS.
+DATA gv_text TYPE string.
+START-OF-SELECTION.
+  PERFORM calc USING 1 CHANGING gv_text.
+END-OF-SELECTION.
+  WRITE 'one'.
+FORM calc USING iv TYPE i " input
+* comment
+          CHANGING cv TYPE string.
+  cv = 'x.y'.
+ENDFORM.
+END-OF-SELECTION.
+  WRITE 'two'.
+AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_a.
+  WRITE 'f4'.
+MODULE user_command INPUT.
+ENDMODULE.

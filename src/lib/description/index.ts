@@ -19,9 +19,13 @@ export {
 } from './kinds';
 export {
   batchable,
+  classLocalIncludes,
+  envelopable,
   lockAnswersStateHandle,
   longRunning,
   type Note,
+  outlineViews,
+  sourcePartTargets,
   stateHandleAnswered,
   underLock,
   unlockUnderLock,

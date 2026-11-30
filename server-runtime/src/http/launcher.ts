@@ -14,6 +14,7 @@ import {
   readStartupConfig,
 } from '@mcp-abap-adt/lib/config';
 import {
+  shippedCodeAnalyzer,
   skipSapAnswers,
   substringLineMatch,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -192,7 +193,11 @@ export async function launch(
         ? undefined
         : config.sessionKeepAliveMinutes * 60_000,
     // Batch mode: one InstanceBatch per pooled instance.
-    batch: { keepRawParts: config.batchKeepRawParts === true },
+    batch: {
+      keepRawParts: config.batchKeepRawParts === true,
+      // --batch-open-envelopes: the consumer's bound; absent, none.
+      openEnvelopes: config.batchOpenEnvelopes,
+    },
     // The state's lines go to stderr whatever the transport logger says.
     stateLogger: stderrStateLogger,
     host: config.host,
@@ -216,9 +221,14 @@ export async function launch(
     // SearchSource's strategies: the shipped ones (DO22, DO24).
     sapAnswerStrategy: skipSapAnswers,
     lineMatchStrategy: substringLineMatch,
+    codeAnalyzer: shippedCodeAnalyzer,
     // --batch-parts-per-envelope: the consumer's bound; absent, none.
     ...(config.batchPartsPerEnvelope !== undefined && {
       partsPerEnvelope: config.batchPartsPerEnvelope,
+    }),
+    // --requests-in-flight: the consumer's bound; absent, one at a time.
+    ...(config.requestsInFlight !== undefined && {
+      requestsInFlight: config.requestsInFlight,
     }),
   });
   installTransportShutdown({

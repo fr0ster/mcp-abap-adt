@@ -133,7 +133,7 @@ describe('onprem', () => {
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZCL_MCP_SHARED_CLS&maxResults=100&objectType=CLAS',
+          url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZCL_MCP_SHARED_CLS&objectType=CLAS',
           headers: { Accept: 'application/xml' },
           body: undefined,
         },
@@ -311,7 +311,7 @@ describe('cloud', () => {
       expected: [
         {
           method: 'GET',
-          url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZCL_MCP_SHARED_CLS&maxResults=100&objectType=CLAS',
+          url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZCL_MCP_SHARED_CLS&objectType=CLAS',
           headers: { Accept: 'application/xml' },
           body: undefined,
         },

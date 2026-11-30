@@ -121,6 +121,28 @@ describe('GetSourcePart: refused before any request', () => {
     });
   }
 
+  for (const [name, target] of [
+    [
+      'both an address and a ref',
+      { address: { type: 'PROG/PU', name: 'CALC' }, ref: 'r' },
+    ],
+    [
+      'an address with another member',
+      { address: { type: 'PROG/PU', name: 'CALC' }, x: 1 },
+    ],
+    ['a ref with another member', { ref: 'r', x: 1 }],
+  ] as const) {
+    it(`a target with ${name} is refused by the schema, nothing sent`, async () => {
+      const connection = recordingConnection();
+      declareSystemKind(connection, 'onprem');
+      await assert.rejects(
+        entry().call({ connection }, { ...PROG, targets: [target] }),
+        /Invalid arguments for tool GetSourcePart/,
+      );
+      assert.deepStrictEqual(connection.requests, []);
+    });
+  }
+
   it('a function module without its group: refused, nothing sent', async () => {
     const connection = recordingConnection();
     declareSystemKind(connection, 'onprem');

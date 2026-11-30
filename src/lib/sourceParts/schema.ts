@@ -55,10 +55,14 @@ const ADDRESS_FIELD = z
     "An element's address as the outline's parts view answers it; a short form (type and name, with any of the other fields) is resolved only when exactly one element matches.",
   );
 
-/** One target: an address or the outline's `ref` for the element. */
+/**
+ * One target: an address or the outline's `ref` for the element, never both
+ * (spec §5.4): each branch is strict, so a target carrying both, or any other
+ * member, is refused by the schema before any request.
+ */
 const TARGET_FIELD = z.union([
-  z.object({ address: ADDRESS_FIELD }),
-  z.object({
+  z.strictObject({ address: ADDRESS_FIELD }),
+  z.strictObject({
     ref: z
       .string()
       .describe(

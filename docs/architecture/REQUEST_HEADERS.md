@@ -7,8 +7,9 @@ operation, and the pair a system named in a `406` / `415`, kept for that system.
 describes the members, the default pairs, how the library sends and corrects them, and what an
 embedder and a direct adt-clients consumer do.
 
-Versions: `@mcp-abap-adt/adt-clients` `^37.2.0`, `@mcp-abap-adt/interfaces-adt` `^20.1.0`,
-`@mcp-abap-adt/adt-strategies` `^0.15.0`, `@mcp-abap-adt/lib` 20.1.0 (the pairs below are unchanged since adt-clients 36.0.2). The source of every pair
+Versions: `@mcp-abap-adt/adt-clients` `^49.0.0`, `@mcp-abap-adt/interfaces-adt` `^34.2.0`,
+`@mcp-abap-adt/adt-strategies` `^0.30.0`, `@mcp-abap-adt/lib` 24.3.0 (the pairs below are unchanged since adt-clients 36.0.2,
+but for the rows whose source names a later release: the table settings' write of adt-clients 49 and the type groups of 24.3.0). The source of every pair
 below is adt-clients' `docs/usage/MIGRATION-36.md` (shipped in the package,
 `node_modules/@mcp-abap-adt/adt-clients/docs/usage/MIGRATION-36.md`): its tables "The pairs 35.0.0 sent", "The completed pairs,
 measured" and "The corrected pairs, measured".
@@ -451,6 +452,12 @@ adt-clients 48 has no message `create` or `delete`: the three message tools send
 | `delete` | `application/vnd.sap.adt.deletion.response.v1+xml` | `application/vnd.sap.adt.deletion.request.v1+xml` | 35.0.0 |
 | `update` | `text/plain` | `text/plain; charset=utf-8` | 35.0.0 |
 
+#### `tableSettings`
+
+| Member | Accept | Content-Type | Source |
+|---|---|---|---|
+| `updateMetadata` | `application/vnd.sap.adt.table.settings.v2+xml` | `application/vnd.sap.adt.table.settings.v2+xml` | adt-clients 49.0.0 (the settings' PUT with `If-Match`, v2 both ways as the read answers it, no charset) |
+
 #### `tableType`
 
 | Member | Accept | Content-Type | Source |
@@ -472,6 +479,15 @@ adt-clients 48 has no message `create` or `delete`: the three message tools send
 | `create` | `application/vnd.sap.adt.transformations+xml` | `application/vnd.sap.adt.transformations+xml` | 35.0.0 |
 | `delete` | `application/vnd.sap.adt.deletion.response.v1+xml` | `application/vnd.sap.adt.deletion.request.v1+xml` | 35.0.0 |
 | `update` | `text/plain` | `text/plain; charset=utf-8` | 35.0.0 |
+
+#### `typeGroup`
+
+| Member | Accept | Content-Type | Source |
+|---|---|---|---|
+| `activate` | `application/xml` | `application/vnd.sap.adt.activation+xml` | 24.3.0, as adt-clients measured them (fr0ster/mcp-abap-adt-clients#305) |
+| `create` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | 24.3.0, as above |
+| `delete` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | `application/vnd.sap.adt.ddic.typegroups.v3+xml` | 24.3.0, as above |
+| `update` | `text/plain` | `text/plain; charset=utf-8` | 24.3.0, as above |
 
 #### `utils`
 

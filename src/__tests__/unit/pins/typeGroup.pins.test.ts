@@ -8,6 +8,8 @@
  * metadata read `200` (adt-clients' corpus `type-group-reads-abap-cloud`).
  * SAP's answers are a minimal source, metadata document and version feed.
  */
+import assert from 'node:assert/strict';
+import type { McpResult } from '../../../lib/answer';
 import { pinCases } from '../../helpers/pinCases';
 
 const SOURCE = { status: 200, data: 'TYPE-POOL zpin.' };
@@ -26,6 +28,49 @@ const FEED = {
   status: 200,
   data: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Version List</atom:title><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content"/><atom:id>00002</atom:id><atom:updated>2026-01-02T00:00:00Z</atom:updated></atom:entry><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content"/><atom:id>00001</atom:id><atom:updated>2026-01-01T00:00:00Z</atom:updated></atom:entry></atom:feed>',
 };
+
+/** The two versions' content URIs, as the feed names them. */
+const VER1 =
+  '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content';
+const VER2 =
+  '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content';
+
+/** The answer's text. */
+const textOf = (answer: McpResult): string => answer.content[0]?.text ?? '';
+
+/** The answer's JSON member `key`. */
+const fieldOf = (answer: McpResult, key: string): unknown =>
+  Reflect.get(JSON.parse(textOf(answer)), key);
+
+/** The source the read answers, as SAP sent it. */
+const answersSource = (answer: McpResult): void =>
+  assert.equal(textOf(answer), 'TYPE-POOL zpin.');
+
+/** The source part read (`HandlerGet`): the source with its name. */
+const answersSourcePart = (answer: McpResult): void =>
+  assert.equal(fieldOf(answer, 'source'), 'TYPE-POOL zpin.', textOf(answer));
+
+/** The metadata document as SAP sent it. */
+const answersMetadata = (answer: McpResult): void =>
+  assert.equal(fieldOf(answer, 'metadata'), METADATA.data, textOf(answer));
+
+/** A free name: admissible. */
+const answersAdmissible = (answer: McpResult): void =>
+  assert.equal(fieldOf(answer, 'admissible'), true, textOf(answer));
+
+/** The two versions of the feed, each by its content URI. */
+const answersVersions = (answer: McpResult): void => {
+  assert.ok(textOf(answer).includes(VER1), textOf(answer));
+  assert.ok(textOf(answer).includes(VER2), textOf(answer));
+};
+
+/** One version's source. */
+const answersVersionSource = (answer: McpResult): void =>
+  assert.ok(textOf(answer).includes('TYPE-POOL zpin.'), textOf(answer));
+
+/** The two versions compared: the line the newer one adds. */
+const answersDiff = (answer: McpResult): void =>
+  assert.ok(textOf(answer).includes('zpin_x'), textOf(answer));
 
 /** A compact activation run's start, its status and its results. */
 const runAnswers = () => [
@@ -50,6 +95,7 @@ pinCases([
       part: 'source',
     },
     answers: [SOURCE],
+    ran: answersSource,
     expected: [
       {
         method: 'GET',
@@ -70,6 +116,7 @@ pinCases([
       part: 'metadata',
     },
     answers: [METADATA],
+    ran: answersMetadata,
     expected: [
       {
         method: 'GET',
@@ -91,6 +138,7 @@ pinCases([
       type_group_name: 'ZPIN',
     },
     answers: [SOURCE],
+    ran: answersSourcePart,
     expected: [
       {
         method: 'GET',
@@ -112,6 +160,7 @@ pinCases([
       type_group_name: 'ZPIN',
     },
     answers: [METADATA],
+    ran: answersMetadata,
     expected: [
       {
         method: 'GET',
@@ -132,6 +181,7 @@ pinCases([
       object_name: 'ZPIN',
     },
     answers: [VALID],
+    ran: answersAdmissible,
     expected: [
       {
         method: 'POST',
@@ -151,6 +201,7 @@ pinCases([
       type_group_name: 'ZPIN',
     },
     answers: [FEED],
+    ran: answersVersions,
     expected: [
       {
         method: 'GET',
@@ -171,6 +222,7 @@ pinCases([
       object_name: 'ZPIN',
     },
     answers: [FEED],
+    ran: answersVersions,
     expected: [
       {
         method: 'GET',
@@ -191,6 +243,7 @@ pinCases([
         '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
     },
     answers: [SOURCE],
+    ran: answersVersionSource,
     expected: [
       {
         method: 'GET',
@@ -212,6 +265,7 @@ pinCases([
         '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
     },
     answers: [SOURCE],
+    ran: answersVersionSource,
     expected: [
       {
         method: 'GET',
@@ -234,6 +288,7 @@ pinCases([
         '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
     },
     answers: [SOURCE, SOURCE_NEW],
+    ran: answersDiff,
     expected: [
       {
         method: 'GET',
@@ -265,6 +320,7 @@ pinCases([
         '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
     },
     answers: [SOURCE, SOURCE_NEW],
+    ran: answersDiff,
     expected: [
       {
         method: 'GET',
@@ -293,6 +349,7 @@ pinCases([
       part: 'source',
     },
     answers: [SOURCE],
+    ran: answersSource,
     expected: [
       {
         method: 'GET',
@@ -313,6 +370,7 @@ pinCases([
       part: 'metadata',
     },
     answers: [METADATA],
+    ran: answersMetadata,
     expected: [
       {
         method: 'GET',
@@ -334,6 +392,7 @@ pinCases([
       type_group_name: 'ZPIN',
     },
     answers: [SOURCE],
+    ran: answersSourcePart,
     expected: [
       {
         method: 'GET',
@@ -355,6 +414,7 @@ pinCases([
       type_group_name: 'ZPIN',
     },
     answers: [METADATA],
+    ran: answersMetadata,
     expected: [
       {
         method: 'GET',
@@ -375,6 +435,7 @@ pinCases([
       object_name: 'ZPIN',
     },
     answers: [VALID],
+    ran: answersAdmissible,
     expected: [
       {
         method: 'POST',
@@ -394,6 +455,7 @@ pinCases([
       type_group_name: 'ZPIN',
     },
     answers: [FEED],
+    ran: answersVersions,
     expected: [
       {
         method: 'GET',
@@ -414,6 +476,7 @@ pinCases([
       object_name: 'ZPIN',
     },
     answers: [FEED],
+    ran: answersVersions,
     expected: [
       {
         method: 'GET',
@@ -434,6 +497,7 @@ pinCases([
         '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
     },
     answers: [SOURCE],
+    ran: answersVersionSource,
     expected: [
       {
         method: 'GET',
@@ -455,6 +519,7 @@ pinCases([
         '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
     },
     answers: [SOURCE],
+    ran: answersVersionSource,
     expected: [
       {
         method: 'GET',
@@ -477,6 +542,7 @@ pinCases([
         '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
     },
     answers: [SOURCE, SOURCE_NEW],
+    ran: answersDiff,
     expected: [
       {
         method: 'GET',
@@ -508,6 +574,7 @@ pinCases([
         '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
     },
     answers: [SOURCE, SOURCE_NEW],
+    ran: answersDiff,
     expected: [
       {
         method: 'GET',

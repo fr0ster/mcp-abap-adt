@@ -163,6 +163,23 @@ liveSuite(['onprem', 'cloud'], 'A delivered type group, read', () => {
     succeeded('GetObjectVersionDiff type_group', objectDiff);
   });
 
+  it('GetWhereUsed lists the users of the delivered type group', async () => {
+    const name = deliveredName();
+    if (name === undefined) {
+      skipRunningTest(NOT_SET);
+      return;
+    }
+    // A prerequisite read (livePrepare): GetWhereUsed's own coverage row is
+    // the debt list's; this case proves SAP answers TYPE/DG on this kind.
+    const used = await livePrepare('GetWhereUsed', {
+      object_type: 'TYPE/DG',
+      object_name: name,
+      background: false,
+    });
+    succeeded('GetWhereUsed TYPE/DG', used);
+    assert.ok(used.text.length > 0);
+  });
+
   it('HandlerValidate admits a free name', async () => {
     const validated = await liveCall('HandlerValidate', {
       object_type: 'TYPE_GROUP',

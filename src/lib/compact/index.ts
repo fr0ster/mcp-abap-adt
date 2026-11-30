@@ -138,7 +138,12 @@ export {
   when,
 } from './memberTexts.js';
 export { isSourceless, SOURCELESS } from './sourceless.js';
-export { COMPACT_SOURCE_PART_CODES } from './sourceParts';
+export {
+  COMPACT_SOURCE_PART_ADT_TYPES,
+  COMPACT_SOURCE_PART_CODES,
+  handlerGetPartialDefinitionFor,
+  partialOutlineViewOf,
+} from './sourceParts';
 export {
   LEGACY_SUB_RESOURCE_WORDS,
   subResourceRefusal,

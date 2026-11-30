@@ -46,6 +46,7 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerDumpView: READS,
   HandlerGet: READS,
   HandlerGetData: READS,
+  HandlerGetPartial: READS,
   HandlerProfileList: READS,
   HandlerProfileRun: READS,
   HandlerProfileView: READS,
@@ -63,6 +64,7 @@ const READS_PROGRAM_ON_CLOUD = [
   'HandlerCheckRun',
   'HandlerDeletionCheck',
   'HandlerGet',
+  'HandlerGetPartial',
 ] as const;
 
 describe('compact tools and PROGRAM on ABAP cloud', () => {

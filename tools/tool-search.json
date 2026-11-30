@@ -3456,6 +3456,18 @@
     ],
     "semantic": "Log off a leftover SAP session so that its locks are released."
   },
+  "HandlerGetPartial": {
+    "keywords": [
+      "partial source",
+      "outline",
+      "read method",
+      "source part",
+      "element address",
+      "method body",
+      "source structure"
+    ],
+    "semantic": "Browse the structure of ABAP source and read selected code elements by address or reference."
+  },
   "HandlerLock": {
     "keywords": [
       "lock",

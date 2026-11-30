@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Compact `HandlerGetPartial` browses ABAP source structure and reads selected
+  elements. It provides a compact summary, a filterable and pageable index,
+  and the same full outline and source parts as Core. Existing `HandlerGet`
+  calls and restrictions continue to work.
+
 ## [25.0.0] - 2026-11-30
 
 A major, by the owner's decision, for the required counts and the removed answer fields; the rest is reads. Source code is read in parts (an object's size, its outline with each piece's

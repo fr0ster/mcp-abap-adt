@@ -62,6 +62,8 @@ import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import {
   filterRefusal,
   OUTLINE_VIEW_SHAPE,
+  type OutlineIndexArgs,
+  outlineIndexAnswer,
   outlineViewAnswer,
 } from '../../../lib/sourceParts/outlineViews';
 import {
@@ -406,8 +408,8 @@ function outlineAnswers(
  */
 async function outlineView(
   context: HandlerContext,
-  args: GetObjectOutlineArgs,
-  view: 'kinds' | 'parts',
+  args: OutlineIndexArgs,
+  view: 'kinds' | 'parts' | 'index',
   objectType: OutlineType,
   objectName: string,
   version: AdtReadVersion,
@@ -418,18 +420,20 @@ async function outlineView(
     const object = { type: objectType, name: objectName };
     const outline = await analyzer.outline(object, { version });
     if (outline.kind !== 'ok') return failedAnswer(outline);
+    const head = {
+      success: true,
+      object_type: objectType,
+      object_name: objectName,
+      version,
+    };
+    if (view === 'index') return outlineIndexAnswer(outline.value, args, head);
     return await outlineViewAnswer(
       analyzer,
       object,
       outline.value,
       { ...args, view },
       version,
-      {
-        success: true,
-        object_type: objectType,
-        object_name: objectName,
-        version,
-      },
+      head,
     );
   } catch (thrown) {
     return answerThrown(thrown, ctx);
@@ -439,6 +443,7 @@ async function outlineView(
 export async function handleGetObjectOutline(
   context: HandlerContext,
   args: GetObjectOutlineArgs,
+  indexPage?: Pick<OutlineIndexArgs, 'offset' | 'limit'>,
 ) {
   const { connection, logger } = context;
   const { object_type, object_name, version = 'active' } = args;
@@ -453,6 +458,18 @@ export async function handleGetObjectOutline(
     );
   }
   const objectName = object_name.toUpperCase();
+  if (indexPage !== undefined) {
+    const refused = legacyRefusal(context);
+    if (refused !== undefined) return refused;
+    return outlineView(
+      context,
+      { ...args, ...indexPage },
+      'index',
+      object_type,
+      objectName,
+      version,
+    );
+  }
   if (
     args.view !== undefined ||
     args.element_types !== undefined ||

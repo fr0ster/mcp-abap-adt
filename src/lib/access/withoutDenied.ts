@@ -7,6 +7,7 @@
  * denied, nothing changes: the same groups and entries.
  */
 import type { ProjectionVariant } from '../adtProjections.js';
+import { COMPACT_SOURCE_PART_CODES } from '../compact/sourceParts';
 import { systemKindOf } from '../connectionFactory.js';
 import { withRulesOf } from '../handlers/argumentRules.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
@@ -52,6 +53,32 @@ function withUnlockAction(denied: DeniedActions): DeniedActions {
       }),
     );
   return unlocks.length === 0 ? denied : [...denied, ...unlocks];
+}
+
+/** Keep existing Compact read denials on the new partial-source route. */
+function partialReadDenials(denied: DeniedActions): DeniedActions {
+  const inherited: DeniedEntry[] = [];
+  for (const entry of denied) {
+    if (entry.tool !== 'HandlerGet' || entry.toolIsPrefix) continue;
+    if (entry.value === undefined) {
+      inherited.push({ ...entry, tool: 'HandlerGetPartial' });
+      continue;
+    }
+    for (const [name, code] of COMPACT_SOURCE_PART_CODES) {
+      if (
+        namesText(entry.value, entry.valueIsPrefix, name) ||
+        namesText(entry.value, entry.valueIsPrefix, code)
+      ) {
+        inherited.push({
+          ...entry,
+          tool: 'HandlerGetPartial',
+          value: name,
+          valueIsPrefix: false,
+        });
+      }
+    }
+  }
+  return inherited;
 }
 
 /** Whether a `Tool` / `Prefix*` entry names the tool `name`. */
@@ -220,7 +247,10 @@ function narrowedEntries(
   entries: readonly HandlerEntry[],
   deniedActions: DeniedActions,
 ): HandlerEntry[] | undefined {
-  const denied = withUnlockAction(deniedActions);
+  const denied = [
+    ...withUnlockAction(deniedActions),
+    ...partialReadDenials(deniedActions),
+  ];
   let changed = false;
   const out: HandlerEntry[] = [];
   for (const entry of entries) {

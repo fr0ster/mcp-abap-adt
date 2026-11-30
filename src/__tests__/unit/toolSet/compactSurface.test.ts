@@ -1,5 +1,5 @@
 /**
- * The compact surface stays frozen — the same 34 tools — 28, plus the four debug tools and `HandlerDebugBatch` the compact write binaries serve and `HandlerBatch`, which every compact binary serves.
+ * The frozen Compact surface, with additions recorded explicitly.
  *
  * **Why it lives here now.** `tests/fixtures/tools/surface.json` in `lib` froze all
  * 370 tools, 22 of them compact. The facade moved into packages, so `lib`'s fixture
@@ -91,8 +91,8 @@ describe('the compact tool surface', () => {
 
   it('enumerates the whole facade, so the assertions below are not vacuous', () => {
     // 24.2.0: HandlerUnlock is HandlerLock's `action: 'unlock'` (33).
-    assert.equal(frozen.length, 33);
-    assert.equal(current.length, 33);
+    assert.equal(frozen.length, 34);
+    assert.equal(current.length, 34);
   });
 
   it('has the same tools', () => {

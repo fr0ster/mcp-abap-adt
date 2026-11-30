@@ -36,11 +36,43 @@ anything is sent (`not_served_on_legacy`).
    `end_line` (counted from the element's first line) answer a range inside
    it.
 
-Compact: `HandlerGet` with `part: "size"`, `part: "outline"`
-(`object_adt_type`, `object_name`, `view` and the filters) and
-`part: "source_part"` (`object_type` `CLASS`, `INTERFACE`, `PROGRAM`,
-`INCLUDE`, `FUNCTION_GROUP` or `FUNCTION_MODULE`, `object_name`,
-`function_group_name` for a module, `targets`) answer as the full tools.
+## Compact tools
+
+Use `HandlerGet` for the whole source or its size. Use `HandlerGetPartial`
+to browse the structure and read selected code with the same `object_type`
+and `object_name` in both steps.
+
+- With no targets, filters or page size, the tool returns the outline's
+  `kinds` view with counts by element type and include.
+- A filter (`element_types`, `element_name` or `parent`) or a `limit`
+  selects the `index` view by default. The index lists element names,
+  types, and addresses or refs where available. It skips interface reads.
+  To page, set `limit` and pass the returned `next_offset` as `offset`
+  with the same filters and limit. Omit the offset for the first page.
+- Request `view: "parts"` for the same outline and element interfaces as
+  Core's `GetObjectOutline`. Pass `targets` to retrieve code with the
+  same result as Core's `GetSourcePart`. A target accepts an address or
+  ref, and a single target can take a line range.
+
+Classes, interfaces, programs, includes and function groups support both
+structure and target reads. For a function module, browse the function
+group for the outline, or pass a `FUNCTION_MODULE` and its
+`function_group_name` with targets.
+
+```jsonc
+// Get the structure summary of a class.
+HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT" }
+// Browse the first 20 matching elements.
+HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
+                    "element_name": "*FILTER*", "limit": 20 }
+// Read a method's implementation using a ref from the index.
+HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
+                    "targets": [{ "ref": "…" }] }
+```
+
+Existing calls with `HandlerGet` parts `outline` and `source_part` remain
+valid. The separate tool keeps the arguments for structural and targeted
+reads together.
 
 ## An example
 
@@ -105,6 +137,6 @@ anything is sent; `range_outside` names the element's line count.
 
 ## Batch mode
 
-`GetSourcePart`, compact `source_part` and the outline's views need one
+`GetSourcePart`, `HandlerGetPartial`, compact `source_part` and the outline's views need one
 answer before the next request, so they run outside batch mode. A source
 read with `part: "size"` is recordable as its whole read is.

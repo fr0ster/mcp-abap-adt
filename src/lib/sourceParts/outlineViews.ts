@@ -187,6 +187,30 @@ function elementFields(element: OutlineElement): AnswerObject {
   };
 }
 
+export interface OutlineIndexArgs extends OutlineViewArgs {
+  readonly limit?: number | undefined;
+  readonly offset?: number | undefined;
+}
+
+/** The requested index window over the filtered outline, without reading interfaces. */
+export function outlineIndexAnswer(
+  outline: SourceOutline,
+  args: OutlineIndexArgs,
+  head: AnswerObject,
+): McpResult {
+  const kept = keptElements(outline.elements, args);
+  const offset = args.offset ?? 0;
+  const end = Math.min(kept.length, offset + (args.limit ?? kept.length));
+  return answered({
+    ...head,
+    view: 'index',
+    total: kept.length,
+    offset,
+    elements: kept.slice(offset, end).map(elementFields),
+    ...(end < kept.length ? { next_offset: end } : {}),
+  });
+}
+
 /** The `parts` view of the kept elements, with the interfaces answered for them. */
 export function partsView(
   kept: readonly OutlineElement[],

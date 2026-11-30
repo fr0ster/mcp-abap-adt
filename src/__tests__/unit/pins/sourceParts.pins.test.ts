@@ -1935,3 +1935,327 @@ describe('source parts', () => {
     },
   ]);
 });
+
+const CLASS_REF =
+  'eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9vby9jbGFzc2VzL3pjbF9zcC9zb3VyY2UvbWFpbiIsInR5cGUiOiJDTEFTL09NIiwibmFtZSI6IlJVTiIsInNjb3BlIjpbIlpDTF9TUCJdLCJzaWRlIjoiaW1wbGVtZW50YXRpb24ifSwibGluayI6IkwiLCJwb3NpdGlvbiI6eyJzdGFydCI6WzIsMl0sImVuZCI6WzMsMTFdfX0';
+const INTERFACE_REF =
+  'eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9vby9pbnRlcmZhY2VzL3ppZl9zcC9zb3VyY2UvbWFpbiIsInR5cGUiOiJJTlRGL0lPIiwibmFtZSI6IlJVTiIsInNjb3BlIjpbIlpJRl9TUCJdLCJzaWRlIjoiZGVmaW5pdGlvbiJ9LCJsaW5rIjoiTCIsInBvc2l0aW9uIjp7InN0YXJ0IjpbMiwyXSwiZW5kIjpbMywxMV19fQ';
+const PROGRAM_REF =
+  'eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9wcm9ncmFtcy9wcm9ncmFtcy96c3BfcHJvZy9zb3VyY2UvbWFpbiIsInR5cGUiOiJQUk9HL1BFIiwibmFtZSI6IlNUQVJULU9GLVNFTEVDVElPTiIsInNjb3BlIjpbXSwic2lkZSI6ImltcGxlbWVudGF0aW9uIiwib2NjdXJyZW5jZSI6MX0sImxpbmsiOiJMIiwiaGFuZGxlcnMiOjEsImdldF9oYW5kbGVycyI6W119';
+const INCLUDE_REF =
+  'eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9wcm9ncmFtcy9pbmNsdWRlcy96c3BfaW5jbC9zb3VyY2UvbWFpbiIsInR5cGUiOiJQUk9HL1BFIiwibmFtZSI6IlNUQVJULU9GLVNFTEVDVElPTiIsInNjb3BlIjpbXSwic2lkZSI6ImltcGxlbWVudGF0aW9uIiwib2NjdXJyZW5jZSI6MX0sImxpbmsiOiJMIiwiaGFuZGxlcnMiOjEsImdldF9oYW5kbGVycyI6W119';
+const FUNCTION_GROUP_REF =
+  'eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9mdW5jdGlvbnMvZ3JvdXBzL3pzcF9mZy9mbW9kdWxlcy96X3NwX2ZtL3NvdXJjZS9tYWluIiwidHlwZSI6IkZVR1IvRkYiLCJuYW1lIjoiWl9TUF9GTSIsInNjb3BlIjpbIlpTUF9GRyJdLCJzaWRlIjoiaW1wbGVtZW50YXRpb24ifSwibGluayI6IkwifQ';
+
+describe('Compact partial source requests', () => {
+  pinCases([
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'CLASS',
+        object_name: 'ZCL_SP',
+        targets: [
+          {
+            ref: CLASS_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/oo/classes/zcl_sp/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'INTERFACE',
+        object_name: 'ZIF_SP',
+        targets: [
+          {
+            ref: INTERFACE_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/oo/interfaces/zif_sp/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'PROGRAM',
+        object_name: 'ZSP_PROG',
+        targets: [
+          {
+            ref: PROGRAM_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/programs/programs/zsp_prog/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'INCLUDE',
+        object_name: 'ZSP_INCL',
+        targets: [
+          {
+            ref: INCLUDE_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/programs/includes/zsp_incl/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'ZSP_FG',
+        targets: [
+          {
+            ref: FUNCTION_GROUP_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zsp_fg/fmodules/z_sp_fm/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_MODULE',
+        object_name: 'Z_SP_FM',
+        function_group_name: 'ZSP_FG',
+        targets: [
+          {
+            address: {
+              type: 'FUGR/FF',
+              name: 'Z_SP_FM',
+            },
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zsp_fg/fmodules/z_sp_fm/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'CLASS',
+        object_name: 'ZCL_SP',
+        targets: [
+          {
+            ref: CLASS_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/oo/classes/zcl_sp/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'INTERFACE',
+        object_name: 'ZIF_SP',
+        targets: [
+          {
+            ref: INTERFACE_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/oo/interfaces/zif_sp/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'PROGRAM',
+        object_name: 'ZSP_PROG',
+        targets: [
+          {
+            ref: PROGRAM_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/programs/programs/zsp_prog/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'INCLUDE',
+        object_name: 'ZSP_INCL',
+        targets: [
+          {
+            ref: INCLUDE_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/programs/includes/zsp_incl/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'ZSP_FG',
+        targets: [
+          {
+            ref: FUNCTION_GROUP_REF,
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zsp_fg/fmodules/z_sp_fm/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGetPartial',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        object_type: 'FUNCTION_MODULE',
+        object_name: 'Z_SP_FM',
+        function_group_name: 'ZSP_FG',
+        targets: [
+          {
+            address: {
+              type: 'FUGR/FF',
+              name: 'Z_SP_FM',
+            },
+          },
+        ],
+      },
+      answers: PART_SOURCE,
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/functions/groups/zsp_fg/fmodules/z_sp_fm/source/main?version=active',
+          headers: {
+            Accept: 'text/plain',
+          },
+          body: undefined,
+        },
+      ],
+    },
+  ]);
+});

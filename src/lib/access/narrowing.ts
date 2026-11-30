@@ -87,6 +87,10 @@ import {
   handlerSessionDefinition,
   SESSION_ACTIONS,
 } from '../compact/longSession/handleHandlerSession';
+import {
+  COMPACT_PARTIAL_TYPES,
+  handlerGetPartialDefinitionFor,
+} from '../compact/sourceParts';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { VariantToolDefinition } from '../handlers/interfaces';
 
@@ -221,6 +225,11 @@ const NARROWING_LIST: readonly Narrowing[] = [
       };
     },
   },
+  fixed(
+    'HandlerGetPartial',
+    COMPACT_PARTIAL_TYPES,
+    handlerGetPartialDefinitionFor,
+  ),
   {
     tool: 'HandlerLock',
     values: (variant) => COMPACT_LOCK[variant],

@@ -1,13 +1,13 @@
 # @mcp-abap-adt/compact-http
 
 The compact MCP server for SAP ABAP ADT over **Streamable HTTP**: one tool per operation, the object in
-`object_type` — 29 tools instead of hundreds, for a host that cannot build a retrieval pipeline
+`object_type` — 30 tools instead of hundreds, for a host that cannot build a retrieval pipeline
 of its own.
 
 It is [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)'s launcher — the one in
 [`@mcp-abap-adt/server-runtime`](https://www.npmjs.com/package/@mcp-abap-adt/server-runtime) — with the
 compact tool set and nothing else: the same options, the same credentials, the same failures and
-shutdown as `mcp-abap-adt-http`; only the tools differ. The 17 that change nothing alone are
+shutdown as `mcp-abap-adt-http`; only the tools differ. The 18 that change nothing alone are
 [`@mcp-abap-adt/compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro)
 (`mcp-abap-adt-compact-http-ro`): the binary fixes the tool set (19.0.0). stdio is
 [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact), the other HTTP
@@ -19,7 +19,7 @@ transport `@mcp-abap-adt/compact-sse`. It depends on no other server package
 
 ```bash
 npm install -g @mcp-abap-adt/compact-http
-mcp-abap-adt-compact-http --host=127.0.0.1 --port=3000 --system-type=onprem # all 29, the debugger tools, background runs
+mcp-abap-adt-compact-http --host=127.0.0.1 --port=3000 --system-type=onprem # all 30, the debugger tools, background runs
 mcp-abap-adt-compact-http --help                     # every option, from this binary's table
 ```
 
@@ -49,8 +49,8 @@ The handle is a bearer secret — the server does not identify the caller. `Hand
 nothing in the system, so `mcp-abap-adt-compact-http-ro` serves it too; in batch mode it runs at
 once and is never recorded — open leaves the batch open, close drops it.
 
-**The tools are fixed by the binary**: all 29, the four debugger tools (`HandlerDebugBreakpoints`,
-`HandlerDebugSession`, `HandlerDebugStep`, `HandlerDebugMaintain`), the debugger batch (`HandlerDebugBatch`), the background-run tools, `HandlerBatch` and the long session (`HandlerSession`) — 38; `HandlerGetData`, one of the 29, only with `--enable-data-tools` (39). `--exposition` (`ro`, `rw`, `debug`, any word) and a config file's
+**The tools are fixed by the binary**: all 30, the four debugger tools (`HandlerDebugBreakpoints`,
+`HandlerDebugSession`, `HandlerDebugStep`, `HandlerDebugMaintain`), the debugger batch (`HandlerDebugBatch`), the background-run tools, `HandlerBatch` and the long session (`HandlerSession`) — 39; `HandlerGetData`, one of the 30, only with `--enable-data-tools` (40). `--exposition` (`ro`, `rw`, `debug`, any word) and a config file's
 `exposition` stop the start, naming the binary to install instead
 (`mcp-abap-adt-compact-http-ro` for `ro`). No leftover-session tool and no runtime session file: one server holds the sessions of many
 users, so those are the stdio binaries' (`mcp-abap-adt-compact`, `mcp-abap-adt-compact-ro`); resuming

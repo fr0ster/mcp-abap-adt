@@ -445,7 +445,7 @@ const READ_PARTS = [
 ] as const;
 
 const READ_PART_WORDS =
-  'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Three read a source in parts: size (the size of the source alone: its address, bytes, lines, source_hash and etag, no text), outline (object_adt_type*, object_name*: the outline of the object, its view kinds or parts and their filters) and source_part (object_type* of a class, an interface, a program, an include, a function group or a function module, object_name*, function_group_name for a module, targets*, start_line, end_line: elements of the source by the addresses or refs the outline answers).';
+  'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text. Compatibility parts: outline (object_adt_type*, object_name*: the outline of the object, its view kinds or parts and their filters) and source_part (object_type* of a class, an interface, a program, an include, a function group or a function module, object_name*, function_group_name for a module, targets*, start_line, end_line: elements of the source by the addresses or refs the outline answers).';
 
 const readPartSchema = z
   .enum(READ_PARTS)
@@ -489,7 +489,7 @@ const BACKGROUND_READS = [
 function getBackground(left: Left) {
   const types = left.of(BACKGROUND_READS);
   return COMPACT_LONG_BACKGROUND_FIELD.describe(
-    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${types.length > 0 ? `object_type ${types.join(', ')}, and ` : ''}the parts object_structure, node_structure, virtual_folders.`,
+    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${types.length > 0 ? `object_type ${types.join(', ')}, and ` : ''}the parts object_structure, node_structure, virtual_folders, outline, source_part.`,
   );
 }
 

@@ -169,6 +169,134 @@ describe('compact HandlerGet: parity with the full tools', () => {
   });
 });
 
+describe('compact HandlerGetPartial', () => {
+  const identity = { object_type: 'PROGRAM', object_name: 'zprog' };
+
+  it('summarizes the structure by default without a page size', async () => {
+    const connection = world();
+    const answer = await run('HandlerGetPartial', identity, connection);
+    const outline = JSON.parse(answer.text);
+    assert.equal(answer.isError, false);
+    assert.equal(outline.view, 'kinds');
+    assert.ok(
+      outline.kinds.some((kind: { type: string }) => kind.type === 'PROG/PU'),
+    );
+    assert.equal(outline.elements, undefined);
+    assert.equal(outline.interfaces, undefined);
+  });
+
+  it('defaults to a bounded outline without reading interfaces', async () => {
+    const connection = world();
+    const answer = await run(
+      'HandlerGetPartial',
+      { ...identity, limit: 1 },
+      connection,
+    );
+    const index = JSON.parse(answer.text);
+    assert.equal(answer.isError, false);
+    assert.equal(index.view, 'index');
+    assert.equal(index.elements.length, 1);
+    assert.equal(index.next_offset, 1);
+    assert.ok(index.total > 1);
+    assert.equal(index.interfaces, undefined);
+    assert.ok(
+      connection.lines().every((line) => !line.includes('/source/main')),
+    );
+
+    const next = await run(
+      'HandlerGetPartial',
+      {
+        ...identity,
+        offset: index.next_offset,
+        limit: 1,
+      },
+      world(),
+    );
+    assert.notDeepEqual(JSON.parse(next.text).elements, index.elements);
+  });
+
+  it('filters the default outline and accepts its reference as a target', async () => {
+    const answer = await run(
+      'HandlerGetPartial',
+      {
+        ...identity,
+        element_name: 'CALC',
+      },
+      world(),
+    );
+    const index = JSON.parse(answer.text);
+    assert.equal(index.total, 1);
+    const element = index.elements[0];
+    assert.equal(element.name, 'CALC');
+    assert.equal(typeof element.ref, 'string');
+    const targets = [{ ref: element.ref }];
+    const full = world();
+    const compact = world();
+    const fullResult = await run(
+      'GetSourcePart',
+      {
+        object_type: 'PROG/P',
+        object_name: 'zprog',
+        targets,
+      },
+      full,
+    );
+    const compactResult = await run(
+      'HandlerGetPartial',
+      { ...identity, targets },
+      compact,
+    );
+    assert.equal(fullResult.isError, false);
+    assert.equal(JSON.parse(fullResult.text).parts[0].kind, 'part');
+    assert.deepStrictEqual(compactResult, fullResult);
+    assert.deepStrictEqual(compact.lines(), full.lines());
+  });
+
+  it('keeps the explicit parts view identical to the Core outline', async () => {
+    const full = world();
+    const compact = world();
+    const fullResult = await run(
+      'GetObjectOutline',
+      {
+        object_type: 'PROG/P',
+        object_name: 'zprog',
+        view: 'parts',
+        element_name: 'CALC',
+      },
+      full,
+    );
+    const compactResult = await run(
+      'HandlerGetPartial',
+      {
+        ...identity,
+        view: 'parts',
+        element_name: 'CALC',
+      },
+      compact,
+    );
+    assert.equal(fullResult.isError, false);
+    assert.deepStrictEqual(compactResult, fullResult);
+    assert.deepStrictEqual(compact.lines(), full.lines());
+  });
+
+  it('rejects mixed outline and target arguments before sending a request', async () => {
+    const connection = world();
+    await assert.rejects(
+      run(
+        'HandlerGetPartial',
+        {
+          ...identity,
+          view: 'parts',
+          targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }],
+        },
+        connection,
+      ),
+      /outline arguments/,
+    );
+    assert.deepStrictEqual(connection.lines(), []);
+  });
+});
+
 describe('compact HandlerGet: refused before any request', () => {
   for (const args of [
     { part: 'size', object_type: 'PROGRAM', program_name: 'zprog' },

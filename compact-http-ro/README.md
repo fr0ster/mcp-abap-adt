@@ -8,8 +8,8 @@ It is [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)'s
 
 ## The tools
 
-- the **17 compact tools that change nothing**, one per operation with the object in
-  `object_type`: `HandlerGet`, `HandlerGetData` (a data
+- the **18 compact tools that change nothing**, one per operation with the object in
+  `object_type`: `HandlerGet`, `HandlerGetPartial`, `HandlerGetData` (a data
   tool: served only with `--enable-data-tools`, off by default),
   `HandlerValidate`, `HandlerCheckRun`, `HandlerDeletionCheck`, the unit-test and CDS unit-test status and result, the
   profiler list and view, the dump list and view, the service-binding type list and validation;
@@ -24,7 +24,7 @@ It is [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)'s
   bound ([compact-http](https://www.npmjs.com/package/@mcp-abap-adt/compact-http)). Every tool
   declares the optional `state_handle` argument.
 
-21 tools in all (one more, `HandlerGetData`, with `--enable-data-tools`) (listed against an on-premise system). No create, update, delete, activate, lock, unlock, unit-test run or profiler run
+22 tools in all (one more, `HandlerGetData`, with `--enable-data-tools`) (listed against an on-premise system). No create, update, delete, activate, lock, unlock, unit-test run or profiler run
 is in the tool list at all, so a client cannot call one; nor the four debugger tools — those are `mcp-abap-adt-compact-http`'s ([`@mcp-abap-adt/compact-http`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http)).
 
 **No leftover-session tools, no session files (19.0.0).** One server holds the sessions of many

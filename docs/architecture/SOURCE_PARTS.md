@@ -990,3 +990,11 @@ measurement run. The legacy sets do not list them, and nothing is sent. Navigati
 by one there in any case (§4.4: the envelope only where measured). Turning them on is that run
 (the outline per object, navigation and the positions on 7.40), then a change of `available_in`.
 
+
+## Compact partial-source tool
+
+`HandlerGetPartial` shares the Core analyzer and source-part response.
+Its default outline reports counts by type and source file. Its Compact index
+filters the existing outline and returns the client's requested page without
+fetching interfaces. The explicit parts view uses the Core outline and
+includes interfaces. Existing Compact routes remain available to callers.

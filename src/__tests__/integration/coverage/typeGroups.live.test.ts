@@ -191,9 +191,7 @@ liveSuite(['cloud'], 'A delivered type group, its where-used', () => {
       skipRunningTest(NOT_SET);
       return;
     }
-    // A prerequisite read (livePrepare): GetWhereUsed's own coverage row is
-    // the debt list's; this case proves SAP answers TYPE/DG on this kind.
-    const used = await livePrepare('GetWhereUsed', {
+    const used = await liveCall('GetWhereUsed', {
       object_type: 'TYPE/DG',
       object_name: name,
       background: false,
@@ -251,17 +249,13 @@ liveSuite(['onprem'], 'A type group of the run, written', () => {
       }),
     );
     assert.ok(read.text.toLowerCase().includes(`${FULL.toLowerCase()}_x`));
-    // Its where-used: SAP answers the type group no object uses yet (a
-    // prerequisite read, livePrepare: GetWhereUsed's coverage row is the
-    // debt list's).
-    succeeded(
-      'GetWhereUsed TYPE/DG of the run',
-      await livePrepare('GetWhereUsed', {
-        object_type: 'TYPE/DG',
-        object_name: FULL,
-        background: false,
-      }),
-    );
+    // Its where-used: SAP answers the type group no object uses yet.
+    const used = await liveCall('GetWhereUsed', {
+      object_type: 'TYPE/DG',
+      object_name: FULL,
+      background: false,
+    });
+    succeeded('GetWhereUsed TYPE/DG of the run', used);
     const deleted = await liveCall('DeleteTypeGroup', {
       type_group_name: FULL,
       transport_request: request(),

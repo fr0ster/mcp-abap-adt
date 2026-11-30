@@ -1035,6 +1035,13 @@
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
     }
   },
+  "GetWhereUsed": {
+    "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
+    }
+  },
   "HandlerAbapGit#branch_info": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {

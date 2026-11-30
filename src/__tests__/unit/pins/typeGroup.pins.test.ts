@@ -29,6 +29,12 @@ const FEED = {
   data: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Version List</atom:title><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content"/><atom:id>00002</atom:id><atom:updated>2026-01-02T00:00:00Z</atom:updated></atom:entry><atom:entry><atom:author><atom:name>PIN_USER</atom:name></atom:author><atom:content type="text/plain" src="/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content"/><atom:id>00001</atom:id><atom:updated>2026-01-01T00:00:00Z</atom:updated></atom:entry></atom:feed>',
 };
 
+/** The where-used of ZPIN: one program uses it. */
+const USAGES = {
+  status: 200,
+  data: '<?xml version="1.0" encoding="utf-8"?><usagereferences:usageReferenceResult numberOfResults="1" resultDescription="Where-Used List: ZPIN (Type Group)" referencedObjectIdentifier="" xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:referencedObjects><usagereferences:referencedObject uri="/sap/bc/adt/programs/programs/zpin_user" isResult="true" canHaveChildren="false" usageInformation="gradeDirect,includeProductive"><usagereferences:adtObject adtcore:responsible="PIN_USER" adtcore:name="ZPIN_USER" adtcore:type="PROG/P" xmlns:adtcore="http://www.sap.com/adt/core"/></usagereferences:referencedObject></usagereferences:referencedObjects></usagereferences:usageReferenceResult>',
+};
+
 /** The two versions' content URIs, as the feed names them. */
 const VER1 =
   '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content';
@@ -71,6 +77,10 @@ const answersVersionSource = (answer: McpResult): void =>
 /** The two versions compared: the line the newer one adds. */
 const answersDiff = (answer: McpResult): void =>
   assert.ok(textOf(answer).includes('zpin_x'), textOf(answer));
+
+/** The where-used answer: the program that uses the type group. */
+const answersUsages = (answer: McpResult): void =>
+  assert.ok(textOf(answer).includes('ZPIN_USER'), textOf(answer));
 
 /** A compact activation run's start, its status and its results. */
 const runAnswers = () => [
@@ -806,6 +816,56 @@ pinCases([
           'Content-Type': 'application/xml',
         },
         body: '<?xml version="1.0" encoding="UTF-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/typegroups/ZPIN" adtcore:type="TYPE/DG" adtcore:name="ZPIN"/>\n</adtcore:objectReferences>',
+      },
+    ],
+  },
+  {
+    tool: 'GetWhereUsed',
+    variant: 'onprem',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE/DG',
+      object_name: 'ZPIN',
+      background: false,
+    },
+    answers: [USAGES],
+    ran: answersUsages,
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/repository/informationsystem/usageReferences?uri=%2Fsap%2Fbc%2Fadt%2Fddic%2Ftypegroups%2FZPIN',
+        headers: {
+          Accept:
+            'application/vnd.sap.adt.repository.usagereferences.result.v1+xml',
+          'Content-Type':
+            'application/vnd.sap.adt.repository.usagereferences.request.v1+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><usagereferences:usageReferenceRequest xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:affectedObjects/></usagereferences:usageReferenceRequest>',
+      },
+    ],
+  },
+  {
+    tool: 'GetWhereUsed',
+    variant: 'cloud',
+    stand: 'recording',
+    args: {
+      object_type: 'TYPE/DG',
+      object_name: 'ZPIN',
+      background: false,
+    },
+    answers: [USAGES],
+    ran: answersUsages,
+    expected: [
+      {
+        method: 'POST',
+        url: '/sap/bc/adt/repository/informationsystem/usageReferences?uri=%2Fsap%2Fbc%2Fadt%2Fddic%2Ftypegroups%2FZPIN',
+        headers: {
+          Accept:
+            'application/vnd.sap.adt.repository.usagereferences.result.v1+xml',
+          'Content-Type':
+            'application/vnd.sap.adt.repository.usagereferences.request.v1+xml',
+        },
+        body: '<?xml version="1.0" encoding="UTF-8"?><usagereferences:usageReferenceRequest xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:affectedObjects/></usagereferences:usageReferenceRequest>',
       },
     ],
   },

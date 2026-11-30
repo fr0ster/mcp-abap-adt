@@ -7,12 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+A major (the owner's decision): compact keeps one way to each read, so the
+outline and the source parts leave `HandlerGet` for `HandlerGetPartial` (see
+**Breaking** and [MIGRATION-26.0](docs/MIGRATION-26.0.md)).
+
 ### Added
 
 - Compact `HandlerGetPartial` browses ABAP source structure and reads selected
   elements. It provides a compact summary, a filterable and pageable index,
-  and the same full outline and source parts as Core. Existing `HandlerGet`
-  calls and restrictions continue to work.
+  and the same full outline and source parts as Core. Access restrictions on
+  `HandlerGet`'s object types carry over to it.
+
+### Breaking
+
+- Compact `HandlerGet` no longer takes `part: "outline"` or
+  `part: "source_part"`, nor their arguments `targets`, `view`,
+  `element_types`, `element_name` and `parent`. Read an object's outline and
+  its elements with `HandlerGetPartial`. `start_line` and `end_line` stay: on
+  `part: "source"` they answer a range of the whole source, as before
+  ([MIGRATION-26.0](docs/MIGRATION-26.0.md)).
 
 ## [25.0.0] - 2026-11-30
 

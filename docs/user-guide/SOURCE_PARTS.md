@@ -71,9 +71,8 @@ HandlerGetPartial { "object_type": "CLASS", "object_name": "ZCL_REPORT",
                     "targets": [{ "ref": "…" }] }
 ```
 
-Existing calls with `HandlerGet` parts `outline` and `source_part` remain
-valid. The separate tool keeps the arguments for structural and targeted
-reads together.
+`HandlerGet` reads no outline and no source part: since 26.0.0 these reads
+are `HandlerGetPartial`'s alone (see `docs/MIGRATION-26.0.md`).
 
 ## An example
 
@@ -138,6 +137,6 @@ anything is sent; `range_outside` names the element's line count.
 
 ## Batch mode
 
-`GetSourcePart`, `HandlerGetPartial`, compact `source_part` and the outline's views need one
+`GetSourcePart`, `HandlerGetPartial` and the outline's views need one
 answer before the next request, so they run outside batch mode. A source
 read with `part: "size"` is recordable as its whole read is.

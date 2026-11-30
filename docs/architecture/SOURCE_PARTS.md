@@ -941,8 +941,8 @@ by each of its includes and modules. The answer names that source (its ADT addre
 - `source_hash`: §7.2.
 
 - **Compact sets:**
- `HandlerGet` gains the parts `size` and `source_part`, and the compact update
-  gains the edits. The spec names the arguments.
+ `HandlerGet` gains the part `size`, `HandlerGetPartial` reads the outline and the
+  parts, and the compact update gains the edits. The spec names the arguments.
 - **`available_in`:** as for the object kind's whole read and update today. Program and include
   writes are onprem only (nothing is created on cloud). The outline, the part and the interface
   reads of programs (`PROG/P`), includes (`PROG/I`) and function groups work on both.

@@ -14,7 +14,6 @@ import {
   METADATA_REFUSALS,
   mainProgramsRefusals,
   SOURCE_REFUSALS,
-  TEXT_ELEMENTS_REFUSALS,
   URL_REFUSALS,
 } from '../handlers/compactGetRefusals';
 import {
@@ -22,7 +21,6 @@ import {
   compactDraftRoutes,
   compactMainProgramsRoutes,
   compactMetadataRoutes,
-  compactTextElementsRoutes,
   compactUrlRoutes,
 } from '../handlers/compactPartRoutes';
 import { compactReadRouterMap } from '../handlers/compactReadRoutes';
@@ -42,7 +40,6 @@ describe('HandlerGet: every route has its refusal', () => {
     ['metadata', METADATA_REFUSALS, compactMetadataRoutes],
     ['urls', URL_REFUSALS, compactUrlRoutes],
     ['contents', CONTENTS_REFUSALS, compactContentsRoutes],
-    ['text_elements', TEXT_ELEMENTS_REFUSALS, compactTextElementsRoutes],
   ] as const) {
     it(format('%s', _part), () => {
       assert.deepStrictEqual(keys(refusals), keys(routes));

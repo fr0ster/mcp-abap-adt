@@ -29,10 +29,8 @@ function namedInList(words: string, word: string): boolean {
 
 describe("HandlerGet's background names the reads that take it", () => {
   const words =
-    jsonAt(
-      listedJson(compactGetSchemaFor('onprem', COMPACT_READ.onprem)),
-      'background',
-    ).description ?? '';
+    jsonAt(listedJson(compactGetSchemaFor(COMPACT_READ.onprem)), 'background')
+      .description ?? '';
   const reads = COMPACT_READ.onprem.filter((member) =>
     isLongRead('HandlerGet', { object_type: member }),
   );

@@ -215,7 +215,6 @@ const NARROWING_LIST: readonly Narrowing[] = [
       return {
         description: compactGetDescription(variant, members),
         inputSchema: compactGetSchemaFor(
-          variant,
           members,
           keptOf(COMPACT_MAIN_PROGRAMS[variant], values),
           codes,

@@ -46,7 +46,6 @@ import {
   readToken,
   updateToken,
 } from '../../../lib/compact/compactDescriptions';
-import { defineTool } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { readOnlyToolNames } from '../../../lib/toolSet';
@@ -58,7 +57,6 @@ import {
   SETTINGS_ETAG,
   settingsDocument,
 } from '../tableSettings/settingsStandIn';
-import { textStandIn } from '../textElements/textStandIn';
 
 /** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
 const handleHandlerUnlock = (
@@ -214,29 +212,6 @@ const lines = (requests: readonly IAbapRequestOptions[]) =>
     .map((r) => `${r.method} ${r.url}`);
 
 describe('HandlerGet: the sub-resources', () => {
-  for (const variant of ['onprem', 'cloud'] as const) {
-    it(`reads text elements directly by program name on ${variant}`, async () => {
-      const { connection } = textStandIn();
-      declareSystemKind(connection, variant);
-      const get = defineTool(HandlerGet, handleHandlerGet).call;
-      const context = { connection, logger: undefined };
-      const args = { program_name: 'RSA1H000', version: 'active' };
-      const direct = await get(context, {
-        ...args,
-        object_type: 'PROGRAM',
-        part: 'text_elements',
-      });
-      const existing = await get(context, {
-        ...args,
-        object_type: 'PROGRAM_TEXT_ELEMENTS',
-      });
-      assert.notEqual(direct.isError, true);
-      assert.deepEqual(direct, existing);
-      assert.equal(connection.requests.length, 6);
-      assert.ok(connection.requests.every((r) => r.method === 'GET'));
-    });
-  }
-
   const reads = [
     [
       'TABLE_SETTINGS',
@@ -451,12 +426,6 @@ describe('HandlerLock, lock and unlock: the sub-resources', () => {
         assert.match(JSON.stringify(answered), /legacy/);
       }
     }
-    const programTexts = await defineTool(HandlerGet, handleHandlerGet).call(
-      context,
-      { object_type: 'PROGRAM', program_name: 'P', part: 'text_elements' },
-    );
-    assert.equal(programTexts.isError, true);
-    assert.match(JSON.stringify(programTexts), /legacy/);
     assert.deepEqual(requests, []);
   });
 });

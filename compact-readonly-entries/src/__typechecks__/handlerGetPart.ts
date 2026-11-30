@@ -14,7 +14,6 @@ type ReadPart =
   | 'contents'
   | 'main_programs'
   | 'draft'
-  | 'text_elements'
   | 'object_structure'
   | 'node_structure'
   | 'virtual_folders'

@@ -390,16 +390,6 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
       succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS', read),
     );
     assert.deepEqual(symbolKeys(texts), ['003']);
-    const byProgram = await liveCall('HandlerGet', {
-      object_type: 'PROGRAM',
-      part: 'text_elements',
-      program_name: N.program,
-      version: 'active',
-    });
-    assert.deepEqual(
-      payloadOf(succeeded('HandlerGet PROGRAM text_elements', byProgram)),
-      texts,
-    );
   });
 
   it("compact: a function group's text elements locked, written, unlocked, activated and read", async () => {
@@ -541,18 +531,6 @@ liveSuite(['onprem', 'cloud'], 'Text elements', () => {
     assert.deepEqual(
       payloadOf(
         succeeded('HandlerGet PROGRAM_TEXT_ELEMENTS delivered', compact),
-      ),
-      texts,
-    );
-    const byProgram = await liveCall('HandlerGet', {
-      object_type: 'PROGRAM',
-      part: 'text_elements',
-      program_name: name,
-      version: 'active',
-    });
-    assert.deepEqual(
-      payloadOf(
-        succeeded('HandlerGet PROGRAM text_elements delivered', byProgram),
       ),
       texts,
     );

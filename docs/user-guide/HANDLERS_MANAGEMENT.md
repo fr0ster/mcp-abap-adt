@@ -101,8 +101,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - Contract:
      - CRUD via `HandlerCreate|Get|Update|Delete` + required `object_type`
      - `HandlerGet` also takes `part` — `source` (the default), `metadata`,
-       `urls`, `contents`, or `text_elements`. `text_elements` reads a `PROGRAM` by
-       `program_name`, including SAP-delivered reports on ABAP Cloud. `metadata` routes to the reader that returns the object's metadata
+       `urls`, or `contents`. `metadata` routes to the reader that returns the object's metadata
        document, which sixteen object types have; `urls` answers the service,
        `$metadata` and browser preview URLs and exists for a service binding
        alone; `contents` lists a package's members, one line each (`package_names`: several packages, one entry each, read together in ADT batch envelopes). A part an object type does not offer is refused by name and the

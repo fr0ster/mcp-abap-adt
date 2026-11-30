@@ -45,43 +45,6 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'recording',
       args: {
-        object_type: 'PROGRAM',
-        part: 'text_elements',
-        program_name: 'RSA1H000',
-      },
-      answers: PARTS,
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/textelements/programs/rsa1h000/source/symbols?version=active',
-          headers: {
-            Accept: 'application/vnd.sap.adt.textelements.symbols.v1',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/textelements/programs/rsa1h000/source/selections?version=active',
-          headers: {
-            Accept: 'application/vnd.sap.adt.textelements.selections.v1',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/textelements/programs/rsa1h000/source/headings?version=active',
-          headers: {
-            Accept: 'application/vnd.sap.adt.textelements.headings.v1',
-          },
-          body: undefined,
-        },
-      ],
-    },
-    {
-      tool: 'HandlerGet',
-      variant: 'onprem',
-      stand: 'recording',
-      args: {
         object_type: 'TABLE_SETTINGS',
         part: 'source',
         table_name: 'ZMCP_PIN_TS',
@@ -464,43 +427,6 @@ describe('onprem', () => {
 
 describe('cloud', () => {
   pinCases([
-    {
-      tool: 'HandlerGet',
-      variant: 'cloud',
-      stand: 'recording',
-      args: {
-        object_type: 'PROGRAM',
-        part: 'text_elements',
-        program_name: 'RSA1H000',
-      },
-      answers: PARTS,
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/textelements/programs/rsa1h000/source/symbols?version=active',
-          headers: {
-            Accept: 'application/vnd.sap.adt.textelements.symbols.v1',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/textelements/programs/rsa1h000/source/selections?version=active',
-          headers: {
-            Accept: 'application/vnd.sap.adt.textelements.selections.v1',
-          },
-          body: undefined,
-        },
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/textelements/programs/rsa1h000/source/headings?version=active',
-          headers: {
-            Accept: 'application/vnd.sap.adt.textelements.headings.v1',
-          },
-          body: undefined,
-        },
-      ],
-    },
     {
       tool: 'HandlerGet',
       variant: 'cloud',

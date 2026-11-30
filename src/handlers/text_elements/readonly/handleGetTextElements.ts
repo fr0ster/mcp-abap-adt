@@ -55,8 +55,8 @@ import {
  * is one SAP delivered, since none can be created there.
  */
 const READ_OBJECTS: Readonly<Record<ProjectionVariant, string>> = {
-  onprem: 'an ABAP program, function group or class',
-  cloud: 'an ABAP function group, class or SAP-delivered program',
+  onprem: 'an ABAP program or function group',
+  cloud: 'an ABAP function group or SAP-delivered program',
 };
 
 const GET_TEXT_ELEMENTS_SCHEMA = z
@@ -94,7 +94,7 @@ export const TOOL_DEFINITION = {
     description: toolDescription({
       tag: 'read-only',
       purpose: purpose(
-        `Reads the text symbols, selection texts and headings of ${READ_OBJECTS[variant]} in its original language.`,
+        `Reads original-language text symbols, selection texts and headings of ${READ_OBJECTS[variant]}, or text symbols of a class.`,
       ),
     }),
     inputSchema: GET_TEXT_ELEMENTS_SCHEMA,

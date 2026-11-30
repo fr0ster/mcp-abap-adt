@@ -16,7 +16,7 @@ longer takes `targets`, `view`, `element_types`, `element_name` or `parent`. Its
 | --- | --- |
 | `part: "outline"`, `object_adt_type: "CLAS/OC"`, `object_name`, `view: "kinds"` | `object_type: "CLASS"`, `object_name` (`view` defaults to `kinds`) |
 | `part: "outline"`, …, `view: "parts"`, filters | `object_type`, `object_name`, `view: "parts"`, the same filters |
-| `part: "outline"` without a view (SAP's outline tree) | full binaries: `GetObjectOutline`; compact: `view: "index"` lists every element with its address and ref |
+| `part: "outline"` without a view (SAP's outline tree) | full binaries: `GetObjectOutline`; compact: `view: "index"` lists every element, with its address and ref where the outline gives them |
 | `part: "source_part"`, `object_type`, `object_name`, `targets`, `start_line`, `end_line` | `object_type`, `object_name`, `targets`, `start_line`, `end_line` |
 | `part: "source_part"` of a `FUNCTION_MODULE` with `function_group_name` | the same arguments |
 

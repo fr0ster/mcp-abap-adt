@@ -324,7 +324,10 @@ const answersOf = async (s: Stand, set: SetKind, numbers: number[]) =>
 function previewStepContinue(set: SetKind, handle: string) {
   return set === 'full'
     ? ([
-        ['AmdpDebugGetTable', { state_handle: handle, variable: 'lt_rows' }],
+        [
+          'AmdpDebugGetTable',
+          { state_handle: handle, variable: 'lt_rows', row_number: 100 },
+        ],
         ['AmdpDebugStep', { state_handle: handle, action: 'over' }],
         ['AmdpDebugStep', { state_handle: handle, action: 'continue' }],
       ] as const)
@@ -337,6 +340,7 @@ function previewStepContinue(set: SetKind, handle: string) {
             operation: 'getDataPreview',
             debuggee_id: 'D1',
             variable_name: 'lt_rows',
+            row_number: 100,
           },
         ],
         [

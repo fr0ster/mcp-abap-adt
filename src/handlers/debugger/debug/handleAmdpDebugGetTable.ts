@@ -22,13 +22,14 @@ export const TOOL_DEFINITION = {
     ...STATE_HANDLE_PROPERTY,
     variable: z.string().describe('The table variable to read.'),
     query: z.string().optional().describe('A SELECT over the variable.'),
-    // No bound of the server's (#391): absent, the request carries none.
+    // No bound of the server's (#391), and required: on premise SAP refuses
+    // a data preview without one (`400`, SY 530, "Invalid value for
+    // parameter record limit"; measured 2026-11-30).
     row_number: z
       .number()
       .int()
       .min(1)
-      .optional()
-      .describe("How many records SAP answers; SAP's own count when omitted."),
+      .describe('How many records SAP answers, at least 1; SAP requires it.'),
     ...DETAIL_SHAPE,
   }),
 } as const;

@@ -71,6 +71,7 @@ export const LONG_TOOL_ARGS: Record<string, Record<string, unknown>> = {
     object_type: 'PROG/P',
   },
   RuntimeListFeeds: { feed_type: 'dumps' },
+  GetAbapKeywordDocumentation: { query: 'placeholder' },
   ListTransports: {},
   GetSqlQuery: { sql_query: 'SELECT * FROM placeholder_table', row_number: 5 },
   GetTableContents: { table_name: 'PLACEHOLDER_TABLE', max_rows: 5 },

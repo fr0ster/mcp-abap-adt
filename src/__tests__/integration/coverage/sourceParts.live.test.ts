@@ -597,6 +597,76 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
       payloadOf('HandlerGetPartial CLASS', compact40),
       payloadOf('GetSourcePart CLASS', answer40),
     );
+
+    // HandlerGetPartial without targets: kinds by default, parts on request,
+    // each the full tool's answer.
+    const compactKinds = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial kinds', compactKinds),
+      kinds,
+    );
+    const compactParts = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      view: 'parts',
+    });
+    assert.deepStrictEqual(
+      payloadOf('HandlerGetPartial parts', compactParts),
+      view,
+    );
+
+    // The index in two pages — five elements, then the rest from next_offset:
+    // every element of the parts view, once and in order, its total the
+    // parts view's count.
+    const identityOf = (element: unknown) => ({
+      type: member(element, 'type'),
+      name: member(element, 'name'),
+      scope: member(element, 'scope'),
+    });
+    const total = list(view.elements).length;
+    const firstAnswer = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      limit: 5,
+    });
+    const first = payloadOf('HandlerGetPartial index, first page', firstAnswer);
+    assert.equal(first.view, 'index');
+    assert.equal(first.total, total);
+    assert.equal(first.offset, 0);
+    const restAt =
+      typeof first.next_offset === 'number' ? first.next_offset : total;
+    assert.equal(restAt, Math.min(5, total));
+    const restAnswer = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      limit: Math.max(1, total),
+      offset: restAt,
+    });
+    const rest = payloadOf('HandlerGetPartial index, the rest', restAnswer);
+    assert.equal(rest.total, total);
+    assert.equal(rest.next_offset, undefined);
+    const paged = [...list(first.elements), ...list(rest.elements)];
+    assert.deepStrictEqual(
+      paged.map(identityOf),
+      list(view.elements).map(identityOf),
+    );
+
+    // An element the index names is read by its ref.
+    const named = paged.find(
+      (element) =>
+        member(element, 'readable') === true &&
+        typeof member(element, 'ref') === 'string',
+    );
+    assert.ok(named !== undefined, 'the index names a readable element by ref');
+    const byRef = await liveCall('HandlerGetPartial', {
+      object_type: 'CLASS',
+      object_name: name,
+      targets: [{ ref: member(named, 'ref') }],
+    });
+    await checkParts(`HandlerGetPartial ${name} by ref`, byRef, 1);
   });
 
   it('an interface: every part equal to its lines', async () => {

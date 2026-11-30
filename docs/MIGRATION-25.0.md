@@ -52,7 +52,8 @@ A call without the argument is refused before any request to SAP: by its schema,
 `getDataPreview` by its handler. For the SQL data tools SAP refuses `0` and a negative row count
 with `400`, and accepts at most 2147483646 (measured on the BTP ABAP environment, 2026-11-27); the
 AMDP schemas take a count of at least 1. For the SQL data tools, when fewer records are listed than the selection holds, the answer says
-so: terse `# rows <listed> of <total>, cut at row_number <n>`, medium and full `rows_listed` and
+so: terse `# rows <listed> of <total>, cut at row_number <n>` (`cut at max_rows <n>` for
+`GetTableContents`; `HandlerGetData` names the parameter of the read it routes to), medium and full `rows_listed` and
 `cut_by`.
 
 ## Callers that relied on a default limit: pass it

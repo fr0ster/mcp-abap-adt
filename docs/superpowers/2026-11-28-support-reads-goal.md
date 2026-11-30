@@ -2,13 +2,35 @@
 
 ## What it is for
 
-An agent that supports an ABAP system answers two kinds of question it cannot answer through
-mcp-abap-adt today. The first is "what does this statement do": it needs the ABAP keyword
-documentation of the system it works on, not one from the web for another release. The second
-is "what is this application log object or application job": it needs the definitions behind
-them. ADT served both on the cloud and on-premise systems measured. With this change the agent
-reads them through MCP, in every binary, the `-ro` ones included, because nothing here changes
-the system.
+An agent that supports an ABAP system answers "what does this statement do": it needs the ABAP
+keyword documentation of the system it works on, not one from the web for another release. ADT
+serves it on the cloud and on-premise systems measured. With this change the agent reads it
+through MCP, in the core binaries, the `-ro` ones included, because nothing here changes the
+system.
+
+## Scope of 24.3.0 (the owner's decision)
+
+The owner, 2026-11-30: «робимо те шо доступне з сервера. Нічого офлайна… Сенс показати
+визначення логів і не показати вміст?» (we do what the server serves, nothing offline; what is
+the point of showing the logs' definitions and not their contents?). So 24.3.0 ships the
+keyword documentation read alone. The definitions of application log objects, application job
+catalogs and application job templates (APLO, SAJC, SAJT) are left out: a definition without its
+content is of no use. What an agent needs is the content, and ADT serves none of it:
+
+| Content | On premise (S/4HANA 2025) | ABAP Cloud (trial) | Evidence |
+|---|---|---|---|
+| Application log entries (SLG1: by object, subobject, time) | no ADT endpoint | no ADT endpoint | recorded discoveries (`applicationlog/objects` is the APLO definition only); the feed list (`/sap/bc/adt/feeds`) of both kinds names none; on cloud a GET of the collection answers `400 uriMappingError`; the ADT resource classes found (`CL_ADT_RES_ABAP_LOGS` reads transport and DDIC logs, `CL_DLP_ADT_RES_*` dynamic logpoints) read no application log (measured 2026-11-30) |
+| Job list, job run status, job log (SM37 / Application Jobs) | no ADT endpoint | no ADT endpoint | recorded discoveries; the feed lists (cloud's "BW Job Repository" is BW's); package `SBTI_APJ_ADTUI` holds only the SAJC/SAJT workbench classes, no resource controller; `CL_SEDI_ADT_PROGRAMRUN_JOB` only starts a job (`JOB_OPEN`/`JOB_SUBMIT`) (measured 2026-11-30) |
+| ABAP keyword documentation | `/sap/bc/adt/docu/abap/langu` | the same | measured, below |
+
+The feeds measured: on cloud the gateway error log, the Enterprise Event Enablement error log,
+"BW Job Repository", runtime errors, URI creation errors, ATC findings, contract check
+violations and system messages; on premise the same without "BW Job Repository", under "ABAP
+System Monitoring". None is SLG1 or SM37.
+
+What moves out of 24.3.0: the APLO, SAJC and SAJT definition reads, in full and compact sets
+(`APLO/TYP`, `SAJC` and `SAJT` stay in `NOT_YET_SERVED`). The SLG1 and SM37 contents come
+after 24.3.0: over RFC on premise, and over OData on cloud once that is measured.
 
 ## The behaviour
 
@@ -40,64 +62,16 @@ the system.
     served depends on the system (unverified).
   - SAP's `sap-perf-fesrec` showed a first read of a page taking up to about 100 s on the
     server, and the same page asked again under 1 s.
-- **Definitions of application log objects, application job catalogs and application job
-  templates** (APLO, SAJC, SAJT). The agent can read each one's source and its metadata
-  document, by name.
-
-  The tools state in their names and descriptions that they read definitions. They read no
-  log entries, no job runs, no job logs and no spool. An agent that wants SLG1 or SM37 data
-  learns from the description that these tools do not serve it.
-
-  Measured on cloud and on premise, one object of each type per kind:
-  - the source and the metadata document both answered `200`, namespaced names included
-    (on premise);
-  - the source was a JSON document: a header, plus the subobjects (APLO), the class (SAJC)
-    or the catalog name (SAJT);
-  - the metadata document was an ADT object document with a description, language and
-    links.
-
-  The fields of other objects of these types are unverified.
-
-  An absent name:
-  - Measured on cloud and on premise, with a 7-character name: `404` for all three types,
-    for both the object document and the source.
-  - Measured with a 21-character name:
-    - on cloud, for both reads: `404` for SAJC and SAJT;
-    - on cloud, APLO answered `500` "Application Server Error", "Data was lost while
-      copying a value". That a name longer than the type's name field causes it is
-      inferred, not verified. The answer reaches the model as SAP's failure, like any
-      other;
-    - on premise, for the SAJT object document only: `404`. The other 21-character reads
-      on premise are unverified.
-
-  Finding these objects needs no new tool. The interfaces-adt search tables list `APLO`,
-  `SAJC` and `SAJT` on both variants, and `SearchObject` checks its type against those
-  tables. Measured on cloud and on premise: the quick search for each type answered `200`
-  with hits.
 - **Tool sets.**
-  - Full sets (core, core-ro, on stdio, HTTP and SSE):
-    - `GetAbapKeywordDocumentation`, a long read (it may run in the background, as the
-      listed long reads do): measured on cloud, a first read of a page took up to about
-      100 s on SAP's side;
-    - `GetApplicationLogDefinition`, `GetApplicationJobCatalog` and
-      `GetApplicationJobTemplate`, each with `part` set to `source` (the default) or
-      `metadata`, as other `Get<Type>` tools take it. They are plain reads, like every other
-      `Get<Type>`: each definition read took under 1 s on SAP's side on both kinds
-      (measured, `sap-perf-fesrec`).
-
-    The name `GetApplicationLogDefinition` says that it reads a definition, so a search for
-    application logs does not take it for SLG1 data.
-  - Compact sets (compact, compact-ro):
-    - `HandlerGet` object types `APPLICATION_LOG_DEFINITION`, `APPLICATION_JOB_CATALOG`
-      and `APPLICATION_JOB_TEMPLATE`, with the same two parts;
-    - `HandlerSystem` action `keyword_documentation`.
-
-    `HandlerGet` and `HandlerSystem` are long reads already, and the new types and action
-    follow their tool as it is. So the compact tool count does not grow. The batch-mode
-    sentence of each tool is decided in the spec.
-  - All of these are reads, so every `-ro` binary carries them. None is a data tool: the
-    keyword documentation is SAP's product text, and a definition is a repository object.
-- **Answer forms.** Each tool takes `detail` like the other reads:
+  - Full sets (core, core-ro, on stdio, HTTP and SSE): `GetAbapKeywordDocumentation`, a
+    long read (it may run in the background, as the listed long reads do): measured on cloud,
+    a first read of a page took up to about 100 s on SAP's side.
+  - Compact sets (compact, compact-ro): `HandlerSystem` action `keyword_documentation`.
+    `HandlerSystem` is a long read already, and the action follows it as it is, so the compact
+    tool count does not grow.
+  - It is a read, so every `-ro` binary carries it. It is no data tool: the keyword
+    documentation is SAP's product text.
+- **Answer forms.** The tool takes `detail` like the other reads:
   - `raw` answers the document as ADT sent it;
   - for the keyword documentation, every level keeps every link the page carries: each
     topic link with its topic name, `version` and label, and each external link with its
@@ -115,9 +89,6 @@ the system.
        - topic form: a topic name answers that topic's page, with text;
        - position form: a position inside a statement answers that statement's topic, not
          the start page;
-       - each definition read: an existing name answers its document, and an absent name
-         that fits the type's name field answers `404`, for both the object document and
-         the source.
      - A tool is listed on a kind (`available_in`) when at least one of its forms is
        eligible there.
      - A form not eligible on the kind of the system reached is refused as not served,
@@ -125,11 +96,8 @@ the system.
        a static table in the code, beside its live tests.
      - As measured:
        - on `onprem` and `cloud`, the query form and the topic form are eligible;
-       - on `onprem` and `cloud`, the three definition reads are eligible;
        - the position form is eligible nowhere yet, since the one position tried answered
          the start page; its live test has to show a statement's topic first;
-       - on `legacy`, no definition read is eligible: the recorded 7.40 discovery lists
-         none of their collections;
        - the keyword documentation is off on `legacy` in 24.3.0: no form of it is measured
          there.
   2. **The runtime gate, from the system's discovery alone.** An eligible form is served
@@ -137,16 +105,14 @@ the system.
      is refused as not served, with no request. Each form needs:
      - the query form: the collection with its `query` template;
      - the position form: the collection with its `uri` template;
-     - the topic form: the collection, since no template announces it;
-     - a definition read: its collection (`/sap/bc/adt/applicationlog/objects`,
-       `/sap/bc/adt/applicationjob/catalogs` or `/sap/bc/adt/applicationjob/templates`).
+     - the topic form: the collection, since no template announces it.
 
      The discovery answer is kept per system, as abapGit's is.
   3. **No runtime probing.** Nothing is sent to find out whether a form works. The
      measurements behind step 1 are made during development, by the live tests.
 
-- **Access restrictions hold.** Each new tool, and each new `HandlerSystem` action and
-  `HandlerGet` type, can be denied through `--deny-actions` like any other.
+- **Access restrictions hold.** The new tool and the new `HandlerSystem` action can be denied
+  through `--deny-actions` like any other.
 
 ## Invariants
 
@@ -158,12 +124,9 @@ the system.
     as SAP wrote it; the server adds no verdict of its own.
   - Nothing is retried and nothing is substituted.
 - **One adt-clients member, one request, one endpoint, no interpretation.** Each form of the
-  keyword documentation is its own member, and so is each definition read. A member sends
+  keyword documentation is its own member. A member sends
   the caller's parameters as given and answers through the result and analyse strategies it
   is handed. Readings and verdicts live in adt-strategies.
-- **A name reaches SAP as one path segment.** A namespaced name (`/NS/NAME`) is encoded.
-  Measured on premise: the `%2f`-encoded names answered `200`. This holds for the existing
-  application-log members too.
 - **`version` is passed as a link carries it.**
   - The discovery templates list `version`. On the pages read, the topic links carried
     `version=5` on cloud and `version=X` on premise, whether or not the page itself was
@@ -196,17 +159,19 @@ the system.
 - `@mcp-abap-adt/interfaces-adt`: the contracts.
 - `@mcp-abap-adt/adt-clients`: the members.
 - `@mcp-abap-adt/adt-strategies`: the readings.
-- `mcp-abap-adt` 24.3.0: the tools and their docs.
+- `mcp-abap-adt` 24.3.0: the keyword documentation tool, its `HandlerSystem` action and their
+  docs. The library stages (interfaces-adt 34, adt-strategies 0.30, adt-clients 49) shipped the
+  definition members too; the server leaves them unused in 24.3.0.
 
 The breakdown within each package is the spec's.
 
 ## Out of scope
 
+- The APLO, SAJC and SAJT definition reads (the owner's decision, "Scope of 24.3.0").
 - SLG1 log entries and messages, SM37 jobs, steps and job logs, and SP01 spool.
-  - The research found no ADT collection or feed for them on either kind, and RFC-enabled
-    function modules for them on both.
-  - Whether another online path exists is unverified.
-  - Reading them over RFC is its own task after 24.3.0.
+  - No ADT collection or feed serves them on either kind (measured 2026-11-30, "Scope of
+    24.3.0"); RFC-enabled function modules serve them on both.
+  - After 24.3.0: over RFC on premise, and over OData on cloud once that is measured.
 - Report variants and function-module test data.
 - IMG and customizing search. The research found no ADT path for it, and reading the
   tables is excluded by the SAP API Policy (FAQ Q33).

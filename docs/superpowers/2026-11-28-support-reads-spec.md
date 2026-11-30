@@ -373,62 +373,53 @@ Each case's sidecar names the kind and the release.
 
 ## 4. `mcp-abap-adt` 24.3.0
 
+**Scope (the owner's decision, 2026-11-30; the goal's "Scope of 24.3.0").** The server ships the
+ABAP keyword documentation read alone. The APLO, SAJC and SAJT definition reads are left out,
+in the full and the compact sets: no `GetApplicationLogDefinition`, `GetApplicationJobCatalog`,
+`GetApplicationJobTemplate` and no `HandlerGet` type for them. `APLO/TYP`, `SAJC` and `SAJT`
+stay in `NOT_YET_SERVED`. The adt-clients 49 definition members stay unused.
+
 ### 4.1 Tools per binary
 
 | Tool / entry | core (stdio, HTTP, SSE) | core-ro | compact | compact-ro |
 |---|---|---|---|---|
 | `GetAbapKeywordDocumentation` | yes, long read | yes, long read | — | — |
-| `GetApplicationLogDefinition` | yes | yes | — | — |
-| `GetApplicationJobCatalog` | yes | yes | — | — |
-| `GetApplicationJobTemplate` | yes | yes | — | — |
-| `HandlerGet` type `APPLICATION_LOG_DEFINITION` | — | — | yes | yes |
-| `HandlerGet` type `APPLICATION_JOB_CATALOG` | — | — | yes | yes |
-| `HandlerGet` type `APPLICATION_JOB_TEMPLATE` | — | — | yes | yes |
 | `HandlerSystem` action `keyword_documentation` | — | — | yes | yes |
 
 How they are registered:
 
-- **Where the handlers live:**
-  - `src/handlers/system/readonly/handleGetAbapKeywordDocumentation.ts`, registered in
-    `SystemHandlersGroup`;
-  - `src/handlers/application_log/readonly/handleGetApplicationLogDefinition.ts`,
-    `src/handlers/application_job/readonly/handleGetApplicationJobCatalog.ts` and
-    `…/handleGetApplicationJobTemplate.ts`, registered in `ReadOnlyHandlersGroup`;
-  - all four in `READ_DEFINITIONS` (`readDefinitions.ts`), because the compact routes are
-    their entries.
+- **Where the handler lives:** `src/handlers/system/readonly/handleGetAbapKeywordDocumentation.ts`,
+  registered in `SystemHandlersGroup`, and in `READ_DEFINITIONS` (`readDefinitions.ts`),
+  because the compact action's target is its entry.
 - **Long read.** `GetAbapKeywordDocumentation` goes into `LONG_TOOLS` (`src/lib/longTools.ts`)
   and `tools/long-handlers.json`, so it declares `background` and runs on an ABAP session
-  of its own. `HandlerGet` and `HandlerSystem` are listed already, and their new type and
-  action follow them, with no `NOT_A_READ` entry. The three full definition tools are not
-  long reads.
-- **`-ro` sets.** These take every entry through the existing groups and
-  `compactReadOnlyTools.ts`, because every new entry is a read.
+  of its own. `HandlerSystem` is listed already, and its new action follows it, with no
+  `NOT_A_READ` entry.
+- **`-ro` sets.** These take the tool and the action through the existing groups and
+  `compactReadOnlyTools.ts`, because both are reads.
 - **Batch.** The full binaries serve no batch mode. In the compact binaries they are not admitted to batch mode. On a cold discovery cache a support read waits
   for the discovery answer before it sends its own request, while a batch
   (`oneRequestPerEntry`) sends every request before any answer comes back. So, as #392
-  treats every read that waits on another answer, the new `HandlerGet` types and the
-  `keyword_documentation` action get no row in `tools/batch-handlers.json`.
+  treats every read that waits on another answer, the `keyword_documentation` action gets no
+  row in `tools/batch-handlers.json`.
   - While a communication batch is open, a call of one of them is refused
     `batch_not_recordable`, with `batchNotRecordableWords` (`BaseMcpServer.recordCall`: the
     eligibility check against the table, after the background checks).
   - Nothing is sent, the discovery read included, and no batch entry or number is allocated.
   - With `background: true` the existing `batch_no_background` refusal answers first.
-  `tools/batch-handlers.json`, `BATCH_ENTRY_CASES`, `BATCH_MODE.md` and the batch sentences
-  of `HandlerGet` and `HandlerSystem` stay as they are, and the batch tests stay green
+  `tools/batch-handlers.json`, `BATCH_ENTRY_CASES`, `BATCH_MODE.md` and the batch sentence
+  of `HandlerSystem` stay as they are, and the batch tests stay green
   unchanged. The long-read and background handling (§4.1 "Long read") is not affected.
-- **Access restrictions.** `--deny-actions` takes these eight entries:
-  - the four tools by name;
-  - `HandlerGet.APPLICATION_LOG_DEFINITION`, `HandlerGet.APPLICATION_JOB_CATALOG`,
-    `HandlerGet.APPLICATION_JOB_TEMPLATE` and `HandlerSystem.keyword_documentation`, as
-    values.
+- **Access restrictions.** `--deny-actions` takes these two entries:
+  - `GetAbapKeywordDocumentation` by name;
+  - `HandlerSystem.keyword_documentation`, as a value.
 
   A denied call is refused before any request, the discovery read included.
 
 ### 4.2 Schemas
 
-Names and arguments go to the client exactly as given. No handler trims, changes the case
-of, or checks the length of a name; the one transformation is the library's `seg()`
-(§3.1).
+Arguments go to the client exactly as given: the handler trims nothing and changes no
+case.
 
 `GetAbapKeywordDocumentation` (`z.strictObject`: a property it does not declare is
 refused):
@@ -454,36 +445,6 @@ link's `null` means its parameter was absent, so the caller leaves the argument 
 - **No position argument.** The position form is eligible nowhere (§4.5), so no schema
   offers it.
 
-`GetApplicationLogDefinition` (`application_log_name`), `GetApplicationJobCatalog`
-(`job_catalog_name`) and `GetApplicationJobTemplate` (`job_template_name`):
-
-- The name is a string (min 1), passed unchanged.
-- `part`: `source` (default) or `metadata`. Its own words: "source" is the definition
-  (JSON), "metadata" is the ADT object document.
-- `version`: `READ_VERSION_FIELD`, as the other `Get<Type>` tools take it (`readVersion.ts`).
-- `detail`.
-
-**Compact `HandlerGet`.**
-
-- `compact-readonly-entries/src/handlers/compactReadRoutes.ts` routes each new type to its
-  full tool's entry (`get`), and `compactGetRefusals.ts` checks it with that tool's schema
-  (`of(D.Get…)`), as for every type.
-- The caller gives the target's own name argument (`application_log_name`,
-  `job_catalog_name`, `job_template_name`), as `HandlerGet` callers do for every type.
-  `HandlerGet`'s schema (`compactSchemas.ts`) gets each new name property with the
-  target's words, and its per-type map of the properties each type takes gets one entry per
-  type, as `TABLE: ['table_name', 'version']` is written: for example
-  `APPLICATION_JOB_CATALOG: ['job_catalog_name', 'version']`.
-- `part`:
-  - `source` and `metadata` route to the target with that `part`;
-  - any other `HandlerGet` part (`urls`, `contents`, `activation_status`,
-    `activation_results`, `draft`, `main_programs`, …) is refused by name, naming the two
-    parts offered, as for every type that lacks a part.
-- `version` and `detail` pass to the target.
-- Add the new types to `CompactObjectType`, `COMPACT_OBJECT_TYPES` and `compactMatrix.ts`
-  (`get` only), and their `AdtNeed` rows (`adtProjections.ts`) to the three table APIs of
-  §1.2 with `source` / `readMetadata`.
-
 **Compact `HandlerSystem`.**
 
 - `keyword_documentation` is added to:
@@ -504,9 +465,7 @@ link's `null` means its parameter was absent, so the caller leaves the argument 
 
 **Descriptions.** They name nothing concrete (`toolDescriptionsCarryNoLiterals.test.ts`):
 
-- every description is functional;
-- each definition tool's description says it reads a definition, not log entries, job runs
-  or job logs.
+- every description is functional.
 
 ### 4.3 Calls
 
@@ -517,8 +476,6 @@ link's `null` means its parameter was absent, so the caller leaves the argument 
   - neither call sends `format`. For the query form, the body with `format=eclipse` and the
     body without it were byte-equal on cloud (after masking the system's host) and the
     same size on premise.
-- **Definitions:** the handler calls the type's `getObject` (`part: metadata`) or
-  `getSource` (`part: source`), with `version`.
 - **Analyse.** Every call passes `analyseException`.
 - **Request count.** Each call sends one read request, after the discovery read of §4.5 when
   no discovery answer is kept.
@@ -549,40 +506,22 @@ unreadable success stays a success.
 - Every level holds every link the page carries, as the reading defines it (§2.1).
 - A "Not found" page is a success at every level, and its title and text say so.
 
-Definition tools, `part: source`:
-
-| `detail` | Answer |
-|---|---|
-| `terse`, `medium`, `full` | The parsed JSON (`jsonDocument`), or the body as sent when it does not parse |
-| `raw` | The body as sent |
-
-Definition tools, `part: metadata`:
-
-| `detail` | Answer |
-|---|---|
-| `terse` | JSON with the keys `name`, `type`, `description`, `packageName`, `language`, `masterLanguage`, `abapLanguageVersion`, `version`, `createdAt` and `changedAt`, each `null` when the document does not carry it |
-| `medium`, `full` | The whole `bluesMetadata` reading, user fields and links included |
-| `raw` | The document as sent |
-
-When `bluesMetadata` answers `undefined`, every level answers the document as sent.
-
 **Failures, the same at every level.**
 
 - A non-`2xx` answer goes through the existing failure path (`answerFailure`). It carries
   SAP's status and SAP's message, whatever `detail` was asked for.
 - For an ADT exception document, the message is its `message`.
-- For an HTML body with no exception document (the measured `500`s of a 21-character APLO
-  name and of `version=1`), the path as it is keeps SAP's answer whole. Read in the code:
+- For an HTML body with no exception document (the measured `500` of `version=1`), the path
+  as it is keeps SAP's answer whole. Read in the code:
   - `analyseException` finds no `exc:exception`, so it keeps the library's verdict: the
     message "Request failed with status code 500" and the wire answer as `response`;
   - `failurePayload` (`src/lib/answer.ts`) puts the body as `raw_body` on every non-`2xx`
     failure, whatever `detail` says.
 
   So the model gets status `500`, that message, and the HTML page whole, SAP's own text
-  ("Application Server Error" with "Data was lost while copying a value" for the APLO name,
-  "Invalid enumeration value" for `version=1`, on both kinds) inside it. No reading
+  ("Invalid enumeration value" for `version=1`, on both kinds) inside it. No reading
   is added and nothing in the failure path changes.
-- A unit test pins this on both captured pages: the status, the message, and `raw_body`
+- A unit test pins this on the captured page: the status, the message, and `raw_body`
   byte-equal to the body.
 - No level turns a failure into a success or a success into a failure.
 
@@ -590,7 +529,7 @@ When `bluesMetadata` answers `undefined`, every level answers the document as se
 
 **Static: `available_in` and the eligibility table.**
 
-All four full tools are `available_in: ['onprem', 'cloud']`.
+`GetAbapKeywordDocumentation` is `available_in: ['onprem', 'cloud']`.
 
 `src/lib/supportReads/eligibility.ts` holds one row per form per kind. Each row is eligible
 or not and names the live test whose assertions (§3.3, §4.7) prove the form's condition:
@@ -600,15 +539,14 @@ or not and names the live test whose assertions (§3.3, §4.7) prove the form's 
 | keyword documentation, query | eligible | eligible | not |
 | keyword documentation, topic | eligible | eligible | not |
 | keyword documentation, position | not | not | not |
-| definition read APLO / SAJC / SAJT (each) | eligible | eligible | not |
 
 How the table is used:
 
 - **What is not offered.** A form that is not eligible on the stated kind is not offered:
   - the position form is in no schema;
   - on `legacy` the full tools are not registered (`available_in`);
-  - the compact type values and the action are left out of the schemas registered for
-    `legacy` (`statedEnvironment`, as `subResources.ts` reads it).
+  - the compact action is left out of the schemas registered for `legacy`
+    (`statedEnvironment`, as `subResources.ts` reads it).
 - **The guarantee is at call time.** A form that is not eligible on the stated kind is
   refused `support_read_not_eligible` before any request, the discovery read included:
   "this read is not served on this kind of system; nothing was sent".
@@ -632,9 +570,6 @@ What each form needs to be served:
 |---|---|
 | query | `/sap/bc/adt/docu/abap/langu` with `query` among its template parameters |
 | topic | `/sap/bc/adt/docu/abap/langu` |
-| APLO | `/sap/bc/adt/applicationlog/objects` |
-| SAJC | `/sap/bc/adt/applicationjob/catalogs` |
-| SAJT | `/sap/bc/adt/applicationjob/templates` |
 
 A form that is not served is refused `support_read_not_served`: "this system's discovery does
 not list this read, or could not be read; the read was not sent".
@@ -653,12 +588,10 @@ The requests each refusal sends:
 ### 4.6 Refusals
 
 - **Schema refusals:**
-  - a name that is missing or empty;
   - both or neither of `query` and `topic`;
   - `topic_version` without `topic`;
   - a property `GetAbapKeywordDocumentation` does not declare;
-  - an unknown `part` or `detail`;
-  - a `HandlerGet` part these types do not offer.
+  - an unknown `detail`.
 - **`support_read_not_eligible`** and **`support_read_not_served`**: new `ServerRefusal`
   codes in `src/lib/auth/serverRefusal.ts`, with the fixed words of §4.5.
 - **The existing refusals** apply as they do to every tool: `system_type_required`, a denied
@@ -673,8 +606,7 @@ The requests each refusal sends:
   - the refinements;
   - strictness, and `topic_version` kept apart from `search_source`'s `version`;
   - that no schema has a position argument;
-  - names passed unchanged: uppercase, lowercase, mixed case, spaces, namespaced, 21 and
-    41 characters, through the full tools and the compact routes.
+  - values passed unchanged, `''` included, through the full tool and the compact action.
 - **Eligibility:** the table against `available_in` and the compact enums of each kind.
 - **`served.ts`**, with a discovery double built from the three recorded discoveries:
   - an answer is kept, shared, and dropped by the reset hook;
@@ -682,24 +614,20 @@ The requests each refusal sends:
   - basis-740 lists the collection with no `query` parameter, so the query form is not
     served there.
 - **Request counts.** A connection double counts requests for each row of the §4.5 table.
-- **Access restrictions.** One parameterised test over the eight deny entries of §4.1:
-  - each one, when denied, refuses its call with no request;
-  - the other seven stay served.
+- **Access restrictions.** Each of the two deny entries of §4.1, when denied, refuses its call
+  with no request, and the other stays served.
 - **Detail tables**, against the corpus cases of §3.4:
   - every level;
   - every link at `terse`, `medium` and `full`, compared with the link sidecar element by
     element;
   - the "Not found" page;
   - an unreadable success at every level, answered as sent and never `projection_failed`:
-    an HTML body without `html`, a JSON source that does not parse, a metadata document
-    with another root.
-- **Failures** at every level, for both parts where they apply:
+    an HTML body without `html`.
+- **Failures** at every level:
   - `404`;
   - `406`;
-  - the `version=1` `500`;
-  - the 21-character APLO `500`. This one is asserted with the name sent unchanged (its
-    `seg()` form), exactly one object or source request, status `500`, the message and the whole `raw_body` of §4.4,
-    and no local refusal.
+  - the `version=1` `500`: exactly one request, status `500`, the message and the whole
+    `raw_body` of §4.4, and no local refusal.
 - **No server limits.**
   - The largest captured page (184 KB, on premise) is answered whole at every level:
     - `raw` equals the body byte for byte;
@@ -708,21 +636,19 @@ The requests each refusal sends:
   - The same in a background run (`GetBackgroundRun`), equal to the in-call answer.
   - No support-read code sets a timeout. Every member request carries `timeout: 0` (wire
     test), and a source test finds no timer or deadline in `src/lib/supportReads/` and the
-    four handlers.
+    handler.
 - **Long read:** `LONG_TOOLS` equals `tools/long-handlers.json`, and a background run
   answers a `run_handle`.
 - **Compact routing:**
-  - each new type with `source` and `metadata` reaches its full tool through the target's
-    parse;
-  - another part is refused by name;
   - `keyword_documentation` reaches `GetAbapKeywordDocumentation`;
   - a foreign property with it is refused.
-- **Tool sets:** the `-ro` sets carry every new entry, and the tool counts match the docs.
+- **Tool sets:** the `-ro` sets carry the tool and the action, and the tool counts match the
+  docs.
 
 **On-the-wire tests.** The real adt-clients over a connection double, through each handler,
 full and compact. For each call they assert:
 
-- the URL, with the `seg()` segment for each name case listed above;
+- the URL;
 - `query`, `object`, `language` and `version` present only when given, and no other
   parameter (no `format`, no count, no page);
 - `topic_version: ''` and `language: ''` sent as `version=` and `language=`;
@@ -730,18 +656,12 @@ full and compact. For each call they assert:
 - the request counts of §4.5;
 - how each answer is read.
 
-**Live tests.** `src/__tests__/integration/readOnly/system/` holds the documentation tests and
-`…/readOnly/support/` the definition tests. They run on premise and on cloud, with the
-`test-config.yaml.template` entries stating `available_in: [onprem, cloud]`, in soft mode,
-and each file once in hard mode before the release. Each asserts the eligibility condition
-of its form, as §3.3 defines it:
+**Live tests.** `src/__tests__/integration/coverage/keywordDocumentation.live.test.ts` holds the
+documentation tests (the coverage family: its `liveCall`s are the ledger's). They run on
+premise and on cloud, with the `test-config.yaml.template` entry stating `available_in:
+[onprem, cloud]`, in soft mode, and the file once in hard mode before the release. Each
+asserts the eligibility condition of its form, as §3.3 defines it:
 
-- **Definitions:**
-  - the first search hit of each type, both parts, every `detail`, with `name` and `type`
-    matching at `medium`, and `formatVersion` and `header` in the source;
-  - an absent name of 7 characters: the `404` failure;
-  - an APLO name of 21 characters: SAP's failure as it is. Its status is asserted as `500`
-    on cloud and recorded on premise.
 - **Documentation:**
   - a query with the configured keyword: a title that is neither the start page's nor the
     "Not found" title, text containing the keyword, and at least one topic link;
@@ -752,7 +672,7 @@ of its form, as §3.3 defines it:
   - a no-hit query: the "Not found" page as a success.
 
   Each runs once in the call (`background: false`) and once in the background.
-- **Compact:** one call of each new entry, through `HandlerGet` and `HandlerSystem`.
+- **Compact:** one call of the action through `HandlerSystem`.
 
 ### 4.8 Docs
 
@@ -763,20 +683,20 @@ of its form, as §3.3 defines it:
   - `compact/docs/AVAILABLE_TOOLS.md`;
   - `tools/tool-search.json` and the prompt listings, where their tests ask for them.
 - **`docs/user-guide/HANDLERS_MANAGEMENT.md`**:
-  - the tool counts per binary and transport (core and core-ro +4, compact and compact-ro
+  - the tool counts per binary and transport (core and core-ro +1, compact and compact-ro
     +0);
-  - the `HandlerSystem` action list and the `HandlerGet` type list.
-- **`docs/user-guide/ACCESS_RESTRICTIONS.md`**: the new entries, where the page lists tools,
-  types or actions. `BATCH_MODE.md` is unchanged (§4.1 "Batch").
+  - the `HandlerSystem` action list.
+- **`docs/user-guide/ACCESS_RESTRICTIONS.md`**: the new entries, where the page lists tools or
+  actions. `BATCH_MODE.md` is unchanged (§4.1 "Batch").
 - **`CHANGELOG.md`**, 24.3.0:
-  - the tools, the types and the action;
-  - what is not served (the position form, `legacy`);
+  - the tool and the action;
+  - what is not served (the position form, `legacy`, the APLO/SAJC/SAJT definitions and
+    why);
   - the dependency versions.
 - **The audit.** The files above are the known set, not a limit. Before the tag, every guide,
   usage example and description that the change touches is found by search and updated:
   - tool counts;
-  - `HandlerSystem` action lists and `HandlerGet` type lists;
-  - application log and job wording;
+  - `HandlerSystem` action lists;
   - read-only tool lists.
 - **`CLAUDE.md`'s "Cloud vs On-Prem"**: not changed by this work. The controller proposes a
   line to the owner.

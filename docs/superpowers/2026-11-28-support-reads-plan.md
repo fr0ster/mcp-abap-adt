@@ -247,167 +247,45 @@ call. Everything Stage 3 needs from these packages is settled in this stage.
 
 ## Stage 3 — `mcp-abap-adt` 24.3.0 (spec §4)
 
-This stage happens in PR #404, after the goal, the spec and this plan. It starts only once
-the interfaces-adt, adt-strategies and adt-clients of Stages 1 and 2 are visible on the
-registry.
+Stages 1 and 2 are released (interfaces-adt 34.2.0, adt-strategies 0.30.0, adt-clients 49.0.0),
+and main takes them (#400). The owner narrowed this stage on 2026-11-30 (the goal's "Scope of
+24.3.0"): the keyword documentation alone. The definition reads (APLO, SAJC, SAJT) are not
+built, `APLO/TYP`, `SAJC` and `SAJT` stay in `NOT_YET_SERVED`, and the steps that built them
+are gone. The branch is #404's, rebased onto main.
 
-1. **Take the dependencies.** Move the ranges to the published versions, regenerate the
-   lockfile, and run the lockfile audit and `npm audit --audit-level=moderate`. The existing
-   suite stays green.
-2. **Take the corpus.**
-   - Copy the cases of Stage 2 step 3 into `tests/fixtures/adt/`, taken from the clients
-     repository at its release tag (`adt-clients-v49.0.0`) by `git show` of each file. The
-     test build reads only this copy, never a sibling checkout.
-   - List each case in `tests/fixtures/adt/README.md` with its provenance: the repository,
-     the tag and the case name.
-   - Check the sanitisation and the sidecars again.
-3. **Test configuration.** Add `test-config.yaml.template` entries for the new live test
-   files with `available_in: [onprem, cloud]`, and the keyword key with default `SELECT`.
-   The config tests come first.
-4. **The refusal codes** `support_read_not_eligible` and `support_read_not_served`, with
+1. **The scope in the documents.** The goal, the spec and this plan state the narrowed scope,
+   the measured table and what moves out. One commit.
+2. **The refusal codes** `support_read_not_eligible` and `support_read_not_served`, with
    their fixed words (§4.5, §4.6). Unit test first.
-5. **The eligibility table** (`src/lib/supportReads/eligibility.ts`).
-   - The table goes in with its own unit test, which passes now: the rows of §4.5, and the
-     live test each eligible row names.
-   - Its equality with `available_in` and the compact enums is asserted one entry at a
-     time: each later step that registers an entry adds that entry's equality case. Step 17
-     closes the assertion over every form.
-6. **The no-limits source test**, before any support-read code: no timer or deadline in
-   `src/lib/supportReads/` or in the four handler files. It is extended as each file lands.
-7. **`served.ts`.** Tests first:
-   - kept, shared, reset and fail-closed;
-   - per-system-key isolation: two keys, two answers;
-   - a failure is not kept, and the next call reads again;
-   - the connection chosen: the instance's for an in-call read, the read's own session for a
-     background long read;
-   - the three recorded discoveries, basis-740 included;
-   - the request counts of every row of the §4.5 table.
-8. **`GetApplicationJobCatalog`**, end to end: the schema, the handler, the metadata read
-   in `metadataReads.ts`, the `DetailTable` of both parts with the as-sent fallback, and
-   registration in `ReadOnlyHandlersGroup` and `READ_DEFINITIONS`.
-
-   Tests first (§4.7):
-   - **Schema refusals:** a missing or empty name, an unknown `part`, an unknown `detail`,
-     no position argument, `system_type_required` with no stated variant, and `background`
-     refused because the tool is no long read. Each refusal sends zero requests.
-   - **Wire tests:** the name cases, the parameter set, `Accept`, `timeout: 0`, the request
-     counts, failures at every level, and the unreadable success.
-   - **Equality:** the tool's eligibility case.
-   - **Coverage:** the ledger rows of `#source` and `#metadata`, the unit pins, the live file
-     (`…/readOnly/support/`) written with its `liveCall`s, and the count +1.
-9. **`GetApplicationJobTemplate`**, the same way.
-10. **`GetApplicationLogDefinition`**, the same way, plus the 21-character APLO `500` at
-    every level for both parts: status, message and the whole `raw_body` (§4.4).
-11. **`GetAbapKeywordDocumentation`**: the strict schema, the refinements by presence,
-    `topic_version` and empty values followed as given, the `DetailTable` with every link at
-    every level and the as-sent fallback, and registration in `SystemHandlersGroup` and
-    `READ_DEFINITIONS`.
-
-    Tests first:
-    - **Schema refusals:**
-      - both or neither of `query` and `topic`;
-      - `topic_version` without `topic`;
-      - an undeclared property;
-      - an unknown `detail`;
-      - no position argument;
-      - `system_type_required`.
-
-      Each refusal sends zero requests.
-    - **Detail tables** on the copied corpus:
-      - every level;
-      - every link at `terse`, `medium` and `full` compared with the sidecar element by
-        element;
-      - the "Not found" page as a success;
-      - an unreadable success answered as sent.
-    - **Wire tests** for both forms.
-    - **Equality:** the eligibility cases for the query and topic forms.
-    - **Coverage:** the ledger row, the unit pins, the live file (`…/readOnly/system/`)
-      written with its `liveCall`s, and the count +1.
-12. **The long read.**
-    - Add `GetAbapKeywordDocumentation` to `LONG_TOOLS`, `tools/long-handlers.json`,
-      `LONG_BY_REQUESTS` (`sources/batchHandlers.test.ts`) and `LONG_TOOL_ARGS`
-      (`longTools/harness.ts`), in one commit.
-    - Tests: the equality test, a `run_handle`, the background answer equal to the in-call
-      answer, and the no-limits tests on the 184 KB page at every level.
-13. **Compact `HandlerGet`:** the three types in `CompactObjectType`,
-    `COMPACT_OBJECT_TYPES`, `compactMatrix.ts` and `adtProjections.ts`; the name properties
-    and the per-type takes map in `compactSchemas.ts`; the routes in `compactReadRoutes.ts`
-    and the checks in `compactGetRefusals.ts`.
-
-    Tests first:
-    - **Routing:** both parts reach their tool; another part is refused by name; a missing
-      or empty name is refused with zero requests; names arrive unchanged.
-    - **Wire tests through `HandlerGet`**, the real adt-clients over a connection double:
-      the name cases and their `seg()` segments, the parameter set, `Accept`, `timeout: 0`,
-      the discovery and read request counts, and the answer at each level.
-    - **Equality:** the compact enum cases of the three types.
-    - **Coverage:** the six `HandlerGet#<TYPE>#<part>` rows, their pins and live calls; the
-      count is unchanged.
-    - **Pinned:** the new `changed-handler-requests.json` cases.
-14. **Compact `HandlerSystem`:** `keyword_documentation` in `SYSTEM_ACTIONS`,
-    `SYSTEM_ACTION_TOOLS`, `ACTION_WORDS`, `SYSTEM_PAIRS` and `COMPACT_SYSTEM_TAKES`, and
-    the new properties through `said()`.
-
-    Tests first:
-    - **Routing:** a foreign property is refused; `topic_version` is kept apart from
-      `search_source`'s `version`; the refinements apply.
-    - **Wire tests through `HandlerSystem`:** the parameters present, absent and empty,
-      `Accept`, `timeout: 0`, the request counts, and the answer at each level, in the call
-      and in the background.
-    - **Equality:** the action's enum case.
-    - **Coverage:** the `HandlerSystem#keyword_documentation` row, its pins and live calls;
-      the count is unchanged.
-15. **Legacy.** The compact types and action are left out on `legacy` (`statedEnvironment`),
-    and the call-time refusal guards them there. Tests first: they are absent from the
-    `legacy` schemas, and a call there is refused with zero requests.
-16. **Access restrictions.** The parameterised test over the eight deny entries: a denied
-    entry sends no request, and the other seven stay served.
-17. **Close the equality** over every form, kind and enum of the table. With every entry
-    registered, it passes.
-18. **Batch and tool sets.**
-    - **Batch: not admitted.** The new `HandlerGet` types and the `keyword_documentation`
-      action get no row in `tools/batch-handlers.json`.
-      - On a cold discovery cache they wait for the discovery answer before their own
-        request, which `oneRequestPerEntry` refuses, as #392 treats every read that waits
-        on another answer (spec §4.1 "Batch").
-      - A unit test, with a communication batch open, calls each new `HandlerGet` type
-        (both parts) and `keyword_documentation` with `background: false`. Each is refused
-        `batch_not_recordable` (`BaseMcpServer.recordCall`), with zero requests on the
-        connection double (discovery included) and no batch entry allocated: the batch's
-        entry count and numbering are unchanged.
-      - `tools/batch-handlers.json`, `BATCH_ENTRY_CASES`, `docs/user-guide/BATCH_MODE.md`
-        and the batch sentences of `HandlerGet` and `HandlerSystem` stay unchanged, and
-        the batch tests pass unchanged.
-      - The long-read and background handling of step 12 stays as it is.
-    - The full binaries still serve no batch mode.
-    - The `-ro` sets carry every entry, and the tool counts match.
-    - `toolDescriptionsCarryNoLiterals.test.ts` stays green.
-19. **Live tests** (§4.7), in soft mode: the files written in steps 8–14, now run. The execution mode is set per tool:
-    - **Long reads** (`GetAbapKeywordDocumentation`, and the compact `HandlerSystem` and
-      `HandlerGet`, which are long reads already and run in the background by default):
-      each case runs once with `background: false` and once in the background through
-      `GetBackgroundRun`;
-    - **The three full definition tools**, which are no long reads and take no
-      `background`: in the call only.
-
-    Run on cloud first. Then the controller reports the stage ready, and the on-premise run
-    follows on the owner's go. Each file then gets one hard-mode run.
-20. **Docs** (§4.8):
-    - `README.md`;
-    - the generated and pinned files: regenerated in the steps that changed what they pin
-      (steps 8 to 18), so this step only checks that they are current;
-    - `HANDLERS_MANAGEMENT.md` and `ACCESS_RESTRICTIONS.md`, which no test pins;
-    - the 24.3.0 `CHANGELOG.md` entry, dated on each edit;
-    - the docs audit.
-
-    The controller proposes the `CLAUDE.md` line to the owner; this plan does not edit it.
-21. **Push.** CI must be green, then the external review of the code. Every finding is fixed
-    in this PR.
-22. **Before the tag** (§4.9):
-    - the full integration run on premise and on cloud, every failure fixed;
-    - `npm run test:install`;
-    - the release gate for every package of the release;
-    - this goal, spec and plan deleted, and what they still owe moved into the PR
-      description.
-23. **After the owner publishes:** `npm run release:verify`, and the global wrapper-and-base
-    install (`docs/deployment/RELEASE.md` step 9).
+3. **The eligibility table** (`src/lib/supportReads/eligibility.ts`): the three keyword
+   documentation forms per kind (§4.5), each eligible row naming its live test, with its unit
+   test; its equality with `available_in` and the compact action's kinds.
+4. **`served.ts`**, tests first: kept, shared, reset and fail-closed; per system key; the
+   three recorded discoveries (basis-740 included: no `query` template); the request counts of
+   the §4.5 table.
+5. **`GetAbapKeywordDocumentation`**, tests first (§4.7): the strict schema and its
+   refinements, `topic_version` and empty values followed as given, the `DetailTable` with
+   every link at every level and the as-sent fallback, the wire tests of both forms, the
+   `version=1` `500` at every level, registration in `SystemHandlersGroup` and
+   `READ_DEFINITIONS`. The no-limits source test over `src/lib/supportReads/` and the handler.
+6. **The long read:** `LONG_TOOLS`, `tools/long-handlers.json`, `LONG_BY_REQUESTS` and
+   `LONG_TOOL_ARGS` in one commit; a `run_handle`, and the background answer equal to the
+   in-call answer.
+7. **Compact `HandlerSystem`:** `keyword_documentation` in `SYSTEM_ACTIONS`,
+   `SYSTEM_ACTION_TOOLS`, `ACTION_WORDS`, `SYSTEM_PAIRS` and `COMPACT_SYSTEM_TAKES`, the new
+   properties through `said()`; routing, a foreign property refused, the refinements; left out
+   on `legacy`.
+8. **Batch:** with a communication batch open, the action is refused `batch_not_recordable`,
+   nothing sent, no entry allocated; `tools/batch-handlers.json` unchanged.
+9. **Access restrictions:** each of the two deny entries refuses with no request.
+10. **Coverage and live:** the ledger rows of `GetAbapKeywordDocumentation` and
+    `HandlerSystem#keyword_documentation`, their pins, and
+    `coverage/keywordDocumentation.live.test.ts`; the template entry for the keyword.
+11. **Generated and pinned files** regenerated in the steps that change what they pin; the
+    counts (core and core-ro +1) in the READMEs and `HANDLERS_MANAGEMENT.md`; the CHANGELOG
+    entry, saying what is not served and why.
+12. **Live runs.** Cloud (trial) first, read only, stopping at any `401`; on premise on the
+    owner's go, with the command the controller gives.
+13. **Push**, CI green, the external review; every finding fixed in this PR.
+14. **Before the tag:** the full integration run on both kinds, `npm run test:install`, and
+    this goal, spec and plan deleted, what they owe moved into the PR description.

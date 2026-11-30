@@ -1,11 +1,35 @@
 # Migrating to 25.0.0
 
-25.0.0 is a major for one change a caller on the 24.x contract must act on: **the server chooses no limit of its own** ([#391](https://github.com/fr0ster/mcp-abap-adt/issues/391),
-[#400](https://github.com/fr0ster/mcp-abap-adt/pull/400)). Every count, depth and parallelism is
-now the consumer's or SAP's: two arguments become required, and the defaults the server used to
-fill in are gone. Everything else in 25.0.0 adds tools or reads and changes no existing call.
-Go through the section that fits how you use the server; the [CHANGELOG](../CHANGELOG.md) has
-every item.
+25.0.0 is a major (the owner's decision). Its main change: **the server chooses no limit of its
+own** ([#391](https://github.com/fr0ster/mcp-abap-adt/issues/391),
+[#400](https://github.com/fr0ster/mcp-abap-adt/pull/400)): every count, depth and parallelism is
+now the consumer's or SAP's. Every change a caller on the 24.x contract can notice, and what it
+does now:
+
+- **Two arguments are required**: the data tools' `row_number` / `max_rows`, and `max_objects` of
+  the memory snapshots — pass them ("Callers of the data tools and the memory snapshots", below).
+- **The server's default limits are gone**: pass the former value where you relied on it ("Callers
+  that relied on a default limit", below); start with `--requests-in-flight=8` for the former
+  parallelism.
+- **Answers changed**: a terse debugger stop has no `stack_depth`, `GetIncludesList` no `truncated`,
+  error texts are whole — a reader of those fields drops them ("Readers of an answer", below).
+- **`GetObjectsList` keeps an object whose metadata read SAP refused** and goes on — a reader looks
+  for `metadata_error` per object and `refused_objects` instead of a failed call (below).
+- **`GetEnhancementImpl` answers SAP's `403` as SAP gave it**, with no repository search after it —
+  a caller that relied on the search's explanation of the name's type runs `SearchObject` itself
+  (below).
+- **Access restrictions no longer check `CheckPackage` and `ValidateServiceBinding` on
+  `package_name`** — a deployment that used `--allowed-packages` to keep those calls in its packages
+  denies them by name with `--deny-actions` ("Access restrictions", below).
+- **Tool lists and schemas**: the read-only binaries list every read (139 tools on stdio, against an
+  on-premise system); every core tool's schema but the envelope tools' carries
+  `additionalProperties` — a consumer that indexes or caches the tool list rebuilds it ("Consumers
+  of the tool lists", below).
+- **Embedders**: two header keys are deprecated, new header pairs and options exist ("Embedders",
+  below).
+
+Everything else adds tools or reads; activation and table settings send the same requests as in
+24.2.2 (below). The [CHANGELOG](../CHANGELOG.md) has every item.
 
 The packages are the eighteen of 24.2.x, all at **25.0.0**, every sibling range at `^25.0.0`. The
 ADT dependencies move to `@mcp-abap-adt/adt-clients` 49, `@mcp-abap-adt/adt-strategies` 0.30 and
@@ -62,7 +86,8 @@ always one. Start with `--requests-in-flight=8` for the former behaviour.
   every level counts them (`# refused <n>`, `refused_objects`). A `401`, a credential refusal and a
   failed envelope still end the call.
 - `GetEnhancementImpl` answers a `403` as SAP gave it, on premise and on ABAP Cloud: no repository
-  search follows it.
+  search follows it. A caller that read the name's type from that search calls `SearchObject` with
+  the name.
 - A failed answer may carry `connection_cause`, `session_error` and `session_lost` (new fields;
   nothing removed).
 
@@ -86,7 +111,8 @@ always one. Start with `--requests-in-flight=8` for the former behaviour.
 
 `CheckPackage` and `ValidateServiceBinding` are reads now, so `--allowed-packages` no longer
 checks them on `package_name`: the restrictions check the write tools alone
-([ACCESS_RESTRICTIONS.md](user-guide/ACCESS_RESTRICTIONS.md)).
+([ACCESS_RESTRICTIONS.md](user-guide/ACCESS_RESTRICTIONS.md)). A deployment that must keep these two calls
+out of other packages denies them with `--deny-actions`.
 
 ## Activation and table settings: no change for a caller
 

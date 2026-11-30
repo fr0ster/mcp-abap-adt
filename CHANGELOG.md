@@ -119,7 +119,7 @@ consumer on the 24.x contract can notice them.
 See [MIGRATION-25.0](docs/MIGRATION-25.0.md) for each case.
 
 - **Required arguments:** pass `row_number: 100` (`GetSqlQuery`) or `max_rows: 100` (`GetTableContents`, `HandlerGetData`) for the former answer, and `max_objects: 50` (`MemorySnapshotGet`, `MemorySnapshotDelta`).
-- **The former defaults:** a consumer that relied on another default passes it: `maxResults: 100`, `max_results: 50`, `max_depth: 5`, `maxDepth: 1`, `max_includes: 50`, `top: 10`, `max_findings: 100`, `row_number: 100` (`AmdpDebugGetTable`), `max_item_count: 999` (`GetAdtTypes`); without one a call now reads what SAP gives, which can be far more or, for `GetAdtTypes`, fewer. For the old parallelism start with `--requests-in-flight=8`.
+- **The former defaults:** a consumer that relied on another default passes it: `maxResults: 100`, `max_results: 50`, `max_depth: 5` (`GetPackageTree`, compact `package_tree`), `maxDepth: 1` (`GetObjectInfo`; `maxDepth: 2` for a program or a function group read directly), `max_includes: 50`, `top: 10`, `max_findings: 100`, `row_number: 100` (`AmdpDebugGetTable`), `max_item_count: 999` (`GetAdtTypes`); without one a call now reads what SAP gives, which can be far more or, for `GetAdtTypes`, fewer. For the old parallelism start with `--requests-in-flight=8`.
 - **Embedders:** `messageClassMessage.create` / `.delete` of `DEFAULT_ADT_HEADERS` are deprecated (use `messageClassMessage.update`); a header port that states the operations states the new `tableSettings.updateMetadata` too. A consumer of `@mcp-abap-adt/adt-clients` directly follows its MIGRATION-49 (activation no longer reads the inactive objects; `patchMetadata` is gone).
 
 ## [24.2.2] - 2026-11-27

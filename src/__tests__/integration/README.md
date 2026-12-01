@@ -96,8 +96,8 @@ gives data only.
   system serves is tested on it, what it does not serve is not. A case the config does not hold
   skips naming its key (`<section>.test_cases[name=<case>]`).
 - The owner's switches are the exception: hard mode (`integration_hard_mode.enabled`), and the
-  `batch` cases `refusal_follow_ups`, `debugger` and `amdp_http_handle`, each run only with
-  `enabled: true` (`getEnabledTestCase`).
+  `batch` cases `refusal_follow_ups`, `debugger` and `amdp_http_handle`, and
+  `read_buffer.conditional_reads`, each run only with `enabled: true` (`getEnabledTestCase`).
 
 `tests/test-config.yaml.template` says, per section, which file reads it and on which systems;
 `src/__tests__/unit/testConfigSections.test.ts` checks that it holds every section a tester reads

@@ -150,13 +150,14 @@ async function recorded<T>(
     },
   );
   try {
-    const result = await work();
-    // Every request the work started has settled before the record is read.
+    return { result: await work(), sent };
+  } finally {
+    // Every request the work started has settled — whether the work answered
+    // or rejected — before the record is read and the spy restored, so no
+    // request overlaps what follows.
     for (let awaited = 0; awaited < started.length; awaited += 1) {
       await started[awaited];
     }
-    return { result, sent };
-  } finally {
     spy.mock.restore();
   }
 }
@@ -174,20 +175,39 @@ interface Expected {
   readonly method: string;
   readonly path: string;
   readonly conditional: boolean;
-  /** SAP's status; `'2xx'` for a request read whole whose success status is SAP's choice. */
+  /** SAP's status; `'2xx'` (any of 200–299) for a request read whole whose success status is SAP's choice. */
   readonly status: number | '2xx';
 }
 
+/** The request's line, without its status, for matching. */
+const requestKey = (method: string, path: string, conditional: boolean) =>
+  `${method} ${path} ${conditional ? 'conditional' : 'whole'}`;
+
 /** `request` as an expectation, for comparing whole request lists. */
 function asExpected(request: Sent): string {
-  const status =
-    typeof request.status === 'number' &&
-    request.status >= 200 &&
-    request.status < 300 &&
-    request.status !== 200
-      ? '2xx'
-      : String(request.status);
-  return `${request.method} ${request.path} ${request.ifNoneMatch === undefined ? 'whole' : 'conditional'} ${status}`;
+  return `${requestKey(request.method, request.path, request.ifNoneMatch !== undefined)} ${String(request.status)}`;
+}
+
+/**
+ * `expected` as a line: a `'2xx'` status takes the status of the request
+ * sent to it when that is any of 200–299, so it matches; every other status
+ * is compared exactly.
+ */
+function expectedLine(expected: Expected, sent: readonly Sent[]): string {
+  const key = requestKey(expected.method, expected.path, expected.conditional);
+  if (expected.status !== '2xx') return `${key} ${expected.status}`;
+  const answered = sent.find(
+    (request) =>
+      requestKey(
+        request.method,
+        request.path,
+        request.ifNoneMatch !== undefined,
+      ) === key &&
+      typeof request.status === 'number' &&
+      request.status >= 200 &&
+      request.status < 300,
+  );
+  return `${key} ${answered === undefined ? '2xx' : String(answered.status)}`;
 }
 
 /**
@@ -201,12 +221,7 @@ function sentExactly(
 ): void {
   assert.deepStrictEqual(
     sent.map(asExpected).sort(),
-    expected
-      .map(
-        (each) =>
-          `${each.method} ${each.path} ${each.conditional ? 'conditional' : 'whole'} ${each.status}`,
-      )
-      .sort(),
+    expected.map((each) => expectedLine(each, sent)).sort(),
     `${step}: the requests sent\n${sent.map(lineOf).join('\n')}`,
   );
 }

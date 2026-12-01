@@ -8,12 +8,12 @@ the spec and the goal differ, the goal wins.
 1. **interfaces-adt, minor**: a conditional read option and a "not modified" result (§2).
 2. **adt-clients, minor**: the conditional read on every reader the partial reads use, and on a
    class's metadata (§3). Depends on 1 as published.
-3. **mcp-abap-adt 26.0.1**: the buffer, its option, the descriptions and the start's words (§4–§7).
+3. **mcp-abap-adt 26.1.0** (a minor: the option and `readBuffer` are new public API): the buffer, its option, the descriptions and the start's words (§4–§7).
    Depends on 2 as published. No tool, parameter or answer changes.
 
 Each package depends on the one before only as published on the registry.
 
-26.0.1 also takes `cross-spawn` 7.1.2 in the lockfile, nested under `@modelcontextprotocol/sdk`
+26.1.0 also takes `cross-spawn` 7.1.2 in the lockfile, nested under `@modelcontextprotocol/sdk`
 (its range `^7.0.5`). This closes GHSA-ghv9-86vm-4v8m (critical; 7.0.0–7.0.6). The release
 gate runs `npm audit` again, and the CHANGELOG names the advisory.
 
@@ -232,7 +232,7 @@ No message of the error reaches the words.
   - `src/lib/config/README.md`: the rows.
   - The `EmbeddableMcpServer` docs: `readBuffer`.
   - `docs/architecture/ARCHITECTURE.md`: the buffer's owner and lifetime.
-  - `CHANGELOG.md`: 26.0.1.
+  - `CHANGELOG.md`: 26.1.0.
 - The sentence "No hashing, no cache, …" of `2026-11-28-source-parts-spec.md` no longer holds for
   the analyzer's readers; that document is checked for whether it is still active, and deleted if
   not.

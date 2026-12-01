@@ -599,6 +599,45 @@ describe('a handle reaches its instance only for the identity it was opened for'
     }
   });
 
+  it('an instance opened without an identity is not kept: its state is undone and it leaves, as a one-request instance does', async () => {
+    const pool = new InstancePool<Fake>();
+    let closes = 0;
+    const closing = () =>
+      Object.assign(create(), {
+        terminalClose: async () => {
+          closes++;
+        },
+      });
+    let held!: Fake;
+    await pool.serve({}, closing, async (i) => {
+      held = i;
+      i.set(true);
+    });
+    // Its state was undone (the part disposed, nothing held) and its
+    // connections closed; nothing is left in the pool to route to.
+    assert.equal(held.disposed, 1);
+    assert.equal(held.holdsState(), false);
+    assert.equal(closes, 1);
+    assert.equal(pool.size(), 0);
+    assert.equal(pool.isHandleTaken(held.stateHandle), false);
+    await assertRejects(
+      pool.serve(
+        { handle: held.stateHandle, identity: A, refuseUnknown: true },
+        create,
+        async () => {},
+      ),
+      'state is not available',
+    );
+  });
+
+  it('an identified instance that takes state is kept, as before', async () => {
+    const pool = new InstancePool<Fake>();
+    const held = await heldFor(pool, A);
+    assert.equal(held.disposed, 0);
+    assert.equal(pool.size(), 1);
+    assert.equal(pool.isHandleTaken(held.stateHandle), true);
+  });
+
   it('fail closed: a request without an identity never reaches a recorded instance', async () => {
     const pool = new InstancePool<Fake>();
     const held = await heldFor(pool, A);
@@ -697,7 +736,7 @@ describe('unique handles across the pool', () => {
     const first = new Drawn(pool, source(1));
     first.held = true;
     await pool.serve(
-      {},
+      { identity: CALLER },
       () => first,
       async () => {},
     );
@@ -711,14 +750,14 @@ describe('unique handles across the pool', () => {
     const first = new Drawn(pool, source(1));
     first.held = true;
     await pool.serve(
-      {},
+      { identity: CALLER },
       () => first,
       async () => {},
     );
     const second = new Drawn(pool, source(2, 1, 3));
     second.held = true;
     await pool.serve(
-      {},
+      { identity: CALLER },
       () => second,
       async () => {},
     );

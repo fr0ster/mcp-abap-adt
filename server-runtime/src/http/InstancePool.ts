@@ -351,14 +351,19 @@ export class InstancePool<T extends Poolable> {
 
   /**
    * After a request: an instance whose close was asked is closed; what holds
-   * state is kept; the rest is disposed.
+   * state is kept, when the instance was opened for an identity; the rest is
+   * disposed. An instance opened without one (a token that names no user, a
+   * URL the parser refuses) is never kept: no handle could ever reach it
+   * (`byHandle` fails closed), so what it took — locks, a long session, a
+   * debug session — is undone after its request, and its connections closed
+   * with a logoff, as a one-request instance's are.
    */
   private async settle(instance: T): Promise<void> {
     if (instance.closeAsked?.() && instance.instanceClose) {
       this.closeOut(instance);
       return;
     }
-    if (instance.holdsState()) {
+    if (instance.holdsState() && this.identities.get(instance) !== undefined) {
       this.keep(instance);
       return;
     }

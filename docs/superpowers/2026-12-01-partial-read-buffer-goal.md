@@ -3,13 +3,16 @@
 ## Goal
 
 A model reads a large object in parts: the outline, then one method, then another. Today each
-outline view and each part read downloads the whole outline or the whole include again, though
-nothing changed between the reads; an outline is often larger than the source itself (a class's
-38 KB against its 23 KB source, a function group's 294 KB), and an index read page by page
+part read downloads the whole include that holds the part again, and each outline view of a class
+the whole outline, though nothing changed between the reads; a class's outline is verbose XML,
+often larger than the class's own source (38 KB against 23 KB), and an index read page by page
 downloads it for every page. Within one server instance's life — a stdio or SSE instance, an HTTP
-long session — a partial read takes an include's text or an object's outline it already read, as
-long as SAP confirms, on that read, that it is still what SAP holds. SAP's "not modified" answer
-carries no body, so a repeated read costs short requests instead of the whole document.
+long session — each source read is kept on its own: a program's source, each of its includes, a
+class's source and each of its local includes, a function module's source, each include of a
+function group. A later read takes a kept text as long as SAP confirms, on that read, that it is
+still what SAP holds; an include that changed is read again alone, the others come from what is
+kept. A class's outline is kept the same way. SAP's "not modified" answer carries no body, so a
+repeated read costs short requests instead of the whole document.
 
 And a model that asks for an object's structure finds the partial read. Today the word
 "structure" leads it to `HandlerGet`'s `object_structure`, which reads the repository tree, not
@@ -46,12 +49,12 @@ the code's outline, and which SAP refuses for classes and interfaces (`500`
   trust, by age, or because this instance wrote nothing since.
 - **A kept include text stands on its own `ETag`; a `200` replaces it**, and a read SAP answers
   without an `ETag` keeps nothing.
-- **What stands for what, as measured**: a class's own source and its outline stand on the
-  class's metadata `ETag`; a program's, an include's and a function group's outline on the
-  `ETag` of its own source and of every include and module the outline names. A type for which
-  nothing was measured (an interface's outline among them, until measured) is read whole, as
-  today.
-- **Only what the partial reads use is kept**: include sources and outlines. The whole reads
+- **What stands for what, as measured**: each include's or module's source on its own `ETag`; a
+  class's own source and its outline on the class's metadata `ETag`.
+- **Only a class's outline is kept.** A program's, an include's, a function group's and an
+  interface's outline is read whole on every read, as today: it stands on many includes at once,
+  or was not measured.
+- **Only what the partial reads use is kept**: sources and a class's outline. The whole reads
   (`HandlerGet` and the per-type reads) are unchanged, and no answer changes its shape or words.
 - **What is kept belongs to the instance**, never shared with another instance or another SAP
   user, keyed by object, include and read version. It ends with the instance. No timer and no

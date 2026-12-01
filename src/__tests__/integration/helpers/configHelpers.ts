@@ -373,8 +373,8 @@ export function getTestCase(
  * Only the batch cases whose `enabled` has a purpose of its own read it —
  * `refusal_follow_ups` (logons with a wrong password), `debugger` (it would
  * clash with the owner's IDE debugger) and `amdp_http_handle` — and
- * `read_buffer`'s `conditional_reads` (it creates, changes and deletes
- * objects); every other case is read with `getTestCase`.
+ * `read_buffer`'s `conditional_reads` (off until the owner turns it on);
+ * every other case is read with `getTestCase`.
  * @param handlerName - Handler name (e.g., 'batch')
  * @param testCaseName - Optional: specific test case name
  */

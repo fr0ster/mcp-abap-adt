@@ -1441,8 +1441,9 @@ source_parts_read:
 read_buffer:
   test_cases:
     - name: "conditional_reads"
-      # A switch, still read: true runs it (it creates, changes and deletes
-      # objects of its own).
+      # A switch, still read: off until the owner turns it on. Its reads go
+      # through a buffered context of its own, outside liveCall, so no ledger
+      # key stands for them and no full run needs them.
       enabled: false
       # available_in: no longer read.
       available_in: ["onprem", "cloud"]

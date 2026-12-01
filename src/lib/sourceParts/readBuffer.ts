@@ -358,7 +358,11 @@ function classValidator(
  * `304` with an entry standing on the `ETag` it was asked with answers the
  * kept response; otherwise the body is read whole and kept on the `ETag` the
  * metadata just answered. A failure of either — answered or thrown — drops
- * the class's entries; a thrown one is rethrown as it is.
+ * the class's entries. The metadata's failure is not the read's answer: the
+ * body is then read whole, nothing kept, and its answer — or its throw — is
+ * returned, so a class SAP does not answer (a `404`, any other failure)
+ * answers exactly as without a buffer. The body's own failure is returned,
+ * or rethrown, as it is.
  */
 async function standingOnClass<V>(
   buffer: ReadBufferScope,
@@ -379,14 +383,18 @@ async function standingOnClass<V>(
     buffer.drop(keyOf('class', [className], version));
     buffer.drop(keyOf('outline', [className], version));
   };
-  const { sent, answer: metadata } = await settled(
-    () => validate(className, version),
-    dropClass,
-  );
-  if (!metadata.ok) {
-    dropClass();
-    return metadata;
+  let validation: Validation | undefined;
+  try {
+    validation = await validate(className, version);
+  } catch {
+    // The metadata's throw is not the read's: the body answers below.
+    validation = undefined;
   }
+  if (validation === undefined || !validation.answer.ok) {
+    dropClass();
+    return settled(own.read, dropClass);
+  }
+  const { sent, answer: metadata } = validation;
   const confirmed = metadata.getResult().notModified === true;
   const { held } = own;
   if (confirmed && held !== undefined && held.etag === sent) {

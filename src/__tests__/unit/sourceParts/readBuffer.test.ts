@@ -23,7 +23,10 @@ import type {
   IClassConfig,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
-import { analyzerMembersOn } from '../../../lib/sourceParts/codeAnalyzer';
+import {
+  analyzerMembersOn,
+  shippedCodeAnalyzer,
+} from '../../../lib/sourceParts/codeAnalyzer';
 import {
   bufferedMembers,
   DEFAULT_READ_BUFFER_MB,
@@ -31,6 +34,7 @@ import {
   InstanceReadBuffer,
   type ReadBufferScope,
 } from '../../../lib/sourceParts/readBuffer';
+import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
 
 /**
@@ -511,7 +515,7 @@ describe('the instance read buffer', () => {
       ]);
     });
 
-    it("a metadata failure is returned as it is and drops the class's entries", async () => {
+    it("a metadata failure: the source is read whole and answers, the class's entries dropped", async () => {
       const fake = fakes();
       const kept = buffer();
       script(
@@ -521,24 +525,37 @@ describe('the instance read buffer', () => {
         failure(401),
         ok('<class/>', 'm1'),
       );
-      script(fake, 'class', ok('one', 's1'), ok('one', 's1'));
+      script(fake, 'class', ok('one', 's1'), ok('one', 's1'), ok('one', 's1'));
       const read = () =>
         bufferedMembers(fake.members, kept, fake.metadata).sources.class.read(
           { className: 'ZCL' },
           undefined,
         );
       await read();
-      const failed = await read();
-      assert.ok(!failed.ok);
-      assert.equal(failed.getError().message, 'status 401');
+      const answered = await read();
+      assert.equal(textOf(answered), 'one');
       await read();
       assert.deepStrictEqual(fake.order, [
         'metadata -',
         'class -',
         'metadata m1',
+        'class -',
         'metadata -',
         'class -',
       ]);
+    });
+
+    it("a metadata failure and a source failure: the source's is returned, as without a buffer", async () => {
+      const fake = fakes();
+      script(fake, 'metadata', failure(401));
+      script(fake, 'class', failure(404));
+      const failed = await bufferedMembers(
+        fake.members,
+        buffer(),
+        fake.metadata,
+      ).sources.class.read({ className: 'ZCL' }, undefined);
+      assert.ok(!failed.ok);
+      assert.equal(failed.getError().message, 'status 404');
     });
 
     it("a source failure is returned as it is and drops the class's entries", async () => {
@@ -607,15 +624,16 @@ describe('the instance read buffer', () => {
       ]);
     }
 
-    it('a metadata failure answered', async () => {
+    it('a metadata failure answered: the source read whole answers', async () => {
       const { fake, kept } = await populated();
       script(fake, 'metadata', failure(401));
-      const failed = await bufferedMembers(
+      script(fake, 'class', ok('one', 's1'));
+      const answered = await bufferedMembers(
         fake.members,
         kept,
         fake.metadata,
       ).sources.class.read({ className: 'ZCL' }, undefined);
-      assert.ok(!failed.ok);
+      assert.equal(textOf(answered), 'one');
       await assertBothGone(fake, kept);
     });
 
@@ -632,10 +650,24 @@ describe('the instance read buffer', () => {
       await assertBothGone(fake, kept);
     });
 
-    it('a metadata read that throws: rethrown as it is', async () => {
+    it('a metadata read that throws: the source read whole answers', async () => {
       const { fake, kept } = await populated();
-      const thrown = new Error('metadata socket');
-      script(fake, 'metadata', throws(thrown));
+      script(fake, 'metadata', throws(new Error('metadata socket')));
+      script(fake, 'class', ok('one', 's1'));
+      const answered = await bufferedMembers(
+        fake.members,
+        kept,
+        fake.metadata,
+      ).sources.class.read({ className: 'ZCL' }, undefined);
+      assert.equal(textOf(answered), 'one');
+      await assertBothGone(fake, kept);
+    });
+
+    it("a metadata read and a source read that throw: the source's throw, as it is", async () => {
+      const { fake, kept } = await populated();
+      const thrown = new Error('source socket');
+      script(fake, 'metadata', throws(new Error('metadata socket')));
+      script(fake, 'class', throws(thrown));
       await assert.rejects(
         bufferedMembers(fake.members, kept, fake.metadata).sources.class.read(
           { className: 'ZCL' },
@@ -1030,4 +1062,61 @@ describe('the buffer over the real members (analyzerMembersOn)', () => {
     for (const request of connection.requests)
       assert.equal(request.headers?.['If-None-Match'], undefined);
   });
+});
+
+describe('a class SAP does not answer: the same answer with the buffer as without it', () => {
+  /** An ADT exception document, as SAP answers a refused read. */
+  const exception = (status: number) =>
+    `<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionResourceNotFound"/><message lang="EN">status ${status}</message></exc:exception>`;
+
+  /** A connection on premise that answers every request `status`. */
+  const refusing = (status: number) => {
+    const connection = recordingConnection(
+      Array.from({ length: 8 }, () => ({
+        status,
+        statusText: 'refused',
+        data: exception(status),
+      })),
+    );
+    declareSystemKind(connection, 'onprem');
+    return connection;
+  };
+
+  /**
+   * What the shipped analyzer answers for the class, its outline and its
+   * main part: over the members read whole, or through a fresh buffer.
+   */
+  async function answers(status: number, buffered: boolean) {
+    const read = async () => {
+      // Each analyzer call over a connection of its own: one refusal each.
+      const connection = refusing(status);
+      const members = buffered
+        ? analyzerMembersOn('onprem', undefined, buffer())
+        : analyzerMembersOn('onprem');
+      const analyzer = shippedCodeAnalyzer(members, connection);
+      const object = { type: 'CLAS/OC', name: 'ZCL_GONE' } as const;
+      const source = await members(connection).sources.class.read(
+        { className: 'ZCL_GONE' },
+        'active',
+      );
+      return {
+        source: source.ok ? 'ok' : source.getError(),
+        outline: await analyzer.outline(object, { version: 'active' }),
+        part: await analyzer.part(
+          object,
+          [{ address: { type: 'CLAS/OM', name: 'RUN' } }],
+          { version: 'active' },
+        ),
+      };
+    };
+    return read();
+  }
+
+  for (const status of [404, 500])
+    it(`${status}: the outline, the part and the source read answer as without a buffer`, async () => {
+      const whole = await answers(status, false);
+      const viaBuffer = await answers(status, true);
+      assert.notEqual(whole.source, 'ok');
+      assert.deepStrictEqual(viaBuffer, whole);
+    });
 });

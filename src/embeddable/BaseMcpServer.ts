@@ -299,6 +299,12 @@ interface BuiltConnection {
    * force (`CurrentCredential.take`).
    */
   credential: CurrentCredential;
+  /**
+   * The system and client the connection was born for (`targetOf` of its
+   * settings): a call whose source names another is refused
+   * `connection_target_changed` (`getConnection`).
+   */
+  target: string;
   connection: Promise<IAbapConnection>;
   /** The connection once its connect completed. */
   ready?: IAbapConnection;
@@ -1283,6 +1289,13 @@ export abstract class BaseMcpServer extends McpServer {
           ? this.birthEntry(resolved).entry
           : this.buildConnection(resolved, (born) => this.logOn(born));
     } else {
+      // The held connection serves the system and client it was born for:
+      // a request naming another (a kept HTTP instance reached by its
+      // state_handle) is refused before anything is sent, and the held
+      // session — its locks, its long session — is kept for its own.
+      if (targetOf(resolved.settings) !== held.target) {
+        throw new ServerRefusal('connection_target_changed');
+      }
       // The held connection takes the source's credential (http: the
       // request's): the next sends carry it, in the same SAP session.
       held.credential.take(resolved.credential);
@@ -1859,6 +1872,7 @@ export abstract class BaseMcpServer extends McpServer {
     })();
     const entry: BuiltConnection = {
       credential: current,
+      target: destination.target,
       connection: connecting,
       users: 0,
       retired: false,

@@ -23,7 +23,7 @@ existing live harnesses.
 
 ## Global constraints
 
-- **Order:** interfaces-adt patch → adt-clients patch → mcp-abap-adt 26.0.1 (all patches: control options on the existing APIs). Each depends on the
+- **Order:** interfaces-adt patch → interfaces-adt-connection patch → connection patch → adt-clients patch → mcp-abap-adt 26.0.1 (all patches: control options on the existing APIs). Each depends on the
   one before only as published on the registry; no link, `file:` or `npm link`.
 - **One PR per repository:**
   - interfaces-adt: one in `~/prj/mcp-abap-adt-interfaces` (`packages/interfaces-adt`).
@@ -84,38 +84,104 @@ existing live harnesses.
 - [ ] Commit, push, open the PR, watch CI. After the owner's review, merge and tag; the owner
   publishes.
 
-## Part B: adt-clients (after Part A is published)
+## Part A2: interfaces-adt-connection and connection
+
+### Task 1b: `admitNotModified` in the request contract
+
+**Files:**
+- Modify: `packages/interfaces-adt-connection/src/IAbapRequestOptions.ts` in
+  `~/prj/mcp-abap-adt-interfaces`, in a new `.worktrees/` worktree from `origin/master`.
+- Modify: that package's version (patch, 5.3.0 → 5.3.1), `CHANGELOG.md` and README.
+- Test: the package's type test location, as in Task 1.
+
+**Interfaces:**
+- Produces: `admitNotModified?: true | undefined` on `IAbapRequestOptions`, with spec §2a's doc
+  words.
+
+- [ ] Add the field after `noResend`, with the doc text from spec §2a.
+- [ ] Add a type test that pins the exact type `true | undefined` with `Equal`. Prove by mutation
+  in a scratch copy outside the worktree that widening to `boolean | undefined` and removing the
+  field each fail.
+- [ ] Run the root `npm run check` and `npm run lint:check`. Bump the version, write the dated
+  CHANGELOG entry, commit, push, open the PR.
+- [ ] Review: task reviewer and Codex. Then merge and tag `interfaces-adt-connection-v5.3.1`; the
+  owner publishes.
+
+### Task 1c: connection admits `304` when asked (after Task 1b is published)
+
+**Files:**
+- Modify: `package.json` and `package-lock.json` in `~/prj/mcp-abap-connection` (worktree from
+  `origin/master`): `@mcp-abap-adt/interfaces-adt-connection` `^5.3.1`, from the registry.
+- Modify: `src/connection/AbstractAbapConnection.ts`:
+  - `makeAdtRequest` builds the request's `validateStatus` from `admitNotModified`, beside the
+    existing `noResend` mapping (`admitsRedirects`);
+  - a new `admitsNotModified(status)` admits `2xx` or `304`;
+  - `noResend` with the option keeps `admitsRedirects`, which already admits `304`.
+- Test: `src/__tests__/AbstractAbapConnection.test.ts` and the transport seam tests
+  (`adtTransport.test.ts`), following their patterns.
+
+- [ ] Write the failing tests:
+  - `a 304 is the answer under admitNotModified` (HTTP and RFC transports);
+  - `a 304 is a refusal without it`;
+  - `other statuses keep their verdict under admitNotModified` (401, 404, 500, 302);
+  - `an admitted 304 writes no error line`;
+  - `the credential-renewal resend and the dead-socket resend are unchanged under the option`.
+- [ ] Implement them and run the package's tests, type check and lint. Break the mapping once on
+  purpose, watch the tests fail, revert.
+- [ ] Bump the patch version (25.2.1 → 25.2.2), write the dated CHANGELOG entry, update the README
+  or docs that list request options. Commit, push, open the PR.
+- [ ] Review: task reviewer and Codex. Then merge and tag following the repo's tag format; the
+  owner publishes.
+
+## Part B: adt-clients (after Parts A and A2 are published)
 
 ### Task 2: send `If-None-Match`, admit `304`, say "not modified"
 
 **Files:**
-- Modify: `packages/adt-clients/package.json`: the new interfaces-adt patch, from the registry.
+- Modify: `packages/adt-clients/package.json`, from the registry: interfaces-adt `^34.2.1`,
+  interfaces-adt-connection `^5.3.1` and connection `^25.2.2`, wherever adt-clients declares
+  them. Then fix the `test:check` breakage the bump causes: 19–24 × TS2742 in
+  `src/__tests__/typechecks/exact/abapGit*.ts`, and TS2344 in adt-clients-legacy when it is not
+  bumped together. Find the cause first; bump the sibling packages in the repo to the same ranges
+  if that is the cause.
 - Modify: `packages/adt-clients/src/core/shared/objectWire.ts`: `objectSourceWire` and
   `objectMetadataWire` take `ifNoneMatch` from `options`.
 - Modify: the source and metadata request functions whose readers the analyzer uses and that do
   not go through `objectWire`:
-  - `core/include/read.ts` (`getIncludeSource`);
-  - `core/functionInclude/read.ts` (`readFunctionInclude`);
+  - `core/include/read.ts` (`getIncludeSource`, which takes no options today; `AdtInclude.read`'s
+    option type also gains `ifNoneMatch`);
+  - `core/functionInclude/readSource.ts` (`readFunctionIncludeSource`, which takes no options
+    today);
   - `core/functionGroup/read.ts` (`getFunctionGroupSource`);
-  - `core/class/includes.ts` (the four local include reads).
+  - `core/class/read.ts` (the four `getClass*Include` reads).
+  - Class `readMetadata` (`AdtClassMemberBase.ts`) already forwards `options`.
 - Modify: the `read` and `readMetadata` members on the way, so they pass `options` through (class
   and its four locals, interface, program, include, function include, function module, function
   group).
-- Modify: `src/utils/adtResponse.ts` (`answering`): `notModified` on a `304`.
+- Modify: `src/utils/adtResponse.ts` (`answering`):
+  - `notModified` on a `304`;
+  - a thrown `304` under `ifNoneMatch` is answered the same way (spec §3, a foreign connection);
+    the member tells `answering` that the read was conditional.
+- Modify: `src/batch/AdtBatchConnection.ts`: refuse `admitNotModified` with `noLog` / `noResend`
+  (`BATCH_REFUSES_FLAGGED`).
 - Test: a new unit file beside the existing request-seam tests of `core/shared`, plus the per-type
   read tests that exist.
 
 **Interfaces:**
 - Consumes: Task 1's fields.
-- Produces: one shared helper, `conditionalRead(options): { headers: Record<string, string>;
-  validateStatus?: (status: number) => boolean }`, in `core/shared/conditionalRead.ts`. Every
-  request function above spreads it into its request.
+- Consumes: Task 1b's `admitNotModified`.
+- Produces: one shared helper, `conditionalRead(options): { headers?: Record<string, string>;
+  admitNotModified?: true }`, in `core/shared/conditionalRead.ts`. Every request function above
+  merges it into its request (its headers into the request's headers).
 
 - [ ] Write the failing seam tests, one each:
   - `sends If-None-Match exactly when ifNoneMatch is given`: for each of the eleven readers and for
     class `readMetadata`, the recorded request's headers.
-  - `admits 304 only under ifNoneMatch`: a recorded `validateStatus(304)` is `true` with the option
-    and `false` without it.
+  - `admits 304 only under ifNoneMatch`: the recorded request carries `admitNotModified: true`
+    with the option and no such key without it.
+  - `a thrown 304 under ifNoneMatch is notModified`, and `a thrown 304 without it stays a
+    failure`.
+  - `the batch refuses admitNotModified`.
   - `a 304 is a success with notModified`: `ok`, `getResult().notModified === true`, and `analyse`
     not called.
   - `a 200 carries no notModified`.
@@ -123,8 +189,8 @@ existing live harnesses.
 - [ ] Run them and see them fail.
 - [ ] Implement `conditionalRead` and thread it through the request functions and the members.
 - [ ] Run the package's unit tests, type check and lint; all pass.
-- [ ] Break each rule once on purpose (no header, `304` always admitted, `notModified` on a
-  `200`), watch its test fail, revert.
+- [ ] Break each rule once on purpose (no header, the flag always sent, `notModified` on a
+  `200`, the batch accepting the flag), watch its test fail, revert.
 - [ ] Commit.
 
 ### Task 3: live proof in adt-clients

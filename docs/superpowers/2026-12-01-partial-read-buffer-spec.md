@@ -6,10 +6,12 @@ the spec and the goal differ, the goal wins.
 ## 1. Releases, in order
 
 1. **interfaces-adt, patch** (a control option on the existing reads; no new member): a conditional read option and a "not modified" result (§2).
-2. **adt-clients, patch**: the conditional read on every reader the partial reads use, and on a
-   class's metadata (§3). Depends on 1 as published.
-3. **mcp-abap-adt 26.0.1**, a patch: it fixes reads that download what SAP has not changed, descriptions that lead the model to the wrong read, and the start's words; the option only switches the fix off: the buffer, its option, the descriptions and the start's words (§4–§7).
-   Depends on 2 as published. No tool, parameter or answer changes.
+2. **interfaces-adt-connection, patch**: a request option that admits `304` (§2a).
+3. **connection, patch**: the option reaches both transports (§2a). Depends on 2 as published.
+4. **adt-clients, patch**: the conditional read on every reader the partial reads use, and on a
+   class's metadata (§3). Depends on 1 and 3 as published.
+5. **mcp-abap-adt 26.0.1**, a patch: it fixes reads that download what SAP has not changed, descriptions that lead the model to the wrong read, and the start's words; the option only switches the fix off: the buffer, its option, the descriptions and the start's words (§4–§7).
+   Depends on 4 as published. No tool, parameter or answer changes.
 
 Each package depends on the one before only as published on the registry.
 
@@ -31,6 +33,28 @@ Types and documentation only; the package holds no logic.
   with `ifNoneMatch` and SAP answered `304`. Its `value` is then the member's reading of an empty
   body, and the caller keeps what it holds. A read sent without `ifNoneMatch` never carries it.
 
+## 2a. interfaces-adt-connection and connection: a request that admits `304`
+
+Today a `304` cannot reach a caller as an answer: `IAbapRequestOptions` carries no status
+admission, `makeAdtRequest` admits `2xx` (and `3xx` only under `noResend`), and both transports
+throw anything else, logged at error level. A `304` is SAP's answer to a conditional read, not a
+failure.
+
+- **interfaces-adt-connection**: `admitNotModified?: true | undefined` joins
+  `IAbapRequestOptions`, documented like its neighbours: "`true` makes a `304 Not Modified` the
+  caller's answer, with its headers and an empty body, instead of a refusal. Every other status
+  keeps today's verdict, and every resend stays as it is." Types and docs only.
+- **connection**: `makeAdtRequest` maps the option to the transport request's `validateStatus`:
+  `2xx` or `304`; with `noResend` as well, `noResend`'s admission (`2xx` and `3xx`) already holds
+  it. Nothing else changes: CSRF recovery, the resend after a credential renewal and the resend on
+  a dead pooled socket run as today, and a `304` is logged as an answer, not as a failure. Both
+  transports (HTTP, RFC) honour it through the existing `validateStatus` seam.
+- Tests (connection): through the real `makeAdtRequest` and each transport at its seam:
+  - a `304` resolves with the option and is a refusal without it;
+  - every other status keeps its verdict with the option;
+  - no error-level line is written for an admitted `304`;
+  - the resends are unchanged.
+
 ## 3. adt-clients: the conditional read
 
 - Every reader of the analyzer's `IncludeReaders` sends `If-None-Match: <ifNoneMatch>` when the
@@ -38,14 +62,22 @@ Types and documentation only; the package holds no logic.
   interface, program, include, function include, function module and function group. So does
   `readMetadata` on a class. The request is otherwise unchanged: same URL, same `Accept`, same
   version query.
-- With `ifNoneMatch` given, the request admits `304` (`validateStatus`: 2xx and 304). Without it,
-  admission stays as it is today, so a `304` stays impossible there.
+- With `ifNoneMatch` given, the request is sent with `admitNotModified: true` (§2a). Without it,
+  nothing is added, so a `304` stays a refusal there.
+- A connection that does not honour the option (a consumer's own `IAbapConnection`) throws on
+  the `304`. A read sent with `ifNoneMatch` whose failure carries status `304` is answered as
+  `notModified` all the same; the status is read from the thrown value, which comes from outside
+  the type system.
+- `AdtBatchConnection` refuses a request with `admitNotModified`, as it refuses `noLog` and
+  `noResend`, before anything is queued. A `304` inside a `$batch` answer is not measured.
 - A `304` is a success: the result carries `notModified: true`, and the `analyse` strategy is not
   asked to judge an empty body as absence. The answer's headers (its `ETag`) are passed on as SAP
   sent them.
 - Tests:
-  - At the request seam: the header is sent exactly when the option is given, `304` is admitted
-    only then, and `notModified` is set only on a `304`.
+  - At the request seam:
+    - the header and `admitNotModified` are sent exactly when the option is given;
+    - `notModified` is set only on a `304`, including a thrown one under `ifNoneMatch`;
+    - the batch refuses the flag.
   - Live, on premise and in the cloud, on test objects the environment creates and deletes: each
     reader answers `notModified` to its own `ETag`; a changed object answers `200` with a new
     `ETag`; a class's metadata answers `notModified` to its own `ETag`; a class's `source/main` is

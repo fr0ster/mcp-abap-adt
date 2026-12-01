@@ -126,8 +126,7 @@ today.
 |---|---|
 | stdio | one per process instance, made at start |
 | SSE | one per instance |
-| HTTP, long session | one per long-session instance, made with it |
-| HTTP, one instance per request | none: nothing outlives the request |
+| HTTP | one per pooled instance, made with it (`StreamableHttpServer`, beside `longSession`): it serves the calls of a long session, and an instance that lasts one request ends with its buffer |
 | Embedder | `readBuffer?: InstanceReadBuffer \| false` (`EmbeddableMcpServer`); absent: the instance makes its own with the default bound (as `heldLocks`); `false`: none |
 
 No buffer is shared between instances or between SAP users.

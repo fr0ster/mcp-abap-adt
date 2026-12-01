@@ -24,6 +24,7 @@ import {
   serverRefusalOf,
 } from '../auth/serverRefusal';
 import { credentialFromHeaders } from '../credentialSources';
+import { parseJson } from '../json';
 
 export type RequestHeaders = Record<string, string | string[] | undefined>;
 
@@ -154,14 +155,11 @@ function tokenUserOf(token: string): TokenUser | undefined {
   const payloadPart = parts[1];
   if (parts.length !== 3 || payloadPart === undefined || payloadPart === '')
     return undefined;
-  let payload: unknown;
-  try {
-    payload = JSON.parse(
-      Buffer.from(payloadPart, 'base64url').toString('utf8'),
-    );
-  } catch {
-    return undefined;
-  }
+  // Read as JSON and checked (`parseJson`): no value typed `any`.
+  const payload = parseJson(
+    Buffer.from(payloadPart, 'base64url').toString('utf8'),
+  );
+  if (payload === undefined) return undefined;
   const sub = stringClaim(payload, 'sub');
   if (sub === undefined) return undefined;
   return {

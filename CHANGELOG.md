@@ -5,6 +5,96 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.0.1] - 2026-12-02
+
+A patch: the partial reads no longer download what SAP has not changed, the descriptions lead a
+model asking for an object's structure to the read that gives it, a stdio start names a session
+SAP did not open, and a `state_handle` reaches its instance only for the identity that opened it.
+No tool, parameter or answer changes.
+
+### Fixed
+
+- **A partial read asks SAP what changed instead of downloading the whole include again.** A model
+  reads a large object in parts — the outline, one method, another — and each part read
+  downloaded its whole include again, and each outline view of a class the whole outline (a
+  class's outline is often larger than its source). Each server instance now keeps what the
+  partial reads (`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`) fetched: every
+  source on its own `ETag` — a program, an include, an interface, a function group and its
+  includes, a function module, a class's local includes — and a class's own source and its
+  outline on the class metadata's `ETag` (adt-clients 49.0.1's conditional read). The next read
+  sends `If-None-Match`; a kept text is returned only when SAP answers `304 Not Modified` on that
+  read, a `200` replaces it, and a failure is answered as it came and drops it. Nothing is used
+  by age or on trust; the answers' shape, words, `etag` and `source_hash` are unchanged. Every
+  other outline (a program's, an include's, a function group's, an interface's) and every whole
+  read (`HandlerGet`, the `Get<Type>` tools) read whole, as before.
+  - **Whose and where:** one buffer per instance, never shared — stdio one per process, SSE one
+    per connection's instance, Streamable HTTP one per pooled instance (so the calls on one
+    `state_handle`; a request without one keeps nothing for the next). Inside it a kept text
+    reaches only the identity it was read for: over HTTP and SSE the request's session digest
+    (system, client, user, credential), on stdio the destination, for an embedder its connection;
+    a call with none reads whole. Only the call's own HTTP connection reads through it: RFC, ADT
+    batch envelopes, batch mode and read envelopes read whole.
+  - **The options:** `--read-buffer` (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`; default
+    `true`, `false` reads every partial read whole) and `--read-buffer-mb=<megabytes>`
+    (`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`; a whole number from 1, default `64`; the
+    entries used longest ago are dropped first; refused beside `--read-buffer=false`, naming
+    both), in every binary. No timer and no expiry: the buffer ends with its instance and never
+    keeps one alive. An embedder passes `readBuffer` to `EmbeddableMcpServer`
+    (`new InstanceReadBuffer({ maxMegabytes })` from `@mcp-abap-adt/lib/embeddable`, one buffer
+    per instance, never passed to another; absent, the instance makes its own with
+    `DEFAULT_READ_BUFFER_MB`; `false`, none). See
+    [CLI options: Read Buffer](docs/user-guide/CLI_OPTIONS.md#read-buffer) and
+    [Architecture](docs/architecture/ARCHITECTURE.md#transport-servers).
+- **A `state_handle` reaches its kept instance only for the identity that opened it** (Streamable
+  HTTP). The pool reached a kept instance for whoever sent its handle, and the held connection
+  took that request's credential, so a request with another user's credential, another client
+  or another system URL worked on the session the handle named. The pool now records, for each
+  instance, the identity of the request that made it — the system URL (through the `URL` parser:
+  scheme and host lower-cased, the default port and trailing slashes dropped, the query kept),
+  the client and the user: a basic login (trimmed, case ignored), or a JWT's `iss`, `sub` and
+  tenant (`zid`, else `tid`), read from the payload without checking the signature, strictly and
+  failing closed, only to bind the handle (SAP verifies the token); kept as a SHA-256 digest — and
+  finds an instance by the pair (handle, identity). Another identity, or none (a URL the parser
+  refuses, a token without a readable `sub`), gets exactly the unknown handle's answer, `state is
+  not available`: nothing is sent, and the instance, its SAP session, locks and long session are
+  untouched. The same user's renewed credential (a new password, a new token of the same user)
+  reaches the instance and is taken. The server stores no credential and never logs a handle.
+  stdio and SSE are unchanged: an instance there serves one identity for its life.
+  - **Migration:** an HTTP client that sends one `state_handle` with another user's credential,
+    another client or another system URL now gets `state is not available` on it. Open a long
+    session (`SessionOpen`, compact `HandlerSession` `action: 'open'`) for each user and system
+    and switch between them by handle. A client that keeps one user and system per handle
+    changes nothing.
+- **A stdio start that SAP accepted without opening a session names it.** When the logon is
+  accepted but no ABAP session is opened (the connection's `ADT_NOT_CONNECTED`), the start said
+  only the error's class, `Error`. It now says: `Destination "<destination>" could not be connected
+  at start: SAP accepted the logon but opened no ABAP session (ADT_NOT_CONNECTED). A system opens
+  a limited number of sessions per user.` No message of the error reaches the words.
+
+### Changed
+
+- **The descriptions name the structure each read gives.** A model asking for an object's
+  structure was led to compact `HandlerGet`'s `object_structure`, which reads the repository tree
+  (and which SAP refuses for classes and interfaces), while `HandlerGetPartial` called the code's
+  structure an outline. `HandlerGetPartial`'s outline half of each type now names it: a class's
+  interfaces, attributes, methods, events, types, macros and local classes; an interface's
+  types, attributes, methods and events; a program's includes, data, types, forms, events, local
+  classes, macros and screens; the program or function group an include belongs to; a function
+  group's function modules, includes, data, forms, dialog modules and screens.
+  `HandlerGet`'s `object_structure` part names the repository tree of an object, such as a CDS
+  view. "The structure of …" no longer gets a DDIC structure's type code (`TABL`) after it. The
+  tool pages are regenerated.
+- **Dependencies:** `@mcp-abap-adt/adt-clients` `^49.0.1` (the conditional read on every reader the
+  partial reads use, and on a class's metadata), `@mcp-abap-adt/adt-strategies` `^0.30.1`,
+  `@mcp-abap-adt/connection` `^25.2.2` (a `304` admitted as an answer when asked),
+  `@mcp-abap-adt/interfaces-adt` `^34.2.1` (`ifNoneMatch`, `notModified`) and
+  `@mcp-abap-adt/interfaces-adt-connection` `^5.3.1` (`admitNotModified`) — in `@mcp-abap-adt/lib`,
+  `server-runtime` (connection and the two interfaces) and `compact-modify` (`interfaces-adt`).
+- **`cross-spawn` 7.1.2 in the lockfile** (nested under `@modelcontextprotocol/sdk`, whose range is
+  `^7.0.5`): closes GHSA-ghv9-86vm-4v8m (7.0.0–7.0.6). The server never reaches the affected code —
+  only the SDK's `StdioClientTransport` spawns through cross-spawn, and the server uses
+  `StdioServerTransport` — and an install from npm already resolves 7.1.2. No user action.
+
 ## [26.0.0] - 2026-12-01
 
 A major (the owner's decision): compact keeps one way to each read, so the

@@ -51,6 +51,8 @@ These rows are lib's shared rows: each binary's table holds them, with the same 
 | `--requests-in-flight=<requests>` | `MCP_REQUESTS_IN_FLIGHT` | `requests.inFlight` | a positive whole number | The most requests one tool call keeps in flight at once where it reads several objects one request each (`SearchSource` on a destination without an ADT batch, the package listings and walks with descriptions, …). Default (not given or empty): one at a time. Over RFC always one at a time: one RFC session answers one call at a time. Anything else is refused at startup, the value not repeated. Until 24.2.2 the server kept 8 in flight (`SearchSource` capped a caller's at 16) |
 | `--batch-open-envelopes=<envelopes>` | `MCP_BATCH_OPEN_ENVELOPES` | `batch.openEnvelopes` | a positive whole number | The most read envelopes one server instance holds open (the core binaries' `CreateReadEnvelope`): a create at the bound is refused `envelope_limit`, and nothing is evicted — execute or discard one first. Default (not given or empty): no bound. Anything else is refused at startup, the value not repeated. See [Envelopes in the core binaries](BATCH_MODE.md#envelopes-in-the-core-binaries) |
 | `--batch-parts-per-envelope=<parts>` | `MCP_BATCH_PARTS_PER_ENVELOPE` | `batch.partsPerEnvelope` | a positive whole number | The most parts (requests) one ADT batch envelope carries when one tool call reads several objects at once (`GetEnhancements`, `SearchSource`, the package listings and walks, the function module group checks, …): the reads go in consecutive envelopes of balanced size (302 one-request reads at 300 are 151 and 151); a read's requests always go together in one envelope, and a read that needs more parts than the bound is answered an error naming both numbers, nothing sent. Default (not given or empty): no bound — all independent reads of a step go in one envelope, and an envelope SAP refuses or fails is answered as SAP answered it. Anything else is refused at startup, the value not repeated. See [Batch mode](BATCH_MODE.md#reads-of-several-objects-inside-one-call) |
+| `--read-buffer` | `MCP_READ_BUFFER` | `read-buffer.enabled` | `true`, `false` | Keeps, per server instance, the sources the partial reads fetched (`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`), so a later read of the same object asks SAP whether each text changed and downloads only what did. Default `true`; `false`: every partial read reads whole. See [Read buffer](#read-buffer) |
+| `--read-buffer-mb=<megabytes>` | `MCP_READ_BUFFER_MB` | `read-buffer.mb` | a whole number from 1 | The most megabytes one instance's read buffer holds; what does not fit drops the entries used longest ago first. Default (not given or empty): `64`. Refused at startup beside `--read-buffer=false` (in any form), naming both; any other value refused, the value not repeated. See [Read buffer](#read-buffer) |
 | `--enable-data-tools` | `MCP_ENABLE_DATA_TOOLS` | `enable-data-tools` | `true`, `false` | Serves the data tools: `GetSqlQuery` and `GetTableContents` (compact: `HandlerGetData`). Default `false`: without it no binary lists them. A value other than empty, `true` or `false` is refused at startup; an empty value (or YAML null) counts as not given and the next form decides, as for every row. SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems; whether to turn this on is the customer's decision. On HTTP and SSE a start parameter, never a header; see [README, The data tools](../../README.md#the-data-tools-off-unless-enabled) |
 | `--session-keep-alive-minutes=<minutes>` | `MCP_SESSION_KEEP_ALIVE_MINUTES` | `session-keep-alive-minutes` | 0–35791 | The session keep-alive of the server's long-lived connection to SAP, which holds its session (HTTP or RFC); fresh connections for background runs and long reads are not pinged: once no request in its stateful session has gone over it for a whole tick (stateless requests run in sessions of their own and do not count), one stateful discovery request (`GET /sap/bc/adt/discovery`) is sent in the server's own session — over HTTP with the stateful session header and its context, over RFC on the persistent conversation; the connection's session mode is put back after — to keep the SAP session active during idle periods. If SAP still replaces the session, see [Syntax checks after session loss](AUTHENTICATION.md#syntax-checks-after-session-loss). The timer ticks every this many minutes and a tick pings only when no request in the stateful session went out since the previous tick, so the first ping comes one to two intervals (10–20 minutes by default) after the last request in the stateful session. Default `10`; `0` turns it off; a whole number, anything else is refused at startup; an empty value counts as not given. It starts when the connection logs on and stops when it is logged off, ended, spent or closed, or the server closes; it never opens a connection, is never sent on a connection the host injected or before the first logon (`--deferred-logon`), and waits for a running tool call (one flow per instance). The tick sends it once; a failure is a `debug` line with its status. Per MCP transport (which instance holds the connection to SAP): stdio, the one instance; Streamable HTTP, each pooled instance while it holds state (an instance that holds nothing leaves the pool after its request); SSE, each stream's instance while the stream is open |
 | `--deny-actions=<entries>` | `MCP_DENY_ACTIONS` | `restrictions.deny-actions` | `Tool`, `Prefix*`, `Tool.value`, `Tool.CODE`, `Tool.prefix*`, comma-separated | Tools and values not registered at start; see [Access restrictions](ACCESS_RESTRICTIONS.md) |
@@ -527,7 +529,10 @@ refused at start.
 `--state-idle-minutes` bounds each pooled instance's held state — a long session (`SessionOpen`),
 a lock, a batch, a debug session — reached again by its `state_handle` (the `state_handle`
 argument every tool declares, or the `x-mcp-state-handle` header); see [Held State](#held-state)
-and [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session).
+and [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session). A handle reaches
+its instance only with the identity that opened it — the request's system URL, client and user (a
+basic login, or a JWT's issuer, subject and tenant); another identity on it is answered as an
+unknown handle (`state is not available`).
 
 ### DNS-rebinding protection
 
@@ -673,6 +678,49 @@ and logs off), the backend's answer, or the process's shutdown — never on the 
 in 20.1.1: each stops the start, naming the form used, so a configuration that states a bound is
 never silently ignored. `MCP_STATE_IDLE_MINUTES` is the HTTP and SSE binaries' variable and is not read by stdio: an
 inherited one changes nothing, and stdio starts with no bound.
+
+## Read Buffer
+
+**--read-buffer** (env `MCP_READ_BUFFER`, YAML `read-buffer.enabled`) and
+**--read-buffer-mb=\<megabytes\>** (env `MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`), on every
+binary.
+
+A model reads a large object in parts — its outline, one method, then another. Each server instance
+keeps what those reads fetched (`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`):
+
+- each source on its own — a program's, an include's, an interface's, a function group's and each
+  of its includes', a function module's, a class's local includes' — on the `ETag` SAP answered
+  with it;
+- a class's own source and its outline, on the `ETag` of the class's metadata.
+
+The next read of the same object sends each read with `If-None-Match: <that ETag>`. SAP answers
+`304 Not Modified` with no body for a text it still holds unchanged, and the kept text is used;
+any other answer is used as SAP gave it and replaces what was kept. A kept text is never used
+without SAP's `304` on that read: nothing by age, nothing on trust. Every other outline (a
+program's, an include's, a function group's, an interface's) and every whole read (`HandlerGet`,
+the `Get<Type>` tools) read whole, as before; no answer changes.
+
+- **Whose:** an instance's buffer is its own, never shared. Inside it a kept text reaches only the
+  identity it was read for — over Streamable HTTP and SSE the request's system, client and
+  credential; on stdio the destination; for an embedder its connection. A call with no identity
+  reads whole.
+- **Where:** only over the call's own HTTP connection. RFC, ADT batch envelopes, batch mode and
+  read envelopes read whole.
+- **How long:** no timer and no expiry. It ends with its instance: on stdio the process, on SSE the
+  connection, on Streamable HTTP the pooled instance — so over Streamable HTTP it serves the calls
+  on one `state_handle` (a long session, held state); a request without one is an instance of its
+  own and keeps nothing for the next.
+- **How much:** `--read-buffer-mb` bounds each instance's buffer (default 64); a new entry that does
+  not fit drops the entries used longest ago first, and an entry larger than the bound is not
+  kept.
+
+`--read-buffer=false` turns it off: every partial read reads whole. `--read-buffer-mb` beside it is
+refused at startup.
+
+```bash
+mcp-abap-adt --mcp=<destination> --system-type=<onprem|cloud> --read-buffer-mb=128
+mcp-abap-adt-http --system-type=<onprem|cloud> --read-buffer=false
+```
 
 ## Environment Variables
 

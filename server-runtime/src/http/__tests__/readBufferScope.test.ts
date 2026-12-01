@@ -12,10 +12,12 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, it, mock } from 'node:test';
+import type { AnalyzerMembers } from '@mcp-abap-adt/adt-code-analyzer';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import * as z from 'zod';
 import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
 import type { IHandlerGroup } from '../../../../src/lib/handlers/interfaces';
+import { codeAnalyzerOf } from '../../../../src/lib/sourceParts/codeAnalyzer';
 import type {
   Entry,
   ReadBufferScope,
@@ -55,6 +57,59 @@ const scopeProbe: IHandlerGroup = {
   registerHandlers: () => {},
 } as unknown as IHandlerGroup;
 
+const unused = async (): Promise<never> => {
+  throw new Error('not called here');
+};
+
+/**
+ * A class source read as the analyzer reads it: the members `codeAnalyzerOf`
+ * builds over the call's own connection, with the call's read buffer.
+ */
+const classProbe: IHandlerGroup = {
+  getName: () => 'class-probe',
+  getHandlers: () => [
+    {
+      toolDefinition: {
+        name: 'ClassProbe',
+        description: "reads a class's source as the analyzer does",
+        inputSchema: z.object({ state_handle: z.string().optional() }),
+      },
+      call: async (context: HandlerContext, _args: unknown) => {
+        let members: AnalyzerMembers | undefined;
+        codeAnalyzerOf({
+          ...context,
+          codeAnalyzer: (client) => {
+            members = client(context.connection);
+            return {
+              outline: unused,
+              resolve: unused,
+              part: unused,
+              interfaces: unused,
+            };
+          },
+        });
+        if (members === undefined) throw new Error('no members built');
+        const answer = await members.sources.class.read(
+          { className: 'ZCL_PROBE' },
+          undefined,
+        );
+        return {
+          content: [{ type: 'text', text: answer.ok ? 'read' : 'failed' }],
+        };
+      },
+    },
+  ],
+  registerHandlers: () => {},
+} as unknown as IHandlerGroup;
+
+const CLASS_URL = '/sap/bc/adt/oo/classes/zcl_probe';
+
+/** The class requests the stand-in saw: path and `If-None-Match`. */
+const classRequests = () =>
+  s.standIn.requests
+    .filter((r) => r.url.startsWith(CLASS_URL))
+    .map((r) => [r.url.split('?')[0], r.headers['if-none-match'] ?? '-']);
+
 /** An outline entry, its response never read here. */
 const OUTLINE_ENTRY: Entry = {
   kind: 'outline',
@@ -76,7 +131,7 @@ beforeEach(async () => {
   seen.length = 0;
   mock.method(console, 'error', () => {});
   s = await httpStand({
-    groups: [new LongSessionHandlersGroup(placeholder), scopeProbe],
+    groups: [new LongSessionHandlersGroup(placeholder), scopeProbe, classProbe],
   });
 });
 
@@ -111,6 +166,54 @@ it("one user's renewed credential on the state_handle reads through the same sco
   assert.ok(a !== undefined && b !== undefined);
   a.keep('outline|ZCL|-', OUTLINE_ENTRY);
   assert.equal(b.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
+});
+
+it('a one-request call (no kept instance) gets no buffer: the class is read whole, as without one', async () => {
+  s.standIn.body(
+    (r) => r.url.startsWith(CLASS_URL),
+    'CLASS zcl_probe DEFINITION.\nENDCLASS.',
+    { etag: 'e1' },
+  );
+  for (let call = 0; call < 2; call += 1) {
+    const answer = await s.call('ClassProbe', {});
+    assert.equal(answer.isError, false, answer.text);
+    assert.equal(answer.text, 'read');
+  }
+  assert.equal((await s.call('ScopeProbe', {})).isError, false);
+  assert.deepStrictEqual(seen, [undefined]);
+  // No metadata request, no conditional request: source/main alone, twice.
+  assert.deepStrictEqual(classRequests(), [
+    [`${CLASS_URL}/source/main`, '-'],
+    [`${CLASS_URL}/source/main`, '-'],
+  ]);
+});
+
+it('a call on a kept instance (a long session) reads through the buffer', async () => {
+  s.standIn.body(
+    (r) => r.url.startsWith(CLASS_URL),
+    'CLASS zcl_probe DEFINITION.\nENDCLASS.',
+    { etag: 'e1' },
+  );
+  const opened = await s.call('SessionOpen', {});
+  const handle = (JSON.parse(opened.text) as { state_handle: string })
+    .state_handle;
+  for (let call = 0; call < 2; call += 1) {
+    const answer = await s.call('ClassProbe', { state_handle: handle });
+    assert.equal(answer.isError, false, answer.text);
+  }
+  assert.equal(
+    (await s.call('ScopeProbe', { state_handle: handle })).isError,
+    false,
+  );
+  assert.ok(seen[0] !== undefined);
+  // The metadata first, then the source; the next call's metadata is
+  // conditional on the ETag kept.
+  assert.deepStrictEqual(classRequests(), [
+    [CLASS_URL, '-'],
+    [`${CLASS_URL}/source/main`, '-'],
+    [CLASS_URL, 'e1'],
+    [`${CLASS_URL}/source/main`, '-'],
+  ]);
 });
 
 it('equivalent URLs (scheme case, a trailing slash) reach the same kept instance on one state_handle', async () => {

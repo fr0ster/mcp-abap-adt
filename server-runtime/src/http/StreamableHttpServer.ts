@@ -721,6 +721,9 @@ export class StreamableHttpServer extends BaseMcpServer {
           // The pool routes a call by its `state_handle` argument: every
           // tool declares it, so a client that sets no header can send it.
           stateHandleArgument: true,
+          // The buffer serves a kept instance only: a one-request call
+          // could never use what it keeps, so it reads whole.
+          readBufferOnlyWhileHolding: true,
           // The responsible rules, once, when the instance's connection is
           // created: kept with it in the pool.
           systemContextResolver: defaultSystemContextResolver,
@@ -809,7 +812,8 @@ export class StreamableHttpServer extends BaseMcpServer {
         // state_handle.
         longSession: new LongSession(),
         // The read buffer: this pooled instance's own, made with it; it
-        // serves a long session's calls and ends with the instance.
+        // serves only the calls made while the instance holds state (a long
+        // session, a handle-routed kept instance) and ends with it.
         readBuffer: this.makeReadBuffer(),
         // The corrected header pairs: the process's, shared by every
         // instance.

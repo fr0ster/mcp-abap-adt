@@ -555,6 +555,9 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected readonly readBuffer: InstanceReadBuffer | undefined;
 
+  /** Whether the buffer serves only an instance holding state (`readBufferOnlyWhileHolding` option). */
+  private readonly readBufferOnlyWhileHolding: boolean;
+
   /** What the session tools reach of it (`longSessionPortOf`). */
   private readonly longSessionPort: LongSessionPort | undefined;
 
@@ -734,6 +737,16 @@ export abstract class BaseMcpServer extends McpServer {
      */
     readBuffer?: InstanceReadBuffer | false | undefined;
     /**
+     * Whether a call reads through the read buffer only while the instance
+     * already holds state at the call's start (default `false`: every call
+     * of an instance with a buffer reads through it). Stated by a host whose
+     * instance lasts one request unless it holds state (Streamable HTTP's
+     * pool): a one-request call could never use what it keeps, so it reads
+     * whole and sends no class metadata request; a call on a kept instance
+     * (a long session, a handle-routed one) reads through the buffer.
+     */
+    readBufferOnlyWhileHolding?: boolean | undefined;
+    /**
      * The corrected request header pairs of the systems the process talks
      * to, created by the host and shared by its instances: a pair SAP
      * answered `406`/`415` to, corrected, is sent from then on to that
@@ -866,6 +879,8 @@ export abstract class BaseMcpServer extends McpServer {
         ? undefined
         : (options.readBuffer ??
           new InstanceReadBuffer({ maxMegabytes: DEFAULT_READ_BUFFER_MB }));
+    this.readBufferOnlyWhileHolding =
+      options.readBufferOnlyWhileHolding === true;
     this.stateHandleArgument = options.stateHandleArgument === true;
     this.promptsServed = options.prompts !== false;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
@@ -1500,11 +1515,15 @@ export abstract class BaseMcpServer extends McpServer {
    * The read buffer for a context of the instance's own call: the view of
    * the call's identity (`readBufferIdentityOf` of the connection context
    * the call runs under — its SAP system and user), none when the instance
-   * holds no buffer or the identity is not known. A recorded call's context
-   * (batch mode, an envelope) is built without it (`withoutReadBuffer`).
+   * holds no buffer or the identity is not known, and none for a call of an
+   * instance that holds no state when the host stated
+   * `readBufferOnlyWhileHolding` (Streamable HTTP: a one-request call reads
+   * whole). A recorded call's context (batch mode, an envelope) is built
+   * without it (`withoutReadBuffer`).
    */
   private readBufferContext(): Pick<HandlerContext, 'readBuffer'> {
     if (this.readBuffer === undefined) return {};
+    if (this.readBufferOnlyWhileHolding && !this.holdsState()) return {};
     const identity = readBufferIdentityOf(this.connectionContext);
     return identity === undefined
       ? {}

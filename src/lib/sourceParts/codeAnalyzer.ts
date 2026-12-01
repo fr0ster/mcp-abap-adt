@@ -32,6 +32,7 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { HandlerContext } from '../../handlers/interfaces';
 import { type ServerVariant, variantOf } from '../clients';
+import { isRfcConnection } from '../connectionKind';
 import { bufferedMembers, type InstanceReadBuffer } from './readBuffer';
 import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
 
@@ -201,14 +202,47 @@ export const shippedCodeAnalyzer: CodeAnalyzerFactory = (client, connection) =>
  * `codeAnalyzer` option), else the shipped one, over the call's connection
  * and the members of its variant. A connection with no declared variant is
  * refused `system_type_required` before anything is sent.
+ *
+ * With the context's `readBuffer` (spec §4.3), the members factory decides
+ * per connection it is called with: the call's own connection, over HTTP,
+ * reads through the buffer; any other connection — an envelope's or the
+ * navigation's `$batch` view over the call's, another object — and an RFC
+ * connection (`isRfcConnection`) read whole, as without one.
  */
 export function codeAnalyzerOf(
-  context: Pick<HandlerContext, 'connection' | 'logger' | 'codeAnalyzer'>,
+  context: Pick<
+    HandlerContext,
+    'connection' | 'logger' | 'codeAnalyzer' | 'readBuffer'
+  >,
 ): CodeAnalyzer {
   const variant = variantOf(context.connection);
   const factory = context.codeAnalyzer ?? shippedCodeAnalyzer;
   return factory(
-    analyzerMembersOn(variant, context.logger),
+    callMembersOn(
+      variant,
+      context.connection,
+      context.logger,
+      context.readBuffer,
+    ),
     context.connection,
   );
+}
+
+/**
+ * The members of one call: through `buffer` over `own` when it is HTTP,
+ * whole over every other connection.
+ */
+function callMembersOn(
+  variant: ServerVariant,
+  own: IAbapConnection,
+  logger: ILogger | undefined,
+  buffer: InstanceReadBuffer | undefined,
+): AnalyzerMembersFactory {
+  const whole = analyzerMembersOn(variant, logger);
+  if (buffer === undefined) return whole;
+  const buffered = analyzerMembersOn(variant, logger, buffer);
+  return (connection) =>
+    connection === own && !isRfcConnection(connection)
+      ? buffered(connection)
+      : whole(connection);
 }

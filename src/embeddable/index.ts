@@ -133,6 +133,15 @@ export { sessionKeepAliveMsOf } from '../lib/sessionKeepAlive.js';
  * over the members its `client` argument builds.
  */
 export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
+/**
+ * The instance's read buffer (spec §4.4): the `readBuffer` option of
+ * `EmbeddableMcpServer` and of the hosts' instances, one per instance;
+ * `DEFAULT_READ_BUFFER_MB` the bound an instance's own takes.
+ */
+export {
+  DEFAULT_READ_BUFFER_MB,
+  InstanceReadBuffer,
+} from '../lib/sourceParts/readBuffer.js';
 export type {
   CodeAnalyzer,
   CodeAnalyzerFactory,

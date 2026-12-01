@@ -237,6 +237,10 @@ import {
   sessionKeepAliveMsOf,
   withRequestMark,
 } from '../lib/sessionKeepAlive.js';
+import {
+  DEFAULT_READ_BUFFER_MB,
+  InstanceReadBuffer,
+} from '../lib/sourceParts/readBuffer.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import { HeldLocks, lockNotHeldWords } from '../lib/state/heldLocks.js';
 import {
@@ -543,6 +547,13 @@ export abstract class BaseMcpServer extends McpServer {
   /** The instance's long session (`longSession` option). */
   protected readonly longSession: LongSession | undefined;
 
+  /**
+   * The instance's read buffer (`readBuffer` option, else its own with the
+   * default bound; `false`: none). Not state: it keeps no instance alive,
+   * and ends with the instance.
+   */
+  protected readonly readBuffer: InstanceReadBuffer | undefined;
+
   /** What the session tools reach of it (`longSessionPortOf`). */
   private readonly longSessionPort: LongSessionPort | undefined;
 
@@ -712,6 +723,15 @@ export abstract class BaseMcpServer extends McpServer {
      */
     longSession?: LongSession | undefined;
     /**
+     * The read buffer of this instance (spec §4.4), created by the host for
+     * this instance alone (never shared between instances or SAP users):
+     * the answers the source-parts reads keep, used only when SAP answers
+     * `304` to the conditional request standing for one. Not state: it
+     * keeps no instance alive. Absent: the instance makes its own, with
+     * `DEFAULT_READ_BUFFER_MB`; `false`: none, every read is whole.
+     */
+    readBuffer?: InstanceReadBuffer | false | undefined;
+    /**
      * The corrected request header pairs of the systems the process talks
      * to, created by the host and shared by its instances: a pair SAP
      * answered `406`/`415` to, corrected, is sent from then on to that
@@ -839,6 +859,11 @@ export abstract class BaseMcpServer extends McpServer {
     this.longSession = options.longSession;
     if (this.longSession !== undefined) this.state.attach(this.longSession);
     this.longSessionPort = this.longSessionPortOf(this.longSession);
+    this.readBuffer =
+      options.readBuffer === false
+        ? undefined
+        : (options.readBuffer ??
+          new InstanceReadBuffer({ maxMegabytes: DEFAULT_READ_BUFFER_MB }));
     this.stateHandleArgument = options.stateHandleArgument === true;
     this.promptsServed = options.prompts !== false;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
@@ -1467,6 +1492,15 @@ export abstract class BaseMcpServer extends McpServer {
         lineMatchStrategy: this.searchLineMatch,
       }),
     };
+  }
+
+  /**
+   * The read buffer for a context of the instance's own call: a field when
+   * the instance holds one, none otherwise. A recorded call's context (batch
+   * mode, an envelope) is built without it (`withoutReadBuffer`).
+   */
+  private readBufferContext(): Pick<HandlerContext, 'readBuffer'> {
+    return this.readBuffer !== undefined ? { readBuffer: this.readBuffer } : {};
   }
 
   private batchAvailabilityOf(
@@ -2479,6 +2513,7 @@ export abstract class BaseMcpServer extends McpServer {
                   : {}),
                 ...this.searchStrategies(),
                 heldLocks: this.heldLocks,
+                ...this.readBufferContext(),
                 ...(abapGitAdmission !== undefined ? { abapGitAdmission } : {}),
                 ...(this.longSessionPort !== undefined
                   ? { longSession: this.longSessionPort }
@@ -2995,7 +3030,9 @@ export abstract class BaseMcpServer extends McpServer {
       call.tool,
     );
     const recordedContext: HandlerContext = {
-      ...call.context,
+      // An envelope reads whole: a 304 inside a multipart answer is not
+      // measured (spec §4.3).
+      ...withoutReadBuffer(call.context),
       // The server's own, whatever the recorded call's context carried.
       ...this.searchStrategies(),
       // The call's connection's kind, as the server declared it for it.
@@ -3125,7 +3162,8 @@ export abstract class BaseMcpServer extends McpServer {
       call.tool,
     );
     const recordedContext: HandlerContext = {
-      ...call.context,
+      // An envelope reads whole (spec §4.3).
+      ...withoutReadBuffer(call.context),
       ...this.searchStrategies(),
       connection: withSystemKindOf(recorder, connection),
     };
@@ -3267,6 +3305,7 @@ export abstract class BaseMcpServer extends McpServer {
         ...this.envelopeContext(),
         ...this.searchStrategies(),
         heldLocks: this.heldLocks,
+        ...this.readBufferContext(),
         ...(this.longSessionPort !== undefined
           ? { longSession: this.longSessionPort }
           : {}),
@@ -4117,3 +4156,12 @@ export function servedDescription(
 }
 
 export { envelopedDescription };
+
+/**
+ * `context` without its read buffer: a recorded call's connection is an
+ * envelope (a batch view), and an envelope reads whole (spec §4.3).
+ */
+function withoutReadBuffer(context: HandlerContext): HandlerContext {
+  const { readBuffer: _envelopeReadsWhole, ...rest } = context;
+  return rest;
+}

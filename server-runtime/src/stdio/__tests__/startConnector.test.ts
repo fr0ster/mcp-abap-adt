@@ -20,6 +20,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
+import { ADT_SESSION_ERROR } from '@mcp-abap-adt/interfaces-adt-connection';
 import { runtimeDirectory } from '@mcp-abap-adt/lib/embeddable';
 import {
   fullReadOnlyToolSet,
@@ -847,6 +848,35 @@ describe('the start line names the network cause', () => {
     });
     assert.equal(
       words(thrown),
+      'Destination "default" could not be connected at start: Error',
+    );
+  });
+});
+
+describe('the start line of a connection that opened no ABAP session', () => {
+  const words = (thrown: unknown) =>
+    startConnectionWords(
+      thrown,
+      'default',
+      { sentenceFor: () => undefined },
+      'linux',
+    );
+
+  it('a start without an ABAP session names ADT_NOT_CONNECTED', () => {
+    const thrown = Object.assign(new Error('secret message of the error'), {
+      code: ADT_SESSION_ERROR.NOT_CONNECTED,
+    });
+    const line = words(thrown);
+    assert.equal(
+      line,
+      'Destination "default" could not be connected at start: SAP accepted the logon but opened no ABAP session (ADT_NOT_CONNECTED). A system opens a limited number of sessions per user.',
+    );
+    assert.ok(!line.includes('secret message'));
+  });
+
+  it('any other error keeps the generic line', () => {
+    assert.equal(
+      words(Object.assign(new Error('x'), { code: 'ADT_SESSION_REPLACED' })),
       'Destination "default" could not be connected at start: Error',
     );
   });

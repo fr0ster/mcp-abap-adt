@@ -1,9 +1,11 @@
 /**
- * The identity a call's kept answers belong to (spec §4.4,
- * `readBufferIdentityOf`): a request's `x-sap-*` headers by their digest —
- * another system, client or user is another identity, and no header value
- * is in it; a destination by its name; an injected connection by itself;
- * anything else none (the call reads whole).
+ * The identity a call's kept answers belong to (`readBufferIdentityOf`): a
+ * request's `x-sap-*` headers by the user they call as
+ * (`requestIdentityOf`, the hash that binds a state handle: system, client,
+ * user) — a renewed credential of the same user is the same identity,
+ * another system, client or user another, and no header value is in it; a
+ * request whose user cannot be read none; a destination by its name; an
+ * injected connection by itself; anything else none (the call reads whole).
  */
 
 import assert from 'node:assert/strict';
@@ -23,6 +25,10 @@ const JWT = {
   'x-sap-url': 'https://system-a.invalid',
   'x-sap-jwt-token': 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJ1c2VyIn0.signature',
 };
+
+/** A JWT of `claims`, unsigned: the identity reads it, SAP verifies it. */
+const jwt = (claims: Record<string, unknown>) =>
+  `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`;
 
 const of = (headers: Record<string, string>) =>
   readBufferIdentityOf(headerContext(headers));
@@ -55,6 +61,30 @@ describe('the identity of a call', () => {
       }),
       of(JWT),
     );
+  });
+
+  it("the same user's renewed credential: the same identity", () => {
+    assert.equal(
+      of({ ...BASIC, 'x-sap-password': 'renewed-password' }),
+      of(BASIC),
+    );
+    const token = { iss: 'https://issuer.invalid', sub: 'user', zid: 't1' };
+    assert.equal(
+      of({ ...JWT, 'x-sap-jwt-token': jwt({ ...token, exp: 2 }) }),
+      of({ ...JWT, 'x-sap-jwt-token': jwt({ ...token, exp: 1 }) }),
+    );
+    assert.notEqual(
+      of({ ...JWT, 'x-sap-jwt-token': jwt({ ...token, sub: 'other' }) }),
+      of({ ...JWT, 'x-sap-jwt-token': jwt(token) }),
+    );
+  });
+
+  it('a request whose user cannot be read: none, the call reads whole', () => {
+    assert.equal(
+      of({ ...JWT, 'x-sap-jwt-token': jwt({ iss: 'https://issuer.invalid' }) }),
+      undefined,
+    );
+    assert.equal(of({ ...BASIC, 'x-sap-url': 'not a url' }), undefined);
   });
 
   it('no header value is in the identity', () => {

@@ -2,9 +2,9 @@
  * The read buffer through the real pooled dispatch (spec §4.4): a long
  * session keeps one pooled instance, and each request carrying its
  * `state_handle` sets that instance's context from its own `x-sap-*`
- * headers. One user's renewed credential reads through another scope of
- * its buffer (the digest names the credential), the same credential again
- * through the first. Another system, client or user on the handle gets
+ * headers. One user's renewed credential reads through the same scope of
+ * its buffer (the scope names the user — system, client, login — as the
+ * handle's binding does, never the credential). Another system, client or user on the handle gets
  * the unknown handle's answer, nothing sent (`InstancePool`). A probe tool
  * writes down its context's buffer and sends one request; nothing reaches
  * SAP but the ADT stand-in.
@@ -86,13 +86,13 @@ afterEach(async () => {
   mock.restoreAll();
 });
 
-it("one user's renewed credential on the state_handle reads through another scope; the same credential again through the first", async () => {
+it("one user's renewed credential on the state_handle reads through the same scope", async () => {
   const userA = basicHeaders(s.standIn.url);
-  const userB = { ...userA, 'x-sap-password': 'renewed-password' };
+  const renewed = { ...userA, 'x-sap-password': 'renewed-password' };
   const opened = await s.call('SessionOpen', {}, userA);
   const handle = (JSON.parse(opened.text) as { state_handle: string })
     .state_handle;
-  for (const headers of [userA, userB, userA]) {
+  for (const headers of [userA, renewed]) {
     const answer = await s.call(
       'ScopeProbe',
       { state_handle: handle },
@@ -100,18 +100,17 @@ it("one user's renewed credential on the state_handle reads through another scop
     );
     assert.equal(answer.isError, false, answer.text);
   }
-  // One instance served the three: one SAP session.
+  // One instance served both: one SAP session.
   const sessions = new Set(
     s.standIn.requests
       .filter((r) => r.url.startsWith('/sap/bc/adt/probe/'))
       .map((r) => r.session),
   );
   assert.equal(sessions.size, 1);
-  const [a, b, again] = seen;
-  assert.ok(a !== undefined && b !== undefined && again !== undefined);
+  const [a, b] = seen;
+  assert.ok(a !== undefined && b !== undefined);
   a.keep('outline|ZCL|-', OUTLINE_ENTRY);
-  assert.equal(b.outline('outline|ZCL|-'), undefined);
-  assert.equal(again.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
+  assert.equal(b.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
 });
 
 it('equivalent URLs (scheme case, a trailing slash) reach the same kept instance on one state_handle', async () => {

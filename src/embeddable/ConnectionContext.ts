@@ -74,4 +74,12 @@ export type ConnectionContext = Source & {
    * never logged, answered or persisted. Absent for every other source.
    */
   sessionDigest?: Buffer;
+  /**
+   * Who a request built from `x-sap-*` headers calls as (`headerContext`,
+   * `requestIdentityOf`: the hex SHA-256 of its system, client and user —
+   * the same hash that binds a state handle). Absent when the request's
+   * user cannot be read, and for every other source. Never logged,
+   * answered or persisted.
+   */
+  requestIdentity?: string;
 };

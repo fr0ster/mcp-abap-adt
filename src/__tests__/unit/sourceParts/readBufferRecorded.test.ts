@@ -33,8 +33,15 @@ const HEADERS = {
   'x-sap-password': 'secret-a',
 };
 
-/** The same user, a renewed password: another digest, so another scope. */
+/** The same user, a renewed password: the same identity, so the same scope. */
 const RENEWED = { ...HEADERS, 'x-sap-password': 'secret-a-renewed' };
+
+/** Another user on the same system: another identity, so another scope. */
+const OTHER_USER = {
+  ...HEADERS,
+  'x-sap-login': 'USER_B',
+  'x-sap-password': 'secret-b',
+};
 
 /** An outline entry, its response never read here. */
 const OUTLINE_ENTRY: Entry = {
@@ -138,7 +145,7 @@ describe('a recorded call reads whole', () => {
     }
   });
 
-  it('no identity (a built context naming neither digest nor destination): no buffer', async () => {
+  it('no identity (a built context naming neither a user nor a destination): no buffer', async () => {
     const seen: Array<ReadBufferScope | undefined> = [];
     const s = await batchStand({
       tools: [],
@@ -153,7 +160,7 @@ describe('a recorded call reads whole', () => {
     }
   });
 
-  it("one instance, one user's renewed credential: another scope; the same credential again: the first", async () => {
+  it("one instance, one user's renewed credential: the same scope; another user: another", async () => {
     const seen: Array<ReadBufferScope | undefined> = [];
     const s = await batchStand({
       tools: [],
@@ -162,14 +169,14 @@ describe('a recorded call reads whole', () => {
     });
     try {
       // As the Streamable HTTP pool does: each request sets its own context.
-      for (const headers of [HEADERS, RENEWED, HEADERS]) {
+      for (const headers of [HEADERS, RENEWED, OTHER_USER]) {
         s.useContext(headerContext(headers));
         await s.call('HandlerProfileList', { program_name: 'PROG_A' });
       }
-      const [a, b, again] = seen;
+      const [a, renewed, other] = seen;
       a?.keep('outline|ZCL|-', OUTLINE_ENTRY);
-      assert.equal(b?.outline('outline|ZCL|-'), undefined);
-      assert.equal(again?.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
+      assert.equal(renewed?.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
+      assert.equal(other?.outline('outline|ZCL|-'), undefined);
     } finally {
       await s.close();
     }

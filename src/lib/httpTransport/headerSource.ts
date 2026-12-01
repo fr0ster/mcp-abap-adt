@@ -88,7 +88,8 @@ export function headerSource(headers: RequestHeaders): ConnectionSource {
 }
 
 /**
- * The instance's context from the headers: `headerSource`. What the
+ * The instance's context from the headers: `headerSource`, and who the
+ * request calls as (`requestIdentityOf`, when its user can be read). What the
  * request states beside its credential (`x-sap-master-system`,
  * `x-sap-responsible`, `x-sap-language`) is carried by the request scope
  * (`runWithRequestContext`) per dispatch; nothing reaches the
@@ -97,10 +98,13 @@ export function headerSource(headers: RequestHeaders): ConnectionSource {
 export function headerContext(headers: RequestHeaders): ConnectionContext {
   // The system context headers enter the request scope
   // (`requestContextFromHeaders`), never the connection context.
+  const source = headerSource(headers);
+  const requestIdentity = requestIdentityOf(headers);
   return {
     kind: 'built',
-    source: headerSource(headers),
+    source,
     sessionDigest: sessionDigestOf(headers),
+    ...(requestIdentity !== undefined && { requestIdentity }),
   };
 }
 

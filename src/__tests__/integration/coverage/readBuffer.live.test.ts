@@ -1,5 +1,5 @@
 /**
- * The partial-read buffer, live (spec §4, §7 "Live"; plan task 8): parts read
+ * The partial-read buffer, live (docs/architecture/ARCHITECTURE.md "Transport Servers"): parts read
  * through `GetSourcePart`'s handler with a context holding one identity's
  * view of a fresh `InstanceReadBuffer` — the wiring a server instance gives
  * its calls (`codeAnalyzerOf(context)`: buffered members on the call's own
@@ -746,7 +746,7 @@ liveSuite(['onprem'], 'The read buffer, on premise', () => {
     const batchPath = '/sap/bc/adt/communication/batch';
     // Read whole on every read, as designed: the program's outline (only a
     // class's outline is kept) and the analyzer's communication batch, which
-    // runs on a view of the connection (spec §4.3).
+    // runs on a view of the connection (ARCHITECTURE.md "Transport Servers").
     const wholeReads: Expected[] = [
       { method: 'GET', path: outlinePath, conditional: false, status: 200 },
       { method: 'POST', path: batchPath, conditional: false, status: '2xx' },

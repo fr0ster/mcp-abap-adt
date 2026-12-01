@@ -103,7 +103,7 @@ export interface StreamableHttpServerOptions {
    */
   batch?: { keepRawParts: boolean; openEnvelopes?: number | undefined };
   /**
-   * The read buffer of each pooled instance (spec §4.4): its bound in
+   * The read buffer of each pooled instance (ARCHITECTURE.md "Transport Servers"): its bound in
    * megabytes, made with the instance (beside its long session), never
    * shared; an instance that lasts one request ends with its buffer.
    * `false`: none, every read is whole. Absent: on, with

@@ -1,5 +1,5 @@
 /**
- * The instance's read buffer (spec §4.1–§4.3): the answers the partial reads
+ * The instance's read buffer (docs/architecture/ARCHITECTURE.md "Transport Servers"): the answers the partial reads
  * keep for one server instance, and the members that use them.
  *
  * A kept answer is the very response SAP sent at the `200`, and it is used
@@ -81,7 +81,7 @@ function checkedMegabytes(maxMegabytes: number): number {
 }
 
 /**
- * What a host is told of its instances' buffers (spec §4.4): the bound of
+ * What a host is told of its instances' buffers (ARCHITECTURE.md "Transport Servers"): the bound of
  * each instance's own, or `false` for none.
  */
 export type ReadBufferSettings = { maxMegabytes: number } | false;
@@ -103,11 +103,12 @@ export function readBufferMaker(
 }
 
 /**
- * Who a kept answer belongs to (spec §4.4): the SAP system and the SAP user
- * a call's connection runs as, named without a secret — a digest of the
- * request's destination and credential headers (HTTP, SSE), the destination
- * (stdio), or the injected connection itself (an embedder's, one per
- * instance). A connection with no identity reads whole.
+ * Who a kept answer belongs to (ARCHITECTURE.md "Transport Servers"): the
+ * SAP system and the SAP user a call's connection runs as, named without a
+ * secret — the hash of the request's system, client and user that binds a
+ * state handle (HTTP, SSE; `requestIdentityOf`), the destination (stdio),
+ * or the injected connection itself (an embedder's, one per instance). A
+ * connection with no identity reads whole.
  */
 export type ReadBufferIdentity = string | object;
 

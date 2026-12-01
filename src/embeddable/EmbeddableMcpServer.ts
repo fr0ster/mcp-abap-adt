@@ -181,7 +181,7 @@ export interface EmbeddableMcpServerBaseOptions {
   heldLocks?: HeldLocks;
 
   /**
-   * The read buffer of this instance (spec §4.4): the answers the
+   * The read buffer of this instance (ARCHITECTURE.md "Transport Servers"): the answers the
    * source-parts reads (`GetSourcePart`, the outline views) keep, used only
    * when SAP answers `304` to the conditional request standing for one.
    * Created by the embedder for this instance alone —

@@ -727,7 +727,7 @@ export abstract class BaseMcpServer extends McpServer {
      */
     longSession?: LongSession | undefined;
     /**
-     * The read buffer of this instance (spec §4.4), created by the host for
+     * The read buffer of this instance (ARCHITECTURE.md "Transport Servers"), created by the host for
      * this instance alone: one buffer per instance, never passed to another
      * instance — its entries are this instance's (not checked at run time,
      * as `heldLocks`). The answers the source-parts reads keep, used only when SAP answers

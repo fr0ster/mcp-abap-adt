@@ -1,5 +1,5 @@
 /**
- * The read buffer of the pool (spec §4.4): every pooled instance makes its
+ * The read buffer of the pool (ARCHITECTURE.md "Transport Servers"): every pooled instance makes its
  * own, beside its long session, with the server's bound (absent: the
  * default); `readBuffer: false` gives none; a bound that is not a positive
  * whole number is refused at construction. The routing server holds none.

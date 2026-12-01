@@ -1,5 +1,5 @@
 /**
- * The instance's read buffer (spec §4.1–§4.3): a kept answer is used only
+ * The instance's read buffer (ARCHITECTURE.md "Transport Servers"): a kept answer is used only
  * when SAP answered `304` on this read — for an include its own `ETag`, for
  * a class's source and outline the class metadata's — and it is the very
  * response SAP sent at the `200`. Fake readers record each call's options
@@ -230,7 +230,7 @@ function textOf(answer: IAdtResponse<IAdtWireResponse>): string {
   return String(answer.getResult().value.data);
 }
 
-/** A buffer as one identity's view (spec §4.4), as a call reads it. */
+/** A buffer as one identity's view (ARCHITECTURE.md "Transport Servers"), as a call reads it. */
 const buffer = (maxMegabytes = DEFAULT_READ_BUFFER_MB) =>
   new InstanceReadBuffer({ maxMegabytes }).scope('test-identity');
 

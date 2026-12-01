@@ -1,6 +1,6 @@
 /**
- * Who holds the read buffer, and which connections read through it (spec
- * §4.3–§4.4). One call's members factory (`codeAnalyzerOf`) decides per
+ * Who holds the read buffer, and which connections read through it
+ * (ARCHITECTURE.md "Transport Servers"). One call's members factory (`codeAnalyzerOf`) decides per
  * connection it is called with: the call's own connection, over HTTP, reads
  * through the context's buffer; any other connection (an envelope or batch
  * view over it) and an RFC connection read whole, as today — no

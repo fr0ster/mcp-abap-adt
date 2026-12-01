@@ -1,5 +1,5 @@
 /**
- * A recorded call reads whole (spec §4.3): the context a call recorded in a
+ * A recorded call reads whole (ARCHITECTURE.md "Transport Servers"): the context a call recorded in a
  * communication batch or in a read envelope runs in carries no read buffer
  * — its connection is the envelope's recorder, and a `304` inside a
  * multipart answer is not measured — while the same tool called outside

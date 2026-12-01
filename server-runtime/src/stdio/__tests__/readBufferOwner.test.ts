@@ -1,5 +1,5 @@
 /**
- * The read buffer of the stdio instance (spec §4.4): the process's one
+ * The read buffer of the stdio instance (ARCHITECTURE.md "Transport Servers"): the process's one
  * instance makes its own at construction, with the bound given (absent:
  * the default); `readBuffer: false` gives none; a bound that is not a
  * positive whole number is refused at construction; two instances never

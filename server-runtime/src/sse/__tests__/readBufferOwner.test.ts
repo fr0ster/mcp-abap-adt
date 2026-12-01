@@ -1,5 +1,5 @@
 /**
- * The read buffer of SSE (spec §4.4): each connection's instance makes its
+ * The read buffer of SSE (ARCHITECTURE.md "Transport Servers"): each connection's instance makes its
  * own, with the server's bound (absent: the default); two connections never
  * share one; `readBuffer: false` gives none; a bound that is not a positive
  * whole number is refused at construction, before any stream.

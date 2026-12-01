@@ -1,5 +1,5 @@
 /**
- * The read buffer through the real pooled dispatch (spec §4.4): a long
+ * The read buffer through the real pooled dispatch (ARCHITECTURE.md "Transport Servers"): a long
  * session keeps one pooled instance, and each request carrying its
  * `state_handle` sets that instance's context from its own `x-sap-*`
  * headers. One user's renewed credential reads through the same scope of

@@ -2,7 +2,7 @@
  * The three launchers hand the read buffer's settings to their host:
  * `--read-buffer-mb` as the bound, `--read-buffer=false` as none, nothing
  * given as the default bound; a bound beside the buffer off stops the start
- * before anything listens (spec §4.5).
+ * before anything listens (docs/user-guide/CLI_OPTIONS.md "Read Buffer").
  */
 
 import assert from 'node:assert/strict';

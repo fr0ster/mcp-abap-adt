@@ -203,7 +203,8 @@ export class InstancePool<T extends Poolable> {
    * The entry `handle` names for a caller of `identity`: none when the
    * handle names no instance, and none when its instance was opened for
    * another identity — possession of a handle is not authorization, and
-   * the two get the same answer.
+   * the two get the same answer. Fail closed: an absent identity, on
+   * either side, matches nothing, not even another absent one.
    */
   private byHandle(
     handle: string,
@@ -211,6 +212,7 @@ export class InstancePool<T extends Poolable> {
   ): Held<T> | undefined {
     const entry = this.index.get(handle);
     // The index follows rotation; the check keeps a stale key from ever routing.
+    if (identity === undefined) return undefined;
     return entry &&
       entry.instance.stateHandle === handle &&
       this.identities.get(entry.instance) === identity

@@ -96,6 +96,9 @@ class Fake {
   }
 }
 
+/** The identity every request of the routing cases calls as. */
+const CALLER = 'caller';
+
 let n = 0;
 const create = () => new Fake(++n);
 const gate = () => {
@@ -168,7 +171,7 @@ describe('handleFrom', () => {
 describe('InstancePool', () => {
   async function holding(pool: InstancePool<Fake>) {
     let inst!: Fake;
-    await pool.serve({}, create, async (i) => {
+    await pool.serve({ identity: CALLER }, create, async (i) => {
       inst = i;
       i.set(true);
     });
@@ -179,16 +182,20 @@ describe('InstancePool', () => {
     const pool = new InstancePool<Fake>();
     const first = await holding(pool);
     let second!: Fake;
-    await pool.serve({ handle: first.stateHandle }, create, async (i) => {
-      second = i;
-    });
+    await pool.serve(
+      { identity: CALLER, handle: first.stateHandle },
+      create,
+      async (i) => {
+        second = i;
+      },
+    );
     assert.equal(second, first);
   });
 
   it('disposes an instance that holds nothing', async () => {
     const pool = new InstancePool<Fake>();
     let i0!: Fake;
-    await pool.serve({}, create, async (i) => {
+    await pool.serve({ identity: CALLER }, create, async (i) => {
       i0 = i;
     });
     assert.equal(pool.size(), 0);
@@ -199,9 +206,13 @@ describe('InstancePool', () => {
     const pool = new InstancePool<Fake>();
     const held = await holding(pool);
     let got!: Fake;
-    await pool.serve({ handle: 'NOPE' }, create, async (i) => {
-      got = i;
-    });
+    await pool.serve(
+      { identity: CALLER, handle: 'NOPE' },
+      create,
+      async (i) => {
+        got = i;
+      },
+    );
     assert.notEqual(got, held);
   });
 
@@ -211,16 +222,24 @@ describe('InstancePool', () => {
     const g = gate();
     const order: string[] = [];
     let second!: Fake;
-    const a = pool.serve({ handle: held.stateHandle }, create, async (i) => {
-      order.push('a-in');
-      await g.p;
-      i.set(false);
-      order.push('a-out');
-    });
-    const b = pool.serve({ handle: held.stateHandle }, create, async (i) => {
-      order.push('b-in');
-      second = i;
-    });
+    const a = pool.serve(
+      { identity: CALLER, handle: held.stateHandle },
+      create,
+      async (i) => {
+        order.push('a-in');
+        await g.p;
+        i.set(false);
+        order.push('a-out');
+      },
+    );
+    const b = pool.serve(
+      { identity: CALLER, handle: held.stateHandle },
+      create,
+      async (i) => {
+        order.push('b-in');
+        second = i;
+      },
+    );
     await tick();
     assert.deepStrictEqual(order, ['a-in']);
     g.open();
@@ -242,11 +261,15 @@ describe('InstancePool', () => {
     const pool = new InstancePool<Fake>();
     const held = await holding(pool);
     let disposedDuringWork = -1;
-    await pool.serve({ handle: held.stateHandle }, create, async (i) => {
-      i.set(false);
-      await tick();
-      disposedDuringWork = i.disposed;
-    });
+    await pool.serve(
+      { identity: CALLER, handle: held.stateHandle },
+      create,
+      async (i) => {
+        i.set(false);
+        await tick();
+        disposedDuringWork = i.disposed;
+      },
+    );
     assert.equal(disposedDuringWork, 0);
     assert.equal(held.disposed, 1);
     assert.equal(pool.size(), 0);
@@ -264,7 +287,7 @@ describe('InstancePool', () => {
     assert.equal((pool as any).index.size, 0); // no longer routed
     assert.equal((pool as any).retained.has(held), true); // kept for a retry
     let got!: Fake;
-    await pool.serve({ handle }, create, async (i) => {
+    await pool.serve({ identity: CALLER, handle }, create, async (i) => {
       got = i;
     });
     assert.notEqual(got, held);
@@ -350,7 +373,7 @@ describe('InstancePool', () => {
 
   it('a request that leaves nothing behind leaves no entry in the pool', async () => {
     const pool = new InstancePool<Fake>();
-    await pool.serve({}, create, async () => {});
+    await pool.serve({ identity: CALLER }, create, async () => {});
     assert.equal((pool as any).busy.size, 0);
     assert.equal((pool as any).retained.size, 0);
     assert.equal(pool.size(), 0);
@@ -367,9 +390,13 @@ describe('InstancePool', () => {
   it('an unknown handle gets a fresh instance whose state is not available', async () => {
     const pool = new InstancePool<Fake>();
     await holding(pool);
-    await pool.serve({ handle: 'NOPE' }, create, async (i) => {
-      assertThrows(() => i.state.check('NOPE'), 'state is not available');
-    });
+    await pool.serve(
+      { identity: CALLER, handle: 'NOPE' },
+      create,
+      async (i) => {
+        assertThrows(() => i.state.check('NOPE'), 'state is not available');
+      },
+    );
   });
 
   it('follows handle rotation: the old handle stops routing, the new one routes', async () => {
@@ -377,7 +404,7 @@ describe('InstancePool', () => {
     const held = await holding(pool);
     const old = held.stateHandle;
     // A complete stop empties the instance (the handle rotates), and new state is created under the new handle.
-    await pool.serve({ handle: old }, create, async (i) => {
+    await pool.serve({ identity: CALLER, handle: old }, create, async (i) => {
       i.state.endWhenEmpty();
       i.set(false);
       i.set(true);
@@ -387,15 +414,19 @@ describe('InstancePool', () => {
     assert.equal(pool.size(), 1);
     assert.deepStrictEqual([...(pool as any).index.keys()], [rotated]);
     let viaOld!: Fake;
-    await pool.serve({ handle: old }, create, async (i) => {
+    await pool.serve({ identity: CALLER, handle: old }, create, async (i) => {
       viaOld = i;
     });
     assert.notEqual(viaOld, held);
     assertThrows(() => viaOld.state.check(old), 'state is not available');
     let viaNew!: Fake;
-    await pool.serve({ handle: rotated }, create, async (i) => {
-      viaNew = i;
-    });
+    await pool.serve(
+      { identity: CALLER, handle: rotated },
+      create,
+      async (i) => {
+        viaNew = i;
+      },
+    );
     assert.equal(viaNew, held);
   });
 
@@ -411,7 +442,7 @@ describe('InstancePool', () => {
     assert.notEqual(held.stateHandle, old);
     assert.equal((pool as any).index.size, 0);
     let got!: Fake;
-    await pool.serve({ handle: old }, create, async (i) => {
+    await pool.serve({ identity: CALLER, handle: old }, create, async (i) => {
       got = i;
     });
     assert.notEqual(got, held);
@@ -424,16 +455,24 @@ describe('InstancePool', () => {
     const held = await holding(pool);
     const old = held.stateHandle;
     const g = gate();
-    const a = pool.serve({ handle: old }, create, async (i) => {
-      await g.p;
-      i.state.endWhenEmpty();
-      i.set(false);
-      i.set(true);
-    });
+    const a = pool.serve(
+      { identity: CALLER, handle: old },
+      create,
+      async (i) => {
+        await g.p;
+        i.state.endWhenEmpty();
+        i.set(false);
+        i.set(true);
+      },
+    );
     let second!: Fake;
-    const b = pool.serve({ handle: old }, create, async (i) => {
-      second = i;
-    });
+    const b = pool.serve(
+      { identity: CALLER, handle: old },
+      create,
+      async (i) => {
+        second = i;
+      },
+    );
     await tick();
     g.open();
     await Promise.all([a, b]);
@@ -448,7 +487,7 @@ describe('InstancePool', () => {
     const g = gate();
     let leaseDone = false;
     const active = pool.serve(
-      { handle: held.stateHandle },
+      { identity: CALLER, handle: held.stateHandle },
       create,
       async () => {
         await g.p;
@@ -463,7 +502,7 @@ describe('InstancePool', () => {
     await active;
     assertNamedOnly(await shutting, 'listener still up');
     await assertRejects(
-      pool.serve({}, create, async () => {}),
+      pool.serve({ identity: CALLER }, create, async () => {}),
       PoolClosedError,
     );
   });
@@ -532,6 +571,52 @@ describe('a handle reaches its instance only for the identity it was opened for'
     assert.equal(got, held);
   });
 
+  it('fail closed: an instance opened without an identity is never reached by its handle', async () => {
+    const pool = new InstancePool<Fake>();
+    let held!: Fake;
+    await pool.serve({}, create, async (i) => {
+      held = i;
+      i.set(true);
+    });
+    for (const identity of [undefined, A]) {
+      let got!: Fake;
+      await pool.serve(
+        { handle: held.stateHandle, identity },
+        create,
+        async (i) => {
+          got = i;
+        },
+      );
+      assert.notEqual(got, held, String(identity));
+      await assertRejects(
+        pool.serve(
+          { handle: held.stateHandle, identity, refuseUnknown: true },
+          create,
+          async () => {},
+        ),
+        'state is not available',
+      );
+    }
+  });
+
+  it('fail closed: a request without an identity never reaches a recorded instance', async () => {
+    const pool = new InstancePool<Fake>();
+    const held = await heldFor(pool, A);
+    let got!: Fake;
+    await pool.serve({ handle: held.stateHandle }, create, async (i) => {
+      got = i;
+    });
+    assert.notEqual(got, held);
+    await assertRejects(
+      pool.serve(
+        { handle: held.stateHandle, refuseUnknown: true },
+        create,
+        async () => {},
+      ),
+      'state is not available',
+    );
+  });
+
   it('another request of another identity (no tool call) gets a fresh instance, as an unknown handle does', async () => {
     const pool = new InstancePool<Fake>();
     const held = await heldFor(pool, A);
@@ -550,7 +635,7 @@ describe('a handle reaches its instance only for the identity it was opened for'
 describe('the pool never names a failure by its handle', () => {
   async function holding(pool: InstancePool<Fake>) {
     let inst!: Fake;
-    await pool.serve({}, create, async (i) => {
+    await pool.serve({ identity: CALLER }, create, async (i) => {
       inst = i;
       i.set(true);
     });

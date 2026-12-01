@@ -43,14 +43,14 @@ export type ClassMetadataReader = IAdtMetadataReadable<
 >;
 
 /** A kept answer: SAP's response at the `200`, the `ETag` it stands on, its text's size. */
-interface Kept<V> {
+export interface Kept<V> {
   readonly response: IAdtSuccess<V>;
   readonly etag: string;
   /** The kept text's length × 2. */
   readonly textBytes: number;
 }
 
-type Entry =
+export type Entry =
   | { readonly kind: 'source'; readonly kept: Kept<IAdtWireResponse> }
   | { readonly kind: 'outline'; readonly kept: Kept<string> };
 
@@ -99,41 +99,93 @@ export function readBufferMaker(
   return () => new InstanceReadBuffer({ maxMegabytes });
 }
 
+/**
+ * Who a kept answer belongs to (spec §4.4): the SAP system and the SAP user
+ * a call's connection runs as, named without a secret — a digest of the
+ * request's destination and credential headers (HTTP, SSE), the destination
+ * (stdio), or the injected connection itself (an embedder's, one per
+ * instance). A connection with no identity reads whole.
+ */
+export type ReadBufferIdentity = string | object;
+
+/**
+ * One identity's view of an instance's buffer: what `bufferedMembers`
+ * reads and keeps through. Its keys are the identity's alone, so one user
+ * never gets another's kept text, nor one system another's.
+ */
+export interface ReadBufferScope {
+  /** The source kept under `key`. */
+  source(key: string): Kept<IAdtWireResponse> | undefined;
+  /** The outline kept under `key`. */
+  outline(key: string): Kept<string> | undefined;
+  /**
+   * Keep `entry` under `key` as the one used last, replacing what the key
+   * held; an entry larger than the bound is not kept (the key is emptied).
+   */
+  keep(key: string, entry: Entry): void;
+  /** Forget what `key` holds. */
+  drop(key: string): void;
+}
+
 /** The answers one instance keeps, the entries used longest ago dropped first. */
 export class InstanceReadBuffer {
   private readonly bound: number;
-  /** In order of use: the first is the one used longest ago. */
+  /**
+   * In order of use: the first is the one used longest ago. Keyed by the
+   * scope's prefix and the entry's key.
+   */
   private readonly entries = new Map<string, Weighed>();
   private used = 0;
+  /** The number naming each object identity in this buffer's keys. */
+  private readonly objectIds = new WeakMap<object, number>();
+  private nextObjectId = 0;
 
   constructor(options: { maxMegabytes: number }) {
     this.bound = checkedMegabytes(options.maxMegabytes) * BYTES_PER_MEGABYTE;
   }
 
-  /** The source kept under `key`. */
-  source(key: string): Kept<IAdtWireResponse> | undefined {
-    const entry = this.entries.get(key)?.entry;
-    return entry?.kind === 'source' ? entry.kept : undefined;
-  }
-
-  /** The outline kept under `key`. */
-  outline(key: string): Kept<string> | undefined {
-    const entry = this.entries.get(key)?.entry;
-    return entry?.kind === 'outline' ? entry.kept : undefined;
-  }
-
   /**
-   * Keep `entry` under `key` as the one used last, replacing what the key
-   * held; an entry larger than the bound is not kept (the key is emptied).
+   * The view of `identity`: every key it reads, keeps or drops is prefixed
+   * with the identity, unambiguously (a string by its length, an object by
+   * a number this buffer gives it). An entry weighs its own key, not the
+   * prefix (`ENTRY_OVERHEAD_BYTES` covers it).
    */
-  keep(key: string, entry: Entry): void {
-    this.drop(key);
+  scope(identity: ReadBufferIdentity): ReadBufferScope {
+    const prefix =
+      typeof identity === 'string'
+        ? `s${identity.length}:${identity}|`
+        : `o${this.objectIdOf(identity)}|`;
+    return {
+      source: (key) => {
+        const entry = this.entries.get(prefix + key)?.entry;
+        return entry?.kind === 'source' ? entry.kept : undefined;
+      },
+      outline: (key) => {
+        const entry = this.entries.get(prefix + key)?.entry;
+        return entry?.kind === 'outline' ? entry.kept : undefined;
+      },
+      keep: (key, entry) => this.keep(prefix + key, key.length, entry),
+      drop: (key) => this.drop(prefix + key),
+    };
+  }
+
+  private objectIdOf(identity: object): number {
+    const held = this.objectIds.get(identity);
+    if (held !== undefined) return held;
+    const id = this.nextObjectId;
+    this.nextObjectId += 1;
+    this.objectIds.set(identity, id);
+    return id;
+  }
+
+  private keep(scoped: string, keyLength: number, entry: Entry): void {
+    this.drop(scoped);
     const weight =
       entry.kept.textBytes +
-      (key.length + entry.kept.etag.length) * 2 +
+      (keyLength + entry.kept.etag.length) * 2 +
       ENTRY_OVERHEAD_BYTES;
     if (weight > this.bound) return;
-    this.entries.set(key, { entry, weight });
+    this.entries.set(scoped, { entry, weight });
     this.used += weight;
     for (const [oldest, held] of this.entries) {
       if (this.used <= this.bound) break;
@@ -142,11 +194,10 @@ export class InstanceReadBuffer {
     }
   }
 
-  /** Forget what `key` holds. */
-  drop(key: string): void {
-    const held = this.entries.get(key);
+  private drop(scoped: string): void {
+    const held = this.entries.get(scoped);
     if (held === undefined) return;
-    this.entries.delete(key);
+    this.entries.delete(scoped);
     this.used -= held.weight;
   }
 }
@@ -206,7 +257,7 @@ type ReadOptions = {
 function keptReader<TConfig, TRequired extends keyof TConfig & string>(
   reader: keyof IncludeReaders,
   inner: IAdtReadable<TConfig, IAdtWireResponse, TRequired>,
-  buffer: InstanceReadBuffer,
+  buffer: ReadBufferScope,
   names: readonly TRequired[],
 ): IAdtReadable<TConfig, IAdtWireResponse, TRequired> {
   return {
@@ -271,7 +322,7 @@ interface Validation {
  * on; every later reader of that call takes the same answer.
  */
 function classValidator(
-  buffer: InstanceReadBuffer,
+  buffer: ReadBufferScope,
   classMetadata: ClassMetadataReader,
 ): (
   className: string,
@@ -307,7 +358,7 @@ function classValidator(
  * the class's entries; a thrown one is rethrown as it is.
  */
 async function standingOnClass<V>(
-  buffer: InstanceReadBuffer,
+  buffer: ReadBufferScope,
   validate: ReturnType<typeof classValidator>,
   className: string,
   version: AdtReadVersion | undefined,
@@ -368,7 +419,7 @@ async function settled<T>(
 
 /** Keep `entry` under `key`, or empty the key when there is none to keep. */
 function keepOrDrop(
-  buffer: InstanceReadBuffer,
+  buffer: ReadBufferScope,
   key: string,
   entry: Entry | undefined,
 ): void {
@@ -384,7 +435,7 @@ function keepOrDrop(
  */
 export function bufferedMembers(
   members: AnalyzerMembers,
-  buffer: InstanceReadBuffer,
+  buffer: ReadBufferScope,
   classMetadata: ClassMetadataReader,
 ): AnalyzerMembers {
   const { sources } = members;

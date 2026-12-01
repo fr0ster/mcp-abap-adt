@@ -33,7 +33,7 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { HandlerContext } from '../../handlers/interfaces';
 import { type ServerVariant, variantOf } from '../clients';
 import { isRfcConnection } from '../connectionKind';
-import { bufferedMembers, type InstanceReadBuffer } from './readBuffer';
+import { bufferedMembers, type ReadBufferScope } from './readBuffer';
 import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
 
 /**
@@ -42,7 +42,8 @@ import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
  * navigation as their documents (`rawDocument`, the shipped slots), every
  * include reader as the wire answer itself (`wireItself`: text and `etag`).
  *
- * With a `buffer` (spec §4.3), the members read through it
+ * With a `buffer` — one identity's view of the instance's buffer (spec
+ * §4.3–§4.4) — the members read through it
  * (`bufferedMembers`), a class's source and outline standing on the class
  * metadata read beside them. The factory is one call's: the member sets it
  * builds over one connection are one set, so the outline and the sources the
@@ -51,7 +52,7 @@ import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
 export function analyzerMembersOn(
   variant: ServerVariant,
   logger?: ILogger,
-  buffer?: InstanceReadBuffer,
+  buffer?: ReadBufferScope,
 ): AnalyzerMembersFactory {
   if (buffer === undefined)
     return (connection) =>
@@ -72,7 +73,7 @@ export function analyzerMembersOn(
 function bufferedOn(
   variant: ServerVariant,
   connection: IAbapConnection,
-  buffer: InstanceReadBuffer,
+  buffer: ReadBufferScope,
   logger: ILogger | undefined,
 ): AnalyzerMembers {
   if (variant === 'onprem') {
@@ -203,7 +204,9 @@ export const shippedCodeAnalyzer: CodeAnalyzerFactory = (client, connection) =>
  * and the members of its variant. A connection with no declared variant is
  * refused `system_type_required` before anything is sent.
  *
- * With the context's `readBuffer` (spec §4.3), the members factory decides
+ * With the context's `readBuffer` — the instance's buffer as the view of
+ * the call's identity, its SAP system and user (spec §4.3–§4.4) — the
+ * members factory decides
  * per connection it is called with: the call's own connection, over HTTP,
  * reads through the buffer; any other connection — an envelope's or the
  * navigation's `$batch` view over the call's, another object — and an RFC
@@ -236,7 +239,7 @@ function callMembersOn(
   variant: ServerVariant,
   own: IAbapConnection,
   logger: ILogger | undefined,
-  buffer: InstanceReadBuffer | undefined,
+  buffer: ReadBufferScope | undefined,
 ): AnalyzerMembersFactory {
   const whole = analyzerMembersOn(variant, logger);
   if (buffer === undefined) return whole;

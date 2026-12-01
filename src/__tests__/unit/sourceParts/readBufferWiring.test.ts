@@ -126,9 +126,13 @@ function membersOf(
   return members;
 }
 
+/** A new buffer as `identity`'s view, as a call's context carries it. */
+const scopeOf = (identity: string) =>
+  new InstanceReadBuffer({ maxMegabytes: 1 }).scope(identity);
+
 describe('which connections read through the buffer (codeAnalyzerOf)', () => {
   it("the call's own HTTP connection gets buffered members", async () => {
-    const readBuffer = new InstanceReadBuffer({ maxMegabytes: 1 });
+    const readBuffer = scopeOf('USER_A');
     const own = httpConnection(BUFFERED_ANSWERS);
     const first = await readClass(
       membersOf({ connection: own, readBuffer }, own),
@@ -146,7 +150,7 @@ describe('which connections read through the buffer (codeAnalyzerOf)', () => {
   // over a different object for its navigation $batch is the analyzer's
   // contract (adt-code-analyzer), not proven here.
   it('an envelope connection reads whole', async () => {
-    const readBuffer = new InstanceReadBuffer({ maxMegabytes: 1 });
+    const readBuffer = scopeOf('USER_A');
     const own = httpConnection(BUFFERED_ANSWERS);
     // A view over the call's connection: another object, its kind carried.
     const envelope = recordingConnection(WHOLE_ANSWERS);
@@ -173,7 +177,7 @@ describe('which connections read through the buffer (codeAnalyzerOf)', () => {
   });
 
   it('an RFC connection reads whole', async () => {
-    const readBuffer = new InstanceReadBuffer({ maxMegabytes: 1 });
+    const readBuffer = scopeOf('USER_A');
     const rfc = Object.assign(httpConnection(WHOLE_ANSWERS), {
       getConfig: () => ({ connectionType: 'rfc' as const }),
     });
@@ -187,6 +191,60 @@ describe('which connections read through the buffer (codeAnalyzerOf)', () => {
     await readClass(membersOf({ connection: own }, own));
     await readClass(membersOf({ connection: own }, own));
     assert.deepStrictEqual(sent(own), WHOLE_SENT);
+  });
+});
+
+describe('whose entries a call reads: the identity scope', () => {
+  it('two identities on one buffer never share an entry', async () => {
+    const kept = new InstanceReadBuffer({ maxMegabytes: 1 });
+    const a = httpConnection(BUFFERED_ANSWERS);
+    const b = httpConnection(BUFFERED_ANSWERS);
+    for (let call = 0; call < 2; call += 1)
+      await readClass(
+        membersOf({ connection: a, readBuffer: kept.scope('A') }, a),
+      );
+    // B reads the same class on the same buffer: its first read is whole.
+    for (let call = 0; call < 2; call += 1)
+      await readClass(
+        membersOf({ connection: b, readBuffer: kept.scope('B') }, b),
+      );
+    assert.deepStrictEqual(sent(a), BUFFERED_SENT);
+    assert.deepStrictEqual(sent(b), BUFFERED_SENT);
+  });
+
+  it('the same identity reuses what it kept, over another connection', async () => {
+    const kept = new InstanceReadBuffer({ maxMegabytes: 1 });
+    const first = httpConnection(BUFFERED_ANSWERS.slice(0, 2));
+    await readClass(
+      membersOf({ connection: first, readBuffer: kept.scope('A') }, first),
+    );
+    const second = httpConnection(BUFFERED_ANSWERS.slice(2));
+    await readClass(
+      membersOf({ connection: second, readBuffer: kept.scope('A') }, second),
+    );
+    assert.deepStrictEqual(sent(second), [[CLASS_URL, 'm1']]);
+  });
+
+  it('an object identity is its own, apart from another object and from any string', async () => {
+    const kept = new InstanceReadBuffer({ maxMegabytes: 1 });
+    const one = httpConnection(BUFFERED_ANSWERS);
+    for (let call = 0; call < 2; call += 1)
+      await readClass(
+        membersOf({ connection: one, readBuffer: kept.scope(one) }, one),
+      );
+    const other = httpConnection(BUFFERED_ANSWERS);
+    for (let call = 0; call < 2; call += 1)
+      await readClass(
+        membersOf({ connection: other, readBuffer: kept.scope(other) }, other),
+      );
+    const named = httpConnection(BUFFERED_ANSWERS);
+    for (let call = 0; call < 2; call += 1)
+      await readClass(
+        membersOf({ connection: named, readBuffer: kept.scope('o0|') }, named),
+      );
+    assert.deepStrictEqual(sent(one), BUFFERED_SENT);
+    assert.deepStrictEqual(sent(other), BUFFERED_SENT);
+    assert.deepStrictEqual(sent(named), BUFFERED_SENT);
   });
 });
 

@@ -29,6 +29,7 @@ import {
   DEFAULT_READ_BUFFER_MB,
   ENTRY_OVERHEAD_BYTES,
   InstanceReadBuffer,
+  type ReadBufferScope,
 } from '../../../lib/sourceParts/readBuffer';
 import { recordingConnection } from '../../helpers/recordingConnection';
 
@@ -225,8 +226,9 @@ function textOf(answer: IAdtResponse<IAdtWireResponse>): string {
   return String(answer.getResult().value.data);
 }
 
+/** A buffer as one identity's view (spec §4.4), as a call reads it. */
 const buffer = (maxMegabytes = DEFAULT_READ_BUFFER_MB) =>
-  new InstanceReadBuffer({ maxMegabytes });
+  new InstanceReadBuffer({ maxMegabytes }).scope('test-identity');
 
 describe('the instance read buffer', () => {
   it('keeps a 200 with an ETag and answers the next read from it on 304', async () => {
@@ -590,7 +592,7 @@ describe('the instance read buffer', () => {
      * neither the source nor the outline (its fallback) is held; an outline
      * read in the same next call is read whole.
      */
-    async function assertBothGone(fake: Fakes, kept: InstanceReadBuffer) {
+    async function assertBothGone(fake: Fakes, kept: ReadBufferScope) {
       fake.order.splice(0);
       script(fake, 'metadata', ok('<class/>', 'm1'));
       script(fake, 'class', ok('one', 's1'));

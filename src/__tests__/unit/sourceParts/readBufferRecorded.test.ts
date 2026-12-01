@@ -3,7 +3,8 @@
  * communication batch or in a read envelope runs in carries no read buffer
  * — its connection is the envelope's recorder, and a `304` inside a
  * multipart answer is not measured — while the same tool called outside
- * gets the instance's buffer. Observed through a probe handler, served
+ * gets the instance's buffer. The instance's context is a request's
+ * headers, so its calls have an identity (`readBufferIdentityOf`). Observed through a probe handler, served
  * under a recordable tool's name, that writes down the buffer of its
  * context and sends one request.
  */
@@ -14,13 +15,40 @@ import * as z from 'zod';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
 import type { IHandlerGroup } from '../../../lib/handlers/interfaces';
-import type { InstanceReadBuffer } from '../../../lib/sourceParts/readBuffer';
+import { headerContext } from '../../../lib/httpTransport/headerSource';
+import type {
+  Entry,
+  ReadBufferScope,
+} from '../../../lib/sourceParts/readBuffer';
 import type { PartAnswer } from '../../helpers/batchEnvelope';
 import { batchStand } from '../../helpers/batchStand';
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 afterEach(() => mock.restoreAll());
+
+const HEADERS = {
+  'x-sap-url': 'https://system.invalid',
+  'x-sap-login': 'USER_A',
+  'x-sap-password': 'secret-a',
+};
+
+const OTHER_USER = { ...HEADERS, 'x-sap-login': 'USER_B' };
+
+/** An outline entry, its response never read here. */
+const OUTLINE_ENTRY: Entry = {
+  kind: 'outline',
+  kept: {
+    response: {
+      ok: true,
+      getResult: () => {
+        throw new Error('not read here');
+      },
+    },
+    etag: 'm1',
+    textBytes: 2,
+  },
+};
 
 const sap = (): PartAnswer => ({
   status: 200,
@@ -33,7 +61,7 @@ const sap = (): PartAnswer => ({
 function probe(
   name: string,
   argument: string,
-  seen: Array<InstanceReadBuffer | undefined>,
+  seen: Array<ReadBufferScope | undefined>,
 ): IHandlerGroup {
   return {
     getName: () => 'read-buffer-probe',
@@ -62,12 +90,13 @@ function probe(
 
 describe('a recorded call reads whole', () => {
   it('a call recorded in a communication batch: no buffer; outside it: the instance buffer', async () => {
-    const seen: Array<InstanceReadBuffer | undefined> = [];
+    const seen: Array<ReadBufferScope | undefined> = [];
     const s = await batchStand({
       tools: [],
       part: sap,
       groups: [probe('HandlerProfileList', 'program_name', seen)],
     });
+    s.useContext(headerContext(HEADERS));
     try {
       await s.call('HandlerProfileList', { program_name: 'PROG_A' });
       s.begin();
@@ -82,13 +111,14 @@ describe('a recorded call reads whole', () => {
   });
 
   it('a call recorded in a read envelope: no buffer; outside it: the instance buffer', async () => {
-    const seen: Array<InstanceReadBuffer | undefined> = [];
+    const seen: Array<ReadBufferScope | undefined> = [];
     const s = await batchStand({
       tools: [],
       part: sap,
       envelopes: new InstanceEnvelopes({ keepRawParts: false }),
       groups: [probe('GetClass', 'class_name', seen)],
     });
+    s.useContext(headerContext(HEADERS));
     try {
       await s.call('GetClass', { class_name: 'CLAS_A' });
       const created = await s.call('CreateReadEnvelope');
@@ -102,6 +132,43 @@ describe('a recorded call reads whole', () => {
       assert.equal(seen.length, 2);
       assert.notEqual(seen[0], undefined);
       assert.equal(seen[1], undefined);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('no identity (a built context naming neither digest nor destination): no buffer', async () => {
+    const seen: Array<ReadBufferScope | undefined> = [];
+    const s = await batchStand({
+      tools: [],
+      part: sap,
+      groups: [probe('HandlerProfileList', 'program_name', seen)],
+    });
+    try {
+      await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+      assert.deepStrictEqual(seen, [undefined]);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it("one instance, two SAP users' requests: separate scopes; one user's two requests: one", async () => {
+    const seen: Array<ReadBufferScope | undefined> = [];
+    const s = await batchStand({
+      tools: [],
+      part: sap,
+      groups: [probe('HandlerProfileList', 'program_name', seen)],
+    });
+    try {
+      // As the Streamable HTTP pool does: each request sets its own context.
+      for (const headers of [HEADERS, OTHER_USER, HEADERS]) {
+        s.useContext(headerContext(headers));
+        await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+      }
+      const [a, b, again] = seen;
+      a?.keep('outline|ZCL|-', OUTLINE_ENTRY);
+      assert.equal(b?.outline('outline|ZCL|-'), undefined);
+      assert.equal(again?.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
     } finally {
       await s.close();
     }

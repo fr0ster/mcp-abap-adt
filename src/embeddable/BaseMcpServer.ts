@@ -241,6 +241,7 @@ import {
   DEFAULT_READ_BUFFER_MB,
   InstanceReadBuffer,
 } from '../lib/sourceParts/readBuffer.js';
+import { readBufferIdentityOf } from '../lib/sourceParts/readBufferIdentity.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import { HeldLocks, lockNotHeldWords } from '../lib/state/heldLocks.js';
 import {
@@ -1496,12 +1497,18 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The read buffer for a context of the instance's own call: a field when
-   * the instance holds one, none otherwise. A recorded call's context (batch
-   * mode, an envelope) is built without it (`withoutReadBuffer`).
+   * The read buffer for a context of the instance's own call: the view of
+   * the call's identity (`readBufferIdentityOf` of the connection context
+   * the call runs under — its SAP system and user), none when the instance
+   * holds no buffer or the identity is not known. A recorded call's context
+   * (batch mode, an envelope) is built without it (`withoutReadBuffer`).
    */
   private readBufferContext(): Pick<HandlerContext, 'readBuffer'> {
-    return this.readBuffer !== undefined ? { readBuffer: this.readBuffer } : {};
+    if (this.readBuffer === undefined) return {};
+    const identity = readBufferIdentityOf(this.connectionContext);
+    return identity === undefined
+      ? {}
+      : { readBuffer: this.readBuffer.scope(identity) };
   }
 
   private batchAvailabilityOf(

@@ -19,7 +19,7 @@ import type {
 } from '../lib/requestSystemResolution';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure';
-import type { InstanceReadBuffer } from '../lib/sourceParts/readBuffer';
+import type { ReadBufferScope } from '../lib/sourceParts/readBuffer';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types';
 import type { HeldLockPort } from '../lib/state/heldLocks';
 import type { InstanceState } from '../lib/state/InstanceState';
@@ -128,14 +128,16 @@ export interface HandlerContext {
    */
   heldLocks?: HeldLockPort;
   /**
-   * The instance's read buffer (spec §4.3–§4.4): every server instance's
-   * own, never shared with another. The source-parts reads
+   * The instance's read buffer as the view of the call's identity (spec
+   * §4.3–§4.4): the SAP system and the SAP user the call's connection runs
+   * as (`readBufferIdentityOf`), so one user never reads another's kept
+   * text. A call whose identity is not known gets none. The source-parts reads
    * (`codeAnalyzerOf`) read through it over the call's own HTTP connection;
    * an envelope's or a batch's connection, and an RFC connection, read
    * whole. Absent: every read is whole. A recorded call's context (batch
    * mode, an envelope) carries none.
    */
-  readBuffer?: InstanceReadBuffer;
+  readBuffer?: ReadBufferScope;
   /**
    * The access checks a plain registration of this group applies to every
    * call (spec §3.2, path 2), with the tools the `-ro` twins serve

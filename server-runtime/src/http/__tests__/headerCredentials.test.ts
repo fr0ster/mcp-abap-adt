@@ -41,6 +41,7 @@ import {
   PROBE_PATH,
   probeGroup,
 } from '../../../../src/__tests__/helpers/adtStandIn';
+import { jwtOf } from '../../../../src/__tests__/helpers/jwtOf';
 import { StreamableHttpServer } from '../StreamableHttpServer.js';
 
 /** A part that holds the instance's state: the pool keeps the instance. */
@@ -261,19 +262,42 @@ describe('nothing is shared across requests', () => {
     assert.equal(standIn.authorizationOf('cb'), basicOf('USER_B', 'pass-b'));
   });
 
-  it('a JWT handle and a renewed JWT for its system and client: the held connection sends the new Bearer', async () => {
-    const held = await call(token('token-a.payload.sig'), 'HoldAndProbe', {
-      id: 'j1',
-    });
+  it("a JWT handle: the same user's renewed token keeps the session and its new Bearer is sent; another user's token gets the unknown handle's answer, nothing sent", async () => {
+    const userA = { iss: 'https://ias.invalid', sub: 'user-a', zid: 'z1' };
+    const first = jwtOf({ ...userA, exp: 1_900_000_000 });
+    const held = await call(token(first), 'HoldAndProbe', { id: 'j1' });
     assert.equal(held.isError, false);
     const handle = held.text;
-    assert.equal(standIn.authorizationOf('j1'), 'Bearer token-a.payload.sig');
-    const renewed = await call(token('token-b.payload.sig'), 'HeldProbe', {
+    assert.equal(standIn.authorizationOf('j1'), `Bearer ${first}`);
+    const renewedToken = jwtOf({ ...userA, exp: 1_900_003_600 }, 'renewed');
+    const renewed = await call(token(renewedToken), 'HeldProbe', {
       id: 'j2',
       state_handle: handle,
     });
     assert.deepStrictEqual(renewed, { text: 'j2', isError: false });
-    assert.equal(standIn.authorizationOf('j2'), 'Bearer token-b.payload.sig');
+    assert.equal(standIn.authorizationOf('j2'), `Bearer ${renewedToken}`);
+    const otherUser = await call(
+      token(jwtOf({ ...userA, sub: 'user-b' })),
+      'HeldProbe',
+      { id: 'jb', state_handle: handle },
+    );
+    const unknown = await call(
+      token(jwtOf({ ...userA, sub: 'user-b' })),
+      'HeldProbe',
+      { id: 'ju', state_handle: 'F'.repeat(32) },
+    );
+    assert.deepStrictEqual(otherUser, unknown);
+    assert.deepStrictEqual(otherUser, {
+      text: STATE_UNAVAILABLE_WORDS,
+      isError: true,
+    });
+    assert.equal(standIn.authorizationOf('jb'), undefined);
+    // The owner's next call still reaches its session.
+    const again = await call(token(renewedToken), 'HeldProbe', {
+      id: 'j3',
+      state_handle: handle,
+    });
+    assert.deepStrictEqual(again, { text: 'j3', isError: false });
   });
 
   it("a call routed by state_handle to a kept instance builds its connection from its own headers, not the instance's first request", async () => {
@@ -297,7 +321,13 @@ describe('nothing is shared across requests', () => {
     // answer, nothing sent — a handle is not authorization (InstancePool).
     for (const [id, headers] of [
       ['hb', basic('USER_B', 'pass-b')],
-      ['h3', { ...token('token-c.payload.sig'), 'x-sap-client': '100' }],
+      [
+        'h3',
+        {
+          ...token(jwtOf({ iss: 'https://ias.invalid', sub: 'USER_A' })),
+          'x-sap-client': '100',
+        },
+      ],
     ] as const) {
       const other = await call(headers, 'HeldProbe', {
         id,

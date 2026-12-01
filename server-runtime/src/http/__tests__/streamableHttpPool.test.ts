@@ -32,14 +32,20 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { clientTransport } from '../../../../src/__tests__/helpers/clientTransport';
+import { jwtOf } from '../../../../src/__tests__/helpers/jwtOf';
 import { withSystemInformation } from '../../../../src/__tests__/helpers/systemInformationStandIn';
 import { StreamableHttpServer } from '../StreamableHttpServer.js';
 
 /** Every request carries its own credentials: the server takes them from nowhere else. */
+/**
+ * A JWT logon of one user: a handle reaches its instance only for the
+ * identity that opened it, and a JWT's identity names its user (`iss`,
+ * `sub`), so the token is real-shaped.
+ */
 const CREDENTIALS = {
   'x-sap-url': 'https://sap.invalid',
   'x-sap-client': '100',
-  'x-sap-jwt-token': 'header.payload.signature',
+  'x-sap-jwt-token': jwtOf({ iss: 'https://ias.invalid', sub: 'pool-user' }),
 };
 
 /** A part the probe tools drive: held while `held`. */
@@ -477,7 +483,7 @@ describe('StreamableHttpServer pool over real HTTP: a handle reaches its state o
   const token = {
     'x-sap-url': 'https://sap.invalid',
     'x-sap-client': '100',
-    'x-sap-jwt-token': 'header.payload.signature',
+    'x-sap-jwt-token': jwtOf({ iss: 'https://ias.invalid', sub: 'user-a' }),
   };
   const basic = (password: string) => ({
     'x-sap-url': 'https://sap.invalid',
@@ -507,13 +513,19 @@ describe('StreamableHttpServer pool over real HTTP: a handle reaches its state o
     }
   }
 
-  it('a token request creates state; another token of its system and client reaches it, a basic logon gets the unknown handle answer', async () => {
+  it('a token request creates state; a renewed token of the same user reaches it, a basic logon gets the unknown handle answer', async () => {
     const held = await call(token, 'PoolProbeHold');
     if (held.isError) throw new Error(held.text);
     const handle = JSON.parse(held.text).state_handle;
     for (const headers of [
       token,
-      { ...token, 'x-sap-jwt-token': 'header.renewed.signature' },
+      {
+        ...token,
+        'x-sap-jwt-token': jwtOf(
+          { iss: 'https://ias.invalid', sub: 'user-a', exp: 1_900_000_000 },
+          'renewed',
+        ),
+      },
     ]) {
       assert.deepStrictEqual(
         await call(headers, 'PoolProbeEcho', { state_handle: handle }),

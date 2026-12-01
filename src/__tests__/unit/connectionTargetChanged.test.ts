@@ -1,11 +1,12 @@
 /**
- * A held connection serves the system and client it was born for: a kept
- * instance (as a Streamable HTTP pooled instance, reached by its
+ * A held connection serves the system, client and user it was born for: a
+ * kept instance (as a Streamable HTTP pooled instance, reached by its
  * state_handle, takes each request's context) whose next request names
- * another `x-sap-url` or `x-sap-client` is refused
+ * another `x-sap-url`, `x-sap-client` or basic `x-sap-login` is refused
  * `connection_target_changed` before anything is sent, and keeps its
- * connection; the same target — another user's credential, a URL that
- * differs by a trailing slash — goes on, on the same connection. An
+ * connection; the same target and user — a renewed password, a login that
+ * differs by case, a URL that differs by a trailing slash — goes on, on the
+ * same connection. An
  * injected connection (an embedder's) is the host's and is used as given
  * (`readBufferWiring.test.ts` calls through one).
  */
@@ -82,15 +83,23 @@ async function twoRequests(second: Record<string, string>) {
 }
 
 describe('a held connection serves its own system and client', () => {
-  it('the same target, another user: the call goes on, on the same connection', async () => {
+  it('the same target and user, a renewed password: the call goes on, on the same connection', async () => {
     const { after, built, sent } = await twoRequests({
       ...A,
-      'x-sap-login': 'USER_B',
-      'x-sap-password': 'secret-b',
+      'x-sap-password': 'secret-a-renewed',
     });
     assert.notEqual(after.isError, true, JSON.stringify(after));
     assert.equal(built, 1);
     assert.equal(sent, 2);
+  });
+
+  it('a login that differs by case is the same user', async () => {
+    const { after, built } = await twoRequests({
+      ...A,
+      'x-sap-login': 'user_a',
+    });
+    assert.notEqual(after.isError, true, JSON.stringify(after));
+    assert.equal(built, 1);
   });
 
   it('a URL that differs by a trailing slash is the same target', async () => {
@@ -105,6 +114,7 @@ describe('a held connection serves its own system and client', () => {
   for (const [name, change] of [
     ['another URL', { 'x-sap-url': 'https://system-b.invalid' }],
     ['another client', { 'x-sap-client': '200' }],
+    ['another user', { 'x-sap-login': 'USER_B', 'x-sap-password': 'secret-b' }],
   ] as const) {
     it(`${name}: refused connection_target_changed, nothing sent, the connection kept`, async () => {
       const { after, built, sent, back, builtAtEnd } = await twoRequests({

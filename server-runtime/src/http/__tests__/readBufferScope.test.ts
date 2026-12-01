@@ -2,11 +2,12 @@
  * The read buffer through the real pooled dispatch (spec §4.4): a long
  * session keeps one pooled instance, and each request carrying its
  * `state_handle` sets that instance's context from its own `x-sap-*`
- * headers. Requests of two SAP users on the one instance read through two
- * scopes of its buffer; one user's two requests through one. A probe tool
+ * headers. One user's renewed credential reads through another scope of
+ * its buffer (the digest names the credential), the same credential again
+ * through the first. Another user or client on the handle is refused
+ * before anything is sent. A probe tool
  * writes down its context's buffer and sends one request; nothing reaches
- * SAP but the ADT stand-in. A request naming another client on the same
- * `state_handle` is refused before anything is sent.
+ * SAP but the ADT stand-in.
  */
 
 import assert from 'node:assert/strict';
@@ -85,13 +86,9 @@ afterEach(async () => {
   mock.restoreAll();
 });
 
-it('two SAP users on one state_handle read through two scopes; one user through one', async () => {
+it("one user's renewed credential on the state_handle reads through another scope; the same credential again through the first", async () => {
   const userA = basicHeaders(s.standIn.url);
-  const userB = {
-    ...userA,
-    'x-sap-login': 'OTHER_USER',
-    'x-sap-password': 'other-password',
-  };
+  const userB = { ...userA, 'x-sap-password': 'renewed-password' };
   const opened = await s.call('SessionOpen', {}, userA);
   const handle = (JSON.parse(opened.text) as { state_handle: string })
     .state_handle;
@@ -117,26 +114,30 @@ it('two SAP users on one state_handle read through two scopes; one user through 
   assert.equal(again.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
 });
 
-it('another x-sap-client on the state_handle: refused connection_target_changed, nothing sent', async () => {
-  const userA = basicHeaders(s.standIn.url);
-  const opened = await s.call('SessionOpen', {}, userA);
-  const handle = (JSON.parse(opened.text) as { state_handle: string })
-    .state_handle;
-  assert.equal(
-    (await s.call('ScopeProbe', { state_handle: handle }, userA)).isError,
-    false,
-  );
-  const sentBefore = s.standIn.requests.length;
-  const refused = await s.call(
-    'ScopeProbe',
-    { state_handle: handle },
-    { ...userA, 'x-sap-client': '200' },
-  );
-  assert.equal(refused.isError, true);
-  assert.equal(
-    (JSON.parse(refused.text) as { error: string }).error,
-    'connection_target_changed',
-  );
-  assert.equal(s.standIn.requests.length, sentBefore);
-  assert.equal(seen.length, 1);
-});
+for (const [name, change] of [
+  ['another x-sap-client', { 'x-sap-client': '200' }],
+  ['another user', { 'x-sap-login': 'OTHER_USER', 'x-sap-password': 'other' }],
+] as const)
+  it(`${name} on the state_handle: refused connection_target_changed, nothing sent`, async () => {
+    const userA = basicHeaders(s.standIn.url);
+    const opened = await s.call('SessionOpen', {}, userA);
+    const handle = (JSON.parse(opened.text) as { state_handle: string })
+      .state_handle;
+    assert.equal(
+      (await s.call('ScopeProbe', { state_handle: handle }, userA)).isError,
+      false,
+    );
+    const sentBefore = s.standIn.requests.length;
+    const refused = await s.call(
+      'ScopeProbe',
+      { state_handle: handle },
+      { ...userA, ...change },
+    );
+    assert.equal(refused.isError, true);
+    assert.equal(
+      (JSON.parse(refused.text) as { error: string }).error,
+      'connection_target_changed',
+    );
+    assert.equal(s.standIn.requests.length, sentBefore);
+    assert.equal(seen.length, 1);
+  });

@@ -33,7 +33,8 @@ const HEADERS = {
   'x-sap-password': 'secret-a',
 };
 
-const OTHER_USER = { ...HEADERS, 'x-sap-login': 'USER_B' };
+/** The same user, a renewed password: another digest, so another scope. */
+const RENEWED = { ...HEADERS, 'x-sap-password': 'secret-a-renewed' };
 
 /** An outline entry, its response never read here. */
 const OUTLINE_ENTRY: Entry = {
@@ -152,7 +153,7 @@ describe('a recorded call reads whole', () => {
     }
   });
 
-  it("one instance, two SAP users' requests: separate scopes; one user's two requests: one", async () => {
+  it("one instance, one user's renewed credential: another scope; the same credential again: the first", async () => {
     const seen: Array<ReadBufferScope | undefined> = [];
     const s = await batchStand({
       tools: [],
@@ -161,7 +162,7 @@ describe('a recorded call reads whole', () => {
     });
     try {
       // As the Streamable HTTP pool does: each request sets its own context.
-      for (const headers of [HEADERS, OTHER_USER, HEADERS]) {
+      for (const headers of [HEADERS, RENEWED, HEADERS]) {
         s.useContext(headerContext(headers));
         await s.call('HandlerProfileList', { program_name: 'PROG_A' });
       }

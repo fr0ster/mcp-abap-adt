@@ -305,6 +305,12 @@ interface BuiltConnection {
    * `connection_target_changed` (`getConnection`).
    */
   target: string;
+  /**
+   * The basic logon's user the connection was born for (`basicUserOf`);
+   * `undefined` for another logon. A basic call naming another user is
+   * refused `connection_target_changed` (`getConnection`).
+   */
+  basicUser: string | undefined;
   connection: Promise<IAbapConnection>;
   /** The connection once its connect completed. */
   ready?: IAbapConnection;
@@ -1289,11 +1295,19 @@ export abstract class BaseMcpServer extends McpServer {
           ? this.birthEntry(resolved).entry
           : this.buildConnection(resolved, (born) => this.logOn(born));
     } else {
-      // The held connection serves the system and client it was born for:
-      // a request naming another (a kept HTTP instance reached by its
-      // state_handle) is refused before anything is sent, and the held
-      // session — its locks, its long session — is kept for its own.
-      if (targetOf(resolved.settings) !== held.target) {
+      // The held connection serves the system, client and user it was born
+      // for: a request naming another (a kept HTTP instance reached by its
+      // state_handle) is refused before anything is sent — SAP's session
+      // cookie decides who a request runs as — and the held session, its
+      // locks and its long session, is kept for its own. The same user's
+      // renewed credential (a new password) goes on.
+      const basicUser = basicUserOf(resolved);
+      if (
+        targetOf(resolved.settings) !== held.target ||
+        (held.basicUser !== undefined &&
+          basicUser !== undefined &&
+          basicUser !== held.basicUser)
+      ) {
         throw new ServerRefusal('connection_target_changed');
       }
       // The held connection takes the source's credential (http: the
@@ -1873,6 +1887,7 @@ export abstract class BaseMcpServer extends McpServer {
     const entry: BuiltConnection = {
       credential: current,
       target: destination.target,
+      basicUser: basicUserOf(resolved),
       connection: connecting,
       users: 0,
       retired: false,
@@ -4061,6 +4076,19 @@ interface Destination {
   user: string | undefined;
   /** The destination's own `SAP_RESPONSIBLE`, taken before `user`. */
   responsible: string | undefined;
+}
+
+/**
+ * The user a basic logon names — its settings' `SAP_USERNAME`, else its
+ * source's login (`x-sap-login`) — trimmed and upper-cased, as SAP keeps
+ * user names; `undefined` for another logon (its user is not read here).
+ */
+function basicUserOf(resolved: ResolvedConnection): string | undefined {
+  if (resolved.settings.authType !== 'basic') return undefined;
+  const user = (resolved.settings.username ?? resolved.systemContext?.login)
+    ?.trim()
+    .toUpperCase();
+  return user === undefined || user === '' ? undefined : user;
 }
 
 /** The target system settings point at, as a key (`adtSystemKey`). */

@@ -265,12 +265,23 @@ describe('nothing is shared across requests', () => {
     const handle = held.text;
     assert.equal(standIn.authorizationOf('h1'), basicOf('USER_A', 'pass-a'));
 
-    const routed = await call(basic('USER_B', 'pass-b'), 'HeldProbe', {
+    // The same user's renewed password: the next send carries it.
+    const routed = await call(basic('USER_A', 'pass-a2'), 'HeldProbe', {
       id: 'h2',
       state_handle: handle,
     });
     assert.deepStrictEqual(routed, { text: 'h2', isError: false });
-    assert.equal(standIn.authorizationOf('h2'), basicOf('USER_B', 'pass-b'));
+    assert.equal(standIn.authorizationOf('h2'), basicOf('USER_A', 'pass-a2'));
+
+    // Another user on the handle: refused, nothing sent (the SAP session's
+    // cookie would run it as USER_A).
+    const other = await call(basic('USER_B', 'pass-b'), 'HeldProbe', {
+      id: 'hb',
+      state_handle: handle,
+    });
+    assert.equal(other.isError, true);
+    assert.ok(other.text.includes('connection_target_changed'), other.text);
+    assert.equal(standIn.authorizationOf('hb'), undefined);
 
     // The held connection's system and client: a request naming another
     // (or none, where the instance's names one) is refused

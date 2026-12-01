@@ -289,13 +289,15 @@ export const LONG_SESSION_UNAVAILABLE_WORDS =
 
 /**
  * A call that reaches an instance whose SAP session was opened for another
- * system or client than the call's request names (`x-sap-url`,
- * `x-sap-client`): a kept Streamable HTTP instance, reached by its
- * `state_handle`. The call is refused before anything is sent; the instance
- * keeps its session (its locks, its long session) for its own system.
+ * system, client or user than the call's request names (`x-sap-url`,
+ * `x-sap-client`, `x-sap-login`): a kept Streamable HTTP instance, reached
+ * by its `state_handle`. The SAP session's cookie decides who a request
+ * runs as, so another user's credential would run as the session's user.
+ * The call is refused before anything is sent; the instance keeps its
+ * session (its locks, its long session) for its own system and user.
  */
 export const CONNECTION_TARGET_CHANGED_WORDS =
-  "this instance's SAP session belongs to another system or client than the request names: a call to that system or client runs under its own state_handle; nothing was sent";
+  "this instance's SAP session belongs to another system, client or user than the request names: a call for that system, client or user runs under its own state_handle; nothing was sent";
 
 /**
  * A call on tools registered with `HandlerExporter.registerOnServer` whose

@@ -167,10 +167,20 @@ the SAP system and user the call runs as, and holds no secret:
 | Embedder | the injected connection object |
 | none of these | no buffer: the call reads whole |
 
-A call never reads another identity's entries, so one pooled HTTP instance serving several SAP
-users keeps each user's entries apart. A request on a kept HTTP instance whose SAP system or
-client differs from the one its connection was made for is refused before anything is sent
-(`getConnection`); the identity therefore names the system that answers.
+A call never reads another identity's entries.
+
+**A `state_handle` reaches its kept HTTP instance only for the identity that opened it.** The
+server forms the handle; the consumer sends the credentials with every request, and the server
+stores none. `InstancePool` records, for each instance, the identity of the request that made it
+(`requestIdentityOf`: the system URL through the platform `URL` parser — scheme and host
+lower-cased, default port dropped, trailing slashes removed — the client, absent as `''`, and
+for basic the login, trimmed and upper-cased; for a JWT, system and client only: which token
+reaches a handle is the consumer's). A request whose identity differs gets exactly the answer
+an unknown handle gets (`state is not available`); nothing is sent, and the kept instance, its
+SAP session, locks and long session are untouched. The same user's renewed credential (a new
+password, another JWT on the same system and client) reaches the instance and is taken. So a
+long session is one system, client and user: another needs its own handle, and a consumer may
+hold several and switch between them by handle.
 
 | Host | Buffer |
 |---|---|

@@ -284,8 +284,11 @@ existing live harnesses.
   - it wraps only when the connection is HTTP: `isRfcConnection(connection)` is `false`
     (`src/lib/connectionKind.ts`).
 - Modify: `src/embeddable/BaseMcpServer.ts`: recorded calls (communication batch, read envelope)
-  carry no buffer; `getConnection` refuses a request whose SAP system or client differs from the
-  held connection's.
+  carry no buffer.
+- Modify: `src/lib/httpTransport/headerSource.ts` (`requestIdentityOf`) and
+  `server-runtime/src/http/` (`InstancePool.byHandle(handle, identity)`, `StreamableHttpServer`):
+  a `state_handle` reaches its instance only for the identity that opened it (spec §4.4); a
+  mismatch gets the unknown-handle answer.
 - Modify: `src/embeddable/EmbeddableMcpServer.ts`:
   - `readBuffer?: InstanceReadBuffer | false`, documented as spec §4.4;
   - absent: `new InstanceReadBuffer({ maxMegabytes: DEFAULT_READ_BUFFER_MB })`;

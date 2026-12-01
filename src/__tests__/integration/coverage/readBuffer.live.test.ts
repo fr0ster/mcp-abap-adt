@@ -26,8 +26,10 @@
  *   the outline and `source/main` are read, and the part shows the change.
  *
  * Off by default: `read_buffer.test_cases[name=conditional_reads]` runs only
- * with `enabled: true` (it creates, changes and deletes objects). Everything
- * created is recorded before its create and deleted by `deleteRecorded`,
+ * with `enabled: true`, an owner switch, off until the owner turns it on: its
+ * reads go through a buffered context of its own, outside `liveCall`, so no
+ * ledger key stands for them. Everything created is recorded before its
+ * create (`createOwn`) and deleted by `deleteRecorded`,
  * then read back absent, also when a case fails.
  */
 import assert from 'node:assert/strict';
@@ -69,14 +71,17 @@ import { createHandlerContext } from '../helpers/testHelpers';
 
 const logger = createTestLogger('readBuffer');
 
-/** One request the reads sent, and SAP's status. */
+/** One request the reads sent, in dispatch order, and SAP's status once answered. */
 interface Sent {
   readonly method: string;
   /** The path, lower-cased, without its query. */
   readonly path: string;
   /** The `If-None-Match` sent, or `undefined`. */
   readonly ifNoneMatch: string | undefined;
-  readonly status: number | undefined;
+  /** SAP's status; `undefined` when the failure carried none. */
+  status: number | undefined;
+  /** Whether the request has settled. */
+  settled: boolean;
 }
 
 /** A header value of `headers`, its name in any letter case. */
@@ -103,7 +108,9 @@ function thrownStatus(thrown: unknown): number | undefined {
 }
 
 /**
- * Runs `work` with every `makeAdtRequest` of `connection` recorded; the
+ * Runs `work` with every `makeAdtRequest` of `connection` recorded at its
+ * dispatch, in that order, its status filled when it settles; the record is
+ * answered only once every request `work` started has settled. The
  * connection object stays the same one (the buffer reads only through the
  * call's own connection, by identity).
  */
@@ -112,37 +119,43 @@ async function recorded<T>(
   work: () => Promise<T>,
 ): Promise<{ result: T; sent: Sent[] }> {
   const sent: Sent[] = [];
+  const started: Promise<unknown>[] = [];
   const original = connection.makeAdtRequest.bind(connection);
   const spy = mock.method(
     connection,
     'makeAdtRequest',
-    async (options: IAbapRequestOptions) => {
-      const path = decodeURIComponent(
-        options.url.split('?')[0] ?? '',
-      ).toLowerCase();
-      const ifNoneMatch = headerOf(options.headers, 'if-none-match');
-      try {
-        const response = await original(options);
-        sent.push({
-          method: options.method,
-          path,
-          ifNoneMatch,
-          status: response.status,
-        });
-        return response;
-      } catch (thrown) {
-        sent.push({
-          method: options.method,
-          path,
-          ifNoneMatch,
-          status: thrownStatus(thrown),
-        });
-        throw thrown;
-      }
+    (options: IAbapRequestOptions) => {
+      const entry: Sent = {
+        method: options.method,
+        path: decodeURIComponent(options.url.split('?')[0] ?? '').toLowerCase(),
+        ifNoneMatch: headerOf(options.headers, 'if-none-match'),
+        status: undefined,
+        settled: false,
+      };
+      sent.push(entry);
+      const answered = original(options).then(
+        (response) => {
+          entry.status = response.status;
+          entry.settled = true;
+          return response;
+        },
+        (thrown: unknown) => {
+          entry.status = thrownStatus(thrown);
+          entry.settled = true;
+          throw thrown;
+        },
+      );
+      started.push(answered.catch(() => undefined));
+      return answered;
     },
   );
   try {
-    return { result: await work(), sent };
+    const result = await work();
+    // Every request the work started has settled before the record is read.
+    for (let awaited = 0; awaited < started.length; awaited += 1) {
+      await started[awaited];
+    }
+    return { result, sent };
   } finally {
     spy.mock.restore();
   }
@@ -150,7 +163,67 @@ async function recorded<T>(
 
 /** A request, one line for the log. */
 function lineOf(request: Sent): string {
-  return `${request.method} ${request.path} If-None-Match=${request.ifNoneMatch ?? '-'} -> ${request.status ?? 'thrown'}`;
+  const status = request.settled
+    ? (request.status ?? 'thrown, no status')
+    : 'unsettled';
+  return `${request.method} ${request.path} If-None-Match=${request.ifNoneMatch ?? '-'} -> ${status}`;
+}
+
+/** What one request is expected to be: whole or conditional, and SAP's status. */
+interface Expected {
+  readonly method: string;
+  readonly path: string;
+  readonly conditional: boolean;
+  /** SAP's status; `'2xx'` for a request read whole whose success status is SAP's choice. */
+  readonly status: number | '2xx';
+}
+
+/** `request` as an expectation, for comparing whole request lists. */
+function asExpected(request: Sent): string {
+  const status =
+    typeof request.status === 'number' &&
+    request.status >= 200 &&
+    request.status < 300 &&
+    request.status !== 200
+      ? '2xx'
+      : String(request.status);
+  return `${request.method} ${request.path} ${request.ifNoneMatch === undefined ? 'whole' : 'conditional'} ${status}`;
+}
+
+/**
+ * The read sent exactly the `expected` requests, each once, in any order:
+ * nothing missing, nothing else.
+ */
+function sentExactly(
+  sent: readonly Sent[],
+  expected: readonly Expected[],
+  step: string,
+): void {
+  assert.deepStrictEqual(
+    sent.map(asExpected).sort(),
+    expected
+      .map(
+        (each) =>
+          `${each.method} ${each.path} ${each.conditional ? 'conditional' : 'whole'} ${each.status}`,
+      )
+      .sort(),
+    `${step}: the requests sent\n${sent.map(lineOf).join('\n')}`,
+  );
+}
+
+/** `path` was dispatched after `before` (dispatch order). */
+function dispatchedAfter(
+  sent: readonly Sent[],
+  before: string,
+  path: string,
+  step: string,
+): void {
+  const first = sent.findIndex((each) => each.path === before);
+  const later = sent.findIndex((each) => each.path === path);
+  assert.ok(
+    first >= 0 && later > first,
+    `${step}: ${path} dispatched after ${before}\n${sent.map(lineOf).join('\n')}`,
+  );
 }
 
 /** The answer, or the case fails naming the step and what was answered. */
@@ -266,28 +339,11 @@ async function readParts(
   return { parts, sent };
 }
 
-/** The requests whose path is `path` exactly. */
-const at = (sent: readonly Sent[], path: string) =>
-  sent.filter((request) => request.path === path);
-
-/** The one request at `path`; the case fails naming the step otherwise. */
-function oneAt(sent: readonly Sent[], path: string, step: string): Sent {
-  const found = at(sent, path);
-  assert.equal(
-    found.length,
-    1,
-    `${step}: one request to ${path}\n${sent.map(lineOf).join('\n')}`,
-  );
-  const [request] = found;
-  if (request === undefined) throw new Error(`${step}: no request to ${path}`);
-  return request;
-}
-
 /** Whether the case is switched on; else the case is skipped, naming the key. */
 function switchedOn(): boolean {
   if (getEnabledTestCase('read_buffer', 'conditional_reads') === null) {
     skipRunningTest(
-      'read_buffer.test_cases[name=conditional_reads] is not enabled in the test config (it creates, changes and deletes objects)',
+      'read_buffer.test_cases[name=conditional_reads] is not enabled in the test config: an owner switch, off until turned on',
     );
     return false;
   }
@@ -298,10 +354,56 @@ function switchedOn(): boolean {
 const textOf = (parts: readonly unknown[], at: number): string =>
   String(member(parts[at], 'text'));
 
+/** Source text compared as ABAP keeps it: line ends and trailing blanks aside. */
+const normalised = (text: string): string =>
+  text
+    .split('\r\n')
+    .join('\n')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n')
+    .trimEnd();
+
+/** The part at `at` holds exactly `expected`, the text this run wrote. */
+function partIs(
+  parts: readonly unknown[],
+  at: number,
+  expected: string,
+  step: string,
+): void {
+  assert.equal(normalised(textOf(parts, at)), normalised(expected), step);
+}
+
+/**
+ * The repository's convention for an object a live case creates
+ * (`createLanguage.live.test.ts`, `activatePerType.live.test.ts`): its name
+ * — this run's random one — read free, then its delete recorded, then the
+ * create sent. Recorded before the create so a create SAP carried out but
+ * whose answer was lost is still deleted; the free read right before it
+ * means the record names only an object this run attempts to create.
+ */
+async function createOwn(
+  free: { tool: string; args: Record<string, unknown> },
+  remove: { tool: string; args: Record<string, unknown> },
+  create: { tool: string; args: Record<string, unknown> },
+  owned: string[],
+  name: string,
+): Promise<void> {
+  await expectNameFree(free);
+  recordCreated(remove.tool, remove.args);
+  owned.push(name);
+  succeeded(
+    `${create.tool} ${name}`,
+    await livePrepare(create.tool, create.args),
+  );
+}
+
 /** A class with a method and a local class in its local definitions include. */
 function classSources(name: string, word: string) {
   const lower = name.toLowerCase();
+  const run = ['  METHOD run.', `    result = \`${word}\`.`, '  ENDMETHOD.'];
   return {
+    run: run.join('\n'),
     main: [
       `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
       '  PUBLIC SECTION.',
@@ -309,9 +411,7 @@ function classSources(name: string, word: string) {
       'ENDCLASS.',
       '',
       `CLASS ${lower} IMPLEMENTATION.`,
-      '  METHOD run.',
-      `    result = \`${word}\`.`,
-      '  ENDMETHOD.',
+      ...run,
       'ENDCLASS.',
     ].join('\n'),
     definitions: [
@@ -342,17 +442,20 @@ function classCase(system: 'onprem' | 'cloud'): void {
       request === undefined || request === ''
         ? {}
         : { transport_request: request };
-    await expectNameFree({ tool: 'GetClass', args: { class_name: name } });
-    recordCreated('DeleteClass', { class_name: name, ...onRequest });
-    createdClasses.push(name);
-    succeeded(
-      `CreateClass ${name}`,
-      await livePrepare('CreateClass', {
-        class_name: name,
-        package_name: packageName,
-        description: 'MCP read buffer',
-        ...onRequest,
-      }),
+    await createOwn(
+      { tool: 'GetClass', args: { class_name: name } },
+      { tool: 'DeleteClass', args: { class_name: name, ...onRequest } },
+      {
+        tool: 'CreateClass',
+        args: {
+          class_name: name,
+          package_name: packageName,
+          description: 'MCP read buffer',
+          ...onRequest,
+        },
+      },
+      createdClasses,
+      name,
     );
     const first = classSources(name, 'one');
     succeeded(
@@ -409,10 +512,26 @@ function classCase(system: 'onprem' | 'cloud'): void {
       targets,
       'class, read 1',
     );
-    assert.equal(oneAt(one.sent, classPath, 'read 1').ifNoneMatch, undefined);
-    assert.equal(oneAt(one.sent, mainPath, 'read 1').status, 200);
-    assert.equal(oneAt(one.sent, outlinePath, 'read 1').status, 200);
-    assert.equal(oneAt(one.sent, definitionsPath, 'read 1').status, 200);
+    sentExactly(
+      one.sent,
+      [
+        { method: 'GET', path: classPath, conditional: false, status: 200 },
+        { method: 'GET', path: outlinePath, conditional: false, status: 200 },
+        { method: 'GET', path: mainPath, conditional: false, status: 200 },
+        {
+          method: 'GET',
+          path: definitionsPath,
+          conditional: false,
+          status: 200,
+        },
+      ],
+      'class, read 1',
+    );
+    // The metadata is read first: the source and the outline stand on it.
+    dispatchedAfter(one.sent, classPath, outlinePath, 'class, read 1');
+    dispatchedAfter(one.sent, classPath, mainPath, 'class, read 1');
+    partIs(one.parts, 0, first.run, 'class, read 1: RUN');
+    partIs(one.parts, 1, first.definitions, 'class, read 1: LCL_RB_HELPER');
 
     // The second read: one metadata request and the definitions include,
     // each conditional and answered 304; nothing else is sent.
@@ -423,15 +542,20 @@ function classCase(system: 'onprem' | 'cloud'): void {
       targets,
       'class, read 2',
     );
-    const metadata2 = oneAt(two.sent, classPath, 'read 2');
-    assert.notEqual(metadata2.ifNoneMatch, undefined, 'read 2: metadata');
-    assert.equal(metadata2.status, 304, 'read 2: metadata');
-    const definitions2 = oneAt(two.sent, definitionsPath, 'read 2');
-    assert.notEqual(definitions2.ifNoneMatch, undefined, 'read 2: definitions');
-    assert.equal(definitions2.status, 304, 'read 2: definitions');
-    assert.equal(two.sent.length, 2, two.sent.map(lineOf).join('\n'));
+    sentExactly(
+      two.sent,
+      [
+        { method: 'GET', path: classPath, conditional: true, status: 304 },
+        {
+          method: 'GET',
+          path: definitionsPath,
+          conditional: true,
+          status: 304,
+        },
+      ],
+      'class, read 2',
+    );
     assert.deepStrictEqual(two.parts, one.parts);
-    assert.ok(textOf(two.parts, 0).includes('`one`'), textOf(two.parts, 0));
 
     // The class source changed and activated: the metadata answers 200, then
     // the outline and source/main are read; the part shows the change.
@@ -452,24 +576,25 @@ function classCase(system: 'onprem' | 'cloud'): void {
       targets,
       'class, read 3 after the change',
     );
-    const metadata3 = oneAt(three.sent, classPath, 'read 3');
-    assert.notEqual(metadata3.ifNoneMatch, undefined, 'read 3: metadata');
-    assert.equal(metadata3.status, 200, 'read 3: metadata');
-    assert.equal(oneAt(three.sent, outlinePath, 'read 3').status, 200);
-    assert.equal(oneAt(three.sent, mainPath, 'read 3').status, 200);
-    const firstOf3 = three.sent.indexOf(metadata3);
-    for (const path of [outlinePath, mainPath]) {
-      assert.ok(
-        three.sent.findIndex((each) => each.path === path) > firstOf3,
-        `read 3: ${path} after the metadata`,
-      );
-    }
-    const definitions3 = oneAt(three.sent, definitionsPath, 'read 3');
-    assert.notEqual(definitions3.ifNoneMatch, undefined, 'read 3: definitions');
-    console.log(
-      `[read buffer] read 3: the unchanged definitions include answered ${definitions3.status}`,
+    // The unchanged definitions include stays 304; only the class answers anew.
+    sentExactly(
+      three.sent,
+      [
+        { method: 'GET', path: classPath, conditional: true, status: 200 },
+        { method: 'GET', path: outlinePath, conditional: false, status: 200 },
+        { method: 'GET', path: mainPath, conditional: false, status: 200 },
+        {
+          method: 'GET',
+          path: definitionsPath,
+          conditional: true,
+          status: 304,
+        },
+      ],
+      'class, read 3',
     );
-    assert.ok(textOf(three.parts, 0).includes('`two`'), textOf(three.parts, 0));
+    dispatchedAfter(three.sent, classPath, outlinePath, 'class, read 3');
+    dispatchedAfter(three.sent, classPath, mainPath, 'class, read 3');
+    partIs(three.parts, 0, second.run, 'class, read 3: RUN');
     assert.deepStrictEqual(three.parts[1], one.parts[1]);
   });
 }
@@ -482,19 +607,52 @@ const createdIncludes: string[] = [];
 /** Inside a suite: everything recorded is deleted, then read back absent. */
 function deletesWhatItCreated(): void {
   after(async () => {
-    await deleteRecorded();
-    for (const name of createdPrograms) {
-      await expectAbsent({ tool: 'GetProgram', args: { program_name: name } });
+    // Every delete and every absence read runs, whatever one of them
+    // answers; the failures are raised together after.
+    const failures: string[] = [];
+    const attempt = async (what: string, step: () => Promise<void>) => {
+      try {
+        await step();
+      } catch (error) {
+        failures.push(
+          `${what}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    };
+    await attempt('delete', () => deleteRecorded());
+    const reads: Array<{
+      name: string;
+      tool: string;
+      args: Record<string, string>;
+    }> = [
+      ...createdPrograms.map((name) => ({
+        name,
+        tool: 'GetProgram',
+        args: { program_name: name },
+      })),
+      ...createdIncludes.map((name) => ({
+        name,
+        tool: 'GetInclude',
+        args: { include_name: name },
+      })),
+      ...createdClasses.map((name) => ({
+        name,
+        tool: 'GetClass',
+        args: { class_name: name },
+      })),
+    ];
+    for (const read of reads) {
+      await attempt(`absent ${read.name}`, () =>
+        expectAbsent({ tool: read.tool, args: read.args }),
+      );
     }
-    for (const name of createdIncludes) {
-      await expectAbsent({ tool: 'GetInclude', args: { include_name: name } });
+    if (failures.length > 0) {
+      throw new Error(`cleanup:\n${failures.join('\n')}`);
     }
-    for (const name of createdClasses) {
-      await expectAbsent({ tool: 'GetClass', args: { class_name: name } });
-    }
-    const gone = [...createdPrograms, ...createdIncludes, ...createdClasses];
-    if (gone.length > 0) {
-      console.log(`[read buffer] deleted and read absent: ${gone.join(', ')}`);
+    if (reads.length > 0) {
+      console.log(
+        `[read buffer] deleted and read absent: ${reads.map((read) => read.name).join(', ')}`,
+      );
     }
   });
 }
@@ -508,23 +666,24 @@ liveSuite(['onprem'], 'The read buffer, on premise', () => {
     const include = `ZMCP_RB_${run}_I`;
     const includeSource = (word: string) =>
       ['FORM rb_incl_form.', `  WRITE / '${word}'.`, 'ENDFORM.'].join('\n');
-    await expectNameFree({
-      tool: 'GetInclude',
-      args: { include_name: include },
-    });
-    await expectNameFree({
-      tool: 'GetProgram',
-      args: { program_name: program },
-    });
-    recordCreated('DeleteInclude', { include_name: include });
-    createdIncludes.push(include);
-    succeeded(
-      `CreateInclude ${include}`,
-      await livePrepare('CreateInclude', {
-        include_name: include,
-        package_name: '$TMP',
-        description: 'MCP read buffer include',
-      }),
+    const mainForm = [
+      'FORM rb_main_form.',
+      "  WRITE / 'main'.",
+      'ENDFORM.',
+    ].join('\n');
+    await createOwn(
+      { tool: 'GetInclude', args: { include_name: include } },
+      { tool: 'DeleteInclude', args: { include_name: include } },
+      {
+        tool: 'CreateInclude',
+        args: {
+          include_name: include,
+          package_name: '$TMP',
+          description: 'MCP read buffer include',
+        },
+      },
+      createdIncludes,
+      include,
     );
     succeeded(
       `UpdateInclude ${include}`,
@@ -534,15 +693,19 @@ liveSuite(['onprem'], 'The read buffer, on premise', () => {
         activate: true,
       }),
     );
-    recordCreated('DeleteProgram', { program_name: program });
-    createdPrograms.push(program);
-    succeeded(
-      `CreateProgram ${program}`,
-      await livePrepare('CreateProgram', {
-        program_name: program,
-        package_name: '$TMP',
-        description: 'MCP read buffer program',
-      }),
+    await createOwn(
+      { tool: 'GetProgram', args: { program_name: program } },
+      { tool: 'DeleteProgram', args: { program_name: program } },
+      {
+        tool: 'CreateProgram',
+        args: {
+          program_name: program,
+          package_name: '$TMP',
+          description: 'MCP read buffer program',
+        },
+      },
+      createdPrograms,
+      program,
     );
     succeeded(
       `UpdateProgram ${program}`,
@@ -556,9 +719,7 @@ liveSuite(['onprem'], 'The read buffer, on premise', () => {
           '  PERFORM rb_main_form.',
           '  PERFORM rb_incl_form.',
           '',
-          'FORM rb_main_form.',
-          "  WRITE / 'main'.",
-          'ENDFORM.',
+          mainForm,
         ].join('\n'),
         activate: true,
       }),
@@ -566,8 +727,15 @@ liveSuite(['onprem'], 'The read buffer, on premise', () => {
 
     const programPath = `/sap/bc/adt/programs/programs/${program.toLowerCase()}/source/main`;
     const includePath = `/sap/bc/adt/programs/includes/${include.toLowerCase()}/source/main`;
-    const isSource = (request: Sent) =>
-      request.path === programPath || request.path === includePath;
+    const outlinePath = `/sap/bc/adt/programs/programs/${program.toLowerCase()}/objectstructure`;
+    const batchPath = '/sap/bc/adt/communication/batch';
+    // Read whole on every read, as designed: the program's outline (only a
+    // class's outline is kept) and the analyzer's communication batch, which
+    // runs on a view of the connection (spec §4.3).
+    const wholeReads: Expected[] = [
+      { method: 'GET', path: outlinePath, conditional: false, status: 200 },
+      { method: 'POST', path: batchPath, conditional: false, status: '2xx' },
+    ];
     const targets = [
       await addressOf(
         'PROG/P',
@@ -591,13 +759,25 @@ liveSuite(['onprem'], 'The read buffer, on premise', () => {
       targets,
       'program, read 1',
     );
-    assert.equal(oneAt(one.sent, programPath, 'read 1').status, 200);
-    assert.equal(oneAt(one.sent, includePath, 'read 1').status, 200);
+    sentExactly(
+      one.sent,
+      [
+        ...wholeReads,
+        { method: 'GET', path: programPath, conditional: false, status: 200 },
+        { method: 'GET', path: includePath, conditional: false, status: 200 },
+      ],
+      'program, read 1',
+    );
+    partIs(one.parts, 0, mainForm, 'program, read 1: RB_MAIN_FORM');
+    partIs(
+      one.parts,
+      1,
+      includeSource('include one'),
+      'program, read 1: RB_INCL_FORM',
+    );
 
-    // The second read: every source read is conditional and answered 304.
-    // Every other request is read whole, as designed: the program's outline
-    // (only a class's outline is kept) and the analyzer's communication
-    // batch, which runs on a view of the connection (spec §4.3).
+    // The second read: every source read conditional and answered 304, the
+    // outline and the batch read whole, nothing else.
     const two = await readParts(
       context,
       'PROG/P',
@@ -605,19 +785,15 @@ liveSuite(['onprem'], 'The read buffer, on premise', () => {
       targets,
       'program, read 2',
     );
-    for (const path of [programPath, includePath]) {
-      const request = oneAt(two.sent, path, 'read 2');
-      assert.notEqual(request.ifNoneMatch, undefined, `read 2: ${path}`);
-      assert.equal(request.status, 304, `read 2: ${path}`);
-    }
-    for (const other of two.sent.filter((request) => !isSource(request))) {
-      assert.equal(other.ifNoneMatch, undefined, lineOf(other));
-      assert.ok(
-        other.path.endsWith('/objectstructure') ||
-          other.path === '/sap/bc/adt/communication/batch',
-        lineOf(other),
-      );
-    }
+    sentExactly(
+      two.sent,
+      [
+        ...wholeReads,
+        { method: 'GET', path: programPath, conditional: true, status: 304 },
+        { method: 'GET', path: includePath, conditional: true, status: 304 },
+      ],
+      'program, read 2',
+    );
     assert.deepStrictEqual(two.parts, one.parts);
 
     // The include changed and activated: only it answers 200, and its part
@@ -637,16 +813,21 @@ liveSuite(['onprem'], 'The read buffer, on premise', () => {
       targets,
       'program, read 3 after the change',
     );
-    const program3 = oneAt(three.sent, programPath, 'read 3');
-    assert.notEqual(program3.ifNoneMatch, undefined, 'read 3: program');
-    assert.equal(program3.status, 304, 'read 3: program');
-    const include3 = oneAt(three.sent, includePath, 'read 3');
-    assert.notEqual(include3.ifNoneMatch, undefined, 'read 3: include');
-    assert.equal(include3.status, 200, 'read 3: include');
+    sentExactly(
+      three.sent,
+      [
+        ...wholeReads,
+        { method: 'GET', path: programPath, conditional: true, status: 304 },
+        { method: 'GET', path: includePath, conditional: true, status: 200 },
+      ],
+      'program, read 3',
+    );
     assert.deepStrictEqual(three.parts[0], one.parts[0]);
-    assert.ok(
-      textOf(three.parts, 1).includes("'include two'"),
-      textOf(three.parts, 1),
+    partIs(
+      three.parts,
+      1,
+      includeSource('include two'),
+      'program, read 3: RB_INCL_FORM',
     );
   });
 

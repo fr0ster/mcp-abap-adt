@@ -897,6 +897,29 @@ describe('the instance read buffer', () => {
     );
   });
 
+  it("the identity's prefix is weighed with the key", async () => {
+    // Under the bound by some 600 bytes with a short identity; a 1 000
+    // character identity adds 2 000 bytes of key and puts it over.
+    const text = 'x'.repeat(524_288 - ENTRY_OVERHEAD_BYTES - 200);
+    const sentWith = async (identity: string) => {
+      const fake = fakes();
+      script(fake, 'program', ok(text, 'e1'), ok(text, 'e1'));
+      const members = bufferedMembers(
+        fake.members,
+        new InstanceReadBuffer({ maxMegabytes: 1 }).scope(identity),
+        fake.metadata,
+      );
+      await members.sources.program.read({ programName: 'ZBIG' }, undefined);
+      await members.sources.program.read({ programName: 'ZBIG' }, undefined);
+      return fake.calls.program?.map((call) => call.ifNoneMatch);
+    };
+    assert.deepStrictEqual(await sentWith('a'), [undefined, 'e1']);
+    assert.deepStrictEqual(await sentWith('i'.repeat(1_000)), [
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('no entry weighs nothing: empty texts still reach the bound', async () => {
     const fake = fakes();
     const kept = buffer(1);

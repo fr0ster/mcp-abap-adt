@@ -62,7 +62,10 @@ const BYTES_PER_MEGABYTE = 1024 * 1024;
  */
 export const ENTRY_OVERHEAD_BYTES = 256;
 
-/** An entry and its weight: text, key and `ETag` × 2, plus the overhead. */
+/**
+ * An entry and its weight: text, key (the identity's prefix included) and
+ * `ETag` × 2, plus the overhead.
+ */
 interface Weighed {
   readonly entry: Entry;
   readonly weight: number;
@@ -147,8 +150,8 @@ export class InstanceReadBuffer {
   /**
    * The view of `identity`: every key it reads, keeps or drops is prefixed
    * with the identity, unambiguously (a string by its length, an object by
-   * a number this buffer gives it). An entry weighs its own key, not the
-   * prefix (`ENTRY_OVERHEAD_BYTES` covers it).
+   * a number this buffer gives it). An entry weighs its whole key, the
+   * prefix included.
    */
   scope(identity: ReadBufferIdentity): ReadBufferScope {
     const prefix =
@@ -164,7 +167,7 @@ export class InstanceReadBuffer {
         const entry = this.entries.get(prefix + key)?.entry;
         return entry?.kind === 'outline' ? entry.kept : undefined;
       },
-      keep: (key, entry) => this.keep(prefix + key, key.length, entry),
+      keep: (key, entry) => this.keep(prefix + key, entry),
       drop: (key) => this.drop(prefix + key),
     };
   }
@@ -178,11 +181,11 @@ export class InstanceReadBuffer {
     return id;
   }
 
-  private keep(scoped: string, keyLength: number, entry: Entry): void {
+  private keep(scoped: string, entry: Entry): void {
     this.drop(scoped);
     const weight =
       entry.kept.textBytes +
-      (keyLength + entry.kept.etag.length) * 2 +
+      (scoped.length + entry.kept.etag.length) * 2 +
       ENTRY_OVERHEAD_BYTES;
     if (weight > this.bound) return;
     this.entries.set(scoped, { entry, weight });

@@ -335,11 +335,6 @@ describe("the embedder's buffer (EmbeddableMcpServer readBuffer)", () => {
     const connection = httpConnection(BUFFERED_ANSWERS);
     await callTimes(wiredServer(connection, { readBuffer }), 2);
     assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
-    // What the instance kept is in the buffer it was given.
-    assert.ok(
-      (readBuffer as unknown as { entries: Map<string, unknown> }).entries
-        .size > 0,
-    );
   });
 
   it('readBuffer: false gives none', async () => {

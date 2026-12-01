@@ -245,6 +245,13 @@
     "why": "an injected connection's freshConnection factory; the injected connection itself is the consumer's, never closed"
   },
   {
+    "file": "src/lib/sourceParts/codeAnalyzer.ts",
+    "function": "analyzerMembersOn",
+    "site": "WeakMap<IAbapConnection, AnalyzerMembers>",
+    "end": "none needed: keyed weakly, holds the member sets built over a connection, not the connection; it lives as long as one call's members factory",
+    "why": "one call's member sets per connection, so the outline and the sources the analyzer reads in that call share one class metadata request"
+  },
+  {
     "file": "src/lib/utils.ts",
     "function": "getManagedConnection",
     "site": "createAbapConnection",

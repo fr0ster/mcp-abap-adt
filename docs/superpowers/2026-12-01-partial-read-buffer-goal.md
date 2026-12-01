@@ -28,6 +28,16 @@ the code's outline, and which SAP refuses for classes and interfaces (`500`
   answers `304` on both, and its `ETag` ends with the `ETag` of the class's source.
 - The outline (`<object>/objectstructure`, `objectstructure.v2+xml`) has no `ETag`, and `HEAD` is
   refused (`400`).
+- What changes with what, measured by changing objects on both systems:
+  - **A class**: its metadata's `ETag` changes with every change of any of its includes — its own
+    source, local types, local definitions, test classes, macros — and every change of its
+    outline came with it. A method body changed in place leaves the outline as it was.
+  - **A program**: its metadata does not change when one of its includes does. Its outline
+    changes with its own source and with an include that gains a form; each of those changes
+    the `ETag` of the include that changed.
+  - **A function group**: its metadata changes with none of these. Its outline changes with its
+    TOP include and with a new module (the `UXX` include); each changes that include's `ETag`. A
+    module's body changed in place changes the module's `ETag` and leaves the outline as it was.
 
 ## Invariants
 
@@ -36,10 +46,11 @@ the code's outline, and which SAP refuses for classes and interfaces (`500`
   trust, by age, or because this instance wrote nothing since.
 - **A kept include text stands on its own `ETag`; a `200` replaces it**, and a read SAP answers
   without an `ETag` keeps nothing.
-- **A class's source is confirmed by its metadata, and an outline by the requests that cover
-  everything it is built from** (the object's metadata, its includes) — each only once a live
-  change on both systems proves that what stands for it changes whenever it does. Until proven
-  for a type, that type's class source or outline is read whole, as today.
+- **What stands for what, as measured**: a class's own source and its outline stand on the
+  class's metadata `ETag`; a program's, an include's and a function group's outline on the
+  `ETag` of its own source and of every include and module the outline names. A type for which
+  nothing was measured (an interface's outline among them, until measured) is read whole, as
+  today.
 - **Only what the partial reads use is kept**: include sources and outlines. The whole reads
   (`HandlerGet` and the per-type reads) are unchanged, and no answer changes its shape or words.
 - **What is kept belongs to the instance**, never shared with another instance or another SAP

@@ -28,9 +28,11 @@ import {
   readNavigationTarget,
   readObjectOutline,
 } from '@mcp-abap-adt/adt-strategies';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { HandlerContext } from '../../handlers/interfaces';
 import { type ServerVariant, variantOf } from '../clients';
+import { bufferedMembers, type InstanceReadBuffer } from './readBuffer';
 import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
 
 /**
@@ -38,15 +40,54 @@ import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
  * given (the call's, or an envelope over it): the outline and the
  * navigation as their documents (`rawDocument`, the shipped slots), every
  * include reader as the wire answer itself (`wireItself`: text and `etag`).
+ *
+ * With a `buffer` (spec §4.3), the members read through it
+ * (`bufferedMembers`), a class's source and outline standing on the class
+ * metadata read beside them. The factory is one call's: the member sets it
+ * builds over one connection are one set, so the outline and the sources the
+ * analyzer reads in that call share one metadata request per class.
  */
 export function analyzerMembersOn(
   variant: ServerVariant,
   logger?: ILogger,
+  buffer?: InstanceReadBuffer,
 ): AnalyzerMembersFactory {
-  return (connection) =>
-    variant === 'onprem'
-      ? onPremMembers(new AdtClientOnPrem(connection, logger, {}))
-      : cloudMembers(new AdtClientCloud(connection, logger, {}));
+  if (buffer === undefined)
+    return (connection) =>
+      variant === 'onprem'
+        ? onPremMembers(new AdtClientOnPrem(connection, logger, {}))
+        : cloudMembers(new AdtClientCloud(connection, logger, {}));
+  const built = new WeakMap<IAbapConnection, AnalyzerMembers>();
+  return (connection) => {
+    const held = built.get(connection);
+    if (held !== undefined) return held;
+    const members = bufferedOn(variant, connection, buffer, logger);
+    built.set(connection, members);
+    return members;
+  };
+}
+
+/** The members of `variant` over `connection`, reading through `buffer`. */
+function bufferedOn(
+  variant: ServerVariant,
+  connection: IAbapConnection,
+  buffer: InstanceReadBuffer,
+  logger: ILogger | undefined,
+): AnalyzerMembers {
+  if (variant === 'onprem') {
+    const client = new AdtClientOnPrem(connection, logger, {});
+    return bufferedMembers(
+      onPremMembers(client),
+      buffer,
+      client.getClass({ ...classDocuments, metadata: wireItself }),
+    );
+  }
+  const client = new AdtClientCloud(connection, logger, {});
+  return bufferedMembers(
+    cloudMembers(client),
+    buffer,
+    client.getClass({ ...classDocuments, metadata: wireItself }),
+  );
 }
 
 /** The members over an on-premise client. */

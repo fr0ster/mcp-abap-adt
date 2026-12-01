@@ -6387,4 +6387,4 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 ---
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-01*

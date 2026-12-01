@@ -17,6 +17,7 @@ import {
   compactLockDescription,
   compactUpdateDescription,
 } from '../../../lib/compact/compactDescriptions';
+import { handlerGetPartialDefinitionFor } from '../../../lib/compact/sourceParts';
 import {
   lockAnswersStateHandle,
   stateHandleAnswered,
@@ -137,5 +138,60 @@ describe('the compact pairs say what each route does', () => {
     assert.equal(unlockOnly?.includes(lockAnswersStateHandle.text), false);
     assert.ok(lockAnswersStateHandle.text.includes('a lock that gives'));
     assert.ok(unlockUnderLock.text.includes('an unlock runs under'));
+  });
+});
+
+describe('the outline words name the structure each read gives', () => {
+  const outlines = [
+    [
+      'CLASS',
+      'reads the structure of a class: its interfaces, attributes, methods, events, types, macros and local classes',
+    ],
+    [
+      'INTERFACE',
+      'reads the structure of an interface: its types, attributes, methods and events',
+    ],
+    [
+      'PROGRAM',
+      'reads the structure of a program: its includes, data, types, forms, events, local classes, macros and screens',
+    ],
+    [
+      'INCLUDE',
+      'reads the structure of the program or function group an include belongs to',
+    ],
+    [
+      'FUNCTION_GROUP',
+      'reads the structure of a function group: its function modules, includes, data, forms, dialog modules and screens',
+    ],
+  ] as const;
+
+  for (const [type, words] of outlines) {
+    it(`HandlerGetPartial ${type}: ${words}`, () => {
+      // The assembled text carries type codes after the words they name.
+      const text = handlerGetPartialDefinitionFor([type]).description.replace(
+        / \([A-Z/]+\)/g,
+        '',
+      );
+      // The description opens the first pair with a capital.
+      assert.ok(
+        text.includes(words.replace(/^r/, 'R')) || text.includes(words),
+        text,
+      );
+      assert.equal(text.includes('reads the outline of'), false, text);
+    });
+  }
+
+  it('HandlerGet names object_structure as the repository tree of an object', () => {
+    const get = NARROWINGS.get('HandlerGet');
+    assert.ok(get !== undefined);
+    const text = JSON.stringify(
+      listedJson(get.definition('onprem', ['CLASS'], undefined).inputSchema),
+    );
+    assert.ok(
+      text.includes(
+        'object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*)',
+      ),
+      text,
+    );
   });
 });

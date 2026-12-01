@@ -694,15 +694,17 @@ keeps what those reads fetched (`GetSourcePart`, `GetObjectOutline`, compact `Ha
 - a class's own source and its outline, on the `ETag` of the class's metadata.
 
 The next read of the same object sends each read with `If-None-Match: <that ETag>`. SAP answers
-`304 Not Modified` with no body for a text it still holds unchanged, and the kept text is used;
-any other answer is used as SAP gave it and replaces what was kept. A kept text is never used
+`304 Not Modified` with no body for a text it still holds unchanged, and the kept text is used.
+A `200` is returned as SAP gave it and replaces the kept text when it carries an `ETag` (without one,
+nothing is kept); a failure is returned as it is and drops the kept text. A kept text is never used
 without SAP's `304` on that read: nothing by age, nothing on trust. Every other outline (a
 program's, an include's, a function group's, an interface's) and every whole read (`HandlerGet`,
 the `Get<Type>` tools) read whole, as before; no answer changes.
 
 - **Whose:** an instance's buffer is its own, never shared. Inside it a kept text reaches only the
-  identity it was read for — over Streamable HTTP and SSE the request's system, client and
-  credential; on stdio the destination; for an embedder its connection. A call with no identity
+  identity of the call it was read for — over Streamable HTTP and SSE a digest of the request's
+  credential headers (system URL, client, login, password or token), so another credential is
+  another identity; on stdio the destination; for an embedder its injected connection. A call with no identity
   reads whole.
 - **Where:** only over the call's own HTTP connection. RFC, ADT batch envelopes, batch mode and
   read envelopes read whole.

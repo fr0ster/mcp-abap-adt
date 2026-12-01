@@ -524,8 +524,9 @@ instance, what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutlin
 `HandlerGetPartial`, through `codeAnalyzerOf`): each include's or module's source on its own
 `ETag`, and a class's own source and its outline on the class metadata's `ETag` (other outlines are
 read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `notModified` on a
-`304`); a kept answer is returned only when SAP answered `304` on that read, a `200` replaces it, a
-failure drops it.
+`304`); a kept answer is returned only when SAP answered `304` on that read; a `200` with an `ETag`
+replaces it, a `200` without one keeps nothing, and a failure is returned as it is and drops the
+entry.
 
 | Host | Owner | Lifetime |
 |:---|:---|:---|

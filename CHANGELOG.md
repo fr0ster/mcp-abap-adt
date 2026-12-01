@@ -10,7 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 A patch: the partial reads no longer download what SAP has not changed, the descriptions lead a
 model asking for an object's structure to the read that gives it, a stdio start names a session
 SAP did not open, and a `state_handle` reaches its instance only for the identity that opened it.
-No tool, parameter or answer changes.
+No tool is added or removed, no parameter changes (two descriptions are reworded, below), and the
+partial reads answer as before. One answer changes:
+over Streamable HTTP a `state_handle` sent with another identity than the one that opened it is
+answered `state is not available` (below).
 
 ### Fixed
 
@@ -23,15 +26,17 @@ No tool, parameter or answer changes.
   includes, a function module, a class's local includes — and a class's own source and its
   outline on the class metadata's `ETag` (adt-clients 49.0.1's conditional read). The next read
   sends `If-None-Match`; a kept text is returned only when SAP answers `304 Not Modified` on that
-  read, a `200` replaces it, and a failure is answered as it came and drops it. Nothing is used
+  read; a `200` with an `ETag` replaces it, a `200` without one keeps nothing, and a failure is
+  answered as it came and drops the entry. Nothing is used
   by age or on trust; the answers' shape, words, `etag` and `source_hash` are unchanged. Every
   other outline (a program's, an include's, a function group's, an interface's) and every whole
   read (`HandlerGet`, the `Get<Type>` tools) read whole, as before.
   - **Whose and where:** one buffer per instance, never shared — stdio one per process, SSE one
     per connection's instance, Streamable HTTP one per pooled instance (so the calls on one
     `state_handle`; a request without one keeps nothing for the next). Inside it a kept text
-    reaches only the identity it was read for: over HTTP and SSE the request's session digest
-    (system, client, user, credential), on stdio the destination, for an embedder its connection;
+    reaches only the call's identity it was read for: over HTTP and SSE a digest of the request's
+    credential headers (system URL, client, login, password or token, so another credential is
+    another identity), on stdio the destination, for an embedder its injected connection;
     a call with none reads whole. Only the call's own HTTP connection reads through it: RFC, ADT
     batch envelopes, batch mode and read envelopes read whole.
   - **The options:** `--read-buffer` (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`; default

@@ -27,22 +27,32 @@ import { analyzerMembersOn } from '../../../lib/sourceParts/codeAnalyzer';
 import {
   bufferedMembers,
   DEFAULT_READ_BUFFER_MB,
+  ENTRY_OVERHEAD_BYTES,
   InstanceReadBuffer,
 } from '../../../lib/sourceParts/readBuffer';
 import { recordingConnection } from '../../helpers/recordingConnection';
 
-/** One scripted answer: a `200` (with or without `ETag`), a `304`, or a failure. */
+/**
+ * One scripted answer: a `200` (with or without `ETag`, its body text or
+ * not), a `304`, a failure, or a throw.
+ */
 type Script =
-  | { readonly kind: 'ok'; readonly text: string; readonly etag?: string }
+  | { readonly kind: 'ok'; readonly text: unknown; readonly etag?: string }
   | { readonly kind: 'notModified'; readonly etag: string }
-  | { readonly kind: 'failure'; readonly status: number };
+  | { readonly kind: 'failure'; readonly status: number }
+  | { readonly kind: 'throw'; readonly thrown: Error };
 
-const ok = (text: string, etag?: string): Script =>
+const ok = (text: unknown, etag?: string): Script =>
   etag === undefined ? { kind: 'ok', text } : { kind: 'ok', text, etag };
 const notModified = (etag: string): Script => ({ kind: 'notModified', etag });
 const failure = (status: number): Script => ({ kind: 'failure', status });
+const throws = (thrown: Error): Script => ({ kind: 'throw', thrown });
 
-function wireOf(text: string, status: number, etag?: string): IAdtWireResponse {
+function wireOf(
+  text: unknown,
+  status: number,
+  etag?: string,
+): IAdtWireResponse {
   return {
     data: text,
     status,
@@ -56,6 +66,7 @@ function answerOf<V>(
   script: Script,
   readValue: (wire: IAdtWireResponse) => V,
 ): IAdtResponse<V> {
+  if (script.kind === 'throw') throw script.thrown;
   if (script.kind === 'failure') {
     const error: IAdtError = {
       origin: 'refusal',
@@ -339,6 +350,78 @@ describe('the instance read buffer', () => {
     );
   });
 
+  it('a 200 without an ETag drops the entry held', async () => {
+    const fake = fakes();
+    const kept = buffer();
+    script(fake, 'include', ok('* one', 'e1'), ok('* two'), ok('* two'));
+    const members = bufferedMembers(fake.members, kept, fake.metadata);
+    for (let read = 0; read < 3; read += 1)
+      await members.sources.include.read({ includeName: 'ZI' }, undefined);
+    assert.deepStrictEqual(
+      fake.calls.include?.map((call) => call.ifNoneMatch),
+      [undefined, 'e1', undefined],
+    );
+  });
+
+  it('a body that is not text is not kept', async () => {
+    const fake = fakes();
+    const kept = buffer();
+    script(
+      fake,
+      'program',
+      ok({ not: 'text' }, 'e1'),
+      ok({ not: 'text' }, 'e1'),
+    );
+    const members = bufferedMembers(fake.members, kept, fake.metadata);
+    await members.sources.program.read({ programName: 'ZP' }, undefined);
+    await members.sources.program.read({ programName: 'ZP' }, undefined);
+    assert.deepStrictEqual(
+      fake.calls.program?.map((call) => call.ifNoneMatch),
+      [undefined, undefined],
+    );
+  });
+
+  it('function include and function module keys keep the group apart', async () => {
+    const fake = fakes();
+    const kept = buffer();
+    script(
+      fake,
+      'functionInclude',
+      ok('* a', 'ia'),
+      ok('* b', 'ib'),
+      notModified('ia'),
+      notModified('ib'),
+    );
+    script(
+      fake,
+      'functionModule',
+      ok('FUNCTION a.', 'ma'),
+      ok('FUNCTION b.', 'mb'),
+      notModified('ma'),
+      notModified('mb'),
+    );
+    const members = bufferedMembers(fake.members, kept, fake.metadata);
+    for (let round = 0; round < 2; round += 1)
+      for (const functionGroupName of ['ZFG_A', 'ZFG_B']) {
+        await members.sources.functionInclude.read(
+          { functionGroupName, includeName: 'LZSHAREDF01' },
+          undefined,
+        );
+        await members.sources.functionModule.read(
+          { functionGroupName, functionModuleName: 'Z_SHARED' },
+          undefined,
+        );
+      }
+    assert.deepStrictEqual(
+      fake.calls.functionInclude?.map((call) => call.ifNoneMatch),
+      [undefined, undefined, 'ia', 'ib'],
+    );
+    assert.deepStrictEqual(
+      fake.calls.functionModule?.map((call) => call.ifNoneMatch),
+      [undefined, undefined, 'ma', 'mb'],
+    );
+  });
+
   describe("a class's source stands on its metadata ETag", () => {
     it('the metadata is read before the source', async () => {
       const fake = fakes();
@@ -486,6 +569,150 @@ describe('the instance read buffer', () => {
         'class -',
       ]);
     });
+  });
+
+  describe("a class's failure drops both its source and its outline", () => {
+    /** Call 1 keeps the outline and the source on m1. */
+    async function populated() {
+      const fake = fakes();
+      const kept = buffer();
+      script(fake, 'metadata', ok('<class/>', 'm1'));
+      script(fake, 'outline', ok('<outline/>'));
+      script(fake, 'class', ok('one', 's1'));
+      const first = bufferedMembers(fake.members, kept, fake.metadata);
+      await first.outline.getObjectOutline('CLAS/OC', 'ZCL', {});
+      await first.sources.class.read({ className: 'ZCL' }, undefined);
+      return { fake, kept };
+    }
+
+    /**
+     * After the failure, a source read sends its metadata unconditionally:
+     * neither the source nor the outline (its fallback) is held; an outline
+     * read in the same next call is read whole.
+     */
+    async function assertBothGone(fake: Fakes, kept: InstanceReadBuffer) {
+      fake.order.splice(0);
+      script(fake, 'metadata', ok('<class/>', 'm1'));
+      script(fake, 'class', ok('one', 's1'));
+      script(fake, 'outline', ok('<outline/>'));
+      const next = bufferedMembers(fake.members, kept, fake.metadata);
+      await next.sources.class.read({ className: 'ZCL' }, undefined);
+      await next.outline.getObjectOutline('CLAS/OC', 'ZCL', {});
+      assert.deepStrictEqual(fake.order, [
+        'metadata -',
+        'class -',
+        'outline CLAS/OC ZCL',
+      ]);
+    }
+
+    it('a metadata failure answered', async () => {
+      const { fake, kept } = await populated();
+      script(fake, 'metadata', failure(401));
+      const failed = await bufferedMembers(
+        fake.members,
+        kept,
+        fake.metadata,
+      ).sources.class.read({ className: 'ZCL' }, undefined);
+      assert.ok(!failed.ok);
+      await assertBothGone(fake, kept);
+    });
+
+    it('a source failure answered', async () => {
+      const { fake, kept } = await populated();
+      script(fake, 'metadata', ok('<class/>', 'm2'));
+      script(fake, 'class', failure(500));
+      const failed = await bufferedMembers(
+        fake.members,
+        kept,
+        fake.metadata,
+      ).sources.class.read({ className: 'ZCL' }, undefined);
+      assert.ok(!failed.ok);
+      await assertBothGone(fake, kept);
+    });
+
+    it('a metadata read that throws: rethrown as it is', async () => {
+      const { fake, kept } = await populated();
+      const thrown = new Error('metadata socket');
+      script(fake, 'metadata', throws(thrown));
+      await assert.rejects(
+        bufferedMembers(fake.members, kept, fake.metadata).sources.class.read(
+          { className: 'ZCL' },
+          undefined,
+        ),
+        (error) => error === thrown,
+      );
+      await assertBothGone(fake, kept);
+    });
+
+    it('a source read that throws: rethrown as it is', async () => {
+      const { fake, kept } = await populated();
+      const thrown = new Error('source socket');
+      script(fake, 'metadata', ok('<class/>', 'm2'));
+      script(fake, 'class', throws(thrown));
+      await assert.rejects(
+        bufferedMembers(fake.members, kept, fake.metadata).sources.class.read(
+          { className: 'ZCL' },
+          undefined,
+        ),
+        (error) => error === thrown,
+      );
+      await assertBothGone(fake, kept);
+    });
+
+    it('a class 200 without a metadata ETag drops the source held', async () => {
+      const { fake, kept } = await populated();
+      script(fake, 'metadata', ok('<class/>'));
+      script(fake, 'class', ok('two', 's2'));
+      await bufferedMembers(
+        fake.members,
+        kept,
+        fake.metadata,
+      ).sources.class.read({ className: 'ZCL' }, undefined);
+      fake.order.splice(0);
+      // The outline still stands on m1, so the metadata is sent with it;
+      // the source has nothing held and is read whole.
+      script(fake, 'metadata', notModified('m1'));
+      script(fake, 'class', ok('two', 's2'));
+      await bufferedMembers(
+        fake.members,
+        kept,
+        fake.metadata,
+      ).sources.class.read({ className: 'ZCL' }, undefined);
+      assert.deepStrictEqual(fake.order, ['metadata m1', 'class -']);
+    });
+  });
+
+  it('a class read in two versions keeps two entries', async () => {
+    const fake = fakes();
+    const kept = buffer();
+    script(
+      fake,
+      'metadata',
+      ok('<class/>', 'm-active'),
+      ok('<class/>', 'm-inactive'),
+      notModified('m-active'),
+      notModified('m-inactive'),
+    );
+    script(fake, 'class', ok('active', 's1'), ok('inactive', 's2'));
+    const read = (version: AdtReadVersion) =>
+      bufferedMembers(fake.members, kept, fake.metadata).sources.class.read(
+        { className: 'ZCL' },
+        version,
+      );
+    const active = await read('active');
+    const inactive = await read('inactive');
+    assert.equal(await read('active'), active);
+    assert.equal(await read('inactive'), inactive);
+    assert.deepStrictEqual(
+      fake.calls.metadata?.map((call) => [call.version, call.ifNoneMatch]),
+      [
+        ['active', undefined],
+        ['inactive', undefined],
+        ['active', 'm-active'],
+        ['inactive', 'm-inactive'],
+      ],
+    );
+    assert.equal(fake.calls.class?.length, 2);
   });
 
   it('a change between metadata and source is caught next read', async () => {
@@ -653,10 +880,11 @@ describe('the instance read buffer', () => {
     );
   });
 
-  it('an entry at the bound is kept', async () => {
+  it('an entry within the bound is kept', async () => {
     const fake = fakes();
     const kept = buffer(1);
-    const text = 'x'.repeat(524_288);
+    // Its text, key, ETag and overhead together stay under 1 MB.
+    const text = 'x'.repeat(524_288 - ENTRY_OVERHEAD_BYTES);
     script(fake, 'program', ok(text, 'e1'), notModified('e1'));
     const members = bufferedMembers(fake.members, kept, fake.metadata);
     await members.sources.program.read({ programName: 'ZBIG' }, undefined);
@@ -664,6 +892,26 @@ describe('the instance read buffer', () => {
     assert.deepStrictEqual(
       fake.calls.program?.map((call) => call.ifNoneMatch),
       [undefined, 'e1'],
+    );
+  });
+
+  it('no entry weighs nothing: empty texts still reach the bound', async () => {
+    const fake = fakes();
+    const kept = buffer(1);
+    // 1 MB / 256 bytes of overhead: fewer than 4 096 empty entries fit.
+    const count = 4_096;
+    for (let index = 0; index < count; index += 1)
+      script(fake, 'include', ok('', `e${index}`));
+    script(fake, 'include', ok('', 'e0'), notModified(`e${count - 1}`));
+    const members = bufferedMembers(fake.members, kept, fake.metadata);
+    const read = (index: number) =>
+      members.sources.include.read({ includeName: `ZI${index}` }, undefined);
+    for (let index = 0; index < count; index += 1) await read(index);
+    await read(0);
+    await read(count - 1);
+    assert.deepStrictEqual(
+      fake.calls.include?.slice(count).map((call) => call.ifNoneMatch),
+      [undefined, `e${count - 1}`],
     );
   });
 

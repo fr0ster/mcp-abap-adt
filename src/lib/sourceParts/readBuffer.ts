@@ -42,11 +42,12 @@ export type ClassMetadataReader = IAdtMetadataReadable<
   'className'
 >;
 
-/** A kept answer: SAP's response at the `200`, the `ETag` it stands on, its size. */
+/** A kept answer: SAP's response at the `200`, the `ETag` it stands on, its text's size. */
 interface Kept<V> {
   readonly response: IAdtSuccess<V>;
   readonly etag: string;
-  readonly bytes: number;
+  /** The kept text's length × 2. */
+  readonly textBytes: number;
 }
 
 type Entry =
@@ -55,11 +56,23 @@ type Entry =
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
+/**
+ * What every kept entry weighs beside its text, key and `ETag`: so no entry
+ * weighs nothing, and many small entries still reach the bound.
+ */
+export const ENTRY_OVERHEAD_BYTES = 256;
+
+/** An entry and its weight: text, key and `ETag` × 2, plus the overhead. */
+interface Weighed {
+  readonly entry: Entry;
+  readonly weight: number;
+}
+
 /** The answers one instance keeps, the entries used longest ago dropped first. */
 export class InstanceReadBuffer {
   private readonly bound: number;
   /** In order of use: the first is the one used longest ago. */
-  private readonly entries = new Map<string, Entry>();
+  private readonly entries = new Map<string, Weighed>();
   private used = 0;
 
   constructor(options: { maxMegabytes: number }) {
@@ -73,13 +86,13 @@ export class InstanceReadBuffer {
 
   /** The source kept under `key`. */
   source(key: string): Kept<IAdtWireResponse> | undefined {
-    const entry = this.entries.get(key);
+    const entry = this.entries.get(key)?.entry;
     return entry?.kind === 'source' ? entry.kept : undefined;
   }
 
   /** The outline kept under `key`. */
   outline(key: string): Kept<string> | undefined {
-    const entry = this.entries.get(key);
+    const entry = this.entries.get(key)?.entry;
     return entry?.kind === 'outline' ? entry.kept : undefined;
   }
 
@@ -89,13 +102,17 @@ export class InstanceReadBuffer {
    */
   keep(key: string, entry: Entry): void {
     this.drop(key);
-    if (entry.kept.bytes > this.bound) return;
-    this.entries.set(key, entry);
-    this.used += entry.kept.bytes;
+    const weight =
+      entry.kept.textBytes +
+      (key.length + entry.kept.etag.length) * 2 +
+      ENTRY_OVERHEAD_BYTES;
+    if (weight > this.bound) return;
+    this.entries.set(key, { entry, weight });
+    this.used += weight;
     for (const [oldest, held] of this.entries) {
       if (this.used <= this.bound) break;
       this.entries.delete(oldest);
-      this.used -= held.kept.bytes;
+      this.used -= held.weight;
     }
   }
 
@@ -104,7 +121,7 @@ export class InstanceReadBuffer {
     const held = this.entries.get(key);
     if (held === undefined) return;
     this.entries.delete(key);
-    this.used -= held.kept.bytes;
+    this.used -= held.weight;
   }
 }
 
@@ -135,18 +152,19 @@ function etagOf(answer: IAdtWireResponse): string | undefined {
 /** The size of a text as kept: its length × 2 bytes. */
 const bytesOf = (text: string): number => text.length * 2;
 
+/** A source to keep; none when its body is not text (it comes from the wire). */
 function sourceEntry(
   response: IAdtSuccess<IAdtWireResponse>,
   etag: string,
-): Entry {
+): Entry | undefined {
   const { data } = response.getResult().value;
-  const bytes = typeof data === 'string' ? bytesOf(data) : 0;
-  return { kind: 'source', kept: { response, etag, bytes } };
+  if (typeof data !== 'string') return undefined;
+  return { kind: 'source', kept: { response, etag, textBytes: bytesOf(data) } };
 }
 
 function outlineEntry(response: IAdtSuccess<string>, etag: string): Entry {
-  const bytes = bytesOf(response.getResult().value);
-  return { kind: 'outline', kept: { response, etag, bytes } };
+  const textBytes = bytesOf(response.getResult().value);
+  return { kind: 'outline', kept: { response, etag, textBytes } };
 }
 
 type ReadOptions = {
@@ -205,8 +223,11 @@ function keptReader<TConfig, TRequired extends keyof TConfig & string>(
         return held.response;
       }
       const etag = etagOf(result.value);
-      if (etag === undefined) buffer.drop(key);
-      else buffer.keep(key, sourceEntry(answer, etag));
+      keepOrDrop(
+        buffer,
+        key,
+        etag === undefined ? undefined : sourceEntry(answer, etag),
+      );
       return answer;
     },
   };
@@ -256,7 +277,8 @@ function classValidator(
  * A read that stands on the class metadata `ETag`: the metadata first; a
  * `304` with an entry standing on the `ETag` it was asked with answers the
  * kept response; otherwise the body is read whole and kept on the `ETag` the
- * metadata just answered. A failure of either drops the class's entries.
+ * metadata just answered. A failure of either — answered or thrown — drops
+ * the class's entries; a thrown one is rethrown as it is.
  */
 async function standingOnClass<V>(
   buffer: InstanceReadBuffer,
@@ -266,7 +288,10 @@ async function standingOnClass<V>(
   own: {
     readonly key: string;
     readonly held: Kept<V> | undefined;
-    readonly entry: (response: IAdtSuccess<V>, etag: string) => Entry;
+    readonly entry: (
+      response: IAdtSuccess<V>,
+      etag: string,
+    ) => Entry | undefined;
     readonly read: () => Promise<IAdtResponse<V>>;
   },
 ): Promise<IAdtResponse<V>> {
@@ -274,7 +299,10 @@ async function standingOnClass<V>(
     buffer.drop(keyOf('class', [className], version));
     buffer.drop(keyOf('outline', [className], version));
   };
-  const { sent, answer: metadata } = await validate(className, version);
+  const { sent, answer: metadata } = await settled(
+    () => validate(className, version),
+    dropClass,
+  );
   if (!metadata.ok) {
     dropClass();
     return metadata;
@@ -282,18 +310,44 @@ async function standingOnClass<V>(
   const confirmed = metadata.getResult().notModified === true;
   const { held } = own;
   if (confirmed && held !== undefined && held.etag === sent) {
-    buffer.keep(own.key, own.entry(held.response, held.etag));
+    keepOrDrop(buffer, own.key, own.entry(held.response, held.etag));
     return held.response;
   }
   const current = confirmed ? sent : etagOf(metadata.getResult().value);
-  const answer = await own.read();
+  const answer = await settled(own.read, dropClass);
   if (!answer.ok) {
     dropClass();
     return answer;
   }
-  if (current === undefined) buffer.drop(own.key);
-  else buffer.keep(own.key, own.entry(answer, current));
+  keepOrDrop(
+    buffer,
+    own.key,
+    current === undefined ? undefined : own.entry(answer, current),
+  );
   return answer;
+}
+
+/** `work`'s answer; on a throw, `onThrow` first, then the same value rethrown. */
+async function settled<T>(
+  work: () => Promise<T>,
+  onThrow: () => void,
+): Promise<T> {
+  try {
+    return await work();
+  } catch (thrown) {
+    onThrow();
+    throw thrown;
+  }
+}
+
+/** Keep `entry` under `key`, or empty the key when there is none to keep. */
+function keepOrDrop(
+  buffer: InstanceReadBuffer,
+  key: string,
+  entry: Entry | undefined,
+): void {
+  if (entry === undefined) buffer.drop(key);
+  else buffer.keep(key, entry);
 }
 
 /**

@@ -226,15 +226,18 @@ it('without the header or the argument the write and the unlock are refused, sen
   assert.equal(poolSize(), 1);
 });
 
-it('a request with another credential (a renewed token) works on the held connection: same SAP session, the lock kept, the write sent with the new credential', async () => {
+it('a request with a renewed credential of the same user (a new password) works on the held connection: same SAP session, the lock kept, the write sent with the new credential', async () => {
   const { lockHandle, stateHandle } = await lock();
   const lockedWith = lockRequests()[0]?.authorization;
   assert.equal(lockedWith?.startsWith('Basic '), true);
   const renewed = {
-    'x-sap-url': s.standIn.url,
-    'x-sap-client': '100',
-    'x-sap-jwt-token': 'renewed-token',
+    ...basicHeaders(s.standIn.url),
+    'x-sap-password': 'renewed-password',
   };
+  const renewedWith = `Basic ${Buffer.from(
+    `${renewed['x-sap-login']}:renewed-password`,
+  ).toString('base64')}`;
+  assert.notEqual(renewedWith, lockedWith);
   const updated = await s.call(
     'HandlerUpdate',
     { ...UPDATE, lock_handle: lockHandle },
@@ -244,7 +247,7 @@ it('a request with another credential (a renewed token) works on the held connec
   assert.equal(puts().length, 1);
   const session = lockRequests()[0]?.session;
   assert.equal(puts()[0]?.session, session);
-  assert.equal(puts()[0]?.authorization, 'Bearer renewed-token');
+  assert.equal(puts()[0]?.authorization, renewedWith);
   assert.ok(puts()[0]?.url.includes(`lockHandle=${lockHandle}`));
   // Nothing logged off: the session lives on.
   assert.deepStrictEqual(s.standIn.loggedOff(), []);
@@ -257,7 +260,7 @@ it('a request with another credential (a renewed token) works on the held connec
   assert.equal(unlocked.isError, false);
   assert.equal(unlocks().length, 1);
   assert.equal(unlocks()[0]?.session, session);
-  assert.equal(unlocks()[0]?.authorization, 'Bearer renewed-token');
+  assert.equal(unlocks()[0]?.authorization, renewedWith);
   await until(() => poolSize() === 0);
 });
 

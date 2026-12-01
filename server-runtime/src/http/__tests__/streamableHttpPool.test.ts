@@ -23,7 +23,11 @@ import {
   CompositeHandlersRegistry,
   type HandlerEntry,
 } from '@mcp-abap-adt/lib/handlers';
-import type { InstanceState, StatePart } from '@mcp-abap-adt/lib/state';
+import {
+  type InstanceState,
+  STATE_UNAVAILABLE_WORDS,
+  type StatePart,
+} from '@mcp-abap-adt/lib/state';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -435,7 +439,7 @@ for (const [_mode, enableJsonResponse] of [
   );
 }
 
-describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secret', () => {
+describe('StreamableHttpServer pool over real HTTP: a handle reaches its state only for the identity that opened it', () => {
   let server: StreamableHttpServer;
   let url: URL;
   let previousType: string | undefined;
@@ -503,11 +507,14 @@ describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secre
     }
   }
 
-  it('a token request creates state; its handle reaches it from any credentials', async () => {
+  it('a token request creates state; another token of its system and client reaches it, a basic logon gets the unknown handle answer', async () => {
     const held = await call(token, 'PoolProbeHold');
     if (held.isError) throw new Error(held.text);
     const handle = JSON.parse(held.text).state_handle;
-    for (const headers of [token, basic('one'), basic('two')]) {
+    for (const headers of [
+      token,
+      { ...token, 'x-sap-jwt-token': 'header.renewed.signature' },
+    ]) {
       assert.deepStrictEqual(
         await call(headers, 'PoolProbeEcho', { state_handle: handle }),
         {
@@ -516,13 +523,17 @@ describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secre
         },
       );
     }
+    assert.deepStrictEqual(
+      await call(basic('one'), 'PoolProbeEcho', { state_handle: handle }),
+      { text: STATE_UNAVAILABLE_WORDS, isError: true },
+    );
     assert.equal(
       (server as unknown as { pool: { size(): number } }).pool.size(),
       1,
     );
   });
 
-  it('a basic request creates state; another login reaches it with the handle, and nobody without it', async () => {
+  it('a basic request creates state; its login with a renewed password reaches it, another login and an unknown handle get the same answer', async () => {
     const held = await call(basic('one'), 'PoolProbeHold');
     if (held.isError) throw new Error(held.text);
     const handle = JSON.parse(held.text).state_handle;
@@ -530,6 +541,14 @@ describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secre
       (await call(basic('two'), 'PoolProbeEcho', { state_handle: handle }))
         .text,
       handle,
+    );
+    assert.deepStrictEqual(
+      await call(
+        { ...basic('one'), 'x-sap-login': 'SAPUSER02' },
+        'PoolProbeEcho',
+        { state_handle: handle },
+      ),
+      { text: STATE_UNAVAILABLE_WORDS, isError: true },
     );
     const other = await call(token, 'PoolProbeEcho', {
       state_handle: 'F'.repeat(32),

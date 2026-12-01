@@ -1,0 +1,211 @@
+# Spec: partial reads reuse what SAP has not changed; descriptions name the code's structure
+
+Implements `2026-12-01-partial-read-buffer-goal.md`. The goal's invariants bind this spec; where
+the spec and the goal differ, the goal wins.
+
+## 1. Releases, in order
+
+1. **interfaces-adt, minor**: a conditional read option and a "not modified" result (§2).
+2. **adt-clients, minor**: the conditional read on every reader the partial reads use, and on a
+   class's metadata (§3). Depends on 1 as published.
+3. **mcp-abap-adt 26.0.1**: the buffer, its option, the descriptions and the start's words (§4–§7).
+   Depends on 2 as published. No tool, parameter or answer changes.
+
+Each package depends on the one before only as published on the registry.
+
+## 2. interfaces-adt: the contract
+
+Types and documentation only; the package holds no logic.
+
+- **`ifNoneMatch?: string | undefined`** joins the read options of `IAdtReadable.read`, of
+  `IAdtReadable.readMetadata`, and `IReadOptions`. It is documented beside `ifMatch`: "the `ETag`
+  of an answer the caller holds; sent as `If-None-Match`. SAP answers `304` with no body when what
+  it holds still carries that `ETag`, and the whole answer otherwise." The measured coverage goes
+  into the doc comment: which reads answer `304` on premise and in the cloud, and that a class's
+  `source/main` may answer `200` (the goal's "What SAP offers").
+- **`notModified?: true | undefined`** joins `IAdtResult`. Present only when the read was sent
+  with `ifNoneMatch` and SAP answered `304`. Its `value` is then the member's reading of an empty
+  body, and the caller keeps what it holds. A read sent without `ifNoneMatch` never carries it.
+
+## 3. adt-clients: the conditional read
+
+- Every reader of the analyzer's `IncludeReaders` sends `If-None-Match: <ifNoneMatch>` when the
+  option is given and nothing when it is absent. These are class, its four local includes,
+  interface, program, include, function include, function module and function group. So does
+  `readMetadata` on a class. The request is otherwise unchanged: same URL, same `Accept`, same
+  version query.
+- With `ifNoneMatch` given, the request admits `304` (`validateStatus`: 2xx and 304). Without it,
+  admission stays as it is today, so a `304` stays impossible there.
+- A `304` is a success: the result carries `notModified: true`, and the `analyse` strategy is not
+  asked to judge an empty body as absence. The answer's headers (its `ETag`) are passed on as SAP
+  sent them.
+- Tests:
+  - At the request seam: the header is sent exactly when the option is given, `304` is admitted
+    only then, and `notModified` is set only on a `304`.
+  - Live, on premise and in the cloud, on test objects the environment creates and deletes: each
+    reader answers `notModified` to its own `ETag`; a changed object answers `200` with a new
+    `ETag`; a class's metadata answers `notModified` to its own `ETag`; a class's `source/main` is
+    accepted as answered, `200` or `304`.
+
+## 4. mcp-abap-adt: the read buffer
+
+### 4.1 The owner
+
+`InstanceReadBuffer` (`src/lib/sourceParts/readBuffer.ts`) holds the instance's kept answers.
+
+- **Construction:** `new InstanceReadBuffer({ maxMegabytes })`, a positive whole number; the
+  constructor throws otherwise.
+- **Entry:** keyed by reader, object identity (the reader's config names, upper-cased) and read
+  version (`active`, `inactive`, `workingArea`, or absent). An entry holds either the whole
+  response of a `200` and the `ETag` it carried, or, for a class's outline, the outline response
+  and the class metadata `ETag` it stands on.
+- **Size:** an entry is counted by the length of its text × 2 bytes. Keeping an entry that would
+  pass the bound drops the entries used longest ago first. An entry larger than the bound is not
+  kept.
+- **Lifetime:** no timer, no expiry. It is not a `StatePart`, so it never holds an instance
+  alive. It ends with the instance.
+
+### 4.2 What each read does
+
+The buffer wraps the members `analyzerMembersOn` builds (§4.3). The analyzer, and an embedder's
+`codeAnalyzer` factory, receive the wrapped members and see the same answer types as today.
+
+**An include, a program, an interface, a function module or a function group read**
+(`localTypes`, `localDefinitions`, `localMacros`, `localTestClass`, `interface`, `program`,
+`include`, `functionInclude`, `functionModule`, `functionGroup`):
+
+| Held | Sent | SAP answers | Returned | Kept |
+|---|---|---|---|---|
+| nothing | the read | `200` with `ETag` | SAP's answer | that answer and its `ETag` |
+| nothing | the read | `200` without `ETag` | SAP's answer | nothing |
+| an entry | the read, `ifNoneMatch` = its `ETag` | `304` | the kept answer | the entry, marked used |
+| an entry | the read, `ifNoneMatch` = its `ETag` | `200` | SAP's answer | replaced as in the first two rows |
+| either | the read | a failure | the failure, as it is | the entry dropped |
+
+**A class's own source** (`class`). It stands on the class metadata `ETag`:
+
+1. Read the class's metadata with `ifNoneMatch` = the held metadata `ETag`, if any, in the read's
+   version.
+2. If it answered `304` and a source entry stands on that `ETag`, return the kept source.
+3. Otherwise read `source/main` (unconditional) and keep it on the `ETag` the metadata just
+   answered. Nothing is kept when the metadata answered no `ETag`.
+4. A failure of either request is returned as it is and drops the class's entries.
+
+The validator is read before the body. A change between the two requests leaves the kept source
+newer than its `ETag`, and the next metadata read answers `200`.
+
+**An outline** (`outline.getObjectOutline`): a class's (`CLAS/OC`) follows the same four steps
+with the outline in place of the source. Every other type's outline is read as today, unkept.
+
+**One metadata request per class per call.** The members of one call (one analyzer) remember the
+class metadata answer of that call, so the outline and the source of one class share a single
+conditional request. That memory ends with the call.
+
+**What the answer says.** A kept answer is the response SAP sent at the `200`, and SAP confirmed
+it on this read. The answer's `etag` and `source_hash` are the ones the response carries, as
+today.
+
+### 4.3 Where it applies
+
+- `analyzerMembersOn(variant, logger, buffer?)` wraps the members when a buffer is given and the
+  members are built over the call's own connection. Members built over an envelope (a batch) read
+  whole, as today; a `304` inside a multipart answer is not measured.
+- Only an HTTP connection gets a buffer. An RFC connection reads whole, as today, until its
+  conditional read is measured.
+- `codeAnalyzerOf(context)` passes `context.readBuffer`.
+
+### 4.4 Who holds it
+
+`HandlerContext.readBuffer?: InstanceReadBuffer`.
+
+| Host | Buffer |
+|---|---|
+| stdio | one per process instance, made at start |
+| SSE | one per instance |
+| HTTP, long session | one per long-session instance, made with it |
+| HTTP, one instance per request | none: nothing outlives the request |
+| Embedder | `readBuffer?: InstanceReadBuffer \| false` (`EmbeddableMcpServer`); absent: the instance makes its own with the default bound (as `heldLocks`); `false`: none |
+
+No buffer is shared between instances or between SAP users.
+
+### 4.5 The option
+
+Two shared rows in every binary's table (`src/lib/config`), documented in the config README:
+
+- **`READ_BUFFER_ROW`**: `--read-buffer` / `MCP_READ_BUFFER` / YAML `read-buffer.enabled`. A
+  flag, default `true`; `false` turns the buffer off and every partial read reads whole.
+- **`READ_BUFFER_MB_ROW`**: `--read-buffer-mb` / `MCP_READ_BUFFER_MB` / YAML `read-buffer.mb`. A
+  positive whole number, default `64`. It is the bound of §4.1, and is refused when the buffer is
+  off.
+
+The launchers hand both to the hosts, which make the buffer per §4.4.
+
+## 5. Descriptions
+
+Function only, no negations; the structure each read gives named in the purpose.
+
+`PARTIAL_PAIRS` (`src/lib/compact/sourceParts.ts`), the outline half of each pair:
+
+| Type | Words |
+|---|---|
+| CLASS | reads the structure of a class: its sections, methods, attributes, types and events |
+| INTERFACE | reads the structure of an interface: its methods, attributes, types and events |
+| PROGRAM | reads the structure of a program: its includes, forms, local classes and events |
+| INCLUDE | reads the structure of an include: its forms, local classes and other elements |
+| FUNCTION_GROUP | reads the structure of a function group: its includes, function modules and other elements |
+
+Each list names what that type's outline answers. The plan checks each against a live outline of
+that type before the words are fixed. The element halves and `FUNCTION_MODULE` stay as they are.
+
+`READ_PART_WORDS` (`src/lib/compact/compactSchemas.ts`), `object_structure`: "object_structure
+(the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*,
+object_name*)". The field words of `object_adt_type` and `object_name` keep naming the part. The
+low-level `GetObjectStructure` purpose already names the repository structure and stays.
+
+## 6. The start's words
+
+`startConnectionWords` (`server-runtime/src/stdio/launcher.ts`): before the generic line, a
+thrown value whose `code` is `ADT_SESSION_ERROR.NOT_CONNECTED` gets fixed words. The value comes
+from outside the type system, so it is read at runtime:
+
+> Destination "<destination>" could not be connected at start: SAP accepted the logon but opened
+> no ABAP session (ADT_NOT_CONNECTED). A system opens a limited number of sessions per user.
+
+No message of the error reaches the words.
+
+## 7. Tests
+
+- **Unit** (`InstanceReadBuffer`, the wrapped members with fake readers):
+  - every row of §4.2's table;
+  - the class sequence: validator before body, one metadata request per class per call, a `200`
+    of the metadata re-reading the source and the outline;
+  - envelope members and RFC unbuffered;
+  - the bound dropping the entry used longest ago;
+  - `false` and the option off.
+
+  Each rule is broken once on purpose to see its test fail.
+- **Option rows**: the parameter-table tests for the two rows, including a refused bound with the
+  buffer off.
+- **Start words**: a thrown `NOT_CONNECTED` gives §6's words; any other error keeps today's line.
+- **Live**, on premise and in the cloud, through `HandlerGetPartial` on test objects the
+  environment creates and deletes:
+  - a second read of the same parts sends only conditional requests and answers as the first;
+  - an include changed between two reads is the one re-read, and the answer shows the change;
+  - a class changed between two reads re-reads its source and outline.
+
+  Request counts are taken from the connection's log of requests.
+- The description words are pinned by the existing description tests, updated.
+
+## 8. Documentation
+
+- The release changes these docs:
+  - `README.md`, `docs/user-guide/CLI_OPTIONS.md` and `docs/configuration/YAML_CONFIG.md`: the
+    option.
+  - `src/lib/config/README.md`: the rows.
+  - The `EmbeddableMcpServer` docs: `readBuffer`.
+  - `docs/architecture/ARCHITECTURE.md`: the buffer's owner and lifetime.
+  - `CHANGELOG.md`: 26.0.1.
+- The sentence "No hashing, no cache, …" of `2026-11-28-source-parts-spec.md` no longer holds for
+  the analyzer's readers; that document is checked for whether it is still active, and deleted if
+  not.
+- This spec, its plan and the goal are deleted before the release.

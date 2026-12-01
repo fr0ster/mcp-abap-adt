@@ -46,6 +46,9 @@ the code's outline, and which SAP refuses for classes and interfaces (`500`
   user, keyed by object, include and read version. It ends with the instance. No timer and no
   expiry; a bound on what one instance keeps drops the oldest first. Keeping it does not by
   itself keep an instance alive.
+- **The buffer can be switched off**: a server option stated like the other server options (the
+  command line, the environment, the configuration file, and the embedder's option), on unless
+  stated off. Off, every partial read reads whole, as today.
 - **The conditional read is adt-clients'**, declared in interfaces-adt: a read option carrying the
   `ETag` and an answer that says "not modified". The server sends no request of its own.
 - **A transport that cannot ask conditionally reads whole**, as today (RFC until measured).

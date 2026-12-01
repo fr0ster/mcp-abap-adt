@@ -26,6 +26,7 @@ import {
   MAX_SESSION_KEEP_ALIVE_MINUTES,
   parseSessionKeepAliveMinutes,
 } from '../sessionKeepAlive';
+import { DEFAULT_READ_BUFFER_MB } from '../sourceParts/readBuffer.js';
 import {
   DEFAULT_STATE_IDLE_MINUTES,
   MAX_STATE_IDLE_MINUTES,
@@ -1174,9 +1175,6 @@ export const READ_BUFFER_MB_CLI = '--read-buffer-mb';
 export const READ_BUFFER_MB_ENV = 'MCP_READ_BUFFER_MB';
 export const READ_BUFFER_MB_YAML = 'read-buffer.mb';
 
-/** Megabytes the read buffer of one instance holds unless it is told otherwise. */
-export const READ_BUFFER_DEFAULT_MB = 64;
-
 /** The refusal of a read-buffer bound, in fixed words: the value is never echoed. */
 export function readBufferMbRefusal(name: string): string {
   return `Invalid ${name}: must be a whole number of megabytes from 1`;
@@ -1214,7 +1212,7 @@ export const READ_BUFFER_MB_ROW: Parameter = {
   kind: 'custom',
   parse: parseReadBufferMb,
   valueHint: '=<megabytes>',
-  default: READ_BUFFER_DEFAULT_MB,
+  default: DEFAULT_READ_BUFFER_MB,
   section: 'OPTIONS',
   help: 'The most megabytes of source one instance keeps in the read buffer; when a new source does not fit, the least recently used are dropped. A whole number from 1. Default (not given or blank): 64. Refused when the buffer is off (--read-buffer=false).',
 };
@@ -1245,7 +1243,7 @@ export function readBufferSettings(
   }
   const mb = values.readBufferMb;
   return {
-    maxMegabytes: typeof mb === 'number' ? mb : READ_BUFFER_DEFAULT_MB,
+    maxMegabytes: typeof mb === 'number' ? mb : DEFAULT_READ_BUFFER_MB,
   };
 }
 

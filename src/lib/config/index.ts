@@ -70,7 +70,6 @@ export {
   parametersTemplate,
   parseReadBufferMb,
   READ_BUFFER_CLI,
-  READ_BUFFER_DEFAULT_MB,
   READ_BUFFER_ENV,
   READ_BUFFER_MB_CLI,
   READ_BUFFER_MB_ENV,

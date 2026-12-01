@@ -154,7 +154,8 @@ function claimOf(
 /**
  * The most characters a token's payload segment may have: the HTTP
  * header limit Node applies by default (`--max-http-header-size`, 16 KiB),
- * so no payload the server accepts is cut, and nothing larger is parsed.
+ * so with that default no payload the server accepts is cut; nothing larger
+ * is parsed (a larger token, under a raised limit, gives no identity).
  */
 const MAX_PAYLOAD_CHARS = 16 * 1024;
 

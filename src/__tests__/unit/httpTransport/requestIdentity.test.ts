@@ -191,7 +191,9 @@ describe('who a request calls as', () => {
           Buffer.from('"}'),
         ]).toString('base64url'),
       ),
-      // Deep nesting: the parse or its check throws a RangeError.
+      // Deep nesting within the bound: an array, so no `sub` and no identity,
+      // and nothing throws out. (A depth that would overflow the stack is
+      // larger than the bound and is refused before the parse.)
       withPayload(
         Buffer.from('['.repeat(3000) + ']'.repeat(3000)).toString('base64url'),
       ),

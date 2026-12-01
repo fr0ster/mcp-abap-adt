@@ -185,8 +185,10 @@ export interface EmbeddableMcpServerBaseOptions {
    * source-parts reads (`GetSourcePart`, the outline views) keep, used only
    * when SAP answers `304` to the conditional request standing for one.
    * Created by the embedder for this instance alone —
-   * `new InstanceReadBuffer({ maxMegabytes })` — never shared with another
-   * instance or another SAP user. It reads through the call's own HTTP
+   * `new InstanceReadBuffer({ maxMegabytes })` — one buffer per instance,
+   * never passed to another instance: its entries are this instance's.
+   * Nothing checks it at run time (as `heldLocks` and `envelopes`). It
+   * reads through the call's own HTTP
    * connection only; an envelope and an RFC connection read whole. Absent:
    * the instance makes its own with `DEFAULT_READ_BUFFER_MB`, as it is
    * constructed (as `heldLocks`). `false`: none, every read is whole.

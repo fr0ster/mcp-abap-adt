@@ -141,6 +141,10 @@ describe('which connections read through the buffer (codeAnalyzerOf)', () => {
     assert.deepStrictEqual(sent(own), BUFFERED_SENT);
   });
 
+  // The analyzer here is a stub: this proves the factory's rule (another
+  // connection object reads whole). That AdtCodeAnalyzer calls the factory
+  // over a different object for its navigation $batch is the analyzer's
+  // contract (adt-code-analyzer), not proven here.
   it('an envelope connection reads whole', async () => {
     const readBuffer = new InstanceReadBuffer({ maxMegabytes: 1 });
     const own = httpConnection(BUFFERED_ANSWERS);
@@ -270,12 +274,14 @@ describe("the embedder's buffer (EmbeddableMcpServer readBuffer)", () => {
 
   it('the buffer given is the one read through', async () => {
     const readBuffer = new InstanceReadBuffer({ maxMegabytes: 1 });
-    // The buffer filled by one instance answers another given the same one.
-    const first = httpConnection(BUFFERED_ANSWERS.slice(0, 2));
-    await callTimes(wiredServer(first, { readBuffer }), 1);
-    const second = httpConnection(BUFFERED_ANSWERS.slice(2));
-    await callTimes(wiredServer(second, { readBuffer }), 1);
-    assert.deepStrictEqual(sent(second), [[CLASS_URL, 'm1']]);
+    const connection = httpConnection(BUFFERED_ANSWERS);
+    await callTimes(wiredServer(connection, { readBuffer }), 2);
+    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
+    // What the instance kept is in the buffer it was given.
+    assert.ok(
+      (readBuffer as unknown as { entries: Map<string, unknown> }).entries
+        .size > 0,
+    );
   });
 
   it('readBuffer: false gives none', async () => {

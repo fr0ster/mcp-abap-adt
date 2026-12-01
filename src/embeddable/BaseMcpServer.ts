@@ -724,8 +724,9 @@ export abstract class BaseMcpServer extends McpServer {
     longSession?: LongSession | undefined;
     /**
      * The read buffer of this instance (spec §4.4), created by the host for
-     * this instance alone (never shared between instances or SAP users):
-     * the answers the source-parts reads keep, used only when SAP answers
+     * this instance alone: one buffer per instance, never passed to another
+     * instance — its entries are this instance's (not checked at run time,
+     * as `heldLocks`). The answers the source-parts reads keep, used only when SAP answers
      * `304` to the conditional request standing for one. Not state: it
      * keeps no instance alive. Absent: the instance makes its own, with
      * `DEFAULT_READ_BUFFER_MB`; `false`: none, every read is whole.

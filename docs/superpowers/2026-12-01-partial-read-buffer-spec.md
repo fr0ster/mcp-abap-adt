@@ -5,8 +5,8 @@ the spec and the goal differ, the goal wins.
 
 ## 1. Releases, in order
 
-1. **interfaces-adt, minor**: a conditional read option and a "not modified" result (§2).
-2. **adt-clients, minor**: the conditional read on every reader the partial reads use, and on a
+1. **interfaces-adt, patch** (a control option on the existing reads; no new member): a conditional read option and a "not modified" result (§2).
+2. **adt-clients, patch**: the conditional read on every reader the partial reads use, and on a
    class's metadata (§3). Depends on 1 as published.
 3. **mcp-abap-adt 26.0.1**, a patch: it fixes reads that download what SAP has not changed, descriptions that lead the model to the wrong read, and the start's words; the option only switches the fix off: the buffer, its option, the descriptions and the start's words (§4–§7).
    Depends on 2 as published. No tool, parameter or answer changes.

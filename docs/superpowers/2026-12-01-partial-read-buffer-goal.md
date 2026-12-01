@@ -55,5 +55,8 @@ the code's outline, and which SAP refuses for classes and interfaces (`500`
 - **The descriptions say what each read gives**: the partial read names the code's structure it
   reads (for a class its sections, methods, attributes and types; each type its own elements),
   and `object_structure` names the repository tree it reads. Function only, no negations.
-- For mcp-abap-adt this is one patch: the buffer and the descriptions. No tool, parameter or
-  answer changes.
+- **A stdio start that fails names its cause.** When SAP accepts the logon but opens no session
+  (no session cookie, the connection's `ADT_NOT_CONNECTED`), the start says so in fixed words
+  for that code, as a tool call's answer does; today it says only the error's class, `Error`.
+- For mcp-abap-adt this is one patch: the buffer, the descriptions and the start's words. No
+  tool, parameter or answer changes.

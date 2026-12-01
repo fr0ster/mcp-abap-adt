@@ -23,7 +23,7 @@ existing live harnesses.
 
 ## Global constraints
 
-- **Order:** interfaces-adt minor → adt-clients minor → mcp-abap-adt 26.1.0. Each depends on the
+- **Order:** interfaces-adt minor → adt-clients minor → mcp-abap-adt 26.0.1. Each depends on the
   one before only as published on the registry; no link, `file:` or `npm link`.
 - **One PR per repository:**
   - interfaces-adt: one in `~/prj/mcp-abap-adt-interfaces` (`packages/interfaces-adt`).
@@ -146,7 +146,7 @@ existing live harnesses.
 - [ ] Bump the minor version, write the dated CHANGELOG entry, update the README's read section.
   Commit, push, PR, CI, review. After approval, merge and tag; the owner publishes.
 
-## Part C: mcp-abap-adt 26.1.0 (after Part B is published)
+## Part C: mcp-abap-adt 26.0.1 (after Part B is published)
 
 ### Task 4: `InstanceReadBuffer` and the buffered members
 
@@ -321,7 +321,7 @@ How the test works:
 - Modify: `README.md`, `docs/user-guide/CLI_OPTIONS.md`, `docs/configuration/YAML_CONFIG.md`,
   `docs/architecture/ARCHITECTURE.md` (the buffer's owner and lifetime), and the embedder docs
   that list `EmbeddableMcpServer` options.
-- Modify: `CHANGELOG.md`: a dated 26.1.0 entry naming the buffer, the option, the words, the start
+- Modify: `CHANGELOG.md`: a dated 26.0.1 entry naming the buffer, the option, the words, the start
   words, and the `cross-spawn` 7.1.2 lockfile fix (GHSA-ghv9-86vm-4v8m).
 - Delete: this plan, the spec and the goal. Also `2026-11-28-source-parts-spec.md` if it is no
   longer active; check that it has no unimplemented section first.
@@ -329,9 +329,9 @@ How the test works:
 - [ ] Update the docs and the CHANGELOG.
 - [ ] Run the release gate:
   - build, `test:check`, lint, `npm test`, `npm audit`;
-  - the full integration run (`npm run test:integration`) on premise and in the cloud, as for any
-    minor; every failure is fixed before the tag;
+  - the live files this change touches, run on premise and in the cloud (a patch); every failure
+    is fixed before the tag;
   - check the lockfile for `"link": true` and for anything not from the registry;
   - every dependency range resolves on the registry.
 - [ ] Delete the working documents, carrying what they still owe into the PR description.
-- [ ] Commit, push, watch CI. After the owner's review, merge and tag 26.1.0; the owner publishes.
+- [ ] Commit, push, watch CI. After the owner's review, merge and tag 26.0.1; the owner publishes.

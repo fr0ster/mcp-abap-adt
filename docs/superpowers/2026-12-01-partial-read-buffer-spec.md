@@ -173,10 +173,11 @@ A call never reads another identity's entries.
 server forms the handle; the consumer sends the credentials with every request, and the server
 stores none. `InstancePool` records, for each instance, the identity of the request that made it
 (`requestIdentityOf`: the system URL through the platform `URL` parser — scheme and host
-lower-cased, default port dropped, trailing slashes removed — the client, absent as `''`, and
+lower-cased, default port dropped, trailing slashes removed, the query kept, user, password and
+fragment never in it; a URL the parser refuses gives no identity — the client, absent as `''`, and
 for basic the login, trimmed and upper-cased; for a JWT, system and client only: which token
-reaches a handle is the consumer's). A request whose identity differs gets exactly the answer
-an unknown handle gets (`state is not available`); nothing is sent, and the kept instance, its
+reaches a handle is the consumer's). An absent identity, on either side, never matches. A request
+whose identity differs gets exactly the answer an unknown handle gets (`state is not available`); nothing is sent, and the kept instance, its
 SAP session, locks and long session are untouched. The same user's renewed credential (a new
 password, another JWT on the same system and client) reaches the instance and is taken. So a
 long session is one system, client and user: another needs its own handle, and a consumer may

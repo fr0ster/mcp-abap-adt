@@ -1362,7 +1362,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="getenhancements-read-only-enhancement"></a>
 #### GetEnhancements (Read-Only / Enhancement)
-**Description:** [read-only] Reads the enhancement implementations of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked.
+**Description:** [read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked.
 
 **Source:** `src/handlers/enhancement/readonly/handleGetEnhancements.ts`
 
@@ -1408,7 +1408,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="checkfunctionmodule-read-only-function"></a>
 #### CheckFunctionModule (Read-Only / Function)
-**Description:** [read-only] Checks the syntax of an ABAP function module of a function group (FUGR).
+**Description:** [read-only] Checks the syntax of an ABAP function module (FUGR) of a function group (FUGR).
 
 **Source:** `src/handlers/function/high/handleCheckFunctionModule.ts`
 
@@ -1473,7 +1473,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="listfunctionmodules-read-only-function-include"></a>
 #### ListFunctionModules (Read-Only / Function Include)
-**Description:** [read-only] Lists the function modules of an ABAP function group (FUGR), at its active version.
+**Description:** [read-only] Lists the function modules (FUGR) of an ABAP function group (FUGR), at its active version.
 
 **Source:** `src/handlers/function_include/readonly/handleListFunctionModules.ts`
 
@@ -1544,7 +1544,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="getmainprograms-read-only-include"></a>
 #### GetMainPrograms (Read-Only / Include)
-**Description:** [read-only] Reads the main programs of an ABAP include (PROG): each program (PROG) that includes it, or the function group (FUGR) it belongs to. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
+**Description:** [read-only] Reads the main programs (PROG) of an ABAP include (PROG): each program that includes it, or the function group (FUGR) it belongs to. With envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.
 
 **Source:** `src/handlers/include/readonly/handleGetMainPrograms.ts`
 
@@ -2135,7 +2135,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="gettypeinfo-read-only-system"></a>
 #### GetTypeInfo (Read-Only / System)
-**Description:** [read-only] Reads the DDIC definition of a type name: each data element (DTEL), domain (DOMA), structure (TABL) or table type of that name, its inactive version where one exists.
+**Description:** [read-only] Reads the DDIC definition of a type name: each data element (DTEL), domain (DOMA), structure (TABL) or table type (TTYP) of that name, its inactive version where one exists.
 
 **Source:** `src/handlers/system/readonly/handleGetTypeInfo.ts`
 
@@ -2833,7 +2833,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="createbehaviorimplementation-high-level-behavior-implementation"></a>
 #### CreateBehaviorImplementation (High-Level / Behavior Implementation)
-**Description:** Creates the RAP behavior implementation class of a behavior definition (BDEF), with its description, recorded in the transport given.
+**Description:** Creates the RAP behavior implementation class (CLAS) of a behavior definition (BDEF), with its description, recorded in the transport given.
 
 **Source:** `src/handlers/behavior_implementation/high/handleCreateBehaviorImplementation.ts`
 
@@ -3999,7 +3999,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="activatefunctionmodule-high-level-function"></a>
 #### ActivateFunctionModule (High-Level / Function)
-**Description:** Activates an ABAP function module of a function group (FUGR), so its inactive version is in force.
+**Description:** Activates an ABAP function module (FUGR) of a function group (FUGR), so its inactive version is in force.
 
 **Source:** `src/handlers/function/low/handleActivateFunctionModule.ts`
 
@@ -4028,7 +4028,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="checkfunctionmodule-high-level-function"></a>
 #### CheckFunctionModule (High-Level / Function)
-**Description:** [read-only] Checks the syntax of an ABAP function module of a function group (FUGR).
+**Description:** [read-only] Checks the syntax of an ABAP function module (FUGR) of a function group (FUGR).
 
 **Source:** `src/handlers/function/high/handleCheckFunctionModule.ts`
 

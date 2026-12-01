@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { TOOL_DEFINITION as GetObjectDraft } from '../../../handlers/common/readonly/handleGetObjectDraft';
 import { TOOL_DEFINITION as GetFunctionInclude } from '../../../handlers/function_include/readonly/handleGetFunctionInclude';
 import { TOOL_DEFINITION as GetInclude } from '../../../handlers/include/readonly/handleGetInclude';
+import { TOOL_DEFINITION as GetObjectStructure } from '../../../handlers/system/readonly/handleGetObjectStructure';
 import { NARROWINGS } from '../../../lib/access/narrowing';
 import {
   compactDeleteDescription,
@@ -196,7 +197,7 @@ describe('the outline words name the structure each read gives', () => {
   });
 });
 
-describe('a noun followed by "of" is the part of another thing, not the object', () => {
+describe('"structure of" is the structure of another thing, not a DDIC structure', () => {
   it('HandlerGetPartial reads "the structure of a class (CLAS)": no TABL', () => {
     const text = handlerGetPartialDefinitionFor(['CLASS']).description;
     assert.ok(
@@ -206,14 +207,30 @@ describe('a noun followed by "of" is the part of another thing, not the object',
     assert.equal(text.includes('(TABL)'), false, text);
   });
 
+  it('GetObjectStructure reads "the structure of an ABAP repository object": no TABL', () => {
+    const text = GetObjectStructure.description;
+    assert.ok(
+      text.includes('Reads the structure of an ABAP repository object'),
+      text,
+    );
+    assert.equal(text.includes('(TABL)'), false, text);
+  });
+
   it('a DDIC structure keeps its code', () => {
     assert.equal(
-      withTypeCodes('Reads a structure and its tables.'),
-      'Reads a structure (TABL) and its tables (TABL).',
+      withTypeCodes('Reads a structure and its structures.'),
+      'Reads a structure (TABL) and its structures.',
     );
     assert.equal(
       withTypeCodes('Creates a structure in a package.'),
       'Creates a structure (TABL) in a package (DEVC).',
+    );
+  });
+
+  it('every other noun followed by "of" keeps its code', () => {
+    assert.equal(
+      withTypeCodes('Checks a function module of a function group.'),
+      'Checks a function module (FUGR) of a function group (FUGR).',
     );
   });
 });

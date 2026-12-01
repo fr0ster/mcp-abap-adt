@@ -143,6 +143,65 @@ describe('the read buffer: on, with 64 megabytes, unless told otherwise', () => 
     );
   });
 
+  it('an explicit true beside a bound is the bound, not a refusal', () => {
+    assert.deepEqual(settings(['--read-buffer=true', '--read-buffer-mb=8']), {
+      maxMegabytes: 8,
+    });
+    assert.deepEqual(
+      settings([], { MCP_READ_BUFFER: 'true', MCP_READ_BUFFER_MB: '8' }),
+      { maxMegabytes: 8 },
+    );
+    assert.deepEqual(
+      settings([], {}, { 'read-buffer': { enabled: true, mb: 8 } }),
+      { maxMegabytes: 8 },
+    );
+  });
+
+  it('off and the bound in different sources are refused, naming each form', () => {
+    assert.equal(
+      refusal(['--read-buffer=false'], {}, { 'read-buffer': { mb: 8 } }),
+      'read-buffer.mb (config file) is given while --read-buffer turns the read buffer off: give one of them',
+    );
+    assert.equal(
+      refusal(
+        [],
+        { MCP_READ_BUFFER_MB: '8' },
+        {
+          'read-buffer': { enabled: false },
+        },
+      ),
+      'MCP_READ_BUFFER_MB is given while read-buffer.enabled (config file) turns the read buffer off: give one of them',
+    );
+    assert.equal(
+      refusal(['--read-buffer-mb=8'], { MCP_READ_BUFFER: 'false' }),
+      '--read-buffer-mb is given while MCP_READ_BUFFER turns the read buffer off: give one of them',
+    );
+  });
+
+  it('an empty bound counts as not given: the buffer off is not refused', () => {
+    assert.equal(settings(['--read-buffer=false', '--read-buffer-mb=']), false);
+    assert.equal(
+      settings([], { MCP_READ_BUFFER: 'false', MCP_READ_BUFFER_MB: '' }),
+      false,
+    );
+  });
+
+  it('the limits: 1 is accepted, the largest safe integer is accepted, one above it is refused', () => {
+    assert.deepEqual(settings(['--read-buffer-mb=1']), { maxMegabytes: 1 });
+    assert.deepEqual(
+      settings([`--read-buffer-mb=${Number.MAX_SAFE_INTEGER}`]),
+      { maxMegabytes: Number.MAX_SAFE_INTEGER },
+    );
+    assert.equal(
+      refusal([`--read-buffer-mb=${Number.MAX_SAFE_INTEGER + 2}`]),
+      'Invalid --read-buffer-mb: must be a whole number of megabytes from 1',
+    );
+    assert.equal(
+      refusal([], {}, { 'read-buffer': { mb: Number.MAX_SAFE_INTEGER + 2 } }),
+      'Invalid read-buffer.mb (config file): must be a whole number of megabytes from 1',
+    );
+  });
+
   it('every binary reads both rows, and its YAML template carries both keys', () => {
     for (const table of [CORE_PARAMETERS, HTTP_PARAMETERS, SSE_PARAMETERS]) {
       assert.ok(table.rows.includes(READ_BUFFER_ROW));

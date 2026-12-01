@@ -1157,7 +1157,8 @@ export const READ_BUFFER_YAML = 'read-buffer.enabled';
 /**
  * `--read-buffer` / `MCP_READ_BUFFER` / YAML `read-buffer.enabled`: whether
  * each instance keeps the sources a partial read fetched, so the next read
- * of the same object is served from memory. `true` or `false`, default
+ * of the same object downloads only what SAP answers changed (a kept text
+ * is used only on SAP's `304`). `true` or `false`, default
  * `true`; `false` reads every partial read whole. In every binary's table.
  */
 export const READ_BUFFER_ROW: Parameter = {
@@ -1168,7 +1169,7 @@ export const READ_BUFFER_ROW: Parameter = {
   kind: 'flag',
   default: true,
   section: 'OPTIONS',
-  help: 'Keeps in memory the source a partial read (a line range, a method, a search) fetched, so the next read of the same object under the same session is served without a request to SAP. true or false; on by default (an empty value counts as not given). false: every partial read reads the whole source from SAP. The size of the memory is --read-buffer-mb.',
+  help: 'Keeps in memory, per server instance, the sources a partial read (GetSourcePart, GetObjectOutline, compact HandlerGetPartial) fetched, with the ETag SAP answered. A later partial read of the same object asks SAP whether each kept text changed (If-None-Match) and downloads only what did: a kept text is used only when SAP answers 304 Not Modified on that read. true or false; on by default (an empty value counts as not given). false: every partial read reads whole. The size of the memory is --read-buffer-mb.',
 };
 
 export const READ_BUFFER_MB_CLI = '--read-buffer-mb';

@@ -405,8 +405,10 @@ export class StreamableHttpServer extends BaseMcpServer {
         // The request's own source, from its x-sap-* headers alone; `ping`
         // is a protocol-level check and answers without them.
         const context = isPing ? undefined : headerContext(req.headers);
-        // Who the request calls as (system, client, basic login): a handle
-        // reaches its instance only for the identity it was opened for.
+        // Who the request calls as — its system and client, and its user (a
+        // basic login, or a JWT's iss, sub and tenant): a handle reaches its
+        // instance only for the identity it was opened for; none (a ping, a
+        // URL or token that names no one) reaches no kept instance.
         const identity = isPing ? undefined : requestIdentityOf(req.headers);
 
         // The handle: the `x-mcp-state-handle` header first, else the

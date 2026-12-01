@@ -10,8 +10,9 @@
  * new one.
  * The handle identifies an LLM session's state; possession of it is not
  * authorization: it reaches its instance only for the identity the
- * instance was opened for — the request's system, client and basic login
- * (`requestIdentityOf`) — and an unknown handle and another's get the same
+ * instance was opened for — the request's system and client, and its user:
+ * a basic login, or a JWT's iss, sub and tenant (`requestIdentityOf`) —
+ * and an unknown handle and another's get the same
  * answer. There is no limit of ours: two
  * listeners of one SAP user meet as SAP answers them (see the debugger's
  * `ids.ts`). One request at a time per instance (the SDK binds one
@@ -261,8 +262,9 @@ export class InstancePool<T extends Poolable> {
   /**
    * `refuseUnknown` (a tool call): a handle that names no instance in the
    * pool — never one, or one whose state ended — or names one opened for
-   * another `identity` (the caller's system, client and basic login,
-   * `requestIdentityOf`), is refused here with `StateUnavailableError`,
+   * another `identity` (the caller's system, client and user — a basic
+   * login or a JWT's iss, sub and tenant —, `requestIdentityOf`), or a
+   * request with no identity at all, is refused here with `StateUnavailableError`,
    * before any instance is made or anything logs on; the answer is the same
    * whatever the handle was. Without a handle, a new instance as ever,
    * recorded as opened for `identity`.

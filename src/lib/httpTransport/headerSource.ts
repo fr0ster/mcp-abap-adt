@@ -107,19 +107,26 @@ export function headerContext(headers: RequestHeaders): ConnectionContext {
  * The SAP system a request names, as one string: `x-sap-url` through the
  * platform URL parser — scheme and host lower-cased, a default port
  * dropped (the parser's serialisation) — its path without trailing
- * slashes, and `x-sap-client` trimmed (absent: `''`). A URL the parser
- * refuses stands as given, trimmed. Kept apart from `adtSystemKey`, which
- * other keys (the header pairs, abapGit availability, background runs)
- * read as it is.
+ * slashes and its query as the parser serialises it; a fragment and a
+ * user or password are never in it. `x-sap-client` trimmed (absent:
+ * `''`). A URL the parser refuses names no system (`undefined`). Kept
+ * apart from `adtSystemKey`, which other keys (the header pairs, abapGit
+ * availability, background runs) read as it is.
  */
-export function requestSystemOf(url: string, client: string | undefined) {
+export function requestSystemOf(
+  url: string,
+  client: string | undefined,
+): { system: string | undefined; client: string } {
   const given = url.trim();
-  const parsed = URL.canParse(given) ? new URL(given) : undefined;
-  const system =
-    parsed === undefined
-      ? given
-      : `${parsed.protocol}//${parsed.host}${withoutTrailingSlashes(parsed.pathname)}`;
+  const system = URL.canParse(given)
+    ? systemOfParsed(new URL(given))
+    : undefined;
   return { system, client: (client ?? '').trim() };
+}
+
+/** What a parsed URL names: scheme, host, path, query — no user, password or fragment. */
+function systemOfParsed(parsed: URL): string {
+  return `${parsed.protocol}//${parsed.host}${withoutTrailingSlashes(parsed.pathname)}${parsed.search}`;
 }
 
 /**
@@ -128,9 +135,11 @@ export function requestSystemOf(url: string, client: string | undefined) {
  * its system and client (`requestSystemOf`), and for a basic logon its
  * login, trimmed and upper-cased as SAP keeps user names. A JWT logon is
  * its system and client alone: which token reaches a handle is the
- * consumer's. No secret is in it. Refused as `headerContext` refuses.
+ * consumer's. No secret is in it. A URL the parser refuses gives none
+ * (`undefined`): such a request reaches no kept instance. Refused as
+ * `headerContext` refuses.
  */
-export function requestIdentityOf(headers: RequestHeaders): string {
+export function requestIdentityOf(headers: RequestHeaders): string | undefined {
   refuseDestinationHeader(headers);
   if (!hasHeaderCredentials(headers)) {
     throw new ServerRefusal('credentials_required');
@@ -140,6 +149,7 @@ export function requestIdentityOf(headers: RequestHeaders): string {
     settings.url,
     header(headers, 'x-sap-client'),
   );
+  if (system === undefined) return undefined;
   const login =
     settings.authType === 'basic'
       ? (header(headers, 'x-sap-login') ?? '').trim().toUpperCase()

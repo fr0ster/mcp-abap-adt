@@ -51,6 +51,24 @@ describe('the system a request names', () => {
       assert.notEqual(requestSystemOf(url, undefined).system, plain, url);
   });
 
+  it("the query is the system's, as the parser writes it; a fragment is not", () => {
+    const plain = requestSystemOf('https://h.invalid', undefined).system;
+    const query = requestSystemOf(
+      'https://h.invalid?sap-client=200',
+      undefined,
+    ).system;
+    assert.notEqual(query, plain);
+    assert.equal(
+      requestSystemOf('https://H.invalid:443/?sap-client=200', undefined)
+        .system,
+      query,
+    );
+    assert.equal(
+      requestSystemOf('https://h.invalid#part', undefined).system,
+      plain,
+    );
+  });
+
   it("the client trimmed; absent is '' and another than '100'", () => {
     assert.equal(requestSystemOf('https://h.invalid', ' 100 ').client, '100');
     assert.equal(requestSystemOf('https://h.invalid', undefined).client, '');
@@ -98,10 +116,29 @@ describe('who a request calls as', () => {
     assert.notEqual(requestIdentityOf({ ...JWT, 'x-sap-client': '200' }), j);
   });
 
-  it('no secret is in it', () => {
-    for (const secret of [BASIC['x-sap-password'], JWT['x-sap-jwt-token']]) {
-      assert.ok(!requestIdentityOf(BASIC).includes(secret));
-      assert.ok(!requestIdentityOf(JWT).includes(secret));
+  it('no secret is in it: no password, token, URL user or URL password', () => {
+    const withUser = {
+      ...BASIC,
+      'x-sap-url': 'https://url-user:url-pass@host.invalid',
+    };
+    for (const headers of [BASIC, JWT, withUser]) {
+      const identity = requestIdentityOf(headers);
+      assert.equal(typeof identity, 'string');
+      for (const secret of [
+        BASIC['x-sap-password'],
+        JWT['x-sap-jwt-token'],
+        'url-user',
+        'url-pass',
+      ])
+        assert.ok(!String(identity).includes(secret), secret);
     }
+    assert.equal(requestIdentityOf(withUser), requestIdentityOf(BASIC));
+  });
+
+  it('a URL the parser refuses: no identity', () => {
+    assert.equal(
+      requestIdentityOf({ ...BASIC, 'x-sap-url': 'not a url' }),
+      undefined,
+    );
   });
 });

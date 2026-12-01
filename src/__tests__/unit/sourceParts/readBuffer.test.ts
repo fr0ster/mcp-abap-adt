@@ -299,7 +299,7 @@ describe('the instance read buffer', () => {
     );
   });
 
-  it('keys by read version', async () => {
+  it('keys by read version: active, inactive, workingArea and absent are four entries', async () => {
     const fake = fakes();
     const kept = buffer();
     script(
@@ -307,22 +307,34 @@ describe('the instance read buffer', () => {
       'localTypes',
       ok('inactive text', 'e-inactive'),
       ok('active text', 'e-active'),
+      ok('absent text', 'e-absent'),
+      ok('working text', 'e-working'),
       notModified('e-active'),
+      notModified('e-absent'),
       notModified('e-inactive'),
+      notModified('e-working'),
     );
     const members = bufferedMembers(fake.members, kept, fake.metadata);
     const config = { className: 'ZCL' };
     await members.sources.localTypes.read(config, 'inactive');
     await members.sources.localTypes.read(config, 'active');
     await members.sources.localTypes.read(config, undefined);
+    await members.sources.localTypes.read(config, 'workingArea');
+    await members.sources.localTypes.read(config, 'active');
+    await members.sources.localTypes.read(config, undefined);
     await members.sources.localTypes.read(config, 'inactive');
+    await members.sources.localTypes.read(config, 'workingArea');
     assert.deepStrictEqual(
       fake.calls.localTypes?.map((call) => [call.version, call.ifNoneMatch]),
       [
         ['inactive', undefined],
         ['active', undefined],
-        [undefined, 'e-active'],
+        [undefined, undefined],
+        ['workingArea', undefined],
+        ['active', 'e-active'],
+        [undefined, 'e-absent'],
         ['inactive', 'e-inactive'],
+        ['workingArea', 'e-working'],
       ],
     );
   });

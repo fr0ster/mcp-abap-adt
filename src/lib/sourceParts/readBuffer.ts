@@ -108,7 +108,10 @@ export class InstanceReadBuffer {
   }
 }
 
-/** The key of an entry: the reader, the object's names upper-cased, the version. */
+/**
+ * The key of an entry: the reader, the object's names upper-cased, the
+ * version — `active`, `inactive`, `workingArea`, or absent (`-`), four keys.
+ */
 function keyOf(
   reader: string,
   names: readonly string[],
@@ -117,7 +120,7 @@ function keyOf(
   return [
     reader,
     ...names.map((name) => name.toUpperCase()),
-    version ?? 'active',
+    version ?? '-',
   ].join('\n');
 }
 

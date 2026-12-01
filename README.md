@@ -150,6 +150,7 @@ such as `CheckClass` in the same MCP call after SAP returns a CSRF 403 and the
 connector detects session replacement. See
 [Syntax checks after session loss](docs/user-guide/AUTHENTICATION.md#syntax-checks-after-session-loss).
 
+Coming from 26.0.0 over Streamable HTTP? From 26.0.1 a `state_handle` reaches its instance only with the system, client and user that opened it; a client that switches user or system on one handle opens a long session for each and switches by handle — see the [26.0.1 entry of the CHANGELOG](CHANGELOG.md#2601---2026-12-02).
 Coming from 25.x? See the [26.0 migration note](docs/MIGRATION-26.0.md) — compact `HandlerGet` no longer reads an outline or source parts: use `HandlerGetPartial`.
 Coming from 24.x? See the [25.0 migration note](docs/MIGRATION-25.0.md) — the server chooses no limit of its own: `row_number` / `max_rows` of the data tools, `max_objects` of the memory snapshots and `row_number` of the AMDP data preview are required, and a call that relied on a default count or depth (`maxResults`, `max_results`, `max_depth`, `maxDepth`, `max_includes`, `top`, `max_findings`, `max_item_count`) or on 8 requests in flight (`--requests-in-flight`) passes it; the read-only binaries list every read.
 Coming from 23.x? See the [24.0 migration note](docs/MIGRATION-24.0.md) — an RFC destination states its address (`SAP_ASHOST` and `SAP_SYSNR`, or the message-server keys), `SAP_CLIENT` and `SAP_LANGUAGE`, and no `SAP_URL`; over MCP two arguments become required (`CreateDomain`'s `package_name`, compact `HandlerCreate` `BEHAVIOR_IMPLEMENTATION`'s `behavior_definition`) and a few tools declare arguments their handlers already read; compact `HandlerSearch` and `HandlerWhereUsed` became `HandlerSystem`'s `search_object` and `where_used`, beside six reads compact did not have; an embedder writes a tool's `inputSchema` in zod, builds an entry with `defineTool`, calls it as `entry.call(context, args)` and registers it with `registerTool(server, entry)`.
@@ -390,6 +391,16 @@ ADT batch, the package walks with descriptions), the server keeps one request in
 consumer sets more: `--requests-in-flight=<requests>` (`MCP_REQUESTS_IN_FLIGHT`, YAML
 `requests.inFlight`). Over RFC it is always one. 24.2.2 and earlier kept 8.
 
+A model that reads a large object in parts (`GetSourcePart`, `GetObjectOutline`, compact
+`HandlerGetPartial`) reads the same includes again and again. Each server instance keeps what
+those reads fetched — every source on the `ETag` SAP answered with it, a class's source and outline
+on its metadata's `ETag` — and the next read asks SAP with `If-None-Match`: a text SAP answers
+`304 Not Modified` for comes from what was kept, anything else is read anew. Nothing kept is used
+without SAP's `304` on that read. It is on by default, only over HTTP (RFC reads whole), per
+instance and per SAP user; `--read-buffer=false` (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`)
+turns it off, `--read-buffer-mb=<megabytes>` (`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`, default
+64) bounds it. See [CLI options: Read Buffer](docs/user-guide/CLI_OPTIONS.md#read-buffer).
+
 ## Prompts
 
 Every binary lists MCP prompts beside its tools: ready-made requests an MCP client offers the
@@ -522,7 +533,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 
 **Server and sessions**:
 - **⏳ Background runs**: `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun` — the long reads answer a `run_handle` at once (see [Long reads run in the background](#long-reads-run-in-the-background)); a class or program run may go on in the background too
-- **🔗 Long session over Streamable HTTP** (`mcp-abap-adt-http`, `-compact-http` and their `-ro`): every tool takes an optional `state_handle` argument that routes the call to the instance holding that state (a lock, a batch, a debug session); `SessionOpen` / `SessionClose` (compact: `HandlerSession`) keep one instance and its SAP session for a run of calls and log it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
+- **🔗 Long session over Streamable HTTP** (`mcp-abap-adt-http`, `-compact-http` and their `-ro`): every tool takes an optional `state_handle` argument that routes the call to the instance holding that state (a lock, a batch, a debug session); `SessionOpen` / `SessionClose` (compact: `HandlerSession`) keep one instance and its SAP session for a run of calls and log it off at the close, or at the idle bound. A handle reaches its instance only with the system, client and user that opened it. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
 - **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, and in the write binaries `LogoffLeftoverSession` — the SAP sessions an ended process left
 - **📦 Batch mode** (compact binaries): `HandlerBatch` — see [Batch mode](#batch-mode)
 - **💬 MCP prompts**: nine prompts beside the tools — see [Prompts](#prompts)

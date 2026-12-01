@@ -241,15 +241,12 @@ describe('the token user path: one decode, for the identity alone', () => {
     'tokenUserFlow',
   );
   /** The findings of one fixture, scanned as production with itself as the site. */
-  const scanned = (file: string, withContext = false) => {
+  const scanned = (file: string) => {
     const program = createDerivationProgram([file]);
     return scanDerivations(program, [file], new Set([file]), {
       file: rel(file),
       reader: 'tokenUserOf',
       identity: 'requestIdentityOf',
-      ...(withContext && {
-        context: { builder: 'headerContext', property: 'requestIdentity' },
-      }),
     }).map((found) => ({
       form: found.form,
       rule: found.rule,
@@ -259,36 +256,6 @@ describe('the token user path: one decode, for the identity alone', () => {
 
   it('accepts the one path: the decode in tokenUserOf, its result to the pool identity alone', () => {
     assert.deepEqual(scanned(path.join(root, 'clean', 'onePath.ts')), []);
-  });
-
-  it("accepts the identity in the named builder's returned context property", () => {
-    assert.deepEqual(
-      scanned(path.join(root, 'clean', 'contextIdentity.ts'), true),
-      [],
-    );
-  });
-
-  it('refuses the context property when the site names none', () => {
-    assert.deepEqual(scanned(path.join(root, 'clean', 'contextIdentity.ts')), [
-      {
-        form: 'decode',
-        rule: 'decode',
-        text: "requestIdentityOf's result used beyond the pool identity",
-      },
-    ]);
-  });
-
-  it('refuses the same property returned by another function', () => {
-    assert.deepEqual(
-      scanned(path.join(root, 'refused', 'contextElsewhere.ts'), true),
-      [
-        {
-          form: 'decode',
-          rule: 'decode',
-          text: "requestIdentityOf's result used beyond the pool identity",
-        },
-      ],
-    );
   });
 
   it('refuses tokenUserOf called outside requestIdentityOf', () => {

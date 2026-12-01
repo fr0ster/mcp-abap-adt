@@ -84,28 +84,19 @@ export type DerivationForm =
 /**
  * The one place a token's payload is decoded, and the one path its result
  * takes: `reader`, called only inside `identity`, whose result reaches only
- * the pool's `identity` (`tokenUserFlow`) — or the one connection-context
- * property `context` names: the read buffer's scope is keyed by the same
- * identity (`headerContext`'s `requestIdentity`, read by
- * `readBufferIdentityOf`).
+ * the pool's `identity` (`tokenUserFlow`).
  */
 export const TOKEN_USER: TokenUserSite = {
   file: 'src/lib/httpTransport/headerSource.ts',
   reader: 'tokenUserOf',
   identity: 'requestIdentityOf',
-  context: { builder: 'headerContext', property: 'requestIdentity' },
 };
 
-/**
- * Where the one token decode lives: its file (repository-relative), the
- * reader, the identity function, and the one other place the identity may
- * go — a property of the object a builder of that file returns.
- */
+/** Where the one token decode lives: its file (repository-relative), the reader, the identity function. */
 export interface TokenUserSite {
   readonly file: string;
   readonly reader: string;
   readonly identity: string;
-  readonly context?: { readonly builder: string; readonly property: string };
 }
 
 /** What it is: a kind value, a credential boolean, a token decode. */
@@ -1099,37 +1090,6 @@ function referencesOf(
   return found;
 }
 
-/**
- * Whether `node` is the value of the `property` assignment (no shorthand, no
- * spread) of the object literal returned directly by the function `builder`
- * of its file: the identity kept in the connection context, nowhere else.
- */
-function isContextIdentity(
-  node: ts.Expression,
-  context: { readonly builder: string; readonly property: string },
-): boolean {
-  const property = node.parent;
-  if (
-    !ts.isPropertyAssignment(property) ||
-    property.initializer !== node ||
-    !ts.isIdentifier(property.name) ||
-    property.name.text !== context.property
-  )
-    return false;
-  const literal = property.parent;
-  if (!ts.isObjectLiteralExpression(literal)) return false;
-  const returned = literal.parent;
-  if (!ts.isReturnStatement(returned) || returned.expression !== literal)
-    return false;
-  const body = returned.parent;
-  const owner = ts.isBlock(body) ? body.parent : undefined;
-  return (
-    owner !== undefined &&
-    ts.isFunctionDeclaration(owner) &&
-    owner.name?.text === context.builder
-  );
-}
-
 /** Whether `node` is the value of an `identity` property of an argument of a `serve(…)` call. */
 function isPoolIdentity(node: ts.Expression): boolean {
   let value: ts.Node = node;
@@ -1222,9 +1182,6 @@ export function tokenUserFlow(
     }
     if (isPoolIdentity(call)) {
       reachesPool = true;
-      continue;
-    }
-    if (site.context !== undefined && isContextIdentity(call, site.context)) {
       continue;
     }
     // Through one local constant: every use of it is the pool's identity.

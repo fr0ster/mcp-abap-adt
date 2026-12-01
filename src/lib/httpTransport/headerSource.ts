@@ -15,6 +15,7 @@ import type {
   ConnectionSource,
   ResolvedConnection,
 } from '../../embeddable/ConnectionContext';
+import { withoutTrailingSlashes } from '../adtHeaders/systemKey';
 import { failureLogLine } from '../auth/answerFailure';
 import { failureOf, readGuarded } from '../auth/failures';
 import {
@@ -100,6 +101,50 @@ export function headerContext(headers: RequestHeaders): ConnectionContext {
     source: headerSource(headers),
     sessionDigest: sessionDigestOf(headers),
   };
+}
+
+/**
+ * The SAP system a request names, as one string: `x-sap-url` through the
+ * platform URL parser — scheme and host lower-cased, a default port
+ * dropped (the parser's serialisation) — its path without trailing
+ * slashes, and `x-sap-client` trimmed (absent: `''`). A URL the parser
+ * refuses stands as given, trimmed. Kept apart from `adtSystemKey`, which
+ * other keys (the header pairs, abapGit availability, background runs)
+ * read as it is.
+ */
+export function requestSystemOf(url: string, client: string | undefined) {
+  const given = url.trim();
+  const parsed = URL.canParse(given) ? new URL(given) : undefined;
+  const system =
+    parsed === undefined
+      ? given
+      : `${parsed.protocol}//${parsed.host}${withoutTrailingSlashes(parsed.pathname)}`;
+  return { system, client: (client ?? '').trim() };
+}
+
+/**
+ * Who a request's `x-sap-*` headers call as, for routing it to a kept
+ * instance (spec §4.4; the owner's rule: a handle is not authorization):
+ * its system and client (`requestSystemOf`), and for a basic logon its
+ * login, trimmed and upper-cased as SAP keeps user names. A JWT logon is
+ * its system and client alone: which token reaches a handle is the
+ * consumer's. No secret is in it. Refused as `headerContext` refuses.
+ */
+export function requestIdentityOf(headers: RequestHeaders): string {
+  refuseDestinationHeader(headers);
+  if (!hasHeaderCredentials(headers)) {
+    throw new ServerRefusal('credentials_required');
+  }
+  const { settings } = credentialFromHeaders(headers);
+  const { system, client } = requestSystemOf(
+    settings.url,
+    header(headers, 'x-sap-client'),
+  );
+  const login =
+    settings.authType === 'basic'
+      ? (header(headers, 'x-sap-login') ?? '').trim().toUpperCase()
+      : null;
+  return JSON.stringify([system, client, login]);
 }
 
 /** The headers whose values name the destination and its credential (`credentialFromHeaders`). */

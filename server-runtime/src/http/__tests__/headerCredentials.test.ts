@@ -272,10 +272,14 @@ describe('nothing is shared across requests', () => {
     assert.deepStrictEqual(routed, { text: 'h2', isError: false });
     assert.equal(standIn.authorizationOf('h2'), basicOf('USER_B', 'pass-b'));
 
-    const asToken = await call(token('token-c.payload.sig'), 'HeldProbe', {
-      id: 'h3',
-      state_handle: handle,
-    });
+    // The held connection's system and client: a request naming another
+    // (or none, where the instance's names one) is refused
+    // connection_target_changed (`connectionTargetChanged.test.ts`).
+    const asToken = await call(
+      { ...token('token-c.payload.sig'), 'x-sap-client': '100' },
+      'HeldProbe',
+      { id: 'h3', state_handle: handle },
+    );
     assert.deepStrictEqual(asToken, { text: 'h3', isError: false });
     assert.equal(standIn.authorizationOf('h3'), 'Bearer token-c.payload.sig');
   });

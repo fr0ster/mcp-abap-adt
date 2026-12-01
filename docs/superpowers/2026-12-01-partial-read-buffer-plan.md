@@ -399,7 +399,14 @@ How the test works:
   `docs/architecture/ARCHITECTURE.md` (the buffer's owner and lifetime), and the embedder docs
   that list `EmbeddableMcpServer` options.
 - Modify: `CHANGELOG.md`: a dated 26.0.1 entry naming the buffer, the option, the words, the start
-  words, and the `cross-spawn` 7.1.2 lockfile fix (GHSA-ghv9-86vm-4v8m).
+  words, the `cross-spawn` 7.1.2 lockfile fix (GHSA-ghv9-86vm-4v8m; the server never reaches the
+  affected code, no user action), and the fix that binds a `state_handle` to the identity that
+  opened it (another system, client or basic user on a handle gets the unknown-handle answer).
+- Modify: the docs that still describe the handle as a bearer secret:
+  `docs/user-guide/CLIENT_CONFIGURATION.md` (~85), `docs/user-guide/DEBUGGER.md` (~67),
+  `docs/user-guide/BATCH_MODE.md` (~565), `docs/user-guide/HANDLERS_MANAGEMENT.md` (~334),
+  `SECURITY.md` (~119) — the handle reaches its instance only with the identity that opened it;
+  plus a migration note for HTTP consumers that switch user or system on one handle.
 - Delete: this plan, the spec and the goal. Also `2026-11-28-source-parts-spec.md` if it is no
   longer active; check that it has no unimplemented section first.
 
@@ -412,3 +419,10 @@ How the test works:
   - every dependency range resolves on the registry.
 - [ ] Delete the working documents, carrying what they still owe into the PR description.
 - [ ] Commit, push, watch CI. After the owner's review, merge and tag 26.0.1; the owner publishes.
+
+## After the release (separate task)
+
+- cloud-llm-hub, a patch of its own: the embedder contract of 26.0.1 — one read buffer and one
+  injected connection per SAP user (an embedded instance shared between users gives them one
+  identity); check Hub's embedding against it, and its handling of the handle binding. Carry this
+  into the PR description of #416 when the working documents are deleted.

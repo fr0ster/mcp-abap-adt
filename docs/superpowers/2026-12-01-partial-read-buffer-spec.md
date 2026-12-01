@@ -17,7 +17,10 @@ Each package depends on the one before only as published on the registry.
 
 26.0.1 also takes `cross-spawn` 7.1.2 in the lockfile, nested under `@modelcontextprotocol/sdk`
 (its range `^7.0.5`). This closes GHSA-ghv9-86vm-4v8m (critical; 7.0.0–7.0.6). The release
-gate runs `npm audit` again, and the CHANGELOG names the advisory.
+gate runs `npm audit` again, and the CHANGELOG names the advisory. The server never reaches the
+affected code: only the SDK's `StdioClientTransport` spawns through cross-spawn, and the server
+uses `StdioServerTransport`; the npm package ships no lockfile, so a fresh install already
+resolves 7.1.2. The CHANGELOG line asks nothing of users.
 
 ## 2. interfaces-adt: the contract
 
@@ -167,7 +170,9 @@ the SAP system and user the call runs as, and holds no secret:
 | Embedder | the injected connection object |
 | none of these | no buffer: the call reads whole |
 
-A call never reads another identity's entries.
+A call never reads another identity's entries: a kept text reaches only the SAP user (system,
+client, user) it was read for, and only after SAP answered `304` to that user on this read. A
+user with ADT access to the system holds the display authorization the read needs.
 
 **A `state_handle` reaches its kept HTTP instance only for the identity that opened it.** The
 server forms the handle; the consumer sends the credentials with every request, and the server

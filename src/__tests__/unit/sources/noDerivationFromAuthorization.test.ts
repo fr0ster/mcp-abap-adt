@@ -1,13 +1,18 @@
 /**
  * Nothing is derived from the authorization (the owner's rule): the system
+ * kind, and any server behaviour, is never derived from credentials — the
  * kind comes only from what the consumer states, never from the credential
  * type, the token or its claims. The scan
  * (`helpers/authorizationDerivationScan.ts`) runs on the TypeScript program
  * with its type checker over every package's production `src`, `scripts` and
  * `tools`, and over every test-helper tree (each `helpers` directory under a
  * `__tests__` directory): no kind value is produced from a credential read,
- * there or in a test helper; no production code decodes a token. No
- * allowlist: a finding is fixed in the code.
+ * there or in a test helper. A JWT's payload is decoded in exactly one
+ * place, `tokenUserOf` in `src/lib/httpTransport/headerSource.ts`, whose
+ * result feeds only the request identity that binds a state_handle — never
+ * a system kind, never routing or any other behaviour; a decode anywhere
+ * else, or that result reaching anything but the identity, is a finding,
+ * fixed in the code.
  *
  * The check covers kind inference and production token decoding only. The
  * credential plumbing that reads which credential the consumer supplied —
@@ -114,7 +119,7 @@ describe('production and the test helpers', () => {
     );
   });
 
-  it('derives no kind from a credential and decodes no token', () => {
+  it('derives no kind from a credential, and decodes a token only in tokenUserOf, for the request identity alone', () => {
     assert.deepEqual(findings, []);
   });
 });
@@ -177,6 +182,10 @@ describe('the scan refuses each form, and only those', () => {
     uaaUrl: [{ form: 'return', rule: 'kind' }],
     decode: [
       { form: 'decode', rule: 'decode' },
+      { form: 'decode', rule: 'decode' },
+      { form: 'decode', rule: 'decode' },
+    ],
+    decodeForwarded: [
       { form: 'decode', rule: 'decode' },
       { form: 'decode', rule: 'decode' },
     ],

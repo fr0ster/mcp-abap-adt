@@ -1,8 +1,13 @@
 /**
- * Nothing is derived from the authorization (the owner's rule): no system
- * kind is produced from a credential read, and no production code decodes a
- * token. Read on the TypeScript program with its type checker — what a name
- * resolves to, never what it is called.
+ * Nothing is derived from the authorization (the owner's rule): the system
+ * kind, and any server behaviour, is never derived from credentials. No
+ * system kind is produced from a credential read. A JWT's payload is decoded
+ * in exactly one place, `tokenUserOf` in `src/lib/httpTransport/headerSource.ts`,
+ * whose result feeds only the request identity that binds a state_handle
+ * (`requestIdentityOf`, its result reaching only the pool's `identity`) —
+ * never a system kind, never routing or any other behaviour. Read on the
+ * TypeScript program with its type checker — what a name resolves to, never
+ * what it is called.
  *
  * **A credential read** is a read whose symbol the checker resolves to one of
  * the declared authorization properties (`CREDENTIAL_DECLARATIONS`: every
@@ -40,7 +45,13 @@
  *   kind; a credential choice is a `switch` or a condition on the field
  *   itself, used where it stands, which stays allowed;
  * - `decode` (production only): `split('.')`, `atob`, `Buffer.from(…,
- *   'base64…')` or `JSON.parse` applied to a derived value.
+ *   'base64…')`, `JSON.parse`, or a call of a function that hands its
+ *   parameter to `JSON.parse` (`parseJson`), applied to a derived value —
+ *   anywhere but inside `tokenUserOf` (`TOKEN_USER`); and `tokenUserOf` or
+ *   `requestIdentityOf` reached by anything but the identity's own path
+ *   (`tokenUserFlow`): `tokenUserOf` called only inside `requestIdentityOf`,
+ *   whose result goes only to an `identity` property of a `serve(…)` call's
+ *   argument, directly or through one local constant.
  *
  * Its limit: a credential read reaching a kind through another module, or
  * through an untyped value, is beyond this check and left to review.
@@ -60,6 +71,17 @@ export type DerivationForm =
   | 'return'
   | 'comparison'
   | 'decode';
+
+/**
+ * The one place a token's payload is decoded, and the one path its result
+ * takes: `reader`, called only inside `identity`, whose result reaches only
+ * the pool's `identity` (`tokenUserFlow`).
+ */
+export const TOKEN_USER = {
+  file: 'src/lib/httpTransport/headerSource.ts',
+  reader: 'tokenUserOf',
+  identity: 'requestIdentityOf',
+} as const;
 
 /** What it is: a kind value, a credential boolean, a token decode. */
 export type DerivationRule = 'kind' | 'credential-boolean' | 'decode';
@@ -820,12 +842,82 @@ class FileScan {
       }
       return false;
     }
+    if (
+      first !== undefined &&
+      this.forwardsToJsonParse(callee) &&
+      this.derived(first)
+    ) {
+      return true;
+    }
     return (
       ts.isIdentifier(callee) &&
       callee.text === 'atob' &&
       first !== undefined &&
       this.derived(first)
     );
+  }
+
+  /**
+   * Whether `callee` resolves to a function that hands its first parameter
+   * to `JSON.parse` (`parseJson`): followed into its module, so a parse of
+   * a token part is a decode wherever the parse itself is written.
+   */
+  private forwardsToJsonParse(callee: ts.Expression): boolean {
+    const symbol = this.symbolOf(callee);
+    const declaration = symbol?.valueDeclaration;
+    if (
+      declaration === undefined ||
+      !isFunctionLike(declaration) ||
+      declaration.body === undefined
+    ) {
+      return false;
+    }
+    const parameter = declaration.parameters[0];
+    if (parameter === undefined || !ts.isIdentifier(parameter.name)) {
+      return false;
+    }
+    const parameterSymbol = this.checker.getSymbolAtLocation(parameter.name);
+    let forwards = false;
+    const visit = (node: ts.Node): void => {
+      if (forwards) return;
+      if (ts.isCallExpression(node)) {
+        const inner = strip(node.expression);
+        const argument = node.arguments[0];
+        if (
+          ts.isPropertyAccessExpression(inner) &&
+          inner.name.text === 'parse' &&
+          ts.isIdentifier(strip(inner.expression)) &&
+          (strip(inner.expression) as ts.Identifier).text === 'JSON' &&
+          argument !== undefined &&
+          ts.isIdentifier(strip(argument)) &&
+          this.checker.getSymbolAtLocation(strip(argument)) === parameterSymbol
+        ) {
+          forwards = true;
+          return;
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(declaration.body);
+    return forwards;
+  }
+
+  /** Whether `node` is inside `tokenUserOf` of its file (`TOKEN_USER`). */
+  private insideTokenUser(node: ts.Node): boolean {
+    if (rel(this.source.fileName) !== TOKEN_USER.file) return false;
+    for (
+      let current = node.parent;
+      current !== undefined;
+      current = current.parent
+    ) {
+      if (
+        ts.isFunctionDeclaration(current) &&
+        current.name?.text === TOKEN_USER.reader
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private sinks(): void {
@@ -871,7 +963,11 @@ class FileScan {
             this.report('argument', 'kind', argument);
           }
         });
-        if (this.production && this.isDecode(node)) {
+        if (
+          this.production &&
+          this.isDecode(node) &&
+          !this.insideTokenUser(node)
+        ) {
           this.report('decode', 'decode', node);
         }
       }
@@ -907,7 +1003,219 @@ export function scanDerivations(
     }
     out.push(...new FileScan(checker, source, production.has(file)).scan());
   }
+  const productionSources = [...files]
+    .filter((file) => production.has(file))
+    .map((file) => program.getSourceFile(file))
+    .filter((source): source is ts.SourceFile => source !== undefined);
+  out.push(...tokenUserFlow(checker, productionSources));
   return out;
+}
+
+/** A finding of the token-user path at `node`. */
+function flowFinding(node: ts.Node, text: string): Derivation {
+  const source = node.getSourceFile();
+  const line =
+    source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+  return {
+    form: 'decode',
+    rule: 'decode',
+    where: `${rel(source.fileName)}:${line}`,
+    text,
+  };
+}
+
+/** The function declaration `name` at the top of `source`. */
+function functionNamed(
+  source: ts.SourceFile,
+  name: string,
+): ts.FunctionDeclaration | undefined {
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) {
+      return statement;
+    }
+  }
+  return undefined;
+}
+
+/** Every identifier of `sources` naming `target`, imports and exports left out. */
+function referencesOf(
+  checker: ts.TypeChecker,
+  sources: readonly ts.SourceFile[],
+  target: ts.Symbol,
+  declaration: ts.Node,
+): ts.Identifier[] {
+  const found: ts.Identifier[] = [];
+  for (const source of sources) {
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isIdentifier(node) &&
+        node !== declaration &&
+        !ts.isImportSpecifier(node.parent) &&
+        !ts.isExportSpecifier(node.parent) &&
+        !ts.isImportClause(node.parent)
+      ) {
+        // A shorthand property names its value's symbol through the checker.
+        let symbol = ts.isShorthandPropertyAssignment(node.parent)
+          ? checker.getShorthandAssignmentValueSymbol(node.parent)
+          : checker.getSymbolAtLocation(node);
+        if (symbol !== undefined && symbol.flags & ts.SymbolFlags.Alias) {
+          symbol = checker.getAliasedSymbol(symbol);
+        }
+        if (symbol === target) found.push(node);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return found;
+}
+
+/** Whether `node` is the value of an `identity` property of an argument of a `serve(…)` call. */
+function isPoolIdentity(node: ts.Expression): boolean {
+  let value: ts.Node = node;
+  while (
+    ts.isParenthesizedExpression(value.parent) ||
+    (ts.isConditionalExpression(value.parent) &&
+      value.parent.condition !== value)
+  ) {
+    value = value.parent;
+  }
+  const property = value.parent;
+  const named =
+    (ts.isShorthandPropertyAssignment(property) &&
+      property.name === value &&
+      property.name.text === 'identity') ||
+    (ts.isPropertyAssignment(property) &&
+      property.initializer === value &&
+      ts.isIdentifier(property.name) &&
+      property.name.text === 'identity');
+  if (!named || !ts.isObjectLiteralExpression(property.parent)) return false;
+  const call = property.parent.parent;
+  return (
+    ts.isCallExpression(call) &&
+    call.arguments.some((argument) => argument === property.parent) &&
+    ts.isPropertyAccessExpression(strip(call.expression)) &&
+    (strip(call.expression) as ts.PropertyAccessExpression).name.text ===
+      'serve'
+  );
+}
+
+/**
+ * The token user's one path (`TOKEN_USER`), over the production sources:
+ * `tokenUserOf` called only inside `requestIdentityOf`; each call of
+ * `requestIdentityOf` reaching only the pool's `identity`, directly or
+ * through one local constant all of whose uses do. Anything else is a
+ * finding, and so is a `requestIdentityOf` no pool identity takes.
+ */
+export function tokenUserFlow(
+  checker: ts.TypeChecker,
+  sources: readonly ts.SourceFile[],
+): Derivation[] {
+  const home = sources.find(
+    (source) => rel(source.fileName) === TOKEN_USER.file,
+  );
+  if (home === undefined) return [];
+  const reader = functionNamed(home, TOKEN_USER.reader);
+  const identity = functionNamed(home, TOKEN_USER.identity);
+  const found: Derivation[] = [];
+  if (reader?.name === undefined) return found;
+  const readerSymbol = checker.getSymbolAtLocation(reader.name);
+  if (readerSymbol === undefined) return found;
+  for (const reference of referencesOf(
+    checker,
+    sources,
+    readerSymbol,
+    reader.name,
+  )) {
+    const call = reference.parent;
+    let inside = false;
+    for (
+      let current: ts.Node | undefined = reference.parent;
+      current !== undefined;
+      current = current.parent
+    ) {
+      if (current === identity) inside = true;
+    }
+    if (
+      !ts.isCallExpression(call) ||
+      strip(call.expression) !== reference ||
+      !inside
+    ) {
+      found.push(
+        flowFinding(
+          reference,
+          `${TOKEN_USER.reader} outside ${TOKEN_USER.identity}`,
+        ),
+      );
+    }
+  }
+  if (identity?.name === undefined) return found;
+  const identitySymbol = checker.getSymbolAtLocation(identity.name);
+  if (identitySymbol === undefined) return found;
+  let reachesPool = false;
+  for (const reference of referencesOf(
+    checker,
+    sources,
+    identitySymbol,
+    identity.name,
+  )) {
+    const call = reference.parent;
+    if (!ts.isCallExpression(call) || strip(call.expression) !== reference) {
+      found.push(flowFinding(reference, `${TOKEN_USER.identity} not called`));
+      continue;
+    }
+    if (isPoolIdentity(call)) {
+      reachesPool = true;
+      continue;
+    }
+    // Through one local constant: every use of it is the pool's identity.
+    let value: ts.Node = call;
+    while (
+      ts.isParenthesizedExpression(value.parent) ||
+      (ts.isConditionalExpression(value.parent) &&
+        value.parent.condition !== value)
+    ) {
+      value = value.parent;
+    }
+    const variable = value.parent;
+    if (
+      ts.isVariableDeclaration(variable) &&
+      variable.initializer === value &&
+      ts.isIdentifier(variable.name) &&
+      ts.isVariableDeclarationList(variable.parent) &&
+      (variable.parent.flags & ts.NodeFlags.Const) !== 0
+    ) {
+      const constant = checker.getSymbolAtLocation(variable.name);
+      const uses =
+        constant === undefined
+          ? []
+          : referencesOf(
+              checker,
+              [variable.getSourceFile()],
+              constant,
+              variable.name,
+            );
+      if (uses.length > 0 && uses.every((use) => isPoolIdentity(use))) {
+        reachesPool = true;
+        continue;
+      }
+    }
+    found.push(
+      flowFinding(
+        call,
+        `${TOKEN_USER.identity}'s result used beyond the pool identity`,
+      ),
+    );
+  }
+  if (!reachesPool) {
+    found.push(
+      flowFinding(
+        identity.name,
+        `${TOKEN_USER.identity} reaches no pool identity`,
+      ),
+    );
+  }
+  return found;
 }
 
 /**

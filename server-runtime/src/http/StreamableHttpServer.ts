@@ -410,7 +410,8 @@ export class StreamableHttpServer extends BaseMcpServer {
         const identity = isPing ? undefined : requestIdentityOf(req.headers);
 
         // The handle: the `x-mcp-state-handle` header first, else the
-        // `tools/call` argument. A bearer value: never logged.
+        // `tools/call` argument. It reaches its instance only with the
+        // identity that opened it (`InstancePool`); never logged.
         let handle: string | undefined;
         try {
           handle = handleFrom(req.headers, body);

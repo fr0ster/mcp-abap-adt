@@ -282,7 +282,8 @@ export class InstanceState {
    * The user has not called for the whole bound: a complete stop, the same as
    * the stop tools' — the handle ends once nothing is held. What the disposal
    * could not undo is reported and kept for a retry (the bound arms again).
-   * The handle is a bearer secret and never reaches the log.
+   * The handle never reaches the log (over Streamable HTTP it reaches its
+   * instance only with the identity that opened it).
    */
   private async expire(): Promise<void> {
     const minutes = this.idleMinutes;

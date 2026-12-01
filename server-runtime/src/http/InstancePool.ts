@@ -171,8 +171,9 @@ export class InstancePool<T extends Poolable> {
   /** Instances whose terminal close ran: they left the pool for good. */
   private readonly closed = new WeakSet<T>();
   /**
-   * What a failure is named by: an ordinal per instance. Never the handle — it
-   * is a bearer secret, and these lines reach the log at shutdown.
+   * What a failure is named by: an ordinal per instance. Never the handle —
+   * it reaches its instance only with the identity that opened it, and is
+   * still never logged; these lines reach the log at shutdown.
    */
   private readonly ordinals = new WeakMap<T, number>();
   private nextOrdinal = 1;

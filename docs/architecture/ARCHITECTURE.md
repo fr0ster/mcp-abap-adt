@@ -517,7 +517,12 @@ gets exactly the unknown handle's answer, `state is not available`, before anyth
 instance — its SAP session, locks and long session — is untouched. The same user's renewed
 credential reaches the instance and is taken by its held connection; the server stores no
 credential. So one long session is one system, client and user; a consumer holds a handle for each
-and switches by handle. stdio and SSE instances serve one identity for their life.
+and switches by handle. An instance made for a request with no identity is never kept
+(`InstancePool.settle`): no handle could reach it, so whatever its call took — locks, a long
+session, a debug session — is undone after the call and its connections closed with a logoff, as
+a one-request instance's are; a request whose user cannot be read opens no held state. A `ping`
+carries no identity: with a handle it gets a fresh instance, which logs on nowhere. stdio and SSE
+instances serve one identity for their life.
 
 **The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps, per
 instance, what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
@@ -526,26 +531,31 @@ instance, what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutlin
 read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `notModified` on a
 `304`); a kept answer is returned only when SAP answered `304` on that read; a `200` with an `ETag`
 replaces it, a `200` without one keeps nothing, and a failure is returned as it is and drops the
-entry.
+entry. A class whose metadata read fails (answered or thrown — a `404` for a class that is gone,
+any other failure) drops its entries and its source or outline is read whole, nothing kept: it
+answers exactly as without the buffer, never with the metadata request's failure.
 
 | Host | Owner | Lifetime |
 |:---|:---|:---|
 | stdio | one buffer, made at start | the process |
 | SSE | one per SSE connection's instance | the connection |
-| Streamable HTTP | one per pooled instance, made with it (the routing server holds none) | the instance: a long session's calls on one `state_handle`; an instance that lasts one request ends with its buffer |
+| Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
 | embedder | `EmbeddableMcpServer`'s `readBuffer` (`InstanceReadBuffer \| false`); absent, the instance makes its own (`DEFAULT_READ_BUFFER_MB`) | the embedder's instance; one buffer per instance, never passed to another |
 
 - **Identity scope.** A call reads through `HandlerContext.readBuffer`, the instance's buffer seen
   through the call's identity (`readBufferIdentityOf`, `src/lib/sourceParts/readBufferIdentity.ts`):
-  over HTTP and SSE the request's session digest (SHA-256 of URL, client, login, password or JWT),
-  on stdio the destination, for an embedder the injected connection object. No identity: no
-  buffer, the call reads whole. One identity never reads another's entries.
+  over HTTP and SSE the user the request calls as (`ConnectionContext.requestIdentity`,
+  `requestIdentityOf`: the hash of system, client and user that binds a `state_handle`), so the
+  same user's renewed password or token keeps the kept texts; on stdio the destination; for an
+  embedder the injected connection object. No identity (a token that names no user, a URL the
+  parser refuses): no buffer, the call reads whole. One identity never reads another's entries.
 - **Only the call's own HTTP connection.** The members factory buffers only `context.connection`
   when it is not RFC; the analyzer's navigation `$batch`, an envelope, batch mode's and read
   envelopes' recorded calls read whole.
 - **No timer, no expiry.** It is not a `StatePart`, so it never keeps an instance alive; a bound in
   megabytes (`--read-buffer-mb`, default 64; an entry weighs its text, key and `ETag` × 2 bytes plus 256)
-  drops the entries used longest ago first. `--read-buffer=false` gives the hosts `false`: none.
+  drops the entries used longest ago first. The bound is per instance: N instances (SSE
+  connections, kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts `false`: none.
 
 > **Design invariant:** One MCP session always maps to one SAP system, and switching SAP systems within the same session is not a supported scenario.
 >

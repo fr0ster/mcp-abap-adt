@@ -396,13 +396,17 @@ A model that reads a large object in parts (`GetSourcePart`, `GetObjectOutline`,
 those reads fetched — every source on the `ETag` SAP answered with it, a class's source and outline
 on its metadata's `ETag` — and the next read asks SAP with `If-None-Match`: a text SAP answers
 `304 Not Modified` for comes from what was kept; a `200` is answered as SAP gave it and, with an
-`ETag`, replaces the kept text; a failure is answered as it is and drops it. Nothing kept is used
-without SAP's `304` on that read. It is on by default and only over HTTP (RFC reads whole). Each
-instance has its own, and a kept text reaches only the call's identity it was read for: over HTTP
-and SSE a digest of the request's credential headers, on stdio the destination, for an embedder
-its injected connection; a call with no identity reads whole. `--read-buffer=false` (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`)
-turns it off, `--read-buffer-mb=<megabytes>` (`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`, default
-64) bounds it. See [CLI options: Read Buffer](docs/user-guide/CLI_OPTIONS.md#read-buffer).
+`ETag`, replaces the kept text; a failure is answered as it is and drops it (a class SAP does not
+answer is read whole and answers as without the buffer). Nothing kept is used without SAP's `304`
+on that read. It is on by default and only over HTTP (RFC reads whole). Each instance has its own,
+and a kept text reaches only the call's identity it was read for: over HTTP and SSE the user the
+request calls as (system, client and user — a renewed password or token of the same user keeps
+it), on stdio the destination, for an embedder its injected connection; a call with no identity
+reads whole. Over Streamable HTTP it serves kept instances only (a long session, a call reaching
+one by its `state_handle`); a one-request call reads whole. `--read-buffer=false`
+(`MCP_READ_BUFFER`, YAML `read-buffer.enabled`) turns it off, `--read-buffer-mb=<megabytes>`
+(`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`, default 64) bounds each instance's buffer, so N
+instances hold up to N times it. See [CLI options: Read Buffer](docs/user-guide/CLI_OPTIONS.md#read-buffer).
 
 ## Prompts
 

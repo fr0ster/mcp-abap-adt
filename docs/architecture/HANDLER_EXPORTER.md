@@ -408,7 +408,8 @@ and class outlines the source-parts reads (`GetSourcePart`,
 `GetObjectOutline`, compact `HandlerGetPartial`) keep, each used only when SAP
 answers `304 Not Modified` to the conditional read standing for it on that
 call. Absent: the instance makes its own with `DEFAULT_READ_BUFFER_MB` (64).
-`false`: none, every read is whole. One buffer per instance:
+`false`: none, every read is whole. One buffer per instance, and the bound is
+each instance's: N instances hold up to N times it:
 
 ```typescript
 import {

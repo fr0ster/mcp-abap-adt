@@ -696,25 +696,32 @@ keeps what those reads fetched (`GetSourcePart`, `GetObjectOutline`, compact `Ha
 The next read of the same object sends each read with `If-None-Match: <that ETag>`. SAP answers
 `304 Not Modified` with no body for a text it still holds unchanged, and the kept text is used.
 A `200` is returned as SAP gave it and replaces the kept text when it carries an `ETag` (without one,
-nothing is kept); a failure is returned as it is and drops the kept text. A kept text is never used
+nothing is kept); a failure is returned as it is and drops the kept text. A class whose metadata SAP
+does not answer (a `404` for a class that is gone, any other failure) drops its kept texts and is read
+whole, so it answers exactly as without the buffer. A kept text is never used
 without SAP's `304` on that read: nothing by age, nothing on trust. Every other outline (a
 program's, an include's, a function group's, an interface's) and every whole read (`HandlerGet`,
 the `Get<Type>` tools) read whole, as before; no answer changes.
 
 - **Whose:** an instance's buffer is its own, never shared. Inside it a kept text reaches only the
-  identity of the call it was read for — over Streamable HTTP and SSE a digest of the request's
-  credential headers (system URL, client, login, password or token), so another credential is
-  another identity; on stdio the destination; for an embedder its injected connection. A call with no identity
-  reads whole.
+  identity of the call it was read for — over Streamable HTTP and SSE the user the request calls
+  as (system URL, client and user: a basic login, or a token's issuer, subject and tenant — the
+  same identity a `state_handle` is bound to), so the same user's renewed password or token keeps
+  the kept texts and another user, client or system does not; on stdio the destination; for an
+  embedder its injected connection. A call with no identity (a token that names no user, a URL
+  that cannot be parsed) reads whole.
 - **Where:** only over the call's own HTTP connection. RFC, ADT batch envelopes, batch mode and
   read envelopes read whole.
 - **How long:** no timer and no expiry. It ends with its instance: on stdio the process, on SSE the
-  connection, on Streamable HTTP the pooled instance — so over Streamable HTTP it serves the calls
-  on one `state_handle` (a long session, held state); a request without one is an instance of its
-  own and keeps nothing for the next.
+  connection, on Streamable HTTP the pooled instance. Over Streamable HTTP it serves kept instances
+  only: a call reads through it when its instance already holds state at the call's start (a long
+  session, a call reaching a kept instance by its `state_handle`); a request without one gets an
+  instance of its own for that request and reads whole, as in 26.0.0, sending no class metadata
+  request.
 - **How much:** `--read-buffer-mb` bounds each instance's buffer (default 64); a new entry that does
   not fit drops the entries used longest ago first, and an entry larger than the bound is not
-  kept.
+  kept. The bound is per instance: N instances (SSE connections, kept Streamable HTTP instances)
+  hold up to N times it.
 
 `--read-buffer=false` turns it off: every partial read reads whole. `--read-buffer-mb` beside it is
 refused at startup.

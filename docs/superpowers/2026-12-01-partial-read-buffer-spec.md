@@ -180,11 +180,16 @@ stores none. `InstancePool` records, for each instance, the identity of the requ
 (`requestIdentityOf`: the system URL through the platform `URL` parser — scheme and host
 lower-cased, default port dropped, trailing slashes removed, the query kept, user, password and
 fragment never in it; a URL the parser refuses gives no identity — the client, absent as `''`, and
-for basic the login, trimmed and upper-cased; for a JWT, system and client only: which token
-reaches a handle is the consumer's). An absent identity, on either side, never matches. A request
-whose identity differs gets exactly the answer an unknown handle gets (`state is not available`); nothing is sent, and the kept instance, its
-SAP session, locks and long session are untouched. The same user's renewed credential (a new
-password, another JWT on the same system and client) reaches the instance and is taken. So a
+for basic the login, trimmed and upper-cased; for a JWT, the token's user — `iss`, `sub` and the
+tenant (`zid`, else `tid`) read from its payload without checking the signature, in `tokenUserOf`
+alone: they bind the handle, SAP verifies the token; a token without a readable `sub` gives no
+identity; all of it hashed, SHA-256, so no claim or login is held in plain text). An absent
+identity, on either side, never matches. A request whose identity differs gets exactly the answer
+an unknown handle gets (`state is not available`); nothing is sent, and the kept instance, its SAP
+session, locks and long session are untouched. The same user's renewed credential (a new
+password, a new JWT of the same user) reaches the instance and is taken. The system kind, and any
+other behaviour, is never derived from a credential; reading the token's user for this identity
+is the one decode of a token. So a
 long session is one system, client and user: another needs its own handle, and a consumer may
 hold several and switch between them by handle.
 

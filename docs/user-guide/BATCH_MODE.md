@@ -561,8 +561,9 @@ that never existed, or whose state ended — is answered `state is not available
 before any instance is made and with nothing logged on; a JSON-RPC array holding a tool call is
 answered the same, one such answer per request in it that has an `id` (an array whose tool call
 carries a `state_handle` argument is answered `400`: "a JSON-RPC batch cannot carry
-state_handle"). When both the header and the argument are sent, the header wins. The handle is
-a bearer secret: whoever holds it reaches the batch. A client that leaves during `HandlerBatch` `end` does
+state_handle"). When both the header and the argument are sent, the header wins. The handle
+reaches the batch only with the identity that opened its instance (the request's system URL,
+client and user); another is answered `state is not available`, nothing sent. A client that leaves during `HandlerBatch` `end` does
 not stop it: the map is kept for the next `HandlerBatch` `answers` with the handle.
 
 **Batches inside a long session.** A long session (`SessionOpen`; compact `HandlerSession`

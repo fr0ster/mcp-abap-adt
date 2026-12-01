@@ -53,8 +53,17 @@
  *   whose result goes only to an `identity` property of a `serve(…)` call's
  *   argument, directly or through one local constant.
  *
- * Its limit: a credential read reaching a kind through another module, or
- * through an untyped value, is beyond this check and left to review.
+ * Its limits, stated:
+ * - a credential read reaching a kind through another module, or through
+ *   an untyped value, is beyond this check and left to review;
+ * - a decode is recognised by its form (`split('.')`, `atob`,
+ *   `Buffer.from(…, 'base64…')`, `JSON.parse`) and through one level of
+ *   forwarding (a called function that hands its parameter to
+ *   `JSON.parse`); a decode hidden deeper is left to review;
+ * - the pool's identity is recognised by its shape: an `identity` property
+ *   of an argument of a `serve(…)` call;
+ * - what `requestIdentityOf` does with `tokenUserOf`'s result inside its
+ *   own body (that it builds only the identity from it) is left to review.
  */
 
 import * as fs from 'node:fs';
@@ -77,11 +86,18 @@ export type DerivationForm =
  * takes: `reader`, called only inside `identity`, whose result reaches only
  * the pool's `identity` (`tokenUserFlow`).
  */
-export const TOKEN_USER = {
+export const TOKEN_USER: TokenUserSite = {
   file: 'src/lib/httpTransport/headerSource.ts',
   reader: 'tokenUserOf',
   identity: 'requestIdentityOf',
-} as const;
+};
+
+/** Where the one token decode lives: its file (repository-relative), the reader, the identity function. */
+export interface TokenUserSite {
+  readonly file: string;
+  readonly reader: string;
+  readonly identity: string;
+}
 
 /** What it is: a kind value, a credential boolean, a token decode. */
 export type DerivationRule = 'kind' | 'credential-boolean' | 'decode';
@@ -350,6 +366,7 @@ class FileScan {
     private readonly checker: ts.TypeChecker,
     private readonly source: ts.SourceFile,
     private readonly production: boolean,
+    private readonly site: TokenUserSite,
   ) {}
 
   private symbolOf(node: ts.Node): ts.Symbol | undefined {
@@ -904,7 +921,7 @@ class FileScan {
 
   /** Whether `node` is inside `tokenUserOf` of its file (`TOKEN_USER`). */
   private insideTokenUser(node: ts.Node): boolean {
-    if (rel(this.source.fileName) !== TOKEN_USER.file) return false;
+    if (rel(this.source.fileName) !== this.site.file) return false;
     for (
       let current = node.parent;
       current !== undefined;
@@ -912,7 +929,7 @@ class FileScan {
     ) {
       if (
         ts.isFunctionDeclaration(current) &&
-        current.name?.text === TOKEN_USER.reader
+        current.name?.text === this.site.reader
       ) {
         return true;
       }
@@ -993,6 +1010,7 @@ export function scanDerivations(
   program: ts.Program,
   files: Iterable<string>,
   production: ReadonlySet<string>,
+  site: TokenUserSite = TOKEN_USER,
 ): Derivation[] {
   const checker = program.getTypeChecker();
   const out: Derivation[] = [];
@@ -1001,13 +1019,15 @@ export function scanDerivations(
     if (source === undefined) {
       throw new Error(`the program holds no ${rel(file)}`);
     }
-    out.push(...new FileScan(checker, source, production.has(file)).scan());
+    out.push(
+      ...new FileScan(checker, source, production.has(file), site).scan(),
+    );
   }
   const productionSources = [...files]
     .filter((file) => production.has(file))
     .map((file) => program.getSourceFile(file))
     .filter((source): source is ts.SourceFile => source !== undefined);
-  out.push(...tokenUserFlow(checker, productionSources));
+  out.push(...tokenUserFlow(checker, productionSources, site));
   return out;
 }
 
@@ -1110,13 +1130,12 @@ function isPoolIdentity(node: ts.Expression): boolean {
 export function tokenUserFlow(
   checker: ts.TypeChecker,
   sources: readonly ts.SourceFile[],
+  site: TokenUserSite = TOKEN_USER,
 ): Derivation[] {
-  const home = sources.find(
-    (source) => rel(source.fileName) === TOKEN_USER.file,
-  );
+  const home = sources.find((source) => rel(source.fileName) === site.file);
   if (home === undefined) return [];
-  const reader = functionNamed(home, TOKEN_USER.reader);
-  const identity = functionNamed(home, TOKEN_USER.identity);
+  const reader = functionNamed(home, site.reader);
+  const identity = functionNamed(home, site.identity);
   const found: Derivation[] = [];
   if (reader?.name === undefined) return found;
   const readerSymbol = checker.getSymbolAtLocation(reader.name);
@@ -1142,10 +1161,7 @@ export function tokenUserFlow(
       !inside
     ) {
       found.push(
-        flowFinding(
-          reference,
-          `${TOKEN_USER.reader} outside ${TOKEN_USER.identity}`,
-        ),
+        flowFinding(reference, `${site.reader} outside ${site.identity}`),
       );
     }
   }
@@ -1161,7 +1177,7 @@ export function tokenUserFlow(
   )) {
     const call = reference.parent;
     if (!ts.isCallExpression(call) || strip(call.expression) !== reference) {
-      found.push(flowFinding(reference, `${TOKEN_USER.identity} not called`));
+      found.push(flowFinding(reference, `${site.identity} not called`));
       continue;
     }
     if (isPoolIdentity(call)) {
@@ -1203,16 +1219,13 @@ export function tokenUserFlow(
     found.push(
       flowFinding(
         call,
-        `${TOKEN_USER.identity}'s result used beyond the pool identity`,
+        `${site.identity}'s result used beyond the pool identity`,
       ),
     );
   }
   if (!reachesPool) {
     found.push(
-      flowFinding(
-        identity.name,
-        `${TOKEN_USER.identity} reaches no pool identity`,
-      ),
+      flowFinding(identity.name, `${site.identity} reaches no pool identity`),
     );
   }
   return found;

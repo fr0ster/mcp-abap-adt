@@ -229,3 +229,77 @@ describe('the scan refuses each form, and only those', () => {
     ]);
   });
 });
+
+describe('the token user path: one decode, for the identity alone', () => {
+  const root = path.join(
+    REPO,
+    'src',
+    '__tests__',
+    'unit',
+    'sources',
+    '__fixtures__',
+    'tokenUserFlow',
+  );
+  /** The findings of one fixture, scanned as production with itself as the site. */
+  const scanned = (file: string) => {
+    const program = createDerivationProgram([file]);
+    return scanDerivations(program, [file], new Set([file]), {
+      file: rel(file),
+      reader: 'tokenUserOf',
+      identity: 'requestIdentityOf',
+    }).map((found) => ({
+      form: found.form,
+      rule: found.rule,
+      text: found.text,
+    }));
+  };
+
+  it('accepts the one path: the decode in tokenUserOf, its result to the pool identity alone', () => {
+    assert.deepEqual(scanned(path.join(root, 'clean', 'onePath.ts')), []);
+  });
+
+  it('refuses tokenUserOf called outside requestIdentityOf', () => {
+    assert.deepEqual(
+      scanned(path.join(root, 'refused', 'readerOutsideIdentity.ts')),
+      [
+        {
+          form: 'decode',
+          rule: 'decode',
+          text: 'tokenUserOf outside requestIdentityOf',
+        },
+      ],
+    );
+  });
+
+  it("refuses requestIdentityOf's result going beyond the pool identity", () => {
+    assert.deepEqual(
+      scanned(path.join(root, 'refused', 'identityElsewhere.ts')),
+      [
+        {
+          form: 'decode',
+          rule: 'decode',
+          text: "requestIdentityOf's result used beyond the pool identity",
+        },
+        {
+          form: 'decode',
+          rule: 'decode',
+          text: 'requestIdentityOf reaches no pool identity',
+        },
+      ],
+    );
+  });
+
+  it('refuses the same decode outside its site', () => {
+    const file = path.join(root, 'clean', 'onePath.ts');
+    const program = createDerivationProgram([file]);
+    const outside = scanDerivations(program, [file], new Set([file]), {
+      file: 'src/lib/elsewhere.ts',
+      reader: 'tokenUserOf',
+      identity: 'requestIdentityOf',
+    });
+    assert.deepEqual(
+      outside.map((found) => ({ form: found.form, rule: found.rule })),
+      [{ form: 'decode', rule: 'decode' }],
+    );
+  });
+});

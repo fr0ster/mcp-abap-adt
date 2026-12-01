@@ -4,8 +4,8 @@
  * `state_handle` sets that instance's context from its own `x-sap-*`
  * headers. One user's renewed credential reads through another scope of
  * its buffer (the digest names the credential), the same credential again
- * through the first. Another user or client on the handle is refused
- * before anything is sent. A probe tool
+ * through the first. Another system, client or user on the handle gets
+ * the unknown handle's answer, nothing sent (`InstancePool`). A probe tool
  * writes down its context's buffer and sends one request; nothing reaches
  * SAP but the ADT stand-in.
  */
@@ -116,9 +116,10 @@ it("one user's renewed credential on the state_handle reads through another scop
 
 for (const [name, change] of [
   ['another x-sap-client', { 'x-sap-client': '200' }],
+  ['another x-sap-url', { 'x-sap-url': 'http://127.0.0.1:9' }],
   ['another user', { 'x-sap-login': 'OTHER_USER', 'x-sap-password': 'other' }],
 ] as const)
-  it(`${name} on the state_handle: refused connection_target_changed, nothing sent`, async () => {
+  it(`${name} on the state_handle: the unknown handle's answer, nothing sent; the instance still serves its own`, async () => {
     const userA = basicHeaders(s.standIn.url);
     const opened = await s.call('SessionOpen', {}, userA);
     const handle = (JSON.parse(opened.text) as { state_handle: string })
@@ -128,16 +129,29 @@ for (const [name, change] of [
       false,
     );
     const sentBefore = s.standIn.requests.length;
-    const refused = await s.call(
+    const other = { ...userA, ...change };
+    const refused = await s.call('ScopeProbe', { state_handle: handle }, other);
+    const unknown = await s.call(
       'ScopeProbe',
-      { state_handle: handle },
-      { ...userA, ...change },
+      { state_handle: 'F'.repeat(32) },
+      other,
     );
+    assert.deepStrictEqual(refused, unknown);
     assert.equal(refused.isError, true);
-    assert.equal(
-      (JSON.parse(refused.text) as { error: string }).error,
-      'connection_target_changed',
-    );
     assert.equal(s.standIn.requests.length, sentBefore);
     assert.equal(seen.length, 1);
+    // The instance, its session and its long session: untouched.
+    assert.equal(
+      (await s.call('ScopeProbe', { state_handle: handle }, userA)).isError,
+      false,
+    );
+    assert.equal(seen.length, 2);
+    assert.equal(
+      new Set(
+        s.standIn.requests
+          .filter((r) => r.url.startsWith('/sap/bc/adt/probe/'))
+          .map((r) => r.session),
+      ).size,
+      1,
+    );
   });

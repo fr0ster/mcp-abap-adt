@@ -469,6 +469,84 @@ describe('InstancePool', () => {
   });
 });
 
+describe('a handle reaches its instance only for the identity it was opened for', () => {
+  const A = 'identity-a';
+  const B = 'identity-b';
+
+  async function heldFor(pool: InstancePool<Fake>, identity: string) {
+    let inst!: Fake;
+    await pool.serve({ identity }, create, async (i) => {
+      inst = i;
+      i.set(true);
+    });
+    return inst;
+  }
+
+  it('the same identity reaches the instance', async () => {
+    const pool = new InstancePool<Fake>();
+    const held = await heldFor(pool, A);
+    let got!: Fake;
+    await pool.serve(
+      { handle: held.stateHandle, identity: A, refuseUnknown: true },
+      create,
+      async (i) => {
+        got = i;
+      },
+    );
+    assert.equal(got, held);
+  });
+
+  it('a tool call of another identity is refused as an unknown handle is, and the instance still serves its own', async () => {
+    const pool = new InstancePool<Fake>();
+    const held = await heldFor(pool, A);
+    let ran = 0;
+    const refused = (handle: string) =>
+      pool.serve(
+        { handle, identity: B, refuseUnknown: true },
+        create,
+        async () => {
+          ran++;
+        },
+      );
+    const other = await refused(held.stateHandle).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    const unknown = await refused('NOPE').then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    assert.ok(other instanceof Error && unknown instanceof Error);
+    assert.equal(other.constructor, unknown.constructor);
+    assert.equal(other.message, unknown.message);
+    assert.equal(ran, 0);
+    assert.equal(held.disposed, 0);
+    let got!: Fake;
+    await pool.serve(
+      { handle: held.stateHandle, identity: A, refuseUnknown: true },
+      create,
+      async (i) => {
+        got = i;
+      },
+    );
+    assert.equal(got, held);
+  });
+
+  it('another request of another identity (no tool call) gets a fresh instance, as an unknown handle does', async () => {
+    const pool = new InstancePool<Fake>();
+    const held = await heldFor(pool, A);
+    let got!: Fake;
+    await pool.serve(
+      { handle: held.stateHandle, identity: B },
+      create,
+      async (i) => {
+        got = i;
+      },
+    );
+    assert.notEqual(got, held);
+  });
+});
+
 describe('the pool never names a failure by its handle', () => {
   async function holding(pool: InstancePool<Fake>) {
     let inst!: Fake;

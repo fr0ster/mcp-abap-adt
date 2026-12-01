@@ -28,7 +28,11 @@ import {
   CREDENTIALS_REQUIRED_WORDS,
   DESTINATIONS_ONLY_STDIO_WORDS,
 } from '@mcp-abap-adt/lib/http-transport';
-import type { InstanceState, StatePart } from '@mcp-abap-adt/lib/state';
+import {
+  type InstanceState,
+  STATE_UNAVAILABLE_WORDS,
+  type StatePart,
+} from '@mcp-abap-adt/lib/state';
 import express from 'express';
 import {
   type AdtStandIn,
@@ -273,25 +277,22 @@ describe('nothing is shared across requests', () => {
     assert.deepStrictEqual(routed, { text: 'h2', isError: false });
     assert.equal(standIn.authorizationOf('h2'), basicOf('USER_A', 'pass-a2'));
 
-    // Another user on the handle: refused, nothing sent (the SAP session's
-    // cookie would run it as USER_A).
-    const other = await call(basic('USER_B', 'pass-b'), 'HeldProbe', {
-      id: 'hb',
-      state_handle: handle,
-    });
-    assert.equal(other.isError, true);
-    assert.ok(other.text.includes('connection_target_changed'), other.text);
-    assert.equal(standIn.authorizationOf('hb'), undefined);
-
-    // The held connection's system and client: a request naming another
-    // (or none, where the instance's names one) is refused
-    // connection_target_changed (`connectionTargetChanged.test.ts`).
-    const asToken = await call(
-      { ...token('token-c.payload.sig'), 'x-sap-client': '100' },
-      'HeldProbe',
-      { id: 'h3', state_handle: handle },
-    );
-    assert.deepStrictEqual(asToken, { text: 'h3', isError: false });
-    assert.equal(standIn.authorizationOf('h3'), 'Bearer token-c.payload.sig');
+    // Another user on the handle, or a JWT logon (another identity: the
+    // handle was opened by a basic logon of USER_A): the unknown handle's
+    // answer, nothing sent — a handle is not authorization (InstancePool).
+    for (const [id, headers] of [
+      ['hb', basic('USER_B', 'pass-b')],
+      ['h3', { ...token('token-c.payload.sig'), 'x-sap-client': '100' }],
+    ] as const) {
+      const other = await call(headers, 'HeldProbe', {
+        id,
+        state_handle: handle,
+      });
+      assert.deepStrictEqual(other, {
+        text: STATE_UNAVAILABLE_WORDS,
+        isError: true,
+      });
+      assert.equal(standIn.authorizationOf(id), undefined);
+    }
   });
 });

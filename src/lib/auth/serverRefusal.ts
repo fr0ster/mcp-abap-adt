@@ -46,7 +46,6 @@ export type ServerRefusalCode =
   | 'envelope_not_recordable'
   | 'envelope_node_structure'
   | 'long_session_unavailable'
-  | 'connection_target_changed'
   | 'connection_provider_failed'
   | 'no_connection'
   | 'abapgit_not_served'
@@ -288,18 +287,6 @@ export const LONG_SESSION_UNAVAILABLE_WORDS =
   'a long session is not available here: only the Streamable HTTP server keeps one';
 
 /**
- * A call that reaches an instance whose SAP session was opened for another
- * system, client or user than the call's request names (`x-sap-url`,
- * `x-sap-client`, `x-sap-login`): a kept Streamable HTTP instance, reached
- * by its `state_handle`. The SAP session's cookie decides who a request
- * runs as, so another user's credential would run as the session's user.
- * The call is refused before anything is sent; the instance keeps its
- * session (its locks, its long session) for its own system and user.
- */
-export const CONNECTION_TARGET_CHANGED_WORDS =
-  "this instance's SAP session belongs to another system, client or user than the request names: a call for that system, client or user runs under its own state_handle; nothing was sent";
-
-/**
  * A call on tools registered with `HandlerExporter.registerOnServer` whose
  * connection provider (the embedder's) threw or rejected with anything but a
  * credential failure: the call has no connection, and the tool did not run.
@@ -526,7 +513,6 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   envelopes_unavailable: ENVELOPES_UNAVAILABLE_WORDS,
   envelope_unavailable: ENVELOPE_UNAVAILABLE_WORDS,
   long_session_unavailable: LONG_SESSION_UNAVAILABLE_WORDS,
-  connection_target_changed: CONNECTION_TARGET_CHANGED_WORDS,
   connection_provider_failed: CONNECTION_PROVIDER_FAILED_WORDS,
   abapgit_not_served: ABAPGIT_NOT_SERVED_WORDS,
   support_read_not_served: SUPPORT_READ_NOT_SERVED_WORDS,

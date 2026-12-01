@@ -39,6 +39,7 @@ import {
   refuseIncompleteDnsRebinding,
   refuseListenerOptionsBesideApp,
   requestFailureAnswer,
+  requestIdentityOf,
   withDnsRebindingProtection,
 } from '@mcp-abap-adt/lib/http-transport';
 import { noopLogger } from '@mcp-abap-adt/lib/logger';
@@ -404,6 +405,9 @@ export class StreamableHttpServer extends BaseMcpServer {
         // The request's own source, from its x-sap-* headers alone; `ping`
         // is a protocol-level check and answers without them.
         const context = isPing ? undefined : headerContext(req.headers);
+        // Who the request calls as (system, client, basic login): a handle
+        // reaches its instance only for the identity it was opened for.
+        const identity = isPing ? undefined : requestIdentityOf(req.headers);
 
         // The handle: the `x-mcp-state-handle` header first, else the
         // `tools/call` argument. A bearer value: never logged.
@@ -425,7 +429,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         }
 
         await this.pool.serve(
-          { handle, refuseUnknown: carriesToolCall(body) },
+          { handle, refuseUnknown: carriesToolCall(body), identity },
           () => this.createPerRequestServer(),
           async (server) => {
             // A client that left while this request waited for the lease gets nothing.

@@ -65,7 +65,6 @@ export type FailureCode =
   | 'envelope_not_recordable'
   | 'envelope_node_structure'
   | 'long_session_unavailable'
-  | 'connection_target_changed'
   | 'connection_provider_failed'
   | 'no_connection'
   | 'abapgit_not_served'

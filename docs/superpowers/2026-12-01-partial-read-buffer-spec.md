@@ -148,11 +148,29 @@ today.
   whole, as today; a `304` inside a multipart answer is not measured.
 - Only an HTTP connection gets a buffer. An RFC connection reads whole, as today, until its
   conditional read is measured.
+- The decision is made per connection, inside the members factory: buffered members only for the
+  call's own connection (`context.connection`, by identity) when it is not RFC. Every other
+  connection the analyzer calls the factory with (its navigation `$batch`, an envelope, a view)
+  reads whole. A recorded call (communication batch, read envelope) carries no buffer.
 - `codeAnalyzerOf(context)` passes `context.readBuffer`.
 
 ### 4.4 Who holds it
 
-`HandlerContext.readBuffer?: InstanceReadBuffer`.
+`HandlerContext.readBuffer?: ReadBufferScope`: the instance's buffer seen through the call's
+identity (`InstanceReadBuffer.scope(identity)`), the only way to read or keep. The identity names
+the SAP system and user the call runs as, and holds no secret:
+
+| Transport | Identity |
+|---|---|
+| HTTP, SSE | the request's session digest (SHA-256 of system URL, client, user, password or JWT; hex only) |
+| stdio | the destination, fixed for the process |
+| Embedder | the injected connection object |
+| none of these | no buffer: the call reads whole |
+
+A call never reads another identity's entries, so one pooled HTTP instance serving several SAP
+users keeps each user's entries apart. A request on a kept HTTP instance whose SAP system or
+client differs from the one its connection was made for is refused before anything is sent
+(`getConnection`); the identity therefore names the system that answers.
 
 | Host | Buffer |
 |---|---|
@@ -161,7 +179,9 @@ today.
 | HTTP | one per pooled instance, made with it (`StreamableHttpServer`, beside `longSession`): it serves the calls of a long session, and an instance that lasts one request ends with its buffer |
 | Embedder | `readBuffer?: InstanceReadBuffer \| false` (`EmbeddableMcpServer`); absent: the instance makes its own with the default bound (as `heldLocks`); `false`: none |
 
-No buffer is shared between instances or between SAP users.
+No buffer is shared between instances. An embedder's buffer is made for its instance alone and
+never passed to another; this is the option's documented contract, as for `heldLocks` and
+`envelopes`, not checked at run time.
 
 ### 4.5 The option
 

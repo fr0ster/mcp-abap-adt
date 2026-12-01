@@ -228,15 +228,17 @@ existing live harnesses.
   - `class InstanceReadBuffer { constructor(options: { maxMegabytes: number }) }`. It throws a
     plain configuration `Error` for a non-positive or fractional bound.
   - `DEFAULT_READ_BUFFER_MB = 64`.
-  - `bufferedMembers(members: AnalyzerMembers, buffer: InstanceReadBuffer, variant:
-    ServerVariant): AnalyzerMembers`, exported from `readBuffer.ts`. It returns members of the
-    same types. A class metadata reader for the variant is built inside it, from the members'
-    client (`getClass({ ...classDocuments, metadata: wireItself })`).
-  - `analyzerMembersOn(variant, logger?, buffer?: InstanceReadBuffer)`. It wraps only the members
-    built over the connection that the third argument's owner marks as the call's own (Task 5).
-- Key: reader name + upper-cased config names + read version (`'active'` when absent).
-- Size: the kept text's length × 2 bytes. Drop the entries used longest ago first. Do not keep an
-  entry larger than the bound.
+  - `bufferedMembers(members: AnalyzerMembers, buffer: ReadBufferScope, classMetadata):
+    AnalyzerMembers`, exported from `readBuffer.ts`. It returns members of the same types. The
+    class metadata reader (`getClass({ ...classDocuments, metadata: wireItself })`) is built in
+    `analyzerMembersOn` beside the other readers and passed in.
+  - `analyzerMembersOn(variant, logger?, buffer?: ReadBufferScope)`. Which connections get the
+    buffer is decided per connection by `codeAnalyzerOf` (Task 5).
+- Key: the identity scope (Task 5) + reader name + upper-cased config names + read version
+  (`active`, `inactive`, `workingArea`, or absent — four distinct keys).
+- Size: the kept text's length × 2 bytes plus the key and `ETag` and a fixed per-entry overhead.
+  Drop the entries used longest ago first. Do not keep an entry larger than the bound, nor a body
+  that is not text.
 
 - [ ] Write the failing tests with fake readers that record each call's options and answer
   scripted responses. One test per rule:
@@ -271,13 +273,19 @@ existing live harnesses.
 ### Task 5: who holds the buffer
 
 **Files:**
-- Modify: `src/handlers/interfaces.ts`: `HandlerContext.readBuffer?: InstanceReadBuffer`.
-- Modify: `src/lib/sourceParts/codeAnalyzer.ts`, `codeAnalyzerOf`:
+- Modify: `src/handlers/interfaces.ts`: `HandlerContext.readBuffer?: ReadBufferScope`, the
+  instance's buffer through the call's identity (spec §4.4: session digest on HTTP/SSE, the
+  destination on stdio, the injected connection for an embedder; none → no buffer).
+- Modify: `src/lib/sourceParts/codeAnalyzer.ts`, `codeAnalyzerOf`, deciding per connection inside
+  the members factory (the analyzer calls one factory over several connections):
   - it passes `context.readBuffer`;
-  - it wraps only when `context.connection` is the connection the factory is called with (an
-    envelope connection is another object);
+  - it wraps only when the connection the factory is called with is `context.connection` (an
+    envelope or `$batch` view is another object);
   - it wraps only when the connection is HTTP: `isRfcConnection(connection)` is `false`
     (`src/lib/connectionKind.ts`).
+- Modify: `src/embeddable/BaseMcpServer.ts`: recorded calls (communication batch, read envelope)
+  carry no buffer; `getConnection` refuses a request whose SAP system or client differs from the
+  held connection's.
 - Modify: `src/embeddable/EmbeddableMcpServer.ts`:
   - `readBuffer?: InstanceReadBuffer | false`, documented as spec §4.4;
   - absent: `new InstanceReadBuffer({ maxMegabytes: DEFAULT_READ_BUFFER_MB })`;

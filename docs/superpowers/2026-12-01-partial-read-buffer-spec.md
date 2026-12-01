@@ -288,9 +288,12 @@ No message of the error reaches the words.
 - **Option rows**: the parameter-table tests for the two rows, including a refused bound with the
   buffer off.
 - **Start words**: a thrown `NOT_CONNECTED` gives §6's words; any other error keeps today's line.
-- **Live**, on premise and in the cloud, through `HandlerGetPartial` on test objects the
-  environment creates and deletes:
-  - a second read of the same parts sends only conditional requests and answers as the first;
+- **Live**, on premise and in the cloud, through the partial read's handler
+  (`handleGetSourcePart`, which `HandlerGetPartial` routes to; both reach `codeAnalyzerOf`) on
+  test objects the test creates and deletes:
+  - a second read of the same parts sends every source read conditionally (`304`) and answers as
+    the first; a program's outline and the analyzer's batch are read whole, as §4.2 keeps only a
+    class's outline; a class's second read is its metadata `304` and its include `304` alone;
   - an include changed between two reads is the one re-read, and the answer shows the change;
   - a class changed between two reads re-reads its source and outline.
 

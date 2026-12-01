@@ -1169,7 +1169,7 @@ export const READ_BUFFER_ROW: Parameter = {
   kind: 'flag',
   default: true,
   section: 'OPTIONS',
-  help: 'Keeps in memory, per server instance, the sources a partial read (GetSourcePart, GetObjectOutline, compact HandlerGetPartial) fetched, with the ETag SAP answered. A later partial read of the same object asks SAP whether each kept text changed (If-None-Match) and downloads only what did: a kept text is used only when SAP answers 304 Not Modified on that read. true or false; on by default (an empty value counts as not given). false: every partial read reads whole. The size of the memory is --read-buffer-mb.',
+  help: 'Keeps in memory, per server instance, the sources and class outlines a partial read (GetSourcePart, GetObjectOutline, compact HandlerGetPartial) fetched, with the ETag SAP answered. A later partial read of the same object asks SAP whether each kept text changed (If-None-Match) and downloads only what did: a kept text is used only when SAP answers 304 Not Modified on that read. true or false; on by default (an empty value counts as not given). false: every partial read reads whole. The size of the memory is --read-buffer-mb.',
 };
 
 export const READ_BUFFER_MB_CLI = '--read-buffer-mb';
@@ -1201,7 +1201,7 @@ export function parseReadBufferMb(raw: JsonValue, name: string): number {
 
 /**
  * `--read-buffer-mb` / `MCP_READ_BUFFER_MB` / YAML `read-buffer.mb`: the
- * most megabytes of source one instance's read buffer holds. A whole number
+ * most megabytes of sources and class outlines one instance's read buffer holds. A whole number
  * from 1, default 64. Given while the buffer is off it is refused
  * (`readBufferSettings`). In every binary's table.
  */
@@ -1215,7 +1215,7 @@ export const READ_BUFFER_MB_ROW: Parameter = {
   valueHint: '=<megabytes>',
   default: DEFAULT_READ_BUFFER_MB,
   section: 'OPTIONS',
-  help: 'The most megabytes of source one instance keeps in the read buffer; when a new source does not fit, the least recently used are dropped. A whole number from 1. Default (not given or blank): 64. Refused when the buffer is off (--read-buffer=false).',
+  help: 'The most megabytes of sources and class outlines one instance keeps in the read buffer; when a new entry does not fit, the least recently used are dropped. A whole number from 1. Default (not given or blank): 64. Refused when the buffer is off (--read-buffer=false).',
 };
 
 /**

@@ -9,6 +9,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import {
   requestIdentityOf,
@@ -147,8 +148,22 @@ describe('who a request calls as', () => {
     );
   });
 
-  it('a token that names no user: no identity', () => {
+  it('a token that names no user, or is not strictly a JWT: no identity, nothing thrown', () => {
     const { sub: _sub, ...noSub } = USER_CLAIMS;
+    const { zid: _zid, ...noZid } = USER_CLAIMS;
+    const base64 = (claims: object) =>
+      Buffer.from(JSON.stringify(claims)).toString('base64url');
+    const withPayload = (payload: string) =>
+      `eyJhbGciOiJub25lIn0.${payload}.sig`;
+    // 'eyJzdWIiOiJhIn0' is {"sub":"a"}; its last character carries spare
+    // bits: changed from '0' to '1' it decodes the same and re-encodes
+    // to another text.
+    const canonical = base64({ sub: 'a' });
+    const nonCanonical = `${canonical.slice(0, -1)}1`;
+    assert.equal(
+      Buffer.from(nonCanonical, 'base64url').toString('utf8'),
+      Buffer.from(canonical, 'base64url').toString('utf8'),
+    );
     for (const token of [
       'not-a-jwt',
       'two.parts',
@@ -157,19 +172,80 @@ describe('who a request calls as', () => {
       `${jwtOf(USER_CLAIMS).split('.')[0]}.not-json!.sig`,
       jwtOf(noSub),
       jwtOf({ ...USER_CLAIMS, sub: 42 }),
+      jwtOf({ ...USER_CLAIMS, sub: '' }),
+      jwtOf({ ...USER_CLAIMS, sub: null }),
+      jwtOf({ ...USER_CLAIMS, iss: 7 }),
+      jwtOf({ ...USER_CLAIMS, zid: { id: 'z' } }),
+      jwtOf({ ...noZid, tid: ['t'] }),
       `x.${Buffer.from('"just a string"').toString('base64url')}.y`,
+      withPayload(`${base64(USER_CLAIMS)}=`),
+      withPayload(`+${base64(USER_CLAIMS).slice(1)}`),
+      withPayload(`/${base64(USER_CLAIMS).slice(1)}`),
+      // Base64url that does not re-encode to itself (spare low bits set).
+      withPayload(nonCanonical),
+      // Bytes that are not UTF-8, inside an otherwise valid payload.
+      withPayload(
+        Buffer.concat([
+          Buffer.from('{"sub":"a'),
+          Buffer.from([0xff]),
+          Buffer.from('"}'),
+        ]).toString('base64url'),
+      ),
+      // Deep nesting: the parse or its check throws a RangeError.
+      withPayload(
+        Buffer.from('['.repeat(3000) + ']'.repeat(3000)).toString('base64url'),
+      ),
+      // Over the payload bound.
+      withPayload(
+        Buffer.from(
+          JSON.stringify({ ...USER_CLAIMS, pad: 'x'.repeat(20_000) }),
+        ).toString('base64url'),
+      ),
+      'a.b.',
+      '.b.c',
     ])
-      assert.equal(requestIdentityOf(withToken(token)), undefined, token);
+      assert.doesNotThrow(() => {
+        assert.equal(requestIdentityOf(withToken(token)), undefined, token);
+      }, token);
   });
 
   it('basic and JWT never meet, even for the same user name', () => {
     const basic = requestIdentityOf(BASIC);
+    assert.equal(typeof basic, 'string');
     for (const claims of [
       { sub: 'USER_A' },
       { ...USER_CLAIMS, sub: 'USER_A' },
-      { sub: '' },
-    ])
-      assert.notEqual(requestIdentityOf(withToken(jwtOf(claims))), basic);
+    ]) {
+      const jwt = requestIdentityOf(withToken(jwtOf(claims)));
+      assert.equal(typeof jwt, 'string');
+      assert.notEqual(jwt, basic);
+    }
+  });
+
+  it('each identity is the SHA-256 hex of its canonical form', () => {
+    const sha = (canonical: unknown[]) =>
+      createHash('sha256')
+        .update(JSON.stringify(canonical), 'utf8')
+        .digest('hex');
+    assert.equal(
+      requestIdentityOf(BASIC),
+      sha(['https://host.invalid', '100', 'USER_A']),
+    );
+    assert.equal(
+      requestIdentityOf(JWT),
+      sha([
+        'https://host.invalid',
+        '100',
+        null,
+        'https://tenant.authentication.invalid/oauth/token',
+        'user-a-subject',
+        'zone-a',
+      ]),
+    );
+    assert.equal(
+      requestIdentityOf(withToken(jwtOf({ sub: 'only-sub' }))),
+      sha(['https://host.invalid', '100', null, '', 'only-sub', '']),
+    );
   });
 
   it('a JWT identity is a 64-character hex digest: no claim is readable in it', () => {

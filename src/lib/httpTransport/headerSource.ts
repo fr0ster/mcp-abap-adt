@@ -24,7 +24,7 @@ import {
   serverRefusalOf,
 } from '../auth/serverRefusal';
 import { credentialFromHeaders } from '../credentialSources';
-import { parseJson } from '../json';
+import { type JsonValue, parseJson } from '../json';
 
 export type RequestHeaders = Record<string, string | string[] | undefined>;
 
@@ -137,35 +137,90 @@ interface TokenUser {
   readonly tenant: string | undefined;
 }
 
-/** A claim of `payload` when it is a string; else `undefined`. */
-function stringClaim(payload: unknown, name: string): string | undefined {
+/**
+ * A claim of `payload`: `absent` when it is not there, its value when it is
+ * a string, `invalid` when it is there and is anything else (a JWT claim
+ * that names a user is a string; another value fails the read closed).
+ */
+function claimOf(
+  payload: JsonValue,
+  name: string,
+): { readonly value: string | undefined } | 'invalid' {
   const value = readOwn(payload, name);
-  return typeof value === 'string' ? value : undefined;
+  if (value === undefined) return { value: undefined };
+  return typeof value === 'string' ? { value } : 'invalid';
+}
+
+/**
+ * The most characters a token's payload segment may have: the HTTP
+ * header limit Node applies by default (`--max-http-header-size`, 16 KiB),
+ * so no payload the server accepts is cut, and nothing larger is parsed.
+ */
+const MAX_PAYLOAD_CHARS = 16 * 1024;
+
+/** Whether `segment` is base64url alphabet only (A–Z a–z 0–9 - _), no padding. */
+function isBase64UrlSegment(segment: string): boolean {
+  for (let index = 0; index < segment.length; index += 1) {
+    const code = segment.charCodeAt(index);
+    const letterOrDigit =
+      (code >= 0x41 && code <= 0x5a) ||
+      (code >= 0x61 && code <= 0x7a) ||
+      (code >= 0x30 && code <= 0x39);
+    if (!letterOrDigit && code !== 0x2d && code !== 0x5f) return false;
+  }
+  return true;
 }
 
 /**
  * Who a JWT names, read from its payload without verifying the signature —
  * these claims bind a handle, they do not authenticate (SAP verifies the
- * token): `iss`, `sub`, and the tenant (`zid` for XSUAA, else `tid`), each
- * only when a string. Not a three-part token, a payload that does not
- * decode or parse, or no string `sub`: none. Nothing is logged.
+ * token): `iss`, `sub`, and the tenant (`zid` for XSUAA, else `tid`).
+ * Strict, and closed on every fault — none (`undefined`) for:
+ * - not three non-empty parts;
+ * - a payload segment over `MAX_PAYLOAD_CHARS`, with a character outside
+ *   the base64url alphabet (padding `=`, `+`, `/` included), or that does
+ *   not re-encode to itself;
+ * - bytes that are not UTF-8 (a fatal decoder);
+ * - a text that is not JSON, or whose parse throws (deep nesting included);
+ * - no `sub`, or a `sub` that is not a non-empty string;
+ * - an `iss`, `zid` or `tid` present and not a string.
+ * An absent `iss` or tenant is `undefined`. Nothing is logged.
  */
 function tokenUserOf(token: string): TokenUser | undefined {
   const parts = token.trim().split('.');
-  const payloadPart = parts[1];
-  if (parts.length !== 3 || payloadPart === undefined || payloadPart === '')
+  if (parts.length !== 3 || parts.some((part) => part === '')) return undefined;
+  const segment = parts[1];
+  if (
+    segment === undefined ||
+    segment.length > MAX_PAYLOAD_CHARS ||
+    !isBase64UrlSegment(segment)
+  )
     return undefined;
-  // Read as JSON and checked (`parseJson`): no value typed `any`.
-  const payload = parseJson(
-    Buffer.from(payloadPart, 'base64url').toString('utf8'),
-  );
+  let payload: JsonValue | undefined;
+  try {
+    const bytes = Buffer.from(segment, 'base64url');
+    if (bytes.toString('base64url') !== segment) return undefined;
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    // Read as JSON and checked (`parseJson`): no value typed `any`. A
+    // throw from the parse or the check (a RangeError on deep nesting) is
+    // caught here with the rest.
+    payload = parseJson(text);
+  } catch {
+    return undefined;
+  }
   if (payload === undefined) return undefined;
-  const sub = stringClaim(payload, 'sub');
-  if (sub === undefined) return undefined;
+  const sub = claimOf(payload, 'sub');
+  const iss = claimOf(payload, 'iss');
+  const zid = claimOf(payload, 'zid');
+  const tid = claimOf(payload, 'tid');
+  if (sub === 'invalid' || sub.value === undefined || sub.value === '')
+    return undefined;
+  if (iss === 'invalid' || zid === 'invalid' || tid === 'invalid')
+    return undefined;
   return {
-    iss: stringClaim(payload, 'iss'),
-    sub,
-    tenant: stringClaim(payload, 'zid') ?? stringClaim(payload, 'tid'),
+    iss: iss.value,
+    sub: sub.value,
+    tenant: zid.value ?? tid.value,
   };
 }
 

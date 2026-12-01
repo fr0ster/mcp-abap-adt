@@ -81,5 +81,5 @@ export type ConnectionContext = Source & {
    * user cannot be read, and for every other source. Never logged,
    * answered or persisted.
    */
-  requestIdentity?: string;
+  requestIdentity?: string | undefined;
 };

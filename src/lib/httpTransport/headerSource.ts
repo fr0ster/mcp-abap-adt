@@ -98,13 +98,11 @@ export function headerSource(headers: RequestHeaders): ConnectionSource {
 export function headerContext(headers: RequestHeaders): ConnectionContext {
   // The system context headers enter the request scope
   // (`requestContextFromHeaders`), never the connection context.
-  const source = headerSource(headers);
-  const requestIdentity = requestIdentityOf(headers);
   return {
     kind: 'built',
-    source,
+    source: headerSource(headers),
     sessionDigest: sessionDigestOf(headers),
-    ...(requestIdentity !== undefined && { requestIdentity }),
+    requestIdentity: requestIdentityOf(headers),
   };
 }
 

@@ -148,14 +148,39 @@ Function only, no negations; the structure each read gives named in the purpose.
 
 | Type | Words |
 |---|---|
-| CLASS | reads the structure of a class: its sections, methods, attributes, types and events |
-| INTERFACE | reads the structure of an interface: its methods, attributes, types and events |
-| PROGRAM | reads the structure of a program: its includes, forms, local classes and events |
-| INCLUDE | reads the structure of an include: its forms, local classes and other elements |
-| FUNCTION_GROUP | reads the structure of a function group: its includes, function modules and other elements |
+| CLASS | reads the structure of a class: its interfaces, attributes, methods, events, types, macros and local classes |
+| INTERFACE | reads the structure of an interface: its types, attributes, methods and events |
+| PROGRAM | reads the structure of a program: its includes, data, types, forms, events, local classes, macros and screens |
+| INCLUDE | reads the structure of the program or function group an include belongs to |
+| FUNCTION_GROUP | reads the structure of a function group: its function modules, includes, data, forms, dialog modules and screens |
 
-Each list names what that type's outline answers. The plan checks each against a live outline of
-that type before the words are fixed. The element halves and `FUNCTION_MODULE` stay as they are.
+Each list names the element kinds SAP's outline of that type answers, as read from live outlines.
+Classes and interfaces were read on premise and in the cloud; programs, includes and function
+groups on premise. The element names were read to tell each kind's meaning:
+
+- **Class** (`CL_GUI_ALV_GRID`, `CL_ABAP_TYPEDESCR`, `CL_ABAP_UNIT_ASSERT`):
+  - `OR` the interfaces it implements, `OA` attributes, `OM` methods, `OE` events, `OT` types,
+    `OK` macros.
+  - `OCL` local classes, with their methods `OLD`, attributes `OLA` and types `OLT`; `OLN` local
+    interfaces.
+  - Also `OF` friends, `OLF` local friends and `OCX` text elements.
+  - Visibility is an attribute of each element, not an element, so the words name no sections.
+- **Interface** (`IF_HTTP_CLIENT`, `IF_ABAP_BEHV`): `IT` types, `IA` attributes, `IO` methods,
+  `IE` events.
+- **Program** (`RSUSR002`):
+  - `I` includes, `PD` data, `PY` types, `PT` tables, `PG` type pools.
+  - `PU` forms, `PE` events, `PK` macros.
+  - `PL` local classes, with their methods `PLM`, attributes `PLA` and types `PLY`.
+  - `PS` screens, `PC` GUI statuses, `PX` text elements.
+- **Include** (`SR002SC0`, `SR002E10`, `LSFESTOP`): SAP answers the whole outline of the include's
+  main program or function group. An include used by several main programs is refused `422` ("is
+  used in N main programs"). `GetObjectOutline` already says so.
+- **Function group** (`SFES`):
+  - `FF` function modules, `FUGR/I` and `PROG/I` includes.
+  - `PD` data, `TYPE/DG` type pools, `PU` forms.
+  - `PO` / `PM` dialog modules (PBO / PAI), `PS` screens, `PC` GUI statuses, `PZ` GUI titles.
+
+The element halves and `FUNCTION_MODULE` stay as they are.
 
 `READ_PART_WORDS` (`src/lib/compact/compactSchemas.ts`), `object_structure`: "object_structure
 (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*,

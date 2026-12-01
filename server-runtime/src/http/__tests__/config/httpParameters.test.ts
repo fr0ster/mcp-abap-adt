@@ -504,6 +504,7 @@ describe('the YAML template and validation come from the table', () => {
         'batch',
         'enable-data-tools',
         'http',
+        'read-buffer',
         'requests',
         'restrictions',
         'session-keep-alive-minutes',

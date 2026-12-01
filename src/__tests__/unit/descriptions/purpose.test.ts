@@ -69,7 +69,7 @@ describe('the type codes beside the objects', () => {
     // A plural is the object too.
     assert.equal(
       withTypeCodes('Reads the classes of packages.'),
-      'Reads the classes (CLAS) of packages (DEVC).',
+      'Reads the classes of packages (DEVC).',
     );
   });
 

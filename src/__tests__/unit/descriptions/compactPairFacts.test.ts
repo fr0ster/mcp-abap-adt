@@ -195,3 +195,25 @@ describe('the outline words name the structure each read gives', () => {
     );
   });
 });
+
+describe('a noun followed by "of" is the part of another thing, not the object', () => {
+  it('HandlerGetPartial reads "the structure of a class (CLAS)": no TABL', () => {
+    const text = handlerGetPartialDefinitionFor(['CLASS']).description;
+    assert.ok(
+      text.includes('Reads the structure of a class (CLAS): its interfaces'),
+      text,
+    );
+    assert.equal(text.includes('(TABL)'), false, text);
+  });
+
+  it('a DDIC structure keeps its code', () => {
+    assert.equal(
+      withTypeCodes('Reads a structure and its tables.'),
+      'Reads a structure (TABL) and its tables (TABL).',
+    );
+    assert.equal(
+      withTypeCodes('Creates a structure in a package.'),
+      'Creates a structure (TABL) in a package (DEVC).',
+    );
+  });
+});

@@ -83,6 +83,17 @@ const NOT_THE_OBJECT: readonly string[] = [
   'through their ',
 ];
 
+/**
+ * Words after a noun that make it the part of another thing, not the object:
+ * "the structure of a class" names the structure of a class, not a DDIC
+ * structure. An include is the exception: "an include of a function group"
+ * names the include (`codeIn`).
+ */
+/** `nounEnd`'s answer for a noun that is the part of another thing: no code, and no shorter noun inside it. */
+const PART_OF_ANOTHER = -2;
+
+const NOT_THE_OBJECT_AFTER: readonly string[] = [' of '];
+
 function isWordCharacter(character: string): boolean {
   const lower = character.toLowerCase();
   return (
@@ -103,6 +114,12 @@ function nounEnd(text: string, phrase: string, at: number): number {
   if (after !== '' && isWordCharacter(after)) return -1;
   // A possessive or a code already written leaves the noun as it is.
   if (after === "'" || text.startsWith(' (', end)) return -1;
+  if (
+    phrase !== 'include' &&
+    NOT_THE_OBJECT_AFTER.some((word) => text.startsWith(word, end))
+  ) {
+    return PART_OF_ANOTHER;
+  }
   const before = text.slice(0, at).toLowerCase();
   const another = NOT_THE_OBJECT.some(
     (word) =>
@@ -151,15 +168,18 @@ function codeIn(
  */
 export function withTypeCodes(text: string): string {
   const taken: Array<readonly [number, number, string]> = [];
+  const parts: Array<readonly [number, number]> = [];
   const coded = new Set<string>();
   for (const [phrase, code] of TYPE_CODES) {
     const object = SAME_OBJECT[phrase] ?? phrase;
     if (coded.has(object)) continue;
     for (let at = text.indexOf(phrase); at >= 0; ) {
       const end = nounEnd(text, phrase, at);
-      const inside = taken.some(
+      const inside = [...taken, ...parts].some(
         ([start, stop]) => at < stop && at + phrase.length > start,
       );
+      if (end === PART_OF_ANOTHER && !inside)
+        parts.push([at, at + phrase.length]);
       if (end >= 0 && !inside) {
         taken.push([at, end, codeIn(text, phrase, end, code)]);
         coded.add(object);

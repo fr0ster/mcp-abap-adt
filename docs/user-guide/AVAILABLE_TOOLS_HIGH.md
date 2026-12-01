@@ -540,7 +540,7 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 <a id="createbehaviorimplementation-high-level-behavior-implementation"></a>
 #### CreateBehaviorImplementation (High-Level / Behavior Implementation)
-**Description:** Creates the RAP behavior implementation class (CLAS) of a behavior definition (BDEF), with its description, recorded in the transport given.
+**Description:** Creates the RAP behavior implementation class of a behavior definition (BDEF), with its description, recorded in the transport given.
 
 **Source:** `src/handlers/behavior_implementation/high/handleCreateBehaviorImplementation.ts`
 
@@ -1706,7 +1706,7 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 <a id="activatefunctionmodule-high-level-function"></a>
 #### ActivateFunctionModule (High-Level / Function)
-**Description:** Activates an ABAP function module (FUGR) of a function group (FUGR), so its inactive version is in force.
+**Description:** Activates an ABAP function module of a function group (FUGR), so its inactive version is in force.
 
 **Source:** `src/handlers/function/low/handleActivateFunctionModule.ts`
 
@@ -1735,7 +1735,7 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 <a id="checkfunctionmodule-high-level-function"></a>
 #### CheckFunctionModule (High-Level / Function)
-**Description:** [read-only] Checks the syntax of an ABAP function module (FUGR) of a function group (FUGR).
+**Description:** [read-only] Checks the syntax of an ABAP function module of a function group (FUGR).
 
 **Source:** `src/handlers/function/high/handleCheckFunctionModule.ts`
 

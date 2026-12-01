@@ -1149,6 +1149,106 @@ export const BATCH_OPEN_ENVELOPES_ROW: Parameter = {
   help: 'The most envelopes one server instance holds open at once (the core and core-ro binaries: CreateReadEnvelope collects read calls under an envelope_handle, sent together by ExecuteReadEnvelope). A create at the bound is refused, and nothing is evicted: execute or discard one first. A positive whole number. Default (not given or blank): no bound.',
 };
 
+export const READ_BUFFER_CLI = '--read-buffer';
+export const READ_BUFFER_ENV = 'MCP_READ_BUFFER';
+export const READ_BUFFER_YAML = 'read-buffer.enabled';
+
+/**
+ * `--read-buffer` / `MCP_READ_BUFFER` / YAML `read-buffer.enabled`: whether
+ * each instance keeps the sources a partial read fetched, so the next read
+ * of the same object is served from memory. `true` or `false`, default
+ * `true`; `false` reads every partial read whole. In every binary's table.
+ */
+export const READ_BUFFER_ROW: Parameter = {
+  key: 'readBuffer',
+  cli: READ_BUFFER_CLI,
+  env: READ_BUFFER_ENV,
+  yaml: READ_BUFFER_YAML,
+  kind: 'flag',
+  default: true,
+  section: 'OPTIONS',
+  help: 'Keeps in memory the source a partial read (a line range, a method, a search) fetched, so the next read of the same object under the same session is served without a request to SAP. true or false; on by default (an empty value counts as not given). false: every partial read reads the whole source from SAP. The size of the memory is --read-buffer-mb.',
+};
+
+export const READ_BUFFER_MB_CLI = '--read-buffer-mb';
+export const READ_BUFFER_MB_ENV = 'MCP_READ_BUFFER_MB';
+export const READ_BUFFER_MB_YAML = 'read-buffer.mb';
+
+/** Megabytes the read buffer of one instance holds unless it is told otherwise. */
+export const READ_BUFFER_DEFAULT_MB = 64;
+
+/** The refusal of a read-buffer bound, in fixed words: the value is never echoed. */
+export function readBufferMbRefusal(name: string): string {
+  return `Invalid ${name}: must be a whole number of megabytes from 1`;
+}
+
+/**
+ * `--read-buffer-mb`'s value: a whole number from 1, read by plain code —
+ * ASCII digits as a string, or a YAML integer.
+ */
+export function parseReadBufferMb(raw: JsonValue, name: string): number {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : isDigits(text)
+        ? Number.parseInt(text, 10)
+        : Number.NaN;
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new ParameterRefusal(readBufferMbRefusal(name));
+  }
+  return value;
+}
+
+/**
+ * `--read-buffer-mb` / `MCP_READ_BUFFER_MB` / YAML `read-buffer.mb`: the
+ * most megabytes of source one instance's read buffer holds. A whole number
+ * from 1, default 64. Given while the buffer is off it is refused
+ * (`readBufferSettings`). In every binary's table.
+ */
+export const READ_BUFFER_MB_ROW: Parameter = {
+  key: 'readBufferMb',
+  cli: READ_BUFFER_MB_CLI,
+  env: READ_BUFFER_MB_ENV,
+  yaml: READ_BUFFER_MB_YAML,
+  kind: 'custom',
+  parse: parseReadBufferMb,
+  valueHint: '=<megabytes>',
+  default: READ_BUFFER_DEFAULT_MB,
+  section: 'OPTIONS',
+  help: 'The most megabytes of source one instance keeps in the read buffer; when a new source does not fit, the least recently used are dropped. A whole number from 1. Default (not given or blank): 64. Refused when the buffer is off (--read-buffer=false).',
+};
+
+/**
+ * The read buffer's settings a binary hands to its host: `false` when the
+ * buffer is off, else its bound in megabytes. A bound given while the buffer
+ * is off is refused, naming both forms as they were given.
+ */
+export function readBufferSettings(
+  table: ParameterTable,
+  values: Record<string, ParameterValue>,
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  yaml?: YamlConfig | null,
+): { maxMegabytes: number } | false {
+  if (values.readBuffer === false) {
+    const bound = parameterSource(table, 'readBufferMb', argv, env, yaml);
+    if (bound !== undefined) {
+      const buffer =
+        parameterSource(table, 'readBuffer', argv, env, yaml) ??
+        READ_BUFFER_CLI;
+      throw new ParameterRefusal(
+        `${bound} is given while ${buffer} turns the read buffer off: give one of them`,
+      );
+    }
+    return false;
+  }
+  const mb = values.readBufferMb;
+  return {
+    maxMegabytes: typeof mb === 'number' ? mb : READ_BUFFER_DEFAULT_MB,
+  };
+}
+
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';
 export const ENABLE_DATA_TOOLS_ENV = 'MCP_ENABLE_DATA_TOOLS';
 export const ENABLE_DATA_TOOLS_YAML = 'enable-data-tools';

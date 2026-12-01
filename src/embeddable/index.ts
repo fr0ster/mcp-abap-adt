@@ -136,11 +136,14 @@ export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
 /**
  * The instance's read buffer (spec §4.4): the `readBuffer` option of
  * `EmbeddableMcpServer` and of the hosts' instances, one per instance;
- * `DEFAULT_READ_BUFFER_MB` the bound an instance's own takes.
+ * `DEFAULT_READ_BUFFER_MB` the bound an instance's own takes;
+ * `readBufferMaker` a host's maker of each instance's own.
  */
 export {
   DEFAULT_READ_BUFFER_MB,
   InstanceReadBuffer,
+  type ReadBufferSettings,
+  readBufferMaker,
 } from '../lib/sourceParts/readBuffer.js';
 export type {
   CodeAnalyzer,

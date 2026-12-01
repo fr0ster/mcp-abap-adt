@@ -68,6 +68,37 @@ interface Weighed {
   readonly weight: number;
 }
 
+/** `maxMegabytes` when it is a positive whole number, else a throw. */
+function checkedMegabytes(maxMegabytes: number): number {
+  if (!Number.isInteger(maxMegabytes) || maxMegabytes <= 0)
+    throw new Error(
+      'The read buffer bound must be a positive whole number of megabytes',
+    );
+  return maxMegabytes;
+}
+
+/**
+ * What a host is told of its instances' buffers (spec §4.4): the bound of
+ * each instance's own, or `false` for none.
+ */
+export type ReadBufferSettings = { maxMegabytes: number } | false;
+
+/**
+ * A host's maker of each instance's own buffer: a new one per call, with
+ * the settings' bound (absent: `DEFAULT_READ_BUFFER_MB`), or `false` for
+ * none. The bound is checked here, at the host's start, not at an
+ * instance's first request.
+ */
+export function readBufferMaker(
+  settings: ReadBufferSettings | undefined,
+): () => InstanceReadBuffer | false {
+  if (settings === false) return () => false;
+  const maxMegabytes = checkedMegabytes(
+    settings?.maxMegabytes ?? DEFAULT_READ_BUFFER_MB,
+  );
+  return () => new InstanceReadBuffer({ maxMegabytes });
+}
+
 /** The answers one instance keeps, the entries used longest ago dropped first. */
 export class InstanceReadBuffer {
   private readonly bound: number;
@@ -76,12 +107,7 @@ export class InstanceReadBuffer {
   private used = 0;
 
   constructor(options: { maxMegabytes: number }) {
-    const { maxMegabytes } = options;
-    if (!Number.isInteger(maxMegabytes) || maxMegabytes <= 0)
-      throw new Error(
-        'The read buffer bound must be a positive whole number of megabytes',
-      );
-    this.bound = maxMegabytes * BYTES_PER_MEGABYTE;
+    this.bound = checkedMegabytes(options.maxMegabytes) * BYTES_PER_MEGABYTE;
   }
 
   /** The source kept under `key`. */

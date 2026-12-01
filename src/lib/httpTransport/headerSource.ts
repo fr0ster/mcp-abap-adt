@@ -135,7 +135,8 @@ function systemOfParsed(parsed: URL): string {
  * its system and client (`requestSystemOf`), and for a basic logon its
  * login, trimmed and upper-cased as SAP keeps user names. A JWT logon is
  * its system and client alone: which token reaches a handle is the
- * consumer's. No secret is in it. A URL the parser refuses gives none
+ * consumer's. Answered as the hex SHA-256 of that canonical form: nothing
+ * of the URL, its query or the login is readable in it. A URL the parser refuses gives none
  * (`undefined`): such a request reaches no kept instance. Refused as
  * `headerContext` refuses.
  */
@@ -154,7 +155,11 @@ export function requestIdentityOf(headers: RequestHeaders): string | undefined {
     settings.authType === 'basic'
       ? (header(headers, 'x-sap-login') ?? '').trim().toUpperCase()
       : null;
-  return JSON.stringify([system, client, login]);
+  // Hashed: the query may carry a token, and the login is a name; the
+  // pool compares identities by equality alone.
+  return createHash('sha256')
+    .update(JSON.stringify([system, client, login]), 'utf8')
+    .digest('hex');
 }
 
 /** The headers whose values name the destination and its credential (`credentialFromHeaders`). */

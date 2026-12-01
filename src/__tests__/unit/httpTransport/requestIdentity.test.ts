@@ -135,6 +135,29 @@ describe('who a request calls as', () => {
     assert.equal(requestIdentityOf(withUser), requestIdentityOf(BASIC));
   });
 
+  it('it is a 64-character hex digest: neither the login, the query nor the host is readable in it', () => {
+    const headers = {
+      ...BASIC,
+      'x-sap-url': 'https://host.invalid/sap?token=query-secret',
+    };
+    const identity = requestIdentityOf(headers);
+    assert.equal(typeof identity, 'string');
+    assert.match(String(identity), /^[0-9a-f]{64}$/);
+    for (const plain of ['user_a', 'query-secret', 'token', 'host.invalid'])
+      assert.ok(!String(identity).toLowerCase().includes(plain), plain);
+  });
+
+  it('two different query values: two identities; the same query: one', () => {
+    const withQuery = (query: string) =>
+      requestIdentityOf({
+        ...BASIC,
+        'x-sap-url': `https://host.invalid?${query}`,
+      });
+    assert.notEqual(withQuery('sap-client=100'), withQuery('sap-client=200'));
+    assert.notEqual(withQuery('sap-client=100'), requestIdentityOf(BASIC));
+    assert.equal(withQuery('sap-client=100'), withQuery('sap-client=100'));
+  });
+
   it('a URL the parser refuses: no identity', () => {
     assert.equal(
       requestIdentityOf({ ...BASIC, 'x-sap-url': 'not a url' }),

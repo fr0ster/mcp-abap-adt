@@ -114,6 +114,34 @@ it("one user's renewed credential on the state_handle reads through another scop
   assert.equal(again.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
 });
 
+it('equivalent URLs (scheme case, a trailing slash) reach the same kept instance on one state_handle', async () => {
+  const userA = basicHeaders(s.standIn.url);
+  const opened = await s.call('SessionOpen', {}, userA);
+  const handle = (JSON.parse(opened.text) as { state_handle: string })
+    .state_handle;
+  const equivalent = {
+    ...userA,
+    'x-sap-url': `${s.standIn.url.replace('http://', 'HTTP://')}/`,
+  };
+  for (const headers of [userA, equivalent]) {
+    const answer = await s.call(
+      'ScopeProbe',
+      { state_handle: handle },
+      headers,
+    );
+    assert.equal(answer.isError, false, answer.text);
+  }
+  assert.equal(seen.length, 2);
+  assert.equal(
+    new Set(
+      s.standIn.requests
+        .filter((r) => r.url.startsWith('/sap/bc/adt/probe/'))
+        .map((r) => r.session),
+    ).size,
+    1,
+  );
+});
+
 for (const [name, change] of [
   ['another x-sap-client', { 'x-sap-client': '200' }],
   ['another x-sap-url', { 'x-sap-url': 'http://127.0.0.1:9' }],

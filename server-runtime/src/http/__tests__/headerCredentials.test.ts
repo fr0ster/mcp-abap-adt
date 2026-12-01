@@ -261,6 +261,21 @@ describe('nothing is shared across requests', () => {
     assert.equal(standIn.authorizationOf('cb'), basicOf('USER_B', 'pass-b'));
   });
 
+  it('a JWT handle and a renewed JWT for its system and client: the held connection sends the new Bearer', async () => {
+    const held = await call(token('token-a.payload.sig'), 'HoldAndProbe', {
+      id: 'j1',
+    });
+    assert.equal(held.isError, false);
+    const handle = held.text;
+    assert.equal(standIn.authorizationOf('j1'), 'Bearer token-a.payload.sig');
+    const renewed = await call(token('token-b.payload.sig'), 'HeldProbe', {
+      id: 'j2',
+      state_handle: handle,
+    });
+    assert.deepStrictEqual(renewed, { text: 'j2', isError: false });
+    assert.equal(standIn.authorizationOf('j2'), 'Bearer token-b.payload.sig');
+  });
+
   it("a call routed by state_handle to a kept instance builds its connection from its own headers, not the instance's first request", async () => {
     const held = await call(basic('USER_A', 'pass-a'), 'HoldAndProbe', {
       id: 'h1',

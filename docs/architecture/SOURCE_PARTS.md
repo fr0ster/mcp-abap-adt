@@ -267,8 +267,11 @@ shares a line or a statement, §5.4), `interfaces` (each kept element's interfac
 refuses is the spec's contract per call; which requests each makes is §4.5. The tools cut a
 part's lines from `part`'s answer and the write merges into it (§7): one read path serves both.
 A locked write passes the one text and the one outline it read under the lock, so what is
-hashed, located and merged is one text, and what is checked is one outline. Nothing comes from a
-cache, and the analyzer computes no hash: lib hashes the text it is given (§7.2).
+hashed, located and merged is one text, and what is checked is one outline. The analyzer computes
+no hash: lib hashes the text it is given (§7.2). The members it calls may be lib's buffered ones
+(the instance's read buffer, `ARCHITECTURE.md` §2.9, "Transport Servers"): a kept text is returned
+only when SAP answered `304 Not Modified` to the conditional read on that call, so every text is
+SAP's at the time of the read.
 
 It is **not a member** of any object client and builds **no request**: it never calls
 `makeAdtRequest` and writes no ADT address. Every request it causes is a member's, one request

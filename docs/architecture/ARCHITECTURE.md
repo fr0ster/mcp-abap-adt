@@ -498,10 +498,53 @@ saying how a call of it behaves in batch mode: "Recordable: …", "When <argumen
 | Transport | Package | Class | Connection Model | Session Management |
 |:---|:---|:---|:---|:---|
 | stdio | core | `StdioServer` | Kept while the destination's provider is the same | Single persistent session |
-| HTTP | http | `StreamableHttpServer` | Per request, from its headers | Stateless; held state in pooled instances by `state_handle` |
+| HTTP | http | `StreamableHttpServer` | Per request, from its headers | Stateless; held state in pooled instances by `state_handle`, reached only with the identity that opened it |
 | SSE | sse | `SseServer` | Per connection, from its opening `GET` | Map by session ID |
 
 All transports extend `BaseMcpServer` which handles handler registration, connection context management, and per-request context injection.
+
+**A `state_handle` reaches its instance only with the identity that opened it** (Streamable
+HTTP; `server-runtime/src/http/InstancePool.ts`). The pool records, for each instance, the
+identity of the request that made it (`requestIdentityOf`, `src/lib/httpTransport/headerSource.ts`):
+the system URL through the platform `URL` parser (scheme and host lower-cased, the default port
+and trailing slashes dropped, the query kept; user, password and fragment never in it), the
+client (absent as `''`), and the user — a basic login, trimmed and upper-cased, or a JWT's `iss`,
+`sub` and tenant (`zid`, else `tid`), read from the payload without checking the signature in
+`tokenUserOf` alone: they bind the handle, SAP verifies the token, and nothing else is derived from
+a credential. The whole is hashed (SHA-256). A request names an instance by the pair (handle,
+identity): another identity, or none (a URL the parser refuses, a token without a readable `sub`),
+gets exactly the unknown handle's answer, `state is not available`, before anything is sent, and the
+instance — its SAP session, locks and long session — is untouched. The same user's renewed
+credential reaches the instance and is taken by its held connection; the server stores no
+credential. So one long session is one system, client and user; a consumer holds a handle for each
+and switches by handle. stdio and SSE instances serve one identity for their life.
+
+**The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps, per
+instance, what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
+`HandlerGetPartial`, through `codeAnalyzerOf`): each include's or module's source on its own
+`ETag`, and a class's own source and its outline on the class metadata's `ETag` (other outlines are
+read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `notModified` on a
+`304`); a kept answer is returned only when SAP answered `304` on that read, a `200` replaces it, a
+failure drops it.
+
+| Host | Owner | Lifetime |
+|:---|:---|:---|
+| stdio | one buffer, made at start | the process |
+| SSE | one per SSE connection's instance | the connection |
+| Streamable HTTP | one per pooled instance, made with it (the routing server holds none) | the instance: a long session's calls on one `state_handle`; an instance that lasts one request ends with its buffer |
+| embedder | `EmbeddableMcpServer`'s `readBuffer` (`InstanceReadBuffer \| false`); absent, the instance makes its own (`DEFAULT_READ_BUFFER_MB`) | the embedder's instance; one buffer per instance, never passed to another |
+
+- **Identity scope.** A call reads through `HandlerContext.readBuffer`, the instance's buffer seen
+  through the call's identity (`readBufferIdentityOf`, `src/lib/sourceParts/readBufferIdentity.ts`):
+  over HTTP and SSE the request's session digest (SHA-256 of URL, client, login, password or JWT),
+  on stdio the destination, for an embedder the injected connection object. No identity: no
+  buffer, the call reads whole. One identity never reads another's entries.
+- **Only the call's own HTTP connection.** The members factory buffers only `context.connection`
+  when it is not RFC; the analyzer's navigation `$batch`, an envelope, batch mode's and read
+  envelopes' recorded calls read whole.
+- **No timer, no expiry.** It is not a `StatePart`, so it never keeps an instance alive; a bound in
+  megabytes (`--read-buffer-mb`, default 64; an entry weighs its text, key and `ETag` × 2 bytes plus 256)
+  drops the entries used longest ago first. `--read-buffer=false` gives the hosts `false`: none.
 
 > **Design invariant:** One MCP session always maps to one SAP system, and switching SAP systems within the same session is not a supported scenario.
 >

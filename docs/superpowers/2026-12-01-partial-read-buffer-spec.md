@@ -13,6 +13,10 @@ the spec and the goal differ, the goal wins.
 
 Each package depends on the one before only as published on the registry.
 
+26.0.1 also takes `cross-spawn` 7.1.2 in the lockfile, nested under `@modelcontextprotocol/sdk`
+(its range `^7.0.5`). This closes GHSA-ghv9-86vm-4v8m (critical; 7.0.0–7.0.6). The release
+gate runs `npm audit` again, and the CHANGELOG names the advisory.
+
 ## 2. interfaces-adt: the contract
 
 Types and documentation only; the package holds no logic.

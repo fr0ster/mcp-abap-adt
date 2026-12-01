@@ -17,7 +17,7 @@ import type {
 } from '../../embeddable/ConnectionContext';
 import { withoutTrailingSlashes } from '../adtHeaders/systemKey';
 import { failureLogLine } from '../auth/answerFailure';
-import { failureOf, readGuarded } from '../auth/failures';
+import { failureOf, readGuarded, readOwn } from '../auth/failures';
 import {
   DESTINATIONS_ONLY_STDIO_WORDS,
   ServerRefusal,
@@ -129,16 +129,62 @@ function systemOfParsed(parsed: URL): string {
   return `${parsed.protocol}//${parsed.host}${withoutTrailingSlashes(parsed.pathname)}${parsed.search}`;
 }
 
+/** The claims of a JWT that name its user: issuer, subject, tenant. */
+interface TokenUser {
+  readonly iss: string | undefined;
+  readonly sub: string;
+  readonly tenant: string | undefined;
+}
+
+/** A claim of `payload` when it is a string; else `undefined`. */
+function stringClaim(payload: unknown, name: string): string | undefined {
+  const value = readOwn(payload, name);
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * Who a JWT names, read from its payload without verifying the signature —
+ * these claims bind a handle, they do not authenticate (SAP verifies the
+ * token): `iss`, `sub`, and the tenant (`zid` for XSUAA, else `tid`), each
+ * only when a string. Not a three-part token, a payload that does not
+ * decode or parse, or no string `sub`: none. Nothing is logged.
+ */
+function tokenUserOf(token: string): TokenUser | undefined {
+  const parts = token.trim().split('.');
+  const payloadPart = parts[1];
+  if (parts.length !== 3 || payloadPart === undefined || payloadPart === '')
+    return undefined;
+  let payload: unknown;
+  try {
+    payload = JSON.parse(
+      Buffer.from(payloadPart, 'base64url').toString('utf8'),
+    );
+  } catch {
+    return undefined;
+  }
+  const sub = stringClaim(payload, 'sub');
+  if (sub === undefined) return undefined;
+  return {
+    iss: stringClaim(payload, 'iss'),
+    sub,
+    tenant: stringClaim(payload, 'zid') ?? stringClaim(payload, 'tid'),
+  };
+}
+
 /**
  * Who a request's `x-sap-*` headers call as, for routing it to a kept
  * instance (spec §4.4; the owner's rule: a handle is not authorization):
- * its system and client (`requestSystemOf`), and for a basic logon its
- * login, trimmed and upper-cased as SAP keeps user names. A JWT logon is
- * its system and client alone: which token reaches a handle is the
- * consumer's. Answered as the hex SHA-256 of that canonical form: nothing
- * of the URL, its query or the login is readable in it. A URL the parser refuses gives none
- * (`undefined`): such a request reaches no kept instance. Refused as
- * `headerContext` refuses.
+ * its system and client (`requestSystemOf`) and its user — for a basic
+ * logon the login, trimmed and upper-cased as SAP keeps user names; for a
+ * JWT logon the token's `iss`, `sub` and tenant (`tokenUserOf`, read
+ * unverified: they bind the handle, SAP authenticates), so a renewed token
+ * of the same user is the same identity and another user's is not. The
+ * two shapes never meet: `[system, client, login]` for basic,
+ * `[system, client, null, iss, sub, tenant]` for a JWT. Answered as the
+ * hex SHA-256 of that canonical form: nothing of the URL, its query, the
+ * login or a claim is readable in it. A URL the parser refuses, or a token
+ * that names no user, gives none (`undefined`): such a request reaches no
+ * kept instance. Refused as `headerContext` refuses.
  */
 export function requestIdentityOf(headers: RequestHeaders): string | undefined {
   refuseDestinationHeader(headers);
@@ -151,15 +197,25 @@ export function requestIdentityOf(headers: RequestHeaders): string | undefined {
     header(headers, 'x-sap-client'),
   );
   if (system === undefined) return undefined;
-  const login =
-    settings.authType === 'basic'
-      ? (header(headers, 'x-sap-login') ?? '').trim().toUpperCase()
-      : null;
-  // Hashed: the query may carry a token, and the login is a name; the
-  // pool compares identities by equality alone.
-  return createHash('sha256')
-    .update(JSON.stringify([system, client, login]), 'utf8')
-    .digest('hex');
+  let canonical: string;
+  if (settings.authType === 'basic') {
+    const login = (header(headers, 'x-sap-login') ?? '').trim().toUpperCase();
+    canonical = JSON.stringify([system, client, login]);
+  } else {
+    const user = tokenUserOf(header(headers, 'x-sap-jwt-token') ?? '');
+    if (user === undefined) return undefined;
+    canonical = JSON.stringify([
+      system,
+      client,
+      null,
+      user.iss ?? '',
+      user.sub,
+      user.tenant ?? '',
+    ]);
+  }
+  // Hashed: the query may carry a token, the login and the claims name a
+  // user; the pool compares identities by equality alone.
+  return createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
 
 /** The headers whose values name the destination and its credential (`credentialFromHeaders`). */

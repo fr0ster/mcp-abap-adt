@@ -3,8 +3,9 @@
  * (`requestIdentityOf`): its system through the platform URL parser —
  * scheme and host case, a default port and trailing slashes make no other
  * system —, its client trimmed (absent is `''`, another than `'100'`), and
- * a basic logon's login upper-cased; a JWT logon is its system and client
- * alone. No header value but the URL, client and login is in it.
+ * a basic logon's login upper-cased; a JWT logon its token's `iss`, `sub`
+ * and tenant (`zid`, else `tid`), read unverified. Answered as a hex
+ * digest: nothing of a header is readable in it.
  */
 
 import assert from 'node:assert/strict';
@@ -13,6 +14,7 @@ import {
   requestIdentityOf,
   requestSystemOf,
 } from '../../../lib/httpTransport/headerSource';
+import { jwtOf } from '../../helpers/jwtOf';
 
 const BASIC = {
   'x-sap-url': 'https://host.invalid',
@@ -20,11 +22,18 @@ const BASIC = {
   'x-sap-login': 'USER_A',
   'x-sap-password': 'secret-a',
 };
+const USER_CLAIMS = {
+  iss: 'https://tenant.authentication.invalid/oauth/token',
+  sub: 'user-a-subject',
+  zid: 'zone-a',
+  exp: 1_900_000_000,
+};
 const JWT = {
   'x-sap-url': 'https://host.invalid',
   'x-sap-client': '100',
-  'x-sap-jwt-token': 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJhIn0.sig',
+  'x-sap-jwt-token': jwtOf(USER_CLAIMS),
 };
+const withToken = (token: string) => ({ ...JWT, 'x-sap-jwt-token': token });
 
 describe('the system a request names', () => {
   it('scheme and host case, a default port and trailing slashes name the same system', () => {
@@ -106,14 +115,68 @@ describe('who a request calls as', () => {
     );
   });
 
-  it('a JWT logon: its system and client alone; another token is the same identity', () => {
+  it('a JWT logon: a renewed token of the same user is the same identity', () => {
     const j = requestIdentityOf(JWT);
+    assert.equal(typeof j, 'string');
     assert.equal(
-      requestIdentityOf({ ...JWT, 'x-sap-jwt-token': 'eyJ.other.sig' }),
+      requestIdentityOf(
+        withToken(jwtOf({ ...USER_CLAIMS, exp: 1_900_003_600 }, 'renewed')),
+      ),
       j,
     );
-    assert.notEqual(j, requestIdentityOf(BASIC));
     assert.notEqual(requestIdentityOf({ ...JWT, 'x-sap-client': '200' }), j);
+  });
+
+  it('a JWT of another subject, issuer or tenant: another identity', () => {
+    const j = requestIdentityOf(JWT);
+    for (const claims of [
+      { ...USER_CLAIMS, sub: 'user-b-subject' },
+      { ...USER_CLAIMS, iss: 'https://other.authentication.invalid' },
+      { ...USER_CLAIMS, zid: 'zone-b' },
+    ])
+      assert.notEqual(requestIdentityOf(withToken(jwtOf(claims))), j);
+    const { zid: _zid, ...noZone } = USER_CLAIMS;
+    const tid = (value: string) =>
+      requestIdentityOf(withToken(jwtOf({ ...noZone, tid: value })));
+    assert.notEqual(tid('t1'), tid('t2'));
+    assert.equal(tid('t1'), tid('t1'));
+    // zid first: a tid beside it changes nothing.
+    assert.equal(
+      requestIdentityOf(withToken(jwtOf({ ...USER_CLAIMS, tid: 'other' }))),
+      j,
+    );
+  });
+
+  it('a token that names no user: no identity', () => {
+    const { sub: _sub, ...noSub } = USER_CLAIMS;
+    for (const token of [
+      'not-a-jwt',
+      'two.parts',
+      'a.b.c.d',
+      'header..signature',
+      `${jwtOf(USER_CLAIMS).split('.')[0]}.not-json!.sig`,
+      jwtOf(noSub),
+      jwtOf({ ...USER_CLAIMS, sub: 42 }),
+      `x.${Buffer.from('"just a string"').toString('base64url')}.y`,
+    ])
+      assert.equal(requestIdentityOf(withToken(token)), undefined, token);
+  });
+
+  it('basic and JWT never meet, even for the same user name', () => {
+    const basic = requestIdentityOf(BASIC);
+    for (const claims of [
+      { sub: 'USER_A' },
+      { ...USER_CLAIMS, sub: 'USER_A' },
+      { sub: '' },
+    ])
+      assert.notEqual(requestIdentityOf(withToken(jwtOf(claims))), basic);
+  });
+
+  it('a JWT identity is a 64-character hex digest: no claim is readable in it', () => {
+    const identity = String(requestIdentityOf(JWT));
+    assert.match(identity, /^[0-9a-f]{64}$/);
+    for (const plain of ['user-a-subject', 'zone-a', 'authentication'])
+      assert.ok(!identity.includes(plain), plain);
   });
 
   it('no secret is in it: no password, token, URL user or URL password', () => {

@@ -24,8 +24,9 @@ the code's outline, and which SAP refuses for classes and interfaces (`500`
 
 - An include's source read answers an `ETag`. Asked again with `If-None-Match: <that ETag>`, SAP
   answers `304 Not Modified` with no body for a program, a program include, an interface, a
-  function group and a class's local includes (definitions, implementations, macros, test
-  classes), on premise and in the cloud.
+  function group, a function module, a function group's includes and a class's local includes
+  (definitions, implementations, macros, test classes), on premise and in the cloud (programs
+  on premise only: the cloud has none).
 - A class's own source (`source/main`) answers `200` with the whole body to the same request — in
   the cloud always, on premise for some classes. The class's metadata (`/oo/classes/<name>`)
   answers `304` on both, and its `ETag` ends with the `ETag` of the class's source.

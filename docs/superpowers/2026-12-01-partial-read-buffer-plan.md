@@ -143,7 +143,7 @@ existing live harnesses.
 - [ ] Change one created include, then read it with its old `ETag`: SAP answers `200` with a new
   `ETag`.
 - [ ] Run both systems and keep the run's log.
-- [ ] Bump the minor version, write the dated CHANGELOG entry, update the README's read section.
+- [ ] Bump the patch version, write the dated CHANGELOG entry, update the README's read section.
   Commit, push, PR, CI, review. After approval, merge and tag; the owner publishes.
 
 ## Part C: mcp-abap-adt 26.0.1 (after Part B is published)

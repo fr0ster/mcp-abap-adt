@@ -391,8 +391,8 @@ consumer sets more: `--requests-in-flight=<requests>` (`MCP_REQUESTS_IN_FLIGHT`,
 `requests.inFlight`). Over RFC it is always one. 24.2.2 and earlier kept 8.
 
 A model that reads a large object in parts (`GetSourcePart`, `GetObjectOutline`, compact
-`HandlerGetPartial`) reads the same includes again and again. Each server instance keeps what
-those reads fetched — every source on the `ETag` SAP answered with it, a class's source and outline
+`HandlerGetPartial`) reads the same includes again and again. The read buffer keeps what those
+reads fetched — every source on the `ETag` SAP answered with it, a class's source and outline
 on its metadata's `ETag` — and the next read asks SAP with `If-None-Match`: a text SAP answers
 `304 Not Modified` for comes from what was kept; a `200` is answered as SAP gave it and, with an
 `ETag`, replaces the kept text; a failure is answered as it is and drops it (a class SAP does not

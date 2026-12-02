@@ -441,10 +441,11 @@ reads through the buffer of the server it is handed to.
 
 A session belongs to one SAP user: its scope is never handed to another
 user's instances or calls (nothing checks it at run time, as `heldLocks` and
-`envelopes`). One buffer may hold several sessions' scopes
-(`buffer.scope(keyA)`, `buffer.scope(keyB)`): they keep apart and share the
-buffer's bound. The session's end is the embedder's: dropping the session's buffer frees
-what it kept.
+`envelopes`). Give each long session its own buffer: the session's end is the
+embedder's, and dropping that buffer frees what the session kept. Scopes of
+one shared buffer (`buffer.scope(keyA)`, `buffer.scope(keyB)`) keep apart
+and share its bound, but an ended session's entries stay in it until the
+bound drops them.
 
 ## Logging
 

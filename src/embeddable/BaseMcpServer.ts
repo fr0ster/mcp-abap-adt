@@ -1541,7 +1541,8 @@ export abstract class BaseMcpServer extends McpServer {
    * Streamable HTTP instance is reached by its handle, an SSE stream and the
    * stdio process serve their own calls), or the scope the host gave
    * (`readBufferScope`: an embedder's long session, shared by its instances).
-   * None when the instance holds no buffer, and none for a
+   * None when the instance has no scope (no buffer of its own and none
+   * given), and none for a
    * call of an instance that holds no state when the host stated
    * `readBufferOnlyWhileHolding` (Streamable HTTP: a one-request call reads
    * whole). A recorded call's context (batch mode, an envelope) is built

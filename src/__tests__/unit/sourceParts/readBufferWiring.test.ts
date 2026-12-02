@@ -255,7 +255,10 @@ describe('whose entries a call reads: the scope', () => {
  */
 function wiredServer(
   connection: RecordingConnection,
-  options: Pick<EmbeddableMcpServerOptions, 'readBuffer'> = {},
+  options: Pick<
+    EmbeddableMcpServerOptions,
+    'readBuffer' | 'readBufferOnlyWhileHolding'
+  > = {},
 ): EmbeddableMcpServer {
   let members: AnalyzerMembers | undefined;
   const probe = defineTool(
@@ -365,5 +368,33 @@ describe("the embedder's buffer (EmbeddableMcpServer readBuffer)", () => {
     await callTimes(wiredServer(second), 2);
     assert.deepStrictEqual(sent(first), BUFFERED_SENT);
     assert.deepStrictEqual(sent(second), BUFFERED_SENT);
+  });
+
+  it('readBufferOnlyWhileHolding: an instance holding no state reads whole', async () => {
+    const connection = httpConnection(WHOLE_ANSWERS);
+    await callTimes(
+      wiredServer(connection, { readBufferOnlyWhileHolding: true }),
+      2,
+    );
+    assert.deepStrictEqual(sent(connection), WHOLE_SENT);
+  });
+
+  it('readBufferOnlyWhileHolding: an instance holding state reads through its buffer', async () => {
+    const connection = httpConnection(BUFFERED_ANSWERS);
+    const server = wiredServer(connection, {
+      readBufferOnlyWhileHolding: true,
+    });
+    mock.method(server, 'holdsState', () => true);
+    await callTimes(server, 2);
+    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
+  });
+
+  it('readBufferOnlyWhileHolding: false is the default: every call reads through the buffer', async () => {
+    const connection = httpConnection(BUFFERED_ANSWERS);
+    await callTimes(
+      wiredServer(connection, { readBufferOnlyWhileHolding: false }),
+      2,
+    );
+    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
   });
 });

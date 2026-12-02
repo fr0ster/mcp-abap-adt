@@ -141,7 +141,8 @@ steps 3–8: one call locks, reads, writes, reads back and unlocks; nothing is h
    follows**: a failed read back answers the write's success with `edits` and no `source_hash`,
    plus `read_back: 'failed'` and SAP's answer, so the model reads again before its next change; a
    failed activation answers as the row's `Update<Type>` answers it, with `edits` and
-   `source_hash` beside it, since the write happened.
+   `source_hash` beside it, since the write happened. The function module's post-update check likewise: a
+   failed check answers the write's success with `check: 'failed'` and SAP's answer.
 9. **Unlock**, then, with `activate: true`, activate as the row's `Update<Type>` does.
 
 `LOCK` and `UNLOCK` are stateful, the rest stateless, as in every `Update<Type>`. **The trace per

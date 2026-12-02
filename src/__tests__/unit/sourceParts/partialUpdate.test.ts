@@ -876,6 +876,43 @@ describe('a failure after the lock: UNLOCK sent', () => {
     });
   }
 
+  it("the function module's check SAP refuses after the PUT: the write's success, edits and source_hash, check failed, the read back and UNLOCK sent", async () => {
+    const row = ROWS.find((r) => r.name === 'function module (FUGR/FF)');
+    assert.ok(row !== undefined);
+    const ours = routed({
+      ...baseReplies(row, T, T, M),
+      'POST /sap/bc/adt/checkruns?reporters=abapCheckRun': [
+        { status: 500, data: '' },
+      ],
+    });
+    const answer = await updateOwnLocked(
+      contextOver(ours.connection),
+      inputOf(row),
+      false,
+    );
+    assert.equal(answer.isError, false, JSON.stringify(payloadOf(answer)));
+    const { check_error: error, ...rest } = payloadOf(answer);
+    assert.deepStrictEqual(rest, {
+      result: 'SUCCESS',
+      include: row.include,
+      edits: [{ first_line: 3, last_line: 3 }],
+      check: 'failed',
+      source_hash: sourceHash(M),
+    });
+    assert.ok(typeof error === 'object' && error !== null);
+    const entry = error as Record<string, unknown>;
+    assert.equal(entry.step, 'check', JSON.stringify(entry));
+    assert.equal(entry.status, 500, JSON.stringify(entry));
+    const trace = ours.trace();
+    assert.equal(ours.sent.filter(isPut).length, 1);
+    assert.equal(
+      trace.at(-3),
+      'POST /sap/bc/adt/checkruns?reporters=abapCheckRun',
+    );
+    assert.equal(trace.at(-2), readBack(row));
+    assert.ok(trace.at(-1)?.includes('_action=UNLOCK'));
+  });
+
   it('a failed activation after the write: the activation failure, with edits and source_hash beside it', async () => {
     const ours = routed({
       ...baseReplies(CLASS_ROW, T, T, M),

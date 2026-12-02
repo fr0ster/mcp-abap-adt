@@ -12,7 +12,8 @@
  * the hash of that read back is the answer's `source_hash`. Once the PUT
  * succeeded the call answers no failure for what follows: a failed read back
  * is `read_back: 'failed'` with SAP's answer and no hash beside the write's
- * success; a failed activation keeps `edits` and `source_hash` beside it.
+ * success, the function module's failed check `check: 'failed'` with SAP's
+ * answer beside it; a failed activation keeps `edits` and `source_hash` beside it.
  *
  * Each row's lock, update, check, unlock and activation are the calls its
  * `Update<Type>` handler makes (spec §3, last column): the same accessor, the
@@ -531,6 +532,12 @@ type ReadBack =
   | { source_hash: string }
   | { read_back: 'failed'; read_back_error: FailureEntry };
 
+/** The function module's check after the PUT: nothing when it passed. */
+interface CheckAfter {
+  /** SAP's answer to the check, when it failed. */
+  checkFailure?: FailureEntry;
+}
+
 /** What the steps under the lock end with. */
 type Outcome =
   | { kind: 'refused'; refusal: LibRefusal }
@@ -541,7 +548,9 @@ type Outcome =
     };
 
 /** A written call's fields: `PartialUpdateResult`, or its read back's failure. */
-type WrittenResult = Omit<PartialUpdateResult, 'source_hash'> & ReadBack;
+type WrittenResult = Omit<PartialUpdateResult, 'source_hash'> &
+  CheckAfter &
+  ReadBack;
 
 const refused = (refusal: LibRefusal): StepResponse<Outcome> =>
   succeeded<Outcome>({ kind: 'refused', refusal }, 'partialUpdate');
@@ -603,44 +612,62 @@ async function underLock(
   )();
   if (!written.ok) return written;
 
-  const after = calls.checkAfterWrite;
-  if (after !== undefined) {
-    const checked = await atStep('check', after)();
-    if (!checked.ok) return checked;
-  }
-
   // The PUT succeeded: from here on the call answers the write's success.
-  // A read back that failed or threw is said beside it, without a hash, so
-  // the model reads again before its next change.
+  // The function module's check that failed or threw is said beside it; the
+  // read back still runs. A read back that failed or threw is said beside
+  // it, without a hash, so the model reads again before its next change.
+  const after = calls.checkAfterWrite;
+  const checked: CheckAfter =
+    after === undefined ? {} : await checkAfterOf(after);
   const readBack = await readBackOf(calls);
   return succeeded<Outcome>(
     {
       kind: 'written',
       written: written.getResult().value,
-      result: { include: input.include, edits: merged.ranges, ...readBack },
+      result: {
+        include: input.include,
+        edits: merged.ranges,
+        ...checked,
+        ...readBack,
+      },
     },
     'partialUpdate',
   );
 }
 
-/** The read back's hash, or its failure as the failure answers carry it. */
-async function readBackOf(calls: RowCalls): Promise<ReadBack> {
-  const step = 'read back';
-  let back: Wire;
+/** A call after the PUT: its value, or its failure as the failure answers carry it. */
+async function afterPut<T>(
+  step: string,
+  call: () => Promise<IAdtResponse<T, IAdtError>>,
+): Promise<{ ok: true; value: T } | { ok: false; entry: FailureEntry }> {
+  let answered: IAdtResponse<T, IAdtError>;
   try {
-    back = await calls.readBack();
+    answered = await call();
   } catch (thrown) {
     // A credential failure ends the call as it came, as everywhere.
     if (isCredentialFailure(thrown)) throw thrown;
-    return { read_back: 'failed', read_back_error: thrownEntry(thrown, step) };
+    return { ok: false, entry: thrownEntry(thrown, step) };
   }
-  if (!back.ok) {
-    return {
-      read_back: 'failed',
-      read_back_error: failureEntry(back.getError(), step),
-    };
+  if (!answered.ok) {
+    return { ok: false, entry: failureEntry(answered.getError(), step) };
   }
-  return { source_hash: sourceHash(rawOf(back.getResult().value)) };
+  return { ok: true, value: answered.getResult().value };
+}
+
+/** The function module's check after the PUT: nothing, or that it failed and SAP's answer. */
+async function checkAfterOf(
+  check: () => Promise<IAdtResponse<unknown, IAdtError>>,
+): Promise<CheckAfter> {
+  const checked = await afterPut('check', check);
+  return checked.ok ? {} : { checkFailure: checked.entry };
+}
+
+/** The read back's hash, or its failure as the failure answers carry it. */
+async function readBackOf(calls: RowCalls): Promise<ReadBack> {
+  const back = await afterPut('read back', () => calls.readBack());
+  return back.ok
+    ? { source_hash: sourceHash(rawOf(back.value)) }
+    : { read_back: 'failed', read_back_error: back.entry };
 }
 
 /** A refusal as the tool's answer, with what an unlock left held. */
@@ -712,6 +739,9 @@ async function answered(
           : {
               include: result.include,
               edits: result.edits.map((e) => ({ ...e })),
+              ...(result.checkFailure === undefined
+                ? {}
+                : { check: 'failed', check_error: result.checkFailure }),
               ...('source_hash' in result
                 ? { source_hash: result.source_hash }
                 : {

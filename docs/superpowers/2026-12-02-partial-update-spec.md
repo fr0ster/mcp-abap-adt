@@ -70,9 +70,12 @@ On success, beside the projection of the write as `terseWrite` gives it:
 }
 ```
 
-For an `include` edit with several hunks, `first_line`..`last_line` spans its first changed line
-to its last in the written include. An edit whose result is empty (a pure deletion of all its lines) answers `first_line` = the line
-after which its lines were removed (`0` at the start) and `last_line` = `first_line - 1`.
+For an `include` edit with several hunks, `first_line`..`last_line` spans its first changed place
+to its last in the written include, deletions included (a deletion's place is the line that now
+stands where the removed lines stood). An edit whose result is empty (a pure deletion of all its
+lines) answers the empty range at that place: `first_line` = the line that now stands where the
+removed lines stood (`lines + 1` when they were the include's last), `last_line = first_line - 1`;
+deleting lines 3–4 answers `first_line: 3, last_line: 2`.
 
 ## 3. The include: membership, reader, lock and write
 

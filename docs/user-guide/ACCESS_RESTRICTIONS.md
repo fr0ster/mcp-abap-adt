@@ -108,7 +108,7 @@ does not see it and cannot call it. No call checks a deny list.
   named by its link, which the schema cannot express, so a closed include is refused per call
   before any request: `include_denied`, with `include` and the denied `tool`. A variant with
   every row closed drops out of the tool's `available_in`; with every row closed on both, the
-  tool is left out. A `Low` tool's denial (`UpdateClassLow`, …) closes nothing here.
+  tool is left out.
 - **`HandlerLock.FUNCTION_INCLUDE` is new in 26.1.0.** No `HandlerLock.<TYPE>` denial written
   before it closes it: a list that denies lock types one by one adds `HandlerLock.FUNCTION_INCLUDE`.
 - **HandlerLock is narrowed by `action` too.** `HandlerLock.unlock` removes the unlock from the

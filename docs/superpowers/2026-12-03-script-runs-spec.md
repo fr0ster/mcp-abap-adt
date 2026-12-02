@@ -221,7 +221,7 @@ A JSON document the tool forms:
 
 ### 5.1 Store, owner, limit (H2, N3, M8)
 
-- **Store:** `IScriptRuns` — `reserve`, `begin`, `release`, `finish`, `get`, `list`, `discard` —
+- **Store:** `IScriptRuns` — `reserve`, `begin`, `finish`, `get`, `list`, `discard` —
   with `InMemoryScriptRuns` in `@mcp-abap-adt/script-runs` (handles: the host's prefix + 128
   random bits). `discard` accepts a run in any state for its owner (unlike
   `InMemoryBackgroundRuns`, which refuses a running one), so a run whose terminal record the store

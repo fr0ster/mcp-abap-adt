@@ -85,7 +85,6 @@ are the spec's.
   interface IScriptRuns {
     reserve(owner: ScriptRunOwnerKey, startedAt: string): Awaitable<{ handle: string } | { refused: 'limit'; limit: number }>;
     begin(handle: string): Awaitable<void>;          // starting → running
-    release(handle: string): Awaitable<void>;        // drop a reservation that never committed (not used after begin)
     finish(handle: string, answer: ScriptRunAnswer): Awaitable<'kept'|'refused'>;
     get(handle: string, owner: ScriptRunOwnerKey): Awaitable<ScriptRunAnswer | undefined>;
     list(owner: ScriptRunOwnerKey): Awaitable<{ handle: string; state: ScriptRunState; started_at: string; ended_at?: string }[]>;

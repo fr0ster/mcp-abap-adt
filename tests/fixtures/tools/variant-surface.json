@@ -717,6 +717,7 @@
         "HandlerUnitTestRun",
         "HandlerUnitTestStatus",
         "HandlerUpdate",
+        "HandlerUpdatePartial",
         "HandlerValidate"
       ],
       "members": {
@@ -2081,6 +2082,7 @@
         "HandlerUnitTestRun",
         "HandlerUnitTestStatus",
         "HandlerUpdate",
+        "HandlerUpdatePartial",
         "HandlerValidate"
       ],
       "members": {

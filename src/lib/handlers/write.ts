@@ -137,5 +137,11 @@ export {
   START_RUN_PARTS,
   type UnitTestRunner,
 } from '../../handlers/unit_test/shared/startRun.js';
+// The partial update under the caller's lock, for compact `HandlerUpdatePartial`.
+export {
+  type EditArg,
+  parsedEditsOf,
+  updateUnderHandle,
+} from '../sourceParts/partialUpdate.js';
 // The write tools' definitions, for the compact write tools' descriptions.
 export { WRITE_DEFINITIONS } from './writeDefinitions.js';

@@ -137,8 +137,10 @@ describe("lib's read and write handler barrels", () => {
     // the write tools' definitions and the started unit-test run (105).
     // 24.3.0: the type group writes, `CreateTypeGroup`, `UpdateTypeGroup`
     // and `DeleteTypeGroup` (108).
-    // 26.1.0: the partial update, `UpdateSourcePart` (109).
-    assert.equal(write.length, 109);
+    // 26.1.0: the partial update, `UpdateSourcePart` (109); its sequence
+    // under the caller's lock, `parsedEditsOf` and `updateUnderHandle`, for
+    // compact `HandlerUpdatePartial` (111).
+    assert.equal(write.length, 111);
   });
 
   it('share not one symbol', () => {

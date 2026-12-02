@@ -105,6 +105,7 @@ const CHANGING_VERBS = [
 const CHANGING_BY_NAME: ReadonlySet<string> = new Set([
   'HandlerCreate',
   'HandlerUpdate',
+  'HandlerUpdatePartial',
   'HandlerDelete',
   'HandlerActivate',
   'HandlerLock',

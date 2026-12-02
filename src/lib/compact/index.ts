@@ -36,6 +36,7 @@ export { isJsonObject, type JsonValue, jsonAt } from '../json.js';
 export { jsonOf } from '../jsonText.js';
 export { LONG_TOOL_ADVICE, withLongToolAdvice } from '../longTools.js';
 export { spentBy } from '../sessionLoss.js';
+export { refusalAnswer as sourcePartRefusalAnswer } from '../sourceParts/answers.js';
 export {
   LOCK_NOT_HELD_HERE_WORDS,
   LOCK_NOT_HELD_WORDS,
@@ -141,7 +142,9 @@ export { isSourceless, SOURCELESS } from './sourceless.js';
 export {
   COMPACT_SOURCE_PART_ADT_TYPES,
   COMPACT_SOURCE_PART_CODES,
+  COMPACT_UPDATE_PARTIAL,
   handlerGetPartialDefinitionFor,
+  handlerUpdatePartialDefinitionFor,
   partialOutlineViewOf,
 } from './sourceParts';
 export {

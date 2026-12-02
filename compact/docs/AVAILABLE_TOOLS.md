@@ -3,7 +3,7 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 41
+- Tools: 42
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served by the write binaries always, by no `-ro` binary
@@ -15,7 +15,7 @@ definitions a client receives.
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 41 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 42 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -627,6 +627,40 @@ per request.
 - `symbols` — The text symbols: the whole list; symbols left out are deleted.
 - `selections` — The selection texts (programs and function groups): the whole list; texts left out are deleted.
 - `headings` — The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.
+
+### HandlerUpdatePartial
+
+**Half:** `@mcp-abap-adt/compact-modify`
+
+**Description:** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of a program (PROG) under the lock of the program, or of an include (PROG) of it under the lock of that include, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, or of a function module (FUGR) under the lock of the module, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+
+**Available in:** cloud, onprem
+
+**Parameters:**
+
+- `object_type` (required) — ABAP object type, as the part was read.
+- `object_name` (required) — ABAP object name, as the part was read.
+- `function_group_name` — Enclosing function group. Required for a function module.
+- `include` (required) — The include HandlerGetPartial gave the part in (its include).
+- `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
+- `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
+- `edits` (required) — The edits to apply, at least one, each to its own place.
+- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes, the program, interface or function module for its own source, the include itself for an include of a program or a function group.
+- `transport_request` — Transport request number, not a task. Required for transportable packages.
+
+**On ABAP Cloud (`cloud`):** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, or of a function module (FUGR) under the lock of the module, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+
+**Parameters (`cloud`):**
+
+- `object_type` (required) — ABAP object type, as the part was read.
+- `object_name` (required) — ABAP object name, as the part was read.
+- `function_group_name` — Enclosing function group. Required for a function module.
+- `include` (required) — The include HandlerGetPartial gave the part in (its include).
+- `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
+- `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
+- `edits` (required) — The edits to apply, at least one, each to its own place.
+- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes, the program, interface or function module for its own source, the include itself for an include of a program or a function group.
+- `transport_request` — Transport request number, not a task. Required for transportable packages.
 
 ### HandlerDelete
 

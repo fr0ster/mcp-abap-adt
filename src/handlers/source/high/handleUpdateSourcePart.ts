@@ -27,6 +27,7 @@ import {
   updateOwnLocked,
 } from '../../../lib/sourceParts/partialUpdate';
 import {
+  editField,
   SOURCE_PART_SHAPE,
   type SOURCE_PART_TYPES,
 } from '../../../lib/sourceParts/schema';
@@ -44,35 +45,8 @@ export const UPDATE_PART_TYPES = {
   readonly (typeof SOURCE_PART_TYPES)[number][]
 >;
 
-const LINE = z.number().int().min(1);
-
 /** One edit: of a part (its lines in the include), or of the whole include. */
-const EDIT_FIELD = z.union([
-  z.strictObject({
-    relative_to: z
-      .literal('part')
-      .describe('The diff is of the part GetSourcePart gave.'),
-    first_line: LINE.describe(
-      "The part's first_line in the include, as GetSourcePart gave it.",
-    ),
-    last_line: LINE.describe(
-      "The part's last_line in the include, as GetSourcePart gave it.",
-    ),
-    diff: z
-      .string()
-      .describe(
-        "A unified diff of the part's text, its hunks numbered from the part's first line (1).",
-      ),
-  }),
-  z.strictObject({
-    relative_to: z.literal('include').describe('The diff is of the include.'),
-    diff: z
-      .string()
-      .describe(
-        "A unified diff of the include's text, its hunks numbered from the include's first line (1).",
-      ),
-  }),
-]);
+const EDIT_FIELD = editField('GetSourcePart');
 
 /** UpdateSourcePart's input on `variant`. */
 function updateSourcePartSchema(variant: ProjectionVariant) {

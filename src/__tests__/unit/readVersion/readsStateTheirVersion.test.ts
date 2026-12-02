@@ -296,6 +296,8 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   HandlerUnitTestRun: 'runs ABAP Unit or reads a run',
   HandlerUnitTestStatus: 'runs ABAP Unit or reads a run',
   HandlerUpdate: "writes the document it is given under the caller's lock",
+  HandlerUpdatePartial:
+    "writes under the caller's lock, which this context holds none of; its base reads are UpdateSourcePart's (its sample)",
   HandlerValidate: 'validates a name',
   ListServiceBindingTypes: 'lists the binding types',
   ListTransports: 'works on transport requests',

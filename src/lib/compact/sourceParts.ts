@@ -1,9 +1,15 @@
 import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
-import { pairsPurpose, toolDescription } from '../description';
+import type { ProjectionVariant } from '../adtProjections';
+import {
+  pairsPurpose,
+  sourcePartUpdate,
+  toolDescription,
+  underLock,
+} from '../description';
 import { nonBlankText, requiredText } from '../handlers/argumentRules';
 import { OUTLINE_VIEW_SHAPE } from '../sourceParts/outlineViews';
-import { SOURCE_PART_SHAPE } from '../sourceParts/schema';
+import { editField, SOURCE_PART_SHAPE } from '../sourceParts/schema';
 import type { CompactObjectType } from './compactObjectTypes';
 
 export const COMPACT_PARTIAL_TYPES = [
@@ -207,5 +213,114 @@ export function handlerGetPartialDefinitionFor(
       ),
     }),
     inputSchema,
+  };
+}
+
+type PartialType = (typeof COMPACT_PARTIAL_TYPES)[number];
+
+/**
+ * The types `HandlerUpdatePartial` writes in parts, per variant: on the cloud
+ * no program and no include — a cloud system has no program of one's own to
+ * write, and the program and include writes are on-premise only (spec §2).
+ */
+export const COMPACT_UPDATE_PARTIAL = {
+  onprem: COMPACT_PARTIAL_TYPES,
+  cloud: ['CLASS', 'INTERFACE', 'FUNCTION_GROUP', 'FUNCTION_MODULE'],
+} as const satisfies Record<ProjectionVariant, readonly PartialType[]>;
+
+/**
+ * Each type's write as its action and object pair, naming the object whose
+ * lock the write runs under (spec §3, §8): a class's local includes under the
+ * class's lock; a program's include and a function group's include under
+ * their own; a function module under itself.
+ */
+const UPDATE_PARTIAL_PAIRS: { readonly [K in PartialType]: string } = {
+  CLASS:
+    'updates part of a class or of its local includes under the lock of the class',
+  INTERFACE: 'updates part of an interface under the lock of the interface',
+  PROGRAM:
+    'updates part of a program under the lock of the program, or of an include of it under the lock of that include',
+  INCLUDE: 'updates part of an include under the lock of the include',
+  FUNCTION_GROUP:
+    'updates part of an include of a function group under the lock of that include, or of a function module under the lock of the module',
+  FUNCTION_MODULE:
+    'updates part of a function module under the lock of the function module',
+};
+
+/**
+ * `HandlerUpdatePartial`'s definition for `values` (spec §8): the object as
+ * the part was read, the include and `source_hash` the read gave, the base
+ * version, the edits, the handle of the lock the caller holds, the transport
+ * request; no activation.
+ */
+export function handlerUpdatePartialDefinitionFor(
+  values: readonly string[] = COMPACT_PARTIAL_TYPES,
+) {
+  const members = COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type));
+  const inputSchema = z
+    .object({
+      object_type: z
+        .enum(members)
+        .describe('ABAP object type, as the part was read.'),
+      object_name: requiredText('object_name is required').describe(
+        'ABAP object name, as the part was read.',
+      ),
+      function_group_name: nonBlankText(
+        'function_group_name must not be blank',
+      ).describe('Enclosing function group. Required for a function module.'),
+      include: z
+        .string()
+        .describe(
+          'The include HandlerGetPartial gave the part in (its include).',
+        ),
+      source_hash: z
+        .string()
+        .describe(
+          'The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.',
+        ),
+      version: z
+        .enum(['active', 'inactive'])
+        .default('active')
+        .optional()
+        .describe(
+          "The version the diff rests on: active (default), or inactive for one's own unactivated change.",
+        ),
+      edits: z
+        .array(editField('HandlerGetPartial'))
+        .describe('The edits to apply, at least one, each to its own place.'),
+      lock_handle: requiredText(
+        'lock_handle is required: lock the object first and pass the handle the lock gave.',
+      ).describe(
+        "The handle of the lock held on the include's object: the class for any of its includes, the program, interface or function module for its own source, the include itself for an include of a program or a function group.",
+      ),
+      transport_request: z
+        .string()
+        .optional()
+        .describe(
+          'Transport request number, not a task. Required for transportable packages.',
+        ),
+    })
+    .superRefine((args, ctx) => {
+      if (
+        args.object_type === 'FUNCTION_MODULE' &&
+        args.function_group_name === undefined
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'function_group_name is required for a function module',
+          path: ['function_group_name'],
+        });
+      }
+    });
+  return {
+    description: toolDescription({
+      purpose: pairsPurpose(
+        members.map((type) => UPDATE_PARTIAL_PAIRS[type]),
+        ', by a unified diff of the part or of its include.',
+      ),
+      notes: [sourcePartUpdate, underLock],
+    }),
+    inputSchema,
+    members,
   };
 }

@@ -182,6 +182,7 @@ const FULL: ReadonlyArray<readonly [readonly string[], readonly string[]]> = [
 const COMPACT: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['HandlerCreate', ['package_name', 'super_package', 'transport_request']],
   ['HandlerUpdate', ['package_name', 'transport_request']],
+  ['HandlerUpdatePartial', ['transport_request']],
   ['HandlerDelete', ['package_name', 'transport_request']],
   ['HandlerLock', ['object_name']],
   [

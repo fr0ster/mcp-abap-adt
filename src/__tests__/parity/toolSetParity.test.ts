@@ -800,6 +800,7 @@ const COMPACT_RW = [
   'HandlerTransportMoveObjects',
   'HandlerTransportSortAndCompress',
   'HandlerUpdate',
+  'HandlerUpdatePartial',
 ];
 const COMPACT_DEBUG = [
   'HandlerDebugBreakpoints',
@@ -1059,14 +1060,14 @@ for (const transportName of [
             },
           );
         }
-        // compact: 28 entries (HandlerUnlock is HandlerLock's action unlock), the four debugger tools, HandlerDebugBatch, the
+        // compact: 29 entries (HandlerUnlock is HandlerLock's action unlock), the four debugger tools, HandlerDebugBatch, the
         // three background-run tools beside the run tool, HandlerBatch, and on
         // stdio the leftover-session list and logoff (no set serves a resume);
-        // without --enable-data-tools, not HandlerGetData: 27 of the 28;
+        // without --enable-data-tools, not HandlerGetData: 28 of the 29;
         // HandlerAbapGitGet and HandlerAbapGit, always listed.
         assert.equal(
           compact.tools.length,
-          27 + 4 + 1 + 3 + 1 + 2 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          28 + 4 + 1 + 3 + 1 + 2 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;

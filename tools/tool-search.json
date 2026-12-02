@@ -3715,6 +3715,52 @@
       "SERVICE_BINDING": ["service binding"]
     }
   },
+  "HandlerUpdatePartial": {
+    "keywords": [
+      "patch",
+      "unified diff",
+      "change one method",
+      "edit part of the source",
+      "source part",
+      "partial update",
+      "large class",
+      "large program"
+    ],
+    "semantic": {
+      "before": "Change one method, form, module or a few lines of ",
+      "items": [
+        {
+          "member": "CLASS",
+          "text": "a large class"
+        },
+        {
+          "member": "INTERFACE",
+          "text": "interface"
+        },
+        {
+          "member": "PROGRAM",
+          "text": "program"
+        },
+        {
+          "member": "INCLUDE",
+          "text": "include"
+        },
+        {
+          "member": "FUNCTION_GROUP",
+          "text": "function group"
+        },
+        {
+          "member": "FUNCTION_MODULE",
+          "text": "function module"
+        }
+      ],
+      "join": "or",
+      "after": " by a diff of the part HandlerGetPartial read, under the lock the caller holds, without sending the whole source."
+    },
+    "members": {
+      "PROGRAM": ["large program"]
+    }
+  },
   "HandlerValidate": {
     "keywords": [
       "validate",

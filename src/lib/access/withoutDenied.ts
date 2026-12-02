@@ -95,14 +95,19 @@ function partialDenials(
 }
 
 /**
- * The class's local includes have no partial type of their own: they are
- * written as CLASS, so a denial of any of them closes CLASS (coarse, safe).
+ * The types written as a class's include have no partial type of their own:
+ * a class's local includes, a behaviour pool (BEHAVIOR_IMPLEMENTATION, a
+ * CLAS/OC) and a CDS view's global test class (CDS_UNIT_TEST, its test
+ * classes include) are written as CLASS, so a denial of any of them closes
+ * CLASS (coarse, safe).
  */
 const LOCAL_INCLUDES_CLOSE_CLASS: ReadonlyMap<string, string> = new Map([
   ['LOCAL_TYPES', 'CLASS'],
   ['LOCAL_DEFINITIONS', 'CLASS'],
   ['LOCAL_MACROS', 'CLASS'],
   ['LOCAL_TEST_CLASS', 'CLASS'],
+  ['BEHAVIOR_IMPLEMENTATION', 'CLASS'],
+  ['CDS_UNIT_TEST', 'CLASS'],
 ]);
 
 /** Keep existing Compact read denials on the new partial-source route. */

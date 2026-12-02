@@ -259,6 +259,8 @@ describe('withoutDenied', () => {
       'LOCAL_DEFINITIONS',
       'LOCAL_MACROS',
       'LOCAL_TEST_CLASS',
+      'BEHAVIOR_IMPLEMENTATION',
+      'CDS_UNIT_TEST',
     ]) {
       it(`${local} denied: CLASS gone, the rest kept`, () => {
         const entry = entryOf(

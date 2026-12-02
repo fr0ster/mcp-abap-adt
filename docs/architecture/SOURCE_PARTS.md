@@ -992,7 +992,7 @@ before the lock sends nothing; after it, nothing is written and `UNLOCK` is sent
 | `include_denied` | full set: the deny list closes the `Update<Type>` tool that writes the include (§7.8) | `include`, `tool` |
 | `not_served_on_legacy` | a stated legacy system | — |
 | `diff_malformed` | the grammar (§7.4) | `edit`, `hunk`, `reason` |
-| `hunks_order`, `hunks_overlap` | the grammar | `edit`, `hunks` |
+| `hunks_order`, `hunks_overlap` | the grammar, before any request; `hunks_overlap` also under the lock when it needs the include's length (a hunk touching T's last line and another hunk of the same edit adding after it) | `edit`, `hunks` |
 | `inactive_version` | `version: "active"` and an inactive version that differs (§7.3) | — |
 | `source_changed` | the hash of the base is not `source_hash` (§7.3) | `version` (compared), `source_hash` (current) |
 | `part_outside` | the part's lines lie outside the include | `edit`, `lines` (T's count) |

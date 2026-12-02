@@ -262,7 +262,9 @@ writes the include, named in `tool`), `diff_malformed` (with its `reason`: `head
 `hunks_order`, `hunks_overlap`. Refused under the lock, nothing written:
 `inactive_version`, `source_changed` (read the part again; the refusal names
 the current `source_hash`), `part_outside`, `hunk_outside`, `hunk_mismatch`
-(names the line and the expected text), `edits_overlap`. SAP's own refusals
+(names the line and the expected text), `edits_overlap`, and `hunks_overlap`
+when it needs the include's length (a hunk touching the include's last line
+and another hunk of the same edit adding after it). SAP's own refusals
 (the lock, the check, the write, the activation) are answered as the object's
 `Update<Type>` answers them.
 

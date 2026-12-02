@@ -555,7 +555,10 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected readonly readBuffer: InstanceReadBuffer | undefined;
 
-  /** The instance's one scope of its buffer: every call of the instance reads through it. */
+  /**
+   * The scope every call of the instance reads through: its own buffer's one
+   * scope, or the long session's scope the host gave (`readBufferScope`).
+   */
   private readonly readBufferScope: ReadBufferScope | undefined;
 
   /** Whether the buffer serves only an instance holding state (`readBufferOnlyWhileHolding` option). */
@@ -740,6 +743,15 @@ export abstract class BaseMcpServer extends McpServer {
      */
     readBuffer?: InstanceReadBuffer | false | undefined;
     /**
+     * A read buffer scope the host holds for a long session
+     * (`buffer.scope(<session key>)`), read through as given in place of an
+     * instance's own buffer: every instance the host hands the same scope
+     * reads the same kept texts, whatever connection each call carries. Set
+     * by an embedder (`EmbeddableMcpServer`'s `readBuffer`); with it,
+     * `readBuffer` is not read.
+     */
+    readBufferScope?: ReadBufferScope | undefined;
+    /**
      * Whether a call reads through the read buffer only while the instance
      * already holds state at the call's start (default `false`: every call
      * of an instance with a buffer reads through it). Stated by a host whose
@@ -877,13 +889,19 @@ export abstract class BaseMcpServer extends McpServer {
     this.longSession = options.longSession;
     if (this.longSession !== undefined) this.state.attach(this.longSession);
     this.longSessionPort = this.longSessionPortOf(this.longSession);
-    this.readBuffer =
-      options.readBuffer === false
-        ? undefined
-        : (options.readBuffer ??
-          new InstanceReadBuffer({ maxMegabytes: DEFAULT_READ_BUFFER_MB }));
-    // One scope per instance: the scope's key is the instance itself.
-    this.readBufferScope = this.readBuffer?.scope(this);
+    if (options.readBufferScope !== undefined) {
+      // The host's scope (a long session's), read through as given.
+      this.readBuffer = undefined;
+      this.readBufferScope = options.readBufferScope;
+    } else {
+      this.readBuffer =
+        options.readBuffer === false
+          ? undefined
+          : (options.readBuffer ??
+            new InstanceReadBuffer({ maxMegabytes: DEFAULT_READ_BUFFER_MB }));
+      // One scope per instance: the scope's key is the instance itself.
+      this.readBufferScope = this.readBuffer?.scope(this);
+    }
     this.readBufferOnlyWhileHolding =
       options.readBufferOnlyWhileHolding === true;
     this.stateHandleArgument = options.stateHandleArgument === true;
@@ -1521,8 +1539,10 @@ export abstract class BaseMcpServer extends McpServer {
    * instance's buffer under one scope, the instance's own
    * (`readBufferScope`) — the host decides who reaches an instance (a kept
    * Streamable HTTP instance is reached by its handle, an SSE stream and the
-   * stdio process serve their own calls, an embedder decides per instance).
-   * None when the instance holds no buffer, and none for a
+   * stdio process serve their own calls), or the scope the host gave
+   * (`readBufferScope`: an embedder's long session, shared by its instances).
+   * None when the instance has no scope (no buffer of its own and none
+   * given), and none for a
    * call of an instance that holds no state when the host stated
    * `readBufferOnlyWhileHolding` (Streamable HTTP: a one-request call reads
    * whole). A recorded call's context (batch mode, an envelope) is built

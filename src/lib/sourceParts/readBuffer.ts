@@ -1,6 +1,8 @@
 /**
- * The instance's read buffer (docs/architecture/ARCHITECTURE.md "Transport Servers"): the answers the partial reads
- * keep for one server instance, and the members that use them.
+ * The read buffer (docs/architecture/ARCHITECTURE.md "Transport Servers"): the answers the partial reads
+ * keep — for one server instance in the binaries, for an embedder's long
+ * session under the scope it hands its instances — and the members that
+ * use them.
  *
  * A kept answer is the very response SAP sent at the `200`, and it is used
  * only when SAP answered `304` on this read to the conditional request that
@@ -9,7 +11,7 @@
  * outline on the class metadata's `ETag`. A read that fails returns the
  * failure as it is and drops what it stood on. No timer, no expiry: a bound
  * drops the entries used longest ago first, and the buffer ends with the
- * instance that holds it.
+ * instance or the embedder's session that holds it.
  */
 
 import type {
@@ -104,16 +106,18 @@ export function readBufferMaker(
 
 /**
  * The key of a scope of a buffer (`InstanceReadBuffer.scope`): a string or
- * an object, each its own set of keys. A server instance reads its buffer
- * through one scope, keyed by the instance itself: the host decides who
- * reaches an instance, so no key inside it names a user or a credential.
+ * an object, each its own set of keys. In the binaries a server instance
+ * reads its own buffer through one scope keyed by the instance itself; an
+ * embedder keys a scope by its long session (one SAP user's) and hands it
+ * to every instance of the session. The host decides who reaches an
+ * instance or a session, so no key inside it names a user or a credential.
  */
 export type ReadBufferScopeKey = string | object;
 
 /**
  * One scope of a buffer: what `bufferedMembers` reads and keeps through.
- * Its keys are the scope's alone; a server instance reads through one
- * scope, its own.
+ * Its keys are the scope's alone; a call reads through one scope — its
+ * instance's own in the binaries, its long session's for an embedder.
  */
 export interface ReadBufferScope {
   /** The source kept under `key`. */
@@ -129,7 +133,11 @@ export interface ReadBufferScope {
   drop(key: string): void;
 }
 
-/** The answers one instance keeps, the entries used longest ago dropped first. */
+/**
+ * The answers kept by its holder — a server instance in the binaries, an
+ * embedder's long session — under its scopes, the entries used longest ago
+ * dropped first.
+ */
 export class InstanceReadBuffer {
   private readonly bound: number;
   /**

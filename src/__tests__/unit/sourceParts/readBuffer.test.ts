@@ -1,5 +1,6 @@
 /**
- * The instance's read buffer (ARCHITECTURE.md "Transport Servers"): a kept answer is used only
+ * The read buffer (ARCHITECTURE.md "Transport Servers"; an instance's in the
+ * binaries, a long session's for an embedder): a kept answer is used only
  * when SAP answered `304` on this read — for an include its own `ETag`, for
  * a class's source and outline the class metadata's — and it is the very
  * response SAP sent at the `200`. Fake readers record each call's options

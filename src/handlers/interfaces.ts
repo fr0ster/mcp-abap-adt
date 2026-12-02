@@ -128,10 +128,13 @@ export interface HandlerContext {
    */
   heldLocks?: HeldLockPort;
   /**
-   * The instance's read buffer, under the instance's one scope
-   * (docs/architecture/ARCHITECTURE.md "Transport Servers"): the host
-   * decides who reaches the instance, so every call of the instance reads
-   * the same kept texts. The source-parts reads (`codeAnalyzerOf`) read
+   * The read buffer scope the call reads through
+   * (docs/architecture/ARCHITECTURE.md "Transport Servers"): in the
+   * binaries the instance's buffer under the instance's one scope, so every
+   * call of the instance reads the same kept texts; for an embedder the
+   * long session's scope it holds (`buffer.scope(<session key>)`), the same
+   * for every call of the session whatever its connection. The
+   * source-parts reads (`codeAnalyzerOf`) read
    * through it over the call's own HTTP connection; an envelope's or a
    * batch's connection, and an RFC connection, read whole. Absent: every
    * read is whole — no buffer, a one-request Streamable HTTP call, or a

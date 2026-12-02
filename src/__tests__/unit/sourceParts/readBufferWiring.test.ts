@@ -4,9 +4,10 @@
  * connection it is called with: the call's own connection, over HTTP, reads
  * through the context's buffer; any other connection (an envelope or batch
  * view over it) and an RFC connection read whole, as today — no
- * `If-None-Match` is ever sent through them. An embedder's instance makes
- * its own buffer when none is given, takes the one given, and has none with
- * `readBuffer: false`; two instances never share one.
+ * `If-None-Match` is ever sent through them. An embedder's instance reads
+ * through the long session's scope it is given (`readBuffer`), shared by
+ * every instance of the session whatever its connection, and has none
+ * without one; two sessions' scopes keep apart.
  *
  * The reads are a class's source over the real adt-clients members on
  * `recordingConnection`: buffered, a call reads the class metadata first and
@@ -38,7 +39,6 @@ import type {
   CodeAnalyzer,
   CodeAnalyzerFactory,
 } from '../../../lib/sourceParts/types';
-import { HeldLocks } from '../../../lib/state/heldLocks';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
   type RecordingConnection,
@@ -256,10 +256,7 @@ describe('whose entries a call reads: the scope', () => {
  */
 function wiredServer(
   connection: RecordingConnection,
-  options: Pick<
-    EmbeddableMcpServerOptions,
-    'readBuffer' | 'readBufferOnlyWhileHolding' | 'heldLocks'
-  > = {},
+  options: Pick<EmbeddableMcpServerOptions, 'readBuffer'> = {},
 ): EmbeddableMcpServer {
   let members: AnalyzerMembers | undefined;
   const probe = defineTool(
@@ -319,7 +316,11 @@ async function callTimes(
   }
 }
 
-describe("the embedder's buffer (EmbeddableMcpServer readBuffer)", () => {
+/** A later instance's one call when the session already kept the class: the metadata read answers 304. */
+const KEPT_ANSWERS = [{ status: 304, data: '', headers: { etag: 'm1' } }];
+const KEPT_SENT = [[CLASS_URL, 'm1']];
+
+describe("the embedder's buffer (EmbeddableMcpServer readBuffer: the session's scope)", () => {
   beforeEach(() => {
     mock.method(console, 'error', () => {});
     mock.method(process.stderr, 'write', () => true);
@@ -330,85 +331,38 @@ describe("the embedder's buffer (EmbeddableMcpServer readBuffer)", () => {
 
   it("an embedder's codeAnalyzer factory receives buffered members", async () => {
     const connection = httpConnection(BUFFERED_ANSWERS);
+    await callTimes(wiredServer(connection, { readBuffer: scopeOf('S') }), 2);
+    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
+  });
+
+  it('absent: no buffer, every read is whole', async () => {
+    const connection = httpConnection(WHOLE_ANSWERS);
     await callTimes(wiredServer(connection), 2);
-    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
-  });
-
-  it('the buffer given is the one read through', async () => {
-    const readBuffer = new InstanceReadBuffer({ maxMegabytes: 1 });
-    const connection = httpConnection(BUFFERED_ANSWERS);
-    await callTimes(wiredServer(connection, { readBuffer }), 2);
-    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
-  });
-
-  it('readBuffer: false gives none', async () => {
-    const connection = httpConnection(WHOLE_ANSWERS);
-    await callTimes(wiredServer(connection, { readBuffer: false }), 2);
     assert.deepStrictEqual(sent(connection), WHOLE_SENT);
   });
 
-  it('two instances given the same buffer keep apart: each reads through its own scope', async () => {
-    // A buffer is made for one instance; given to two anyway, the second
-    // instance's first read is still not conditional, though the first
-    // instance kept the same class in that buffer.
-    const readBuffer = new InstanceReadBuffer({ maxMegabytes: 1 });
+  it("instances built per request with a new connection share the session's scope", async () => {
+    // One long session, an instance per request, each with its own
+    // connection: the second instance's first read is conditional and
+    // answered from what the first instance kept.
+    const session = new InstanceReadBuffer({ maxMegabytes: 1 }).scope(
+      'SESSION',
+    );
     const first = httpConnection(BUFFERED_ANSWERS);
-    await callTimes(wiredServer(first, { readBuffer }), 2);
+    await callTimes(wiredServer(first, { readBuffer: session }), 2);
+    const second = httpConnection(KEPT_ANSWERS);
+    await callTimes(wiredServer(second, { readBuffer: session }), 1);
+    assert.deepStrictEqual(sent(first), BUFFERED_SENT);
+    assert.deepStrictEqual(sent(second), KEPT_SENT);
+  });
+
+  it("two sessions' scopes of one buffer keep apart", async () => {
+    const buffer = new InstanceReadBuffer({ maxMegabytes: 1 });
+    const first = httpConnection(BUFFERED_ANSWERS);
+    await callTimes(wiredServer(first, { readBuffer: buffer.scope('A') }), 2);
     const second = httpConnection(BUFFERED_ANSWERS);
-    await callTimes(wiredServer(second, { readBuffer }), 2);
+    await callTimes(wiredServer(second, { readBuffer: buffer.scope('B') }), 2);
     assert.deepStrictEqual(sent(first), BUFFERED_SENT);
     assert.deepStrictEqual(sent(second), BUFFERED_SENT);
-  });
-
-  it('absent gives one per instance', async () => {
-    // Each instance fills its own: the second instance's first read is not
-    // conditional, though the first instance kept the same class.
-    const first = httpConnection(BUFFERED_ANSWERS);
-    await callTimes(wiredServer(first), 2);
-    const second = httpConnection(BUFFERED_ANSWERS);
-    await callTimes(wiredServer(second), 2);
-    assert.deepStrictEqual(sent(first), BUFFERED_SENT);
-    assert.deepStrictEqual(sent(second), BUFFERED_SENT);
-  });
-
-  it('readBufferOnlyWhileHolding: an instance holding no state reads whole', async () => {
-    const connection = httpConnection(WHOLE_ANSWERS);
-    await callTimes(
-      wiredServer(connection, { readBufferOnlyWhileHolding: true }),
-      2,
-    );
-    assert.deepStrictEqual(sent(connection), WHOLE_SENT);
-  });
-
-  it('readBufferOnlyWhileHolding: an instance holding a lock reads through its buffer', async () => {
-    const heldLocks = new HeldLocks();
-    heldLocks.hold('LOCK_HANDLE');
-    const connection = httpConnection(BUFFERED_ANSWERS);
-    await callTimes(
-      wiredServer(connection, { readBufferOnlyWhileHolding: true, heldLocks }),
-      2,
-    );
-    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
-  });
-
-  it('readBufferOnlyWhileHolding: a lock released before the calls reads whole', async () => {
-    const heldLocks = new HeldLocks();
-    heldLocks.hold('LOCK_HANDLE');
-    heldLocks.release('LOCK_HANDLE');
-    const connection = httpConnection(WHOLE_ANSWERS);
-    await callTimes(
-      wiredServer(connection, { readBufferOnlyWhileHolding: true, heldLocks }),
-      2,
-    );
-    assert.deepStrictEqual(sent(connection), WHOLE_SENT);
-  });
-
-  it('readBufferOnlyWhileHolding: false is the default: every call reads through the buffer', async () => {
-    const connection = httpConnection(BUFFERED_ANSWERS);
-    await callTimes(
-      wiredServer(connection, { readBufferOnlyWhileHolding: false }),
-      2,
-    );
-    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
   });
 });

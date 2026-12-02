@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.0.3] - 2026-12-02
+
+A fix for embedders: the read buffer belongs to the long session, not to one `EmbeddableMcpServer`
+instance. No tool, tool parameter or server option changes; the binaries (stdio, SSE, Streamable
+HTTP) are unchanged.
+
+### Fixed
+
+- **An embedder's read buffer now serves the whole long session.** An embedder builds an
+  `EmbeddableMcpServer` per request with that request's connection, so one long session is many
+  short-lived instances. 26.0.1 scoped the buffer by the instance itself: each instance kept what
+  it read and threw it away with the request, so a long session never read through what it had
+  fetched — and every class read still sent its extra metadata request. `EmbeddableMcpServer`'s
+  `readBuffer` now takes the session's scope from the embedder (`ReadBufferScope`, now exported
+  from `@mcp-abap-adt/lib/embeddable` with `ReadBufferScopeKey`): one `InstanceReadBuffer` the
+  embedder keeps per long session, `buffer.scope(<session key>)` handed to every instance of that
+  session. Each call reads through it over its own HTTP connection, so instances on different
+  connections share what the session kept. A session belongs to one SAP user; its scope is never
+  handed to another user's instances. A host calling handlers from `HandlerExporter` puts the same
+  scope in `HandlerContext.readBuffer`. See
+  [The read buffer](docs/architecture/HANDLER_EXPORTER.md#the-read-buffer).
+- **Absent `readBuffer`: no buffer.** An instance no longer makes its own 64 MB buffer it could
+  not reuse; without a scope every read is whole, as in 26.0.0.
+- **Removed: `EmbeddableMcpServer`'s `readBufferOnlyWhileHolding` (26.0.2) and `readBuffer:
+  InstanceReadBuffer | false`.** Both followed the per-instance buffer this release corrects;
+  26.0.2's option was added for cloud-llm-hub, which does not use `EmbeddableMcpServer`. An
+  embedder passing either now passes the session's scope, or nothing. The Streamable HTTP pool
+  keeps its own per-instance buffer for kept instances, unchanged.
+
 ## [26.0.2] - 2026-12-02
 
 A patch for embedders: an embedder can now ask for the read buffer the way the Streamable HTTP

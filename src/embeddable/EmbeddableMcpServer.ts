@@ -33,7 +33,7 @@ import type {
 } from '../lib/requestSystemResolution.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
-import type { InstanceReadBuffer } from '../lib/sourceParts/readBuffer.js';
+import type { ReadBufferScope } from '../lib/sourceParts/readBuffer.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import type { HeldLocks } from '../lib/state/heldLocks.js';
 import type { StateLogger } from '../lib/state/InstanceState.js';
@@ -181,32 +181,19 @@ export interface EmbeddableMcpServerBaseOptions {
   heldLocks?: HeldLocks;
 
   /**
-   * The read buffer of this instance (ARCHITECTURE.md "Transport Servers"): the answers the
-   * source-parts reads (`GetSourcePart`, the outline views) keep, used only
-   * when SAP answers `304` to the conditional request standing for one.
-   * Created by the embedder for this instance alone —
-   * `new InstanceReadBuffer({ maxMegabytes })` — one buffer per instance,
-   * never passed to another instance: its entries are this instance's.
-   * Nothing checks it at run time (as `heldLocks` and `envelopes`). It
-   * reads through the call's own HTTP
-   * connection only; an envelope and an RFC connection read whole. Absent:
-   * the instance makes its own with `DEFAULT_READ_BUFFER_MB`, as it is
-   * constructed (as `heldLocks`). `false`: none, every read is whole.
+   * The read buffer of the long session this instance serves: a scope the
+   * embedder holds — `buffer.scope(<session key>)` of one
+   * `new InstanceReadBuffer({ maxMegabytes })` the embedder keeps for the
+   * session — handed to every instance of that session. The source-parts
+   * reads (`GetSourcePart`, the outline views) keep what they fetched under
+   * it and use it only when SAP answers `304` to the conditional request
+   * standing for it; each call reads through it over its own HTTP
+   * connection, so instances built per request with a new connection share
+   * what the session kept (an envelope and an RFC connection read whole).
+   * The session belongs to one SAP user: a scope is never handed to another
+   * user's instances. Absent: no buffer, every read is whole.
    */
-  readBuffer?: InstanceReadBuffer | false;
-
-  /**
-   * Whether a call reads through the read buffer only while the instance
-   * already holds state at the call's start (`holdsState()`: a long
-   * session, held locks, an open batch or the answers it kept, an open
-   * envelope, a taken debugger). Default `false`: every
-   * call of an instance with a buffer reads through it. For an embedder
-   * whose instance lasts one request unless it holds state — as Streamable
-   * HTTP's pool: a one-request call could never use what it keeps, so it
-   * reads whole and sends no class metadata request, while a call on a kept
-   * instance reads through the buffer. No effect with `readBuffer: false`.
-   */
-  readBufferOnlyWhileHolding?: boolean;
+  readBuffer?: ReadBufferScope;
 
   /**
    * Logger instance
@@ -423,12 +410,10 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       ...(options.heldLocks !== undefined && {
         heldLocks: options.heldLocks,
       }),
-      ...(options.readBuffer !== undefined && {
-        readBuffer: options.readBuffer,
-      }),
-      ...(options.readBufferOnlyWhileHolding !== undefined && {
-        readBufferOnlyWhileHolding: options.readBufferOnlyWhileHolding,
-      }),
+      // The session's scope when the embedder gives one; else no buffer.
+      ...(options.readBuffer !== undefined
+        ? { readBufferScope: options.readBuffer }
+        : { readBuffer: false as const }),
       ...(options.adtHeaderPairs !== undefined && {
         adtHeaderPairs: options.adtHeaderPairs,
       }),

@@ -503,8 +503,8 @@ saying how a call of it behaves in batch mode: "Recordable: …", "When <argumen
 
 All transports extend `BaseMcpServer` which handles handler registration, connection context management, and per-request context injection.
 
-**The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps, per
-instance, what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
+**The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps — per
+instance in the binaries, per long session for an embedder (the table below) — what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
 `HandlerGetPartial`, through `codeAnalyzerOf`): each include's or module's source on its own
 `ETag`, and a class's own source and its outline on the class metadata's `ETag` (other outlines are
 read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `notModified` on a
@@ -519,20 +519,25 @@ answers exactly as without the buffer, never with the metadata request's failure
 | stdio | one buffer, made at start | the process |
 | SSE | one per SSE connection's instance | the connection |
 | Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
-| embedder | `EmbeddableMcpServer`'s `readBuffer` (`InstanceReadBuffer \| false`); absent, the instance makes its own (`DEFAULT_READ_BUFFER_MB`); `readBufferOnlyWhileHolding: true` (26.0.2) reads through it only while the instance holds state, as the Streamable HTTP pool | the embedder's instance; one buffer per instance, never passed to another |
+| embedder | the embedder: one `InstanceReadBuffer` per long session, its scope (`buffer.scope(<session key>)`) handed to every instance of the session as `EmbeddableMcpServer`'s `readBuffer` (or to every call as `HandlerContext.readBuffer`); absent, no buffer | the long session, whatever instances and connections its calls use |
 
-- **One scope per instance.** A call reads through `HandlerContext.readBuffer`, the instance's
-  buffer under the instance's one scope (`BaseMcpServer.readBufferScope`, keyed by the instance
-  itself): every call of an instance reads the same kept texts — a kept Streamable HTTP
-  instance (a long session), an SSE stream, the stdio process, an embedder's instance — so within
-  a long session a renewed password or token changes nothing.
+- **One scope per instance, or the session's.** A call reads through `HandlerContext.readBuffer`:
+  in the binaries the instance's buffer under the instance's one scope
+  (`BaseMcpServer.readBufferScope`, keyed by the instance itself), so every call of an instance
+  reads the same kept texts — a kept Streamable HTTP instance (a long session), an SSE stream, the
+  stdio process; for an embedder the session's scope it hands each instance
+  (`BaseMcpServer`'s `readBufferScope` option), so the instances a session builds per request,
+  each with its own connection, share what the session kept. Within a long session a renewed
+  password or token changes nothing.
 - **Only the call's own HTTP connection.** The members factory buffers only `context.connection`
   when it is not RFC; the analyzer's navigation `$batch`, an envelope, batch mode's and read
   envelopes' recorded calls read whole.
 - **No timer, no expiry.** It is not a `StatePart`, so it never keeps an instance alive; a bound in
   megabytes (`--read-buffer-mb`, default 64; an entry weighs its text, key and `ETag` × 2 bytes plus 256)
-  drops the entries used longest ago first. The bound is per instance: N instances (SSE
-  connections, kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts `false`: none.
+  drops the entries used longest ago first. In the binaries the bound is per instance: N instances
+  (SSE connections, kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts
+  `false`: none. An embedder's bound is its session buffer's (`maxMegabytes`), shared by the
+  session's scopes in it.
 
 > **Design invariant:** One MCP session always maps to one SAP system, and switching SAP systems within the same session is not a supported scenario.
 >

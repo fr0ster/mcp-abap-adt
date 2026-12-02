@@ -700,10 +700,11 @@ without SAP's `304` on that read: nothing by age, nothing on trust. Every other 
 program's, an include's, a function group's, an interface's) and every whole read (`HandlerGet`,
 the `Get<Type>` tools) read whole, as before; no answer changes.
 
-- **Whose:** an instance's buffer is its own, never shared, and every call of the instance reads
-  the same kept texts: a kept Streamable HTTP instance (a long session), an SSE stream, the stdio
-  process, an embedder's instance. Within a long session a renewed password or token changes
-  nothing.
+- **Whose:** in the server binaries an instance's buffer is its own, never shared, and every call
+  of the instance reads the same kept texts: a kept Streamable HTTP instance (a long session), an
+  SSE stream, the stdio process. Within a long session a renewed password or token changes
+  nothing. (An embedder holds its buffer per long session instead; these options do not apply to
+  it — see [The read buffer](../architecture/HANDLER_EXPORTER.md#the-read-buffer).)
 - **Where:** only over the call's own HTTP connection. RFC, ADT batch envelopes, batch mode and
   read envelopes read whole.
 - **How long:** no timer and no expiry. It ends with its instance: on stdio the process, on SSE the

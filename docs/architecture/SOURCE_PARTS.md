@@ -269,7 +269,7 @@ part's lines from `part`'s answer and the write merges into it (§7): one read p
 A locked write passes the one text and the one outline it read under the lock, so what is
 hashed, located and merged is one text, and what is checked is one outline. The analyzer computes
 no hash: lib hashes the text it is given (§7.2). The members it calls may be lib's buffered ones
-(the instance's read buffer, [ARCHITECTURE.md §2.9, "Transport Servers"](ARCHITECTURE.md#transport-servers)): a kept text is returned
+(the read buffer — the instance's, or an embedder's long session's — [ARCHITECTURE.md §2.9, "Transport Servers"](ARCHITECTURE.md#transport-servers)): a kept text is returned
 only when SAP answered `304 Not Modified` to the conditional read on that call, so every text is
 SAP's at the time of the read.
 

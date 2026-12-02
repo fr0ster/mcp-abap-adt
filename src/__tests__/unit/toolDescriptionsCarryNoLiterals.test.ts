@@ -12,7 +12,7 @@
  * not a person: *"коли в промті юзер вказує щось типу TMP, а в описі є TMP,
  * система сприйме це як найближче влучання, навіть якщо решта опису каже, що це
  * не підходить"*. Ask for a report in `$TMP` and everything whose text mentions
- * `$TMP` comes back — which is issue #241, measured in cloud-llm-hub's tool-RAG:
+ * `$TMP` comes back — which is issue #241, measured in a consumer's tool-RAG:
  * `Delete*` went from 12 of the top 15 to 1 once `$TMP` left their descriptions.
  * A literal in a PARAMETER description is worse in a second way: the model fills
  * the argument from it, and an example transport request addressed a real one.
@@ -28,7 +28,7 @@
  * transport numbers out, so the scope is whole and the staging is gone.
  *
  * **Why a pattern, when ranking is measured with a RAG.** It is measured there —
- * #241's numbers come from loading the descriptions into cloud-llm-hub and
+ * #241's numbers come from loading the descriptions into a consumer's RAG and
  * querying it, and that is how this wording was chosen. A pattern measures no
  * ranking and does not try to. It keeps the RULE where descriptions are authored
  * and where no RAG runs; without it the next `$TMP` returns and nothing notices

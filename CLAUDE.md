@@ -136,7 +136,7 @@ upgrade waiting to happen. Measured 2026-09-24:
   `typescript` peer at all, and CAP's docs name no version — `cds watch` runs
   `cds-tsx`, which transpiles without type checking. But cds-typer and cds-types
   both devDepend on `typescript ^6.0.3`, so 6 is what SAP tests.
-- cloud-llm-hub type-checks against this project's `.d.ts` on TypeScript 6 with
+- An external consumer type-checks against this project's `.d.ts` on TypeScript 6 with
   `moduleResolution: node`.
 
 If the question comes back, SAP moving is the deciding condition.
@@ -264,7 +264,7 @@ names nothing concrete.** We say `class`; we do not say which class. It holds fo
 tool descriptions, parameter descriptions, code comments, test data and captured
 fixtures alike, and the reason is retrieval, not taste: ask for a report in `$TMP`
 and a search over the descriptions returns everything whose text mentions `$TMP`,
-whatever the rest of the sentence says. Issue #241 measured it in cloud-llm-hub's
+whatever the rest of the sentence says. Issue #241 measured it in a consumer's
 tool-RAG — `Delete*` went from 12 of the top 15 to 1 once the literal left their
 text. In a PARAMETER description it is worse in a second way: the model fills the
 argument from what it reads there, and an example transport request addressed a

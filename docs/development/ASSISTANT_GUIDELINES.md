@@ -180,20 +180,6 @@ When reviewing code or documentation:
 - Use transportable packages for tests that require transport
 - Clean up test objects after testing (if `cleanup_after_test: true`)
 
-## Integration with cloud-llm-hub
-
-This submodule is used by the main `cloud-llm-hub` project:
-
-- **Import path**: `@mcp-abap-adt/core`
-- **Build output**: `dist/` directory
-- **Usage**: Imported in `srv/mcp-proxy.ts` and `srv/mcp-manager.ts`
-- **MCP Endpoints**: Exposed via CAP service at `/mcp/stream/http` and `/mcp/sse`
-
-When making changes:
-1. Build the submodule: `npm run build`
-2. Changes are automatically picked up by the main project (if using `file:` dependency)
-3. For production, the main project's build process handles submodule compilation
-
 ## Additional Resources
 
 - **Testing Guide**: `doc/tests/TESTING_GUIDE.md`

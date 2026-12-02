@@ -930,7 +930,7 @@ describe('withResolvedSystemContext', () => {
 
   it('a scope carrying responsible as undefined is filled from the system, like an absent one', async () => {
     // Ruling 17: a host that always enters a scope with both keys — values
-    // possibly undefined (cloud-llm-hub) — must still get the cloud values.
+    // possibly undefined — must still get the cloud values.
     // An empty value is missing, whether its key is present or not.
     const conn = cloudConn();
     await runWithRequestContext({ responsible: undefined }, () =>

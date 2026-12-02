@@ -19,8 +19,7 @@ anything is sent.
 
 It exists for a host that **cannot build a retrieval pipeline of its own** — a small
 context, no tool-RAG, no way to select tools per request — and must still drive ABAP
-through MCP reliably. A consumer that does select per request (cloud-llm-hub, for
-one) has no use for it and should take `@mcp-abap-adt/lib` instead.
+through MCP reliably. A consumer that does select per request has no use for it and should take `@mcp-abap-adt/lib` instead.
 
 ## Why two library packages
 

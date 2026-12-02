@@ -1,0 +1,244 @@
+/**
+ * `applyEdits` (spec §5.2, ranges of §2.2): the diffs come from `parseDiff`,
+ * as the tool will pass them.
+ */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseDiff } from '../../../lib/sourceParts/diff';
+import {
+  applyEdits,
+  type Merged,
+  type MergeRefusal,
+  type ParsedEdit,
+} from '../../../lib/sourceParts/merge';
+
+function hunks(diff: string, rel: 'part' | 'include') {
+  const h = parseDiff(diff, rel);
+  assert.ok(Array.isArray(h), JSON.stringify(h));
+  return h;
+}
+const part = (first: number, last: number, diff: string): ParsedEdit => ({
+  relativeTo: 'part',
+  firstLine: first,
+  lastLine: last,
+  hunks: hunks(diff, 'part'),
+});
+const inc = (diff: string): ParsedEdit => ({
+  relativeTo: 'include',
+  hunks: hunks(diff, 'include'),
+});
+const merged = (t: string, e: ParsedEdit[]): Merged => {
+  const r = applyEdits(t, e);
+  assert.ok('text' in r, JSON.stringify(r));
+  return r;
+};
+const refused = (t: string, e: ParsedEdit[]): MergeRefusal => {
+  const r = applyEdits(t, e);
+  assert.ok('code' in r, JSON.stringify(r));
+  return r;
+};
+
+const T = 'l1\nl2\nl3\nl4\nl5\n';
+
+describe('applyEdits: part edits', () => {
+  it('shifts the hunks by firstLine', () => {
+    const r = merged(T, [part(3, 5, '@@ -2,2 +2,2 @@\n l4\n-l5\n+X\n')]);
+    assert.equal(r.text, 'l1\nl2\nl3\nl4\nX\n');
+    assert.deepEqual(r.ranges, [{ first_line: 3, last_line: 5 }]);
+  });
+  it('part_outside', () => {
+    assert.deepEqual(refused(T, [part(4, 6, '@@ -1,1 +1,1 @@\n-a\n+b\n')]), {
+      code: 'part_outside',
+      edit: 0,
+      lines: 5,
+    });
+    assert.equal(
+      refused(T, [part(0, 2, '@@ -1,1 +1,1 @@\n-a\n+b\n')]).code,
+      'part_outside',
+    );
+    assert.equal(
+      refused(T, [part(3, 2, '@@ -1,1 +1,1 @@\n-a\n+b\n')]).code,
+      'part_outside',
+    );
+  });
+  it('hunk_outside: a context line past n, though its text matches', () => {
+    // part 2..3 (n = 2); line 3 of the part is T line 4 = l4
+    assert.deepEqual(
+      refused(T, [part(2, 3, '@@ -2,2 +2,2 @@\n l3\n-l4\n+X\n')]),
+      { code: 'hunk_outside', edit: 0, hunk: 0 },
+    );
+  });
+  it('hunk_outside: an addition at 0 and at n, accepted at 1 <= k < n', () => {
+    assert.equal(
+      refused(T, [part(2, 4, '@@ -0,0 +1,1 @@\n+X\n')]).code,
+      'hunk_outside',
+    );
+    assert.equal(
+      refused(T, [part(2, 4, '@@ -3,0 +4,1 @@\n+X\n')]).code,
+      'hunk_outside',
+    );
+    const r = merged(T, [part(2, 4, '@@ -1,0 +2,1 @@\n+X\n')]);
+    assert.equal(r.text, 'l1\nl2\nX\nl3\nl4\nl5\n');
+    assert.deepEqual(r.ranges, [{ first_line: 2, last_line: 5 }]);
+  });
+  it('adjacent parts are accepted', () => {
+    const r = merged(T, [
+      part(1, 2, '@@ -1,2 +1,2 @@\n-l1\n-l2\n+A\n+B\n'),
+      part(3, 4, '@@ -1,1 +1,2 @@\n-l3\n+C\n+D\n'),
+    ]);
+    assert.equal(r.text, 'A\nB\nC\nD\nl4\nl5\n');
+    assert.deepEqual(r.ranges, [
+      { first_line: 1, last_line: 2 },
+      { first_line: 3, last_line: 5 },
+    ]);
+  });
+});
+
+describe('applyEdits: include edits', () => {
+  it('bounds: lines within 1..n, additions after 0..n', () => {
+    assert.equal(
+      refused(T, [inc('@@ -5,2 +5,1 @@\n-l5\n-l6\n+X\n')]).code,
+      'hunk_outside',
+    );
+    assert.equal(
+      refused(T, [inc('@@ -6,0 +7,1 @@\n+X\n')]).code,
+      'hunk_outside',
+    );
+    assert.equal(merged(T, [inc('@@ -0,0 +1,1 @@\n+X\n')]).text, `X\n${T}`);
+    assert.equal(merged(T, [inc('@@ -5,0 +6,1 @@\n+X\n')]).text, `${T}X\n`);
+  });
+  it('hunk_mismatch names the T line and the expected text', () => {
+    assert.deepEqual(refused(T, [inc('@@ -2,2 +2,2 @@\n l2\n-wrong\n+X\n')]), {
+      code: 'hunk_mismatch',
+      edit: 0,
+      hunk: 0,
+      line: 3,
+      expected: 'wrong',
+    });
+  });
+  it('a multi-hunk edit: range from first changed to last changed line', () => {
+    const r = merged(T, [
+      inc('@@ -1,1 +1,1 @@\n-l1\n+A\n@@ -4,2 +4,3 @@\n-l4\n+B\n+C\n l5\n'),
+    ]);
+    assert.equal(r.text, 'A\nl2\nl3\nB\nC\nl5\n');
+    assert.deepEqual(r.ranges, [{ first_line: 1, last_line: 5 }]);
+  });
+  it('a full deletion: last_line = first_line - 1', () => {
+    const r = merged(T, [inc('@@ -3,2 +2,0 @@\n-l3\n-l4\n')]);
+    assert.equal(r.text, 'l1\nl2\nl5\n');
+    assert.deepEqual(r.ranges, [{ first_line: 2, last_line: 1 }]);
+    const s = merged(T, [inc('@@ -1,1 +0,0 @@\n-l1\n')]);
+    assert.deepEqual(s.ranges, [{ first_line: 0, last_line: -1 }]);
+    const p = merged(T, [part(2, 3, '@@ -1,2 +0,0 @@\n-l2\n-l3\n')]);
+    assert.deepEqual(p.ranges, [{ first_line: 1, last_line: 0 }]);
+  });
+});
+
+describe('applyEdits: several edits', () => {
+  it('bottom-up, both numbered on T; ranges follow call order', () => {
+    const r = merged(T, [
+      part(4, 5, '@@ -1,1 +1,2 @@\n-l4\n+X\n+Y\n'),
+      part(1, 2, '@@ -1,1 +1,1 @@\n-l1\n+Z\n'),
+    ]);
+    assert.equal(r.text, 'Z\nl2\nl3\nX\nY\nl5\n');
+    assert.deepEqual(r.ranges, [
+      { first_line: 4, last_line: 6 },
+      { first_line: 1, last_line: 2 },
+    ]);
+  });
+  it('edits_overlap: a shared line, the same addition point', () => {
+    assert.deepEqual(
+      refused(T, [
+        inc('@@ -2,2 +2,1 @@\n-l2\n-l3\n+X\n'),
+        part(3, 4, '@@ -1,1 +1,1 @@\n-l3\n+Y\n'),
+      ]),
+      { code: 'edits_overlap', edits: [0, 1] },
+    );
+    assert.deepEqual(
+      refused(T, [
+        inc('@@ -2,0 +3,1 @@\n+X\n'),
+        part(1, 3, '@@ -2,0 +3,1 @@\n+Y\n'),
+      ]),
+      { code: 'edits_overlap', edits: [0, 1] },
+    );
+  });
+  it('no partial application: a late refusal returns no text', () => {
+    assert.equal(
+      refused(T, [
+        part(1, 1, '@@ -1,1 +1,1 @@\n-l1\n+A\n'),
+        part(2, 2, '@@ -1,1 +1,1 @@\n-nope\n+B\n'),
+      ]).code,
+      'hunk_mismatch',
+    );
+  });
+});
+
+describe('applyEdits: line ends', () => {
+  it('mixed line ends are kept', () => {
+    const t = 'a\r\nb\nc\r\nd\n';
+    const r = merged(t, [part(2, 2, '@@ -1,1 +1,1 @@\n-b\n+B\n')]);
+    assert.equal(r.text, 'a\r\nB\nc\r\nd\n');
+  });
+  it('crlf include, lf diff: added lines take the replaced line end', () => {
+    const t = 'a\r\nb\r\nc\r\n';
+    const r = merged(t, [inc('@@ -2,1 +2,2 @@\n-b\n+x\n+y\n')]);
+    assert.equal(r.text, 'a\r\nx\r\ny\r\nc\r\n');
+  });
+  it('a pure addition takes the preceding line end, else the first line', () => {
+    assert.equal(
+      merged('a\r\nb\n', [inc('@@ -1,0 +2,1 @@\n+x\n')]).text,
+      'a\r\nx\r\nb\n',
+    );
+    assert.equal(
+      merged('a\r\nb\n', [inc('@@ -0,0 +1,1 @@\n+x\n')]).text,
+      'x\r\na\r\nb\n',
+    );
+    assert.equal(merged('', [inc('@@ -0,0 +1,1 @@\n+x\n')]).text, 'x\n');
+  });
+  it('no final line end is kept', () => {
+    const t = 'a\nb\nc';
+    const r = merged(t, [part(1, 1, '@@ -1,1 +1,1 @@\n-a\n+A\n')]);
+    assert.equal(r.text, 'A\nb\nc');
+    const s = merged(t, [part(2, 3, '@@ -1,2 +1,1 @@\n-b\n-c\n+Z\n')]);
+    assert.equal(s.text, 'a\nZ');
+  });
+  it('the marker removes the final line end', () => {
+    const r = merged('a\nb\n', [
+      inc('@@ -2,1 +2,1 @@\n-b\n+B\n\\ No newline at end of file\n'),
+    ]);
+    assert.equal(r.text, 'a\nB');
+  });
+  it('the marker adds the final line end', () => {
+    const r = merged('a\nb', [
+      inc('@@ -2,1 +2,1 @@\n-b\n\\ No newline at end of file\n+B\n'),
+    ]);
+    assert.equal(r.text, 'a\nB\n');
+  });
+  it('both sides: a context last line without a line end stays so', () => {
+    const r = merged('a\nb', [
+      inc('@@ -1,2 +1,2 @@\n-a\n+A\n b\n\\ No newline at end of file\n'),
+    ]);
+    assert.equal(r.text, 'A\nb');
+  });
+  it('an old-side statement that T contradicts is hunk_mismatch', () => {
+    // says T has no final line end, T has one
+    assert.equal(
+      refused('a\nb\n', [
+        inc('@@ -2,1 +2,1 @@\n-b\n\\ No newline at end of file\n+B\n'),
+      ]).code,
+      'hunk_mismatch',
+    );
+    // T has none, the diff touching its last line does not say so
+    assert.equal(
+      refused('a\nb', [inc('@@ -2,1 +2,1 @@\n-b\n+B\n')]).code,
+      'hunk_mismatch',
+    );
+  });
+  it('a hunk not touching the last line needs no statement', () => {
+    assert.equal(
+      merged('a\nb\nc', [inc('@@ -1,1 +1,1 @@\n-a\n+A\n')]).text,
+      'A\nb\nc',
+    );
+  });
+});

@@ -133,10 +133,15 @@ steps 3–8: one call locks, reads, writes, reads back and unlocks; nothing is h
 6. **Check**, only with `activate: true` and only where the row's `Update<Type>` runs a
    pre-write check when activating: that check on M; a refusal ends the call before the write.
 7. **Write** M once with the lock handle, through the row's update. For the function-module row
-   the check `UpdateFunctionModule` runs after its update runs here too.
+   the check `UpdateFunctionModule` runs after its update runs here too (own-lock path only; the
+   compact handler runs no check, as compact's low writes run none).
 8. **Read back** the include at `inactive`: its hash is the answer's `source_hash`. For the
    function-module row this is the long-polling read `UpdateFunctionModule` makes to wait until
-   the write is visible.
+   the write is visible. **Once the `PUT` succeeded the call never answers a failure for what
+   follows**: a failed read back answers the write's success with `edits` and no `source_hash`,
+   plus `read_back: 'failed'` and SAP's answer, so the model reads again before its next change; a
+   failed activation answers as the row's `Update<Type>` answers it, with `edits` and
+   `source_hash` beside it, since the write happened.
 9. **Unlock**, then, with `activate: true`, activate as the row's `Update<Type>` does.
 
 `LOCK` and `UNLOCK` are stateful, the rest stateless, as in every `Update<Type>`. **The trace per

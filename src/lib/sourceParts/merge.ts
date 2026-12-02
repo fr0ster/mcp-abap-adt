@@ -310,30 +310,34 @@ export function applyEdits(
       ranges.push(
         size > 0
           ? { first_line: first, last_line: first + size - 1 }
-          : { first_line: first - 1, last_line: first - 2 },
+          : { first_line: first, last_line: first - 1 },
       );
       continue;
     }
+    // Every hunk's place in the result: its added lines, and where a
+    // deletion stood (the line that now stands there).
     let first: number | null = null;
     let last: number | null = null;
-    let cutAt: number | null = null;
+    let added = false;
+    const take = (lo: number, hi: number) => {
+      first = first === null ? lo : Math.min(first, lo);
+      last = last === null ? hi : Math.max(last, hi);
+    };
     for (const h of edit.hunks) {
       const at = landed.get(h);
       if (at === undefined) continue;
       if (at.changed !== null) {
-        first = first === null ? at.changed[0] : Math.min(first, at.changed[0]);
-        last = last === null ? at.changed[1] : Math.max(last, at.changed[1]);
+        added = true;
+        take(at.changed[0], at.changed[1]);
       }
-      if (at.cut !== null) {
-        cutAt = cutAt === null ? at.cut : Math.min(cutAt, at.cut);
-      }
+      if (at.cut !== null) take(at.cut, at.cut);
     }
-    if (first === null || last === null) {
-      const f = (cutAt ?? 1) - 1;
-      ranges.push({ first_line: f, last_line: f - 1 });
-    } else {
-      ranges.push({ first_line: first, last_line: last });
-    }
+    if (first === null || last === null) continue;
+    ranges.push(
+      !added && first === last
+        ? { first_line: first, last_line: first - 1 }
+        : { first_line: first, last_line: last },
+    );
   }
 
   return {

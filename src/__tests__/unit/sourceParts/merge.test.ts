@@ -127,11 +127,26 @@ describe('applyEdits: include edits', () => {
   it('a full deletion: last_line = first_line - 1', () => {
     const r = merged(T, [inc('@@ -3,2 +2,0 @@\n-l3\n-l4\n')]);
     assert.equal(r.text, 'l1\nl2\nl5\n');
-    assert.deepEqual(r.ranges, [{ first_line: 2, last_line: 1 }]);
+    assert.deepEqual(r.ranges, [{ first_line: 3, last_line: 2 }]);
     const s = merged(T, [inc('@@ -1,1 +0,0 @@\n-l1\n')]);
-    assert.deepEqual(s.ranges, [{ first_line: 0, last_line: -1 }]);
+    assert.deepEqual(s.ranges, [{ first_line: 1, last_line: 0 }]);
+    const e = merged(T, [inc('@@ -4,2 +3,0 @@\n-l4\n-l5\n')]);
+    assert.deepEqual(e.ranges, [{ first_line: 4, last_line: 3 }]);
     const p = merged(T, [part(2, 3, '@@ -1,2 +0,0 @@\n-l2\n-l3\n')]);
-    assert.deepEqual(p.ranges, [{ first_line: 1, last_line: 0 }]);
+    assert.deepEqual(p.ranges, [{ first_line: 2, last_line: 1 }]);
+  });
+});
+
+describe('applyEdits: include span with deletions', () => {
+  it('a deletion hunk after the addition hunk', () => {
+    const r = merged(T, [inc('@@ -0,0 +1,1 @@\n+A\n@@ -4,1 +4,0 @@\n-l4\n')]);
+    assert.equal(r.text, 'A\nl1\nl2\nl3\nl5\n');
+    assert.deepEqual(r.ranges, [{ first_line: 1, last_line: 5 }]);
+  });
+  it('a deletion hunk before the addition hunk', () => {
+    const r = merged(T, [inc('@@ -1,1 +0,0 @@\n-l1\n@@ -4,0 +4,1 @@\n+A\n')]);
+    assert.equal(r.text, 'l2\nl3\nl4\nA\nl5\n');
+    assert.deepEqual(r.ranges, [{ first_line: 1, last_line: 4 }]);
   });
 });
 

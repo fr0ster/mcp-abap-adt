@@ -98,8 +98,8 @@ identity, or none (a URL that cannot be parsed, a token with no readable subject
 unknown handle's answer, nothing sent and the instance untouched; the same user's renewed
 credential reaches it and is taken. A request whose user cannot be read opens no held state: no
 handle could reach its instance, so the instance is not kept, and whatever its call took (a lock,
-a long session, a debug session) is let go after the call and its SAP session logged off — which
-ends the locks in SAP — as a one-request instance's is. A `ping` carrying a handle carries no identity and
+a long session, a debug session) is disposed after the call and its SAP session logged off — which
+ends the locks in SAP — as a one-request instance's is; if that cleanup fails, a stateful SAP session it left ends by SAP's own timeout. A `ping` carrying a handle carries no identity and
 gets a fresh instance, which logs on nowhere: harmless. To work as another user or on another
 system, open a long session for each and switch by handle. The server stores no credential and never logs a handle.
 Held state ends

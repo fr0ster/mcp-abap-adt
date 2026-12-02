@@ -254,7 +254,8 @@ const UPDATE_PARTIAL_PAIRS: { readonly [K in PartialType]: string } = {
  * type, so a denial of `HandlerUpdate` for a type closes its partial write
  * too — `PROGRAM` its main source alone (a program's include is `INCLUDE`),
  * `FUNCTION_GROUP` its function includes alone (a module is
- * `FUNCTION_MODULE`). The full `UpdateSourcePart` keeps every row of §3.
+ * `FUNCTION_MODULE`). The full `UpdateSourcePart` writes every row; there a
+ * denied `Update<Type>` closes the rows it writes (`partialUpdateRows`).
  */
 export const COMPACT_PARTIAL_ROWS: {
   readonly [K in PartialType]: readonly WritableRow[];

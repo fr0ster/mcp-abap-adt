@@ -632,7 +632,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of a program (PROG) under the lock of the program, or of an include (PROG) of it under the lock of that include, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, or of a function module (FUGR) under the lock of the module, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**Description:** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of the main source of a program (PROG) under its lock, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Available in:** cloud, onprem
 
@@ -641,25 +641,25 @@ per request.
 - `object_type` (required) — ABAP object type, as the part was read.
 - `object_name` (required) — ABAP object name, as the part was read.
 - `function_group_name` — Enclosing function group. Required for a function module.
-- `include` (required) — The include HandlerGetPartial gave the part in (its include).
+- `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
 - `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
 - `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
 - `edits` (required) — The edits to apply, at least one, each to its own place.
-- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface or function module for its own source; the include itself for an include of a program, and for an include of a function group the include locked as FUNCTION_INCLUDE with its function_group_name.
+- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.
 - `transport_request` — Transport request number, not a task. Required for transportable packages.
 
-**On ABAP Cloud (`cloud`):** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, or of a function module (FUGR) under the lock of the module, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**On ABAP Cloud (`cloud`):** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Parameters (`cloud`):**
 
 - `object_type` (required) — ABAP object type, as the part was read.
 - `object_name` (required) — ABAP object name, as the part was read.
 - `function_group_name` — Enclosing function group. Required for a function module.
-- `include` (required) — The include HandlerGetPartial gave the part in (its include).
+- `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
 - `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
 - `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
 - `edits` (required) — The edits to apply, at least one, each to its own place.
-- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface or function module for its own source; the include itself for an include of a program, and for an include of a function group the include locked as FUNCTION_INCLUDE with its function_group_name.
+- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.
 - `transport_request` — Transport request number, not a task. Required for transportable packages.
 
 ### HandlerDelete
@@ -803,7 +803,7 @@ per request.
 **Parameters:**
 
 - `object_type` (required) — Object type. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first.
+- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.
 - `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
 - `lock_handle` — unlock: the lock handle the lock gave.
 - `super_package` — PACKAGE: accepted for compatibility; the lock uses the package's name.
@@ -814,7 +814,7 @@ per request.
 **Parameters (`cloud`):**
 
 - `object_type` (required) — Object type. Supported: CLASS, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first.
+- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.
 - `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
 - `lock_handle` — unlock: the lock handle the lock gave.
 - `super_package` — PACKAGE: accepted for compatibility; the lock uses the package's name.

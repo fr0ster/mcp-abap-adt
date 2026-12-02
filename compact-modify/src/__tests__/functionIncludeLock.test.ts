@@ -23,9 +23,15 @@ import {
   recordingConnection,
 } from '../../../src/__tests__/helpers/recordingConnection';
 import { EmbeddableMcpServer } from '../../../src/embeddable/EmbeddableMcpServer';
+import {
+  handleLockObject,
+  TOOL_DEFINITION as LockObjectLow,
+} from '../../../src/handlers/common/low/handleLockObject';
+import { TOOL_DEFINITION as UnlockObjectLow } from '../../../src/handlers/common/low/handleUnlockObject';
 import { handleUpdateFunctionInclude } from '../../../src/handlers/function_include/high/handleUpdateFunctionInclude';
 import { noopLogger } from '../../../src/lib/handlerLogger';
 import {
+  defineTool,
   type HandlerContext,
   schemaOn,
   type ToolArgs,
@@ -139,6 +145,50 @@ describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', 
       assert.deepStrictEqual(connection.requests, []);
     });
   }
+
+  for (const action of ['lock', 'unlock'] as const) {
+    it(`${action} with GROUP|INCLUDE in object_name: refused, nothing sent`, async () => {
+      const connection = connectionOn();
+      const answer = await handleHandlerLock(
+        { connection, heldLocks: holding(ISSUED) },
+        {
+          action,
+          object_type: 'FUNCTION_INCLUDE',
+          object_name: 'zfg|lzfgtop',
+          function_group_name: 'zfg',
+          ...(action === 'unlock' ? { lock_handle: ISSUED } : {}),
+        },
+      );
+      assert.equal(answer.isError, true);
+      assert.ok(
+        textOf(answer).includes(
+          'object_name names the include alone with object_type FUNCTION_INCLUDE',
+        ),
+        textOf(answer),
+      );
+      assert.deepStrictEqual(connection.requests, []);
+    });
+  }
+
+  it('the low lock and unlock tools offer no function_include', async () => {
+    for (const definition of [LockObjectLow, UnlockObjectLow]) {
+      const kinds: unknown = Reflect.get(
+        definition.inputSchema.shape.object_type,
+        'options',
+      );
+      assert.ok(Array.isArray(kinds) && kinds.includes('function_module'));
+      assert.equal(kinds.includes('function_include'), false, definition.name);
+    }
+    const connection = connectionOn();
+    await assert.rejects(
+      defineTool(LockObjectLow, handleLockObject).call(
+        { connection },
+        { object_type: 'function_include', object_name: 'ZFG|LZFGTOP' },
+      ),
+      /Invalid arguments for tool LockObjectLow/,
+    );
+    assert.deepStrictEqual(connection.requests, []);
+  });
 
   it('is offered on premise and on the cloud, with function_group_name', () => {
     for (const variant of ['onprem', 'cloud'] as const) {

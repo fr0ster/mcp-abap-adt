@@ -37,6 +37,7 @@ export { jsonOf } from '../jsonText.js';
 export { LONG_TOOL_ADVICE, withLongToolAdvice } from '../longTools.js';
 export { spentBy } from '../sessionLoss.js';
 export { refusalAnswer as sourcePartRefusalAnswer } from '../sourceParts/answers.js';
+export { writableIncludeOf } from '../sourceParts/writableIncludes.js';
 export {
   LOCK_NOT_HELD_HERE_WORDS,
   LOCK_NOT_HELD_WORDS,
@@ -140,6 +141,7 @@ export {
 } from './memberTexts.js';
 export { isSourceless, SOURCELESS } from './sourceless.js';
 export {
+  COMPACT_PARTIAL_ROWS,
   COMPACT_SOURCE_PART_ADT_TYPES,
   COMPACT_SOURCE_PART_CODES,
   COMPACT_UPDATE_PARTIAL,

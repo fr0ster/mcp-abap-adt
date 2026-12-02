@@ -1913,8 +1913,15 @@ export const COMPACT_LOCK_TAKES = takesOf<
 
 /** HandlerLock's fields for `members`, before its rule. */
 function lockObject<const M extends readonly LockMember[]>(members: M) {
+  const lifecycle = lifecycleObjectSchema(members);
   const properties = {
-    ...lifecycleObjectSchema(members),
+    ...lifecycle,
+    // A function include is named alone, its group beside it.
+    object_name: members.some((member) => member === 'FUNCTION_INCLUDE')
+      ? lifecycle.object_name.describe(
+          'Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.',
+        )
+      : lifecycle.object_name,
     ...LOCK_PROPERTIES,
   } as const;
   return z.object({

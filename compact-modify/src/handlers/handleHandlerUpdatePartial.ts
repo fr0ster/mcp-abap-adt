@@ -8,18 +8,22 @@
  *
  * Refused before any request: a handle this instance does not hold, a
  * stated legacy system, `edits_empty`, the diff grammar, an include of
- * another object, the function group's main source and a function module of
- * another group. On the cloud `object_type` offers no program and no include.
+ * another object — or of another compact type: a program's include is
+ * written as INCLUDE, a function module as FUNCTION_MODULE —, the function
+ * group's main source and a function module of another group. On the cloud
+ * `object_type` offers no program and no include.
  */
 
 import {
   byVariant,
+  COMPACT_PARTIAL_ROWS,
   COMPACT_SOURCE_PART_ADT_TYPES,
   COMPACT_UPDATE_PARTIAL,
   handlerUpdatePartialDefinitionFor,
   lockHeldHere,
   lockNotHeldWords,
   sourcePartRefusalAnswer,
+  writableIncludeOf,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import {
@@ -78,6 +82,20 @@ export async function handleHandlerUpdatePartial(
     };
   } else {
     object = { type, name };
+  }
+  // Each object under its own compact type (spec §8): a program's include is
+  // written as INCLUDE, a function module as FUNCTION_MODULE — so a denial of
+  // that type closes its partial write. A link of no row is refused by the
+  // update itself, in its words.
+  const writable = writableIncludeOf(object, args.include);
+  if (
+    'row' in writable &&
+    !COMPACT_PARTIAL_ROWS[args.object_type].includes(writable.row)
+  ) {
+    return sourcePartRefusalAnswer({
+      code: 'include_not_member',
+      include: args.include,
+    });
   }
   const edits = parsedEditsOf(args.edits.map(editOf));
   if (!Array.isArray(edits)) return sourcePartRefusalAnswer(edits);

@@ -198,11 +198,6 @@ const ROWS: Row[] = [
     include: '/sap/bc/adt/programs/programs/zprog/source/main',
   },
   {
-    name: "PROGRAM's include",
-    args: { object_type: 'PROGRAM', object_name: 'zprog' },
-    include: '/sap/bc/adt/programs/includes/zprog_top/source/main',
-  },
-  {
     name: 'INCLUDE',
     args: { object_type: 'INCLUDE', object_name: 'zinc' },
     include: '/sap/bc/adt/programs/includes/zinc/source/main',
@@ -211,12 +206,6 @@ const ROWS: Row[] = [
     name: "FUNCTION_GROUP's include",
     args: { object_type: 'FUNCTION_GROUP', object_name: 'zfg' },
     include: '/sap/bc/adt/functions/groups/zfg/includes/lzfgtop/source/main',
-  },
-  {
-    name: "FUNCTION_GROUP's function module",
-    args: { object_type: 'FUNCTION_GROUP', object_name: 'zfg' },
-    include: `${FM_URL}/source/main`,
-    module: true,
   },
   {
     name: 'FUNCTION_MODULE',
@@ -522,6 +511,29 @@ describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
   }
 
   const BEFORE_ANY_REQUEST: [string, ToolArgs, Record<string, unknown>][] = [
+    // Each object under its own compact type: a program's include is
+    // INCLUDE, a function module FUNCTION_MODULE (the full tool takes both).
+    [
+      "include_not_member: a program's include under PROGRAM",
+      callOf(CLASS_ROW, {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        include: '/sap/bc/adt/programs/includes/zprog_top/source/main',
+      }),
+      {
+        code: 'include_not_member',
+        include: '/sap/bc/adt/programs/includes/zprog_top/source/main',
+      },
+    ],
+    [
+      'include_not_member: a function module under FUNCTION_GROUP',
+      callOf(CLASS_ROW, {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'zfg',
+        include: `${FM_URL}/source/main`,
+      }),
+      { code: 'include_not_member', include: `${FM_URL}/source/main` },
+    ],
     ['edits_empty', callOf(CLASS_ROW, { edits: [] }), { code: 'edits_empty' }],
     [
       'diff_malformed',
@@ -685,9 +697,9 @@ describe('HandlerUpdatePartial: the schema', () => {
     const text = TOOL_DEFINITION.description;
     for (const words of [
       'or of its local includes under the lock of the class',
-      'of it under the lock of that include',
-      'part of an include (FUGR) of a function group (FUGR) under the lock of that include',
-      'a function module (FUGR) under the lock of the module',
+      'updates part of the main source of a program (PROG) under its lock',
+      'part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE',
+      'updates part of a function module (FUGR) under the lock of the function module',
     ]) {
       assert.ok(text.includes(words), `${words}\n${text}`);
     }

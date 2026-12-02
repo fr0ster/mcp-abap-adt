@@ -29,6 +29,7 @@ import { listedTool, searchMeta } from '../../../lib/listedTool';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { TOOL_SEARCH_META_KEY } from '../../../lib/toolSearch';
 import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
+import { holding } from '../../helpers/heldLocks';
 import { listedJson } from '../../helpers/listedJson';
 import { parityConnection, silentLogger } from '../../helpers/lowToCompact';
 
@@ -189,6 +190,86 @@ describe('withoutDenied', () => {
         withoutDenied(groupsOf(fullToolSet), denied('HandlerUpdate')),
       ).includes('UpdateSourcePart'),
     );
+  });
+
+  describe('a HandlerUpdate denial leaves no way round it through the partial update', () => {
+    const FM_LINK =
+      '/sap/bc/adt/functions/groups/zfg/fmodules/z_fm/source/main';
+    const INCLUDE_LINK = '/sap/bc/adt/programs/includes/zinc/source/main';
+    /** A partial update under a held handle, as the narrowed entry answers it: nothing sent. */
+    async function writtenUnder(
+      entry: HandlerEntry,
+      args: Record<string, unknown>,
+    ): Promise<Record<string, unknown>> {
+      const connection = parityConnection();
+      declareSystemKind(connection, 'onprem');
+      const answer = await entry.call(
+        { connection, logger: silentLogger, heldLocks: holding('H') },
+        {
+          source_hash: 'h',
+          edits: [
+            { relative_to: 'include', diff: '@@ -1,1 +1,1 @@\n-a\n+b\n' },
+          ],
+          lock_handle: 'H',
+          ...args,
+        },
+      );
+      assert.equal(connection.requests.length, 0);
+      assert.equal(answer.isError, true);
+      const first = answer.content?.[0];
+      const text =
+        first !== undefined && 'text' in first ? String(first.text) : '';
+      return JSON.parse(text);
+    }
+
+    it('FUNCTION_MODULE denied: gone, and a module under FUNCTION_GROUP refused', async () => {
+      const entry = entryOf(
+        compact('HandlerUpdate.FUNCTION_MODULE'),
+        'HandlerUpdatePartial',
+      );
+      const types = enumOf(entry.toolDefinition, 'object_type');
+      assert.equal(types.includes('FUNCTION_MODULE'), false);
+      assert.ok(types.includes('FUNCTION_GROUP'));
+      const refused = await writtenUnder(entry, {
+        object_type: 'FUNCTION_GROUP',
+        object_name: 'zfg',
+        include: FM_LINK,
+      });
+      assert.equal(refused.code, 'include_not_member');
+    });
+
+    it('INCLUDE denied: gone, and an include under PROGRAM refused', async () => {
+      const entry = entryOf(
+        compact('HandlerUpdate.INCLUDE'),
+        'HandlerUpdatePartial',
+      );
+      const types = enumOf(entry.toolDefinition, 'object_type');
+      assert.equal(types.includes('INCLUDE'), false);
+      assert.ok(types.includes('PROGRAM'));
+      const refused = await writtenUnder(entry, {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        include: INCLUDE_LINK,
+      });
+      assert.equal(refused.code, 'include_not_member');
+    });
+
+    for (const local of [
+      'LOCAL_TYPES',
+      'LOCAL_DEFINITIONS',
+      'LOCAL_MACROS',
+      'LOCAL_TEST_CLASS',
+    ]) {
+      it(`${local} denied: CLASS gone, the rest kept`, () => {
+        const entry = entryOf(
+          compact(`HandlerUpdate.${local}`),
+          'HandlerUpdatePartial',
+        );
+        const types = enumOf(entry.toolDefinition, 'object_type');
+        assert.equal(types.includes('CLASS'), false);
+        assert.ok(types.includes('INTERFACE'));
+      });
+    }
   });
 
   it('HandlerActivate.CLAS* removes CLASS and CLAS/OC', async () => {

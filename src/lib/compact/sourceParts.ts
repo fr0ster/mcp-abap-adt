@@ -10,6 +10,7 @@ import {
 import { nonBlankText, requiredText } from '../handlers/argumentRules';
 import { OUTLINE_VIEW_SHAPE } from '../sourceParts/outlineViews';
 import { editField, SOURCE_PART_SHAPE } from '../sourceParts/schema';
+import type { WritableRow } from '../sourceParts/writableIncludes';
 import type { CompactObjectType } from './compactObjectTypes';
 
 export const COMPACT_PARTIAL_TYPES = [
@@ -231,21 +232,45 @@ export const COMPACT_UPDATE_PARTIAL = {
 /**
  * Each type's write as its action and object pair, naming the object whose
  * lock the write runs under (spec §3, §8): a class's local includes under the
- * class's lock; a program's include and a function group's include under
- * their own (the latter locked as `FUNCTION_INCLUDE`); a function module
- * under itself.
+ * class's lock; a function group's include under its own, locked as
+ * `FUNCTION_INCLUDE`; every other object under itself. Each object is written
+ * under its own compact type: a program's include as `INCLUDE`, a function
+ * module as `FUNCTION_MODULE` (`COMPACT_PARTIAL_ROWS`).
  */
 const UPDATE_PARTIAL_PAIRS: { readonly [K in PartialType]: string } = {
   CLASS:
     'updates part of a class or of its local includes under the lock of the class',
   INTERFACE: 'updates part of an interface under the lock of the interface',
-  PROGRAM:
-    'updates part of a program under the lock of the program, or of an include of it under the lock of that include',
+  PROGRAM: 'updates part of the main source of a program under its lock',
   INCLUDE: 'updates part of an include under the lock of the include',
   FUNCTION_GROUP:
-    'updates part of an include of a function group under the lock of that include, locked as FUNCTION_INCLUDE, or of a function module under the lock of the module',
+    'updates part of an include of a function group under the lock of that include, locked as FUNCTION_INCLUDE',
   FUNCTION_MODULE:
     'updates part of a function module under the lock of the function module',
+};
+
+/**
+ * The rows of spec §3 each compact type writes: every object under its own
+ * type, so a denial of `HandlerUpdate` for a type closes its partial write
+ * too — `PROGRAM` its main source alone (a program's include is `INCLUDE`),
+ * `FUNCTION_GROUP` its function includes alone (a module is
+ * `FUNCTION_MODULE`). The full `UpdateSourcePart` keeps every row of §3.
+ */
+export const COMPACT_PARTIAL_ROWS: {
+  readonly [K in PartialType]: readonly WritableRow[];
+} = {
+  CLASS: [
+    'class_main',
+    'class_implementations',
+    'class_definitions',
+    'class_macros',
+    'class_testclasses',
+  ],
+  INTERFACE: ['interface'],
+  PROGRAM: ['program'],
+  INCLUDE: ['program_include'],
+  FUNCTION_GROUP: ['function_include'],
+  FUNCTION_MODULE: ['function_module'],
 };
 
 /**
@@ -272,7 +297,7 @@ export function handlerUpdatePartialDefinitionFor(
       include: z
         .string()
         .describe(
-          'The include HandlerGetPartial gave the part in (its include).',
+          "The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.",
         ),
       source_hash: z
         .string()
@@ -292,7 +317,7 @@ export function handlerUpdatePartialDefinitionFor(
       lock_handle: requiredText(
         'lock_handle is required: lock the object first and pass the handle the lock gave.',
       ).describe(
-        "The handle of the lock held on the include's object: the class for any of its includes; the program, interface or function module for its own source; the include itself for an include of a program, and for an include of a function group the include locked as FUNCTION_INCLUDE with its function_group_name.",
+        "The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.",
       ),
       transport_request: z
         .string()

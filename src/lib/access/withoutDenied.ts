@@ -64,6 +64,8 @@ function partialDenials(
   denied: DeniedActions,
   from: string,
   to: string,
+  /** Further values of `from` that close a type of `to`, by compact name. */
+  closing: ReadonlyMap<string, string> = new Map(),
 ): DeniedActions {
   const inherited: DeniedEntry[] = [];
   for (const entry of denied) {
@@ -72,22 +74,36 @@ function partialDenials(
       inherited.push({ ...entry, tool: to });
       continue;
     }
+    const value = entry.value;
+    const closed = new Set<string>();
     for (const [name, code] of COMPACT_SOURCE_PART_CODES) {
       if (
-        namesText(entry.value, entry.valueIsPrefix, name) ||
-        namesText(entry.value, entry.valueIsPrefix, code)
+        namesText(value, entry.valueIsPrefix, name) ||
+        namesText(value, entry.valueIsPrefix, code)
       ) {
-        inherited.push({
-          ...entry,
-          tool: to,
-          value: name,
-          valueIsPrefix: false,
-        });
+        closed.add(name);
       }
+    }
+    for (const [name, type] of closing) {
+      if (namesText(value, entry.valueIsPrefix, name)) closed.add(type);
+    }
+    for (const name of closed) {
+      inherited.push({ ...entry, tool: to, value: name, valueIsPrefix: false });
     }
   }
   return inherited;
 }
+
+/**
+ * The class's local includes have no partial type of their own: they are
+ * written as CLASS, so a denial of any of them closes CLASS (coarse, safe).
+ */
+const LOCAL_INCLUDES_CLOSE_CLASS: ReadonlyMap<string, string> = new Map([
+  ['LOCAL_TYPES', 'CLASS'],
+  ['LOCAL_DEFINITIONS', 'CLASS'],
+  ['LOCAL_MACROS', 'CLASS'],
+  ['LOCAL_TEST_CLASS', 'CLASS'],
+]);
 
 /** Keep existing Compact read denials on the new partial-source route. */
 function partialReadDenials(denied: DeniedActions): DeniedActions {
@@ -96,7 +112,12 @@ function partialReadDenials(denied: DeniedActions): DeniedActions {
 
 /** A Compact write denial closes the partial write of the same types too. */
 function partialUpdateDenials(denied: DeniedActions): DeniedActions {
-  return partialDenials(denied, 'HandlerUpdate', 'HandlerUpdatePartial');
+  return partialDenials(
+    denied,
+    'HandlerUpdate',
+    'HandlerUpdatePartial',
+    LOCAL_INCLUDES_CLOSE_CLASS,
+  );
 }
 
 /** Whether a `Tool` / `Prefix*` entry names the tool `name`. */

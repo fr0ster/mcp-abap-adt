@@ -141,7 +141,8 @@ export async function unlockObject(
   // Request-shape check that stays ahead of the client call, exactly where it
   // lived before this migration: `unlock()`'s config does not itself enforce
   // it.
-  // Set for a function module only, and read only for one.
+  // Set for a function module or a function include only, and read only
+  // for one.
   let functionGroupName = '';
   let functionModuleName = '';
   let functionIncludeName = '';

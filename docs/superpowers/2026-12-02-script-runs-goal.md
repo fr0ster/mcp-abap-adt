@@ -62,7 +62,9 @@ reads only what the script returns.
 
 ## Decided
 
-- **The result** is what the script returns, as JSON; its shape is the script's (the model's).
+- **The answer is a standard JSON document the tool forms.** One field holds what the script
+  returns (its shape is the script's, the model's); the other fields come from the interpreter —
+  the run's state, an error the script threw, what the run did — and are the tool's fixed shape.
 - **A script does not start another script**: the script tool is not callable from a script.
 - **The tool's description** says it runs a JavaScript program in which every other tool of the
   session is callable by name with arguments as that tool's schema states them.

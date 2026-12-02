@@ -25,6 +25,8 @@ import type {
 } from '@mcp-abap-adt/adt-code-analyzer';
 import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { DiffRefusal } from './diff';
+import type { MergeRefusal } from './merge';
 
 export type {
   AnalyzerMembers,
@@ -103,7 +105,22 @@ export type LibRefusal =
    * A source-parts read on a stated legacy system (SAP_BASIS 7.40, not
    * measured): refused before anything is sent (design §11).
    */
-  | { code: 'not_served_on_legacy'; message: string };
+  | { code: 'not_served_on_legacy'; message: string }
+  /**
+   * The partial update's refusals (spec §6), their words fixed by
+   * `refusalFields` where a variant carries none.
+   */
+  | { code: 'edits_empty' }
+  | { code: 'include_not_member'; include: string }
+  | { code: 'not_writable'; include: string }
+  | {
+      code: 'source_changed';
+      version: 'active' | 'inactive';
+      source_hash: string;
+    }
+  | { code: 'inactive_version' }
+  | (DiffRefusal & { edit: number })
+  | MergeRefusal;
 
 /** Every refusal a source-parts read answers: the analyzer's and lib's. */
 export type SourcePartsRefusal = SourcePartRefusal | LibRefusal;

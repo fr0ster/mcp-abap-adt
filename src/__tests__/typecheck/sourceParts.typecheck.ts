@@ -70,8 +70,8 @@ export const countedFilters: LibRefusal = {
 };
 
 export const writeCode: SourcePartsRefusal = {
-  // @ts-expect-error a write code is the next minor's, not in 24.3.0's union
-  code: 'edits_empty',
+  // @ts-expect-error a code outside the union
+  code: 'no_such_code',
   message: 'm',
 };
 

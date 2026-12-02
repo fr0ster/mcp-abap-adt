@@ -168,8 +168,8 @@ describe('a recorded call reads whole', () => {
       groups: [probe('HandlerProfileList', 'program_name', seen)],
     });
     try {
-      // The scope is the instance's: the host decides who reaches the
-      // instance (the HTTP pool admits one identity per kept instance).
+      // The scope is the instance's: whoever reaches the instance reads
+      // its kept texts; who reaches it is the host's.
       for (const headers of [HEADERS, RENEWED, OTHER_USER]) {
         s.useContext(headerContext(headers));
         await s.call('HandlerProfileList', { program_name: 'PROG_A' });

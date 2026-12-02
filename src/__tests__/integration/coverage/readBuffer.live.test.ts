@@ -112,7 +112,7 @@ function thrownStatus(thrown: unknown): number | undefined {
  * dispatch, in that order, its status filled when it settles; the record is
  * answered only once every request `work` started has settled. The
  * connection object stays the same one (the buffer reads only through the
- * call's own connection, by identity).
+ * call's own connection, the same object).
  */
 async function recorded<T>(
   connection: IAbapConnection,
@@ -259,11 +259,11 @@ function list(value: unknown): unknown[] {
 }
 
 /** The context of one server instance's calls: the suite's connection and a buffer scope. */
-function bufferedContext(identity: string): HandlerContext {
+function bufferedContext(scopeKey: string): HandlerContext {
   const base = createHandlerContext({ connection: liveConnection(), logger });
   return {
     ...base,
-    readBuffer: new InstanceReadBuffer({ maxMegabytes: 64 }).scope(identity),
+    readBuffer: new InstanceReadBuffer({ maxMegabytes: 64 }).scope(scopeKey),
   };
 }
 

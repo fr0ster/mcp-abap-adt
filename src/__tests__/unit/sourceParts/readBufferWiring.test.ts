@@ -126,13 +126,13 @@ function membersOf(
   return members;
 }
 
-/** A new buffer as `identity`'s view, as a call's context carries it. */
-const scopeOf = (identity: string) =>
-  new InstanceReadBuffer({ maxMegabytes: 1 }).scope(identity);
+/** A new buffer under one scope key, as a call's context carries it. */
+const scopeOf = (scopeKey: string) =>
+  new InstanceReadBuffer({ maxMegabytes: 1 }).scope(scopeKey);
 
 describe('which connections read through the buffer (codeAnalyzerOf)', () => {
   it("the call's own HTTP connection gets buffered members", async () => {
-    const readBuffer = scopeOf('USER_A');
+    const readBuffer = scopeOf('INSTANCE_A');
     const own = httpConnection(BUFFERED_ANSWERS);
     const first = await readClass(
       membersOf({ connection: own, readBuffer }, own),
@@ -150,7 +150,7 @@ describe('which connections read through the buffer (codeAnalyzerOf)', () => {
   // over a different object for its navigation $batch is the analyzer's
   // contract (adt-code-analyzer), not proven here.
   it('an envelope connection reads whole', async () => {
-    const readBuffer = scopeOf('USER_A');
+    const readBuffer = scopeOf('INSTANCE_A');
     const own = httpConnection(BUFFERED_ANSWERS);
     // A view over the call's connection: another object, its kind carried.
     const envelope = recordingConnection(WHOLE_ANSWERS);
@@ -177,7 +177,7 @@ describe('which connections read through the buffer (codeAnalyzerOf)', () => {
   });
 
   it('an RFC connection reads whole', async () => {
-    const readBuffer = scopeOf('USER_A');
+    const readBuffer = scopeOf('INSTANCE_A');
     const rfc = Object.assign(httpConnection(WHOLE_ANSWERS), {
       getConfig: () => ({ connectionType: 'rfc' as const }),
     });

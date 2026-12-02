@@ -23,29 +23,19 @@ import {
   CompositeHandlersRegistry,
   type HandlerEntry,
 } from '@mcp-abap-adt/lib/handlers';
-import {
-  type InstanceState,
-  STATE_UNAVAILABLE_WORDS,
-  type StatePart,
-} from '@mcp-abap-adt/lib/state';
+import type { InstanceState, StatePart } from '@mcp-abap-adt/lib/state';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { clientTransport } from '../../../../src/__tests__/helpers/clientTransport';
-import { jwtOf } from '../../../../src/__tests__/helpers/jwtOf';
 import { withSystemInformation } from '../../../../src/__tests__/helpers/systemInformationStandIn';
 import { StreamableHttpServer } from '../StreamableHttpServer.js';
 
-/**
- * Every request carries its own credentials: the server takes them from
- * nowhere else. A JWT logon of one user: a handle reaches its instance only
- * for the identity that opened it, and a JWT's identity names its user
- * (`iss`, `sub`), so the token is real-shaped.
- */
+/** Every request carries its own credentials: the server takes them from nowhere else. */
 const CREDENTIALS = {
   'x-sap-url': 'https://sap.invalid',
   'x-sap-client': '100',
-  'x-sap-jwt-token': jwtOf({ iss: 'https://ias.invalid', sub: 'pool-user' }),
+  'x-sap-jwt-token': 'header.payload.signature',
 };
 
 /** A part the probe tools drive: held while `held`. */
@@ -97,22 +87,6 @@ function gate() {
 }
 let currentGate = gate();
 let gateEntered = gate();
-
-/**
- * The gate entered — or the gated call's own answer first, which fails at
- * once (a refused call never enters the gate, and waiting for it would
- * last until the file's timeout).
- */
-async function enteredOrAnswered(gated: Promise<unknown>): Promise<void> {
-  await Promise.race([
-    gateEntered.p,
-    gated.then((answer) => {
-      throw new Error(
-        `the gated call answered before it entered the gate: ${JSON.stringify(answer)}`,
-      );
-    }),
-  ]);
-}
 
 type Ctx = { state: InstanceState };
 type Args = { state_handle?: string };
@@ -269,7 +243,7 @@ for (const [_mode, enableJsonResponse] of [
       it('a second request for the handle waits for the lease', async () => {
         const handle = await hold();
         const gated = call('PoolProbeGate', { state_handle: handle });
-        await enteredOrAnswered(gated);
+        await gateEntered.p;
         let echoed = false;
         const echo = call('PoolProbeEcho', { state_handle: handle }).then(
           (r) => {
@@ -308,7 +282,7 @@ for (const [_mode, enableJsonResponse] of [
           { state_handle: handle },
           abort.signal,
         ).catch((e: unknown) => e);
-        await enteredOrAnswered(gated);
+        await gateEntered.p;
         const closesBefore = closeSpy.mock.calls.length;
         abort.abort();
         await until(
@@ -461,7 +435,7 @@ for (const [_mode, enableJsonResponse] of [
   );
 }
 
-describe('StreamableHttpServer pool over real HTTP: a handle reaches its state only for the identity that opened it', () => {
+describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secret', () => {
   let server: StreamableHttpServer;
   let url: URL;
   let previousType: string | undefined;
@@ -499,7 +473,7 @@ describe('StreamableHttpServer pool over real HTTP: a handle reaches its state o
   const token = {
     'x-sap-url': 'https://sap.invalid',
     'x-sap-client': '100',
-    'x-sap-jwt-token': jwtOf({ iss: 'https://ias.invalid', sub: 'user-a' }),
+    'x-sap-jwt-token': 'header.payload.signature',
   };
   const basic = (password: string) => ({
     'x-sap-url': 'https://sap.invalid',
@@ -529,20 +503,11 @@ describe('StreamableHttpServer pool over real HTTP: a handle reaches its state o
     }
   }
 
-  it('a token request creates state; a renewed token of the same user reaches it, a basic logon gets the unknown handle answer', async () => {
+  it('a token request creates state; its handle reaches it from any credentials', async () => {
     const held = await call(token, 'PoolProbeHold');
     if (held.isError) throw new Error(held.text);
     const handle = JSON.parse(held.text).state_handle;
-    for (const headers of [
-      token,
-      {
-        ...token,
-        'x-sap-jwt-token': jwtOf(
-          { iss: 'https://ias.invalid', sub: 'user-a', exp: 1_900_000_000 },
-          'renewed',
-        ),
-      },
-    ]) {
+    for (const headers of [token, basic('one'), basic('two')]) {
       assert.deepStrictEqual(
         await call(headers, 'PoolProbeEcho', { state_handle: handle }),
         {
@@ -551,17 +516,13 @@ describe('StreamableHttpServer pool over real HTTP: a handle reaches its state o
         },
       );
     }
-    assert.deepStrictEqual(
-      await call(basic('one'), 'PoolProbeEcho', { state_handle: handle }),
-      { text: STATE_UNAVAILABLE_WORDS, isError: true },
-    );
     assert.equal(
       (server as unknown as { pool: { size(): number } }).pool.size(),
       1,
     );
   });
 
-  it('a basic request creates state; its login with a renewed password reaches it, another login and an unknown handle get the same answer', async () => {
+  it('a basic request creates state; another login reaches it with the handle, and nobody without it', async () => {
     const held = await call(basic('one'), 'PoolProbeHold');
     if (held.isError) throw new Error(held.text);
     const handle = JSON.parse(held.text).state_handle;
@@ -569,14 +530,6 @@ describe('StreamableHttpServer pool over real HTTP: a handle reaches its state o
       (await call(basic('two'), 'PoolProbeEcho', { state_handle: handle }))
         .text,
       handle,
-    );
-    assert.deepStrictEqual(
-      await call(
-        { ...basic('one'), 'x-sap-login': 'SAPUSER02' },
-        'PoolProbeEcho',
-        { state_handle: handle },
-      ),
-      { text: STATE_UNAVAILABLE_WORDS, isError: true },
     );
     const other = await call(token, 'PoolProbeEcho', {
       state_handle: 'F'.repeat(32),

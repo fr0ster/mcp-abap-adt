@@ -15,16 +15,14 @@ import type {
   ConnectionSource,
   ResolvedConnection,
 } from '../../embeddable/ConnectionContext';
-import { withoutTrailingSlashes } from '../adtHeaders/systemKey';
 import { failureLogLine } from '../auth/answerFailure';
-import { failureOf, readGuarded, readOwn } from '../auth/failures';
+import { failureOf, readGuarded } from '../auth/failures';
 import {
   DESTINATIONS_ONLY_STDIO_WORDS,
   ServerRefusal,
   serverRefusalOf,
 } from '../auth/serverRefusal';
 import { credentialFromHeaders } from '../credentialSources';
-import { type JsonValue, parseJson } from '../json';
 
 export type RequestHeaders = Record<string, string | string[] | undefined>;
 
@@ -102,174 +100,6 @@ export function headerContext(headers: RequestHeaders): ConnectionContext {
     source: headerSource(headers),
     sessionDigest: sessionDigestOf(headers),
   };
-}
-
-/**
- * The SAP system a request names, as one string: `x-sap-url` through the
- * platform URL parser — scheme and host lower-cased, a default port
- * dropped (the parser's serialisation) — its path without trailing
- * slashes and its query as the parser serialises it; a fragment and a
- * user or password are never in it. `x-sap-client` trimmed (absent:
- * `''`). A URL the parser refuses names no system (`undefined`). Kept
- * apart from `adtSystemKey`, which other keys (the header pairs, abapGit
- * availability, background runs) read as it is.
- */
-export function requestSystemOf(
-  url: string,
-  client: string | undefined,
-): { system: string | undefined; client: string } {
-  const given = url.trim();
-  const system = URL.canParse(given)
-    ? systemOfParsed(new URL(given))
-    : undefined;
-  return { system, client: (client ?? '').trim() };
-}
-
-/** What a parsed URL names: scheme, host, path, query — no user, password or fragment. */
-function systemOfParsed(parsed: URL): string {
-  return `${parsed.protocol}//${parsed.host}${withoutTrailingSlashes(parsed.pathname)}${parsed.search}`;
-}
-
-/** The claims of a JWT that name its user: issuer, subject, tenant. */
-interface TokenUser {
-  readonly iss: string | undefined;
-  readonly sub: string;
-  readonly tenant: string | undefined;
-}
-
-/**
- * A claim of `payload`: `absent` when it is not there, its value when it is
- * a string, `invalid` when it is there and is anything else (a JWT claim
- * that names a user is a string; another value fails the read closed).
- */
-function claimOf(
-  payload: JsonValue,
-  name: string,
-): { readonly value: string | undefined } | 'invalid' {
-  const value = readOwn(payload, name);
-  if (value === undefined) return { value: undefined };
-  return typeof value === 'string' ? { value } : 'invalid';
-}
-
-/**
- * The most characters a token's payload segment may have: the HTTP
- * header limit Node applies by default (`--max-http-header-size`, 16 KiB),
- * so with that default no payload the server accepts is cut; nothing larger
- * is parsed (a larger token, under a raised limit, gives no identity).
- */
-const MAX_PAYLOAD_CHARS = 16 * 1024;
-
-/** Whether `segment` is base64url alphabet only (A–Z a–z 0–9 - _), no padding. */
-function isBase64UrlSegment(segment: string): boolean {
-  for (let index = 0; index < segment.length; index += 1) {
-    const code = segment.charCodeAt(index);
-    const letterOrDigit =
-      (code >= 0x41 && code <= 0x5a) ||
-      (code >= 0x61 && code <= 0x7a) ||
-      (code >= 0x30 && code <= 0x39);
-    if (!letterOrDigit && code !== 0x2d && code !== 0x5f) return false;
-  }
-  return true;
-}
-
-/**
- * Who a JWT names, read from its payload without verifying the signature —
- * these claims bind a handle, they do not authenticate (SAP verifies the
- * token): `iss`, `sub`, and the tenant (`zid` for XSUAA, else `tid`).
- * Strict, and closed on every fault — none (`undefined`) for:
- * - not three non-empty parts;
- * - a payload segment over `MAX_PAYLOAD_CHARS`, with a character outside
- *   the base64url alphabet (padding `=`, `+`, `/` included), or that does
- *   not re-encode to itself;
- * - bytes that are not UTF-8 (a fatal decoder);
- * - a text that is not JSON, or whose parse throws (deep nesting included);
- * - no `sub`, or a `sub` that is not a non-empty string;
- * - an `iss`, `zid` or `tid` present and not a string.
- * An absent `iss` or tenant is `undefined`. Nothing is logged.
- */
-function tokenUserOf(token: string): TokenUser | undefined {
-  const parts = token.trim().split('.');
-  if (parts.length !== 3 || parts.some((part) => part === '')) return undefined;
-  const segment = parts[1];
-  if (
-    segment === undefined ||
-    segment.length > MAX_PAYLOAD_CHARS ||
-    !isBase64UrlSegment(segment)
-  )
-    return undefined;
-  let payload: JsonValue | undefined;
-  try {
-    const bytes = Buffer.from(segment, 'base64url');
-    if (bytes.toString('base64url') !== segment) return undefined;
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    // Read as JSON and checked (`parseJson`): no value typed `any`. A
-    // throw from the parse or the check (a RangeError on deep nesting) is
-    // caught here with the rest.
-    payload = parseJson(text);
-  } catch {
-    return undefined;
-  }
-  if (payload === undefined) return undefined;
-  const sub = claimOf(payload, 'sub');
-  const iss = claimOf(payload, 'iss');
-  const zid = claimOf(payload, 'zid');
-  const tid = claimOf(payload, 'tid');
-  if (sub === 'invalid' || sub.value === undefined || sub.value === '')
-    return undefined;
-  if (iss === 'invalid' || zid === 'invalid' || tid === 'invalid')
-    return undefined;
-  return {
-    iss: iss.value,
-    sub: sub.value,
-    tenant: zid.value ?? tid.value,
-  };
-}
-
-/**
- * Who a request's `x-sap-*` headers call as, for routing it to a kept
- * instance (spec §4.4; the owner's rule: a handle is not authorization):
- * its system and client (`requestSystemOf`) and its user — for a basic
- * logon the login, trimmed and upper-cased as SAP keeps user names; for a
- * JWT logon the token's `iss`, `sub` and tenant (`tokenUserOf`, read
- * unverified: they bind the handle, SAP authenticates), so a renewed token
- * of the same user is the same identity and another user's is not. The
- * two shapes never meet: `[system, client, login]` for basic,
- * `[system, client, null, iss, sub, tenant]` for a JWT. Answered as the
- * hex SHA-256 of that canonical form: nothing of the URL, its query, the
- * login or a claim is readable in it. A URL the parser refuses, or a token
- * that names no user, gives none (`undefined`): such a request reaches no
- * kept instance. Refused as `headerContext` refuses.
- */
-export function requestIdentityOf(headers: RequestHeaders): string | undefined {
-  refuseDestinationHeader(headers);
-  if (!hasHeaderCredentials(headers)) {
-    throw new ServerRefusal('credentials_required');
-  }
-  const { settings } = credentialFromHeaders(headers);
-  const { system, client } = requestSystemOf(
-    settings.url,
-    header(headers, 'x-sap-client'),
-  );
-  if (system === undefined) return undefined;
-  let canonical: string;
-  if (settings.authType === 'basic') {
-    const login = (header(headers, 'x-sap-login') ?? '').trim().toUpperCase();
-    canonical = JSON.stringify([system, client, login]);
-  } else {
-    const user = tokenUserOf(header(headers, 'x-sap-jwt-token') ?? '');
-    if (user === undefined) return undefined;
-    canonical = JSON.stringify([
-      system,
-      client,
-      null,
-      user.iss ?? '',
-      user.sub,
-      user.tenant ?? '',
-    ]);
-  }
-  // Hashed: the query may carry a token, the login and the claims name a
-  // user; the pool compares identities by equality alone.
-  return createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
 
 /** The headers whose values name the destination and its credential (`credentialFromHeaders`). */

@@ -8,12 +8,9 @@
  * an instance once: the one the request's handle names (the
  * `x-mcp-state-handle` header, else the `tools/call`'s `state_handle`), or a
  * new one.
- * The handle identifies an LLM session's state; possession of it is not
- * authorization: it reaches its instance only for the identity the
- * instance was opened for — the request's system and client, and its user:
- * a basic login, or a JWT's iss, sub and tenant (`requestIdentityOf`) —
- * and an unknown handle and another's get the same
- * answer. There is no limit of ours: two
+ * The handle identifies an LLM session's state and is a bearer secret:
+ * whoever holds it reaches the instance, like a session cookie; keeping it
+ * safe is the deployer's. There is no owner and no limit of ours: two
  * listeners of one SAP user meet as SAP answers them (see the debugger's
  * `ids.ts`). One request at a time per instance (the SDK binds one
  * transport).
@@ -172,9 +169,8 @@ export class InstancePool<T extends Poolable> {
   /** Instances whose terminal close ran: they left the pool for good. */
   private readonly closed = new WeakSet<T>();
   /**
-   * What a failure is named by: an ordinal per instance. Never the handle —
-   * it reaches its instance only with the identity that opened it, and is
-   * still never logged; these lines reach the log at shutdown.
+   * What a failure is named by: an ordinal per instance. Never the handle — it
+   * is a bearer secret, and these lines reach the log at shutdown.
    */
   private readonly ordinals = new WeakMap<T, number>();
   private nextOrdinal = 1;
@@ -188,12 +184,6 @@ export class InstancePool<T extends Poolable> {
     return `instance ${n}`;
   }
 
-  /**
-   * Who each instance was opened for (`identity` of the request that made
-   * it): a request whose handle names it reaches it only as the same one.
-   */
-  private readonly identities = new WeakMap<T, string | undefined>();
-
   /** Whether a handle is filed in the index: an instance's state draws again when so. */
   isHandleTaken = (handle: string): boolean => this.index.has(handle);
 
@@ -201,32 +191,10 @@ export class InstancePool<T extends Poolable> {
     return this.held.size;
   }
 
-  /**
-   * The entry `handle` names for a caller of `identity`: none when the
-   * handle names no instance, and none when its instance was opened for
-   * another identity — possession of a handle is not authorization, and
-   * the two get the same answer. Fail closed: an absent identity, on
-   * either side, matches nothing, not even another absent one.
-   */
-  private byHandle(
-    handle: string,
-    identity: string | undefined,
-  ): Held<T> | undefined {
+  private byHandle(handle: string): Held<T> | undefined {
     const entry = this.index.get(handle);
     // The index follows rotation; the check keeps a stale key from ever routing.
-    if (identity === undefined) return undefined;
-    return entry &&
-      entry.instance.stateHandle === handle &&
-      this.identities.get(entry.instance) === identity
-      ? entry
-      : undefined;
-  }
-
-  /** A new instance, recorded as opened for `identity`. */
-  private fresh(identity: string | undefined, create: () => T): T {
-    const instance = create();
-    this.identities.set(instance, identity);
-    return instance;
+    return entry && entry.instance.stateHandle === handle ? entry : undefined;
   }
 
   private keep(instance: T): void {
@@ -261,20 +229,13 @@ export class InstancePool<T extends Poolable> {
 
   /**
    * `refuseUnknown` (a tool call): a handle that names no instance in the
-   * pool — never one, or one whose state ended — or names one opened for
-   * another `identity` (the caller's system, client and user — a basic
-   * login or a JWT's iss, sub and tenant —, `requestIdentityOf`), or a
-   * request with no identity at all, is refused here with `StateUnavailableError`,
-   * before any instance is made or anything logs on; the answer is the same
-   * whatever the handle was. Without a handle, a new instance as ever,
-   * recorded as opened for `identity`.
+   * pool — never one, or one whose state ended — is refused here with
+   * `StateUnavailableError`, before any instance is made or anything logs
+   * on; the answer is the same whatever the handle was. Without a handle, a
+   * new instance as ever.
    */
   async serve(
-    request: {
-      handle?: string | undefined;
-      refuseUnknown?: boolean;
-      identity?: string | undefined;
-    },
+    request: { handle?: string | undefined; refuseUnknown?: boolean },
     create: () => T,
     work: (instance: T) => Promise<void>,
   ): Promise<void> {
@@ -289,25 +250,19 @@ export class InstancePool<T extends Poolable> {
   }
 
   private route(
-    request: {
-      handle?: string | undefined;
-      refuseUnknown?: boolean;
-      identity?: string | undefined;
-    },
+    request: { handle?: string | undefined; refuseUnknown?: boolean },
     create: () => T,
     work: (instance: T) => Promise<void>,
   ): Promise<void> {
-    const entry = request.handle
-      ? this.byHandle(request.handle, request.identity)
-      : undefined;
-    // The handle reaches its instance only for the identity it was opened
-    // for. An unknown handle, or another's, on a tool call is not
-    // available, answered here; on any other request (initialize, a list)
-    // it gets a new instance, which logs on nowhere until a tool call.
+    const entry = request.handle ? this.byHandle(request.handle) : undefined;
+    // The handle is a bearer secret: it reaches its instance whoever sends it.
+    // An unknown handle on a tool call is not available, answered here; on any
+    // other request (initialize, a list) it gets a new instance, which logs on
+    // nowhere until a tool call.
     if (!entry) {
       if (request.handle && request.refuseUnknown)
         return Promise.reject(new StateUnavailableError());
-      return this.run(this.fresh(request.identity, create), work);
+      return this.run(create(), work);
     }
     const turn = entry.tail.then(() =>
       // Revalidate: the instance may have left the pool, be leaving it, or
@@ -318,7 +273,7 @@ export class InstancePool<T extends Poolable> {
         ? this.run(entry.instance, work)
         : request.refuseUnknown
           ? Promise.reject(new StateUnavailableError())
-          : this.run(this.fresh(request.identity, create), work),
+          : this.run(create(), work),
     );
     entry.tail = turn.then(
       () => undefined,
@@ -351,19 +306,14 @@ export class InstancePool<T extends Poolable> {
 
   /**
    * After a request: an instance whose close was asked is closed; what holds
-   * state is kept, when the instance was opened for an identity; the rest is
-   * disposed. An instance opened without one (a token that names no user, a
-   * URL the parser refuses) is never kept: no handle could ever reach it
-   * (`byHandle` fails closed), so what it took — locks, a long session, a
-   * debug session — is undone after its request, and its connections closed
-   * with a logoff, as a one-request instance's are.
+   * state is kept; the rest is disposed.
    */
   private async settle(instance: T): Promise<void> {
     if (instance.closeAsked?.() && instance.instanceClose) {
       this.closeOut(instance);
       return;
     }
-    if (instance.holdsState() && this.identities.get(instance) !== undefined) {
+    if (instance.holdsState()) {
       this.keep(instance);
       return;
     }

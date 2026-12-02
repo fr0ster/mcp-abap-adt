@@ -1,13 +1,12 @@
 /**
- * The read buffer through the real pooled dispatch (ARCHITECTURE.md "Transport Servers"): a long
- * session keeps one pooled instance, and each request carrying its
- * `state_handle` sets that instance's context from its own `x-sap-*`
- * headers. The buffer has one scope, the instance's own: a renewed
- * credential of the user that opened it reads the same kept texts — no
- * difference inside a long session. Another system, client or user on the handle gets
- * the unknown handle's answer, nothing sent (`InstancePool`). A probe tool
- * writes down its context's buffer and sends one request; nothing reaches
- * SAP but the ADT stand-in.
+ * The read buffer through the real pooled dispatch (ARCHITECTURE.md
+ * "Transport Servers"): a long session keeps one pooled instance, and each
+ * request carrying its `state_handle` sets that instance's context from its
+ * own `x-sap-*` headers. The buffer has one scope, the instance's own: a
+ * renewed credential reads the same kept texts — no difference inside a
+ * long session. A one-request call reads whole. A probe tool writes down
+ * its context's buffer and sends one request; nothing reaches SAP but the
+ * ADT stand-in.
  */
 
 import assert from 'node:assert/strict';
@@ -215,73 +214,3 @@ it('a call on a kept instance (a long session) reads through the buffer', async 
     [`${CLASS_URL}/source/main`, '-'],
   ]);
 });
-
-it('equivalent URLs (scheme case, a trailing slash) reach the same kept instance on one state_handle', async () => {
-  const userA = basicHeaders(s.standIn.url);
-  const opened = await s.call('SessionOpen', {}, userA);
-  const handle = (JSON.parse(opened.text) as { state_handle: string })
-    .state_handle;
-  const equivalent = {
-    ...userA,
-    'x-sap-url': `${s.standIn.url.replace('http://', 'HTTP://')}/`,
-  };
-  for (const headers of [userA, equivalent]) {
-    const answer = await s.call(
-      'ScopeProbe',
-      { state_handle: handle },
-      headers,
-    );
-    assert.equal(answer.isError, false, answer.text);
-  }
-  assert.equal(seen.length, 2);
-  assert.equal(
-    new Set(
-      s.standIn.requests
-        .filter((r) => r.url.startsWith('/sap/bc/adt/probe/'))
-        .map((r) => r.session),
-    ).size,
-    1,
-  );
-});
-
-for (const [name, change] of [
-  ['another x-sap-client', { 'x-sap-client': '200' }],
-  ['another x-sap-url', { 'x-sap-url': 'http://127.0.0.1:9' }],
-  ['another user', { 'x-sap-login': 'OTHER_USER', 'x-sap-password': 'other' }],
-] as const)
-  it(`${name} on the state_handle: the unknown handle's answer, nothing sent; the instance still serves its own`, async () => {
-    const userA = basicHeaders(s.standIn.url);
-    const opened = await s.call('SessionOpen', {}, userA);
-    const handle = (JSON.parse(opened.text) as { state_handle: string })
-      .state_handle;
-    assert.equal(
-      (await s.call('ScopeProbe', { state_handle: handle }, userA)).isError,
-      false,
-    );
-    const sentBefore = s.standIn.requests.length;
-    const other = { ...userA, ...change };
-    const refused = await s.call('ScopeProbe', { state_handle: handle }, other);
-    const unknown = await s.call(
-      'ScopeProbe',
-      { state_handle: 'F'.repeat(32) },
-      other,
-    );
-    assert.deepStrictEqual(refused, unknown);
-    assert.equal(refused.isError, true);
-    assert.equal(s.standIn.requests.length, sentBefore);
-    assert.equal(seen.length, 1);
-    // The instance, its session and its long session: untouched.
-    assert.equal(
-      (await s.call('ScopeProbe', { state_handle: handle }, userA)).isError,
-      false,
-    );
-    assert.equal(seen.length, 2);
-    assert.equal(
-      new Set(
-        s.standIn.requests
-          .filter((r) => r.url.startsWith('/sap/bc/adt/probe/'))
-          .map((r) => r.session),
-      ).size,
-      1,
-    );
-  });

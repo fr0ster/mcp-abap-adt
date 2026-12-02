@@ -1,18 +1,13 @@
 /**
  * Nothing is derived from the authorization (the owner's rule): the system
- * kind, and any server behaviour, is never derived from credentials — the
  * kind comes only from what the consumer states, never from the credential
  * type, the token or its claims. The scan
  * (`helpers/authorizationDerivationScan.ts`) runs on the TypeScript program
  * with its type checker over every package's production `src`, `scripts` and
  * `tools`, and over every test-helper tree (each `helpers` directory under a
  * `__tests__` directory): no kind value is produced from a credential read,
- * there or in a test helper. A JWT's payload is decoded in exactly one
- * place, `tokenUserOf` in `src/lib/httpTransport/headerSource.ts`, whose
- * result feeds only the request identity that binds a state_handle — never
- * a system kind, never routing or any other behaviour; a decode anywhere
- * else, or that result reaching anything but the identity, is a finding,
- * fixed in the code.
+ * there or in a test helper; no production code decodes a token. No
+ * allowlist: a finding is fixed in the code.
  *
  * The check covers kind inference and production token decoding only. The
  * credential plumbing that reads which credential the consumer supplied —
@@ -119,7 +114,7 @@ describe('production and the test helpers', () => {
     );
   });
 
-  it('derives no kind from a credential, and decodes a token only in tokenUserOf, for the request identity alone', () => {
+  it('derives no kind from a credential and decodes no token', () => {
     assert.deepEqual(findings, []);
   });
 });
@@ -185,10 +180,6 @@ describe('the scan refuses each form, and only those', () => {
       { form: 'decode', rule: 'decode' },
       { form: 'decode', rule: 'decode' },
     ],
-    decodeForwarded: [
-      { form: 'decode', rule: 'decode' },
-      { form: 'decode', rule: 'decode' },
-    ],
   };
 
   it('has a fixture for every refused form, each with its expectation', () => {
@@ -227,79 +218,5 @@ describe('the scan refuses each form, and only those', () => {
       { form: 'decode', rule: 'decode' },
       { form: 'decode', rule: 'decode' },
     ]);
-  });
-});
-
-describe('the token user path: one decode, for the identity alone', () => {
-  const root = path.join(
-    REPO,
-    'src',
-    '__tests__',
-    'unit',
-    'sources',
-    '__fixtures__',
-    'tokenUserFlow',
-  );
-  /** The findings of one fixture, scanned as production with itself as the site. */
-  const scanned = (file: string) => {
-    const program = createDerivationProgram([file]);
-    return scanDerivations(program, [file], new Set([file]), {
-      file: rel(file),
-      reader: 'tokenUserOf',
-      identity: 'requestIdentityOf',
-    }).map((found) => ({
-      form: found.form,
-      rule: found.rule,
-      text: found.text,
-    }));
-  };
-
-  it('accepts the one path: the decode in tokenUserOf, its result to the pool identity alone', () => {
-    assert.deepEqual(scanned(path.join(root, 'clean', 'onePath.ts')), []);
-  });
-
-  it('refuses tokenUserOf called outside requestIdentityOf', () => {
-    assert.deepEqual(
-      scanned(path.join(root, 'refused', 'readerOutsideIdentity.ts')),
-      [
-        {
-          form: 'decode',
-          rule: 'decode',
-          text: 'tokenUserOf outside requestIdentityOf',
-        },
-      ],
-    );
-  });
-
-  it("refuses requestIdentityOf's result going beyond the pool identity", () => {
-    assert.deepEqual(
-      scanned(path.join(root, 'refused', 'identityElsewhere.ts')),
-      [
-        {
-          form: 'decode',
-          rule: 'decode',
-          text: "requestIdentityOf's result used beyond the pool identity",
-        },
-        {
-          form: 'decode',
-          rule: 'decode',
-          text: 'requestIdentityOf reaches no pool identity',
-        },
-      ],
-    );
-  });
-
-  it('refuses the same decode outside its site', () => {
-    const file = path.join(root, 'clean', 'onePath.ts');
-    const program = createDerivationProgram([file]);
-    const outside = scanDerivations(program, [file], new Set([file]), {
-      file: 'src/lib/elsewhere.ts',
-      reader: 'tokenUserOf',
-      identity: 'requestIdentityOf',
-    });
-    assert.deepEqual(
-      outside.map((found) => ({ form: found.form, rule: found.rule })),
-      [{ form: 'decode', rule: 'decode' }],
-    );
   });
 });

@@ -195,7 +195,7 @@ describe('applyEdits: review fixes', () => {
       refused(T, [
         inc('@@ -2,1 +2,1 @@\n-l2\n+B\n\\ No newline at end of file\n'),
       ]),
-      { code: 'hunk_mismatch', edit: 0, hunk: 0, line: 5, expected: 'l2' },
+      { code: 'hunk_mismatch', edit: 0, hunk: 0, line: 2, expected: 'l2' },
     );
   });
   it('a context-only edit answers its lines, ranges stay in call order', () => {
@@ -226,6 +226,52 @@ describe('applyEdits: review fixes', () => {
     const again = merged('a\nb\n', [inc('@@ -1,1 +1,1 @@\n-a\n+A\n')]);
     assert.equal(r.text, 'a\nB');
     assert.equal(again.text, 'A\nb\n');
+  });
+});
+
+describe('applyEdits: the include end and part edges', () => {
+  const A = '@@ -5,1 +5,1 @@\n-l5\n+E\n\\ No newline at end of file\n';
+  const B = '@@ -5,0 +6,1 @@\n+Y\n';
+  const overlapping = { code: 'edits_overlap', edits: [0, 1] };
+  it('an addition after the line the last-line hunk touches: edits_overlap, both orders', () => {
+    assert.deepEqual(refused(T, [inc(A), inc(B)]), overlapping);
+    assert.deepEqual(refused(T, [inc(B), inc(A)]), overlapping);
+    const Bm = '@@ -5,0 +6,1 @@\n+Y\n\\ No newline at end of file\n';
+    assert.deepEqual(
+      refused(T, [inc(Bm), inc('@@ -5,1 +5,1 @@\n-l5\n+E\n')]),
+      overlapping,
+    );
+    assert.deepEqual(
+      refused(T, [inc('@@ -5,1 +5,1 @@\n-l5\n+E\n'), inc(Bm)]),
+      overlapping,
+    );
+    assert.deepEqual(
+      refused(T, [part(4, 5, '@@ -2,1 +2,1 @@\n-l5\n+E\n'), inc(B)]),
+      overlapping,
+    );
+  });
+  it('without a hunk touching line n an addition after n is legal and may end the result', () => {
+    const r = merged(T, [
+      inc('@@ -1,1 +1,1 @@\n-l1\n+A\n'),
+      inc('@@ -5,0 +6,1 @@\n+Y\n\\ No newline at end of file\n'),
+    ]);
+    assert.equal(r.text, 'A\nl2\nl3\nl4\nl5\nY');
+  });
+  it('a hunk crossing a part edge is edits_overlap; inside or outside is fine', () => {
+    assert.deepEqual(
+      refused(T, [
+        part(1, 3, '@@ -1,1 +1,1 @@\n-l1\n+A\n'),
+        inc('@@ -3,2 +2,0 @@\n-l3\n-l4\n'),
+      ]),
+      overlapping,
+    );
+    assert.equal(
+      merged(T, [
+        part(1, 3, '@@ -1,1 +1,1 @@\n-l1\n+A\n'),
+        inc('@@ -4,2 +3,0 @@\n-l4\n-l5\n'),
+      ]).text,
+      'A\nl2\nl3\n',
+    );
   });
 });
 

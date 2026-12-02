@@ -155,10 +155,11 @@ function checkMarker(
   if (!bad) return null;
   const expected =
     [...hunk.lines].reverse().find((l) => l.kind !== '+')?.text ?? '';
-  return { code: 'hunk_mismatch', edit: e, hunk: last, line: n, expected };
+  const line = hunk.b > 0 ? p.at + hunk.b - 1 : p.at;
+  return { code: 'hunk_mismatch', edit: e, hunk: last, line, expected };
 }
 
-function overlap(placed: Placed[]): MergeRefusal | null {
+function overlap(placed: Placed[], n: number): MergeRefusal | null {
   const owner = new Map<number, number>();
   for (const p of placed) {
     const keys: number[] = [];
@@ -166,6 +167,8 @@ function overlap(placed: Placed[]): MergeRefusal | null {
       for (let i = 0; i < p.hunk.b; i += 1) keys.push(2 * (p.at + i));
       // the points between the lines of the range are inside it
       for (let i = 0; i < p.hunk.b - 1; i += 1) keys.push(2 * (p.at + i) + 1);
+      // the hunk touching the last line owns what comes after it
+      if (p.at + p.hunk.b - 1 === n) keys.push(2 * n + 1);
     } else {
       keys.push(p.key);
     }
@@ -178,6 +181,28 @@ function overlap(placed: Placed[]): MergeRefusal | null {
         };
       }
       owner.set(k, p.edit);
+    }
+  }
+  return null;
+}
+
+/** Another edit's hunk across a part's edge makes the part's range ambiguous. */
+function crossing(placed: Placed[], edits: ParsedEdit[]): MergeRefusal | null {
+  for (let e = 0; e < edits.length; e += 1) {
+    const edit = edits[e];
+    if (edit === undefined || edit.relativeTo !== 'part') continue;
+    for (const p of placed) {
+      if (p.edit === e || p.hunk.b === 0) continue;
+      const from = p.at;
+      const to = p.at + p.hunk.b - 1;
+      const meets = to >= edit.firstLine && from <= edit.lastLine;
+      const within = from >= edit.firstLine && to <= edit.lastLine;
+      if (meets && !within) {
+        return {
+          code: 'edits_overlap',
+          edits: [Math.min(e, p.edit), Math.max(e, p.edit)],
+        };
+      }
     }
   }
   return null;
@@ -209,7 +234,7 @@ export function applyEdits(
   const n = lines.length;
   const placed = validate(lines, edits);
   if (!Array.isArray(placed)) return placed;
-  const refusal = overlap(placed);
+  const refusal = overlap(placed, n) ?? crossing(placed, edits);
   if (refusal !== null) return refusal;
 
   placed.sort((x, y) => x.key - y.key);

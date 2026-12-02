@@ -118,7 +118,7 @@ function programInclude(
   link: string,
   include: string,
   only?: string,
-  own?: string,
+  ownName?: string,
 ): WritableInclude | undefined {
   const rest = after(link, `${ADT}programs/includes/`);
   const name = rest === undefined ? undefined : segmentBefore(rest, MAIN);
@@ -130,7 +130,7 @@ function programInclude(
     : {
         row: 'program_include',
         include,
-        lockTarget: { kind: 'include', name: own ?? unlinked(name) },
+        lockTarget: { kind: 'include', name: ownName ?? unlinked(name) },
       };
 }
 

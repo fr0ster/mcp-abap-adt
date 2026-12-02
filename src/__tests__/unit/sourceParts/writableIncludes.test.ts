@@ -164,6 +164,11 @@ describe('writableIncludeOf', () => {
       '/sap/bc/adt/programs/includes//source/main',
     ],
     [
+      'another include for PROG/I',
+      { type: 'PROG/I', name: 'ZP_TOP' },
+      '/sap/bc/adt/programs/includes/zother/source/main',
+    ],
+    [
       'a function include of another group',
       GROUP,
       '/sap/bc/adt/functions/groups/zh/includes/lzgtop/source/main',

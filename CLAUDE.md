@@ -308,17 +308,13 @@ stays agnostic because we do not know who indexes it, where, or how.
 
 ## The state handle
 
-`state_handle` identifies an LLM session's state — not an MCP session. Over
-Streamable HTTP it reaches its instance only together with the identity that
-opened it (26.0.1): the system URL and client, and the user — a basic login, or a
-JWT's `iss`, `sub` and tenant, read without verifying the signature (SAP verifies
-the token). Any other identity on the handle gets the unknown handle's answer, and
-nothing is sent. The server stores no secret: the consumer sends the credentials
-with every request. Protecting the handle in transit and in logs (HTTPS,
-isolation) remains the deployer's, as SECURITY.md says; there is no per-user
-listing and no limit per owner. A read envelope's `envelope_handle` (25.0.0) is
-bound to the session that created it, and an unknown and another session's handle
-answer `envelope_unavailable` alike.
+`state_handle` identifies an LLM session's state — not a user, not an MCP
+session. Whoever continues the LLM session presents it; protecting it (HTTPS,
+isolation, logs) is the deployer's, and SECURITY.md says so. There is no owner:
+no caller proof, no per-user listing, no per-user registry of ours. This holds for
+`state_handle` alone: a read envelope's `envelope_handle` (25.0.0) is bound to the
+session that created it, and an unknown and another session's handle answer
+`envelope_unavailable` alike.
 
 What bounds parallel debug sessions is SAP's listener conflict, measured on
 premise (2026-10-10, both conflict modes, all four combinations of the ids):

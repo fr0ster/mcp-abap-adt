@@ -116,36 +116,15 @@ http:            # or sse:
 - **State handles.** A tool that creates state outliving one call, such as a
   debug session, returns a `state_handle`, and later calls send it back. The
   handle identifies an LLM session's state.
-  - **A handle reaches its instance only with the identity that opened it.**
-    Over Streamable HTTP the server records, for each instance a handle
-    names, who the request that made it called as: the system URL (scheme
-    and host lower-cased, the default port and trailing slashes dropped, the
-    query kept), the client, and the user — a basic login, or a JWT's
-    issuer, subject and tenant, read from the token without checking its
-    signature, only to bind the handle (SAP verifies the token). It is kept
-    as a SHA-256 digest; no login, claim or credential is held in the clear.
-    A request whose identity differs, or that names none, gets exactly the
-    unknown handle's answer (`state is not available`): nothing is sent, and
-    the instance, its SAP session and its locks are untouched. The same
-    user's renewed credential (a new password, a new token of the same user)
-    reaches the instance and is taken. On stdio and SSE an instance serves
-    one identity for its life.
-  - The handle is still never logged by the server. It travels in tool
-    arguments, so it ends up in the model's context, chat transcripts and
-    logs: together with the same user's credential it reaches the SAP session
-    behind it. Protect both: HTTPS for anything beyond `127.0.0.1`, callers
-    isolated from one another, and no wire trace on a shared machine.
-- **The read buffer** (`--read-buffer`, on by default) holds, in the server
-  process's memory only, the source text and class outlines the partial reads
-  fetched, per server instance: every call of an instance reads the same kept
-  texts, and who reaches an instance is decided where it is reached (a kept
-  Streamable HTTP instance only by the identity that opened it, an SSE stream
-  and the stdio process serve one, an embedder gives each user an instance
-  of its own). A kept text is used only after SAP answered `304 Not Modified`
-  to the conditional request on that read. It is never written to disk and ends with
-  its instance. `--read-buffer=false` turns it off.
+  - **A handle is a bearer secret.** Whoever holds it acts with the SAP
+    session behind it, like a session cookie: the server does not check who
+    sends it. Keeping it safe is the deployer's job.
+  - It travels in tool arguments, so it ends up in the model's context, chat
+    transcripts and logs. Protect it like a session cookie: HTTPS for anything
+    beyond `127.0.0.1`, callers isolated from one another, and no wire trace
+    on a shared machine.
 - **Envelope handles** (`CreateReadEnvelope`, the core binaries) are checked
-  against the session that created them, more narrowly than `state_handle`: the same
+  against the session that created them, unlike `state_handle`: the same
   server instance and connection context, and over Streamable HTTP the same
   `state_handle` and the same destination and credential headers
   (`x-sap-url`, `x-sap-client`, `x-sap-jwt-token`, `x-sap-login`,

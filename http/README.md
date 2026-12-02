@@ -89,20 +89,8 @@ not know — one that never existed, or whose state ended — is answered `state
 by the pool itself, the same answer whatever the handle was, and no instance is made and nothing
 logs on for it — a JSON-RPC array holding a tool call too, one such answer per request in it with
 an `id` (an array whose tool call carries a `state_handle` argument is answered `400`); another request carrying such a handle (an `initialize`, a list) gets a new
-instance, as a request without a handle does. A handle reaches its instance only with the
-identity that opened it: the system URL (scheme and host lower-cased, the default port and
-trailing slashes dropped, the query kept), the client and the user — a basic login (`x-sap-login`,
-trimmed, case ignored), or the issuer, subject and tenant of an `x-sap-jwt-token` (read without
-checking the signature, only to bind the handle; SAP verifies the token). A request with another
-identity, or none (a URL that cannot be parsed, a token with no readable subject), gets exactly the
-unknown handle's answer, nothing sent and the instance untouched; the same user's renewed
-credential reaches it and is taken. A request whose user cannot be read opens no held state: no
-handle could reach its instance, so the instance is not kept, and whatever its call took (a lock,
-a long session, a debug session) is disposed after the call and its SAP session logged off — which
-ends the locks in SAP — as a one-request instance's is; if that cleanup fails, a stateful SAP session it left ends by SAP's own timeout. A `ping` carrying a handle carries no identity and
-gets a fresh instance, which logs on nowhere: harmless. To work as another user or on another
-system, open a long session for each and switch by handle. The server stores no credential and never logs a handle.
-Held state ends
+instance, as a request without a handle does. The handle is a bearer secret: whoever holds it
+reaches the state, and the server does not identify the caller. Held state ends
 by its stop tool (a long session's: `SessionClose`), the idle bound (`--state-idle-minutes`, 30–35 791, default 30), or the server's
 stop. See
 [the debugger guide](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/DEBUGGER.md).

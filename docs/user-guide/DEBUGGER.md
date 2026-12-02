@@ -64,21 +64,15 @@ is sent. An ABAP start answers the ids and the identity in force beside the hand
   open long session (Streamable HTTP, `SessionOpen` or compact `HandlerSession`
   `open`) the handle stays after a complete stop: the session still holds the
   instance, until `SessionClose` (or `HandlerSession` `close`) or the idle bound.
-- **The handle reaches its debug session only with the identity that opened
-  it.** Over Streamable HTTP a request whose system URL, client or user (a basic
-  login, or a JWT's issuer, subject and tenant) differs from the one that made
-  the instance gets the unknown handle's answer, `state is not available`, and
-  nothing is sent; the same user's renewed credential is taken. On stdio and
-  SSE the instance serves one identity for its life. The handle travels in tool
-  arguments, the model's context and transcripts; with the same user's
-  credential it reaches the SAP session behind it, so keeping both safe (HTTPS
-  beyond `127.0.0.1`, isolation, no wire trace on a shared machine) is the
-  deployer's. See
+- **The handle is a bearer secret.** Whoever holds it acts with the SAP session
+  behind it, like a session cookie. It travels in tool arguments, the model's
+  context and transcripts; keeping it safe (HTTPS beyond `127.0.0.1`, isolation,
+  no wire trace on a shared machine) is the deployer's. See
   [Security](../../SECURITY.md#credentials-sessions-and-state-handles). The
   server's own log lines never carry it.
 
-There is no limit of the server's own: what bounds parallel debug sessions is
-the SAP system's listener conflict (next section).
+There is no owner and no limit of the server's own: what bounds parallel debug
+sessions is the SAP system's listener conflict (next section).
 
 ## The SAP ids, and when to share one
 

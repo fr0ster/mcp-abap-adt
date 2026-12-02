@@ -331,7 +331,7 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
 3. **Single-step work** (lock, write under the lock, unlock): the compact command — and
    keep a lock short: releasing what `HandlerLock` took is the caller's job
 4. **Debugging**: the debugger is in every core and compact write binary. A breakpoint
-   catches every request of the request user, and a `state_handle` gives that debug session to a caller with the same system, client and user that opened it — see [Debugger](DEBUGGER.md) and [Security](../../SECURITY.md)
+   catches every request of the request user, and a `state_handle` gives whoever holds it that debug session — see [Debugger](DEBUGGER.md) and [Security](../../SECURITY.md)
 
 5. **Narrower still**: the start-time access restrictions take tools, values, packages,
    requests and tables away from any binary — see [Access restrictions](ACCESS_RESTRICTIONS.md)

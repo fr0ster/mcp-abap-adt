@@ -84,6 +84,10 @@ reads answer as before.
   `^7.0.5`): closes GHSA-ghv9-86vm-4v8m (7.0.0–7.0.6). The server never reaches the affected code —
   only the SDK's `StdioClientTransport` spawns through cross-spawn, and the server uses
   `StdioServerTransport` — and an install from npm already resolves 7.1.2. No user action.
+- **`fast-xml-parser` `^5.12.1`** (was `^5.12.0`): closes GHSA-7cfw-w2rf-f3jc — quadratic time in
+  `XMLValidator`'s attribute scanner (≤5.12.0). The server validates XML with it (its own XML
+  reader, and adt-clients / adt-strategies on SAP's answers), so a large crafted document could
+  hold a call for long; the lockfile resolves 5.12.1 for all three.
 
 ## [26.0.0] - 2026-12-01
 

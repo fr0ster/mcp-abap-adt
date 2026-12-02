@@ -3062,7 +3062,7 @@ export abstract class BaseMcpServer extends McpServer {
     );
     const recordedContext: HandlerContext = {
       // An envelope reads whole: a 304 inside a multipart answer is not
-      // measured (spec §4.3).
+      // measured (docs/architecture/ARCHITECTURE.md, "Transport Servers").
       ...withoutReadBuffer(call.context),
       // The server's own, whatever the recorded call's context carried.
       ...this.searchStrategies(),
@@ -3193,7 +3193,7 @@ export abstract class BaseMcpServer extends McpServer {
       call.tool,
     );
     const recordedContext: HandlerContext = {
-      // An envelope reads whole (spec §4.3).
+      // An envelope reads whole (docs/architecture/ARCHITECTURE.md, "Transport Servers").
       ...withoutReadBuffer(call.context),
       ...this.searchStrategies(),
       connection: withSystemKindOf(recorder, connection),
@@ -4190,7 +4190,8 @@ export { envelopedDescription };
 
 /**
  * `context` without its read buffer: a recorded call's connection is an
- * envelope (a batch view), and an envelope reads whole (spec §4.3).
+ * envelope (a batch view), and an envelope reads whole
+ * (docs/architecture/ARCHITECTURE.md, "Transport Servers").
  */
 function withoutReadBuffer(context: HandlerContext): HandlerContext {
   const { readBuffer: _envelopeReadsWhole, ...rest } = context;

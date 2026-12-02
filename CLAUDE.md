@@ -136,7 +136,7 @@ upgrade waiting to happen. Measured 2026-09-24:
   `typescript` peer at all, and CAP's docs name no version — `cds watch` runs
   `cds-tsx`, which transpiles without type checking. But cds-typer and cds-types
   both devDepend on `typescript ^6.0.3`, so 6 is what SAP tests.
-- A consumer may type-check against this project's `.d.ts` on TypeScript 6 with
+- An external consumer type-checks against this project's `.d.ts` on TypeScript 6 with
   `moduleResolution: node`.
 
 If the question comes back, SAP moving is the deciding condition.

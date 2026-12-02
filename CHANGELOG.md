@@ -2970,8 +2970,8 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   on 2026-04-30, and odd-numbered releases are not on the platform. `typescript`
   stays on `^6.x` — no CAP package declares a `typescript` peer, but `cds-typer`
   and `cds-types` are developed on `^6.0.3`, `ts-jest` 29.4.13 declares
-  `typescript: ">=4.3 <7"`, and a consumer may type-check against this project's
-  declarations on 6.
+  `typescript: ">=4.3 <7"`, and an external consumer type-checks against this
+  project's declarations on 6.
 
 - **`overrides` is gone.** It pinned `@hono/node-server` to `^2.0.5` against an
   sdk that declared `^1.19.9`; sdk 1.30.1 declares `^1.19.9 || ^2.0.5` itself,

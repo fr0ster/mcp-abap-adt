@@ -67,6 +67,8 @@ jobs:
 
       - name: Run Biome lint (background-runs-memory)
         run: npm --prefix background-runs-memory run lint:check
+      - name: Run Biome lint (script-runs)
+        run: npm --prefix script-runs run lint:check
 
       - name: Run Biome lint (responsible-rules)
         run: npm --prefix responsible-rules run lint:check
@@ -149,6 +151,8 @@ jobs:
 
       - name: Type-check background-runs-memory tests
         run: npm --prefix background-runs-memory run test:check
+      - name: Type-check script-runs tests
+        run: npm --prefix script-runs run test:check
 
       - name: Type-check responsible-rules tests
         run: npm --prefix responsible-rules run test:check

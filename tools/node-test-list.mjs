@@ -24,6 +24,7 @@ export const OWN_REPO = dirname(dirname(fileURLToPath(import.meta.url)));
 export const TEST_ROOTS = [
   'src',
   'background-runs-memory/src',
+  'script-runs/src',
   'responsible-rules/src',
   'server-runtime/src',
   'server/src',

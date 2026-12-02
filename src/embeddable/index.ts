@@ -98,6 +98,22 @@ export {
   throwIfRequestAborted,
 } from '../lib/requestSignal.js';
 /**
+ * Script runs of `RunScript`: the strategy's contract (`IScriptRuns`) — where
+ * runs and their answers are kept, checked against the owner. lib ships no
+ * implementation: a host hands its instances its own, or
+ * `@mcp-abap-adt/script-runs`'s.
+ */
+export type {
+  Awaitable,
+  IScriptRuns,
+  ScriptRunAnswer,
+  ScriptRunDiscarded,
+  ScriptRunListing,
+  ScriptRunOwnerKey,
+  ScriptRunReserved,
+  ScriptRunState,
+} from '../lib/scriptRuns/index.js';
+/**
  * `SearchSource`'s strategies, the consumer's: passed as
  * `EmbeddableMcpServer`'s (or `HandlerExporter`'s) `sapAnswerStrategy` and
  * `lineMatchStrategy` options; absent, the shipped ones answer.

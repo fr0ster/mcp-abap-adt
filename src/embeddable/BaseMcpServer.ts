@@ -240,8 +240,8 @@ import {
 import {
   DEFAULT_READ_BUFFER_MB,
   InstanceReadBuffer,
+  type ReadBufferScope,
 } from '../lib/sourceParts/readBuffer.js';
-import { readBufferIdentityOf } from '../lib/sourceParts/readBufferIdentity.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import { HeldLocks, lockNotHeldWords } from '../lib/state/heldLocks.js';
 import {
@@ -554,6 +554,9 @@ export abstract class BaseMcpServer extends McpServer {
    * and ends with the instance.
    */
   protected readonly readBuffer: InstanceReadBuffer | undefined;
+
+  /** The instance's one scope of its buffer: every call of the instance reads through it. */
+  private readonly readBufferScope: ReadBufferScope | undefined;
 
   /** Whether the buffer serves only an instance holding state (`readBufferOnlyWhileHolding` option). */
   private readonly readBufferOnlyWhileHolding: boolean;
@@ -879,6 +882,8 @@ export abstract class BaseMcpServer extends McpServer {
         ? undefined
         : (options.readBuffer ??
           new InstanceReadBuffer({ maxMegabytes: DEFAULT_READ_BUFFER_MB }));
+    // One scope per instance: the scope's key is the instance itself.
+    this.readBufferScope = this.readBuffer?.scope(this);
     this.readBufferOnlyWhileHolding =
       options.readBufferOnlyWhileHolding === true;
     this.stateHandleArgument = options.stateHandleArgument === true;
@@ -1512,22 +1517,21 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The read buffer for a context of the instance's own call: the view of
-   * the call's identity (`readBufferIdentityOf` of the connection context
-   * the call runs under — its SAP system and user), none when the instance
-   * holds no buffer or the identity is not known, and none for a call of an
-   * instance that holds no state when the host stated
+   * The read buffer for a context of the instance's own call: the
+   * instance's buffer under one scope, the instance's own
+   * (`readBufferScope`) — the host decides who reaches an instance (the
+   * Streamable HTTP pool admits one identity per kept instance, an SSE
+   * stream and the stdio process serve one, an embedder gives each user its
+   * own instance). None when the instance holds no buffer, and none for a
+   * call of an instance that holds no state when the host stated
    * `readBufferOnlyWhileHolding` (Streamable HTTP: a one-request call reads
    * whole). A recorded call's context (batch mode, an envelope) is built
    * without it (`withoutReadBuffer`).
    */
   private readBufferContext(): Pick<HandlerContext, 'readBuffer'> {
-    if (this.readBuffer === undefined) return {};
+    if (this.readBufferScope === undefined) return {};
     if (this.readBufferOnlyWhileHolding && !this.holdsState()) return {};
-    const identity = readBufferIdentityOf(this.connectionContext);
-    return identity === undefined
-      ? {}
-      : { readBuffer: this.readBuffer.scope(identity) };
+    return { readBuffer: this.readBufferScope };
   }
 
   private batchAvailabilityOf(

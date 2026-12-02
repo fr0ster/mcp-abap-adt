@@ -128,14 +128,14 @@ export interface HandlerContext {
    */
   heldLocks?: HeldLockPort;
   /**
-   * The instance's read buffer as the view of the call's identity (spec
-   * §4.3–§4.4): the SAP system and the SAP user the call's connection runs
-   * as (`readBufferIdentityOf`), so one user never reads another's kept
-   * text. A call whose identity is not known gets none. The source-parts reads
-   * (`codeAnalyzerOf`) read through it over the call's own HTTP connection;
-   * an envelope's or a batch's connection, and an RFC connection, read
-   * whole. Absent: every read is whole. A recorded call's context (batch
-   * mode, an envelope) carries none.
+   * The instance's read buffer, under the instance's one scope
+   * (docs/architecture/ARCHITECTURE.md "Transport Servers"): the host
+   * decides who reaches the instance, so every call of the instance reads
+   * the same kept texts. The source-parts reads (`codeAnalyzerOf`) read
+   * through it over the call's own HTTP connection; an envelope's or a
+   * batch's connection, and an RFC connection, read whole. Absent: every
+   * read is whole — no buffer, a one-request Streamable HTTP call, or a
+   * recorded call's context (batch mode, an envelope).
    */
   readBuffer?: ReadBufferScope;
   /**

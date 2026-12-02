@@ -2,9 +2,9 @@
  * The read buffer through the real pooled dispatch (ARCHITECTURE.md "Transport Servers"): a long
  * session keeps one pooled instance, and each request carrying its
  * `state_handle` sets that instance's context from its own `x-sap-*`
- * headers. One user's renewed credential reads through the same scope of
- * its buffer (the scope names the user — system, client, login — as the
- * handle's binding does, never the credential). Another system, client or user on the handle gets
+ * headers. The buffer has one scope, the instance's own: a renewed
+ * credential of the user that opened it reads the same kept texts — no
+ * difference inside a long session. Another system, client or user on the handle gets
  * the unknown handle's answer, nothing sent (`InstancePool`). A probe tool
  * writes down its context's buffer and sends one request; nothing reaches
  * SAP but the ADT stand-in.

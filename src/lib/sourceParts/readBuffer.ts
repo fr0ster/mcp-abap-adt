@@ -63,7 +63,7 @@ const BYTES_PER_MEGABYTE = 1024 * 1024;
 export const ENTRY_OVERHEAD_BYTES = 256;
 
 /**
- * An entry and its weight: text, key (the identity's prefix included) and
+ * An entry and its weight: text, key (the scope's prefix included) and
  * `ETag` × 2, plus the overhead.
  */
 interface Weighed {
@@ -103,19 +103,17 @@ export function readBufferMaker(
 }
 
 /**
- * Who a kept answer belongs to (ARCHITECTURE.md "Transport Servers"): the
- * SAP system and the SAP user a call's connection runs as, named without a
- * secret — the hash of the request's system, client and user that binds a
- * state handle (HTTP, SSE; `requestIdentityOf`), the destination (stdio),
- * or the injected connection itself (an embedder's, one per instance). A
- * connection with no identity reads whole.
+ * The key of a scope of a buffer (`InstanceReadBuffer.scope`): a string or
+ * an object, each its own set of keys. A server instance reads its buffer
+ * through one scope, keyed by the instance itself: the host decides who
+ * reaches an instance, so no key inside it names a user or a credential.
  */
 export type ReadBufferIdentity = string | object;
 
 /**
- * One identity's view of an instance's buffer: what `bufferedMembers`
- * reads and keeps through. Its keys are the identity's alone, so one user
- * never gets another's kept text, nor one system another's.
+ * One scope of a buffer: what `bufferedMembers` reads and keeps through.
+ * Its keys are the scope's alone; a server instance reads through one
+ * scope, its own.
  */
 export interface ReadBufferScope {
   /** The source kept under `key`. */
@@ -149,8 +147,8 @@ export class InstanceReadBuffer {
   }
 
   /**
-   * The view of `identity`: every key it reads, keeps or drops is prefixed
-   * with the identity, unambiguously (a string by its length, an object by
+   * The scope of `identity` (a key): every key it reads, keeps or drops is
+   * prefixed with it, unambiguously (a string by its length, an object by
    * a number this buffer gives it). An entry weighs its whole key, the
    * prefix included.
    */

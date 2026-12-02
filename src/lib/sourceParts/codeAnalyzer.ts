@@ -42,8 +42,8 @@ import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
  * navigation as their documents (`rawDocument`, the shipped slots), every
  * include reader as the wire answer itself (`wireItself`: text and `etag`).
  *
- * With a `buffer` — one identity's view of the instance's buffer (docs/architecture/
- * ARCHITECTURE.md "Transport Servers") — the members read through it
+ * With a `buffer` — the instance's buffer under its one scope
+ * (docs/architecture/ARCHITECTURE.md "Transport Servers") — the members read through it
  * (`bufferedMembers`), a class's source and outline standing on the class
  * metadata read beside them. The factory is one call's: the member sets it
  * builds over one connection are one set, so the outline and the sources the
@@ -204,8 +204,8 @@ export const shippedCodeAnalyzer: CodeAnalyzerFactory = (client, connection) =>
  * and the members of its variant. A connection with no declared variant is
  * refused `system_type_required` before anything is sent.
  *
- * With the context's `readBuffer` — the instance's buffer as the view of
- * the call's identity, its SAP system and user (docs/architecture/ARCHITECTURE.md "Transport Servers") — the
+ * With the context's `readBuffer` — the instance's buffer under its one
+ * scope (docs/architecture/ARCHITECTURE.md "Transport Servers") — the
  * members factory decides
  * per connection it is called with: the call's own connection, over HTTP,
  * reads through the buffer; any other connection — an envelope's or the

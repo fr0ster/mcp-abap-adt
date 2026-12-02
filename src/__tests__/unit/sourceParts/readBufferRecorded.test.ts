@@ -3,8 +3,7 @@
  * communication batch or in a read envelope runs in carries no read buffer
  * — its connection is the envelope's recorder, and a `304` inside a
  * multipart answer is not measured — while the same tool called outside
- * gets the instance's buffer. The instance's context is a request's
- * headers, so its calls have an identity (`readBufferIdentityOf`). Observed through a probe handler, served
+ * gets the instance's buffer, one scope per instance. Observed through a probe handler, served
  * under a recordable tool's name, that writes down the buffer of its
  * context and sends one request.
  */
@@ -33,10 +32,10 @@ const HEADERS = {
   'x-sap-password': 'secret-a',
 };
 
-/** The same user, a renewed password: the same identity, so the same scope. */
+/** The same user, a renewed password. */
 const RENEWED = { ...HEADERS, 'x-sap-password': 'secret-a-renewed' };
 
-/** Another user on the same system: another identity, so another scope. */
+/** Another user on the same system: on one instance the scope is still the instance's. */
 const OTHER_USER = {
   ...HEADERS,
   'x-sap-login': 'USER_B',
@@ -145,7 +144,7 @@ describe('a recorded call reads whole', () => {
     }
   });
 
-  it('no identity (a built context naming neither a user nor a destination): no buffer', async () => {
+  it('a context naming no user or destination: the instance buffer still', async () => {
     const seen: Array<ReadBufferScope | undefined> = [];
     const s = await batchStand({
       tools: [],
@@ -154,13 +153,14 @@ describe('a recorded call reads whole', () => {
     });
     try {
       await s.call('HandlerProfileList', { program_name: 'PROG_A' });
-      assert.deepStrictEqual(seen, [undefined]);
+      assert.equal(seen.length, 1);
+      assert.notEqual(seen[0], undefined);
     } finally {
       await s.close();
     }
   });
 
-  it("one instance, one user's renewed credential: the same scope; another user: another", async () => {
+  it('one instance, one scope: whatever context each call carries, every call reads the same kept texts', async () => {
     const seen: Array<ReadBufferScope | undefined> = [];
     const s = await batchStand({
       tools: [],
@@ -168,7 +168,8 @@ describe('a recorded call reads whole', () => {
       groups: [probe('HandlerProfileList', 'program_name', seen)],
     });
     try {
-      // As the Streamable HTTP pool does: each request sets its own context.
+      // The scope is the instance's: the host decides who reaches the
+      // instance (the HTTP pool admits one identity per kept instance).
       for (const headers of [HEADERS, RENEWED, OTHER_USER]) {
         s.useContext(headerContext(headers));
         await s.call('HandlerProfileList', { program_name: 'PROG_A' });
@@ -176,7 +177,7 @@ describe('a recorded call reads whole', () => {
       const [a, renewed, other] = seen;
       a?.keep('outline|ZCL|-', OUTLINE_ENTRY);
       assert.equal(renewed?.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
-      assert.equal(other?.outline('outline|ZCL|-'), undefined);
+      assert.equal(other?.outline('outline|ZCL|-'), OUTLINE_ENTRY.kept);
     } finally {
       await s.close();
     }

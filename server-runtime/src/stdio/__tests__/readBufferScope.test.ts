@@ -1,6 +1,6 @@
 /**
  * The stdio instance's calls read through its buffer as the destination's
- * scope (ARCHITECTURE.md "Transport Servers", `readBufferIdentityOf`: on stdio the destination, its
+ * scope (ARCHITECTURE.md "Transport Servers": the instance's one scope; on stdio the destination, its
  * system and user fixed for the process): every call's context carries a
  * scope, and two calls' scopes are one. The server is built by the
  * launcher itself (`launch`, on an in-memory transport); a handler is

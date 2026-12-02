@@ -9,7 +9,10 @@
  * the lock: the base read(s) — never through the read buffer: the readers are
  * built from `createAdtClient`, which knows none — the hash compared, the
  * diffs merged, the merged text written, the include read back at `inactive`;
- * the hash of that read back is the answer's `source_hash`.
+ * the hash of that read back is the answer's `source_hash`. Once the PUT
+ * succeeded the call answers no failure for what follows: a failed read back
+ * is `read_back: 'failed'` with SAP's answer and no hash beside the write's
+ * success; a failed activation keeps `edits` and `source_hash` beside it.
  *
  * Each row's lock, update, check, unlock and activation are the calls its
  * `Update<Type>` handler makes (spec §3, last column): the same accessor, the
@@ -34,7 +37,14 @@ import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { HandlerContext } from '../../handlers/interfaces';
 import { withAdtHeaders } from '../adtHeaders/withAdtHeaders';
-import { answer, type McpResult } from '../answer';
+import {
+  answer,
+  type FailureEntry,
+  failureEntry,
+  isCredentialFailure,
+  type McpResult,
+  thrownEntry,
+} from '../answer';
 import { createAdtClient, createOnPremAdtClient } from '../clients';
 import type { AnswerObject } from '../json';
 import {
@@ -516,14 +526,22 @@ function rowCalls(
 // The sequence.
 // ---------------------------------------------------------------------------
 
+/** The read back: its hash, or that it failed and SAP's answer. */
+type ReadBack =
+  | { source_hash: string }
+  | { read_back: 'failed'; read_back_error: FailureEntry };
+
 /** What the steps under the lock end with. */
 type Outcome =
   | { kind: 'refused'; refusal: LibRefusal }
   | {
       kind: 'written';
       written: AdtReading<XmlRead>;
-      result: PartialUpdateResult;
+      result: WrittenResult;
     };
+
+/** A written call's fields: `PartialUpdateResult`, or its read back's failure. */
+type WrittenResult = Omit<PartialUpdateResult, 'source_hash'> & ReadBack;
 
 const refused = (refusal: LibRefusal): StepResponse<Outcome> =>
   succeeded<Outcome>({ kind: 'refused', refusal }, 'partialUpdate');
@@ -591,21 +609,38 @@ async function underLock(
     if (!checked.ok) return checked;
   }
 
-  const back = await atStep('read back', () => calls.readBack())();
-  if (!back.ok) return back;
-
+  // The PUT succeeded: from here on the call answers the write's success.
+  // A read back that failed or threw is said beside it, without a hash, so
+  // the model reads again before its next change.
+  const readBack = await readBackOf(calls);
   return succeeded<Outcome>(
     {
       kind: 'written',
       written: written.getResult().value,
-      result: {
-        include: input.include,
-        edits: merged.ranges,
-        source_hash: sourceHash(rawOf(back.getResult().value)),
-      },
+      result: { include: input.include, edits: merged.ranges, ...readBack },
     },
     'partialUpdate',
   );
+}
+
+/** The read back's hash, or its failure as the failure answers carry it. */
+async function readBackOf(calls: RowCalls): Promise<ReadBack> {
+  const step = 'read back';
+  let back: Wire;
+  try {
+    back = await calls.readBack();
+  } catch (thrown) {
+    // A credential failure ends the call as it came, as everywhere.
+    if (isCredentialFailure(thrown)) throw thrown;
+    return { read_back: 'failed', read_back_error: thrownEntry(thrown, step) };
+  }
+  if (!back.ok) {
+    return {
+      read_back: 'failed',
+      read_back_error: failureEntry(back.getError(), step),
+    };
+  }
+  return { source_hash: sourceHash(rawOf(back.getResult().value)) };
 }
 
 /** A refusal as the tool's answer, with what an unlock left held. */
@@ -655,7 +690,7 @@ async function answered(
   let refusal:
     | { refusal: LibRefusal; cleanup: Cleanup | undefined }
     | undefined;
-  let result: PartialUpdateResult | undefined;
+  let result: WrittenResult | undefined;
   const keep: Keep = (outcome) => {
     if (!outcome.ok) return outcome;
     const value = outcome.getResult().value;
@@ -677,7 +712,12 @@ async function answered(
           : {
               include: result.include,
               edits: result.edits.map((e) => ({ ...e })),
-              source_hash: result.source_hash,
+              ...('source_hash' in result
+                ? { source_hash: result.source_hash }
+                : {
+                    read_back: result.read_back,
+                    read_back_error: result.read_back_error,
+                  }),
             },
     },
     () => steps(keep),

@@ -843,6 +843,59 @@ describe('a failure after the lock: UNLOCK sent', () => {
     assert.ok(ours.trace().at(-1)?.includes('_action=UNLOCK'));
   });
 
+  for (const name of ['class main', 'function module (FUGR/FF)']) {
+    it(`${name}: a read back SAP refuses after the PUT: the write's success, its edits, read_back failed, no hash, UNLOCK sent`, async () => {
+      const row = ROWS.find((r) => r.name === name);
+      assert.ok(row !== undefined);
+      const replies = baseReplies(row, T, T, M);
+      replies[readBack(row)] = [
+        ...(row.longPolling === true ? [] : [{ data: T }]),
+        { status: 500, data: '' },
+      ];
+      const ours = routed(replies);
+      const answer = await updateOwnLocked(
+        contextOver(ours.connection),
+        inputOf(row),
+        false,
+      );
+      assert.equal(answer.isError, false, JSON.stringify(payloadOf(answer)));
+      const { read_back_error: error, ...rest } = payloadOf(answer);
+      assert.deepStrictEqual(rest, {
+        result: 'SUCCESS',
+        include: row.include,
+        edits: [{ first_line: 3, last_line: 3 }],
+        read_back: 'failed',
+      });
+      assert.ok(typeof error === 'object' && error !== null);
+      const entry = error as Record<string, unknown>;
+      assert.equal(entry.step, 'read back', JSON.stringify(entry));
+      assert.equal(entry.status, 500, JSON.stringify(entry));
+      assert.equal(ours.sent.filter(isPut).length, 1);
+      assert.ok(ours.trace().at(-1)?.includes('_action=UNLOCK'));
+      assert.equal(ours.trace().at(-2), readBack(row));
+    });
+  }
+
+  it('a failed activation after the write: the activation failure, with edits and source_hash beside it', async () => {
+    const ours = routed({
+      ...baseReplies(CLASS_ROW, T, T, M),
+      'POST /sap/bc/adt/activation?method=activate&preauditRequested=true': [
+        { status: 500, data: '' },
+      ],
+    });
+    const answer = await updateOwnLocked(
+      contextOver(ours.connection),
+      inputOf(CLASS_ROW),
+      true,
+    );
+    assert.equal(answer.isError, true);
+    const payload = payloadOf(answer);
+    assert.equal(payload.step, 'activate', JSON.stringify(payload));
+    assert.deepStrictEqual(payload.edits, [{ first_line: 3, last_line: 3 }]);
+    assert.equal(payload.source_hash, sourceHash(M));
+    assert.equal(payload.include, CLASS_ROW.include);
+  });
+
   it('a refusal whose UNLOCK SAP refuses: the refusal, with the lock left held beside it', async () => {
     const ours = routed({
       ...baseReplies(CLASS_ROW, M, M, M),

@@ -512,7 +512,9 @@ read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `n
 replaces it, a `200` without one keeps nothing, and a failure is returned as it is and drops the
 entry. A class whose metadata read fails (answered or thrown — a `404` for a class that is gone,
 any other failure) drops its entries and its source or outline is read whole, nothing kept: it
-answers exactly as without the buffer, never with the metadata request's failure.
+answers exactly as without the buffer, never with the metadata request's failure. The partial
+update (`UpdateSourcePart`, compact `HandlerUpdatePartial`) never reads through the buffer: under
+the lock SAP's text is the authority its hash is compared with.
 
 | Host | Owner | Lifetime |
 |:---|:---|:---|
@@ -724,7 +726,9 @@ call an analyzer through lib's `CodeAnalyzer` contract; the shipped one is
 `@mcp-abap-adt/adt-code-analyzer`'s `AdtCodeAnalyzer`. An embedder passes its
 own factory as the `codeAnalyzer` option of `EmbeddableMcpServer` or
 `HandlerExporter` (an example: `HANDLER_EXPORTER.md`, "The source-parts
-analyzer"); the design is `SOURCE_PARTS.md`.
+analyzer"); the design is `SOURCE_PARTS.md`. The partial update
+(`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: it
+applies the model's diffs at the lines the read answered (`SOURCE_PARTS.md` §7).
 
 ### 5.2 Custom Authentication Logic
 

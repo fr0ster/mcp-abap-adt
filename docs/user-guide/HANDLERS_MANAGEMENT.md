@@ -35,15 +35,15 @@ description ends with one sentence about it — see
 [Envelopes in the core binaries](BATCH_MODE.md#envelopes-in-the-core-binaries).
 
 Tool counts (the tool sets as registered, by the tests and `fullToolSet` / `fullReadOnlyToolSet`),
-on premise, stdio / Streamable HTTP / SSE: core 287 / 287 / 285 (with the debugger batch's 3,
-the read envelopes' 4, `GetSourcePart` and the keyword documentation); core-ro 135 / 136 / 134 (each with the 3 background-run tools, the read
-envelopes' 4 and the 3 memory snapshot reads); compact 40 / 39 / 38 (29 of the 30 +
+on premise, stdio / Streamable HTTP / SSE: core 288 / 288 / 286 (with the debugger batch's 3,
+the read envelopes' 4, `GetSourcePart`, `UpdateSourcePart` and the keyword documentation); core-ro 135 / 136 / 134 (each with the 3 background-run tools, the read
+envelopes' 4 and the 3 memory snapshot reads); compact 41 / 40 / 39 (30 of the 31 +
 4 debugger tools + `HandlerDebugBatch` + 3 background-run + `HandlerBatch`); compact-ro 22 / 22 / 21
-(17 of the 18 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 275 (the include writes and the program writes are on
+(17 of the 18 + 3 background-run + `HandlerBatch`). On cloud, stdio: core 276 (the include writes and the program writes are on
 premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGitErrorLog` on the cloud only,
-`SwitchAbapGitBranch` on premise only), core-ro 135, compact 40, compact-ro 22. Each count is without the data tools:
+`SwitchAbapGitBranch` on premise only), core-ro 135, compact 41, compact-ro 22. Each count is without the data tools:
 `--enable-data-tools` adds `GetSqlQuery` and `GetTableContents` to core and core-ro, and
-`HandlerGetData` (the 30th, the 18th) to compact and compact-ro. stdio adds the leftover-session tools — list and logoff in the full sets, the
+`HandlerGetData` (the 31st, the 18th) to compact and compact-ro. stdio adds the leftover-session tools — list and logoff in the full sets, the
 list alone in the read-only ones; Streamable HTTP
 adds the long session instead — `SessionOpen` and `SessionClose` in the full sets, `HandlerSession`
 in the compact ones — and declares an optional `state_handle` argument on every tool
@@ -97,6 +97,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
    - `HandlerAbapGitGet` (the abapGit reads), `HandlerAbapGit` (link, unlink, pull, push, branch switch and branch info) — see [abapGit](../../README.md#abapgit-the-git-loop-on-a-package)
    - `HandlerUpdate`
+   - `HandlerUpdatePartial` — a part of a class, interface, program, include, function group include or function module changed by a unified diff, under the lock `HandlerLock` took (`FUNCTION_INCLUDE` for a function group's include). See [Source Parts](SOURCE_PARTS.md#compact-handlerupdatepartial).
    - `HandlerDelete`
    - Contract:
      - CRUD via `HandlerCreate|Get|Update|Delete` + required `object_type`

@@ -5,6 +5,94 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.1.0] - 2026-12-02
+
+A minor: source code is changed in parts. A model that read a part of a large object sends a
+unified diff of it, and the server writes the include whole under the object's lock. No breaking
+change: no existing tool, argument or answer changes; the full binaries list one tool more
+(`UpdateSourcePart`), the compact write binaries one more (`HandlerUpdatePartial`), and
+`HandlerLock` takes one more `object_type` (`FUNCTION_INCLUDE`). No dependency changes.
+
+### Added
+
+- **`UpdateSourcePart`** (every full write set, on premise and cloud; never in a `-ro` set):
+  changes part of the source of a class (its main source or a local include), an interface, a
+  function group's include, a function module, and on premise a program or a program include
+  (ABAP Cloud has no program to write, so there `object_type` offers `CLAS/OC`, `INTF/OI`,
+  `FUGR/F`, `FUGR/FF`). It takes what `GetSourcePart` answered — `object_type`, `object_name`,
+  `function_group`, `include`, `source_hash` — plus `version` (the base, default `active`),
+  `edits`, `transport_request` and `activate` (default `false`). Each edit is a unified diff
+  (hunks only), either `{ relative_to: "part", first_line, last_line, diff }` — the part's lines
+  as read, its hunks numbered from the part's first line and confined to the part — or
+  `{ relative_to: "include", diff }`. One call locks the object (a class for its local includes;
+  a program include, a function include and a function module as themselves), reads the include
+  past the read buffer, compares the hash, applies every hunk at the lines it names (nothing
+  searched for or guessed), writes the include once, reads it back and unlocks; with
+  `activate: true` it runs the check the object's `Update<Type>` runs before an activating
+  write, on the merged text, and activates after the unlock as that tool does. The answer, beside
+  the write's projection, gives `include`, each edit's new `first_line` / `last_line` in call
+  order (a part edit the whole part as written, an include edit its first changed place to its
+  last, an emptied edit the empty range where its lines stood), and `source_hash`. Runs outside
+  batch mode and read envelopes; refused on a stated legacy system (`not_served_on_legacy`).
+  [Changing a part](docs/user-guide/SOURCE_PARTS.md#changing-a-part); design
+  `docs/architecture/SOURCE_PARTS.md` §7.
+- **Compact `HandlerUpdatePartial`** (every compact write set; never in a compact `-ro` set):
+  the same edits under the lock the model holds — `HandlerLock`, `HandlerUpdatePartial` with
+  that `lock_handle`, `HandlerLock` `action: unlock`, then `HandlerActivate` when wanted. It never
+  locks, unlocks, checks or activates by itself. Each object is written under its own type:
+  `CLASS` its main source and local includes, `INTERFACE`, `PROGRAM` its main source alone,
+  `INCLUDE` a program include, `FUNCTION_GROUP` its function includes alone, `FUNCTION_MODULE`
+  (with `function_group_name`); a program's include sent as `PROGRAM`, or a module sent as
+  `FUNCTION_GROUP`, is `include_not_member`. `PROGRAM` and `INCLUDE` on premise only.
+- **`HandlerLock` locks and unlocks a function group's include: `object_type`
+  `FUNCTION_INCLUDE`** (on premise and cloud), `object_name` the include alone (a `|` in it is
+  refused), `function_group_name` its group (required) — the function include's own lock, the
+  one `UpdateFunctionInclude` takes. It exists for `HandlerUpdatePartial`'s write of a function
+  group's include; no other compact tool takes it.
+- **How a partial update behaves** (both tools):
+  - **The base.** `version: "active"` (the default) is what a part read gives by default: the
+    server reads the active and the inactive text, and an inactive version that differs — another
+    user's change, or one's own not yet activated — is refused `inactive_version`, nothing written.
+    `version: "inactive"` changes one's own unactivated change: its base is the `source_hash` the
+    previous call answered.
+  - **The hash alone decides.** `source_hash` must equal the hash of the base as SAP holds it,
+    else `source_changed` with the current hash (read the part again); no `etag` is compared.
+  - **The answer's `source_hash` is of the include read back after the write**, at the inactive
+    version, not of the text sent: the next change chains on it with `version: "inactive"` and no
+    read between.
+  - **After a successful write the call reports the write.** A failed read back answers success
+    with the edits' lines, no `source_hash`, `read_back: "failed"` and SAP's answer; a function
+    module's failed check after the write answers success with `check: "failed"` and SAP's
+    answer; a failed activation is answered as the object's `Update<Type>` answers it, with the
+    edits' lines and `source_hash` beside it. A credential failure (`401`) after the write still
+    answers a failure; a retry is safe — it is refused `inactive_version` or `source_changed`,
+    nothing written twice.
+  - **The diff's rules.** Hunks only (a `---` / `+++` header is `diff_malformed`); counts required
+    and checked; hunks ascend and do not overlap; `\ No newline at end of file` only in the last
+    hunk of an include edit, where `git diff` puts it. A part edit's hunks stay inside the part
+    (`hunk_outside` even when the text outside would match). Edits of one call do not overlap
+    (`edits_overlap`): no shared line or addition point, no addition inside another edit's range,
+    the include's end owned by the hunk that touches its last line, no hunk across a part's edge.
+    Every context and removed line must equal the source (`hunk_mismatch`, naming the line and the
+    expected text). Each untouched line keeps its own line end; added lines take their
+    neighbours'.
+  - **What SAP keeps (measured on premise and on ABAP Cloud, 2026-12-02).** SAP stores every
+    source with CRLF after every line but the last, no trailing blank and no final line end,
+    whatever was sent; activation changes nothing further. So a change that only adds a final line
+    end or trailing blanks is written, and SAP does not keep it. A `GetObjectOutline` `ref`
+    belongs to the version it was read at: after a change that moved lines, an older `ref` answers
+    `start_mismatch` (read the outline again).
+  - **Access restrictions.** As every `Update<Type>`, only `transport_request` is checked against
+    the allowed requests; no package is checked. In compact, a `HandlerUpdate` denial — the whole
+    tool or one type — closes `HandlerUpdatePartial` for the same type, and a denial of
+    `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`,
+    `BEHAVIOR_IMPLEMENTATION` or `CDS_UNIT_TEST` closes its `CLASS`
+    ([ACCESS_RESTRICTIONS.md](docs/user-guide/ACCESS_RESTRICTIONS.md)).
+  - **Tool counts.** On premise, stdio / Streamable HTTP / SSE: core 288 / 288 / 286, compact
+    41 / 40 / 39; on cloud, stdio: core 276, compact 41 (without the data tools;
+    [HANDLERS_MANAGEMENT.md](docs/user-guide/HANDLERS_MANAGEMENT.md)). The read-only binaries are
+    unchanged.
+
 ## [26.0.3] - 2026-12-02
 
 A fix for embedders: the read buffer belongs to the long session, not to one `EmbeddableMcpServer`

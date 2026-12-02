@@ -52,7 +52,7 @@ does not see it and cannot call it. No call checks a deny list.
 |---|---|
 | `Tool` | the tool (`DeleteClass`) |
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
-| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerAbapGitGet, HandlerBatch, HandlerDebugBatch, HandlerSession, HandlerSystem), `operation` (HandlerDebugSession, HandlerDebugStep, HandlerDebugBreakpoints, HandlerDebugMaintain); and `HandlerGetData.sql`, the `sql_query` mode |
+| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerAbapGitGet, HandlerBatch, HandlerDebugBatch, HandlerSession, HandlerSystem), `operation` (HandlerDebugSession, HandlerDebugStep, HandlerDebugBreakpoints, HandlerDebugMaintain); and `HandlerGetData.sql`, the `sql_query` mode |
 | `Tool.CODE` | on HandlerActivate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerActivate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
 | `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebugSession.get*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
@@ -77,6 +77,16 @@ does not see it and cannot call it. No call checks a deny list.
   removes class outlines and class source parts from the tool. Existing
   `HandlerGet` denials carry over: `HandlerGet` removes the new tool and
   `HandlerGet.CLASS` or `HandlerGet.CLAS/OC` removes its class reads.
+- **HandlerUpdatePartial is narrowed by object type, and `HandlerUpdate` denials carry over.**
+  `HandlerUpdatePartial.CLASS` removes the partial write of classes. `HandlerUpdate` removes
+  HandlerUpdatePartial too, and `HandlerUpdate.<TYPE>` its `<TYPE>`: each object is written there
+  under its own type (a program include as `INCLUDE`, a function module as `FUNCTION_MODULE`,
+  a function group's includes as `FUNCTION_GROUP`). A class's local includes and the classes
+  written as class includes have no type of their own there, so a denial of `HandlerUpdate.LOCAL_TYPES`,
+  `.LOCAL_DEFINITIONS`, `.LOCAL_MACROS`, `.LOCAL_TEST_CLASS`, `.BEHAVIOR_IMPLEMENTATION` or
+  `.CDS_UNIT_TEST` removes HandlerUpdatePartial's `CLASS`. In the full sets `UpdateSourcePart` is
+  denied by an entry that names it (`UpdateSourcePart`, or a prefix such as `Update*`); an entry
+  naming another `Update<Type>` does not close it.
 - **HandlerLock is narrowed by `action` too.** `HandlerLock.unlock` removes the unlock from the
   `action` enum, the description and the schema (`lock_handle` goes with it); `HandlerLock.lock`
   leaves `action: unlock` required. Both together leave HandlerLock out. `HandlerLock.<TYPE>`

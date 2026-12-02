@@ -142,6 +142,8 @@ export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
 export {
   DEFAULT_READ_BUFFER_MB,
   InstanceReadBuffer,
+  type ReadBufferScope,
+  type ReadBufferScopeKey,
   type ReadBufferSettings,
   readBufferMaker,
 } from '../lib/sourceParts/readBuffer.js';

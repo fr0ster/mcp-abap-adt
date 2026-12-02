@@ -252,7 +252,10 @@ trailing blanks) leaves the stored text, and so its hash, as it was.
 ### Refusals
 
 Refused before anything is sent: `edits_empty`, `include_not_member` (the
-include is not one of the object's), `not_writable` (a function group's main
+include link is not one of the object's, checked by the link's shape: a
+program include is accepted under `PROG/P` by its shape alone, not by its
+membership in the named program, and is locked and written as `UpdateInclude`
+would), `not_writable` (a function group's main
 source), `include_denied` (the deny list closes the `Update<Type>` tool that
 writes the include, named in `tool`), `diff_malformed` (with its `reason`: `header`, `hunk_header`,
 `line_prefix`, `counts`, `new_start`, `no_newline_marker`, `empty`),

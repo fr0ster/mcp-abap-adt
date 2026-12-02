@@ -14,7 +14,7 @@ pool uses it. No tool, tool parameter or server option changes.
 
 - **`EmbeddableMcpServer`'s `readBufferOnlyWhileHolding` option** (default `false`). With `true`,
   a call reads through the instance's read buffer only while the instance already holds state at
-  the call's start (a long session, held locks, a batch, a taken debugger); any other call reads
+  the call's start (a long session, held locks, an open batch or the answers it kept, an open envelope, a taken debugger); any other call reads
   whole and sends no class metadata request, as in 26.0.0. It is for a host whose instance lasts
   one request unless it holds state — the Streamable HTTP pool has done this since 26.0.1, but an
   embedder could only turn the buffer on or off (`readBuffer: false`). A host that keeps its

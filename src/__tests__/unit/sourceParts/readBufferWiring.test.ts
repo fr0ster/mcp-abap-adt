@@ -38,6 +38,7 @@ import type {
   CodeAnalyzer,
   CodeAnalyzerFactory,
 } from '../../../lib/sourceParts/types';
+import { HeldLocks } from '../../../lib/state/heldLocks';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
   type RecordingConnection,
@@ -257,7 +258,7 @@ function wiredServer(
   connection: RecordingConnection,
   options: Pick<
     EmbeddableMcpServerOptions,
-    'readBuffer' | 'readBufferOnlyWhileHolding'
+    'readBuffer' | 'readBufferOnlyWhileHolding' | 'heldLocks'
   > = {},
 ): EmbeddableMcpServer {
   let members: AnalyzerMembers | undefined;
@@ -379,14 +380,27 @@ describe("the embedder's buffer (EmbeddableMcpServer readBuffer)", () => {
     assert.deepStrictEqual(sent(connection), WHOLE_SENT);
   });
 
-  it('readBufferOnlyWhileHolding: an instance holding state reads through its buffer', async () => {
+  it('readBufferOnlyWhileHolding: an instance holding a lock reads through its buffer', async () => {
+    const heldLocks = new HeldLocks();
+    heldLocks.hold('LOCK_HANDLE');
     const connection = httpConnection(BUFFERED_ANSWERS);
-    const server = wiredServer(connection, {
-      readBufferOnlyWhileHolding: true,
-    });
-    mock.method(server, 'holdsState', () => true);
-    await callTimes(server, 2);
+    await callTimes(
+      wiredServer(connection, { readBufferOnlyWhileHolding: true, heldLocks }),
+      2,
+    );
     assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
+  });
+
+  it('readBufferOnlyWhileHolding: a lock released before the calls reads whole', async () => {
+    const heldLocks = new HeldLocks();
+    heldLocks.hold('LOCK_HANDLE');
+    heldLocks.release('LOCK_HANDLE');
+    const connection = httpConnection(WHOLE_ANSWERS);
+    await callTimes(
+      wiredServer(connection, { readBufferOnlyWhileHolding: true, heldLocks }),
+      2,
+    );
+    assert.deepStrictEqual(sent(connection), WHOLE_SENT);
   });
 
   it('readBufferOnlyWhileHolding: false is the default: every call reads through the buffer', async () => {

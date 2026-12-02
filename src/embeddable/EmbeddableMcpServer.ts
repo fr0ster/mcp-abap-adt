@@ -198,7 +198,8 @@ export interface EmbeddableMcpServerBaseOptions {
   /**
    * Whether a call reads through the read buffer only while the instance
    * already holds state at the call's start (`holdsState()`: a long
-   * session, held locks, a batch, a taken debugger). Default `false`: every
+   * session, held locks, an open batch or the answers it kept, an open
+   * envelope, a taken debugger). Default `false`: every
    * call of an instance with a buffer reads through it. For an embedder
    * whose instance lasts one request unless it holds state — as Streamable
    * HTTP's pool: a one-request call could never use what it keeps, so it

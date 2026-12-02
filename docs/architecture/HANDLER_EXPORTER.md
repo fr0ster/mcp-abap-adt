@@ -432,8 +432,7 @@ instance serves the SAP user its connection runs as; a host that serves
 several users gives each its own instance, connection and buffer.
 `readBufferOnlyWhileHolding: true` (since 26.0.2; default `false`) makes a
 call read through the buffer only while the instance already holds state at
-the call's start (`holdsState()`: a long session, held locks, a batch, a
-taken debugger); any other call reads whole and sends no class metadata
+the call's start (`holdsState()`: a long session, held locks, an open batch or the answers it kept, an open envelope, a taken debugger); any other call reads whole and sends no class metadata
 request. It is for a host whose instance lasts one request unless it holds
 state, as the Streamable HTTP pool states it: such a call could never use
 what it keeps. A host that keeps its instances between calls leaves it unset.

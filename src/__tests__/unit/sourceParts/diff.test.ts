@@ -250,17 +250,63 @@ describe('parseDiff', () => {
 
   describe('no newline marker', () => {
     const marker = '\\ No newline at end of file';
-    it('after the last line of an include diff, removed side', () => {
-      const r = parseDiff(`@@ -1,1 +1,1 @@\n+b\n-a\n${marker}`, 'include');
+    it('git output for changing an unterminated last line', () => {
+      const r = parseDiff(
+        `@@ -3,1 +3,1 @@\n-old\n${marker}\n+new\n${marker}\n`,
+        'include',
+      );
       assert.ok(Array.isArray(r));
-      assert.deepEqual(r[0]?.noNewline, { side: 'old' });
+      assert.deepEqual(r[0]?.noNewline, { old: true, new: true });
       assert.equal(r[0]?.lines.length, 2);
     });
-    it('after the last line of an include diff, added side', () => {
-      const r = parseDiff(`@@ -1,1 +1,1 @@\n-a\n+b\n${marker}\n`, 'include');
+    it('old side only: the last line is removed', () => {
+      const r = parseDiff(`@@ -1,2 +1,1 @@\n a\n-b\n${marker}`, 'include');
       assert.ok(Array.isArray(r));
-      assert.deepEqual(r[0]?.noNewline, { side: 'new' });
-      assert.equal(r[0]?.lines.length, 2);
+      assert.deepEqual(r[0]?.noNewline, { old: true });
+    });
+    it('new side only: the last line is added', () => {
+      const r = parseDiff(`@@ -1,1 +1,2 @@\n a\n+b\n${marker}\n`, 'include');
+      assert.ok(Array.isArray(r));
+      assert.deepEqual(r[0]?.noNewline, { new: true });
+    });
+    it('a trailing context line states both sides', () => {
+      const r = parseDiff(`@@ -2,2 +2,3 @@\n+x\n a\n b\n${marker}`, 'include');
+      assert.ok(Array.isArray(r));
+      assert.deepEqual(r[0]?.noNewline, { old: true, new: true });
+      assert.equal(r[0]?.lines.length, 3);
+    });
+    it('in the last hunk after earlier hunks', () => {
+      const r = parseDiff(
+        `@@ -1,1 +1,1 @@\n-a\n+b\n@@ -3,1 +3,1 @@\n-c\n${marker}\n+d`,
+        'include',
+      );
+      assert.ok(Array.isArray(r));
+      assert.equal(r[0]?.noNewline, undefined);
+      assert.deepEqual(r[1]?.noNewline, { old: true });
+    });
+    it('the old marker before more removed lines', () => {
+      assert.deepEqual(
+        parseDiff(`@@ -1,2 +1,1 @@\n-a\n${marker}\n-b\n+c`, 'include'),
+        malformed('no_newline_marker', 0),
+      );
+    });
+    it('the old marker before a context line', () => {
+      assert.deepEqual(
+        parseDiff(`@@ -1,2 +1,1 @@\n-a\n${marker}\n b`, 'include'),
+        malformed('no_newline_marker', 0),
+      );
+    });
+    it('the new marker before more lines', () => {
+      assert.deepEqual(
+        parseDiff(`@@ -1,1 +1,3 @@\n+a\n${marker}\n+b\n c`, 'include'),
+        malformed('no_newline_marker', 0),
+      );
+    });
+    it('the new marker mid-hunk', () => {
+      assert.deepEqual(
+        parseDiff(`@@ -1,2 +1,2 @@\n+a\n${marker}\n b\n-c`, 'include'),
+        malformed('no_newline_marker', 0),
+      );
     });
     it('in a part diff', () => {
       assert.deepEqual(
@@ -270,7 +316,7 @@ describe('parseDiff', () => {
     });
     it('mid-hunk', () => {
       assert.deepEqual(
-        parseDiff(`@@ -1,1 +1,1 @@\n-a\n${marker}\n+b`, 'include'),
+        parseDiff(`@@ -1,1 +1,2 @@\n+a\n${marker}\n b`, 'include'),
         malformed('no_newline_marker', 0),
       );
     });
@@ -285,13 +331,25 @@ describe('parseDiff', () => {
     });
     it('after a context line', () => {
       assert.deepEqual(
-        parseDiff(`@@ -1,2 +1,2 @@\n-a\n+b\n c\n${marker}`, 'include'),
+        parseDiff(`@@ -1,2 +1,2 @@\n c\n${marker}\n-a\n+b`, 'include'),
         malformed('no_newline_marker', 0),
       );
     });
-    it('twice', () => {
+    it('a second marker on the new side', () => {
       assert.deepEqual(
         parseDiff(`@@ -1,1 +1,1 @@\n-a\n+b\n${marker}\n${marker}`, 'include'),
+        malformed('no_newline_marker', 0),
+      );
+    });
+    it('a second marker on the old side (a context marker after an old one)', () => {
+      assert.deepEqual(
+        parseDiff(`@@ -1,1 +1,1 @@\n a\n${marker}\n${marker}`, 'include'),
+        malformed('no_newline_marker', 0),
+      );
+    });
+    it('old marker twice at legal places', () => {
+      assert.deepEqual(
+        parseDiff(`@@ -1,1 +1,1 @@\n-a\n${marker}\n${marker}\n+b`, 'include'),
         malformed('no_newline_marker', 0),
       );
     });

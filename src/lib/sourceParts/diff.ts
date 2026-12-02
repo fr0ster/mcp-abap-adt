@@ -13,8 +13,8 @@ export interface Hunk {
   c: number;
   d: number;
   lines: HunkLine[];
-  /** `\ No newline at end of file`, on the side of the line it follows. */
-  noNewline?: { side: 'old' | 'new' };
+  /** `\ No newline at end of file`: the old side, the new side, or both. */
+  noNewline?: { old?: true; new?: true };
 }
 
 export type DiffRefusal =
@@ -104,6 +104,37 @@ function span(h: Hunk): { start: number; end: number } {
     : { start: 2 * h.a + 1, end: 2 * h.a + 1 };
 }
 
+/**
+ * Where git puts a marker: after the last old line (a `-` followed only by
+ * `+` lines), or after the hunk's last line. One per side; null when a marker
+ * is anywhere else.
+ */
+function readMarks(
+  body: HunkLine[],
+  marks: number[],
+): { old?: true; new?: true } | null {
+  const states: { old?: true; new?: true } = {};
+  for (const at of marks) {
+    const prev = body[at - 1];
+    if (prev === undefined) return null;
+    const last = at === body.length;
+    if (prev.kind === '-' && body.slice(at).every((l) => l.kind === '+')) {
+      if (states.old) return null;
+      states.old = true;
+    } else if (prev.kind === '+' && last) {
+      if (states.new) return null;
+      states.new = true;
+    } else if (prev.kind === ' ' && last) {
+      if (states.old || states.new) return null;
+      states.old = true;
+      states.new = true;
+    } else {
+      return null;
+    }
+  }
+  return states;
+}
+
 export function parseDiff(
   text: string,
   relativeTo: 'part' | 'include',
@@ -122,24 +153,13 @@ export function parseDiff(
     i += 1;
 
     const body: HunkLine[] = [];
-    let noNewline: Hunk['noNewline'];
+    const marks: number[] = [];
     let old = 0;
     let neu = 0;
     while (i < lines.length && !(lines[i] ?? '').startsWith('@@')) {
       const line = lines[i] ?? '';
       if (line === NO_NEWLINE) {
-        const prev = body[body.length - 1];
-        const atEnd = i === lines.length - 1;
-        if (
-          relativeTo !== 'include' ||
-          !atEnd ||
-          noNewline !== undefined ||
-          prev === undefined ||
-          prev.kind === ' '
-        ) {
-          return malformed('no_newline_marker', index);
-        }
-        noNewline = { side: prev.kind === '-' ? 'old' : 'new' };
+        marks.push(body.length);
         i += 1;
         continue;
       }
@@ -164,7 +184,14 @@ export function parseDiff(
     if (head.c !== expected) return malformed('new_start', index);
 
     const hunk: Hunk = { ...head, lines: body };
-    if (noNewline !== undefined) hunk.noNewline = noNewline;
+    if (marks.length > 0) {
+      const states =
+        relativeTo === 'include' && i === lines.length
+          ? readMarks(body, marks)
+          : null;
+      if (states === null) return malformed('no_newline_marker', index);
+      hunk.noNewline = states;
+    }
 
     const before = hunks[index - 1];
     if (before !== undefined) {

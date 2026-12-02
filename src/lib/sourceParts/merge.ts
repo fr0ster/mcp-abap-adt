@@ -25,7 +25,9 @@ export type MergeRefusal =
       line: number;
       expected: string;
     }
-  | { code: 'edits_overlap'; edits: [number, number] };
+  | { code: 'edits_overlap'; edits: [number, number] }
+  /** Two hunks of one edit share the include's end (spec §5.2). */
+  | { code: 'hunks_overlap'; edit: number; hunks: [number, number] };
 
 export interface Merged {
   text: string;
@@ -60,6 +62,8 @@ function splitKeeping(text: string): Line[] {
 /** A hunk in T's own numbers. */
 interface Placed {
   edit: number;
+  /** The hunk's index in its edit. */
+  index: number;
   hunk: Hunk;
   /** First old line (b > 0) or the line after which lines are added (b = 0). */
   at: number;
@@ -67,9 +71,9 @@ interface Placed {
   key: number;
 }
 
-function place(edit: number, hunk: Hunk, shift: number): Placed {
+function place(edit: number, index: number, hunk: Hunk, shift: number): Placed {
   const at = hunk.a + shift;
-  return { edit, hunk, at, key: hunk.b > 0 ? 2 * at : 2 * at + 1 };
+  return { edit, index, hunk, at, key: hunk.b > 0 ? 2 * at : 2 * at + 1 };
 }
 
 function validate(lines: Line[], edits: ParsedEdit[]): MergeRefusal | Placed[] {
@@ -105,7 +109,7 @@ function validate(lines: Line[], edits: ParsedEdit[]): MergeRefusal | Placed[] {
             ? hunk.a < 1 || hunk.a >= high
             : hunk.a < 0 || hunk.a > high;
       if (outside) return { code: 'hunk_outside', edit: e, hunk: h };
-      const p = place(e, hunk, shift);
+      const p = place(e, h, hunk, shift);
       let line = p.at;
       for (const l of hunk.lines) {
         if (l.kind === '+') continue;
@@ -129,9 +133,13 @@ function validate(lines: Line[], edits: ParsedEdit[]): MergeRefusal | Placed[] {
   return placed;
 }
 
-/** Whether an include edit's last hunk touches T's last line. */
+/**
+ * Whether an include edit's last hunk touches T's last line: a range ending
+ * at line n, or an addition after it — into an empty include, the addition
+ * at 0.
+ */
 function touchesLast(p: Placed, n: number): boolean {
-  return n > 0 && (p.hunk.b > 0 ? p.at + p.hunk.b - 1 === n : p.at === n);
+  return p.hunk.b > 0 ? p.at + p.hunk.b - 1 === n : p.at === n;
 }
 
 /**
@@ -166,8 +174,14 @@ function checkMarker(
   return { code: 'hunk_mismatch', edit: e, hunk: last, line, expected };
 }
 
+/**
+ * No two edits touch the same line or point, and the end of the include
+ * (the point after line n) belongs to the hunk touching line n — whether the
+ * other hunk adding there is of another edit (`edits_overlap`) or of the
+ * same one (`hunks_overlap`).
+ */
 function overlap(placed: Placed[], n: number): MergeRefusal | null {
-  const owner = new Map<number, number>();
+  const owner = new Map<number, Placed>();
   for (const p of placed) {
     const keys: number[] = [];
     if (p.hunk.b > 0) {
@@ -181,13 +195,23 @@ function overlap(placed: Placed[], n: number): MergeRefusal | null {
     }
     for (const k of keys) {
       const other = owner.get(k);
-      if (other !== undefined && other !== p.edit) {
+      if (other !== undefined && other.edit !== p.edit) {
         return {
           code: 'edits_overlap',
-          edits: [Math.min(other, p.edit), Math.max(other, p.edit)],
+          edits: [Math.min(other.edit, p.edit), Math.max(other.edit, p.edit)],
         };
       }
-      owner.set(k, p.edit);
+      if (other !== undefined && other.index !== p.index) {
+        return {
+          code: 'hunks_overlap',
+          edit: p.edit,
+          hunks: [
+            Math.min(other.index, p.index),
+            Math.max(other.index, p.index),
+          ],
+        };
+      }
+      owner.set(k, p);
     }
   }
   return null;

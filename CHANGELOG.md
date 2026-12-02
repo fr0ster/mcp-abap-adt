@@ -79,7 +79,10 @@ types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includ
     hunk of an include edit, where `git diff` puts it. A part edit's hunks stay inside the part
     (`hunk_outside` even when the text outside would match). Edits of one call do not overlap
     (`edits_overlap`): no shared line or addition point, no addition inside another edit's range,
-    the include's end owned by the hunk that touches its last line, no hunk across a part's edge.
+    the include's end owned by the hunk that touches its last line (another hunk of the same edit
+    adding there is `hunks_overlap`), no hunk across a part's edge. A marker is not needed: SAP
+    stores every include without a final line end, and only a marker that contradicts the
+    include is `hunk_mismatch`.
     Every context and removed line must equal the source (`hunk_mismatch`, naming the line and the
     expected text). Each untouched line keeps its own line end; added lines take their
     neighbours'.

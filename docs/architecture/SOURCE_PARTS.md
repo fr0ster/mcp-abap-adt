@@ -943,8 +943,10 @@ and, where it has one, its hunk (its index in the edit).
 - **Edits do not overlap** (`edits_overlap`, naming both): no two edits touch the same line of T
   or add at the same point, and an addition point strictly inside another edit's range (its
   removed or context lines) overlaps it. The end of the include belongs to the hunk that touches
-  T's last line: it also owns the point after it, so another edit adding there overlaps, and the
-  result's final line end comes from that hunk alone. A hunk of another edit that crosses a part
+  T's last line: it also owns the point after it, so another edit adding there overlaps, another
+  hunk of the same edit adding there is `hunks_overlap` (edit, both hunks), and the result's
+  final line end comes from that hunk alone. In an empty T the addition at 0 reaches its end: its
+  new-side marker decides the final line end. A hunk of another edit that crosses a part
   edit's edge (lines inside and outside the part) overlaps too.
 - The edits are applied bottom-up on T, so every edit's numbers refer to T as read.
 - No line-sharing check: the model edits the lines it read. A diff that changes a line holding

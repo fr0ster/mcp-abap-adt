@@ -241,7 +241,10 @@ hash), and nothing is written twice.
 - Edits of one call do not overlap: no two touch the same line or add at the
   same point; an addition inside another edit's range, an addition after the
   last line when another edit's hunk touches the last line, and a hunk that
-  crosses a part edit's edge are all `edits_overlap`.
+  crosses a part edit's edge are all `edits_overlap`. The end of the include
+  belongs to the hunk that touches the last line within one edit too: another
+  hunk of the same diff adding after the last line is `hunks_overlap`. In an
+  empty include, the addition at 0 is the one that reaches its end.
 - A line holding two statements is changed as the diff says; it is not
   refused.
 

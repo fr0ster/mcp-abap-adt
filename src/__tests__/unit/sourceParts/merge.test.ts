@@ -250,6 +250,27 @@ describe('applyEdits: the include end and part edges', () => {
       overlapping,
     );
   });
+  it('the same within one edit: hunks_overlap, naming the edit and both hunks', () => {
+    // a hunk ending at line n and a hunk adding after it, in one diff
+    assert.deepEqual(
+      refused(T, [inc('@@ -5,1 +5,1 @@\n-l5\n+E\n@@ -5,0 +6,1 @@\n+Y\n')]),
+      { code: 'hunks_overlap', edit: 0, hunks: [0, 1] },
+    );
+    assert.deepEqual(
+      refused(T, [
+        inc('@@ -1,1 +1,1 @@\n-l1\n+A\n'),
+        inc(
+          '@@ -4,2 +4,2 @@\n l4\n-l5\n+E\n@@ -5,0 +6,1 @@\n+Y\n\\ No newline at end of file\n',
+        ),
+      ]),
+      { code: 'hunks_overlap', edit: 1, hunks: [0, 1] },
+    );
+    // one edit adding after n, with no hunk touching line n: legal
+    assert.equal(
+      merged(T, [inc('@@ -1,1 +1,1 @@\n-l1\n+A\n@@ -5,0 +6,1 @@\n+Y\n')]).text,
+      'A\nl2\nl3\nl4\nl5\nY\n',
+    );
+  });
   it('without a hunk touching line n an addition after n is legal and may end the result', () => {
     const r = merged(T, [
       inc('@@ -1,1 +1,1 @@\n-l1\n+A\n'),
@@ -403,6 +424,14 @@ describe('applyEdits: line ends', () => {
       merged('a\r\nb', [inc('@@ -2,0 +3,1 @@\n+X\n')]).text,
       'a\r\nb\r\nX',
     );
+  });
+  it('an empty include: the addition at 0 reaches its end, the new-side marker decides', () => {
+    const r = merged('', [
+      inc('@@ -0,0 +1,2 @@\n+x\n+y\n\\ No newline at end of file\n'),
+    ]);
+    assert.equal(r.text, 'x\ny');
+    assert.deepEqual(r.ranges, [{ first_line: 1, last_line: 2 }]);
+    assert.equal(merged('', [inc('@@ -0,0 +1,2 @@\n+x\n+y\n')]).text, 'x\ny\n');
   });
   it('a hunk not touching the last line needs no statement', () => {
     assert.equal(

@@ -348,6 +348,7 @@
   "HandlerLock#DDL",
   "HandlerLock#DOMAIN",
   "HandlerLock#FUNCTION_GROUP",
+  "HandlerLock#FUNCTION_INCLUDE",
   "HandlerLock#FUNCTION_MODULE",
   "HandlerLock#INCLUDE",
   "HandlerLock#INTERFACE",

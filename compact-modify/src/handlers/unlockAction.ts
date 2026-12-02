@@ -18,6 +18,7 @@ import {
 import { type HandlerContext, variantOf } from '@mcp-abap-adt/lib/handlers';
 import { unlockObject } from '@mcp-abap-adt/lib/handlers/write';
 import { return_error } from '@mcp-abap-adt/lib/utils';
+import { lockedNameOf } from './lockedName';
 
 /** An unlock that released nothing, and why. */
 function notUnlocked(reason: string): NotUnlockedAnswer {
@@ -28,6 +29,8 @@ function notUnlocked(reason: string): NotUnlockedAnswer {
 export interface UnlockArgs {
   readonly object_type: string;
   readonly object_name: string;
+  /** A function include's group. */
+  readonly function_group_name?: string | undefined;
   readonly lock_handle: string;
 }
 
@@ -61,6 +64,8 @@ export async function unlockAction(context: HandlerContext, args: UnlockArgs) {
   }
   const legacy = subResourceRefusal(context, member);
   if (legacy !== undefined) return return_error(new Error(legacy));
+  const name = lockedNameOf(member, args.object_name, args.function_group_name);
+  if (name instanceof Error) return return_error(name);
   if (!lockHeldHere(context.heldLocks, args.lock_handle)) {
     return return_error(new Error(lockNotHeldWords(context.heldLocks)));
   }
@@ -68,7 +73,7 @@ export async function unlockAction(context: HandlerContext, args: UnlockArgs) {
   const answered = await unlockObject(
     context,
     {
-      object_name: args.object_name,
+      object_name: name,
       object_type: COMPACT_LOCK_KINDS[member],
       lock_handle: args.lock_handle,
     },

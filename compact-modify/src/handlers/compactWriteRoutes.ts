@@ -207,6 +207,8 @@ export const compactWriteRouterMap: CompactRouterMap = {
   // No CRUD: a profiler run and a dump are read through their own tools.
   RUNTIME_PROFILE: {},
   RUNTIME_DUMP: {},
+  // Locked and unlocked alone (HandlerLock), for HandlerUpdatePartial.
+  FUNCTION_INCLUDE: {},
   // Written under the caller's lock; no create or delete of their own.
   PROGRAM_TEXT_ELEMENTS: { update },
   FUNCTION_GROUP_TEXT_ELEMENTS: { update },

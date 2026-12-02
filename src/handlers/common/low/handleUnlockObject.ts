@@ -20,6 +20,7 @@ import {
   ddlDocuments,
   domainDocuments,
   functionGroupDocuments,
+  functionIncludeDocuments,
   functionModuleDocuments,
   includeDocuments,
   interfaceDocuments,
@@ -143,6 +144,7 @@ export async function unlockObject(
   // Set for a function module only, and read only for one.
   let functionGroupName = '';
   let functionModuleName = '';
+  let functionIncludeName = '';
   if (objectType === 'function_module') {
     if (!object_name.toUpperCase().includes('|')) {
       return return_error(
@@ -150,6 +152,16 @@ export async function unlockObject(
       );
     }
     [functionGroupName, functionModuleName] = object_name
+      .toUpperCase()
+      .split('|');
+  }
+  if (objectType === 'function_include') {
+    if (!object_name.toUpperCase().includes('|')) {
+      return return_error(
+        new Error('Function include name must be in format GROUP|INCLUDE_NAME'),
+      );
+    }
+    [functionGroupName, functionIncludeName] = object_name
       .toUpperCase()
       .split('|');
   }
@@ -223,6 +235,15 @@ export async function unlockObject(
                 { analyse: analyseException },
               ),
         );
+      case 'function_include':
+        // The function include's own unlock, as UpdateFunctionInclude sends it.
+        return client
+          .getFunctionInclude(resultsFor(functionIncludeDocuments))
+          .unlock(
+            { functionGroupName, includeName: functionIncludeName },
+            lock_handle,
+            { analyse: analyseException },
+          );
       case 'table':
         return client
           .getTable(resultsFor(tableDocuments))

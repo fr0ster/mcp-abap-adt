@@ -232,7 +232,8 @@ export const COMPACT_UPDATE_PARTIAL = {
  * Each type's write as its action and object pair, naming the object whose
  * lock the write runs under (spec §3, §8): a class's local includes under the
  * class's lock; a program's include and a function group's include under
- * their own; a function module under itself.
+ * their own (the latter locked as `FUNCTION_INCLUDE`); a function module
+ * under itself.
  */
 const UPDATE_PARTIAL_PAIRS: { readonly [K in PartialType]: string } = {
   CLASS:
@@ -242,7 +243,7 @@ const UPDATE_PARTIAL_PAIRS: { readonly [K in PartialType]: string } = {
     'updates part of a program under the lock of the program, or of an include of it under the lock of that include',
   INCLUDE: 'updates part of an include under the lock of the include',
   FUNCTION_GROUP:
-    'updates part of an include of a function group under the lock of that include, or of a function module under the lock of the module',
+    'updates part of an include of a function group under the lock of that include, locked as FUNCTION_INCLUDE, or of a function module under the lock of the module',
   FUNCTION_MODULE:
     'updates part of a function module under the lock of the function module',
 };
@@ -291,7 +292,7 @@ export function handlerUpdatePartialDefinitionFor(
       lock_handle: requiredText(
         'lock_handle is required: lock the object first and pass the handle the lock gave.',
       ).describe(
-        "The handle of the lock held on the include's object: the class for any of its includes, the program, interface or function module for its own source, the include itself for an include of a program or a function group.",
+        "The handle of the lock held on the include's object: the class for any of its includes; the program, interface or function module for its own source; the include itself for an include of a program, and for an include of a function group the include locked as FUNCTION_INCLUDE with its function_group_name.",
       ),
       transport_request: z
         .string()

@@ -311,6 +311,10 @@ const METADATA_ONLY = new Set<string>([
 const objectNameOf = (member: string): string =>
   member === 'FUNCTION_MODULE' ? 'ZFG_A|Z_FM_A' : 'ZOBJ_A';
 
+/** HandlerLock's group of a function include, which it names beside it. */
+const groupOf = (member: string): { function_group_name?: string } =>
+  member === 'FUNCTION_INCLUDE' ? { function_group_name: 'ZFG_A' } : {};
+
 /** One value of one walk: how it is sent, and where it must go. */
 interface Step {
   readonly value: string;
@@ -449,6 +453,7 @@ const WALKS: Readonly<Record<string, Walk>> = {
         ...compactArguments(stated(HandlerLock, variant), value),
         object_type: value,
         object_name: objectNameOf(value),
+        ...groupOf(value),
       }),
     routes: routesOf(COMPACT_LOCK_ROUTES),
   }),
@@ -459,6 +464,7 @@ const WALKS: Readonly<Record<string, Walk>> = {
       handleHandlerUnlock(context, {
         object_type: value,
         object_name: objectNameOf(value),
+        ...groupOf(value),
         lock_handle: 'LOCKHANDLE',
       }),
     routes: routesOf(COMPACT_UNLOCK_ROUTES),

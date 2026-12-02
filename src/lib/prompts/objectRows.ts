@@ -169,6 +169,7 @@ import type { ObjectOperation } from './types.js';
  * vocabulary, whatever a tool's members say.
  */
 export type ONE_FAMILY_TYPES =
+  | 'FUNCTION_INCLUDE'
   | 'TABLE_SETTINGS'
   | 'PROGRAM_TEXT_ELEMENTS'
   | 'FUNCTION_GROUP_TEXT_ELEMENTS'
@@ -497,6 +498,7 @@ function inVocabulary<T extends CompactObjectType>(
   type: T,
 ): type is Exclude<T, ONE_FAMILY_TYPES> {
   return (
+    type !== 'FUNCTION_INCLUDE' &&
     type !== 'TABLE_SETTINGS' &&
     type !== 'PROGRAM_TEXT_ELEMENTS' &&
     type !== 'FUNCTION_GROUP_TEXT_ELEMENTS' &&

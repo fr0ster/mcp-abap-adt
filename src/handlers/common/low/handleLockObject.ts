@@ -19,6 +19,7 @@ import {
   ddlDocuments,
   domainDocuments,
   functionGroupDocuments,
+  functionIncludeDocuments,
   functionModuleDocuments,
   includeDocuments,
   interfaceDocuments,
@@ -147,9 +148,11 @@ export function lockRequest(
 
   // A request-shape check that stays ahead of the client call: `lock()`'s
   // config does not itself enforce it.
-  // Set for a function module only, and read only for one.
+  // Set for a function module or a function include only, and read only
+  // for one.
   let functionGroupName = '';
   let functionModuleName = '';
+  let functionIncludeName = '';
   if (objectType === 'function_module') {
     if (!object_name.toUpperCase().includes('|')) {
       return {
@@ -157,6 +160,16 @@ export function lockRequest(
       } as const;
     }
     [functionGroupName, functionModuleName] = object_name
+      .toUpperCase()
+      .split('|');
+  }
+  if (objectType === 'function_include') {
+    if (!object_name.toUpperCase().includes('|')) {
+      return {
+        refused: 'Function include name must be in format GROUP|INCLUDE_NAME',
+      } as const;
+    }
+    [functionGroupName, functionIncludeName] = object_name
       .toUpperCase()
       .split('|');
   }
@@ -236,6 +249,14 @@ export function lockRequest(
                   { analyse: analyseLock },
                 ),
           );
+        case 'function_include':
+          // The function include's own lock, as UpdateFunctionInclude takes it.
+          return client
+            .getFunctionInclude(resultsFor(functionIncludeDocuments))
+            .lock(
+              { functionGroupName, includeName: functionIncludeName },
+              { analyse: analyseLock },
+            );
         case 'table':
           return client
             .getTable(resultsFor(tableDocuments))

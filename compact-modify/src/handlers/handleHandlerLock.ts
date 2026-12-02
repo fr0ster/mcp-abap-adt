@@ -15,6 +15,7 @@ import { type HandlerContext, variantOf } from '@mcp-abap-adt/lib/handlers';
 import { lockObjectAnswering } from '@mcp-abap-adt/lib/handlers/write';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import type * as z from 'zod';
+import { lockedNameOf } from './lockedName';
 import { unlockAction } from './unlockAction';
 
 export const TOOL_DEFINITION = {
@@ -49,6 +50,7 @@ export async function handleHandlerLock(
     return unlockAction(context, {
       object_type: args.object_type,
       object_name: args.object_name,
+      function_group_name: args.function_group_name,
       lock_handle: args.lock_handle,
     });
   }
@@ -70,6 +72,9 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
   const legacy = subResourceRefusal(context, member);
   if (legacy !== undefined) return return_error(new Error(legacy));
 
+  const name = lockedNameOf(member, args.object_name, args.function_group_name);
+  if (name instanceof Error) return return_error(name);
+
   // A lock this instance cannot keep could not be written or released
   // under its handle here (`lockHeldHere`): none is taken.
   if (context.heldLocks === undefined) {
@@ -85,7 +90,7 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
   const session = member === 'PACKAGE' ? 'own' : 'main';
   return lockObjectAnswering(
     context,
-    { object_name: args.object_name, object_type: COMPACT_LOCK_KINDS[member] },
+    { object_name: name, object_type: COMPACT_LOCK_KINDS[member] },
     'HandlerLock',
     (lockHandle): HeldLockAnswer =>
       lockHandle !== '' && context.state !== undefined

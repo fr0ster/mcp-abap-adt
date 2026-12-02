@@ -14,7 +14,7 @@
   {
     "group": "compact",
     "name": "HandlerLock",
-    "inputs": "object_type*, object_name*, action, lock_handle, super_package",
+    "inputs": "object_type*, object_name*, action, lock_handle, super_package, function_group_name",
     "available_in": "cloud, onprem"
   },
   {

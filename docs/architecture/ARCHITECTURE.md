@@ -519,13 +519,16 @@ answers exactly as without the buffer, never with the metadata request's failure
 | stdio | one buffer, made at start | the process |
 | SSE | one per SSE connection's instance | the connection |
 | Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
-| embedder | `EmbeddableMcpServer`'s `readBuffer` (`InstanceReadBuffer \| false`); absent, the instance makes its own (`DEFAULT_READ_BUFFER_MB`); `readBufferOnlyWhileHolding: true` (26.0.2) reads through it only while the instance holds state, as the Streamable HTTP pool | the embedder's instance; one buffer per instance, never passed to another |
+| embedder | the embedder: one `InstanceReadBuffer` per long session, its scope (`buffer.scope(<session key>)`) handed to every instance of the session as `EmbeddableMcpServer`'s `readBuffer` (or to every call as `HandlerContext.readBuffer`); absent, no buffer | the long session, whatever instances and connections its calls use |
 
-- **One scope per instance.** A call reads through `HandlerContext.readBuffer`, the instance's
-  buffer under the instance's one scope (`BaseMcpServer.readBufferScope`, keyed by the instance
-  itself): every call of an instance reads the same kept texts — a kept Streamable HTTP
-  instance (a long session), an SSE stream, the stdio process, an embedder's instance — so within
-  a long session a renewed password or token changes nothing.
+- **One scope per instance, or the session's.** A call reads through `HandlerContext.readBuffer`:
+  in the binaries the instance's buffer under the instance's one scope
+  (`BaseMcpServer.readBufferScope`, keyed by the instance itself), so every call of an instance
+  reads the same kept texts — a kept Streamable HTTP instance (a long session), an SSE stream, the
+  stdio process; for an embedder the session's scope it hands each instance
+  (`BaseMcpServer`'s `readBufferScope` option), so the instances a session builds per request,
+  each with its own connection, share what the session kept. Within a long session a renewed
+  password or token changes nothing.
 - **Only the call's own HTTP connection.** The members factory buffers only `context.connection`
   when it is not RFC; the analyzer's navigation `$batch`, an envelope, batch mode's and read
   envelopes' recorded calls read whole.

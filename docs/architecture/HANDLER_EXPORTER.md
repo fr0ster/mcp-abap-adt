@@ -402,14 +402,19 @@ read given an `envelope_handle`, answer `envelopes_unavailable`. See
 
 ## The read buffer
 
-`EmbeddableMcpServer`'s `readBuffer` option (`InstanceReadBuffer | false`,
-`@mcp-abap-adt/lib/embeddable`) is the instance's read buffer: the sources
-and class outlines the source-parts reads (`GetSourcePart`,
-`GetObjectOutline`, compact `HandlerGetPartial`) keep, each used only when SAP
-answers `304 Not Modified` to the conditional read standing for it on that
-call. Absent: the instance makes its own with `DEFAULT_READ_BUFFER_MB` (64).
-`false`: none, every read is whole. One buffer per instance, and the bound is
-each instance's: N instances hold up to N times it:
+The read buffer keeps the sources and class outlines the source-parts reads
+(`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`) fetched,
+each used only when SAP answers `304 Not Modified` to the conditional read
+standing for it on that call. It belongs to a long session, not to an
+instance: an embedder builds an instance per request with that request's
+connection, so the embedder holds the buffer for the session and hands its
+scope to every instance — or every handler call — of that session. Each call
+reads through it over its own HTTP connection (RFC and every envelope read
+whole), so calls on different connections share what the session kept.
+
+`EmbeddableMcpServer`'s `readBuffer` option takes that scope
+(`ReadBufferScope`, `@mcp-abap-adt/lib/embeddable`). Absent: no buffer,
+every read is whole.
 
 ```typescript
 import {
@@ -417,28 +422,29 @@ import {
   InstanceReadBuffer,
 } from "@mcp-abap-adt/lib/embeddable";
 
+// Once per long session (one SAP user's):
+const sessionBuffer = new InstanceReadBuffer({ maxMegabytes: 64 });
+const sessionScope = sessionBuffer.scope(sessionKey);
+
+// Per request, with that request's connection:
 const server = new EmbeddableMcpServer({
   connection,
   systemType: "onprem",
-  readBuffer: new InstanceReadBuffer({ maxMegabytes: 128 }), // this instance's alone
+  readBuffer: sessionScope,
 });
 ```
 
-The buffer belongs to the instance: every call of the instance reads the
-same kept texts, and an instance reads through the buffer over its own HTTP connection only (RFC and every
-envelope read whole). A buffer is made for one instance and never passed to
-another, as `heldLocks` and `envelopes`: nothing checks it at run time. An
-instance serves the SAP user its connection runs as; a host that serves
-several users gives each its own instance, connection and buffer.
-`readBufferOnlyWhileHolding: true` (since 26.0.2; default `false`) makes a
-call read through the buffer only while the instance already holds state at
-the call's start (`holdsState()`: a long session, held locks, an open batch or the answers it kept, an open envelope, a taken debugger); any other call reads whole and sends no class metadata
-request. It is for a host whose instance lasts one request unless it holds
-state, as the Streamable HTTP pool states it: such a call could never use
-what it keeps. A host that keeps its instances between calls leaves it unset.
-`HandlerExporter` takes no read buffer: on `getHandlerEntries()` and
-`registerOnServer` its calls read whole; a registry from `createRegistry()`
+A host calling handlers from `HandlerExporter` with its own
+`HandlerContext` puts the same scope in the context's `readBuffer`;
+without it the calls read whole, and a registry from `createRegistry()`
 reads through the buffer of the server it is handed to.
+
+A session belongs to one SAP user: its scope is never handed to another
+user's instances or calls (nothing checks it at run time, as `heldLocks` and
+`envelopes`). One buffer may hold several sessions' scopes
+(`buffer.scope(keyA)`, `buffer.scope(keyB)`): they keep apart and share the
+buffer's bound. The session's end is the embedder's: dropping the session's buffer frees
+what it kept.
 
 ## Logging
 

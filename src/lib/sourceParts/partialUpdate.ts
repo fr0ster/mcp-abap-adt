@@ -684,11 +684,15 @@ function refusedAnswer(
   };
 }
 
-/** What runs before any request: a refusal, or the row's calls. */
+/**
+ * What runs before any request: a refusal, or the row to write. The row's
+ * clients are built inside `answer()` (`rowCalls`), so a client that cannot
+ * be built (a program row on a cloud connection) is answered, not thrown.
+ */
 function beforeAnyRequest(
   context: HandlerContext,
   input: PartialUpdateInput,
-): { refused: McpResult } | { calls: RowCalls } {
+): { refused: McpResult } | { writable: WritableInclude } {
   const legacy = legacyRefusal(context);
   if (legacy !== undefined) return { refused: legacy };
   if (input.edits.length === 0) {
@@ -696,7 +700,7 @@ function beforeAnyRequest(
   }
   const writable = writableIncludeOf(input.object, input.include);
   if ('code' in writable) return { refused: refusalAnswer(writable) };
-  return { calls: rowCalls(context, writable, input.transportRequest) };
+  return { writable };
 }
 
 type Keep = (
@@ -770,8 +774,8 @@ export async function updateOwnLocked(
 ): Promise<McpResult> {
   const before = beforeAnyRequest(context, input);
   if ('refused' in before) return before.refused;
-  const { calls } = before;
   return answered('UpdateSourcePart', input, async (keep) => {
+    const calls = rowCalls(context, before.writable, input.transportRequest);
     if (calls.groupCheck !== undefined) {
       const checked = await calls.groupCheck();
       if (!checked.ok) return checked;
@@ -803,8 +807,12 @@ export async function updateUnderHandle(
 ): Promise<McpResult> {
   const before = beforeAnyRequest(context, input);
   if ('refused' in before) return before.refused;
-  const { checkAfterWrite: _check, ...calls } = before.calls;
   return answered('HandlerUpdatePartial', input, async (keep) => {
+    const { checkAfterWrite: _check, ...calls } = rowCalls(
+      context,
+      before.writable,
+      input.transportRequest,
+    );
     if (calls.groupCheck !== undefined) {
       const checked = await calls.groupCheck();
       if (!checked.ok) return checked;

@@ -1042,6 +1042,24 @@ describe('activate: true', () => {
 // ---------------------------------------------------------------------------
 
 describe('refusals before any request', () => {
+  it('a program row on a cloud connection: answered, never rejected, nothing sent', async () => {
+    const program = ROWS.find((row) => row.name === 'program');
+    assert.ok(program !== undefined);
+    for (const run of [
+      (context: HandlerContext) =>
+        updateOwnLocked(context, inputOf(program), false),
+      (context: HandlerContext) =>
+        updateUnderHandle(context, inputOf(program), 'HANDLE'),
+    ]) {
+      const ours = routed();
+      declareSystemKind(ours.connection, 'cloud');
+      const answer = await run(contextOver(ours.connection));
+      assert.equal(answer.isError, true);
+      assert.match(answer.content[0]?.text ?? '', /variant_not_served/);
+      assert.deepStrictEqual(ours.sent, []);
+    }
+  });
+
   it('edits_empty: from parsedEditsOf, and from the sequence, nothing sent', async () => {
     assert.deepStrictEqual(parsedEditsOf([]), { code: 'edits_empty' });
     const ours = routed();

@@ -83,8 +83,8 @@ does not see it and cannot call it. No call checks a deny list.
   under its own type (a program include as `INCLUDE`, a function module as `FUNCTION_MODULE`,
   a function group's includes as `FUNCTION_GROUP`). A class's local includes and the classes
   written as class includes have no type of their own there, so a denial of `HandlerUpdate.LOCAL_TYPES`,
-  `.LOCAL_DEFINITIONS`, `.LOCAL_MACROS`, `.LOCAL_TEST_CLASS`, `.BEHAVIOR_IMPLEMENTATION` or
-  `.CDS_UNIT_TEST` removes HandlerUpdatePartial's `CLASS`.
+  `.LOCAL_DEFINITIONS`, `.LOCAL_MACROS`, `.LOCAL_TEST_CLASS`, `.BEHAVIOR_IMPLEMENTATION`,
+  `.UNIT_TEST` or `.CDS_UNIT_TEST` removes HandlerUpdatePartial's `CLASS`.
 - **`UpdateSourcePart` inherits the full sets' `Update<Type>` denials, include by include.** An
   entry naming `UpdateSourcePart` (or a prefix such as `Update*`) removes it. An entry naming
   another `Update<Type>` closes exactly the includes that tool writes:
@@ -92,17 +92,19 @@ does not see it and cannot call it. No call checks a deny list.
   | Denied | Closed in `UpdateSourcePart` |
   |---|---|
   | `UpdateClass` | a class's main source (`CLAS/OC`, `…/source/main`) |
-  | `UpdateLocalTypes` | a class's `…/includes/implementations` |
+  | `UpdateLocalTypes`, `UpdateBehaviorImplementation` | a class's `…/includes/implementations` (any class) |
   | `UpdateLocalDefinitions` | a class's `…/includes/definitions` |
   | `UpdateLocalMacros` | a class's `…/includes/macros` |
-  | `UpdateLocalTestClass` | a class's `…/includes/testclasses` |
+  | `UpdateLocalTestClass`, `UpdateUnitTest`, `UpdateCdsUnitTest` | a class's `…/includes/testclasses` (any class) |
   | `UpdateInterface` | an interface (`INTF/OI`) |
   | `UpdateProgram` | a program's main source (`PROG/P`) |
-  | `UpdateInclude` | a program include, under `PROG/P` or `PROG/I` |
-  | `UpdateFunctionInclude` | a function group's include (`FUGR/F`) |
+  | `UpdateInclude`, `UpdateProgramUnitTest` | a program include, under `PROG/P` or `PROG/I` (any include) |
+  | `UpdateFunctionInclude`, `UpdateFunctionGroupUnitTest` | a function group's include (`FUGR/F`, any include) |
   | `UpdateFunctionModule` | a function module, under `FUGR/F` or `FUGR/FF` |
 
-  A prefix closes every row it names (`UpdateLocal*` the four local includes). The include is
+  A tool whose object the link cannot tell (a behaviour pool, a class's or a CDS view's tests, a
+  report's or a function group's test include) closes its row for every object, coarsely. A
+  prefix closes every row it names (`UpdateLocal*` the four local includes). The include is
   named by its link, which the schema cannot express, so a closed include is refused per call
   before any request: `include_denied`, with `include` and the denied `tool`. A variant with
   every row closed drops out of the tool's `available_in`; with every row closed on both, the

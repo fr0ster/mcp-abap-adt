@@ -93,13 +93,17 @@ types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includ
     the allowed requests; no package is checked. In compact, a `HandlerUpdate` denial — the whole
     tool or one type — closes `HandlerUpdatePartial` for the same type, and a denial of
     `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`,
-    `BEHAVIOR_IMPLEMENTATION` or `CDS_UNIT_TEST` closes its `CLASS`. In the full sets an
+    `BEHAVIOR_IMPLEMENTATION`, `UNIT_TEST` or `CDS_UNIT_TEST` closes its `CLASS`. In the full sets an
     `Update<Type>` denial closes the includes that tool writes, and only those: `UpdateClass` a
     class's main source, `UpdateLocalTypes` / `UpdateLocalDefinitions` / `UpdateLocalMacros` /
     `UpdateLocalTestClass` the matching local include, `UpdateInterface` an interface,
     `UpdateProgram` a program's main source, `UpdateInclude` a program include (under `PROG/P` or
     `PROG/I`), `UpdateFunctionInclude` a function group's include, `UpdateFunctionModule` a
-    function module (under `FUGR/F` or `FUGR/FF`); a prefix (`UpdateLocal*`) closes every row it
+    function module (under `FUGR/F` or `FUGR/FF`); coarsely, where the link cannot tell the
+    object's kind, `UpdateBehaviorImplementation` a class's implementations include,
+    `UpdateUnitTest` / `UpdateCdsUnitTest` a class's testclasses include, `UpdateProgramUnitTest`
+    a program include, `UpdateFunctionGroupUnitTest` a function include, each of any object; a
+    prefix (`UpdateLocal*`) closes every row it
     names. A closed include is refused per call before any request (`include_denied`, naming the
     denied `tool`); a variant with every row closed drops out of `available_in`, and with every
     row closed on both `UpdateSourcePart` is left out

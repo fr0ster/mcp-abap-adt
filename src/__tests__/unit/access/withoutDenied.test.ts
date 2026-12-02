@@ -260,6 +260,7 @@ describe('withoutDenied', () => {
       'LOCAL_MACROS',
       'LOCAL_TEST_CLASS',
       'BEHAVIOR_IMPLEMENTATION',
+      'UNIT_TEST',
       'CDS_UNIT_TEST',
     ]) {
       it(`${local} denied: CLASS gone, the rest kept`, () => {
@@ -419,6 +420,32 @@ describe('withoutDenied', () => {
       });
     }
 
+    /**
+     * The writers whose object kind the link cannot tell: each closes the
+     * row of the writer named beside it, of any object, coarsely.
+     */
+    const COARSE: readonly [string, string][] = [
+      ['UpdateBehaviorImplementation', 'UpdateLocalTypes'],
+      ['UpdateUnitTest', 'UpdateLocalTestClass'],
+      ['UpdateCdsUnitTest', 'UpdateLocalTestClass'],
+      ['UpdateProgramUnitTest', 'UpdateInclude'],
+      ['UpdateFunctionGroupUnitTest', 'UpdateFunctionInclude'],
+    ];
+    for (const [tool, rowOf] of COARSE) {
+      it(`${tool} denied: the rows ${rowOf} writes refused, naming ${tool}; every other row open`, async () => {
+        const entry = full(tool);
+        for (const [other, args] of ROWS) {
+          assert.deepEqual(
+            await codeOf(entry, args),
+            other === rowOf
+              ? { code: 'include_denied', tool }
+              : { code: 'edits_empty', tool: undefined },
+            `${other} ${String(args.include)}`,
+          );
+        }
+      });
+    }
+
     it('a prefix closes every row it names: UpdateLocal* the four local includes', async () => {
       const entry = full('UpdateLocal*');
       for (const [tool, args] of ROWS) {
@@ -458,7 +485,7 @@ describe('withoutDenied', () => {
     });
 
     it('a denial naming no writer leaves every row open', async () => {
-      const entry = full('DeleteClass', 'UpdateClassLow');
+      const entry = full('DeleteClass', 'UpdateDdl');
       assert.deepEqual(entry.toolDefinition.available_in, ['onprem', 'cloud']);
       for (const [tool, args] of ROWS) {
         assert.equal((await codeOf(entry, args)).code, 'edits_empty', tool);

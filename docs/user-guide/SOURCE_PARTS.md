@@ -305,8 +305,10 @@ Only `transport_request` is checked against the allowed requests, as for
 every `Update<Type>`; no package is checked. In compact, a `HandlerUpdate`
 denial — the whole tool or one type — closes `HandlerUpdatePartial` for the
 same type, and a denial of `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`,
-`LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION` or `CDS_UNIT_TEST` closes its
-`CLASS` ([ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)).
+`LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION`, `UNIT_TEST` or `CDS_UNIT_TEST`
+closes its `CLASS`. In the full sets a denial of an `Update<Type>` tool closes,
+in `UpdateSourcePart`, the includes that tool writes
+([ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)).
 
 ## Batch mode
 

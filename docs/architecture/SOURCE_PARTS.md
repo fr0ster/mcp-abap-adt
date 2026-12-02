@@ -1037,15 +1037,19 @@ tool takes it.
   ([ACCESS_RESTRICTIONS.md](../user-guide/ACCESS_RESTRICTIONS.md)).
 - **Compact denials carry over.** A `HandlerUpdate` denial — the whole tool, or one type — closes
   `HandlerUpdatePartial` for the same type; a denial of `LOCAL_TYPES`, `LOCAL_DEFINITIONS`,
-  `LOCAL_MACROS`, `LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION` or `CDS_UNIT_TEST` (each written
-  as a class include) closes its `CLASS`.
+  `LOCAL_MACROS`, `LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION`, `UNIT_TEST` or `CDS_UNIT_TEST`
+  (each written as a class include) closes its `CLASS`.
 - **Full-set denials carry over, include by include** (`src/lib/access/partialUpdateRows.ts`).
   `UpdateSourcePart` is removed by its own name; a denial of the `Update<Type>` tool that writes
   a row closes that row alone: `UpdateClass` the class main source, `UpdateLocalTypes` /
   `UpdateLocalDefinitions` / `UpdateLocalMacros` / `UpdateLocalTestClass` the implementations /
   definitions / macros / testclasses include, `UpdateInterface`, `UpdateProgram` the program's
   main source, `UpdateInclude` a program include, `UpdateFunctionInclude` a function include,
-  `UpdateFunctionModule` a function module. The row is known only from the `include` link, so a
+  `UpdateFunctionModule` a function module. Where the link cannot tell the object's kind the close
+  is coarse: `UpdateBehaviorImplementation` closes the implementations include of any class,
+  `UpdateUnitTest` and `UpdateCdsUnitTest` the testclasses include of any class,
+  `UpdateProgramUnitTest` any program include, `UpdateFunctionGroupUnitTest` any function
+  include. The row is known only from the `include` link, so a
   closed row is refused per call before any request (`include_denied`, `include`, `tool`); a
   variant with every row closed drops out of `available_in`, and the tool is left out when that
   holds on both.

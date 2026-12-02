@@ -2,7 +2,12 @@
  * The full set's `Update<Type>` denials carried onto `UpdateSourcePart`,
  * row by row (spec §3): a denied tool closes exactly the includes it writes
  * — `UpdateClass` the class's main source, `UpdateLocalTypes` its
- * implementations include, … — and nothing else. A row is named by the
+ * implementations include, … — and nothing else. Where the link cannot tell
+ * the object's kind, the close is coarse: `UpdateBehaviorImplementation`
+ * closes the implementations include of any class, `UpdateUnitTest` and
+ * `UpdateCdsUnitTest` the test classes include of any class,
+ * `UpdateProgramUnitTest` any program include, `UpdateFunctionGroupUnitTest`
+ * any function include. A row is named by the
  * include link, which no schema can express, so the narrowed tool refuses a
  * closed row per call, before any request (`include_denied`); a variant on
  * which every row is closed is no longer offered, and the tool is left out
@@ -22,18 +27,22 @@ import {
 } from '../sourceParts/writableIncludes.js';
 import { type DeniedActions, namesText } from './deniedActions.js';
 
-/** The full-set tool that writes each row of `UpdateSourcePart`. */
-export const ROW_WRITERS: { readonly [R in WritableRow]: string } = {
-  class_main: 'UpdateClass',
-  class_implementations: 'UpdateLocalTypes',
-  class_definitions: 'UpdateLocalDefinitions',
-  class_macros: 'UpdateLocalMacros',
-  class_testclasses: 'UpdateLocalTestClass',
-  interface: 'UpdateInterface',
-  program: 'UpdateProgram',
-  program_include: 'UpdateInclude',
-  function_include: 'UpdateFunctionInclude',
-  function_module: 'UpdateFunctionModule',
+/** The full-set tools that write each row of `UpdateSourcePart`. */
+export const ROW_WRITERS: { readonly [R in WritableRow]: readonly string[] } = {
+  class_main: ['UpdateClass'],
+  class_implementations: ['UpdateLocalTypes', 'UpdateBehaviorImplementation'],
+  class_definitions: ['UpdateLocalDefinitions'],
+  class_macros: ['UpdateLocalMacros'],
+  class_testclasses: [
+    'UpdateLocalTestClass',
+    'UpdateUnitTest',
+    'UpdateCdsUnitTest',
+  ],
+  interface: ['UpdateInterface'],
+  program: ['UpdateProgram'],
+  program_include: ['UpdateInclude', 'UpdateProgramUnitTest'],
+  function_include: ['UpdateFunctionInclude', 'UpdateFunctionGroupUnitTest'],
+  function_module: ['UpdateFunctionModule'],
 };
 
 type PartType = (typeof UPDATE_PART_TYPES)[ProjectionVariant][number];
@@ -54,20 +63,23 @@ const TYPE_ROWS: { readonly [T in PartType]: readonly WritableRow[] } = {
   'FUGR/FF': ['function_module'],
 };
 
-/** The rows whose writer a `Tool` / `Prefix*` entry of `denied` names. */
-export function closedRows(denied: DeniedActions): ReadonlySet<WritableRow> {
-  const closed = new Set<WritableRow>();
+/**
+ * The rows whose writer a `Tool` / `Prefix*` entry of `denied` names, each
+ * with the first such writer.
+ */
+export function closedRows(
+  denied: DeniedActions,
+): ReadonlyMap<WritableRow, string> {
+  const closed = new Map<WritableRow, string>();
   for (const row of Object.values(TYPE_ROWS).flat()) {
-    const tool = ROW_WRITERS[row];
-    if (
+    const tool = ROW_WRITERS[row].find((writer) =>
       denied.some(
         (entry) =>
           entry.value === undefined &&
-          namesText(entry.tool, entry.toolIsPrefix, tool),
-      )
-    ) {
-      closed.add(row);
-    }
+          namesText(entry.tool, entry.toolIsPrefix, writer),
+      ),
+    );
+    if (tool !== undefined) closed.set(row, tool);
   }
   return closed;
 }
@@ -75,7 +87,7 @@ export function closedRows(denied: DeniedActions): ReadonlySet<WritableRow> {
 /** Whether a row is left on `variant`. */
 function openOn(
   variant: ProjectionVariant,
-  closed: ReadonlySet<WritableRow>,
+  closed: ReadonlyMap<WritableRow, string>,
 ): boolean {
   return UPDATE_PART_TYPES[variant].some((type) =>
     TYPE_ROWS[type].some((row) => !closed.has(row)),
@@ -88,7 +100,7 @@ function openOn(
  */
 export function withClosedRows(
   entry: HandlerEntry,
-  closed: ReadonlySet<WritableRow>,
+  closed: ReadonlyMap<WritableRow, string>,
 ): HandlerEntry | undefined {
   if (closed.size === 0) return entry;
   const onprem = openOn('onprem', closed);
@@ -111,11 +123,12 @@ export function withClosedRows(
       const object = sourceObjectOf(parsed.data);
       if (object instanceof Error) return original(context, args);
       const writable = writableIncludeOf(object, parsed.data.include);
-      if ('row' in writable && closed.has(writable.row)) {
+      const tool = 'row' in writable ? closed.get(writable.row) : undefined;
+      if (tool !== undefined) {
         return refusalAnswer({
           code: 'include_denied',
           include: parsed.data.include,
-          tool: ROW_WRITERS[writable.row],
+          tool,
         });
       }
       return original(context, args);

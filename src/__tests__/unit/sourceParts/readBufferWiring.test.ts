@@ -194,8 +194,8 @@ describe('which connections read through the buffer (codeAnalyzerOf)', () => {
   });
 });
 
-describe('whose entries a call reads: the identity scope', () => {
-  it('two identities on one buffer never share an entry', async () => {
+describe('whose entries a call reads: the scope', () => {
+  it('two scopes on one buffer never share an entry', async () => {
     const kept = new InstanceReadBuffer({ maxMegabytes: 1 });
     const a = httpConnection(BUFFERED_ANSWERS);
     const b = httpConnection(BUFFERED_ANSWERS);
@@ -212,7 +212,7 @@ describe('whose entries a call reads: the identity scope', () => {
     assert.deepStrictEqual(sent(b), BUFFERED_SENT);
   });
 
-  it('the same identity reuses what it kept, over another connection', async () => {
+  it('the same scope reuses what it kept, over another connection', async () => {
     const kept = new InstanceReadBuffer({ maxMegabytes: 1 });
     const first = httpConnection(BUFFERED_ANSWERS.slice(0, 2));
     await readClass(
@@ -225,7 +225,7 @@ describe('whose entries a call reads: the identity scope', () => {
     assert.deepStrictEqual(sent(second), [[CLASS_URL, 'm1']]);
   });
 
-  it('an object identity is its own, apart from another object and from any string', async () => {
+  it('an object scope key is its own, apart from another object and from any string', async () => {
     const kept = new InstanceReadBuffer({ maxMegabytes: 1 });
     const one = httpConnection(BUFFERED_ANSWERS);
     for (let call = 0; call < 2; call += 1)
@@ -341,6 +341,19 @@ describe("the embedder's buffer (EmbeddableMcpServer readBuffer)", () => {
     const connection = httpConnection(WHOLE_ANSWERS);
     await callTimes(wiredServer(connection, { readBuffer: false }), 2);
     assert.deepStrictEqual(sent(connection), WHOLE_SENT);
+  });
+
+  it('two instances given the same buffer keep apart: each reads through its own scope', async () => {
+    // A buffer is made for one instance; given to two anyway, the second
+    // instance's first read is still not conditional, though the first
+    // instance kept the same class in that buffer.
+    const readBuffer = new InstanceReadBuffer({ maxMegabytes: 1 });
+    const first = httpConnection(BUFFERED_ANSWERS);
+    await callTimes(wiredServer(first, { readBuffer }), 2);
+    const second = httpConnection(BUFFERED_ANSWERS);
+    await callTimes(wiredServer(second, { readBuffer }), 2);
+    assert.deepStrictEqual(sent(first), BUFFERED_SENT);
+    assert.deepStrictEqual(sent(second), BUFFERED_SENT);
   });
 
   it('absent gives one per instance', async () => {

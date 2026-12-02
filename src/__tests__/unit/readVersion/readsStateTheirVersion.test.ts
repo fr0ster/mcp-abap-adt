@@ -396,6 +396,17 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
       ],
     },
   },
+  // A part of a class's main include: the base reads under the lock, at
+  // active and inactive (the hash differs: source_changed, then no write).
+  UpdateSourcePart: {
+    args: {
+      object_type: 'CLAS/OC',
+      object_name: 'CLAS_A',
+      include: '/sap/bc/adt/oo/classes/clas_a/source/main',
+      source_hash: 'h',
+      edits: [{ relative_to: 'include', diff: '@@ -1,1 +1,1 @@\n-a\n+b\n' }],
+    },
+  },
   // A setting to write: the patch reads the working area first.
   UpdateTableSettings: {
     args: { table_name: 'TABL_A', data_class: 'APPL0', activate: false },

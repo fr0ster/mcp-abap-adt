@@ -148,7 +148,8 @@ describe('the coverage ledger guard', () => {
     // Type groups (24.3.0): eight full tools, eight more. The ABAP keyword
     // documentation (24.3.0): one more.
     // HandlerGetPartial: one more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 344);
+    // UpdateSourcePart: one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 345);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

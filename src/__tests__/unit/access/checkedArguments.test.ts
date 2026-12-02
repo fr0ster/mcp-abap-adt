@@ -109,6 +109,7 @@ const FULL: ReadonlyArray<readonly [readonly string[], readonly string[]]> = [
       'DeleteLocalMacros',
       'UpdateInclude',
       'UpdateIncludeMetadata',
+      'UpdateSourcePart',
       'DeleteInclude',
       'UpdateTypeGroup',
       'DeleteTypeGroup',

@@ -443,6 +443,10 @@ import {
   handleActivateServiceDefinition,
 } from '../../../handlers/service_definition/low/handleActivateServiceDefinition';
 import {
+  handleUpdateSourcePart,
+  TOOL_DEFINITION as UpdateSourcePart_Tool,
+} from '../../../handlers/source/high/handleUpdateSourcePart';
+import {
   TOOL_DEFINITION as CheckStructure_Tool,
   handleCheckStructure,
 } from '../../../handlers/structure/high/handleCheckStructure';
@@ -952,6 +956,7 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       defineTool(CreateInclude_Tool, handleCreateInclude),
       defineTool(UpdateInclude_Tool, handleUpdateInclude),
       defineTool(UpdateIncludeMetadata_Tool, handleUpdateIncludeMetadata),
+      defineTool(UpdateSourcePart_Tool, handleUpdateSourcePart),
       defineTool(DeleteInclude_Tool, handleDeleteInclude),
       defineTool(CreateTypeGroup_Tool, handleCreateTypeGroup),
       defineTool(UpdateTypeGroup_Tool, handleUpdateTypeGroup),

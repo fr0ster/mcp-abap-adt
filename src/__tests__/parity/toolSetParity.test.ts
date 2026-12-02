@@ -974,7 +974,8 @@ for (const transportName of [
         // CreateTypeGroup, UpdateTypeGroup, DeleteTypeGroup and
         // ActivateTypeGroup, eight more.
         // The ABAP keyword documentation (24.3.0): one more.
-        assert.equal(full.tools.length, onStdio ? 295 : onHttp ? 295 : 293);
+        // UpdateSourcePart (26.1.0): one more.
+        assert.equal(full.tools.length, onStdio ? 296 : onHttp ? 296 : 294);
         {
           const actual = full.tools;
           for (const expected of [

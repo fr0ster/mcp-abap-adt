@@ -302,6 +302,7 @@ const JSON_ANSWERING: readonly string[] = [
   'UpdateProgramUnitTest',
   'UpdateServiceBinding',
   'UpdateServiceDefinition',
+  'UpdateSourcePart',
   'UpdateStructure',
   'UpdateTable',
   'UpdateTableSettings',
@@ -435,6 +436,8 @@ for (const [fixture, declaring] of [
   // `answer()` in the file, so there is nothing to iterate and nothing to
   // report — indistinguishable from correct.
   ['declares-no-answer-call', ['FixtureDeclaresNoAnswerCall']],
+  // A handler that hands the library a fixed level instead of detailOf(args).
+  ['declares-hands-fixed-detail', ['FixtureHandsFixedDetail']],
   ['declares-debug-fixed-level', ['FixtureDebugFixedLevel']],
   ['declares-reading-at-fixed-level', ['FixtureReadingAtFixedLevel']],
   ['declares-uncalled-selector', ['FixtureUncalledSelector']],
@@ -477,6 +480,16 @@ it('accepts a tool that hands its arguments, whole, to the handler that reads de
     detailWiring(
       ['src/__tests__/fixtures/detail/declares-delegates-args.ts'],
       new Set(['FixtureDelegatesArgs']),
+    ),
+    [],
+  );
+});
+
+it('accepts a tool that hands detailOf(args) to the library function that answers', () => {
+  assert.deepStrictEqual(
+    detailWiring(
+      ['src/__tests__/fixtures/detail/declares-hands-detail-on.ts'],
+      new Set(['FixtureHandsDetailOn']),
     ),
     [],
   );

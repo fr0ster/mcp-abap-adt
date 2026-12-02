@@ -460,7 +460,8 @@ export function detailWiring(
       calls.length === 0 &&
       debugCalls.length === 0 &&
       !handlerSelectsAnswer(source) &&
-      !handlerDelegatesArgs(source)
+      !handlerDelegatesArgs(source) &&
+      !handlerHandsDetailOn(source)
     ) {
       offenders.push(
         `${file} — tool declares detail and the handler never calls answer()`,
@@ -793,6 +794,59 @@ function handlerDelegatesArgs(source: ts.SourceFile): boolean {
         return true;
       }
     }
+  }
+  return false;
+}
+
+/**
+ * Whether an exported `handle…` function hands the level asked for on to the
+ * function of the library that answers: a call in its body with an object
+ * argument whose `detail` is `detailOf(<its args parameter>)` — the partial
+ * update's `updateOwnLocked(context, { …, detail: detailOf(args) }, …)`,
+ * whose own `answer()` lives in the library.
+ */
+function handlerHandsDetailOn(source: ts.SourceFile): boolean {
+  for (const statement of source.statements) {
+    if (
+      !ts.isFunctionDeclaration(statement) ||
+      statement.name?.text.startsWith('handle') !== true ||
+      statement.modifiers?.some(
+        (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+      ) !== true ||
+      statement.body === undefined
+    ) {
+      continue;
+    }
+    const argsParameter = statement.parameters[1]?.name;
+    if (argsParameter === undefined || !ts.isIdentifier(argsParameter)) {
+      continue;
+    }
+    const args = argsParameter.text;
+    let found = false;
+    const visit = (node: ts.Node): void => {
+      if (found) return;
+      if (ts.isCallExpression(node)) {
+        for (const argument of node.arguments) {
+          if (!ts.isObjectLiteralExpression(argument)) continue;
+          for (const property of argument.properties) {
+            if (
+              ts.isPropertyAssignment(property) &&
+              property.name.getText() === 'detail' &&
+              isDetailOfCall(property.initializer) &&
+              ts.isCallExpression(property.initializer) &&
+              property.initializer.arguments.length === 1 &&
+              property.initializer.arguments[0]?.getText() === args
+            ) {
+              found = true;
+              return;
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(statement.body);
+    if (found) return true;
   }
   return false;
 }

@@ -4588,6 +4588,19 @@
     ],
     "semantic": "Expose another CDS entity in a service definition: write its new source."
   },
+  "UpdateSourcePart": {
+    "keywords": [
+      "patch",
+      "unified diff",
+      "change one method",
+      "edit part of the source",
+      "source part",
+      "partial update",
+      "large class",
+      "large program"
+    ],
+    "semantic": "Change one method, form, module or a few lines of a large class, interface, program, include or function module by a diff of the part GetSourcePart read, without sending the whole source."
+  },
   "UpdateStructure": {
     "keywords": [
       "update",

@@ -292,6 +292,7 @@
     "UpdateProgramUnitTest": "program_name*, test_class_source*, transport_request, detail, state_handle",
     "UpdateServiceBinding": "service_binding_name*, desired_publication_state*, binding_variant, service_name*, service_version, response_format, detail, state_handle",
     "UpdateServiceDefinition": "service_definition_name*, source_code*, transport_request, activate, detail, state_handle",
+    "UpdateSourcePart": "object_type*, object_name*, function_group, include*, source_hash*, version, edits*, transport_request, activate, detail, state_handle",
     "UpdateStructure": "structure_name*, ddl_code*, transport_request, activate, detail, state_handle",
     "UpdateTable": "table_name*, ddl_code*, transport_request, activate, detail, state_handle",
     "UpdateTableSettings": "table_name*, data_class, size_category, buffering, storage_type, sharing_type, load_unit, translation, logging_enabled, transport_request, activate*, detail, state_handle",

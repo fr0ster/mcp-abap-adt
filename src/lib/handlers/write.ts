@@ -87,6 +87,7 @@ export { handleUpdateServiceBinding } from '../../handlers/service_binding/high/
 export { handleCreateServiceDefinition } from '../../handlers/service_definition/high/handleCreateServiceDefinition.js';
 export { handleDeleteServiceDefinition } from '../../handlers/service_definition/high/handleDeleteServiceDefinition.js';
 export { handleUpdateServiceDefinition } from '../../handlers/service_definition/high/handleUpdateServiceDefinition.js';
+export { handleUpdateSourcePart } from '../../handlers/source/high/handleUpdateSourcePart.js';
 export { handleCreateStructure } from '../../handlers/structure/high/handleCreateStructure.js';
 export { handleDeleteStructure } from '../../handlers/structure/high/handleDeleteStructure.js';
 export { handleUpdateStructure } from '../../handlers/structure/high/handleUpdateStructure.js';

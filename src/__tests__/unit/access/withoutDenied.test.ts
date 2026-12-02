@@ -157,6 +157,40 @@ describe('withoutDenied', () => {
     }
   });
 
+  it('a HandlerUpdate denial closes the partial update of the same types', async () => {
+    assert.equal(
+      namesOf(compact('HandlerUpdate')).includes('HandlerUpdatePartial'),
+      false,
+    );
+    for (const deny of [
+      'HandlerUpdate.CLASS',
+      'HandlerUpdate.CLAS/OC',
+      'HandlerUpdatePartial.CLASS',
+    ]) {
+      const entry = entryOf(compact(deny), 'HandlerUpdatePartial');
+      const types = enumOf(entry.toolDefinition, 'object_type');
+      assert.ok(types.includes('PROGRAM'), deny);
+      assert.equal(types.includes('CLASS'), false, deny);
+      await refuses(entry, {
+        object_type: 'CLASS',
+        object_name: 'ZC',
+        include: '/sap/bc/adt/oo/classes/zc/source/main',
+        source_hash: 'h',
+        edits: [{ relative_to: 'include', diff: '@@ -1,1 +1,1 @@\n-a\n+b\n' }],
+        lock_handle: 'H',
+      });
+    }
+    // A type HandlerUpdate has that the partial update does not leaves it whole.
+    const whole = entryOf(compact('HandlerUpdate.DDL'), 'HandlerUpdatePartial');
+    assert.ok(enumOf(whole.toolDefinition, 'object_type').includes('CLASS'));
+    // The full set keeps its partial update under any compact denial.
+    assert.ok(
+      namesOf(
+        withoutDenied(groupsOf(fullToolSet), denied('HandlerUpdate')),
+      ).includes('UpdateSourcePart'),
+    );
+  });
+
   it('HandlerActivate.CLAS* removes CLASS and CLAS/OC', async () => {
     const entry = entryOf(compact('HandlerActivate.CLAS*'), 'HandlerActivate');
     assert.equal(

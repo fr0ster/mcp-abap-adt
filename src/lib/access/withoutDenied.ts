@@ -55,13 +55,21 @@ function withUnlockAction(denied: DeniedActions): DeniedActions {
   return unlocks.length === 0 ? denied : [...denied, ...unlocks];
 }
 
-/** Keep existing Compact read denials on the new partial-source route. */
-function partialReadDenials(denied: DeniedActions): DeniedActions {
+/**
+ * The denials of the whole-source tool `from` carried onto its partial-source
+ * route `to`: a `from` entry denies all of `to`; a `from.<value>` entry the
+ * source-part types it names, by compact name or ADT code.
+ */
+function partialDenials(
+  denied: DeniedActions,
+  from: string,
+  to: string,
+): DeniedActions {
   const inherited: DeniedEntry[] = [];
   for (const entry of denied) {
-    if (entry.tool !== 'HandlerGet' || entry.toolIsPrefix) continue;
+    if (entry.tool !== from || entry.toolIsPrefix) continue;
     if (entry.value === undefined) {
-      inherited.push({ ...entry, tool: 'HandlerGetPartial' });
+      inherited.push({ ...entry, tool: to });
       continue;
     }
     for (const [name, code] of COMPACT_SOURCE_PART_CODES) {
@@ -71,7 +79,7 @@ function partialReadDenials(denied: DeniedActions): DeniedActions {
       ) {
         inherited.push({
           ...entry,
-          tool: 'HandlerGetPartial',
+          tool: to,
           value: name,
           valueIsPrefix: false,
         });
@@ -79,6 +87,16 @@ function partialReadDenials(denied: DeniedActions): DeniedActions {
     }
   }
   return inherited;
+}
+
+/** Keep existing Compact read denials on the new partial-source route. */
+function partialReadDenials(denied: DeniedActions): DeniedActions {
+  return partialDenials(denied, 'HandlerGet', 'HandlerGetPartial');
+}
+
+/** A Compact write denial closes the partial write of the same types too. */
+function partialUpdateDenials(denied: DeniedActions): DeniedActions {
+  return partialDenials(denied, 'HandlerUpdate', 'HandlerUpdatePartial');
 }
 
 /** Whether a `Tool` / `Prefix*` entry names the tool `name`. */
@@ -250,6 +268,7 @@ function narrowedEntries(
   const denied = [
     ...withUnlockAction(deniedActions),
     ...partialReadDenials(deniedActions),
+    ...partialUpdateDenials(deniedActions),
   ];
   let changed = false;
   const out: HandlerEntry[] = [];

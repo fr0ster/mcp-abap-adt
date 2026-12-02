@@ -56,6 +56,17 @@ function editOf(edit: PartialUpdate['edits'][number]): EditArg {
     : { relative_to: 'include', diff: edit.diff };
 }
 
+/**
+ * The compact type an include of another type's row is written as: a
+ * program's include as INCLUDE, a function group's module as FUNCTION_MODULE.
+ */
+const WRITE_AS: Readonly<
+  Partial<Record<string, 'INCLUDE' | 'FUNCTION_MODULE'>>
+> = {
+  program_include: 'INCLUDE',
+  function_module: 'FUNCTION_MODULE',
+};
+
 export async function handleHandlerUpdatePartial(
   context: HandlerContext,
   args: PartialUpdate,
@@ -92,10 +103,17 @@ export async function handleHandlerUpdatePartial(
     'row' in writable &&
     !COMPACT_PARTIAL_ROWS[args.object_type].includes(writable.row)
   ) {
-    return sourcePartRefusalAnswer({
-      code: 'include_not_member',
-      include: args.include,
-    });
+    const writeAs = WRITE_AS[writable.row];
+    return sourcePartRefusalAnswer(
+      writeAs === undefined
+        ? { code: 'include_not_member', include: args.include }
+        : {
+            code: 'include_not_member',
+            include: args.include,
+            write_as: writeAs,
+            message: `The include is not written as ${args.object_type}: write it with object_type ${writeAs}, nothing was sent.`,
+          },
+    );
   }
   const edits = parsedEditsOf(args.edits.map(editOf));
   if (!Array.isArray(edits)) return sourcePartRefusalAnswer(edits);

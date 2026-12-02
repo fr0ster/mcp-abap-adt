@@ -112,6 +112,17 @@ export type LibRefusal =
    */
   | { code: 'edits_empty' }
   | { code: 'include_not_member'; include: string }
+  /**
+   * A compact partial write of an object under the wrong type (spec §8):
+   * the include is the object's, written as `write_as` (a program's include
+   * as INCLUDE, a function module as FUNCTION_MODULE).
+   */
+  | {
+      code: 'include_not_member';
+      include: string;
+      write_as: 'INCLUDE' | 'FUNCTION_MODULE';
+      message: string;
+    }
   | { code: 'not_writable'; include: string }
   | {
       code: 'source_changed';

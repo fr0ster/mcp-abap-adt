@@ -984,7 +984,7 @@ before the lock sends nothing; after it, nothing is written and `UNLOCK` is sent
 | Code | When | Fields |
 |---|---|---|
 | `edits_empty` | `edits` is empty | — |
-| `include_not_member` | the include is not one of the object's links (§7.2); in compact also an include its type does not write (§7.7) | `include` |
+| `include_not_member` | the include is not one of the object's links (§7.2); in compact also an include its type does not write (§7.7) | `include`; in compact `write_as` when another type writes it |
 | `not_writable` | the function group's main source | `include` |
 | `not_served_on_legacy` | a stated legacy system | — |
 | `diff_malformed` | the grammar (§7.4) | `edit`, `hunk`, `reason` |
@@ -1022,7 +1022,8 @@ its partial write too:
 | `FUNCTION_MODULE` (`function_group_name` required) | the function module | `FUNCTION_MODULE`, `object_name` `GROUP|MODULE` |
 
 A program's include sent as `PROGRAM`, or a function module's link sent as `FUNCTION_GROUP`, is
-`include_not_member`: write it as `INCLUDE` or `FUNCTION_MODULE`. `HandlerLock` gained
+`include_not_member`, its `write_as` naming the type to write it as (`INCLUDE` or
+`FUNCTION_MODULE`). `HandlerLock` gained
 `FUNCTION_INCLUDE` (lock and unlock, on premise and cloud) for this: the function include's own
 lock, the one `UpdateFunctionInclude` takes. It is locked and unlocked only; no other compact
 tool takes it.

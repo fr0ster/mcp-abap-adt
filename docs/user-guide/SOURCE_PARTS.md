@@ -281,7 +281,8 @@ Each object is written under its own type:
 | `FUNCTION_MODULE` | the function module | `FUNCTION_MODULE`: `object_name` `GROUP|MODULE` |
 
 A program's include sent as `PROGRAM`, or a function module sent as
-`FUNCTION_GROUP`, is `include_not_member`: send it under its own type.
+`FUNCTION_GROUP`, is `include_not_member`: send it under its own type, which
+the refusal names in `write_as` (`INCLUDE` or `FUNCTION_MODULE`).
 `HandlerLock` takes `FUNCTION_INCLUDE` (lock and unlock, on premise and cloud)
 for this write.
 

@@ -523,6 +523,9 @@ describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
       {
         code: 'include_not_member',
         include: '/sap/bc/adt/programs/includes/zprog_top/source/main',
+        write_as: 'INCLUDE',
+        message:
+          'The include is not written as PROGRAM: write it with object_type INCLUDE, nothing was sent.',
       },
     ],
     [
@@ -532,7 +535,13 @@ describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
         object_name: 'zfg',
         include: `${FM_URL}/source/main`,
       }),
-      { code: 'include_not_member', include: `${FM_URL}/source/main` },
+      {
+        code: 'include_not_member',
+        include: `${FM_URL}/source/main`,
+        write_as: 'FUNCTION_MODULE',
+        message:
+          'The include is not written as FUNCTION_GROUP: write it with object_type FUNCTION_MODULE, nothing was sent.',
+      },
     ],
     ['edits_empty', callOf(CLASS_ROW, { edits: [] }), { code: 'edits_empty' }],
     [
@@ -547,7 +556,7 @@ describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
       callOf(CLASS_ROW, {
         include: '/sap/bc/adt/oo/classes/zcl_b/source/main',
       }),
-      { code: 'include_not_member' },
+      { code: 'include_not_member', write_as: undefined },
     ],
     [
       'not_writable',

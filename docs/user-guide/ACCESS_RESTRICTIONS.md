@@ -84,9 +84,31 @@ does not see it and cannot call it. No call checks a deny list.
   a function group's includes as `FUNCTION_GROUP`). A class's local includes and the classes
   written as class includes have no type of their own there, so a denial of `HandlerUpdate.LOCAL_TYPES`,
   `.LOCAL_DEFINITIONS`, `.LOCAL_MACROS`, `.LOCAL_TEST_CLASS`, `.BEHAVIOR_IMPLEMENTATION` or
-  `.CDS_UNIT_TEST` removes HandlerUpdatePartial's `CLASS`. In the full sets `UpdateSourcePart` is
-  denied by an entry that names it (`UpdateSourcePart`, or a prefix such as `Update*`); an entry
-  naming another `Update<Type>` does not close it.
+  `.CDS_UNIT_TEST` removes HandlerUpdatePartial's `CLASS`.
+- **`UpdateSourcePart` inherits the full sets' `Update<Type>` denials, include by include.** An
+  entry naming `UpdateSourcePart` (or a prefix such as `Update*`) removes it. An entry naming
+  another `Update<Type>` closes exactly the includes that tool writes:
+
+  | Denied | Closed in `UpdateSourcePart` |
+  |---|---|
+  | `UpdateClass` | a class's main source (`CLAS/OC`, `…/source/main`) |
+  | `UpdateLocalTypes` | a class's `…/includes/implementations` |
+  | `UpdateLocalDefinitions` | a class's `…/includes/definitions` |
+  | `UpdateLocalMacros` | a class's `…/includes/macros` |
+  | `UpdateLocalTestClass` | a class's `…/includes/testclasses` |
+  | `UpdateInterface` | an interface (`INTF/OI`) |
+  | `UpdateProgram` | a program's main source (`PROG/P`) |
+  | `UpdateInclude` | a program include, under `PROG/P` or `PROG/I` |
+  | `UpdateFunctionInclude` | a function group's include (`FUGR/F`) |
+  | `UpdateFunctionModule` | a function module, under `FUGR/F` or `FUGR/FF` |
+
+  A prefix closes every row it names (`UpdateLocal*` the four local includes). The include is
+  named by its link, which the schema cannot express, so a closed include is refused per call
+  before any request: `include_denied`, with `include` and the denied `tool`. A variant with
+  every row closed drops out of the tool's `available_in`; with every row closed on both, the
+  tool is left out. A `Low` tool's denial (`UpdateClassLow`, …) closes nothing here.
+- **`HandlerLock.FUNCTION_INCLUDE` is new in 26.1.0.** No `HandlerLock.<TYPE>` denial written
+  before it closes it: a list that denies lock types one by one adds `HandlerLock.FUNCTION_INCLUDE`.
 - **HandlerLock is narrowed by `action` too.** `HandlerLock.unlock` removes the unlock from the
   `action` enum, the description and the schema (`lock_handle` goes with it); `HandlerLock.lock`
   leaves `action: unlock` required. Both together leave HandlerLock out. `HandlerLock.<TYPE>`

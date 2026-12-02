@@ -274,6 +274,198 @@ describe('withoutDenied', () => {
     }
   });
 
+  describe('a full-set Update<Type> denial closes the rows it writes in UpdateSourcePart', () => {
+    const CLASS_LINK = '/sap/bc/adt/oo/classes/zcl_a';
+    const GROUP_LINK = '/sap/bc/adt/functions/groups/zfg';
+    /** Each row: the tool that writes it, and a call naming its include. */
+    const ROWS: readonly [string, Record<string, unknown>][] = [
+      [
+        'UpdateClass',
+        {
+          object_type: 'CLAS/OC',
+          object_name: 'ZCL_A',
+          include: `${CLASS_LINK}/source/main`,
+        },
+      ],
+      [
+        'UpdateLocalTypes',
+        {
+          object_type: 'CLAS/OC',
+          object_name: 'ZCL_A',
+          include: `${CLASS_LINK}/includes/implementations`,
+        },
+      ],
+      [
+        'UpdateLocalDefinitions',
+        {
+          object_type: 'CLAS/OC',
+          object_name: 'ZCL_A',
+          include: `${CLASS_LINK}/includes/definitions`,
+        },
+      ],
+      [
+        'UpdateLocalMacros',
+        {
+          object_type: 'CLAS/OC',
+          object_name: 'ZCL_A',
+          include: `${CLASS_LINK}/includes/macros`,
+        },
+      ],
+      [
+        'UpdateLocalTestClass',
+        {
+          object_type: 'CLAS/OC',
+          object_name: 'ZCL_A',
+          include: `${CLASS_LINK}/includes/testclasses`,
+        },
+      ],
+      [
+        'UpdateInterface',
+        {
+          object_type: 'INTF/OI',
+          object_name: 'ZIF_A',
+          include: '/sap/bc/adt/oo/interfaces/zif_a/source/main',
+        },
+      ],
+      [
+        'UpdateProgram',
+        {
+          object_type: 'PROG/P',
+          object_name: 'ZPROG',
+          include: '/sap/bc/adt/programs/programs/zprog/source/main',
+        },
+      ],
+      [
+        'UpdateInclude',
+        {
+          object_type: 'PROG/P',
+          object_name: 'ZPROG',
+          include: '/sap/bc/adt/programs/includes/zprog_top/source/main',
+        },
+      ],
+      [
+        'UpdateInclude',
+        {
+          object_type: 'PROG/I',
+          object_name: 'ZPROG_TOP',
+          include: '/sap/bc/adt/programs/includes/zprog_top/source/main',
+        },
+      ],
+      [
+        'UpdateFunctionInclude',
+        {
+          object_type: 'FUGR/F',
+          object_name: 'ZFG',
+          include: `${GROUP_LINK}/includes/lzfgtop/source/main`,
+        },
+      ],
+      [
+        'UpdateFunctionModule',
+        {
+          object_type: 'FUGR/F',
+          object_name: 'ZFG',
+          include: `${GROUP_LINK}/fmodules/z_fm/source/main`,
+        },
+      ],
+      [
+        'UpdateFunctionModule',
+        {
+          object_type: 'FUGR/FF',
+          object_name: 'Z_FM',
+          function_group: 'ZFG',
+          include: `${GROUP_LINK}/fmodules/z_fm/source/main`,
+        },
+      ],
+    ];
+    const full = (...entries: string[]) =>
+      entryOf(
+        withoutDenied(groupsOf(fullToolSet), denied(...entries)),
+        'UpdateSourcePart',
+      );
+    /** The answer's code; `edits: []` reaches the tool's own `edits_empty`. */
+    async function codeOf(
+      entry: HandlerEntry,
+      args: Record<string, unknown>,
+    ): Promise<{ code: unknown; tool: unknown }> {
+      const connection = parityConnection();
+      declareSystemKind(connection, 'onprem');
+      const answer = await entry.call(
+        { connection, logger: silentLogger },
+        { source_hash: 'h', edits: [], ...args },
+      );
+      assert.equal(connection.requests.length, 0);
+      const first = answer.content?.[0];
+      const text =
+        first !== undefined && 'text' in first ? String(first.text) : '';
+      const parsed = JSON.parse(text);
+      return { code: parsed.code, tool: parsed.tool };
+    }
+
+    for (const [tool, args] of ROWS) {
+      it(`${tool} denied: ${String(args.object_type)} ${String(args.include)} refused, every other row open`, async () => {
+        const entry = full(tool);
+        for (const [other, otherArgs] of ROWS) {
+          const answer = await codeOf(entry, otherArgs);
+          if (other === tool) {
+            assert.deepEqual(answer, { code: 'include_denied', tool }, other);
+          } else {
+            assert.deepEqual(
+              answer,
+              { code: 'edits_empty', tool: undefined },
+              other,
+            );
+          }
+        }
+      });
+    }
+
+    it('a prefix closes every row it names: UpdateLocal* the four local includes', async () => {
+      const entry = full('UpdateLocal*');
+      for (const [tool, args] of ROWS) {
+        const { code } = await codeOf(entry, args);
+        assert.equal(
+          code,
+          tool.startsWith('UpdateLocal') ? 'include_denied' : 'edits_empty',
+          tool,
+        );
+      }
+    });
+
+    it('every cloud row closed: offered on premise only; every row closed: left out', () => {
+      const cloudWriters = [
+        'UpdateClass',
+        'UpdateLocal*',
+        'UpdateInterface',
+        'UpdateFunctionInclude',
+        'UpdateFunctionModule',
+      ];
+      assert.deepEqual(full(...cloudWriters).toolDefinition.available_in, [
+        'onprem',
+      ]);
+      assert.deepEqual(full('UpdateProgram').toolDefinition.available_in, [
+        'onprem',
+        'cloud',
+      ]);
+      assert.equal(
+        namesOf(
+          withoutDenied(
+            groupsOf(fullToolSet),
+            denied(...cloudWriters, 'UpdateProgram', 'UpdateInclude'),
+          ),
+        ).includes('UpdateSourcePart'),
+        false,
+      );
+    });
+
+    it('a denial naming no writer leaves every row open', async () => {
+      const entry = full('DeleteClass', 'UpdateClassLow');
+      assert.deepEqual(entry.toolDefinition.available_in, ['onprem', 'cloud']);
+      for (const [tool, args] of ROWS) {
+        assert.equal((await codeOf(entry, args)).code, 'edits_empty', tool);
+      }
+    });
+  });
+
   it('HandlerActivate.CLAS* removes CLASS and CLAS/OC', async () => {
     const entry = entryOf(compact('HandlerActivate.CLAS*'), 'HandlerActivate');
     assert.equal(

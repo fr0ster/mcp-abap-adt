@@ -986,6 +986,7 @@ before the lock sends nothing; after it, nothing is written and `UNLOCK` is sent
 | `edits_empty` | `edits` is empty | — |
 | `include_not_member` | the include is not one of the object's links (§7.2); in compact also an include its type does not write (§7.7) | `include`; in compact `write_as` when another type writes it |
 | `not_writable` | the function group's main source | `include` |
+| `include_denied` | full set: the deny list closes the `Update<Type>` tool that writes the include (§7.8) | `include`, `tool` |
 | `not_served_on_legacy` | a stated legacy system | — |
 | `diff_malformed` | the grammar (§7.4) | `edit`, `hunk`, `reason` |
 | `hunks_order`, `hunks_overlap` | the grammar | `edit`, `hunks` |
@@ -1037,8 +1038,17 @@ tool takes it.
 - **Compact denials carry over.** A `HandlerUpdate` denial — the whole tool, or one type — closes
   `HandlerUpdatePartial` for the same type; a denial of `LOCAL_TYPES`, `LOCAL_DEFINITIONS`,
   `LOCAL_MACROS`, `LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION` or `CDS_UNIT_TEST` (each written
-  as a class include) closes its `CLASS`. In the full sets `UpdateSourcePart` is denied by its
-  own name.
+  as a class include) closes its `CLASS`.
+- **Full-set denials carry over, include by include** (`src/lib/access/partialUpdateRows.ts`).
+  `UpdateSourcePart` is removed by its own name; a denial of the `Update<Type>` tool that writes
+  a row closes that row alone: `UpdateClass` the class main source, `UpdateLocalTypes` /
+  `UpdateLocalDefinitions` / `UpdateLocalMacros` / `UpdateLocalTestClass` the implementations /
+  definitions / macros / testclasses include, `UpdateInterface`, `UpdateProgram` the program's
+  main source, `UpdateInclude` a program include, `UpdateFunctionInclude` a function include,
+  `UpdateFunctionModule` a function module. The row is known only from the `include` link, so a
+  closed row is refused per call before any request (`include_denied`, `include`, `tool`); a
+  variant with every row closed drops out of `available_in`, and the tool is left out when that
+  holds on both.
 - **Batch:** neither tool is recorded into batch mode or a read envelope: each call is a write
   under a lock that needs one answer before the next request.
 

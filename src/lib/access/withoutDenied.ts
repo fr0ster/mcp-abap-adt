@@ -28,6 +28,7 @@ import {
 } from './deniedActions.js';
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
 import { NARROWINGS, type Narrowing } from './narrowing.js';
+import { closedRows, withClosedRows } from './partialUpdateRows.js';
 
 const VARIANTS: readonly ProjectionVariant[] = ['onprem', 'cloud'];
 
@@ -296,12 +297,20 @@ function narrowedEntries(
     ...partialReadDenials(deniedActions),
     ...partialUpdateDenials(deniedActions),
   ];
+  // The full set's Update<Type> denials close UpdateSourcePart's rows.
+  const closed = closedRows(deniedActions);
   let changed = false;
   const out: HandlerEntry[] = [];
   for (const entry of entries) {
     const name = entry.toolDefinition.name;
     if (denied.some((each) => deniesTool(each, name))) {
       changed = true;
+      continue;
+    }
+    if (name === 'UpdateSourcePart' && closed.size > 0) {
+      changed = true;
+      const kept = withClosedRows(entry, closed);
+      if (kept !== undefined) out.push(kept);
       continue;
     }
     const narrowing = NARROWINGS.get(name);

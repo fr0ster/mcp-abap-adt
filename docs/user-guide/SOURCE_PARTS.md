@@ -249,7 +249,8 @@ hash), and nothing is written twice.
 
 Refused before anything is sent: `edits_empty`, `include_not_member` (the
 include is not one of the object's), `not_writable` (a function group's main
-source), `diff_malformed` (with its `reason`: `header`, `hunk_header`,
+source), `include_denied` (the deny list closes the `Update<Type>` tool that
+writes the include, named in `tool`), `diff_malformed` (with its `reason`: `header`, `hunk_header`,
 `line_prefix`, `counts`, `new_start`, `no_newline_marker`, `empty`),
 `hunks_order`, `hunks_overlap`. Refused under the lock, nothing written:
 `inactive_version`, `source_changed` (read the part again; the refusal names

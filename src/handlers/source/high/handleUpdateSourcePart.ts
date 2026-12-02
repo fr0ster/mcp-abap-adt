@@ -110,7 +110,9 @@ export const TOOL_DEFINITION = {
 export type UpdateSourcePartArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 /** The object a call names, as the partial update takes it. */
-function sourceObjectOf(args: UpdateSourcePartArgs): SourceObject | Error {
+export function sourceObjectOf(
+  args: UpdateSourcePartArgs,
+): SourceObject | Error {
   const name = args.object_name.toUpperCase();
   if (args.object_type === 'FUGR/FF') {
     if (args.function_group === undefined || args.function_group === '') {

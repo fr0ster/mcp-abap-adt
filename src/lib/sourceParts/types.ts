@@ -124,6 +124,11 @@ export type LibRefusal =
       message: string;
     }
   | { code: 'not_writable'; include: string }
+  /**
+   * A full-set `UpdateSourcePart` call on an include the deny list closes:
+   * `tool`, the `Update<Type>` tool that writes it, is denied.
+   */
+  | { code: 'include_denied'; include: string; tool: string }
   | {
       code: 'source_changed';
       version: 'active' | 'inactive';

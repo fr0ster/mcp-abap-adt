@@ -8,10 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [26.1.0] - 2026-12-02
 
 A minor: source code is changed in parts. A model that read a part of a large object sends a
-unified diff of it, and the server writes the include whole under the object's lock. No breaking
-change: no existing tool, argument or answer changes; the full binaries list one tool more
-(`UpdateSourcePart`), the compact write binaries one more (`HandlerUpdatePartial`), and
-`HandlerLock` takes one more `object_type` (`FUNCTION_INCLUDE`). No dependency changes.
+unified diff of it, and the server writes the include whole under the object's lock. No existing
+tool, argument or answer changes; the full binaries list one tool more (`UpdateSourcePart`), the
+compact write binaries one more (`HandlerUpdatePartial`), and `HandlerLock` takes one more
+`object_type` (`FUNCTION_INCLUDE`). No dependency changes.
+
+**Upgrade note (deny lists).** The new tools inherit the write denials a deny list already holds
+(see "Access restrictions" below): a list that denies `UpdateClass`, `UpdateInclude`, … or
+`HandlerUpdate.<TYPE>` keeps those objects closed through the partial update. One new value is
+not covered by any existing entry: `HandlerLock.FUNCTION_INCLUDE` is a new lock type, and no
+`HandlerLock.<TYPE>` denial written before this release closes it — a list that denies lock
+types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includes unlockable.
 
 ### Added
 
@@ -86,7 +93,16 @@ change: no existing tool, argument or answer changes; the full binaries list one
     the allowed requests; no package is checked. In compact, a `HandlerUpdate` denial — the whole
     tool or one type — closes `HandlerUpdatePartial` for the same type, and a denial of
     `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`,
-    `BEHAVIOR_IMPLEMENTATION` or `CDS_UNIT_TEST` closes its `CLASS`
+    `BEHAVIOR_IMPLEMENTATION` or `CDS_UNIT_TEST` closes its `CLASS`. In the full sets an
+    `Update<Type>` denial closes the includes that tool writes, and only those: `UpdateClass` a
+    class's main source, `UpdateLocalTypes` / `UpdateLocalDefinitions` / `UpdateLocalMacros` /
+    `UpdateLocalTestClass` the matching local include, `UpdateInterface` an interface,
+    `UpdateProgram` a program's main source, `UpdateInclude` a program include (under `PROG/P` or
+    `PROG/I`), `UpdateFunctionInclude` a function group's include, `UpdateFunctionModule` a
+    function module (under `FUGR/F` or `FUGR/FF`); a prefix (`UpdateLocal*`) closes every row it
+    names. A closed include is refused per call before any request (`include_denied`, naming the
+    denied `tool`); a variant with every row closed drops out of `available_in`, and with every
+    row closed on both `UpdateSourcePart` is left out
     ([ACCESS_RESTRICTIONS.md](docs/user-guide/ACCESS_RESTRICTIONS.md)).
   - **Tool counts.** On premise, stdio / Streamable HTTP / SSE: core 288 / 288 / 286, compact
     41 / 40 / 39; on cloud, stdio: core 276, compact 41 (without the data tools;

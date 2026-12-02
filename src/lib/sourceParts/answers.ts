@@ -58,6 +58,7 @@ export type UpdateCode = Extract<
       | 'edits_empty'
       | 'include_not_member'
       | 'not_writable'
+      | 'include_denied'
       | 'source_changed'
       | 'inactive_version'
       | 'diff_malformed'
@@ -75,6 +76,8 @@ export const UPDATE_WORDS: Record<UpdateCode, string> = {
   edits_empty: 'edits is empty: nothing to apply, nothing was sent.',
   include_not_member:
     "The include is not one of the object's include links, nothing was sent.",
+  include_denied:
+    'The include is written by a tool the deny list closes, so its partial update is closed too, nothing was sent.',
   not_writable:
     "The function group's main source is not written by a partial update, nothing was sent.",
   source_changed:

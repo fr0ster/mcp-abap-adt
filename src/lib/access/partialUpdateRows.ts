@@ -1,0 +1,124 @@
+/**
+ * The full set's `Update<Type>` denials carried onto `UpdateSourcePart`,
+ * row by row (spec §3): a denied tool closes exactly the includes it writes
+ * — `UpdateClass` the class's main source, `UpdateLocalTypes` its
+ * implementations include, … — and nothing else. A row is named by the
+ * include link, which no schema can express, so the narrowed tool refuses a
+ * closed row per call, before any request (`include_denied`); a variant on
+ * which every row is closed is no longer offered, and the tool is left out
+ * when that holds on both.
+ */
+import {
+  sourceObjectOf,
+  UPDATE_PART_TYPES,
+  TOOL_DEFINITION as UPDATE_SOURCE_PART,
+} from '../../handlers/source/high/handleUpdateSourcePart.js';
+import type { ProjectionVariant } from '../adtProjections.js';
+import type { HandlerEntry, SapEnvironment } from '../handlers/interfaces.js';
+import { refusalAnswer } from '../sourceParts/answers.js';
+import {
+  type WritableRow,
+  writableIncludeOf,
+} from '../sourceParts/writableIncludes.js';
+import { type DeniedActions, namesText } from './deniedActions.js';
+
+/** The full-set tool that writes each row of `UpdateSourcePart`. */
+export const ROW_WRITERS: { readonly [R in WritableRow]: string } = {
+  class_main: 'UpdateClass',
+  class_implementations: 'UpdateLocalTypes',
+  class_definitions: 'UpdateLocalDefinitions',
+  class_macros: 'UpdateLocalMacros',
+  class_testclasses: 'UpdateLocalTestClass',
+  interface: 'UpdateInterface',
+  program: 'UpdateProgram',
+  program_include: 'UpdateInclude',
+  function_include: 'UpdateFunctionInclude',
+  function_module: 'UpdateFunctionModule',
+};
+
+type PartType = (typeof UPDATE_PART_TYPES)[ProjectionVariant][number];
+
+/** The rows each object type of `UpdateSourcePart` writes. */
+const TYPE_ROWS: { readonly [T in PartType]: readonly WritableRow[] } = {
+  'CLAS/OC': [
+    'class_main',
+    'class_implementations',
+    'class_definitions',
+    'class_macros',
+    'class_testclasses',
+  ],
+  'INTF/OI': ['interface'],
+  'PROG/P': ['program', 'program_include'],
+  'PROG/I': ['program_include'],
+  'FUGR/F': ['function_include', 'function_module'],
+  'FUGR/FF': ['function_module'],
+};
+
+/** The rows whose writer a `Tool` / `Prefix*` entry of `denied` names. */
+export function closedRows(denied: DeniedActions): ReadonlySet<WritableRow> {
+  const closed = new Set<WritableRow>();
+  for (const row of Object.values(TYPE_ROWS).flat()) {
+    const tool = ROW_WRITERS[row];
+    if (
+      denied.some(
+        (entry) =>
+          entry.value === undefined &&
+          namesText(entry.tool, entry.toolIsPrefix, tool),
+      )
+    ) {
+      closed.add(row);
+    }
+  }
+  return closed;
+}
+
+/** Whether a row is left on `variant`. */
+function openOn(
+  variant: ProjectionVariant,
+  closed: ReadonlySet<WritableRow>,
+): boolean {
+  return UPDATE_PART_TYPES[variant].some((type) =>
+    TYPE_ROWS[type].some((row) => !closed.has(row)),
+  );
+}
+
+/**
+ * `entry` (UpdateSourcePart) with the `closed` rows refused, or left out
+ * (`undefined`) when no row is left on either variant.
+ */
+export function withClosedRows(
+  entry: HandlerEntry,
+  closed: ReadonlySet<WritableRow>,
+): HandlerEntry | undefined {
+  if (closed.size === 0) return entry;
+  const onprem = openOn('onprem', closed);
+  const cloud = openOn('cloud', closed);
+  if (!onprem && !cloud) return undefined;
+  const stated: readonly SapEnvironment[] = entry.toolDefinition
+    .available_in ?? ['onprem', 'cloud', 'legacy'];
+  const available = stated.filter((environment) =>
+    environment === 'cloud' ? cloud : onprem,
+  );
+  const original = entry.call;
+  return {
+    ...entry,
+    toolDefinition: { ...entry.toolDefinition, available_in: available },
+    call: async (context, args) => {
+      // Arguments that do not parse, or name no row, are the tool's own to
+      // refuse, in its words.
+      const parsed = UPDATE_SOURCE_PART.inputSchema.safeParse(args);
+      if (!parsed.success) return original(context, args);
+      const object = sourceObjectOf(parsed.data);
+      if (object instanceof Error) return original(context, args);
+      const writable = writableIncludeOf(object, parsed.data.include);
+      if ('row' in writable && closed.has(writable.row)) {
+        return refusalAnswer({
+          code: 'include_denied',
+          include: parsed.data.include,
+          tool: ROW_WRITERS[writable.row],
+        });
+      }
+      return original(context, args);
+    },
+  };
+}

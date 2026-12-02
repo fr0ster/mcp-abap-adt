@@ -137,11 +137,12 @@ http:            # or sse:
     isolated from one another, and no wire trace on a shared machine.
 - **The read buffer** (`--read-buffer`, on by default) holds, in the server
   process's memory only, the source text and class outlines the partial reads
-  fetched, per server instance. A kept text reaches only the identity it was
-  read for (over HTTP and SSE a digest of the request's destination and
-  credential headers, on stdio the destination, for an embedder its
-  connection), and only after SAP answered `304 Not Modified` to that user's
-  conditional request on that read. It is never written to disk and ends with
+  fetched, per server instance: every call of an instance reads the same kept
+  texts, and who reaches an instance is decided where it is reached (a kept
+  Streamable HTTP instance only by the identity that opened it, an SSE stream
+  and the stdio process serve one, an embedder gives each user an instance
+  of its own). A kept text is used only after SAP answered `304 Not Modified`
+  to the conditional request on that read. It is never written to disk and ends with
   its instance. `--read-buffer=false` turns it off.
 - **Envelope handles** (`CreateReadEnvelope`, the core binaries) are checked
   against the session that created them, more narrowly than `state_handle`: the same

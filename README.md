@@ -399,10 +399,9 @@ on its metadata's `ETag` — and the next read asks SAP with `If-None-Match`: a 
 `ETag`, replaces the kept text; a failure is answered as it is and drops it (a class SAP does not
 answer is read whole and answers as without the buffer). Nothing kept is used without SAP's `304`
 on that read. It is on by default and only over HTTP (RFC reads whole). Each instance has its own,
-and a kept text reaches only the call's identity it was read for: over HTTP and SSE the user the
-request calls as (system, client and user — a renewed password or token of the same user keeps
-it), on stdio the destination, for an embedder its injected connection; a call with no identity
-reads whole. Over Streamable HTTP it serves kept instances only (a long session, a call reaching
+and every call of the instance reads the same kept texts (a long session, an SSE stream, the
+stdio process, an embedder's instance; within a long session a renewed password or token changes
+nothing). Over Streamable HTTP it serves kept instances only (a long session, a call reaching
 one by its `state_handle`); a one-request call reads whole. `--read-buffer=false`
 (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`) turns it off, `--read-buffer-mb=<megabytes>`
 (`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`, default 64) bounds each instance's buffer, so N

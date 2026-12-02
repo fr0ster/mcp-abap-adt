@@ -424,8 +424,8 @@ const server = new EmbeddableMcpServer({
 });
 ```
 
-The injected connection object is the identity its entries are kept for,
-and an instance reads through the buffer over its own HTTP connection only (RFC and every
+The buffer belongs to the instance: every call of the instance reads the
+same kept texts, and an instance reads through the buffer over its own HTTP connection only (RFC and every
 envelope read whole). A buffer is made for one instance and never passed to
 another, as `heldLocks` and `envelopes`: nothing checks it at run time. An
 instance serves the SAP user its connection runs as; a host that serves

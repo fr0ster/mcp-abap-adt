@@ -565,3 +565,11 @@ The design is settled; these are the plan's and the tests' obligations (Codex, t
 
 Also the builder's: file layout inside the packages, how the runner module is located after
 build, the exact refusal and failure words, and test layout.
+
+- **Connection retention in the ownership machinery:** `src/lib/ownedConnections.ts` removes a
+  connection from the owned set before its disconnect completes (~line 250), while `forceClose()`
+  enumerates that set (~lines 417–423). A run's connection whose logoff did not complete must stay
+  in the owned set until it did, so shutdown still reaches it.
+- **Embedder identity comparison:** the run's own connection's authenticated SAP user and the
+  embedder's stated principal are different identity domains; the start's owner check compares
+  like with like and never weakens the binding of §5.1.

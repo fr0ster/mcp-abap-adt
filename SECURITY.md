@@ -123,6 +123,14 @@ http:            # or sse:
     transcripts and logs. Protect it like a session cookie: HTTPS for anything
     beyond `127.0.0.1`, callers isolated from one another, and no wire trace
     on a shared machine.
+- **The read buffer** (`--read-buffer`, on by default) holds, in the server
+  process's memory only, the source text and class outlines the partial reads
+  fetched, per server instance (the stdio process, an SSE stream, a kept
+  Streamable HTTP instance, an embedder's instance): every call of that
+  instance reads the same kept texts. A kept text is used only after SAP
+  answered `304 Not Modified` to the conditional request on that read. It is
+  never written to disk and ends with its instance. `--read-buffer=false`
+  turns it off.
 - **Envelope handles** (`CreateReadEnvelope`, the core binaries) are checked
   against the session that created them, unlike `state_handle`: the same
   server instance and connection context, and over Streamable HTTP the same

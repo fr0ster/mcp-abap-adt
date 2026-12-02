@@ -28,6 +28,7 @@ import {
 } from './deniedActions.js';
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
 import { NARROWINGS, type Narrowing } from './narrowing.js';
+import { closedRows, withClosedRows } from './partialUpdateRows.js';
 
 const VARIANTS: readonly ProjectionVariant[] = ['onprem', 'cloud'];
 
@@ -55,30 +56,76 @@ function withUnlockAction(denied: DeniedActions): DeniedActions {
   return unlocks.length === 0 ? denied : [...denied, ...unlocks];
 }
 
-/** Keep existing Compact read denials on the new partial-source route. */
-function partialReadDenials(denied: DeniedActions): DeniedActions {
+/**
+ * The denials of the whole-source tool `from` carried onto its partial-source
+ * route `to`: a `from` entry denies all of `to`; a `from.<value>` entry the
+ * source-part types it names, by compact name or ADT code.
+ */
+function partialDenials(
+  denied: DeniedActions,
+  from: string,
+  to: string,
+  /** Further values of `from` that close a type of `to`, by compact name. */
+  closing: ReadonlyMap<string, string> = new Map(),
+): DeniedActions {
   const inherited: DeniedEntry[] = [];
   for (const entry of denied) {
-    if (entry.tool !== 'HandlerGet' || entry.toolIsPrefix) continue;
+    if (entry.tool !== from || entry.toolIsPrefix) continue;
     if (entry.value === undefined) {
-      inherited.push({ ...entry, tool: 'HandlerGetPartial' });
+      inherited.push({ ...entry, tool: to });
       continue;
     }
+    const value = entry.value;
+    const closed = new Set<string>();
     for (const [name, code] of COMPACT_SOURCE_PART_CODES) {
       if (
-        namesText(entry.value, entry.valueIsPrefix, name) ||
-        namesText(entry.value, entry.valueIsPrefix, code)
+        namesText(value, entry.valueIsPrefix, name) ||
+        namesText(value, entry.valueIsPrefix, code)
       ) {
-        inherited.push({
-          ...entry,
-          tool: 'HandlerGetPartial',
-          value: name,
-          valueIsPrefix: false,
-        });
+        closed.add(name);
       }
+    }
+    for (const [name, type] of closing) {
+      if (namesText(value, entry.valueIsPrefix, name)) closed.add(type);
+    }
+    for (const name of closed) {
+      inherited.push({ ...entry, tool: to, value: name, valueIsPrefix: false });
     }
   }
   return inherited;
+}
+
+/**
+ * The types written as a class's include have no partial type of their own:
+ * a class's local includes, a behaviour pool (BEHAVIOR_IMPLEMENTATION, a
+ * CLAS/OC), a class's ABAP Unit tests (UNIT_TEST) and a CDS view's global
+ * test class (CDS_UNIT_TEST), both its test classes include, are written as
+ * CLASS, so a denial of any of them closes
+ * CLASS (coarse, safe).
+ */
+const LOCAL_INCLUDES_CLOSE_CLASS: ReadonlyMap<string, string> = new Map([
+  ['LOCAL_TYPES', 'CLASS'],
+  ['LOCAL_DEFINITIONS', 'CLASS'],
+  ['LOCAL_MACROS', 'CLASS'],
+  ['LOCAL_TEST_CLASS', 'CLASS'],
+  ['UNIT_TEST', 'CLASS'],
+  ['BEHAVIOR_IMPLEMENTATION', 'CLASS'],
+  ['CDS_UNIT_TEST', 'CLASS'],
+]);
+
+/** Keep existing Compact read denials on the new partial-source route. */
+function partialReadDenials(denied: DeniedActions): DeniedActions {
+  return partialDenials(denied, 'HandlerGet', 'HandlerGetPartial');
+}
+
+/** A Compact write denial closes the partial write of the same types too. */
+function partialUpdateDenials(denied: DeniedActions): DeniedActions {
+  return partialDenials(
+    denied,
+    'HandlerUpdate',
+    'HandlerUpdatePartial',
+    LOCAL_INCLUDES_CLOSE_CLASS,
+  );
 }
 
 /** Whether a `Tool` / `Prefix*` entry names the tool `name`. */
@@ -250,13 +297,22 @@ function narrowedEntries(
   const denied = [
     ...withUnlockAction(deniedActions),
     ...partialReadDenials(deniedActions),
+    ...partialUpdateDenials(deniedActions),
   ];
+  // The full set's Update<Type> denials close UpdateSourcePart's rows.
+  const closed = closedRows(deniedActions);
   let changed = false;
   const out: HandlerEntry[] = [];
   for (const entry of entries) {
     const name = entry.toolDefinition.name;
     if (denied.some((each) => deniesTool(each, name))) {
       changed = true;
+      continue;
+    }
+    if (name === 'UpdateSourcePart' && closed.size > 0) {
+      changed = true;
+      const kept = withClosedRows(entry, closed);
+      if (kept !== undefined) out.push(kept);
       continue;
     }
     const narrowing = NARROWINGS.get(name);

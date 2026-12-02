@@ -1,5 +1,6 @@
 import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
+import { groupMemberOf } from './groupMember';
 /**
  * UnlockObject Handler - Unlock ABAP object after modification via ADT API
  *
@@ -20,6 +21,7 @@ import {
   ddlDocuments,
   domainDocuments,
   functionGroupDocuments,
+  functionIncludeDocuments,
   functionModuleDocuments,
   includeDocuments,
   interfaceDocuments,
@@ -140,18 +142,28 @@ export async function unlockObject(
   // Request-shape check that stays ahead of the client call, exactly where it
   // lived before this migration: `unlock()`'s config does not itself enforce
   // it.
-  // Set for a function module only, and read only for one.
+  // Set for a function module or a function include only, and read only
+  // for one.
   let functionGroupName = '';
   let functionModuleName = '';
+  let functionIncludeName = '';
   if (objectType === 'function_module') {
-    if (!object_name.toUpperCase().includes('|')) {
+    const named = groupMemberOf(object_name);
+    if (named === undefined) {
       return return_error(
         new Error('Function module name must be in format GROUP|FM_NAME'),
       );
     }
-    [functionGroupName, functionModuleName] = object_name
-      .toUpperCase()
-      .split('|');
+    [functionGroupName, functionModuleName] = named;
+  }
+  if (objectType === 'function_include') {
+    const named = groupMemberOf(object_name);
+    if (named === undefined) {
+      return return_error(
+        new Error('Function include name must be in format GROUP|INCLUDE_NAME'),
+      );
+    }
+    [functionGroupName, functionIncludeName] = named;
   }
 
   const objectName = object_name.toUpperCase();
@@ -223,6 +235,15 @@ export async function unlockObject(
                 { analyse: analyseException },
               ),
         );
+      case 'function_include':
+        // The function include's own unlock, as UpdateFunctionInclude sends it.
+        return client
+          .getFunctionInclude(resultsFor(functionIncludeDocuments))
+          .unlock(
+            { functionGroupName, includeName: functionIncludeName },
+            lock_handle,
+            { analyse: analyseException },
+          );
       case 'table':
         return client
           .getTable(resultsFor(tableDocuments))

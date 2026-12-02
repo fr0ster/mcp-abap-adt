@@ -1,6 +1,6 @@
 /**
  * The compact tools a deny list narrows value by value (spec §3.1): the
- * eleven whose `object_type` / `target_type` is projected per variant, the
+ * twelve whose `object_type` / `target_type` is projected per variant, the
  * eight with a fixed `action` / `operation` (`HandlerSystem` among them), and
  * `HandlerGetData` (`sql`).
  * Each states its values per variant, its ADT codes where a code argument
@@ -89,7 +89,9 @@ import {
 } from '../compact/longSession/handleHandlerSession';
 import {
   COMPACT_PARTIAL_TYPES,
+  COMPACT_UPDATE_PARTIAL,
   handlerGetPartialDefinitionFor,
+  handlerUpdatePartialDefinitionFor,
 } from '../compact/sourceParts';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { VariantToolDefinition } from '../handlers/interfaces';
@@ -243,6 +245,15 @@ const NARROWING_LIST: readonly Narrowing[] = [
         members,
       };
     },
+  },
+  // Its types per variant: no program or include on the cloud.
+  {
+    tool: 'HandlerUpdatePartial',
+    values: (variant) => COMPACT_UPDATE_PARTIAL[variant],
+    definition: (variant, values) =>
+      handlerUpdatePartialDefinitionFor(
+        keptOf(COMPACT_UPDATE_PARTIAL[variant], values),
+      ),
   },
   {
     tool: 'HandlerUpdate',

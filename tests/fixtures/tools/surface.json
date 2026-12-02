@@ -913,6 +913,12 @@
   },
   {
     "group": "high",
+    "name": "UpdateSourcePart",
+    "inputs": "object_type*, object_name*, function_group, include*, source_hash*, version, edits*, transport_request, activate, detail",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "high",
     "name": "DeleteInclude",
     "inputs": "include_name*, transport_request, detail",
     "available_in": "onprem"

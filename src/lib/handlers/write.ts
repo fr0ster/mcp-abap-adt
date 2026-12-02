@@ -87,6 +87,7 @@ export { handleUpdateServiceBinding } from '../../handlers/service_binding/high/
 export { handleCreateServiceDefinition } from '../../handlers/service_definition/high/handleCreateServiceDefinition.js';
 export { handleDeleteServiceDefinition } from '../../handlers/service_definition/high/handleDeleteServiceDefinition.js';
 export { handleUpdateServiceDefinition } from '../../handlers/service_definition/high/handleUpdateServiceDefinition.js';
+export { handleUpdateSourcePart } from '../../handlers/source/high/handleUpdateSourcePart.js';
 export { handleCreateStructure } from '../../handlers/structure/high/handleCreateStructure.js';
 export { handleDeleteStructure } from '../../handlers/structure/high/handleDeleteStructure.js';
 export { handleUpdateStructure } from '../../handlers/structure/high/handleUpdateStructure.js';
@@ -136,5 +137,11 @@ export {
   START_RUN_PARTS,
   type UnitTestRunner,
 } from '../../handlers/unit_test/shared/startRun.js';
+// The partial update under the caller's lock, for compact `HandlerUpdatePartial`.
+export {
+  type EditArg,
+  parsedEditsOf,
+  updateUnderHandle,
+} from '../sourceParts/partialUpdate.js';
 // The write tools' definitions, for the compact write tools' descriptions.
 export { WRITE_DEFINITIONS } from './writeDefinitions.js';

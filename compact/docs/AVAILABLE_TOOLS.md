@@ -3,7 +3,7 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 41
+- Tools: 42
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served by the write binaries always, by no `-ro` binary
@@ -15,7 +15,7 @@ definitions a client receives.
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 41 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 42 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -628,6 +628,40 @@ per request.
 - `selections` — The selection texts (programs and function groups): the whole list; texts left out are deleted.
 - `headings` — The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.
 
+### HandlerUpdatePartial
+
+**Half:** `@mcp-abap-adt/compact-modify`
+
+**Description:** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of the main source of a program (PROG) under its lock, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+
+**Available in:** cloud, onprem
+
+**Parameters:**
+
+- `object_type` (required) — ABAP object type, as the part was read.
+- `object_name` (required) — ABAP object name, as the part was read.
+- `function_group_name` — Enclosing function group. Required for a function module.
+- `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
+- `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
+- `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
+- `edits` (required) — The edits to apply, at least one, each to its own place.
+- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.
+- `transport_request` — Transport request number, not a task. Required for transportable packages.
+
+**On ABAP Cloud (`cloud`):** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+
+**Parameters (`cloud`):**
+
+- `object_type` (required) — ABAP object type, as the part was read.
+- `object_name` (required) — ABAP object name, as the part was read.
+- `function_group_name` — Enclosing function group. Required for a function module.
+- `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
+- `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
+- `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
+- `edits` (required) — The edits to apply, at least one, each to its own place.
+- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.
+- `transport_request` — Transport request number, not a task. Required for transportable packages.
+
 ### HandlerDelete
 
 **Half:** `@mcp-abap-adt/compact-modify`
@@ -762,27 +796,29 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Locks or unlocks a class (CLAS), locks or unlocks a program (PROG), locks or unlocks an include (PROG), locks or unlocks a type group, locks or unlocks an interface (INTF), locks or unlocks a function group (FUGR), locks or unlocks a function module (FUGR), locks or unlocks a table (TABL), locks or unlocks a structure (TABL), locks or unlocks a table type (TTYP), locks or unlocks a CDS view (DDLS), locks or unlocks a domain (DOMA), locks or unlocks a data element (DTEL), locks or unlocks a package (DEVC), locks or unlocks a behavior definition (BDEF), locks or unlocks a behavior implementation (CLAS), locks or unlocks a metadata extension (DDLX), locks or unlocks a service definition (SRVD), locks or unlocks a service binding (SRVB), locks or unlocks the technical settings of a table (TABL), locks or unlocks the text elements of a program (PROG), locks or unlocks the text elements of a function group (FUGR), locks or unlocks the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock that gives a non-empty lock_handle gives a state_handle too: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).
+**Description:** Locks or unlocks a class (CLAS), locks or unlocks a program (PROG), locks or unlocks an include (PROG), locks or unlocks a type group, locks or unlocks an interface (INTF), locks or unlocks a function group (FUGR), locks or unlocks a function module (FUGR), locks or unlocks an include (FUGR) of a function group (FUGR), locks or unlocks a table (TABL), locks or unlocks a structure (TABL), locks or unlocks a table type (TTYP), locks or unlocks a CDS view (DDLS), locks or unlocks a domain (DOMA), locks or unlocks a data element (DTEL), locks or unlocks a package (DEVC), locks or unlocks a behavior definition (BDEF), locks or unlocks a behavior implementation (CLAS), locks or unlocks a metadata extension (DDLX), locks or unlocks a service definition (SRVD), locks or unlocks a service binding (SRVB), locks or unlocks the technical settings of a table (TABL), locks or unlocks the text elements of a program (PROG), locks or unlocks the text elements of a function group (FUGR), locks or unlocks the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock that gives a non-empty lock_handle gives a state_handle too: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — Object type. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first.
+- `object_type` (required) — Object type. Supported: CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.
+- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.
 - `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
 - `lock_handle` — unlock: the lock handle the lock gave.
 - `super_package` — PACKAGE: accepted for compatibility; the lock uses the package's name.
+- `function_group_name` — FUNCTION_INCLUDE: the function group of the include. Required with it.
 
-**On ABAP Cloud (`cloud`):** Locks or unlocks a class (CLAS), locks or unlocks an interface (INTF), locks or unlocks a function group (FUGR), locks or unlocks a function module (FUGR), locks or unlocks a table (TABL), locks or unlocks a structure (TABL), locks or unlocks a table type (TTYP), locks or unlocks a CDS view (DDLS), locks or unlocks a domain (DOMA), locks or unlocks a data element (DTEL), locks or unlocks a package (DEVC), locks or unlocks a behavior definition (BDEF), locks or unlocks a behavior implementation (CLAS), locks or unlocks a metadata extension (DDLX), locks or unlocks a service definition (SRVD), locks or unlocks a service binding (SRVB), locks or unlocks the technical settings of a table (TABL), locks or unlocks the text elements of a function group (FUGR), locks or unlocks the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock that gives a non-empty lock_handle gives a state_handle too: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).
+**On ABAP Cloud (`cloud`):** Locks or unlocks a class (CLAS), locks or unlocks an interface (INTF), locks or unlocks a function group (FUGR), locks or unlocks a function module (FUGR), locks or unlocks an include (FUGR) of a function group (FUGR), locks or unlocks a table (TABL), locks or unlocks a structure (TABL), locks or unlocks a table type (TTYP), locks or unlocks a CDS view (DDLS), locks or unlocks a domain (DOMA), locks or unlocks a data element (DTEL), locks or unlocks a package (DEVC), locks or unlocks a behavior definition (BDEF), locks or unlocks a behavior implementation (CLAS), locks or unlocks a metadata extension (DDLX), locks or unlocks a service definition (SRVD), locks or unlocks a service binding (SRVB), locks or unlocks the technical settings of a table (TABL), locks or unlocks the text elements of a function group (FUGR), locks or unlocks the text elements of a class (CLAS) for editing. Over Streamable HTTP a lock that gives a non-empty lock_handle gives a state_handle too: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).
 
 **Parameters (`cloud`):**
 
-- `object_type` (required) — Object type. Supported: CLASS, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first.
+- `object_type` (required) — Object type. Supported: CLASS, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, FUNCTION_INCLUDE, TABLE, STRUCTURE, TABLE_TYPE, DDL, DOMAIN, DATA_ELEMENT, PACKAGE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, TABLE_SETTINGS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS.
+- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.
 - `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
 - `lock_handle` — unlock: the lock handle the lock gave.
 - `super_package` — PACKAGE: accepted for compatibility; the lock uses the package's name.
+- `function_group_name` — FUNCTION_INCLUDE: the function group of the include. Required with it.
 
 ### HandlerUnitTestRun
 

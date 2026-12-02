@@ -1,8 +1,7 @@
 # Source Code Whole or in Parts
 
 How a model reads an ABAP object's source whole or in parts, and how it changes one part
-without holding the whole object in its context. This document is the design. The spec and
-the plan follow from it.
+without holding the whole object in its context. This document is the design.
 
 ## 1. Scope: three groups, one of them changes
 
@@ -23,17 +22,18 @@ The model works in four steps, each optional:
 2. **Outline.** It reads the kinds of elements with their counts, then the elements of the kinds
    or names it wants.
 3. **Part.** It reads one element, several elements, or a line range inside one element.
-4. **Partial update** (the next minor; 25.0.0 is reads only). It replaces an element by name and kind, adds one, or sends a diff
-   relative to the element it read. The server merges that into the whole source and writes the
-   whole source.
+4. **Partial update** (26.1.0). It sends unified diffs of a part it read, or of the whole
+   include, with the hash of the text it read. Under the object's lock the server applies them
+   to the include as SAP holds it and writes the whole include (§7).
 
 The object's size drops out of the model's context. What the model holds is the outline (or the
 part of it that was asked for) and the elements it touches.
 
 ## 2. Measured facts this design rests on
 
-Read-only measurements. Onprem numbers come from the PR's measurements of 2026-11-27. Cloud
-numbers were measured on ABAP Cloud on 2026-11-28 unless another date is given.
+Read-only measurements, but for the source write (its storage of line ends, 2026-12-02). Onprem
+numbers come from the PR's measurements of 2026-11-27. Cloud numbers were measured on ABAP Cloud
+on 2026-11-28 unless another date is given.
 
 **Why parts at all (onprem, 2026-11-27).** Whole reads are fast: the largest class answers
 2.3 million characters in 1.4 s, and the largest program 5.4 million in 0.7 s. At roughly 3 to 4
@@ -116,6 +116,33 @@ view on cloud) wait for the cloud's `PROG/P` outline type in the server.
 - ADT serves no part of a source, measured onprem on 2026-11-04 (`src/lib/handlers/sourceRange.ts`).
 - `HEAD` on a source answers `400` (cloud).
 - A source `GET` carries `etag` and `last-modified` (cloud).
+
+**The source write: SAP's storage of line ends (measured 2026-12-02, on premise and on the
+cloud trial alike; `coverage/partialUpdate.live.test.ts`, the bodies recorded on the suite's
+connection).** An interface's source was written whole with `UpdateInterface` (`activate: false`)
+and read back at once at the inactive version (`GET …/source/main?version=inactive`). The `PUT`
+carried the text exactly as given (`¶` = CRLF, `↵` = LF, `·` = a blank):
+
+| | Text |
+|---|---|
+| Sent, with a final line end | `INTERFACE zmcp_bld_pu_if PUBLIC.¶` `  "a CRLF line¶` `  METHODS first.···¶` `  "an LF line↵` `  METHODS second.¶` `ENDINTERFACE.··↵` |
+| Sent, without one | the same, ending `ENDINTERFACE.··` |
+| Read back, both | `INTERFACE zmcp_bld_pu_if PUBLIC.¶` `  "a CRLF line¶` `  METHODS first.¶` `  "an LF line¶` `  METHODS second.¶` `ENDINTERFACE.` |
+
+Every difference, sent → stored: line 3 loses its trailing blanks; line 4's LF becomes CRLF;
+line 6 loses its trailing blanks; and with a final line end sent, line 6's LF is dropped. The
+same on both systems. Activation changes nothing further: the active text read after
+`ActivateObjects` equals the inactive one. So SAP stores a source with CRLF after every line but
+the last, no trailing blank, and no final line end, whatever was sent.
+
+The partial update on that text (`UpdateSourcePart`, an include edit adding a line after line 2
+and changing line 4): the merged text it sent kept T's form — CRLF after every line but the last,
+none at the end, the added line taking line 2's CRLF (§7, the line-end rule) — and SAP's read
+back equalled it byte for byte; the answered `source_hash` is the hash of that read back, and the
+base's hash, as `GetSourcePart` answers it, the hash of the text exactly as SAP answered it. So on
+these systems the line-end rule meets one form only: a mixed T, or a final line end, does not
+occur in SAP's answer, and a `\ No newline at end of file` marker that adds a final line end would
+be dropped on store (inference from the whole write above, not measured through a marker).
 
 **Onprem, measured on a large program (2026-11-28):**
 
@@ -262,13 +289,12 @@ A composer above the one-endpoint members. Its calls are `outline` (SAP's docume
 as `readObjectOutline` reads it, and the flat list of every element with its status, §4.5),
 `resolve` (a short form to one canonical address), `part` (each target located in its one
 include: the include's whole text as read, the element's first and last line, and whether it
-shares a line or a statement, §5.4), `interfaces` (each kept element's interface, §6.1),
-`member` and `insertion` (a write's membership and insert anchors). What each takes, answers and
-refuses is the spec's contract per call; which requests each makes is §4.5. The tools cut a
-part's lines from `part`'s answer and the write merges into it (§7): one read path serves both.
-A locked write passes the one text and the one outline it read under the lock, so what is
-hashed, located and merged is one text, and what is checked is one outline. The analyzer computes
-no hash: lib hashes the text it is given (§7.2). The members it calls may be lib's buffered ones
+shares a line or a statement, §5.4) and `interfaces` (each kept element's interface, §6.1).
+What each takes, answers and refuses is lib's `CodeAnalyzer` contract
+(`src/lib/sourceParts/types.ts`); which requests each makes is §4.5. The tools cut a part's lines
+from `part`'s answer. The partial update calls no analyzer: it applies the model's diffs at the
+lines the read answered, the text proved unchanged by its hash (§7). The analyzer computes no
+hash: lib hashes the text it is given (§7.3). The members it calls may be lib's buffered ones
 (the read buffer — the instance's, or an embedder's long session's — [ARCHITECTURE.md §2.9, "Transport Servers"](ARCHITECTURE.md#transport-servers)): a kept text is returned
 only when SAP answered `304 Not Modified` to the conditional read on that call, so every text is
 SAP's at the time of the read.
@@ -306,8 +332,8 @@ It lives next to adt-strategies in the mcp-abap-adt-clients repository, as its o
 There are two seams, each a contract declared where it is accepted (adt-clients' decision 17):
 
 1. **The whole analyzer.** lib accepts an analyzer, so lib declares the contract its tools call
-   (`CodeAnalyzer`: `outline`, `resolve`, `part`, `interfaces`, `member`, `insertion`; each
-   call's requests are §4.5's, its inputs, answers and refusals the spec's contract).
+   (`CodeAnalyzer`: `outline`, `resolve`, `part`, `interfaces`; each call's requests are §4.5's,
+   its inputs, answers and refusals the contract's types in `src/lib/sourceParts/types.ts`).
    - The server and the exporter take an optional factory, `codeAnalyzer(client, connection)`.
      `client` builds the members the analyzer calls over a connection it is given (so the
      analyzer can build them over an envelope too); lib builds it from its own adt-clients client
@@ -342,8 +368,8 @@ tools are marked "Runs outside batch mode" in `tools/batch-handlers.json`.
 
 ### 4.5 Request sequences
 
-This is the one definition of which requests a call makes and in what order. The spec's trace
-tests assert it exactly, and every other section and document points here. A step happens only
+This is the one definition of which requests a call makes and in what order. The trace tests
+assert it exactly, and every other section and document points here. A step happens only
 when a target of the call needs it; nothing else is requested.
 
 **Element kinds** (the closed set; §5.0 and §5.2 give the reasons):
@@ -359,10 +385,10 @@ when a target of the call needs it; nothing else is requested.
 | local interface method (`PNM`) | **no**, informational: declared in its interface's definition, read with it | its interface's definition |
 | a local class's event (`PLE`) | no, informational: declared in its class's definition | no |
 | event handler (`PE`) | yes, `implementation`, by occurrence | no |
-| function module (`FUGR/FF`) | yes, its whole source: `replace` (the whole source), element-relative and include-relative diffs | no (its interface is its own read) |
+| function module (`FUGR/FF`) | yes, its whole source | no (its interface is its own read) |
 | data, types, constants, parameters, includes, the text pool, an abbreviated handler name | no, informational | no |
 
-**Which part targets need what** (a part read and the locked write):
+**Which part targets need what** (a part read):
 
 | Target | Outline | Link-include source before the envelope | In the navigation envelope | Source `GET` after it |
 |---|---|---|---|---|
@@ -381,25 +407,12 @@ when a target of the call needs it; nothing else is requested.
 | Call | Requests, in order |
 |---|---|
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
-| `member` *(next minor)* | none (it reads the outline given) |
-| `resolve` (standalone: the write path's pre-lock step) | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
-| `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class side's first answer is not that side (`DEFINITION` or `IMPLEMENTATION`): a second envelope with those navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request. With `source` and `outline` given (the locked write): (1) and (5) are absent, (3) reads nothing (`source.text` is the body), (4) as above |
+| `resolve` | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
+| `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class side's first answer is not that side (`DEFINITION` or `IMPLEMENTATION`): a second envelope with those navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request |
 | `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
-| `insertion` *(next minor)* | none: it takes the container parts the call's one `part` located |
 
-**Revalidation under the lock** *(next minor)*. The locked `part` matches every target, a full address and a
-decoded `ref` included, against O, never against the outline the model read: a target with no
-part of that address in O is `not_found`; a handler's count and `GetHandlers` are O's, never the `ref`'s; a local
-method's include is checked by its navigation under the lock. Only a read by `ref` with no
-outline in use takes the `ref`'s count and `get_handlers`.
-
-**A partial update** (`UpdateSourcePart`, *next minor*), the only sequence that chains calls: before the lock,
-only when an edit is a short form, `outline`, then, when a short form matches provisional local
-methods, `resolve`; then `LOCK`; the source `GET` (T); `outline` (O); `member` (no request); **one**
-locked `part` for every replace and element-diff target and every insert's container (its one
-envelope); `insertion` per insert (no request); `PUT`; `UNLOCK`.
-So one navigation envelope under the lock, whatever the mix of edits. A refusal at any step
-after `LOCK` sends `UNLOCK` and no `PUT`.
+**A partial update** (`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: its
+requests are the lock, the base read(s), the write, the read back and the unlock of §7.3.
 
 ## 5. Parts
 
@@ -437,8 +450,8 @@ kind. A kind is never offered as a part when the analyzer cannot locate it.
   local method's local class; a method's class);
 - `side`: `definition` or `implementation`, one of the sides the element is readable on.
 
-The outline's `parts` view answers each readable element's address whole. `GetSourcePart` and
-`UpdateSourcePart` take it as it was answered. They also take a short form, `{ type, name }` with
+The outline's `parts` view answers each readable element's address whole. `GetSourcePart` takes
+it as it was answered. They also take a short form, `{ type, name }` with
 any of the other fields: it is resolved only when **exactly one** readable element matches.
 Matching is against canonical addresses: a local method's candidates are first navigated to the
 include SAP names (§5.2), and a given `include` is compared with that, never with its link's. A
@@ -463,8 +476,8 @@ lines are still reachable as a line range of the include, read by the include's 
 
 **The outline's link (`ref`).** In the `parts` view each readable element also carries `ref`: an
 opaque string that holds its address and the SAP link it was located by (the block position of a
-class or an interface, the navigation fragment of a program element). `GetSourcePart` and
-`UpdateSourcePart` take `ref` in place of an address, and then read no outline for a part read:
+class or an interface, the navigation fragment of a program element). `GetSourcePart` takes
+`ref` in place of an address, and then read no outline for a part read:
 the analyzer navigates the link (programs) or takes the position (classes), and reads the
 include; an event handler's `ref` is read by the scanner alone, and carries the outline's count
 of that event's handlers in its include, so a changed count is refused without an outline read
@@ -474,12 +487,9 @@ checked before it is used:
 - it must decode, and its include must have a shape the object can hold (the class's own
   includes; a program's own source or any program include; a function group's includes and
   modules), by plain string comparison, else `ref_invalid`; that a program include is the
-  program's own is checked on the outline under the lock for a write, not on a read;
+  program's own is not checked on a read;
 - the located block must pass the identity check (§5.2) against the address the `ref` carries; a
   stale `ref` is refused `start_mismatch` and the model reads the outline again.
-
-Under the lock a write reads its one outline in any case (§7.2); a `ref` there only names the
-element.
 
 ### 5.1 A class or an interface: SAP's positions
 
@@ -494,13 +504,12 @@ element.
   terminator; for a declaration, the `.` that ends its statement, and for a declaration block,
   §5.2's "Declaration blocks"). SAP's `end` is only compared:
   a derived end on another line than SAP's is refused (`end_mismatch`), so a stale position that
-  starts at the right method and ends at a later one is never taken. Under the lock this runs on
-  the locked text (§7.2).
+  starts at the right method and ends at a later one is never taken.
 - A method has two sides, `implementation` and `definition`; an interface's method has only
   `definition`. For the class itself, `definition` is the "definitions first" read.
 - **ABAP Doc stays outside.** The `"!` lines above a declaration are not part of its part, as
-  SAP's blocks leave them out (§2). A `replace` of the element leaves them as they are; a change
-  to them goes as a `relative_to: "include"` diff.
+  SAP's blocks leave them out (§2). A part edit leaves them as they are (its hunks stay inside
+  the part, §7.4); a change to them goes as an include edit.
 
 ### 5.2 A program, an include, a function group: navigation plus the scanner
 
@@ -589,8 +598,8 @@ A local method's `definition` side is not in the table: it is read as part of it
 another candidate:
 
 - **Identity.** The located block must be the addressed element in every field of its address
-  (§5.0), checked from the lexer's own reading of the text the call works on (under the lock,
-  T of §7.2), never from the outline or the navigation answer:
+  (§5.0), checked from the lexer's own reading of the text the call works on, never from the
+  outline or the navigation answer:
   - `include`: the text is the address's include, the part's one include (below); a
     navigation that answers another include is refused, never followed;
   - `type` and `side`: the statement at the start is the row's opening statement for that kind
@@ -641,7 +650,8 @@ another candidate:
 - **Statements.** A `.` ends a statement only outside a comment, a literal, a template and its
   embedded expressions. Chained statements (`:`, `,`) are one statement.
 
-The spec gives the full list of event statements and the test inputs of each rule.
+The analyzer (`@mcp-abap-adt/adt-code-analyzer`) holds the full list of event statements, and
+its tests the inputs of each rule.
 
 
 **`GET` statements.** `GET <node>` opens a logical database handler, and `GET` also begins
@@ -660,13 +670,13 @@ A function module has no outline (`404`, measured 2026-11-04). It is one element
 source:
 
 - read whole, or by line range with today's `start_line` / `end_line`;
-- changed by a `replace` of the whole source, an element-relative diff (the element is the whole
-  source, so its lines are the source's) or a `relative_to: "include"` diff (§7.3).
+- changed by a part edit (the part is the whole source, so its lines are the source's) or an
+  include edit (§7.4).
 
 ### 5.4 Whole lines, and a part that shares a line
 
 - **A part is whole lines**, from the block's first line to its last, exactly as SAP holds them
-  (the goal's invariant). Because `end` stops before the period (§2), whole lines are what
+  (an invariant of this design). Because `end` stops before the period (§2), whole lines are what
   carries the period.
 - **Locating and checking are two steps.** Locating gives the block's start (SAP's position for a
   class or an interface, navigation elsewhere) and derives its end with the scanner from the text,
@@ -681,17 +691,15 @@ source:
 - A part that fails the check **shares a line** (or a statement). Examples: `ENDMETHOD. METHOD b.`
   on one line, or one name of a chained declaration.
 - Such a part is still read, and the answer says what it shares.
-- Replacing such a part by element, or an element-relative diff of it, is **refused**, since
-  whole lines would carry the other statement. A `relative_to: "include"` diff (§7.3) stays open
-  for it.
-- The check runs again under the lock before a `replace` (§7.2). A part read's answer is never
-  trusted for a write.
+- A partial update does not refuse it: a diff changes exactly the lines it names, checked line
+  by line against the text under the lock (§7.4). A change to a shared line changes what the
+  diff sends there, and nothing else.
 
 ### 5.5 A line range inside an element
 
 `start_line` / `end_line` on a part read count from the element's first line (line 1). The
 answer gives those lines, the element's line count, and the range's absolute lines in the
-include. A diff relative to the element (§7.3) uses the same numbering. A model that read lines
+include. A part edit (§7.4) numbers its hunks the same way, from the part's first line. A model that read lines
 400–460 of a 3000-line method can therefore write a hunk for them.
 
 ## 6. The outline answer
@@ -716,7 +724,7 @@ include. A diff relative to the element (§7.3) uses the same numbering. A model
 
 The filters without `view: "parts"` are refused before any request. `view: "parts"` lists every
 element with `readable`; a readable element carries its whole address (§5.0), exactly what
-`GetSourcePart` takes (the goal's invariant: an outline names every piece the way the part read
+`GetSourcePart` takes (an invariant of this design: an outline names every piece the way the part read
 takes it), and an informational one carries none. Elements of a class or an interface also carry
 their lines. Program elements carry their include and their interface (§6.1), but no lines.
 `parent` matches the innermost name of `scope`.
@@ -761,164 +769,295 @@ called, without reading any of them:
   answer in another include than the element's is that element's refusal.
 - **Cloud.** Served as on premise for programs, includes and function groups (§2).
 
-## 7. Partial update (next minor)
+## 7. Partial update
 
-25.0.0 is reads only (the goal); this section is the next minor's design, kept so it starts from it.
+Served since 26.1.0: `UpdateSourcePart` in every full write set, compact `HandlerUpdatePartial`
+in every compact write set (§7.7); neither in a `-ro` set. On a stated legacy system both are
+refused before any request (`not_served_on_legacy`, §11).
 
-### 7.1 The layer
+### 7.1 The approach: the hash and the lines the read answered
 
-Partial update lives in **mcp-abap-adt only**. It is a composition over CRUD, not CRUD:
+The model sends unified diffs of what it read, each of a part (by the lines `GetSourcePart`
+answered for it) or of the whole include, with the `source_hash` of the text it read. Under the
+object's lock the server reads the include as SAP holds it, compares its hash with
+`source_hash`, translates every diff to include lines, merges, writes the whole include once and
+reads it back. Equal hashes prove equal text, so the part is where the model read it: nothing is
+located again and no analyzer is called.
 
-- the analyzer gives the ranges;
-- lib resolves the edits into the whole source of one include;
-- lib writes that whole source through adt-clients' CRUD: lock, update, unlock.
+| Approach | Why |
+|---|---|
+| Locate the part again through the analyzer, under the lock | Not taken: it needs analyzer calls the reads do not, and the hash already proves the text is the one read |
+| **The hash plus the lines the read answered** | Taken: lib only, no request beyond lock, read, write, read back, unlock |
+| Apply by context, as `patch` does | Not taken: a hunk found by searching for its context is a guess |
 
-adt-clients takes the whole source, always. **Activation stays a separate call.**
+Partial update lives in mcp-abap-adt lib only — `src/lib/sourceParts/diff.ts` parses a diff,
+`merge.ts` applies it, `partialUpdate.ts` runs the sequence, `writableIncludes.ts` maps an
+include to its object's lock and write. It is a composition over each object's existing CRUD:
+adt-clients takes the whole source, always.
 
-### 7.2 One call
+### 7.2 The include: membership, lock and write
 
-`UpdateSourcePart` takes:
+The `include` the call names is checked against the object by plain string code before any
+request: it must be one of the object's include links below, with the object's name (and, for a
+function group, its group), compared in lower case as SAP writes them. Anything else is
+`include_not_member`, nothing sent; the function group's main source is `not_writable`, nothing
+sent.
 
-- the object;
-- `source_hash`: the hash of the include source the model's reads answered;
-- a list of edits, all in **one include**. Edits in two includes are refused, naming both. One
-  call is one write.
-
-The sequence, one snapshot under one lock. Before it, the include of the edits must be known, to
-know the lock target: a full address, a `ref`, an include-relative diff and an insert into an
-include name it, and the call reads nothing before the lock; a **short form** names none, so the
-call reads the outline once before the lock, only to find that include, and for a local method's
-short form also navigates it (its include is the one SAP names, §5.2). That outline is not
-trusted for anything else: everything is checked again on the one outline under the lock. The
-requests and their order, with and without a short form and with a handler,
-are §4.5's partial-update sequence.
-
-1. **Lock** the lock target of the include (table below).
- From here on, whatever ends the call
-   unlocks first: the sequence runs inside lib's `withLock` (`src/lib/strategies/withLock.ts`),
-   which releases on every path after a successful lock and reports a lock it could not release.
-2. **Read the include once**, under the lock, at `version: "inactive"`: the working version, the
-   one the write replaces. Call that text **T**.
-3. **Drift check.** `hash(T)` must equal `source_hash`. Otherwise the call is refused,
-   `source_changed`, with the current hash, and nothing is written. A model that read the active
-   version while an inactive one differs gets this refusal too, and reads again. The hash is the
-   primary check. SAP's `etag` sits beside it: every size and part answer carries the `etag` SAP
-   served with the read, where it served one, and a call that passes `etag` is refused
-   `source_changed` too when SAP serves one under the lock and it differs. Where SAP serves none,
-   the hash alone decides.
-4. **One outline, membership, then locate in T.** The outline is read once under the lock (O).
-   The include must be a source of the object by O, for every call (an include-relative diff and
-   an insert into an include included); else the call is refused. Then
-   `part(object, elements, { version: "inactive", source: T, outline: O })`: the navigation is
-   read under the lock, and every element is located in T and O, never in another read.
- The identity rule (§5.2) and the boundary check (§5.4) run on T: an outline or
-   a navigation answer that does not describe T is refused (`start_mismatch`), not trusted.
-5. **Merge into T**: the edits must not overlap, else a refusal naming both; they are applied
-   bottom-up, so earlier ranges stay valid.
-6. **Write** the merged text once, through the include's update with the lock target's handle,
-   then unlock.
-7. **The answer** names each edit with its new line range in the include, plus `sent_hash`: the
-   hash of the text this call sent. It does not activate.
-
-Only `LOCK` and `UNLOCK` are stateful; the reads and the write between them go stateless, as
-every update handler of lib sends them today. While the lock is held nobody else can write the
-include, so T is what SAP holds until the write.
-
-**The source hash** is part of lib's contract, not of an analyzer: SHA-256, lowercase hex, over the
-UTF-8 bytes of the source text exactly as received, nothing normalised. lib computes it, with
-`node:crypto`, from the text the analyzer hands over: in size answers, in part answers and in the
-drift check. A replaced analyzer therefore changes no hash, and lib imports no hashing from the
-analyzer package.
-
-**`sent_hash` is not a stored hash.** It describes the text sent. Whether SAP stores that text
-unchanged (line ends, trailing blanks, a final line feed) is unmeasured; the spec measures it. Only
-a later read proves what SAP holds: its hash is the one the next edit must carry.
-
-**Character for character.** Every character outside the replaced lines is kept as read, line
-ends included:
-
-- Each untouched line keeps its own line end, so mixed line ends stay mixed.
-- The include's final state is kept: with or without a closing line end.
-- The new code's lines are joined with the line end of the first line they replace. An `insert`
-  uses the line end of the line it is placed after. A line end inside the model's code (LF or
-  CRLF) is replaced by that one; nothing else in the model's code is changed.
-
-**The lock target and the write target, per kind**, from adt-clients' own CRUD (paths under
-`packages/adt-clients/src/core/` of mcp-abap-adt-clients at the tag `adt-clients-v48.0.0`, the
-version lib depends on; the published package ships `dist/` only, so the lines are the tag's
-sources):
-
-
-| The include | Lock target (`?_action=LOCK&accessMode=MODIFY`) | Write (`PUT … ?lockHandle=`) | lib's handler today, the same pairing |
+| `object_type` | Include link | Locked as, and written through | The `Update<Type>` tool with the same calls |
 |---|---|---|---|
-| a class's `source/main` | the class, `class/lock.ts:26` | `source/main` of the class, `class/update.ts:38` | `handleUpdateClass.ts:101`, `:105`, `:151` |
-| a class's `implementations` | the class: "ADT locks `/oo/classes/{name}`, never the include, and the PUT that writes the include carries the class's handle", `class/AdtClassMemberBase.ts:126-128` | `class/update.ts:63` | `handleUpdateLocalTypes.ts:97`, `:100`, `:112` |
-| a class's `definitions`, `macros` | the class, as above | `class/includes.ts:141` (`updateClassInclude`) | `handleUpdateLocalDefinitions.ts:97`, `:100`, `:112`; `handleUpdateLocalMacros.ts:95`, `:98`, `:110` |
-| a class's `testclasses` | the class, as above | `class/testclasses.ts:32` | `handleUpdateLocalTestClass.ts:113`, `:116`, `:128` |
-| an interface's source | the interface, `interface/lock.ts:25` | `interface/update.ts:27` | `handleUpdateInterface.ts:101`, `:105`, `:134` |
-| a program's main source | the program, `program/lock.ts:24` | `program/update.ts:25` | `handleUpdateProgram.ts:97`, `:101`, `:130` |
-| a program include (`PROG/I`) | **the include itself**, `include/lock.ts:33` | `include/update.ts:24` | `handleUpdateInclude.ts:91`, `:95`, `:107` |
-| a function group include (`FUGR/I`) | **the include itself**, `functionInclude/lock.ts:27` | `functionInclude/updateSource.ts:33` | `handleUpdateFunctionInclude.ts:118`, `:124`, `:140` |
-| a function module | **the module itself**, `functionModule/lock.ts:25` | `functionModule/update.ts:29` | `function/high/handleUpdateFunctionModule.ts:133`, `:141`, `:167` |
-| a function group's main source | — | — | not written: refused |
+| `CLAS/OC` | `/sap/bc/adt/oo/classes/<c>/source/main` | the class | `UpdateClass` |
+| `CLAS/OC` | `…/oo/classes/<c>/includes/implementations` | the class's lock, the local types write | `UpdateLocalTypes` |
+| `CLAS/OC` | `…/includes/definitions` | the class's lock, the local definitions write | `UpdateLocalDefinitions` |
+| `CLAS/OC` | `…/includes/macros` | the class's lock, the local macros write | `UpdateLocalMacros` |
+| `CLAS/OC` | `…/includes/testclasses` | the class's lock, the local test class write | `UpdateLocalTestClass` |
+| `INTF/OI` | `/sap/bc/adt/oo/interfaces/<i>/source/main` | the interface | `UpdateInterface` |
+| `PROG/P` | `/sap/bc/adt/programs/programs/<p>/source/main` | the program | `UpdateProgram` |
+| `PROG/P` | `/sap/bc/adt/programs/includes/<i>/source/main` (an include of the program, as its outline names it) | the include itself | `UpdateInclude` |
+| `PROG/I` | `/sap/bc/adt/programs/includes/<i>/source/main` | the include itself | `UpdateInclude` |
+| `FUGR/F` | `/sap/bc/adt/functions/groups/<g>/includes/<i>/source/main` | the function include itself | `UpdateFunctionInclude` |
+| `FUGR/F`, `FUGR/FF` | `/sap/bc/adt/functions/groups/<g>/fmodules/<f>/source/main` | the function module itself | `UpdateFunctionModule` |
+| `FUGR/F` | `/sap/bc/adt/functions/groups/<g>/source/main` | — | refused `not_writable` |
 
-So an include of a program or a function group is locked as itself, never through its program
-or group; a class's local includes are the one case where the parent's lock is the include's. The
-handler paths are under lib's `src/handlers/`.
+Each row reuses the calls of the tool in its last column — the same accessor, the same lock and
+exception readings, the same ADT header operations, the same activation judgement — not a new
+client path. An include of a program or a function group is locked as itself, never through its
+program or group; a class's local includes are the one case where the parent's lock is the
+include's. The string check proves a link's shape and its object, not that the outline lists it:
+a program include named under another program is still a program include, locked and written as
+`UpdateInclude` would.
 
+**ABAP Cloud** has no program of the customer's to write (`UpdateProgram` and `UpdateInclude` are
+on premise only), so there `object_type` offers `CLAS/OC`, `INTF/OI`, `FUGR/F` and `FUGR/FF`
+only, and compact offers no `PROGRAM` or `INCLUDE`.
 
-### 7.3 The edits
+### 7.3 The sequence
 
-| Edit | What it names | Rule |
+All of it runs inside lib's `withLock` (`src/lib/strategies/withLock.ts`): the lock is released
+on every path out, and a release that fails is reported (`left_locked`). The lock is held only
+inside one call; nothing is held between calls.
+
+1. **Before the lock**, with no request: the schema (a part edit needs its lines, an include edit
+   takes none), `edits_empty`, the include check (§7.2) and the grammar of every diff (§7.4). For
+   a function module, the check that it belongs to the named group, as `UpdateFunctionModule`
+   runs it (SAP ignores the group in the address). A refusal here sends nothing.
+2. **Lock** the row's lock target (`LOCK`, stateful).
+3. **Read the base**, never through the read buffer: under the lock the include is the
+   authority, not a kept text.
+   - `version: "active"` (the default): read the active text **T**, then the inactive text
+     **I**. SAP answers the active text for `inactive` when there is no inactive version, so then
+     `I = T`. When `I ≠ T` the call is refused `inactive_version`: an inactive change exists —
+     another user's, or the model's own not yet activated — and the diff does not rest on it.
+   - `version: "inactive"`: read the inactive text **T**. This is how a model chains a second
+     change on its own unactivated one: it sends the `source_hash` the previous call answered.
+4. **Compare the hash**: `source_hash` must equal the hash of T, else `source_changed`, with the
+   current hash and the version compared. No `etag` is compared: equal hashes prove equal text.
+5. **Apply** every edit to T (§7.4) into the merged text M.
+6. **Check**, only with `activate: true` and only where the row's `Update<Type>` checks before
+   writing when it activates: that check on M. A refusal ends the call before the write.
+7. **Write** M once with the lock handle (`PUT`). For the function module, the check
+   `UpdateFunctionModule` runs after its write runs here too.
+8. **Read back** the include at `inactive`: its hash is the answer's `source_hash`. For the
+   function module this is the long-polling read `UpdateFunctionModule` makes to wait until the
+   write is visible.
+9. **Unlock** (`UNLOCK`, stateful), then, with `activate: true`, activate as the row's
+   `Update<Type>` does.
+
+A refusal after the lock writes nothing and sends `UNLOCK`. Only `LOCK` and `UNLOCK` are
+stateful; the reads and the write between them go stateless, as in every `Update<Type>`. The
+requests of a call are its row's `Update<Type>` sequence with the base read(s) of step 3 added
+after the lock and the read back of step 8 before the unlock.
+
+**Once the `PUT` succeeded the call reports the write.** What follows the write does not turn it
+into a failure:
+
+- a failed read back answers the write's success with the edits' ranges and no `source_hash`,
+  plus `read_back: "failed"` and SAP's answer (`read_back_error`): read the part again before the
+  next change;
+- the function module's failed check after the write answers the write's success with
+  `check: "failed"` and SAP's answer (`check_error`) beside it;
+- a failed activation answers as the row's `Update<Type>` answers it, with the edits' ranges and
+  `source_hash` beside it, since the write happened.
+
+The one exception is a credential failure (`401`) after the `PUT`: it ends the call as a
+failure, as in every write, and the outcome is unknown: the write may have happened. The caller
+reads the part again before the next change. The hash is a guard against drift, not a proof
+that nothing was written: a change SAP normalises away (only a final line end or trailing
+blanks, §2) leaves the stored text, and its hash, unchanged, so a resent call could pass it.
+
+**The source hash** is part of lib's contract, not of an analyzer: SHA-256, lowercase hex, over
+the UTF-8 bytes of the source text exactly as received, nothing normalised
+(`src/lib/sourceParts/sourceHash.ts`). Size answers, part answers and the partial update hash
+with the same function, so a hash `GetSourcePart` answered is compared as it is.
+
+**The answer's `source_hash` is of the text SAP holds.** It is the hash of the inactive include
+read back after the write, not of the text sent: SAP normalises what it stores (§2: CRLF after
+every line but the last, no trailing blank, no final line end), so only a read proves what it
+holds. The next change chains on it with `version: "inactive"`, with no read between.
+
+### 7.4 The diff and the merge
+
+Plain string code, no regular expression. Every refusal names its edit (its index in `edits`)
+and, where it has one, its hunk (its index in the edit).
+
+**The grammar** (checked before the lock):
+
+- Hunks only. Any line before the first `@@` is `diff_malformed` `header`; file headers (`---`,
+  `+++`) are refused the same way.
+- A hunk header is exactly `@@ -a,b +c,d @@`, optionally followed by a space and any text; both
+  counts required; integers without a sign or leading zeros (`0` alone allowed); else
+  `diff_malformed` `hunk_header`.
+- A hunk line starts with ` `, `-` or `+`, else `diff_malformed` `line_prefix`. Context and
+  removed lines number `b`, context and added lines number `d`, else `diff_malformed` `counts`;
+  `b = 0` with `d = 0` is `diff_malformed` `counts`.
+- `a` is the first old line; for `b = 0` it is the line after which lines are added (`0`: before
+  line 1). `c` must equal `a` plus the net lines added by the earlier hunks of the same diff, plus
+  1 when `b = 0` and `d > 0`, minus 1 when `d = 0` and `b > 0`; else `diff_malformed`
+  `new_start`.
+- Hunks ascend by `a` (`hunks_order`); their old ranges and addition points are disjoint
+  (`hunks_overlap`).
+- `\ No newline at end of file` is accepted only in the last hunk of an include edit, where
+  `git diff` puts it: right after the hunk's last old line (a `-` line followed only by `+` lines
+  and their own marker, or the hunk's last line when it is `-`) — the include ends without a line
+  end; right after the hunk's last line when it is `+` — the result ends without one; right
+  after the hunk's last line when it is a context line — both do. At most one marker per side.
+  Anywhere else `diff_malformed` `no_newline_marker`. A marker is never required: SAP stores
+  every include without a final line end (§2), so a hunk that reaches T's last line without one
+  is read against T as it stands. Only a stated marker is checked, under the lock: an old-side
+  marker on a T that ends with a line end, or a new-side marker on a hunk that does not end the
+  include, is `hunk_mismatch`.
+- An empty `diff` is `diff_malformed` `empty`. A line end inside the diff may be LF or CRLF.
+
+**Applying** (under the lock, on T):
+
+- Lines of T are compared **without their line ends**.
+- A **part edit** (`relative_to: "part"`) carries the part's `first_line` and `last_line` in the
+  include, as the read answered them: `1 ≤ first_line ≤ last_line ≤` the lines of T, else
+  `part_outside`. Its hunks are numbered within the part: line 1 is `first_line`, line n is
+  `last_line - first_line + 1`. Every context and removed line must lie within 1..n, and a pure
+  addition must come after line k with `1 ≤ k < n`, else `hunk_outside`, even when the text there
+  would match: a part edit changes only the part. Lines before or after the part are changed by
+  an include edit.
+- An **include edit** (`relative_to: "include"`): every old line within the include, a pure
+  addition after line 0 to the last, else `hunk_outside`.
+- Every context and removed line must equal T at its place, else `hunk_mismatch`, naming the
+  line in T and the text the diff expected (T's own text is not echoed).
+- **Edits do not overlap** (`edits_overlap`, naming both): no two edits touch the same line of T
+  or add at the same point, and an addition point strictly inside another edit's range (its
+  removed or context lines) overlaps it. The end of the include belongs to the hunk that touches
+  T's last line: it also owns the point after it, so another edit adding there overlaps, another
+  hunk of the same edit adding there is `hunks_overlap` (edit, both hunks), and the result's
+  final line end comes from that hunk alone. In an empty T the addition at 0 reaches its end: its
+  new-side marker decides the final line end. A hunk of another edit that crosses a part
+  edit's edge (lines inside and outside the part) overlaps too.
+- The edits are applied bottom-up on T, so every edit's numbers refer to T as read.
+- No line-sharing check: the model edits the lines it read. A diff that changes a line holding
+  two statements (§5.4) changes exactly what it sends, checked line by line.
+
+**Line ends.** Every untouched line keeps its own line end, so mixed line ends stay mixed; the
+include's final state (with or without a closing line end) is kept unless the hunk that touches
+T's last line states a `\ No newline at end of file` marker, whose new side then says it (a hunk
+without one keeps the final state; T's unterminated last line followed by added lines takes a
+line end, and the new last line ends without one); added lines take the line end of the first line
+they replace, else of the line they follow, else of T's first line, else LF. What SAP stores is
+its own (§2): CRLF after every line but the last, no trailing blank, no final line end. So a
+change that only adds a final line end or trailing blanks is written, and SAP does not keep it:
+the read back, and the answer's `source_hash`, are of the text without them.
+
+### 7.5 The answer
+
+On success, beside the write's projection at the call's `detail` (as every `Update<Type>`):
+
+- `include`: the include written;
+- `edits`: per edit, in call order, `first_line` and `last_line` — the lines the edit's result
+  occupies in the written include. A part edit answers the whole part as written; an include
+  edit spans its first changed place to its last, deletions included. An edit whose result is empty answers the empty range
+  where the removed lines stood: `first_line` the line that now stands there (the include's
+  line count + 1 when they were its last lines), `last_line = first_line - 1` (deleting lines 3–4
+  answers `first_line: 3, last_line: 2`);
+- `source_hash`: the hash of the include read back (§7.3), or, when the read back failed,
+  `read_back: "failed"` and `read_back_error` instead;
+- for a function module whose check after the write failed, `check: "failed"` and
+  `check_error`.
+
+### 7.6 Refusals
+
+Each refusal is answered as `GetSourcePart`'s are: a code, its fields, fixed words. A refusal
+before the lock sends nothing; after it, nothing is written and `UNLOCK` is sent.
+
+| Code | When | Fields |
 |---|---|---|
-| `replace` (main path) | an element address (§5.0) and the new code | The element must exist in the outline, else a refusal naming it (never a guess). Its whole lines are replaced. A part that shares a line is refused (§5.4). |
-| `insert` | a container (below), the new element's type and name, and its code | The container must exist; the new name must **not** exist in that scope, else a refusal. It is placed where its kind belongs in the container (below). |
-| `diff` (fallback) | a unified diff, with `relative_to: "element"` and the element, or `relative_to: "include"` | Each hunk applies only where its context and removed lines equal the source **exactly**, at the position it states. A hunk that does not match is refused, naming the hunk; nothing is applied. No fuzz, no offset search, nothing partial. |
+| `edits_empty` | `edits` is empty | — |
+| `include_not_member` | the include is not one of the object's links (§7.2); in compact also an include its type does not write (§7.7) | `include`; in compact `write_as` when another type writes it |
+| `not_writable` | the function group's main source | `include` |
+| `include_denied` | full set: the deny list closes the `Update<Type>` tool that writes the include (§7.8) | `include`, `tool` |
+| `not_served_on_legacy` | a stated legacy system | — |
+| `diff_malformed` | the grammar (§7.4) | `edit`, `hunk`, `reason` |
+| `hunks_order`, `hunks_overlap` | the grammar, before any request; `hunks_overlap` also under the lock when it needs the include's length (a hunk touching T's last line and another hunk of the same edit adding after it) | `edit`, `hunks` |
+| `inactive_version` | `version: "active"` and an inactive version that differs (§7.3) | — |
+| `source_changed` | the hash of the base is not `source_hash` (§7.3) | `version` (compared), `source_hash` (current) |
+| `part_outside` | the part's lines lie outside the include | `edit`, `lines` (T's count) |
+| `hunk_outside` | a hunk lies outside its part or the include | `edit`, `hunk` |
+| `hunk_mismatch` | a context or removed line differs from T | `edit`, `hunk`, `line` (in T), `expected` |
+| `edits_overlap` | two edits overlap | `edits` (both indexes) |
 
-**`insert` is one include and one write.** What it locates is the **container**, which exists;
-the new element has no address until it is written. A container is one of two things:
+SAP's own refusals (the lock, the check, the write, the activation) are answered as the row's
+`Update<Type>` answers them.
 
-- **an include container**, `{ include }`: an include the object's outline names (the root's
-  source, a listed program or function group include, a class's local include). This is not an
-  element address: an include listed as an element is informational for reading (§5.0), but its
-  address names the source an insert goes into;
-- **an element container**: the full address (§5.0) of a readable class, local class or interface.
+### 7.7 Compact: `HandlerUpdatePartial`
 
-Every place it writes is in the container's include, so the call stays one include, one write,
-and activation stays separate:
+Compact writes a part under the lock the model holds, as compact `HandlerUpdate` does:
+`HandlerLock` on the include's lock target, `HandlerUpdatePartial` with the `lock_handle` it
+answered, `HandlerLock` `action: unlock`, then `HandlerActivate` when the model wants the change
+active. The handler never locks, unlocks, checks or activates by itself: it runs steps 1, 3, 4,
+5, 7 and 8 of §7.3 with the given handle — `GET` (T, and I on the active base), `PUT`, `GET`
+(the read back); for a function module, the group check before them. Its answer is §7.5's, its
+refusals §7.6's.
 
-| New element | Container | Placed | Refused when |
-|---|---|---|---|
-| form, module, event, local class, local interface | an include container | after the include's last statement, before any trailing comment lines | the include is not a source of the object by the outline (`include_not_member`) |
-| method of a class (global, or local in one include) | the class, side `implementation`, and `section`: `public`, `protected` or `private` | its declaration at the end of that section of the class's definition; its implementation before the `ENDCLASS` of the class's implementation | the definition and the implementation are in two includes (`spans_includes`, naming both); the section is missing (`section_missing`); the section's last statement or the `ENDCLASS` shares its line with another statement (§5.4) |
-| method of an interface | the interface | its declaration before `ENDINTERFACE` | the `ENDINTERFACE` shares its line |
+Each object is written under its own compact type, so a compact denial of a type (§7.8) closes
+its partial write too:
 
-The code of an `insert` is given per place: `definition` and `implementation` for a class method,
-one text otherwise. A global class's definition and implementation are both in `source/main`, so
-a new method is one write. A local class whose definition and implementation sit in two includes
-gets its method by two calls: a `diff` into each include, each its own write; between them the
-inactive class is inconsistent, as between any two updates before an activation.
+| `object_type` | The includes it writes | Lock with `HandlerLock` |
+|---|---|---|
+| `CLASS` | the class's `source/main` and its local includes (`implementations`, `definitions`, `macros`, `testclasses`) | `CLASS` |
+| `INTERFACE` | the interface's source | `INTERFACE` |
+| `PROGRAM` | the program's main source only (on premise) | `PROGRAM` |
+| `INCLUDE` | the program include (on premise) | `INCLUDE` |
+| `FUNCTION_GROUP` | the group's function includes only (never its main source, never a module) | `FUNCTION_INCLUDE`, `object_name` the include, `function_group_name` its group |
+| `FUNCTION_MODULE` (`function_group_name` required) | the function module | `FUNCTION_MODULE`, `object_name` `GROUP|MODULE` |
 
+A program's include sent as `PROGRAM`, or a function module's link sent as `FUNCTION_GROUP`, is
+`include_not_member`, its `write_as` naming the type to write it as (`INCLUDE` or
+`FUNCTION_MODULE`). `HandlerLock` gained
+`FUNCTION_INCLUDE` (lock and unlock, on premise and cloud) for this: the function include's own
+lock, the one `UpdateFunctionInclude` takes. It is locked and unlocked only; no other compact
+tool takes it.
 
-**Confinement of an element-relative diff.** It is taken only for an element that passes the
-boundary check (§5.4): one whose lines hold that element alone. For an element that shares a line
-or a statement (`a` of `METHODS: a, b.`) an element-relative diff is refused, `shares_lines`,
-since its lines also hold another element; the change goes as a `relative_to: "include"` diff.
-Its hunks are numbered from the element's first line (line 1) to its last (line n). They are
-checked against the element **before** they are placed in the include:
+### 7.8 Rights and sets
 
-- every context and removed line of a hunk lies within lines 1 to n, else the hunk is refused,
-  naming it, even when the text there would match;
-- a pure addition (`-k,0`) goes after element line k, with 1 ≤ k < n: strictly inside the
-  element. Lines before the element's first line or after its last are outside it; such a change
-  is a `relative_to: "include"` diff;
-- hunks come in ascending order and do not overlap; two hunks touching the same line are refused,
-  naming both.
-
-A whole-include diff is never inferred from a missing element: `relative_to` is required. Lines
-are compared without their line ends. The spec settles the diff grammar: the unified diff subset
-accepted, and `\ No newline at end of file`.
-
+- **Access checks** as every `Update<Type>`: only `transport_request` is checked against the
+  allowed requests. The server makes no call to SAP to find an object's package, so no package
+  is checked, as for `UpdateClass` or `UpdateInclude`
+  ([ACCESS_RESTRICTIONS.md](../user-guide/ACCESS_RESTRICTIONS.md)).
+- **Compact denials carry over.** A `HandlerUpdate` denial — the whole tool, or one type — closes
+  `HandlerUpdatePartial` for the same type; a denial of `LOCAL_TYPES`, `LOCAL_DEFINITIONS`,
+  `LOCAL_MACROS`, `LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION`, `UNIT_TEST` or `CDS_UNIT_TEST`
+  (each written as a class include) closes its `CLASS`.
+- **Full-set denials carry over, include by include** (`src/lib/access/partialUpdateRows.ts`).
+  `UpdateSourcePart` is removed by its own name; a denial of the `Update<Type>` tool that writes
+  a row closes that row alone: `UpdateClass` the class main source, `UpdateLocalTypes` /
+  `UpdateLocalDefinitions` / `UpdateLocalMacros` / `UpdateLocalTestClass` the implementations /
+  definitions / macros / testclasses include, `UpdateInterface`, `UpdateProgram` the program's
+  main source, `UpdateInclude` a program include, `UpdateFunctionInclude` a function include,
+  `UpdateFunctionModule` a function module. Where the link cannot tell the object's kind the close
+  is coarse: `UpdateBehaviorImplementation` closes the implementations include of any class,
+  `UpdateUnitTest` and `UpdateCdsUnitTest` the testclasses include of any class,
+  `UpdateProgramUnitTest` any program include, `UpdateFunctionGroupUnitTest` any function
+  include. The row is known only from the `include` link, so a
+  closed row is refused per call before any request (`include_denied`, `include`, `tool`); a
+  variant with every row closed drops out of `available_in`, and the tool is left out when that
+  holds on both.
+- **Batch:** neither tool is recorded into batch mode or a read envelope: each call is a write
+  under a lock that needs one answer before the next request.
 
 ## 8. Tools
 
@@ -929,7 +1068,7 @@ The existing whole reads stay as they are: same tools, same default answers.
 | every source read (`GetClass`, `GetProgram`, `GetInclude`, …) | read-only | `part: "size"` added (below); no text |
 | `GetObjectOutline` | read-only | §6 |
 | `GetSourcePart` (new) | read-only | one or several element addresses (§5.0), or a line range inside one (§5.5); answers each element's lines, its absolute range, the include and its `source_hash`, and whether it shares a line |
-| `UpdateSourcePart` (new, next minor) | write | §7 |
+| `UpdateSourcePart` (new in 26.1.0) | write | unified diffs of a part or of its include, applied under the object's lock; answers each edit's new lines and the `source_hash` of the include read back (§7) |
 
 **What `part: "size"` measures.** The size of exactly the source that tool's whole read answers,
 from the same one GET, with the same `version`. For `GetClass` that is the class's
@@ -941,11 +1080,10 @@ by each of its includes and modules. The answer names that source (its ADT addre
 - `lines`: counted as the existing line ranges count them (`src/lib/handlers/sourceRange.ts`): a
   line ends at a line feed, a final line feed closes the last line and opens none, and an empty
   source has 0 lines;
-- `source_hash`: §7.2.
+- `source_hash`: §7.3.
 
-- **Compact sets:**
- `HandlerGet` gains the part `size`, `HandlerGetPartial` reads the outline and the
-  parts, and the compact update gains the edits. The spec names the arguments.
+- **Compact sets:** `HandlerGet` gains the part `size`; `HandlerGetPartial` reads the outline
+  and the parts; `HandlerUpdatePartial` writes a part under the lock the model holds (§7.7).
 - **`available_in`:** as for the object kind's whole read and update today. Program and include
   writes are onprem only (nothing is created on cloud). The outline, the part and the interface
   reads of programs (`PROG/P`), includes (`PROG/I`) and function groups work on both.
@@ -1001,3 +1139,7 @@ Its default outline reports counts by type and source file. Its Compact index
 filters the existing outline and returns the client's requested page without
 fetching interfaces. The explicit parts view uses the Core outline and
 includes interfaces. Existing Compact routes remain available to callers.
+
+`HandlerUpdatePartial` writes a part with the edits of `UpdateSourcePart` under the lock the
+model holds (`HandlerLock`, `FUNCTION_INCLUDE` for a function group's include), each object
+under its own compact type (§7.7).

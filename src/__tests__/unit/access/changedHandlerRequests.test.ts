@@ -234,7 +234,9 @@ function argsFor(
   const wanted = [
     ...(named.length > 0 ? named : ['object_name']),
     ...(BESIDE[tool] ?? []),
-    ...(member === 'FUNCTION_MODULE' ? ['function_group_name'] : []),
+    ...(member === 'FUNCTION_MODULE' || member === 'FUNCTION_INCLUDE'
+      ? ['function_group_name']
+      : []),
     ...(tool === 'HandlerProfileRun'
       ? [member === 'CLASS' ? 'class_name' : 'program_name']
       : []),

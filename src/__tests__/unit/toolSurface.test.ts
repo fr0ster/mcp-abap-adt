@@ -666,6 +666,12 @@ describe('the MCP tool surface', () => {
    * premise and cloud, a long read): the ABAP keyword documentation of the
    * system, through adt-clients 49's `getKeywordDocumentation()`. Every other
    * row was checked unchanged.
+   *
+   * **26.1.0: `UpdateSourcePart` arrived** (high group, on premise and
+   * cloud — on the cloud its `object_type` offers no program kind): a
+   * unified diff of a part `GetSourcePart` read, or of its whole include,
+   * applied under the object's lock after its hash is compared. Every other
+   * row was checked unchanged.
    */
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(

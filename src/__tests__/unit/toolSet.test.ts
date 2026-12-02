@@ -157,8 +157,8 @@ describe('the four tool sets', () => {
       new CompactReadOnlyHandlersGroup(context),
       new CompactModifyHandlersGroup(context),
     ]);
-    // The 28 compact tools but the data tool (HandlerGetData, opt-in).
-    assert.equal(both.length, 27);
+    // The 29 compact tools but the data tool (HandlerGetData, opt-in).
+    assert.equal(both.length, 28);
     assert.deepStrictEqual(
       shape(compact.groups(context, 'stdio', { dataTools: false })),
       [

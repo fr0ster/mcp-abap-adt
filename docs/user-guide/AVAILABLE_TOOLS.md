@@ -4,9 +4,9 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 374
+- Total tools: 375
 - Read-only tools: 136
-- High-level tools: 203
+- High-level tools: 204
 - Debug tools: 33
 - Session tools: 2
 
@@ -371,6 +371,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
     - [DeleteServiceDefinition](#deleteservicedefinition-high-level-service-definition)
     - [GetServiceDefinition](#getservicedefinition-high-level-service-definition)
     - [UpdateServiceDefinition](#updateservicedefinition-high-level-service-definition)
+  - [Source](#high-level-source)
+    - [UpdateSourcePart](#updatesourcepart-high-level-source)
   - [Structure](#high-level-structure)
     - [ActivateStructure](#activatestructure-high-level-structure)
     - [CheckStructure](#checkstructure-high-level-structure)
@@ -4958,6 +4960,43 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 ---
 
+<a id="high-level-source"></a>
+### High-Level / Source
+
+<a id="updatesourcepart-high-level-source"></a>
+#### UpdateSourcePart (High-Level / Source)
+**Description:** Updates part of the source of an ABAP class (CLAS), interface (INTF), program (PROG), include (PROG) or function module (FUGR) by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again.
+
+**Source:** `src/handlers/source/high/handleUpdateSourcePart.ts`
+
+**Parameters:**
+- `activate` (boolean, optional (default: false)) - Activate after update. Default: false.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `edits` (array, required) - The edits to apply, at least one, each to its own place.
+- `function_group` (string, optional) - The function group of a function module (FUGR/FF): required with it.
+- `include` (string, required) - The include GetSourcePart gave the part in (its include).
+- `object_name` (string, required) - Object name.
+- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`, `FUGR/FF`) - ADT type of the object: CLAS/OC, INTF/OI, PROG/P, PROG/I, FUGR/F, FUGR/FF.
+- `source_hash` (string, required) - The source_hash of the version the diff rests on: as GetSourcePart gave it, or as this tool gave it after a change not yet activated.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
+- `version` (string, optional (default: active), one of: `active`, `inactive`) - The version the diff rests on: active (default), or inactive for one's own unactivated change.
+
+**On ABAP Cloud (`cloud`):** Updates part of the source of an ABAP class (CLAS), interface (INTF) or function module (FUGR) by a unified diff of the part or of its include (PROG). The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again.
+
+**Parameters (`cloud`):**
+- `activate` (boolean, optional (default: false)) - Activate after update. Default: false.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `edits` (array, required) - The edits to apply, at least one, each to its own place.
+- `function_group` (string, optional) - The function group of a function module (FUGR/FF): required with it.
+- `include` (string, required) - The include GetSourcePart gave the part in (its include).
+- `object_name` (string, required) - Object name.
+- `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `FUGR/F`, `FUGR/FF`) - ADT type of the object: CLAS/OC, INTF/OI, FUGR/F, FUGR/FF.
+- `source_hash` (string, required) - The source_hash of the version the diff rests on: as GetSourcePart gave it, or as this tool gave it after a change not yet activated.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
+- `version` (string, optional (default: active), one of: `active`, `inactive`) - The version the diff rests on: active (default), or inactive for one's own unactivated change.
+
+---
+
 <a id="high-level-structure"></a>
 ### High-Level / Structure
 
@@ -6387,4 +6426,4 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 ---
 
-*Last updated: 2026-12-01*
+*Last updated: 2026-12-02*

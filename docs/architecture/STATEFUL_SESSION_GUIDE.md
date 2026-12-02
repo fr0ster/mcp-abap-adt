@@ -58,7 +58,7 @@ reach into the connection's session.
   logoff ends it (a logoff releases the session's locks). Over Streamable HTTP every
   request is an MCP session of its own, so the `state_handle` carries the chain:
   compact `HandlerLock` holds the lock as the pooled instance's state and answers its `state_handle`;
-  `HandlerUpdate`, `HandlerDelete` of a class include and `HandlerLock` `action: unlock` under that lock send it as
+  `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete` of a class include and `HandlerLock` `action: unlock` under that lock send it as
   the `state_handle` argument (every tool of the Streamable HTTP binaries declares it; or in the
   `x-mcp-state-handle` header, which wins when both are sent)
   and reach the SAP session that holds the lock — without it they reach another instance and are

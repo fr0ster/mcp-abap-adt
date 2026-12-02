@@ -201,6 +201,8 @@ export const compactReadRouterMap: CompactRouterMap = {
   // No CRUD: a profiler run and a dump are read through their own tools.
   RUNTIME_PROFILE: {},
   RUNTIME_DUMP: {},
+  // Locked and unlocked alone (HandlerLock), for HandlerUpdatePartial.
+  FUNCTION_INCLUDE: {},
   TABLE_SETTINGS: { get: route.TABLE_SETTINGS },
   PROGRAM_TEXT_ELEMENTS: { get: route.PROGRAM_TEXT_ELEMENTS },
   FUNCTION_GROUP_TEXT_ELEMENTS: { get: route.FUNCTION_GROUP_TEXT_ELEMENTS },

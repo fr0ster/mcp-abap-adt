@@ -29,6 +29,8 @@ export const COMPACT_CRUD_MATRIX: Record<
   INTERFACE: ['create', 'get', 'update', 'delete'],
   FUNCTION_GROUP: ['create', 'get', 'update', 'delete'],
   FUNCTION_MODULE: ['create', 'get', 'update', 'delete'],
+  // Locked and unlocked alone, for HandlerUpdatePartial's write of it.
+  FUNCTION_INCLUDE: [],
   BEHAVIOR_DEFINITION: ['create', 'get', 'update', 'delete'],
   BEHAVIOR_IMPLEMENTATION: ['create', 'get', 'update', 'delete'],
   METADATA_EXTENSION: ['create', 'get', 'update', 'delete'],

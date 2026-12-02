@@ -60,6 +60,7 @@ const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function group',
   FUNCTION_MODULE: 'function module',
+  FUNCTION_INCLUDE: 'include of a function group',
   BEHAVIOR_DEFINITION: 'behavior definition',
   BEHAVIOR_IMPLEMENTATION: 'behavior implementation',
   METADATA_EXTENSION: 'metadata extension',

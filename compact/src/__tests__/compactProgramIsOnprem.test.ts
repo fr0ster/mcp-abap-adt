@@ -34,6 +34,7 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerDelete: WRITES,
   HandlerLock: WRITES,
   HandlerUpdate: WRITES,
+  HandlerUpdatePartial: WRITES,
   HandlerTransportCreate: WRITES,
   HandlerTransportMoveObjects: WRITES,
   HandlerTransportSortAndCompress: WRITES,

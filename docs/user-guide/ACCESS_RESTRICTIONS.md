@@ -52,7 +52,7 @@ does not see it and cannot call it. No call checks a deny list.
 |---|---|
 | `Tool` | the tool (`DeleteClass`) |
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
-| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerAbapGitGet, HandlerBatch, HandlerDebugBatch, HandlerSession, HandlerSystem), `operation` (HandlerDebugSession, HandlerDebugStep, HandlerDebugBreakpoints, HandlerDebugMaintain); and `HandlerGetData.sql`, the `sql_query` mode |
+| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerAbapGitGet, HandlerBatch, HandlerDebugBatch, HandlerSession, HandlerSystem), `operation` (HandlerDebugSession, HandlerDebugStep, HandlerDebugBreakpoints, HandlerDebugMaintain); and `HandlerGetData.sql`, the `sql_query` mode |
 | `Tool.CODE` | on HandlerActivate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerActivate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
 | `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebugSession.get*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
@@ -77,6 +77,40 @@ does not see it and cannot call it. No call checks a deny list.
   removes class outlines and class source parts from the tool. Existing
   `HandlerGet` denials carry over: `HandlerGet` removes the new tool and
   `HandlerGet.CLASS` or `HandlerGet.CLAS/OC` removes its class reads.
+- **HandlerUpdatePartial is narrowed by object type, and `HandlerUpdate` denials carry over.**
+  `HandlerUpdatePartial.CLASS` removes the partial write of classes. `HandlerUpdate` removes
+  HandlerUpdatePartial too, and `HandlerUpdate.<TYPE>` its `<TYPE>`: each object is written there
+  under its own type (a program include as `INCLUDE`, a function module as `FUNCTION_MODULE`,
+  a function group's includes as `FUNCTION_GROUP`). A class's local includes and the classes
+  written as class includes have no type of their own there, so a denial of `HandlerUpdate.LOCAL_TYPES`,
+  `.LOCAL_DEFINITIONS`, `.LOCAL_MACROS`, `.LOCAL_TEST_CLASS`, `.BEHAVIOR_IMPLEMENTATION`,
+  `.UNIT_TEST` or `.CDS_UNIT_TEST` removes HandlerUpdatePartial's `CLASS`.
+- **`UpdateSourcePart` inherits the full sets' `Update<Type>` denials, include by include.** An
+  entry naming `UpdateSourcePart` (or a prefix such as `Update*`) removes it. An entry naming
+  another `Update<Type>` closes exactly the includes that tool writes:
+
+  | Denied | Closed in `UpdateSourcePart` |
+  |---|---|
+  | `UpdateClass` | a class's main source (`CLAS/OC`, `…/source/main`) |
+  | `UpdateLocalTypes`, `UpdateBehaviorImplementation` | a class's `…/includes/implementations` (any class) |
+  | `UpdateLocalDefinitions` | a class's `…/includes/definitions` |
+  | `UpdateLocalMacros` | a class's `…/includes/macros` |
+  | `UpdateLocalTestClass`, `UpdateUnitTest`, `UpdateCdsUnitTest` | a class's `…/includes/testclasses` (any class) |
+  | `UpdateInterface` | an interface (`INTF/OI`) |
+  | `UpdateProgram` | a program's main source (`PROG/P`) |
+  | `UpdateInclude`, `UpdateProgramUnitTest` | a program include, under `PROG/P` or `PROG/I` (any include) |
+  | `UpdateFunctionInclude`, `UpdateFunctionGroupUnitTest` | a function group's include (`FUGR/F`, any include) |
+  | `UpdateFunctionModule` | a function module, under `FUGR/F` or `FUGR/FF` |
+
+  A tool whose object the link cannot tell (a behaviour pool, a class's or a CDS view's tests, a
+  report's or a function group's test include) closes its row for every object, coarsely. A
+  prefix closes every row it names (`UpdateLocal*` the four local includes). The include is
+  named by its link, which the schema cannot express, so a closed include is refused per call
+  before any request: `include_denied`, with `include` and the denied `tool`. A variant with
+  every row closed drops out of the tool's `available_in`; with every row closed on both, the
+  tool is left out.
+- **`HandlerLock.FUNCTION_INCLUDE` is new in 26.1.0.** No `HandlerLock.<TYPE>` denial written
+  before it closes it: a list that denies lock types one by one adds `HandlerLock.FUNCTION_INCLUDE`.
 - **HandlerLock is narrowed by `action` too.** `HandlerLock.unlock` removes the unlock from the
   `action` enum, the description and the schema (`lock_handle` goes with it); `HandlerLock.lock`
   leaves `action: unlock` required. Both together leave HandlerLock out. `HandlerLock.<TYPE>`

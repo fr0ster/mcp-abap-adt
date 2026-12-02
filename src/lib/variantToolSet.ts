@@ -382,6 +382,7 @@ export const TOOLS_WITHOUT_NEED: ReadonlySet<string> = new Set([
   'GetObjectStructure',
   'GetObjectOutline',
   'GetSourcePart',
+  'UpdateSourcePart',
   'GetObjectNodeFromCache',
   'DescribeByList',
   'GetPackageTree',

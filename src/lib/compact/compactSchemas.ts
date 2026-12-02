@@ -1885,6 +1885,12 @@ const LOCK_PROPERTIES = {
     .describe(
       "PACKAGE: accepted for compatibility; the lock uses the package's name.",
     ),
+  function_group_name: z
+    .string()
+    .optional()
+    .describe(
+      'FUNCTION_INCLUDE: the function group of the include. Required with it.',
+    ),
 };
 
 /** A member of `HandlerLock`'s `object_type`. */
@@ -1899,13 +1905,23 @@ export const COMPACT_LOCK_TAKES = takesOf<
   LockMember
 >()({
   every: ['action', 'object_type', 'object_name', 'lock_handle'],
-  members: { PACKAGE: ['super_package'] },
+  members: {
+    PACKAGE: ['super_package'],
+    FUNCTION_INCLUDE: ['function_group_name'],
+  },
 });
 
 /** HandlerLock's fields for `members`, before its rule. */
 function lockObject<const M extends readonly LockMember[]>(members: M) {
+  const lifecycle = lifecycleObjectSchema(members);
   const properties = {
-    ...lifecycleObjectSchema(members),
+    ...lifecycle,
+    // A function include is named alone, its group beside it.
+    object_name: members.some((member) => member === 'FUNCTION_INCLUDE')
+      ? lifecycle.object_name.describe(
+          'Object name. A function module is named GROUP|MODULE, its function group first; a function include by the include alone, its function group in function_group_name.',
+        )
+      : lifecycle.object_name,
     ...LOCK_PROPERTIES,
   } as const;
   return z.object({

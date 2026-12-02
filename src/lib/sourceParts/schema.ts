@@ -105,3 +105,40 @@ export const SOURCE_PART_SHAPE = {
       "Last line to answer, included, counted from the element's first line. Only with one target.",
     ),
 };
+
+const LINE = z.number().int().min(1);
+
+/**
+ * One edit of a partial update (spec §2.1): of a part (its lines in the
+ * include, as `reader` gave them), or of the whole include. Each branch is
+ * strict: a part edit without its lines, an include edit with them, or any
+ * other member is refused by the schema before any request.
+ */
+export function editField(reader: string) {
+  return z.union([
+    z.strictObject({
+      relative_to: z
+        .literal('part')
+        .describe(`The diff is of the part ${reader} gave.`),
+      first_line: LINE.describe(
+        `The part's first_line in the include, as ${reader} gave it.`,
+      ),
+      last_line: LINE.describe(
+        `The part's last_line in the include, as ${reader} gave it.`,
+      ),
+      diff: z
+        .string()
+        .describe(
+          "A unified diff of the part's text, its hunks numbered from the part's first line (1).",
+        ),
+    }),
+    z.strictObject({
+      relative_to: z.literal('include').describe('The diff is of the include.'),
+      diff: z
+        .string()
+        .describe(
+          "A unified diff of the include's text, its hunks numbered from the include's first line (1).",
+        ),
+    }),
+  ]);
+}

@@ -67,6 +67,12 @@ export const sourcePartTargets: Note = new Note(
   "Each element is named by its address or ref from the outline's parts view; each comes with its text as SAP holds it, where it stands in its include and the include's hash.",
 );
 
+/** UpdateSourcePart: where its base comes from, and what a changed source means. */
+export const sourcePartUpdate: Note = new Note(
+  minted,
+  "The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again.",
+);
+
 /** Whether and how `tool` runs in batch mode. */
 export function batchable(tool: string): Note {
   return new Note(minted, batchSentence(tool));

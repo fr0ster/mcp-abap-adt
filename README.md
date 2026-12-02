@@ -7,7 +7,7 @@
 
 What you can do, grouped by what you want; each item links to its page. Where it matters, an item
 names its binaries and systems: `-ro` is a read-only binary, compact a binary of the compact tool
-set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in 25.0.0** or **new in 26.0.0** is marked.
+set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in 25.0.0**, **new in 26.0.0** or **new in 26.1.0** is marked.
 
 **Analyse code and its impact**
 - **Where-used and impact analysis**: find every object that uses a class, table, CDS view, function module or text element before you change it — [GetWhereUsed](docs/user-guide/AVAILABLE_TOOLS.md#read-only-system).
@@ -21,6 +21,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 
 **Develop and change**
 - **Full CRUD**: create, read, update, delete, check and activate classes (with their local includes), interfaces, programs and includes (onprem), function groups and modules, packages, domains, data elements, tables, structures, table types, CDS views, RAP behavior definitions and implementations, metadata extensions, service definitions and bindings, message classes, type groups (onprem, **new in 25.0.0**) — [High-level tools](docs/user-guide/AVAILABLE_TOOLS_HIGH.md), compact `HandlerCreate` / `HandlerUpdate` / `HandlerDelete`.
+- **Change source code in parts** (**new in 26.1.0**): a unified diff of a part the model read, or of its whole include, applied under the object's lock after its hash is compared — classes (and their local includes), interfaces, function group includes and function modules, and programs and includes on premise; nothing outside the diff is sent by the model — `UpdateSourcePart`, compact `HandlerUpdatePartial` (under the model's `HandlerLock`) — [Changing a part](docs/user-guide/SOURCE_PARTS.md#changing-a-part).
 - **Activation**: activate one object or a list together — `ActivateObjects`, compact `HandlerActivate`.
 - **Table settings and text elements**: read and write a table's technical settings, and the text symbols, selection texts and headings of a program, function group or class (onprem and cloud) — [Text elements](docs/user-guide/AVAILABLE_TOOLS.md#high-level-text-elements).
 - **Packages with no super package**: a structure package or a local (LOCAL) package can be created, locked and unlocked with no super package — `CreatePackage`, compact `HandlerCreate` `PACKAGE`.
@@ -524,7 +525,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 
 **Analysis and search**:
 - **🔎 Where-used and search**: `GetWhereUsed`, `SearchObject`, `SearchSource` (ABAP source text inside packages), `GetObjectsByType`, `GetObjectsList`
-- **🧭 Structure and metadata**: `GetObjectOutline` (components with their source lines; its `kinds` and `parts` views new in 25.0.0), `GetSourcePart` (one element's source, new in 25.0.0), `GetObjectStructure`, `GetObjectInfo`, `DescribeByList`, `GetObjectNodeFromCache`, `GetTypeInfo`, `GetAdtTypes`, `GetTransaction`
+- **🧭 Structure and metadata**: `GetObjectOutline` (components with their source lines; its `kinds` and `parts` views new in 25.0.0), `GetSourcePart` (one element's source, new in 25.0.0), `UpdateSourcePart` (a part changed by a unified diff, new in 26.1.0), `GetObjectStructure`, `GetObjectInfo`, `DescribeByList`, `GetObjectNodeFromCache`, `GetTypeInfo`, `GetAdtTypes`, `GetTransaction`
 - **📖 ABAP keyword documentation**: `GetAbapKeywordDocumentation` (the system's own documentation: a page for a word or phrase, or a topic a link names), compact `HandlerSystem` `keyword_documentation`
 
 **Test and quality**:

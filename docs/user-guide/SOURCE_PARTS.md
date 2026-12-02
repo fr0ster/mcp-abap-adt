@@ -1,13 +1,13 @@
-# Reading source code in parts
+# Source code in parts
 
 A class or a report can be too large for a model's context: the largest
 measured on premise answer 2.3 million and 5.4 million characters, fast, and
 far beyond any context. So a model can read an ABAP object's source whole, as
 before, or in the parts it needs: first its size, then its outline, then any
-element of it. The design is [`docs/architecture/SOURCE_PARTS.md`](../architecture/SOURCE_PARTS.md).
-
-In 25.0.0 these are reads only. Changing one part (replacing an element or a
-diff, written whole under the lock) comes in the next minor.
+element of it. Since 26.1.0 it can also change a part without the whole
+object: it sends a unified diff of what it read, and the server writes the
+include whole under the lock ([Changing a part](#changing-a-part)). The design
+is [`docs/architecture/SOURCE_PARTS.md`](../architecture/SOURCE_PARTS.md).
 
 They are served on premise and on ABAP Cloud (on the cloud, programs and
 includes are SAP's delivered ones: they can be read, not created). On a
@@ -135,8 +135,193 @@ targets), `range_with_size` (a range with `part: "size"`) and
 `filter_without_parts` (a filter without `view: "parts"`) are refused before
 anything is sent; `range_outside` names the element's line count.
 
+## Changing a part
+
+`UpdateSourcePart` (every full write set) and compact `HandlerUpdatePartial`
+(every compact write set) change part of the source of a class (its main
+source or a local include), an interface, a program or a program include (on
+premise only), a function group's include or a function module. Neither is in
+a `-ro` binary. On a stated legacy system they are refused before anything is
+sent (`not_served_on_legacy`).
+
+The model sends what it read back with the change:
+
+- `object_type`, `object_name` (and `function_group` for a `FUGR/FF`) as it
+  read the part;
+- `include`: the include the read answered for the part;
+- `source_hash`: the hash the read answered;
+- `version`: the version the diff rests on — `active` (the default, what a
+  read gives by default) or `inactive` (below);
+- `edits`: at least one, each a unified diff (hunks only, no `---` / `+++`
+  header):
+  - `{ "relative_to": "part", "first_line", "last_line", "diff" }` — a diff
+    of the part, its hunks numbered from the part's first line (1), with the
+    part's `first_line` and `last_line` in the include as the read answered
+    them. It changes only lines inside the part;
+  - `{ "relative_to": "include", "diff" }` — a diff of the whole include,
+    numbered from its first line;
+- `transport_request` for a transportable package; `UpdateSourcePart` also
+  takes `activate` (default `false`).
+
+Under the object's lock the server reads the include as SAP holds it,
+compares its hash with `source_hash`, applies every hunk at the lines it
+names, writes the whole include once, reads it back and unlocks. A hunk
+applies only where its context and removed lines equal the source exactly;
+nothing is searched for or guessed. The answer gives each edit's new lines in
+the written include (`edits`: `first_line`, `last_line`, in call order — a
+part edit the whole part as written, an include edit its first changed place
+to its last; an edit that removed everything answers the empty range where
+its lines stood, `last_line = first_line - 1`) and the `source_hash` of the include read back.
+
+```jsonc
+// The method read with GetSourcePart: first_line 120, last_line 131, its include and source_hash.
+UpdateSourcePart { "object_type": "CLAS/OC", "object_name": "ZCL_REPORT",
+                   "include": "/sap/bc/adt/oo/classes/zcl_report/source/main",
+                   "source_hash": "…",
+                   "edits": [{ "relative_to": "part", "first_line": 120, "last_line": 131,
+                               "diff": "@@ -4,1 +4,2 @@\n   DATA(lv) = 1.\n+  lv = lv + 1.\n" }] }
+// → { "include": "…/source/main", "edits": [{ "first_line": 120, "last_line": 132 }],
+//     "source_hash": "…", … }
+```
+
+### The base: active or inactive
+
+- **`version: "active"` (the default).** The diff rests on the active text.
+  When an inactive version exists that differs from it — another user's
+  change, or the model's own not yet activated — the call is refused
+  `inactive_version` and nothing is written.
+- **`version: "inactive"`** changes one's own unactivated change. The answer's
+  `source_hash` is of the inactive text read back after the write, so a second
+  change chains on it with `version: "inactive"` and no read between.
+- A `ref` from `GetObjectOutline` belongs to the version it was read at: after
+  a change that moved lines, read the outline again at that version (or
+  activate first) before reading a part by an older `ref`; an older one answers
+  `start_mismatch`.
+
+### What SAP keeps
+
+SAP stores every source with CRLF after every line but the last, no trailing
+blank and no final line end, whatever was sent (measured on premise and on
+ABAP Cloud). The server keeps each untouched line's own line end and gives
+added lines the line end of the lines around them; SAP's read back is the
+text the answer's `source_hash` is of. So a change that only adds a final line
+end or trailing blanks is written, and SAP does not keep it.
+
+### After the write
+
+Once SAP accepted the write, the call reports it:
+
+- a failed read back answers the write's success with the edits' lines and
+  no `source_hash`, plus `read_back: "failed"` and SAP's answer: read the
+  part again before the next change;
+- a function module's failed check after the write answers the write's
+  success with `check: "failed"` and SAP's answer;
+- with `activate: true`, a failed activation is answered as the object's
+  `Update<Type>` answers it, with the edits' lines and `source_hash` beside it.
+
+A credential failure (`401`) after the write still answers a failure, and the
+outcome is then unknown: the write may have happened. Read the part again
+before the next change; do not resend the same call. The hash does not tell
+the two cases apart: a change SAP normalises away (only a final line end, or
+trailing blanks) leaves the stored text, and so its hash, as it was.
+
+### The diff's rules
+
+- Hunk headers are `@@ -a,b +c,d @@` with both counts; `c` must follow from
+  `a` and the earlier hunks; hunks ascend and do not overlap.
+- `\ No newline at end of file` is accepted only in the last hunk of an
+  include edit, where `git diff` puts it. It is not needed: SAP stores every
+  include without a final line end, and an edit that reaches the last line
+  without the marker is applied as it stands (the include keeps ending
+  without a line end). Only a marker that contradicts the include (it says the
+  include ends without a line end, and it ends with one) is `hunk_mismatch`.
+- A part edit's hunks stay inside the part: a context or removed line past
+  its last line, or an addition before its first or after its last line, is
+  `hunk_outside` even when the text there matches. Change lines around the
+  part with an include edit.
+- Edits of one call do not overlap: no two touch the same line or add at the
+  same point; an addition inside another edit's range, an addition after the
+  last line when another edit's hunk touches the last line, and a hunk that
+  crosses a part edit's edge are all `edits_overlap`. The end of the include
+  belongs to the hunk that touches the last line within one edit too: another
+  hunk of the same diff adding after the last line is `hunks_overlap`. In an
+  empty include, the addition at 0 is the one that reaches its end.
+- A line holding two statements is changed as the diff says; it is not
+  refused.
+
+### Refusals
+
+Refused before anything is sent: `edits_empty`, `include_not_member` (the
+include link is not one of the object's, checked by the link's shape: a
+program include is accepted under `PROG/P` by its shape alone, not by its
+membership in the named program, and is locked and written as `UpdateInclude`
+would), `not_writable` (a function group's main
+source), `include_denied` (the deny list closes the `Update<Type>` tool that
+writes the include, named in `tool`), `diff_malformed` (with its `reason`: `header`, `hunk_header`,
+`line_prefix`, `counts`, `new_start`, `no_newline_marker`, `empty`),
+`hunks_order`, `hunks_overlap`. Refused under the lock, nothing written:
+`inactive_version`, `source_changed` (read the part again; the refusal names
+the current `source_hash`), `part_outside`, `hunk_outside`, `hunk_mismatch`
+(names the line and the expected text), `edits_overlap`, and `hunks_overlap`
+when it needs the include's length (a hunk touching the include's last line
+and another hunk of the same edit adding after it). SAP's own refusals
+(the lock, the check, the write, the activation) are answered as the object's
+`Update<Type>` answers them.
+
+### Compact: `HandlerUpdatePartial`
+
+Compact writes under the lock the model holds; the handler never locks,
+unlocks, checks or activates by itself:
+
+1. `HandlerLock` the include's object (table below);
+2. `HandlerUpdatePartial` with the `lock_handle` the lock answered, the fields
+   above (`function_group_name` for a `FUNCTION_MODULE`) and no `activate`;
+3. `HandlerLock` `action: unlock`;
+4. `HandlerActivate` when the change is to be active.
+
+Each object is written under its own type:
+
+| `object_type` | Writes | Lock with `HandlerLock` |
+|---|---|---|
+| `CLASS` | the class's main source and its local includes | `CLASS` |
+| `INTERFACE` | the interface | `INTERFACE` |
+| `PROGRAM` (on premise) | the program's main source only | `PROGRAM` |
+| `INCLUDE` (on premise) | the program include | `INCLUDE` |
+| `FUNCTION_GROUP` | the group's function includes only | `FUNCTION_INCLUDE`: `object_name` the include alone, `function_group_name` its group |
+| `FUNCTION_MODULE` | the function module | `FUNCTION_MODULE`: `object_name` `GROUP|MODULE` |
+
+A program's include sent as `PROGRAM`, or a function module sent as
+`FUNCTION_GROUP`, is `include_not_member`: send it under its own type, which
+the refusal names in `write_as` (`INCLUDE` or `FUNCTION_MODULE`).
+`HandlerLock` takes `FUNCTION_INCLUDE` (lock and unlock, on premise and cloud)
+for this write.
+
+```jsonc
+HandlerLock { "object_type": "FUNCTION_INCLUDE", "object_name": "LZFGRF01",
+              "function_group_name": "ZFGR" }
+// → { "lock_handle": "…" }
+HandlerUpdatePartial { "object_type": "FUNCTION_GROUP", "object_name": "ZFGR",
+                       "include": "/sap/bc/adt/functions/groups/zfgr/includes/lzfgrf01/source/main",
+                       "source_hash": "…", "lock_handle": "…",
+                       "edits": [{ "relative_to": "include", "diff": "@@ …" }] }
+HandlerLock { "object_type": "FUNCTION_INCLUDE", "object_name": "LZFGRF01",
+              "function_group_name": "ZFGR", "action": "unlock", "lock_handle": "…" }
+```
+
+### Access restrictions
+
+Only `transport_request` is checked against the allowed requests, as for
+every `Update<Type>`; no package is checked. In compact, a `HandlerUpdate`
+denial — the whole tool or one type — closes `HandlerUpdatePartial` for the
+same type, and a denial of `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`,
+`LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION`, `UNIT_TEST` or `CDS_UNIT_TEST`
+closes its `CLASS`. In the full sets a denial of an `Update<Type>` tool closes,
+in `UpdateSourcePart`, the includes that tool writes
+([ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)).
+
 ## Batch mode
 
-`GetSourcePart`, `HandlerGetPartial` and the outline's views need one
-answer before the next request, so they run outside batch mode. A source
-read with `part: "size"` is recordable as its whole read is.
+`GetSourcePart`, `HandlerGetPartial`, the outline's views, `UpdateSourcePart`
+and `HandlerUpdatePartial` need one answer before the next request, so they
+run outside batch mode. A source read with `part: "size"` is recordable as its
+whole read is.

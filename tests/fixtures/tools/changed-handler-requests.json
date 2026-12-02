@@ -3379,6 +3379,18 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerLock FUNCTION_INCLUDE": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/functions/groups/fugr_a/includes/obj_a?_action=LOCK&accessMode=MODIFY",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
   "onprem HandlerLock TABLE": {
     "requests": [
       {
@@ -7538,6 +7550,18 @@
       {
         "method": "POST",
         "url": "/sap/bc/adt/functions/groups/fugr_a/fmodules/fm_a?_action=LOCK&accessMode=MODIFY",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerLock FUNCTION_INCLUDE": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/functions/groups/fugr_a/includes/obj_a?_action=LOCK&accessMode=MODIFY",
         "headers": {
           "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
         }

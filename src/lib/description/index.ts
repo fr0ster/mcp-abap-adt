@@ -26,6 +26,7 @@ export {
   type Note,
   outlineViews,
   sourcePartTargets,
+  sourcePartUpdate,
   stateHandleAnswered,
   underLock,
   unlockUnderLock,

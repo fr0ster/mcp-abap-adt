@@ -15,7 +15,7 @@ import { refusalAnswer } from './answers';
 
 /** The words of the refusal. */
 export const LEGACY_SOURCE_PARTS_WORDS =
-  'The source-parts reads (part "size", the outline views and their filters, the part reads) are served on onprem and cloud systems; the stated system type is legacy, so nothing was sent.';
+  'The source-parts reads (part "size", the outline views and their filters, the part reads) and the partial update are served on onprem and cloud systems; the stated system type is legacy, so nothing was sent.';
 
 /** The refusal on a stated legacy system, or `undefined` where the reads are served. */
 export function legacyRefusal(

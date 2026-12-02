@@ -19,6 +19,7 @@ import {
   ddlDocuments,
   domainDocuments,
   functionGroupDocuments,
+  functionIncludeDocuments,
   functionModuleDocuments,
   includeDocuments,
   interfaceDocuments,
@@ -50,6 +51,7 @@ import {
 } from '../../../lib/strategies/lockAnswer';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
+import { groupMemberOf } from './groupMember';
 import { lockSubResource } from './subResourceLocks';
 
 /** What a lock answers: the handle the update and the unlock take. */
@@ -147,18 +149,28 @@ export function lockRequest(
 
   // A request-shape check that stays ahead of the client call: `lock()`'s
   // config does not itself enforce it.
-  // Set for a function module only, and read only for one.
+  // Set for a function module or a function include only, and read only
+  // for one.
   let functionGroupName = '';
   let functionModuleName = '';
+  let functionIncludeName = '';
   if (objectType === 'function_module') {
-    if (!object_name.toUpperCase().includes('|')) {
+    const named = groupMemberOf(object_name);
+    if (named === undefined) {
       return {
         refused: 'Function module name must be in format GROUP|FM_NAME',
       } as const;
     }
-    [functionGroupName, functionModuleName] = object_name
-      .toUpperCase()
-      .split('|');
+    [functionGroupName, functionModuleName] = named;
+  }
+  if (objectType === 'function_include') {
+    const named = groupMemberOf(object_name);
+    if (named === undefined) {
+      return {
+        refused: 'Function include name must be in format GROUP|INCLUDE_NAME',
+      } as const;
+    }
+    [functionGroupName, functionIncludeName] = named;
   }
 
   const objectName = object_name.toUpperCase();
@@ -236,6 +248,14 @@ export function lockRequest(
                   { analyse: analyseLock },
                 ),
           );
+        case 'function_include':
+          // The function include's own lock, as UpdateFunctionInclude takes it.
+          return client
+            .getFunctionInclude(resultsFor(functionIncludeDocuments))
+            .lock(
+              { functionGroupName, includeName: functionIncludeName },
+              { analyse: analyseLock },
+            );
         case 'table':
           return client
             .getTable(resultsFor(tableDocuments))

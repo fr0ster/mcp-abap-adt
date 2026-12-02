@@ -1,10 +1,11 @@
 /**
- * The compact tools that change the system, or run code on it — twelve of the
- * twenty-eight.
+ * The compact tools that change the system, or run code on it — thirteen of the
+ * twenty-nine.
  *
  * The other half of the capability split described in
  * `CompactReadOnlyHandlersGroup`. Everything here either writes to the repository
- * (`HandlerCreate`, `HandlerUpdate`, `HandlerDelete`, `HandlerActivate`,
+ * (`HandlerCreate`, `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete`,
+ * `HandlerActivate`,
  * `HandlerTransportCreate`, `HandlerTransportSortAndCompress`,
  * `HandlerTransportMoveObjects`), takes an enqueue (`HandlerLock`, lock and unlock — a
  * lock changes state and blocks other users), or schedules a trace or
@@ -66,6 +67,10 @@ import {
   handleHandlerUpdate,
 } from './handlers/handleHandlerUpdate';
 import {
+  TOOL_DEFINITION as HandlerUpdatePartial_Tool,
+  handleHandlerUpdatePartial,
+} from './handlers/handleHandlerUpdatePartial';
+import {
   deleteHeldLockOf,
   lockHeldLockOf,
   updateHeldLockOf,
@@ -80,6 +85,10 @@ export function compactModifyEntries(): HandlerEntry[] {
     defineTool(HandlerCreate_Tool, handleHandlerCreate),
     {
       ...defineTool(HandlerUpdate_Tool, handleHandlerUpdate),
+      heldLockOf: updateHeldLockOf,
+    },
+    {
+      ...defineTool(HandlerUpdatePartial_Tool, handleHandlerUpdatePartial),
       heldLockOf: updateHeldLockOf,
     },
     {

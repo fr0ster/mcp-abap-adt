@@ -148,9 +148,10 @@ HTTP) are unchanged.
 - **Absent `readBuffer`: no buffer.** An instance no longer makes its own 64 MB buffer it could
   not reuse; without a scope every read is whole, as in 26.0.0.
 - **Removed: `EmbeddableMcpServer`'s `readBufferOnlyWhileHolding` (26.0.2) and `readBuffer:
-  InstanceReadBuffer | false`.** Both followed the per-instance buffer this release corrects;
-  26.0.2's option was added for a consumer that does not use `EmbeddableMcpServer`. An
-  embedder passing either now passes the session's scope, or nothing. The Streamable HTTP pool
+  InstanceReadBuffer | false`.** Both followed the per-instance buffer this release corrects:
+  26.0.2's option only let an instance buffer while it held state, and a host that builds an
+  instance per request gains nothing from an instance's own buffer — the session's scope
+  replaces both. An embedder passing either now passes the session's scope, or nothing. The Streamable HTTP pool
   keeps its own per-instance buffer for kept instances, unchanged.
 
 ## [26.0.2] - 2026-12-02

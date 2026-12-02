@@ -134,7 +134,7 @@ function touchesLast(p: Placed, n: number): boolean {
   return n > 0 && (p.hunk.b > 0 ? p.at + p.hunk.b - 1 === n : p.at === n);
 }
 
-/** The old side of the include's final state must agree with T. */
+/** The marker statements of an include edit's last hunk must hold for T. */
 function checkMarker(
   lines: Line[],
   edit: ParsedEdit,
@@ -147,18 +147,15 @@ function checkMarker(
   const p = placed[placed.length - 1];
   if (hunk === undefined || p === undefined) return null;
   const n = lines.length;
-  if (!touchesLast(p, n)) return null;
-  const tHasNoEnd = lines[n - 1]?.eol === '';
-  if ((hunk.noNewline?.old === true) === tHasNoEnd) return null;
+  const touches = touchesLast(p, n);
+  const tNoEnd = touches && lines[n - 1]?.eol === '';
+  const bad =
+    (hunk.noNewline?.old === true ? !tNoEnd : tNoEnd) ||
+    (hunk.noNewline?.new === true && !touches);
+  if (!bad) return null;
   const expected =
     [...hunk.lines].reverse().find((l) => l.kind !== '+')?.text ?? '';
-  return {
-    code: 'hunk_mismatch',
-    edit: e,
-    hunk: last,
-    line: n,
-    expected,
-  };
+  return { code: 'hunk_mismatch', edit: e, hunk: last, line: n, expected };
 }
 
 function overlap(placed: Placed[]): MergeRefusal | null {
@@ -167,6 +164,8 @@ function overlap(placed: Placed[]): MergeRefusal | null {
     const keys: number[] = [];
     if (p.hunk.b > 0) {
       for (let i = 0; i < p.hunk.b; i += 1) keys.push(2 * (p.at + i));
+      // the points between the lines of the range are inside it
+      for (let i = 0; i < p.hunk.b - 1; i += 1) keys.push(2 * (p.at + i) + 1);
     } else {
       keys.push(p.key);
     }
@@ -231,11 +230,17 @@ export function applyEdits(
   const result: Line[] = [];
   const landed = new Map<
     Hunk,
-    { start: number; changed: [number, number] | null; cut: number | null }
+    {
+      start: number;
+      end: number;
+      changed: [number, number] | null;
+      cut: number | null;
+    }
   >();
   let next = 1; // next line of T to copy
   for (const p of placed) {
     const stop = p.hunk.b > 0 ? p.at : p.at + 1;
+    if (next > stop) throw new Error('merge: hunks overlap');
     for (; next < stop; next += 1) {
       const l = lines[next - 1];
       if (l !== undefined) result.push(l);
@@ -281,7 +286,7 @@ export function applyEdits(
       }
     }
     next = old;
-    landed.set(p.hunk, { start, changed, cut });
+    landed.set(p.hunk, { start, end: result.length, changed, cut });
   }
   for (; next <= n; next += 1) {
     const l = lines[next - 1];
@@ -290,11 +295,14 @@ export function applyEdits(
 
   const lastLine = result[result.length - 1];
   if (lastLine !== undefined) {
-    lastLine.eol = noEnd
-      ? ''
-      : lastLine.eol !== ''
-        ? lastLine.eol
-        : inheritedEol(lines, null, n - 1);
+    result[result.length - 1] = {
+      text: lastLine.text,
+      eol: noEnd
+        ? ''
+        : lastLine.eol !== ''
+          ? lastLine.eol
+          : inheritedEol(lines, null, n - 1),
+    };
   }
 
   // Ranges on the result.
@@ -304,9 +312,13 @@ export function applyEdits(
       const net = placed
         .filter((p) => p.key < 2 * edit.firstLine)
         .reduce((s, p) => s + p.hunk.d - p.hunk.b, 0);
-      const own = edit.hunks.reduce((s, h) => s + h.d - h.b, 0);
+      const inside = placed
+        .filter(
+          (p) => p.key >= 2 * edit.firstLine && p.key <= 2 * edit.lastLine,
+        )
+        .reduce((s, p) => s + p.hunk.d - p.hunk.b, 0);
       const first = edit.firstLine + net;
-      const size = edit.lastLine - edit.firstLine + 1 + own;
+      const size = edit.lastLine - edit.firstLine + 1 + inside;
       ranges.push(
         size > 0
           ? { first_line: first, last_line: first + size - 1 }
@@ -331,6 +343,13 @@ export function applyEdits(
         take(at.changed[0], at.changed[1]);
       }
       if (at.cut !== null) take(at.cut, at.cut);
+    }
+    if (first === null || last === null) {
+      // a no-op edit: the lines its hunks name
+      for (const h of edit.hunks) {
+        const at = landed.get(h);
+        if (at !== undefined) take(at.start, at.end);
+      }
     }
     if (first === null || last === null) continue;
     ranges.push(

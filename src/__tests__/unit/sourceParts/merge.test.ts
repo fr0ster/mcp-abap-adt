@@ -150,6 +150,85 @@ describe('applyEdits: include span with deletions', () => {
   });
 });
 
+describe('applyEdits: review fixes', () => {
+  const overlapping = { code: 'edits_overlap', edits: [0, 1] };
+  it('an addition point inside another edit range replaced is edits_overlap', () => {
+    assert.deepEqual(
+      refused(T, [
+        inc('@@ -2,2 +2,1 @@\n-l2\n-l3\n+X\n'),
+        inc('@@ -2,0 +3,1 @@\n+Y\n'),
+      ]),
+      overlapping,
+    );
+    assert.deepEqual(
+      refused(T, [
+        inc('@@ -2,2 +2,2 @@\n-l2\n+X\n l3\n'),
+        inc('@@ -2,0 +3,1 @@\n+Y\n'),
+      ]),
+      overlapping,
+    );
+    assert.deepEqual(
+      refused(T, [
+        inc('@@ -2,0 +3,1 @@\n+Y\n'),
+        inc('@@ -2,2 +2,1 @@\n-l2\n-l3\n+X\n'),
+      ]),
+      overlapping,
+    );
+  });
+  it('an addition at the border of a range is accepted', () => {
+    const r = merged(T, [
+      inc('@@ -2,2 +2,1 @@\n-l2\n-l3\n+X\n'),
+      inc('@@ -3,0 +4,1 @@\n+Y\n'),
+    ]);
+    assert.equal(r.text, 'l1\nX\nY\nl4\nl5\n');
+  });
+  it('an old marker anywhere but at T last line is hunk_mismatch', () => {
+    assert.equal(
+      refused(T, [
+        inc('@@ -2,1 +2,1 @@\n-l2\n\\ No newline at end of file\n+B\n'),
+      ]).code,
+      'hunk_mismatch',
+    );
+  });
+  it('a new marker on a hunk not ending the include is hunk_mismatch', () => {
+    assert.deepEqual(
+      refused(T, [
+        inc('@@ -2,1 +2,1 @@\n-l2\n+B\n\\ No newline at end of file\n'),
+      ]),
+      { code: 'hunk_mismatch', edit: 0, hunk: 0, line: 5, expected: 'l2' },
+    );
+  });
+  it('a context-only edit answers its lines, ranges stay in call order', () => {
+    const r = merged(T, [
+      inc('@@ -2,2 +2,2 @@\n l2\n l3\n'),
+      inc('@@ -4,1 +4,1 @@\n-l4\n+Z\n'),
+    ]);
+    assert.equal(r.ranges.length, 2);
+    assert.deepEqual(r.ranges, [
+      { first_line: 2, last_line: 3 },
+      { first_line: 4, last_line: 4 },
+    ]);
+    const q = merged(T, [part(2, 3, '@@ -1,1 +1,1 @@\n l2\n')]);
+    assert.deepEqual(q.ranges, [{ first_line: 2, last_line: 3 }]);
+  });
+  it('a part range counts other edits changes inside it', () => {
+    const r = merged(T, [
+      part(1, 5, '@@ -1,1 +1,1 @@\n-l1\n+A\n'),
+      inc('@@ -4,1 +3,0 @@\n-l4\n'),
+    ]);
+    assert.equal(r.text, 'A\nl2\nl3\nl5\n');
+    assert.deepEqual(r.ranges[0], { first_line: 1, last_line: 4 });
+  });
+  it('T is not mutated by the final line end', () => {
+    const r = merged('a\nb\n', [
+      inc('@@ -2,1 +2,1 @@\n-b\n+B\n\\ No newline at end of file\n'),
+    ]);
+    const again = merged('a\nb\n', [inc('@@ -1,1 +1,1 @@\n-a\n+A\n')]);
+    assert.equal(r.text, 'a\nB');
+    assert.equal(again.text, 'A\nb\n');
+  });
+});
+
 describe('applyEdits: several edits', () => {
   it('bottom-up, both numbered on T; ranges follow call order', () => {
     const r = merged(T, [

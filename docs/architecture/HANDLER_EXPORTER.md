@@ -430,6 +430,13 @@ envelope read whole). A buffer is made for one instance and never passed to
 another, as `heldLocks` and `envelopes`: nothing checks it at run time. An
 instance serves the SAP user its connection runs as; a host that serves
 several users gives each its own instance, connection and buffer.
+`readBufferOnlyWhileHolding: true` (since 26.0.2; default `false`) makes a
+call read through the buffer only while the instance already holds state at
+the call's start (`holdsState()`: a long session, held locks, a batch, a
+taken debugger); any other call reads whole and sends no class metadata
+request. It is for a host whose instance lasts one request unless it holds
+state, as the Streamable HTTP pool states it: such a call could never use
+what it keeps. A host that keeps its instances between calls leaves it unset.
 `HandlerExporter` takes no read buffer: on `getHandlerEntries()` and
 `registerOnServer` its calls read whole; a registry from `createRegistry()`
 reads through the buffer of the server it is handed to.

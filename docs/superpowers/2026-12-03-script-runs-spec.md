@@ -46,11 +46,20 @@ another caller's: `script_run_not_available`.
 
 ## 3. The script's environment
 
-- **QuickJS** (`quickjs-emscripten`, MIT, registry; the release asyncify WASM variant so a host
-  function can await) in a child process started with `child_process.fork` of lib's runner
-  module, `env` emptied, `execArgv` with Node's permission model denying file-system writes,
-  child processes, workers and network (`--permission` and only the read grant the runner's own
-  module needs). No secret, credential or URL is passed to the child.
+- **QuickJS** (`quickjs-emscripten-core` with the release **sync** WASM variant, MIT, registry):
+  `mcp.call` is a host function returning a QuickJS promise (`context.newPromise()`), so a script
+  writes `await mcp.call(…)`. It runs in a child process started with `child_process.fork` of the
+  runner module, `env` emptied. **The isolation is QuickJS's**: the guest has no host API but
+  `mcp.call` and `console.log`. Node's permission model is added as defence in depth where the
+  running Node has it: the flag chosen by the version (`--permission` from 22.13 / 24,
+  `--experimental-permission` before), denying file-system writes, child processes and workers,
+  with only the read grant the runner's own files need. Node before 25 cannot deny network to the
+  child process; the guest has none either way. `engines` is unchanged. No secret, credential or
+  URL is passed to the child.
+- **A package of its own: `@mcp-abap-adt/script-runs`** (like `background-runs-memory`): the
+  runner module, QuickJS and the in-memory store live there; the launchers depend on it, an
+  embedder installs it only to offer scripts. `@mcp-abap-adt/lib` holds the contract, the tools
+  and the dispatcher, and no QuickJS dependency.
 - **The one host function:** `mcp.call(name, args)` → a promise. It resolves to the tool's answer
   text parsed as JSON when it parses, else the text; it rejects with an `Error` carrying the
   answer (`error.answer`, parsed the same way) when the tool answered `isError`. Calls are
@@ -75,9 +84,13 @@ A JSON document the tool forms:
 }
 ```
 
-`result` only when `finished`; `error` only when `failed` (a thrown value or a QuickJS error, its
-message and stack as QuickJS states them); `ended_at` once ended. A result that is not JSON
-(a function, `undefined`, a cycle) fails the run with an error saying so.
+`result` only when `finished` and the script returned a value (`undefined` — a script that only
+writes — finishes without `result`); `error` only when `failed` (a thrown value or a QuickJS
+error, its message and stack as QuickJS states them); `ended_at` once ended. A returned value that
+is not JSON (a function, a cycle, a symbol) fails the run with an error saying so. `calls` is a
+count of the tool calls made. While the run is running, `GetScriptRun` answers `state`,
+`started_at` and `calls` so far (read from the run's in-process owner); `log` and the rest come
+with the end.
 
 ## 5. The store and the run's lifetime
 
@@ -88,9 +101,15 @@ message and stack as QuickJS states them); `ended_at` once ended. A result that 
   kept). Launchers create one and pass it to their instances (shared across SSE / HTTP instances,
   as the background-run store is); an embedder passes its own or none (then the tools are not
   listed).
+- **The stop:** the child process belongs to an in-process owner (`ScriptRunOwner`, beside
+  `BackgroundRunOwner`, shared across the SSE / HTTP instances of a process); `StopScript` asks
+  it to kill the child, and the store records `stopped`. A stop that reaches a process holding no
+  owner for that run (an embedder's store shared across replicas) is refused
+  `script_run_running_elsewhere`.
 - **Lifetime:** a run ends when its script returns or throws, when it is stopped, when the
   instance that started it closes on stdio / SSE / an embedder's transport close (as background
-  runs are cut), or with the process. A Streamable HTTP instance's eviction does not end it. No
+  runs are cut; such a run ends `stopped` with `stopped_by: 'instance_closed'` and is kept), or
+  with the process. A Streamable HTTP instance's eviction does not end it. No
   timer, no step limit, no memory limit of the server's.
 - **Kept:** an ended run is kept until `StopScript` discards it or the process ends.
 
@@ -105,11 +124,14 @@ Each `mcp.call` runs in the parent:
 2. Its arguments are parsed with the tool's (narrowed, variant) schema.
 3. The call-time access checks run (`accessChecks.check(accessCallOf(…))`, abapGit admission) as
    for a model's call.
-4. The handler runs with a context built for the run: the run's own connection, its own held
+4. The listed long tools (`LONG_TOOLS`) run in the call, on the run's connection, never as
+   background reads: the schema the dispatcher parses with is the in-the-call one, without
+   `background`.
+5. The handler runs with a context built for the run: the run's own connection, its own held
    locks and state (an `InstanceState` per run, disposed when the run ends — so a lock the script
    takes and does not release is released by the run's logoff), the request context of the
    starting call (system context, responsible, language).
-5. The answer goes back to the child as is.
+6. The answer goes back to the child as is.
 
 No path bypasses 1–3: the dispatcher is the only way a script reaches a tool.
 

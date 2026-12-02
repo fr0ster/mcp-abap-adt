@@ -1,8 +1,8 @@
 /**
- * The stdio instance's calls read through its buffer as the destination's
- * scope (ARCHITECTURE.md "Transport Servers": the instance's one scope; on stdio the destination, its
- * system and user fixed for the process): every call's context carries a
- * scope, and two calls' scopes are one. The server is built by the
+ * The stdio instance's calls read through its buffer under the instance's
+ * one scope (ARCHITECTURE.md "Transport Servers"; on stdio the process's
+ * one instance, its destination fixed for the process): every call's
+ * context carries a scope, and two calls' scopes are one. The server is built by the
  * launcher itself (`launch`, on an in-memory transport); a handler is
  * replaced by one recording the context it is called in.
  */
@@ -72,7 +72,7 @@ const OUTLINE_ENTRY: Entry = {
   },
 };
 
-it("every stdio call's context carries the destination's scope, one for every call", async () => {
+it("every stdio call's context carries the instance's scope, one for every call", async () => {
   seen.length = 0;
   const envFile = path.join(root, 'scope.env');
   fs.writeFileSync(

@@ -230,9 +230,9 @@ function textOf(answer: IAdtResponse<IAdtWireResponse>): string {
   return String(answer.getResult().value.data);
 }
 
-/** A buffer as one identity's view (ARCHITECTURE.md "Transport Servers"), as a call reads it. */
+/** A buffer as one scope (ARCHITECTURE.md "Transport Servers"), as a call reads it. */
 const buffer = (maxMegabytes = DEFAULT_READ_BUFFER_MB) =>
-  new InstanceReadBuffer({ maxMegabytes }).scope('test-identity');
+  new InstanceReadBuffer({ maxMegabytes }).scope('test-scope');
 
 describe('the instance read buffer', () => {
   it('keeps a 200 with an ETag and answers the next read from it on 304', async () => {
@@ -929,16 +929,16 @@ describe('the instance read buffer', () => {
     );
   });
 
-  it("the identity's prefix is weighed with the key", async () => {
-    // Under the bound by some 600 bytes with a short identity; a 1 000
-    // character identity adds 2 000 bytes of key and puts it over.
+  it("the scope's prefix is weighed with the key", async () => {
+    // Under the bound by some 600 bytes with a short scope key; a 1 000
+    // character scope key adds 2 000 bytes of key and puts it over.
     const text = 'x'.repeat(524_288 - ENTRY_OVERHEAD_BYTES - 200);
-    const sentWith = async (identity: string) => {
+    const sentWith = async (scopeKey: string) => {
       const fake = fakes();
       script(fake, 'program', ok(text, 'e1'), ok(text, 'e1'));
       const members = bufferedMembers(
         fake.members,
-        new InstanceReadBuffer({ maxMegabytes: 1 }).scope(identity),
+        new InstanceReadBuffer({ maxMegabytes: 1 }).scope(scopeKey),
         fake.metadata,
       );
       await members.sources.program.read({ programName: 'ZBIG' }, undefined);

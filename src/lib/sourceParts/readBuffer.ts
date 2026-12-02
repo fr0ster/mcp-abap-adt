@@ -108,7 +108,7 @@ export function readBufferMaker(
  * through one scope, keyed by the instance itself: the host decides who
  * reaches an instance, so no key inside it names a user or a credential.
  */
-export type ReadBufferIdentity = string | object;
+export type ReadBufferScopeKey = string | object;
 
 /**
  * One scope of a buffer: what `bufferedMembers` reads and keeps through.
@@ -138,7 +138,7 @@ export class InstanceReadBuffer {
    */
   private readonly entries = new Map<string, Weighed>();
   private used = 0;
-  /** The number naming each object identity in this buffer's keys. */
+  /** The number naming each object scope key in this buffer's keys. */
   private readonly objectIds = new WeakMap<object, number>();
   private nextObjectId = 0;
 
@@ -147,16 +147,16 @@ export class InstanceReadBuffer {
   }
 
   /**
-   * The scope of `identity` (a key): every key it reads, keeps or drops is
-   * prefixed with it, unambiguously (a string by its length, an object by
+   * The scope of `scopeKey`: every key it reads, keeps or drops is
+   * prefixed with the scope key, unambiguously (a string by its length, an object by
    * a number this buffer gives it). An entry weighs its whole key, the
    * prefix included.
    */
-  scope(identity: ReadBufferIdentity): ReadBufferScope {
+  scope(scopeKey: ReadBufferScopeKey): ReadBufferScope {
     const prefix =
-      typeof identity === 'string'
-        ? `s${identity.length}:${identity}|`
-        : `o${this.objectIdOf(identity)}|`;
+      typeof scopeKey === 'string'
+        ? `s${scopeKey.length}:${scopeKey}|`
+        : `o${this.objectIdOf(scopeKey)}|`;
     return {
       source: (key) => {
         const entry = this.entries.get(prefix + key)?.entry;
@@ -171,12 +171,12 @@ export class InstanceReadBuffer {
     };
   }
 
-  private objectIdOf(identity: object): number {
-    const held = this.objectIds.get(identity);
+  private objectIdOf(scopeKey: object): number {
+    const held = this.objectIds.get(scopeKey);
     if (held !== undefined) return held;
     const id = this.nextObjectId;
     this.nextObjectId += 1;
-    this.objectIds.set(identity, id);
+    this.objectIds.set(scopeKey, id);
     return id;
   }
 

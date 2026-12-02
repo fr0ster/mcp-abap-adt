@@ -162,10 +162,13 @@ where it has one, the hunk (index in the edit).
   when `b = 0` and `d > 0`, minus 1 when `d = 0` and `b > 0`; else `diff_malformed` `new_start`.
 - Hunks ascend by `a` (`hunks_order`); their old ranges and addition points are disjoint
   (`hunks_overlap`).
-- `\ No newline at end of file` is valid only right after the last line of the last hunk of a
-  `relative_to: 'include'` edit; on the removed side it states the include ends without a line
-  end, on the added side that it will. Anywhere else `diff_malformed` `no_newline_marker`; on the
-  removed side it must also hold for T (checked under the lock, `hunk_mismatch`).
+- `\ No newline at end of file` is accepted only in the last hunk of a `relative_to: 'include'`
+  edit, where `git diff` puts it: right after the last old line of the hunk (a `-` line followed
+  only by `+` lines and their own marker, or the hunk's last line when it is `-`) — the include
+  ends without a line end; right after the hunk's last line when it is `+` — the result will end
+  without one; right after the hunk's last line when it is a context line — both do. At most one
+  marker per side. Anywhere else `diff_malformed` `no_newline_marker`. An old-side statement must
+  also hold for T (checked under the lock, `hunk_mismatch`).
 - An empty `diff` is `diff_malformed` `empty`.
 - A line end inside the diff text may be LF or CRLF; the hunk lines are split on either.
 

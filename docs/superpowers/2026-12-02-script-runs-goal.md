@@ -48,11 +48,12 @@ reads only what the script returns.
   made on its behalf. An HTTP instance's eviction does not end it; the end of the session that
   started it (stdio, SSE, an embedder's transport close) does. No credential is written
   anywhere; the connections are held in memory while the run lives.
-- **State behind an explicit handle**, cryptographically random, the caller's own (the
-  background runs' caller: system, client, user, as the host resolves them for the session; an
-  embedder's: the injected connection's system and the user the embedder states): another
-  caller's handle reads as an unknown one. A caller whose system or user cannot be established
-  cannot start a script. The handle names a run; it never authorizes one. A limit per caller
+- **State behind an explicit handle**, cryptographically random, the caller's own: system,
+  client and the SAP user the connection authenticates as — never a stated responsible; an
+  embedder's: the injected connection's system and the principal the embedder states for the
+  session. Another caller's handle reads as an unknown one. A caller whose authenticated user
+  cannot be established cannot start a script. Sessions sharing one technical SAP user share its
+  runs — the consumer's matter, documented. The handle names a run; it never authorizes one. A limit per caller
   keeps forgotten runs from piling up, as for background runs.
 - **No timeouts, no step limits, no memory limits.** A script ends when it finishes, when it is
   stopped by its handle, or when its session or the host ends; normal and forced shutdown kill

@@ -32,18 +32,21 @@ tools: the script there reaches only the read tools the set offers.
 Arguments: `script` (string, required) — the program's body, run as an async function; its
 `return` value is the result.
 
-Answer once the run is committed and the script handed to the child (§5.2):
-`{ handle, state: 'running', started_at }`; a run stopped while it was starting (§5.4) answers
-`{ handle, state: 'stopped', started_at }`. Refused, with everything the start took released:
+**One answer schema** (D6): `{ handle, state, started_at, error? }`, `started_at` assigned at the
+reservation (§5.2) and never changed. `state` is `running` once the run is committed and the
+script handed to the child, `stopped` when a stop won during startup, `failed` when startup
+failed after the reservation — `error` then names the step in fixed words
+(`fresh_connection_unavailable` as background runs, `script_runner_unavailable`: the child did
+not start or exited before reporting ready, `script_owner_mismatch`: §5.1). Such a run is kept,
+counted and discardable like any ended run (§5.2).
 
-- **before anything is reserved**, when the caller cannot be established (§5.1):
-  `script_runs_unavailable` (no system: an injected connection with neither URL nor stated
-  system) or `system_user_unknown` (no user);
-- `script_run_limit` — the caller's limit, decided by the reservation, before any run-owned
-  connection is opened or any process started;
-- `fresh_connection_unavailable` — as background runs;
-- `script_runner_unavailable` — the child did not start or exited before reporting ready (the
-  runner module not found, QuickJS failed to initialise).
+Refused, with nothing reserved:
+
+- when the caller's owner cannot be established (§5.1): `script_runs_unavailable` (no system:
+  an injected connection with neither URL nor stated system) or `script_owner_unknown` (no
+  authenticated SAP user, or no embedder-stated principal);
+- `script_run_limit` — the caller's limit, decided by the reservation;
+- the shutdown refusal, when the host's shutdown has begun.
 
 ### 2.2 `GetScriptRun`
 
@@ -66,7 +69,8 @@ exactly:
 - a run in cleanup after its script ended (§5.4): the call waits for that end and answers
   `{ handle, state: 'finished' | 'failed' }`; nothing is discarded;
 - an ended run: its record is discarded and the handle forgotten — `{ handle, state:
-  'discarded' }`;
+  'discarded' }`; a discard the store refuses answers `script_run_discard_failed` and leaves the
+  run readable, owned and discardable again (§5.4);
 - unknown or another caller's: `script_run_not_available`.
 
 ## 3. The script's environment
@@ -227,18 +231,23 @@ A JSON document the tool forms:
 - **Process-local stores only.** A store shared across replicas is out of scope for the first
   release (live progress, an owner that disappeared and reconciliation would need their own
   contract).
-- **Owner = the background-run caller** (`backgroundCaller`): `{ system, client, user }` — the
-  system's key and client from the session's resolved destination, the user its system
-  information names, else the stated responsible, else the login. **Embedders:** the injected
-  connection's system (its URL, else the system the host states) and the user the embedder
-  states, client `''`. The tuple is exactly as trustworthy as the host's resolution of the
-  session — the same identity background runs are kept under; authenticating the MCP client is
-  the host's, before any instance serves it. Whoever resolves to the same tuple shares the runs:
-  a shared technical user shares them, as it shares its SAP authority. **When the system or the
-  user cannot be established, `RunScript` is refused before anything is reserved**
-  (`script_runs_unavailable`, `system_user_unknown`, §2.1). Resolving the caller may ask the
-  starting instance's connection for system information, as for background runs (N14); no
-  run-owned connection and no child exist before the reservation.
+- **Owner (D1) = `{ system, client, user }` where `user` is the SAP user the connection
+  authenticates as** — the logon user SAP authenticated: a basic logon's user, a token's or
+  certificate's principal as the connection resolves it (the user SAP reports for that session).
+  **Never the stated responsible** from headers or configuration, never the login a request
+  names: those are not bound to the authentication. `system` and `client` are the session's
+  resolved destination's. The owner is resolved before the reservation from the starting
+  session's connection, whose settings the run's connection is opened from; once the run's own
+  connection has logged on, its authenticated user is compared with the owner, and a difference
+  fails the start (`script_owner_mismatch`, §2.1). **Embedders:** the injected connection's
+  system (its URL, else the system the host states), client `''`, and the principal the embedder
+  states for the session — the embedder's binding to its own authentication. **When the
+  authenticated user (or the embedder's principal) cannot be established, `RunScript` is refused
+  before anything is reserved** (`script_owner_unknown`). Sessions that share one technical SAP
+  user share its runs: that is the consumer's matter, documented. Background runs keep their own
+  rule (out of scope here). Resolving the owner may ask the starting instance's connection for
+  system information (N14); no run-owned connection and no child exist before the
+  reservation.
 - **The handle is an identifier, never authorization.** Every get, stop and discard resolves the
   caller first and compares it with the run's owner — the owner record's or the store's — before
   anything else, as `backgroundRuns/port.ts` does; an unknown handle, another caller's and a
@@ -247,24 +256,33 @@ A JSON document the tool forms:
 
 ### 5.2 Start and the commit boundary (H4, N5)
 
-1. Resolve the caller (refusals: §2.1); `reserve(caller)` atomically takes a place or refuses
-   `script_run_limit`. The run exists in `ScriptRunOwner` from here, as `starting`, owner of its
-   connections (`runAsOwner(run, …)`), listed by `GetScriptRun`.
-2. Register with `activeTools` (a shutdown already begun refuses here).
-3. Build the run's detached context (§5.3); open the run's main connection.
+1. Register with `activeTools` (a shutdown already begun refuses here); resolve the owner
+   (refusals: §2.1).
+2. `reserve(owner, started_at)` atomically takes a place or refuses `script_run_limit`;
+   `started_at` is assigned here. The run exists in `ScriptRunOwner` from here, as `starting`,
+   owner of its connections (`runAsOwner(run, …)`), listed by `GetScriptRun`.
+3. Build the run's detached context (§5.3); open the run's main connection; compare its
+   authenticated user with the owner (§5.1).
 4. Fork the child (§3.2); wait for `ready`.
-5. **`begin(handle, started_at)`** — the store records the run as running. **This is the commit
-   boundary:** no script code has run before it.
-6. Send `start`; answer the handle.
+5. **`begin(handle)`** — the store records the run as running. **This is the commit boundary:**
+   no script code has run before it.
+6. Send `start`; answer `{ handle, state: 'running', started_at }`.
 
-A failure in steps 2–5 is a failed start: the child is killed if started, every connection the
-run owns logged off, the reservation `release`d, the refusal answered, and the run never existed
-— nothing of the script ran, so no SAP effect belongs to it. From step 6 on, every end is a
-terminal event of a run that exists (§5.4).
+**One winner between startup and stop (D2).** The owner serialises the run's transitions; every
+step of the startup, when its await settles, first reads whether a stop was chosen. **Once a stop
+is chosen, the startup never resumes**: no further step is taken, `start` is never sent, no script
+code runs, and a step still pending when the stop came (a connect, the child's `ready`, `begin`)
+is only awaited for cleanup — its outcome changes nothing. The terminal record is the stop's
+(`stopped`, its `stopped_by`); `RunScript` answers `{ handle, state: 'stopped', started_at }`.
+
+**A startup failure after the reservation** (steps 3–5) is a failed run, not a run that never
+existed: it was visible and stoppable. It enters cleanup (§5.4) and is recorded `failed` with
+the step named in `error`; `RunScript` answers `{ handle, state: 'failed', started_at, error }`.
+No script code ran, so no SAP effect of the script belongs to it.
 
 **A start that never reports ready** (N15) waits without a timer. It is listed as `starting` with
 its handle; a `StopScript` of that handle, the session-ending close or the shutdown ends it as a
-stop (§5.4), and `RunScript` then answers `{ handle, state: 'stopped' }`.
+stop.
 
 ### 5.3 The detached execution context (H8)
 
@@ -310,21 +328,31 @@ settled; the call in flight, if any, is still settling) → **cleanup** → reco
   signal aborts — cut where the admission function can cut it; a SAP request already sent
   completes or fails in SAP, and its late answer is ignored.
 - **Cleanup**, in order: (a) the child confirmed exited — its `exit` event, after a kill if still
-  alive; a kill that fails is a cleanup failure and its exit is not awaited; (b) every connection
+  alive; a kill that fails, or an exit not yet seen, is a cleanup failure **and the child stays
+  owned** (D4, below); (b) every connection
   the run owns logged off — the set taken with `ownedConnections(run)` before the sweep, then
   `closeOwnedConnections(run)`, and **each one's outcome tracked with `logoffCompleted`** (N16):
   one that did not complete is a cleanup failure (`closeOwnedConnections` itself reports none);
   (c) the run's state and held locks disposed. A handler still running after (c) finds its session
   ended and its state let go; its answer is ignored and the record does not wait for it.
+- **Live resources outlive the record when they must (D4).** The terminal record and the
+  ownership of execution resources are separate. A child whose termination is not confirmed
+  stays in `ScriptRunOwner`'s set of live children after the record is written; its `exit` event
+  removes it, and the shutdown and the forced shutdown kill every child still in the set. A
+  connection whose logoff did not complete stays in `ownedConnections`, which `forceClose`
+  reaches. Recording a cleanup failure never relinquishes ownership.
 - **Record — one source of truth:** the owner holds the run from reservation until the store has
   its terminal record; while it holds it, `GetScriptRun` (list and get) answers from the owner,
   after the owner check. `finish(handle, answer)` is then asked once (no retry):
   - kept → the owner lets the run go; the store answers from then on;
   - refused → the owner keeps the run, listed as ended with `store_failure` noted; **no second
-    record** is made anywhere. `StopScript` on it discards: the owner drops it and asks the
-    store's `discard` (which accepts any state); a store that refuses that too keeps its slot
-    counted — the store's failure is the store's — and the discard answers that failure in fixed
-    words.
+    record** is made anywhere.
+- **Discard (D3):** the authoritative record — the owner's while it holds the run, else the
+  store's — stays until the discard succeeded. `StopScript` on an ended run asks the store's
+  `discard` (which accepts any state) first; only when it succeeded does the owner drop its
+  record. A refused discard answers `script_run_discard_failed` and changes nothing: the run
+  stays readable, owned, counted and discardable again by another `StopScript`. No retry, no
+  timer.
 
 ### 5.5 The child always ends (H3, N4)
 
@@ -458,10 +486,13 @@ ended one. Functional words only (the description rules).
 
 ## 9. Tests
 
-- **Admission:** parity — a table of calls (allowed, not offered, denied, each excluded kind,
-  bad arguments, raw abapGit refusals, a disallowed package / request, a foreign lock handle, a
-  `state_handle` / `background` argument) answers the same through the model's path and the
-  script's; each refusal before any request; the eligibility table classifies every registered
+- **Admission (D5):** parity for the common rules — a table of calls (allowed, not offered,
+  denied, bad arguments, raw abapGit refusals, a disallowed package / request, a foreign lock
+  handle) answers the same through the model's path and the script's, **except the deliberate
+  differences**, tested separately: the excluded tools (§6.2) and the `state_handle` /
+  `background` arguments, refused to the script and served to the model. A refused operation is
+  never executed; the admission's own authorised pre-reads (abapGit admission, the package
+  reader) may run before its refusal, as for the model. The eligibility table classifies every registered
   tool of every set, and a tool missing from it fails; serialised calls; the handler's context
   is the run's (connection, held locks, `NO_IDLE_BOUND` state).
 - **Runner:** JSON result, throw, `undefined` result, the JSON rule (each unrepresentable kind,
@@ -473,8 +504,10 @@ ended one. Functional words only (the description rules).
   message in either direction.
 - **Install:** on Node 22 and 24, a clean install from packed tarballs runs a script under the
   permission flags.
-- **Lifecycle:** init failure (runner missing, QuickJS init, child exits before `ready`)
-  releases the reservation and logs off; a child that never reports ready is listed `starting`
+- **Lifecycle:** init failure (runner missing, QuickJS init, child exits before `ready`, an
+  owner mismatch) is recorded `failed` and logs off; a stop while `begin` is pending wins and no
+  script code runs; a refused discard leaves the run readable and discardable; a child whose exit
+  is not confirmed stays owned and is killed at shutdown; a child that never reports ready is listed `starting`
   and ended by stop, session close and shutdown; concurrent starts at the limit; stop in each
   phase (`starting`, `running`, `finishing` with a call in flight); stop racing completion; a
   second stop; child crash → `failed`; host shutdown and forced shutdown kill every child; the
@@ -485,7 +518,10 @@ ended one. Functional words only (the description rules).
   still runs; a lock session opened by the script logged off at the run's end; a connection asked
   after the connection latch is refused.
 - **Store:** the limit counts reserved, starting, running and kept; the owner check before every
-  get / stop / discard; list; discard in any state; kept after end.
+  get / stop / discard; list; `finish` of a reserved or a running run; discard in any state; kept
+  after end.
+- **Owner:** the owner is the authenticated SAP user, not a stated responsible (a header naming
+  another user changes nothing); an unknown user refuses before reservation.
 - **Live (onprem, cloud):** a script that searches a package, reads two classes' outlines and
   returns their method counts; a script that writes under a lock it takes and releases.
 
@@ -496,7 +532,36 @@ lifetime, the trust boundary, the limits that are not there and what that costs 
 lines lost at a stop, the Windows best-effort orphan case), ACCESS_RESTRICTIONS (one admission
 boundary; authority fixed at start), ARCHITECTURE, AVAILABLE_TOOLS, README, CHANGELOG [26.2.0].
 
-## 11. Left to the builder
+## 11. Left to the plan
 
-File layout inside the packages, how the runner module is located after build, the exact refusal
-and failure words, and test layout.
+The design is settled; these are the plan's and the tests' obligations (Codex, third pass):
+
+- **Shared dispatcher:** keep the raw arguments through admission; no unintended second schema
+  transformation.
+- **Eligibility:** classify every registered tool and applicable compact action across all sets
+  and system variants.
+- **Job pump:** inspect the top-level promise right after evaluation as well as after each job;
+  handle job errors; dispose every handle.
+- **JSON conversion:** implement the strict rule itself, not through QuickJS's incidental value
+  dumping.
+- **IPC:** message sequencing, the one-in-flight rule, call-id correlation, validation of each
+  message against the run's current phase.
+- **Parent death:** verify live `ppid`, `disconnect` handling and the interrupt on each platform.
+- **Child startup:** spawn errors, early exit, failed initialisation, a message that cannot be
+  delivered, a stop during initialisation.
+- **Permission flags:** the exact Node 22 minor that has them, and Node 24.
+- **Package resolution:** resolve each dependency relative to its installed package — nested
+  dependencies, `exports`, the WASM asset.
+- **Connection cleanup:** a connection a factory returns late is still under the run's latch and
+  ownership.
+- **State cleanup:** a late handler cannot repopulate disposed lock or state bookkeeping.
+- **Active tools:** register and deregister runs; integrate them with normal and forced shutdown.
+- **Store synchronisation:** concurrent reservation, commit, terminal transition, read and
+  discard.
+- **Publication:** registry-resolvable dependencies and a clean registry install, per the release
+  rules.
+- **Documentation:** every affected guide, example, tool inventory and architecture document, not
+  only the changelog; the shared-technical-user consequence of §5.1.
+
+Also the builder's: file layout inside the packages, how the runner module is located after
+build, the exact refusal and failure words, and test layout.

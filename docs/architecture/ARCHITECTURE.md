@@ -519,8 +519,9 @@ credential reaches the instance and is taken by its held connection; the server 
 credential. So one long session is one system, client and user; a consumer holds a handle for each
 and switches by handle. An instance made for a request with no identity is never kept
 (`InstancePool.settle`): no handle could reach it, so whatever its call took — locks, a long
-session, a debug session — is undone after the call and its connections closed with a logoff, as
-a one-request instance's are; a request whose user cannot be read opens no held state. A `ping`
+session, a debug session — is disposed after the call and its connections closed with a logoff,
+as a one-request instance's are; if that cleanup fails, a stateful SAP session it left ends by
+SAP's own timeout. A request whose user cannot be read opens no held state. A `ping`
 carries no identity: with a handle it gets a fresh instance, which logs on nowhere. stdio and SSE
 instances serve one identity for their life.
 
@@ -542,13 +543,12 @@ answers exactly as without the buffer, never with the metadata request's failure
 | Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
 | embedder | `EmbeddableMcpServer`'s `readBuffer` (`InstanceReadBuffer \| false`); absent, the instance makes its own (`DEFAULT_READ_BUFFER_MB`) | the embedder's instance; one buffer per instance, never passed to another |
 
-- **Identity scope.** A call reads through `HandlerContext.readBuffer`, the instance's buffer seen
-  through the call's identity (`readBufferIdentityOf`, `src/lib/sourceParts/readBufferIdentity.ts`):
-  over HTTP and SSE the user the request calls as (`ConnectionContext.requestIdentity`,
-  `requestIdentityOf`: the hash of system, client and user that binds a `state_handle`), so the
-  same user's renewed password or token keeps the kept texts; on stdio the destination; for an
-  embedder the injected connection object. No identity (a token that names no user, a URL the
-  parser refuses): no buffer, the call reads whole. One identity never reads another's entries.
+- **One scope per instance.** A call reads through `HandlerContext.readBuffer`, the instance's
+  buffer under the instance's one scope (`BaseMcpServer.readBufferScope`, keyed by the instance
+  itself): every call of an instance reads the same kept texts. Who reaches an instance is
+  decided where it is reached — a kept Streamable HTTP instance only by the identity that opened
+  it (above), an SSE stream and the stdio process serve one, an embedder gives each user an
+  instance of its own — so within a long session a renewed password or token changes nothing.
 - **Only the call's own HTTP connection.** The members factory buffers only `context.connection`
   when it is not RFC; the analyzer's navigation `$batch`, an envelope, batch mode's and read
   envelopes' recorded calls read whole.

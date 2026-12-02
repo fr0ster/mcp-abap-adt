@@ -39,13 +39,13 @@ answered `state is not available` (below).
     buffer serves kept instances only: a call reads through it when its instance already holds
     state at the call's start (a long session, a call routed by its `state_handle` to a kept
     instance); a call without one gets a one-request instance and reads whole, exactly as in
-    26.0.0, with no class metadata request. Inside a buffer a kept text reaches only the call's
-    identity it was read for: over HTTP and SSE the user the request calls as (system URL, client
-    and user — the same hash that binds a `state_handle`, below), so the same user's renewed
-    password or token keeps the kept texts and another user, client or system does not; on stdio
-    the destination; for an embedder its injected connection. A call with none (a token that
-    names no user, a URL the parser refuses) reads whole. Only the call's own HTTP connection
-    reads through it: RFC, ADT batch envelopes, batch mode and read envelopes read whole.
+    26.0.0, with no class metadata request. The buffer belongs to the instance, and every call of
+    the instance reads the same kept texts: who reaches an instance is decided where the instance
+    is reached — a kept HTTP instance only by the identity that opened it (below), an SSE
+    stream and the stdio process serve one, an embedder gives each user an instance of its own. So
+    inside a long session a renewed password or token changes nothing. Only the call's own HTTP
+    connection reads through it: RFC, ADT batch envelopes, batch mode and read envelopes read
+    whole.
   - **The options:** `--read-buffer` (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`; default
     `true`, `false` reads every partial read whole) and `--read-buffer-mb=<megabytes>`
     (`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`; a whole number from 1, default `64`; the
@@ -73,8 +73,9 @@ answered `state is not available` (below).
   untouched. The same user's renewed credential (a new password, a new token of the same user)
   reaches the instance and is taken. The server stores no credential and never logs a handle.
   A request whose user cannot be read opens no held state: its instance is never kept, so a lock,
-  a long session or a debug session its call takes is let go after the call and its SAP session
-  logged off — which ends the locks in SAP —, as a one-request instance's are. A `ping` carrying a
+  a long session or a debug session its call takes is disposed after the call and its SAP session
+  logged off — which ends the locks in SAP —, as a one-request instance's are; if that cleanup
+  fails, a stateful SAP session it left ends by SAP's own timeout. A `ping` carrying a
   handle carries no identity and gets a fresh instance, which logs on nowhere: harmless.
   stdio and SSE are unchanged: an instance there serves one identity for its life.
   - **Migration:** an HTTP client that sends one `state_handle` with another user's credential,

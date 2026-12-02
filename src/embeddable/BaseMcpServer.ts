@@ -555,7 +555,10 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected readonly readBuffer: InstanceReadBuffer | undefined;
 
-  /** The instance's one scope of its buffer: every call of the instance reads through it. */
+  /**
+   * The scope every call of the instance reads through: its own buffer's one
+   * scope, or the long session's scope the host gave (`readBufferScope`).
+   */
   private readonly readBufferScope: ReadBufferScope | undefined;
 
   /** Whether the buffer serves only an instance holding state (`readBufferOnlyWhileHolding` option). */

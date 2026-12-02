@@ -397,10 +397,12 @@ on its metadata's `ETag` — and the next read asks SAP with `If-None-Match`: a 
 `304 Not Modified` for comes from what was kept; a `200` is answered as SAP gave it and, with an
 `ETag`, replaces the kept text; a failure is answered as it is and drops it (a class SAP does not
 answer is read whole and answers as without the buffer). Nothing kept is used without SAP's `304`
-on that read. It is on by default and only over HTTP (RFC reads whole). Each instance has its own,
-and every call of the instance reads the same kept texts (a long session, an SSE stream, the
-stdio process, an embedder's instance; within a long session a renewed password or token changes
-nothing). Over Streamable HTTP it serves kept instances only (a long session, a call reaching
+on that read. In the server binaries it is on by default and only over HTTP (RFC reads whole).
+Each instance has its own, and every call of the instance reads the same kept texts (a long
+session, an SSE stream, the stdio process; within a long session a renewed password or token
+changes nothing). An embedder that builds an `EmbeddableMcpServer` per request holds one buffer
+per long session and hands its scope to every instance of the session (`readBuffer`); without
+it, no buffer — see [The read buffer](docs/architecture/HANDLER_EXPORTER.md#the-read-buffer). Over Streamable HTTP it serves kept instances only (a long session, a call reaching
 one by its `state_handle`); a one-request call reads whole. `--read-buffer=false`
 (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`) turns it off, `--read-buffer-mb=<megabytes>`
 (`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`, default 64) bounds each instance's buffer, so N

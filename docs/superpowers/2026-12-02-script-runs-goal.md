@@ -23,11 +23,14 @@ reads only what the script returns.
   result are read by the handle (without one, the caller's runs are listed); the run is stopped
   by the handle. The same shape as the background runs (`IBackgroundRuns`).
 - **The script runs in a process of its own** (QuickJS): its computation does not block the
-  server's event loop, the session that started it, or any other session, whatever it does. The
-  host's CPU and memory are shared and are not bounded by the server (no time, step or memory
-  limit — the owner's rule); the tool calls cross to the server one at a time per run, which is
-  their flow control, and what the server keeps of ended runs is bounded by the per-caller run
-  limit.
+  server's event loop, the session that started it, or any other session, whatever it does.
+  What the server does for a run — receiving its messages (tool calls, the log lines that travel
+  with them, the result), running its tool calls, keeping its answer — is ordinary server work,
+  proportional to what the script sends, as a model's calls are. The host's CPU and memory are
+  shared and are not bounded by the server (no time, step or memory limit — the owner's rule);
+  every message crosses one at a time per run (a tool call and its answer, then the next), which
+  is the run's flow control, and the number of runs kept is bounded by the per-caller limit —
+  not their size.
 - **The script's only way out is a tool call.** It calls a tool by name with arguments and gets
   the tool's answer; the server executes the call on the run's own connection, with the
   starting session's tool set and authority, through the same admission path as a call the
@@ -46,13 +49,20 @@ reads only what the script returns.
   started it (stdio, SSE, an embedder's transport close) does. No credential is written
   anywhere; the connections are held in memory while the run lives.
 - **State behind an explicit handle**, cryptographically random, the caller's own (the
-  background runs' caller: system, client, user): another caller's handle reads as an unknown
-  one. The handle names a run; it never authorizes one. A limit per caller keeps forgotten runs from piling
-  up, as for background runs.
-- **No timeouts and no step limits on the server's clock.** A script ends when it finishes, when
-  it is stopped by its handle, when its session or the host ends; its process ends with the
-  server's process, also when the server dies. A script that loops forever costs its own
-  process's CPU until it is stopped.
+  background runs' caller: system, client, user, as the host resolves them for the session; an
+  embedder's: the injected connection's system and the user the embedder states): another
+  caller's handle reads as an unknown one. A caller whose system or user cannot be established
+  cannot start a script. The handle names a run; it never authorizes one. A limit per caller
+  keeps forgotten runs from piling up, as for background runs.
+- **No timeouts, no step limits, no memory limits.** A script ends when it finishes, when it is
+  stopped by its handle, or when its session or the host ends; normal and forced shutdown kill
+  every script process the server owns. When the server dies unexpectedly, the script's process
+  ends itself on Linux and macOS; on Windows this is best effort (a recycled parent process id
+  can keep it alive) and documented. A script that loops forever costs its own process's CPU
+  until it is stopped.
+- **The authority is fixed at start.** The host's side — tool set, deny lists, access lists — is
+  fixed when the server starts and holds for the run's life (changing it takes a restart, which
+  ends the runs); SAP's side is decided by SAP on every call.
 - **The tools behave as they do for the model.** A write the script makes is the same write, with
   the same lock, transport request and refusals; the backend's answer reaches the script as it
   is.

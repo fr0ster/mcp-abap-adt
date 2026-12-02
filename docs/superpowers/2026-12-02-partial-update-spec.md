@@ -267,6 +267,12 @@ every compact write set, never in a compact `-ro` set:
 - The description names the lock target per type (a class's local include is written under the
   class's lock; a program include and a function include under their own), so the model locks the
   right object.
+- **`HandlerLock` gains `FUNCTION_INCLUDE`** (lock and unlock; onprem and cloud, as
+  `UpdateFunctionInclude` is): `object_name` the include, `function_group_name` its group; the
+  lock and unlock are the calls `UpdateFunctionInclude` makes (the function include's own lock).
+  Without it a compact model could not lock a function group's include, so `HandlerUpdatePartial`
+  could not write one. A function group's includes and a class's local includes are the point of
+  the compact partial update.
 
 The requests, in order: `GET` (T), `PUT`, `GET` (read back). Tests: the trace per row of §3 with a
 given handle; drift and every refusal with zero `PUT`; the handle passed to the `PUT`.

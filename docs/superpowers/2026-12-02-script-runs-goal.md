@@ -60,9 +60,9 @@ reads only what the script returns.
 - Packages, imports or any host API beyond the tool-call function.
 - Scripts kept or scheduled on the server: a script is run when it is sent.
 
-## Open questions
+## Decided
 
-- What a script returns: one JSON value, its log lines, or both; and how a large result is read.
-- Whether a script may start another script.
-- How the model learns the tool-call function's shape and the tools a script may call (the tool's
-  description, the tool list of the session).
+- **The result** is what the script returns, as JSON; its shape is the script's (the model's).
+- **A script does not start another script**: the script tool is not callable from a script.
+- **The tool's description** says it runs a JavaScript program in which every other tool of the
+  session is callable by name with arguments as that tool's schema states them.

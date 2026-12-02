@@ -134,7 +134,14 @@ function touchesLast(p: Placed, n: number): boolean {
   return n > 0 && (p.hunk.b > 0 ? p.at + p.hunk.b - 1 === n : p.at === n);
 }
 
-/** The marker statements of an include edit's last hunk must hold for T. */
+/**
+ * The marker statements of an include edit's last hunk must hold for T. Only
+ * a stated marker is checked: SAP stores every include without a final line
+ * end (docs/architecture/SOURCE_PARTS.md §2), so a diff that does not mention
+ * it is read against an unterminated T as it stands; an old-side marker on a
+ * T that ends with a line end, or a new-side marker on a hunk that does not
+ * end the include, contradicts T.
+ */
 function checkMarker(
   lines: Line[],
   edit: ParsedEdit,
@@ -150,7 +157,7 @@ function checkMarker(
   const touches = touchesLast(p, n);
   const tNoEnd = touches && lines[n - 1]?.eol === '';
   const bad =
-    (hunk.noNewline?.old === true ? !tNoEnd : tNoEnd) ||
+    (hunk.noNewline?.old === true && !tNoEnd) ||
     (hunk.noNewline?.new === true && !touches);
   if (!bad) return null;
   const expected =
@@ -240,13 +247,15 @@ export function applyEdits(
   placed.sort((x, y) => x.key - y.key);
 
   // The final state: kept unless an include edit's last hunk touches T's last
-  // line, whose marker then says it.
+  // line and states a marker; its new side then says it.
   let noEnd = n > 0 && lines[n - 1]?.eol === '';
   for (const edit of edits) {
     if (edit.relativeTo !== 'include') continue;
     const hunk = edit.hunks[edit.hunks.length - 1];
     const p = placed.find((q) => q.hunk === hunk);
-    if (hunk !== undefined && p !== undefined && touchesLast(p, n)) {
+    const stated =
+      hunk?.noNewline?.old === true || hunk?.noNewline?.new === true;
+    if (hunk !== undefined && p !== undefined && stated && touchesLast(p, n)) {
       noEnd = hunk.noNewline?.new === true;
     }
   }
@@ -316,6 +325,14 @@ export function applyEdits(
   for (; next <= n; next += 1) {
     const l = lines[next - 1];
     if (l !== undefined) result.push(l);
+  }
+
+  // T's unterminated last line followed by other lines takes a line end.
+  for (let i = 0; i < result.length - 1; i += 1) {
+    const l = result[i];
+    if (l !== undefined && l.eol === '') {
+      result[i] = { text: l.text, eol: inheritedEol(lines, null, n - 1) };
+    }
   }
 
   const lastLine = result[result.length - 1];

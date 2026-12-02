@@ -229,7 +229,11 @@ hash), and nothing is written twice.
 - Hunk headers are `@@ -a,b +c,d @@` with both counts; `c` must follow from
   `a` and the earlier hunks; hunks ascend and do not overlap.
 - `\ No newline at end of file` is accepted only in the last hunk of an
-  include edit, where `git diff` puts it.
+  include edit, where `git diff` puts it. It is not needed: SAP stores every
+  include without a final line end, and an edit that reaches the last line
+  without the marker is applied as it stands (the include keeps ending
+  without a line end). Only a marker that contradicts the include (it says the
+  include ends without a line end, and it ends with one) is `hunk_mismatch`.
 - A part edit's hunks stay inside the part: a context or removed line past
   its last line, or an addition before its first or after its last line, is
   `hunk_outside` even when the text there matches. Change lines around the

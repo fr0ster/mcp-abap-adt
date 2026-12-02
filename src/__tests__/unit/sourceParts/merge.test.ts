@@ -369,10 +369,39 @@ describe('applyEdits: line ends', () => {
       ]).code,
       'hunk_mismatch',
     );
+  });
+  it('a missing old-side marker on an unterminated T is accepted (SAP stores none)', () => {
     // T has none, the diff touching its last line does not say so
     assert.equal(
-      refused('a\nb', [inc('@@ -2,1 +2,1 @@\n-b\n+B\n')]).code,
-      'hunk_mismatch',
+      merged('a\nb', [inc('@@ -2,1 +2,1 @@\n-b\n+B\n')]).text,
+      'a\nB',
+    );
+  });
+  it('an include edit adding a method before ENDCLASS. with three context lines', () => {
+    const t =
+      'CLASS lcl IMPLEMENTATION.\n  METHOD a.\n  ENDMETHOD.\n' +
+      '  METHOD b.\n  ENDMETHOD.\nENDCLASS.';
+    const r = merged(t, [
+      inc(
+        '@@ -3,4 +3,6 @@\n   ENDMETHOD.\n   METHOD b.\n   ENDMETHOD.\n' +
+          '+  METHOD c.\n+  ENDMETHOD.\n ENDCLASS.\n',
+      ),
+    ]);
+    assert.equal(
+      r.text,
+      'CLASS lcl IMPLEMENTATION.\n  METHOD a.\n  ENDMETHOD.\n' +
+        '  METHOD b.\n  ENDMETHOD.\n  METHOD c.\n  ENDMETHOD.\nENDCLASS.',
+    );
+    assert.deepEqual(r.ranges, [{ first_line: 6, last_line: 7 }]);
+  });
+  it('an append after the last line of an unterminated T keeps no final line end', () => {
+    const r = merged('a\nb', [inc('@@ -2,0 +3,2 @@\n+X\n+Y\n')]);
+    assert.equal(r.text, 'a\nb\nX\nY');
+    assert.deepEqual(r.ranges, [{ first_line: 3, last_line: 4 }]);
+    // crlf: the appended lines and the old last line take T's line end
+    assert.equal(
+      merged('a\r\nb', [inc('@@ -2,0 +3,1 @@\n+X\n')]).text,
+      'a\r\nb\r\nX',
     );
   });
   it('a hunk not touching the last line needs no statement', () => {

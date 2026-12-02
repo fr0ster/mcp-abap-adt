@@ -176,8 +176,11 @@ where it has one, the hunk (index in the edit).
   only by `+` lines and their own marker, or the hunk's last line when it is `-`) — the include
   ends without a line end; right after the hunk's last line when it is `+` — the result will end
   without one; right after the hunk's last line when it is a context line — both do. At most one
-  marker per side. Anywhere else `diff_malformed` `no_newline_marker`. An old-side statement must
-  also hold for T (checked under the lock, `hunk_mismatch`).
+  marker per side. Anywhere else `diff_malformed` `no_newline_marker`. A marker is never
+  required (SAP stores every include without a final line end, measured): a missing old-side
+  marker on an unterminated T is accepted. A stated marker must hold for T (checked under the
+  lock, `hunk_mismatch`): an old-side one on a T with a final line end, a new-side one on a hunk
+  not ending the include, contradict it.
 - An empty `diff` is `diff_malformed` `empty`.
 - A line end inside the diff text may be LF or CRLF; the hunk lines are split on either.
 
@@ -201,8 +204,8 @@ where it has one, the hunk (index in the edit).
   a part edit's edge (lines inside and outside the part) overlaps too. They are applied bottom-up on T, so each edit's numbers refer
   to T as read.
 - **Line ends** (design §7.2, kept): every untouched line keeps its own line end, mixed stays
-  mixed; the include's final state (with or without a closing line end) is kept unless a
-  `\ No newline at end of file` marker changes it; added lines take the line end of the first
+  mixed; the include's final state (with or without a closing line end) is kept unless the hunk
+  touching T's last line states a `\ No newline at end of file` marker, whose new side then says it; added lines take the line end of the first
   line they replace, else of the line they follow, else of T's first line, else LF.
 - No `shares_lines` check: the model edits the lines it read, all of them; a diff that changes a
   statement on a shared line changes exactly what the model sent, checked line by line.

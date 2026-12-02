@@ -919,8 +919,11 @@ and, where it has one, its hunk (its index in the edit).
   and their own marker, or the hunk's last line when it is `-`) — the include ends without a line
   end; right after the hunk's last line when it is `+` — the result ends without one; right
   after the hunk's last line when it is a context line — both do. At most one marker per side.
-  Anywhere else `diff_malformed` `no_newline_marker`. What a marker states of the old side must
-  hold for T (checked under the lock, `hunk_mismatch`).
+  Anywhere else `diff_malformed` `no_newline_marker`. A marker is never required: SAP stores
+  every include without a final line end (§2), so a hunk that reaches T's last line without one
+  is read against T as it stands. Only a stated marker is checked, under the lock: an old-side
+  marker on a T that ends with a line end, or a new-side marker on a hunk that does not end the
+  include, is `hunk_mismatch`.
 - An empty `diff` is `diff_malformed` `empty`. A line end inside the diff may be LF or CRLF.
 
 **Applying** (under the lock, on T):
@@ -948,8 +951,10 @@ and, where it has one, its hunk (its index in the edit).
   two statements (§5.4) changes exactly what it sends, checked line by line.
 
 **Line ends.** Every untouched line keeps its own line end, so mixed line ends stay mixed; the
-include's final state (with or without a closing line end) is kept unless a
-`\ No newline at end of file` marker changes it; added lines take the line end of the first line
+include's final state (with or without a closing line end) is kept unless the hunk that touches
+T's last line states a `\ No newline at end of file` marker, whose new side then says it (a hunk
+without one keeps the final state; T's unterminated last line followed by added lines takes a
+line end, and the new last line ends without one); added lines take the line end of the first line
 they replace, else of the line they follow, else of T's first line, else LF. What SAP stores is
 its own (§2): CRLF after every line but the last, no trailing blank, no final line end. So a
 change that only adds a final line end or trailing blanks is written, and SAP does not keep it:

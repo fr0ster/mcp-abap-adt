@@ -879,9 +879,10 @@ into a failure:
   `source_hash` beside it, since the write happened.
 
 The one exception is a credential failure (`401`) after the `PUT`: it ends the call as a
-failure, as in every write. A retry is safe: the text is already written, so a retry on the
-active base is refused `inactive_version`, and one with the old hash on the inactive base
-`source_changed`; nothing is written twice.
+failure, as in every write, and the outcome is unknown: the write may have happened. The caller
+reads the part again before the next change. The hash is a guard against drift, not a proof
+that nothing was written: a change SAP normalises away (only a final line end or trailing
+blanks, §2) leaves the stored text, and its hash, unchanged, so a resent call could pass it.
 
 **The source hash** is part of lib's contract, not of an analyzer: SHA-256, lowercase hex, over
 the UTF-8 bytes of the source text exactly as received, nothing normalised

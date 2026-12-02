@@ -219,10 +219,11 @@ Once SAP accepted the write, the call reports it:
 - with `activate: true`, a failed activation is answered as the object's
   `Update<Type>` answers it, with the edits' lines and `source_hash` beside it.
 
-A credential failure (`401`) after the write still answers a failure. A
-retry is safe: the change is already there, so the retry is refused
-`inactive_version` (active base) or `source_changed` (inactive base, old
-hash), and nothing is written twice.
+A credential failure (`401`) after the write still answers a failure, and the
+outcome is then unknown: the write may have happened. Read the part again
+before the next change; do not resend the same call. The hash does not tell
+the two cases apart: a change SAP normalises away (only a final line end, or
+trailing blanks) leaves the stored text, and so its hash, as it was.
 
 ### The diff's rules
 

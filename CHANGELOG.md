@@ -72,8 +72,9 @@ types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includ
     module's failed check after the write answers success with `check: "failed"` and SAP's
     answer; a failed activation is answered as the object's `Update<Type>` answers it, with the
     edits' lines and `source_hash` beside it. A credential failure (`401`) after the write still
-    answers a failure; a retry is safe — it is refused `inactive_version` or `source_changed`,
-    nothing written twice.
+    answers a failure, and the outcome is unknown: read the part again before the next change (a
+    change SAP normalises away — only a final line end or trailing blanks — leaves the hash
+    unchanged, so the hash cannot tell whether it was written).
   - **The diff's rules.** Hunks only (a `---` / `+++` header is `diff_malformed`); counts required
     and checked; hunks ascend and do not overlap; `\ No newline at end of file` only in the last
     hunk of an include edit, where `git diff` puts it. A part edit's hunks stay inside the part

@@ -188,7 +188,11 @@ where it has one, the hunk (index in the edit).
 - Every context and removed line equals T at its place, else `hunk_mismatch` (with the line, the
   expected text from the diff; T's text is not echoed).
 - The edits of one call must not touch the same line of T or add at the same point
-  (`edits_overlap`, naming both). They are applied bottom-up on T, so each edit's numbers refer
+  (`edits_overlap`, naming both). An addition point strictly inside another edit's range (its
+  removed or context lines) is such an overlap. The end of the include belongs to the hunk that
+  touches T's last line: it also owns the point after it, so another edit adding there overlaps,
+  and the result's final line end comes from that hunk alone. A hunk of another edit that crosses
+  a part edit's edge (lines inside and outside the part) overlaps too. They are applied bottom-up on T, so each edit's numbers refer
   to T as read.
 - **Line ends** (design §7.2, kept): every untouched line keeps its own line end, mixed stays
   mixed; the include's final state (with or without a closing line end) is kept unless a

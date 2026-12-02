@@ -9,6 +9,7 @@ import {
   browserCallbackStrategy,
   connectionCauseOf,
   errorClassOf,
+  isNotConnected,
 } from '@mcp-abap-adt/lib/auth';
 import {
   ApprovedEndpointError,
@@ -628,6 +629,14 @@ export function startSystemUserUnknownWords(destination: string): string {
 }
 
 /**
+ * The start's words for a logon SAP accepted that opened no ABAP session
+ * (`ADT_NOT_CONNECTED`); no message of the error reaches them.
+ */
+export function startNotConnectedWords(destination: string): string {
+  return `Destination "${destination}" could not be connected at start: SAP accepted the logon but opened no ABAP session (ADT_NOT_CONNECTED). A system opens a limited number of sessions per user.`;
+}
+
+/**
  * The words the connection at start failed in: what the failure reader
  * makes of it (a chain failure, the server's own refusal — a system lookup
  * that failed — or the destination layer's), else the destination, the
@@ -658,6 +667,9 @@ export function startConnectionWords(
   }
   if (read !== undefined) {
     return destinationFailureWords(error, destination, options);
+  }
+  if (isNotConnected(error)) {
+    return startNotConnectedWords(destination);
   }
   const sap = sapAnswerOf(error);
   const cause = connectionCauseOf(error);
@@ -1011,6 +1023,8 @@ async function launchStdio(
       ...(config.batchPartsPerEnvelope !== undefined && {
         partsPerEnvelope: config.batchPartsPerEnvelope,
       }),
+      // --read-buffer, --read-buffer-mb: the buffer's bound, or none.
+      readBuffer: config.readBuffer,
       // --requests-in-flight: the consumer's bound; absent, one at a time.
       ...(config.requestsInFlight !== undefined && {
         requestsInFlight: config.requestsInFlight,

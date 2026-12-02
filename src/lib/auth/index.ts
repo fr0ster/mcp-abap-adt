@@ -18,6 +18,7 @@ export {
   CONNECTION_CAUSE_CODES,
   type ConnectionCauseCode,
   connectionCauseOf,
+  isNotConnected,
 } from './connectionCause';
 export { assertDestinationName } from './destinationName';
 export type { DestinationSystemContext } from './destinationSystemContext';

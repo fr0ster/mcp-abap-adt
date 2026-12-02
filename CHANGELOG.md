@@ -5,6 +5,90 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.0.1] - 2026-12-02
+
+A patch: the partial reads no longer download what SAP has not changed, the descriptions lead a
+model asking for an object's structure to the read that gives it, and a stdio start names a
+session SAP did not open. No tool is added or removed, no tool parameter changes (two descriptions
+are reworded, below; the server gains `--read-buffer` and `--read-buffer-mb`), and the partial
+reads answer as before.
+
+### Fixed
+
+- **A partial read asks SAP what changed instead of downloading the whole include again.** A model
+  reads a large object in parts — the outline, one method, another — and each part read
+  downloaded its whole include again, and each outline view of a class the whole outline (a
+  class's outline is often larger than its source). Each server instance now keeps what the
+  partial reads (`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`) fetched: every
+  source on its own `ETag` — a program, an include, an interface, a function group and its
+  includes, a function module, a class's local includes — and a class's own source and its
+  outline on the class metadata's `ETag` (adt-clients 49.0.1's conditional read). The next read
+  sends `If-None-Match`; a kept text is returned only when SAP answers `304 Not Modified` on that
+  read; a `200` with an `ETag` replaces it, a `200` without one keeps nothing, and a failure is
+  answered as it came and drops the entry. A class whose metadata SAP does not answer (a `404` for
+  a class that is gone, any other failure) drops its entries and is read whole, so it answers
+  exactly as without the buffer — the source's or the outline's own answer, never the metadata
+  request's. Nothing is used
+  by age or on trust; the answers' shape, words, `etag` and `source_hash` are unchanged. Every
+  other outline (a program's, an include's, a function group's, an interface's) and every whole
+  read (`HandlerGet`, the `Get<Type>` tools) read whole, as before.
+  - **Whose and where:** one buffer per instance, never shared — stdio one per process, SSE one
+    per connection's instance, Streamable HTTP one per pooled instance. Over Streamable HTTP the
+    buffer serves kept instances only: a call reads through it when its instance already holds
+    state at the call's start (a long session, a call routed by its `state_handle` to a kept
+    instance); a call without one gets a one-request instance and reads whole, exactly as in
+    26.0.0, with no class metadata request. The buffer belongs to the instance, and every call of
+    the instance reads the same kept texts — a kept HTTP instance (a long session), an SSE stream,
+    the stdio process, an embedder's instance — so inside a long session a renewed password or
+    token changes nothing. Only the call's own HTTP
+    connection reads through it: RFC, ADT batch envelopes, batch mode and read envelopes read
+    whole.
+  - **The options:** `--read-buffer` (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`; default
+    `true`, `false` reads every partial read whole) and `--read-buffer-mb=<megabytes>`
+    (`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`; a whole number from 1, default `64`; the
+    entries used longest ago are dropped first; refused beside `--read-buffer=false`, naming
+    both), in every binary. The bound is each instance's: N instances (SSE connections, kept HTTP
+    instances) hold up to N times it. No timer and no expiry: the buffer ends with its instance and never
+    keeps one alive. An embedder passes `readBuffer` to `EmbeddableMcpServer`
+    (`new InstanceReadBuffer({ maxMegabytes })` from `@mcp-abap-adt/lib/embeddable`, one buffer
+    per instance, never passed to another; absent, the instance makes its own with
+    `DEFAULT_READ_BUFFER_MB`; `false`, none). See
+    [CLI options: Read Buffer](docs/user-guide/CLI_OPTIONS.md#read-buffer) and
+    [Architecture](docs/architecture/ARCHITECTURE.md#transport-servers).
+- **A stdio start that SAP accepted without opening a session names it.** When the logon is
+  accepted but no ABAP session is opened (the connection's `ADT_NOT_CONNECTED`), the start said
+  only the error's class, `Error`. It now says: `Destination "<destination>" could not be connected
+  at start: SAP accepted the logon but opened no ABAP session (ADT_NOT_CONNECTED). A system opens
+  a limited number of sessions per user.` No message of the error reaches the words.
+
+### Changed
+
+- **The descriptions name the structure each read gives.** A model asking for an object's
+  structure was led to compact `HandlerGet`'s `object_structure`, which reads the repository tree
+  (and which SAP refuses for classes and interfaces), while `HandlerGetPartial` called the code's
+  structure an outline. `HandlerGetPartial`'s outline half of each type now names it: a class's
+  interfaces, attributes, methods, events, types, macros and local classes; an interface's
+  types, attributes, methods and events; a program's includes, data, types, forms, events, local
+  classes, macros and screens; the program or function group an include belongs to; a function
+  group's function modules, includes, data, forms, dialog modules and screens.
+  `HandlerGet`'s `object_structure` part names the repository tree of an object, such as a CDS
+  view. "The structure of …" no longer gets a DDIC structure's type code (`TABL`) after it. The
+  tool pages are regenerated.
+- **Dependencies:** `@mcp-abap-adt/adt-clients` `^49.0.1` (the conditional read on every reader the
+  partial reads use, and on a class's metadata), `@mcp-abap-adt/adt-strategies` `^0.30.1`,
+  `@mcp-abap-adt/connection` `^25.2.2` (a `304` admitted as an answer when asked),
+  `@mcp-abap-adt/interfaces-adt` `^34.2.1` (`ifNoneMatch`, `notModified`) and
+  `@mcp-abap-adt/interfaces-adt-connection` `^5.3.1` (`admitNotModified`) — in `@mcp-abap-adt/lib`,
+  `server-runtime` (connection and the two interfaces) and `compact-modify` (`interfaces-adt`).
+- **`cross-spawn` 7.1.2 in the lockfile** (nested under `@modelcontextprotocol/sdk`, whose range is
+  `^7.0.5`): closes GHSA-ghv9-86vm-4v8m (7.0.0–7.0.6). The server never reaches the affected code —
+  only the SDK's `StdioClientTransport` spawns through cross-spawn, and the server uses
+  `StdioServerTransport` — and an install from npm already resolves 7.1.2. No user action.
+- **`fast-xml-parser` `^5.12.1`** (was `^5.12.0`): closes GHSA-7cfw-w2rf-f3jc — quadratic time in
+  `XMLValidator`'s attribute scanner (≤5.12.0). The server validates XML with it (its own XML
+  reader, and adt-clients / adt-strategies on SAP's answers), so a large crafted document could
+  hold a call for long; the lockfile resolves 5.12.1 for all three.
+
 ## [26.0.0] - 2026-12-01
 
 A major (the owner's decision): compact keeps one way to each read, so the

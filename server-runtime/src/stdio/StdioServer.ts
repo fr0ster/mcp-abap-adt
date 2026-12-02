@@ -21,7 +21,9 @@ import {
   type InstanceEnvelopes,
   type LeftoverSessions,
   type LineMatchStrategy,
+  type ReadBufferSettings,
   type ResolvedConnection,
+  readBufferMaker,
   type SapAnswerStrategy,
   type StartedConnection,
   sapAnswerOf,
@@ -120,6 +122,13 @@ export interface StdioServerOptions {
    * `envelopes_unavailable`.
    */
   envelopes?: InstanceEnvelopes;
+  /**
+   * The read buffer of the process's one instance (ARCHITECTURE.md "Transport Servers"): its bound in
+   * megabytes, each instance's own, never shared; `false`: none, every
+   * read is whole. Absent: on, with `DEFAULT_READ_BUFFER_MB`. A bound that
+   * is not a positive whole number is refused at construction.
+   */
+  readBuffer?: ReadBufferSettings | undefined;
   /**
    * `--deferred-logon`: the launcher calls no `connectAtStart`; the first
    * tool call that needs the connection makes it. Absent: `false`.
@@ -231,6 +240,8 @@ export class StdioServer extends BaseMcpServer {
       // The locks the instance took: a write, a delete or an unlock under a
       // lock_handle is sent only under one it holds.
       heldLocks: new HeldLocks(),
+      // The read buffer: the process's one instance's own.
+      readBuffer: readBufferMaker(opts?.readBuffer)(),
       // The responsible rules, once, at the start (`connectAtStart`).
       systemContextResolver: defaultSystemContextResolver,
       systemContextRules: responsibleRules,

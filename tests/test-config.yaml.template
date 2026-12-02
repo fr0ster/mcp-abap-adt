@@ -1433,6 +1433,22 @@ source_parts_read:
         table_name: "ZMCP_SHR_RTABL"
         structure_name: "ZMCP_SHR_STRUCT"
 
+# The partial-read buffer: parts read twice through one instance's buffer,
+# then again after a change, the requests counted. It creates its own objects
+# (on premise a program, an include and a class in $TMP; on the cloud a class
+# in default_package), changes and deletes them, and reads them back absent.
+# Read by coverage/readBuffer.live.test.ts (getEnabledTestCase). onprem, cloud.
+read_buffer:
+  test_cases:
+    - name: "conditional_reads"
+      # A switch, still read: off until the owner turns it on. Its reads go
+      # through a buffered context of its own, outside liveCall, so no ledger
+      # key stands for them and no full run needs them.
+      enabled: false
+      # available_in: no longer read.
+      available_in: ["onprem", "cloud"]
+      description: "Parts read twice through the read buffer: conditional reads answered 304; a change re-read"
+
 # Text elements on ABAP cloud: the read of a delivered program's text
 # elements. Read by coverage/textElements.live.test.ts. cloud.
 text_elements_cloud_read:

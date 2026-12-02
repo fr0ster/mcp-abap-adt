@@ -105,6 +105,13 @@ export interface IServerConfig {
   batchOpenEnvelopes?: number | undefined;
 
   /**
+   * The read buffer's settings (`--read-buffer`, `--read-buffer-mb`, and
+   * their environment and YAML forms): `{ maxMegabytes }`, or `false` for
+   * none. Absent: on, with the default bound.
+   */
+  readBuffer?: { maxMegabytes: number } | false | undefined;
+
+  /**
    * Whether the binary serves the data tools (`--enable-data-tools`,
    * `MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`). Default `false`.
    */

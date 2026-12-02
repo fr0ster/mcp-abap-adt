@@ -736,7 +736,8 @@ repository's shared runner (`tools/node-test/runner.mjs`, clients #317).
 - **The lexer and `BlockEndScanner`**: design §5.2 and §5.4 and spec §2.1; identity over the whole
   address, scope from the lexer's own block stack. Plain string code.
 - `LocatedPart.etag` is the `etag` header of the source read's wire answer.
-- No hashing, no cache, no regular expression, no timer.
+- No hashing, no regular expression, no timer; the analyzer itself keeps no cache — the members lib
+  hands it may be buffered (the read buffer of 26.0.1, which uses a kept text only on SAP's `304`).
 
 ### 4.2 Tests
 

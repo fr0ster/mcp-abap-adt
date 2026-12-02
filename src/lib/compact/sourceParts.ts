@@ -43,23 +43,23 @@ const PARTIAL_PAIRS: {
   readonly [K in (typeof COMPACT_PARTIAL_TYPES)[number]]: readonly string[];
 } = {
   CLASS: [
-    'reads the outline of a class',
+    'reads the structure of a class: its interfaces, attributes, methods, events, types, macros and local classes',
     'reads chosen methods and other elements of a class',
   ],
   INTERFACE: [
-    'reads the outline of an interface',
+    'reads the structure of an interface: its types, attributes, methods and events',
     'reads chosen elements of an interface',
   ],
   PROGRAM: [
-    'reads the outline of a program',
+    'reads the structure of a program: its includes, data, types, forms, events, local classes, macros and screens',
     'reads chosen forms and other elements of a program',
   ],
   INCLUDE: [
-    'reads the outline of an include',
+    'reads the structure of the program or function group an include belongs to',
     'reads chosen elements of an include',
   ],
   FUNCTION_GROUP: [
-    'reads the outline of a function group',
+    'reads the structure of a function group: its function modules, includes, data, forms, dialog modules and screens',
     'reads chosen elements of a function group',
   ],
   FUNCTION_MODULE: [

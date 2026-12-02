@@ -11,7 +11,9 @@ import type {
   ConnectionContext,
   IBackgroundRuns,
   IHttpApplication,
+  InstanceReadBuffer,
   LineMatchStrategy,
+  ReadBufferSettings,
   RouteRegistrationOptions,
   SapAnswerStrategy,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -22,6 +24,7 @@ import {
   closeInstance,
   InstanceBatch,
   InstanceEnvelopes,
+  readBufferMaker,
   sessionKeepAliveMsOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
@@ -89,6 +92,13 @@ export interface SseServerOptions {
    * instance has one, and the batch tools answer `batch_mode_unavailable`.
    */
   batch?: { keepRawParts: boolean; openEnvelopes?: number | undefined };
+  /**
+   * The read buffer of each SSE connection's instance (ARCHITECTURE.md "Transport Servers"): its bound in
+   * megabytes, each instance's own, never shared; `false`: none, every
+   * read is whole. Absent: on, with `DEFAULT_READ_BUFFER_MB`. A bound that
+   * is not a positive whole number is refused at construction.
+   */
+  readBuffer?: ReadBufferSettings | undefined;
   /**
    * Host to bind to (refused beside an external app)
    * @default "127.0.0.1"
@@ -249,6 +259,8 @@ export class SseServer {
     | undefined;
   /** The corrected header pairs: the process's, shared by every stream's instance. */
   private readonly adtHeaderPairs = new AdtHeaderPairs();
+  /** Makes each stream's instance its own read buffer (or none). */
+  private readonly makeReadBuffer: () => InstanceReadBuffer | false;
 
   constructor(
     private readonly handlersRegistry: IHandlersRegistry,
@@ -300,6 +312,8 @@ export class SseServer {
             keepRawParts: opts.batch.keepRawParts === true,
             openEnvelopes: opts.batch.openEnvelopes,
           };
+    // The bound is refused here, at startup, rather than at a stream's GET.
+    this.makeReadBuffer = readBufferMaker(opts?.readBuffer);
   }
 
   /**
@@ -502,6 +516,7 @@ export class SseServer {
           batch?: InstanceBatch;
           envelopes?: InstanceEnvelopes;
           heldLocks: HeldLocks;
+          readBuffer: InstanceReadBuffer | false;
           adtHeaderPairs?: AdtHeaderPairs;
         },
       ) {
@@ -572,6 +587,8 @@ export class SseServer {
         // The locks this connection's instance took: a write, a delete or
         // an unlock under a lock_handle is sent only under one it holds.
         heldLocks: new HeldLocks(),
+        // The read buffer: this connection's instance's own, never shared.
+        readBuffer: this.makeReadBuffer(),
         adtHeaderPairs: this.adtHeaderPairs,
       },
     );

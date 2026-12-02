@@ -503,6 +503,37 @@ saying how a call of it behaves in batch mode: "Recordable: …", "When <argumen
 
 All transports extend `BaseMcpServer` which handles handler registration, connection context management, and per-request context injection.
 
+**The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps, per
+instance, what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
+`HandlerGetPartial`, through `codeAnalyzerOf`): each include's or module's source on its own
+`ETag`, and a class's own source and its outline on the class metadata's `ETag` (other outlines are
+read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `notModified` on a
+`304`); a kept answer is returned only when SAP answered `304` on that read; a `200` with an `ETag`
+replaces it, a `200` without one keeps nothing, and a failure is returned as it is and drops the
+entry. A class whose metadata read fails (answered or thrown — a `404` for a class that is gone,
+any other failure) drops its entries and its source or outline is read whole, nothing kept: it
+answers exactly as without the buffer, never with the metadata request's failure.
+
+| Host | Owner | Lifetime |
+|:---|:---|:---|
+| stdio | one buffer, made at start | the process |
+| SSE | one per SSE connection's instance | the connection |
+| Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
+| embedder | `EmbeddableMcpServer`'s `readBuffer` (`InstanceReadBuffer \| false`); absent, the instance makes its own (`DEFAULT_READ_BUFFER_MB`) | the embedder's instance; one buffer per instance, never passed to another |
+
+- **One scope per instance.** A call reads through `HandlerContext.readBuffer`, the instance's
+  buffer under the instance's one scope (`BaseMcpServer.readBufferScope`, keyed by the instance
+  itself): every call of an instance reads the same kept texts — a kept Streamable HTTP
+  instance (a long session), an SSE stream, the stdio process, an embedder's instance — so within
+  a long session a renewed password or token changes nothing.
+- **Only the call's own HTTP connection.** The members factory buffers only `context.connection`
+  when it is not RFC; the analyzer's navigation `$batch`, an envelope, batch mode's and read
+  envelopes' recorded calls read whole.
+- **No timer, no expiry.** It is not a `StatePart`, so it never keeps an instance alive; a bound in
+  megabytes (`--read-buffer-mb`, default 64; an entry weighs its text, key and `ETag` × 2 bytes plus 256)
+  drops the entries used longest ago first. The bound is per instance: N instances (SSE
+  connections, kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts `false`: none.
+
 > **Design invariant:** One MCP session always maps to one SAP system, and switching SAP systems within the same session is not a supported scenario.
 >
 > Where the identity behind a call comes from is a separate question, and since 10.1.0 it has one answer. `masterLanguage`, `responsible` and `masterSystem` are read from the request scope when a scope carries them, and from the process-wide system context otherwise. A host that serves several SAP users side by side wraps each run in `runWithRequestContext`; a stdio session carries no scope and keeps the process context, unchanged. The singleton cache remains the fallback, not the source: a concurrent host that relied on it saw every create attributed to whichever user wrote it last.

@@ -19,6 +19,7 @@ import type {
 } from '../lib/requestSystemResolution';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure';
+import type { ReadBufferScope } from '../lib/sourceParts/readBuffer';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types';
 import type { HeldLockPort } from '../lib/state/heldLocks';
 import type { InstanceState } from '../lib/state/InstanceState';
@@ -126,6 +127,17 @@ export interface HandlerContext {
    * no lock is taken, and nothing is sent under a `lock_handle`.
    */
   heldLocks?: HeldLockPort;
+  /**
+   * The instance's read buffer, under the instance's one scope
+   * (docs/architecture/ARCHITECTURE.md "Transport Servers"): the host
+   * decides who reaches the instance, so every call of the instance reads
+   * the same kept texts. The source-parts reads (`codeAnalyzerOf`) read
+   * through it over the call's own HTTP connection; an envelope's or a
+   * batch's connection, and an RFC connection, read whole. Absent: every
+   * read is whole — no buffer, a one-request Streamable HTTP call, or a
+   * recorded call's context (batch mode, an envelope).
+   */
+  readBuffer?: ReadBufferScope;
   /**
    * The access checks a plain registration of this group applies to every
    * call (spec §3.2, path 2), with the tools the `-ro` twins serve

@@ -9,6 +9,7 @@
  * interfaces-auth allowlists. Never the error's message, the URL or the
  * host.
  */
+import { ADT_SESSION_ERROR } from '@mcp-abap-adt/interfaces-adt-connection';
 import { TLS_FAILURE_CODES } from '@mcp-abap-adt/interfaces-auth';
 import { child } from '../thrownValue';
 
@@ -49,4 +50,18 @@ export function connectionCauseOf(
     return undefined;
   }
   return CONNECTION_CAUSE_CODES.find((listed) => listed === code);
+}
+
+/**
+ * Whether the thrown value's `code` is `ADT_SESSION_ERROR.NOT_CONNECTED`: the
+ * logon was accepted and no ABAP session opened. The value is from outside
+ * the type system: its `code` is read guarded; a `code` that cannot be read
+ * (a throwing getter) is not it.
+ */
+export function isNotConnected(thrown: unknown): boolean {
+  try {
+    return child(thrown, 'code') === ADT_SESSION_ERROR.NOT_CONNECTED;
+  } catch {
+    return false;
+  }
 }

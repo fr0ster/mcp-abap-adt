@@ -33,6 +33,7 @@ import type {
 } from '../lib/requestSystemResolution.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
+import type { InstanceReadBuffer } from '../lib/sourceParts/readBuffer.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import type { HeldLocks } from '../lib/state/heldLocks.js';
 import type { StateLogger } from '../lib/state/InstanceState.js';
@@ -178,6 +179,21 @@ export interface EmbeddableMcpServerBaseOptions {
    * each request's instance the owner it keeps for that caller.
    */
   heldLocks?: HeldLocks;
+
+  /**
+   * The read buffer of this instance (ARCHITECTURE.md "Transport Servers"): the answers the
+   * source-parts reads (`GetSourcePart`, the outline views) keep, used only
+   * when SAP answers `304` to the conditional request standing for one.
+   * Created by the embedder for this instance alone —
+   * `new InstanceReadBuffer({ maxMegabytes })` — one buffer per instance,
+   * never passed to another instance: its entries are this instance's.
+   * Nothing checks it at run time (as `heldLocks` and `envelopes`). It
+   * reads through the call's own HTTP
+   * connection only; an envelope and an RFC connection read whole. Absent:
+   * the instance makes its own with `DEFAULT_READ_BUFFER_MB`, as it is
+   * constructed (as `heldLocks`). `false`: none, every read is whole.
+   */
+  readBuffer?: InstanceReadBuffer | false;
 
   /**
    * Logger instance
@@ -393,6 +409,9 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       ...(options.envelopes !== undefined && { envelopes: options.envelopes }),
       ...(options.heldLocks !== undefined && {
         heldLocks: options.heldLocks,
+      }),
+      ...(options.readBuffer !== undefined && {
+        readBuffer: options.readBuffer,
       }),
       ...(options.adtHeaderPairs !== undefined && {
         adtHeaderPairs: options.adtHeaderPairs,

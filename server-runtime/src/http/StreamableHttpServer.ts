@@ -20,7 +20,10 @@ import {
   type IBackgroundRuns,
   InstanceBatch,
   InstanceEnvelopes,
+  type InstanceReadBuffer,
   type LineMatchStrategy,
+  type ReadBufferSettings,
+  readBufferMaker,
   type SapAnswerStrategy,
   sessionKeepAliveMsOf,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -98,6 +101,15 @@ export interface StreamableHttpServerOptions {
    * `batch_mode_unavailable`.
    */
   batch?: { keepRawParts: boolean; openEnvelopes?: number | undefined };
+  /**
+   * The read buffer of each pooled instance (ARCHITECTURE.md "Transport Servers"): its bound in
+   * megabytes, made with the instance (beside its long session), never
+   * shared; an instance that lasts one request ends with its buffer.
+   * `false`: none, every read is whole. Absent: on, with
+   * `DEFAULT_READ_BUFFER_MB`. A bound that is not a positive whole number
+   * is refused at construction.
+   */
+  readBuffer?: ReadBufferSettings | undefined;
   /**
    * Host to bind to (refused beside an external app)
    * @default "127.0.0.1"
@@ -289,6 +301,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly batchSettings:
     | { keepRawParts: boolean; openEnvelopes?: number | undefined }
     | undefined;
+  /** Makes each pooled instance its own read buffer (or none). */
+  private readonly makeReadBuffer: () => InstanceReadBuffer | false;
 
   constructor(
     private readonly handlersRegistry: IHandlersRegistry,
@@ -306,6 +320,8 @@ export class StreamableHttpServer extends BaseMcpServer {
       sessionKeepAliveMs: 0,
       // From the options as given: the silent default above is never the state's.
       stateLogger: stateLoggerOf(opts ?? {}),
+      // The routing server reads nothing: each pooled instance holds its own.
+      readBuffer: false,
       // The responsible rules, once per connection, when it is created.
       systemContextResolver: defaultSystemContextResolver,
       systemContextRules: responsibleRules,
@@ -332,6 +348,8 @@ export class StreamableHttpServer extends BaseMcpServer {
             keepRawParts: opts.batch.keepRawParts === true,
             openEnvelopes: opts.batch.openEnvelopes,
           };
+    // The bound is refused here, at startup, rather than at an instance's birth.
+    this.makeReadBuffer = readBufferMaker(opts?.readBuffer);
     this.version = opts?.version ?? RUNTIME_VERSION;
     this.host = opts?.host ?? '127.0.0.1';
     this.port = opts?.port ?? 3000;
@@ -680,6 +698,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           envelopes?: InstanceEnvelopes;
           heldLocks?: HeldLocks;
           longSession?: LongSession;
+          readBuffer: InstanceReadBuffer | false;
           adtHeaderPairs?: AdtHeaderPairs;
         },
       ) {
@@ -695,6 +714,9 @@ export class StreamableHttpServer extends BaseMcpServer {
           // The pool routes a call by its `state_handle` argument: every
           // tool declares it, so a client that sets no header can send it.
           stateHandleArgument: true,
+          // The buffer serves a kept instance only: a one-request call
+          // could never use what it keeps, so it reads whole.
+          readBufferOnlyWhileHolding: true,
           // The responsible rules, once, when the instance's connection is
           // created: kept with it in the pool.
           systemContextResolver: defaultSystemContextResolver,
@@ -782,6 +804,10 @@ export class StreamableHttpServer extends BaseMcpServer {
         // instance and its SAP connection serve every call carrying its
         // state_handle.
         longSession: new LongSession(),
+        // The read buffer: this pooled instance's own, made with it; it
+        // serves only the calls made while the instance holds state (a long
+        // session, a handle-routed kept instance) and ends with it.
+        readBuffer: this.makeReadBuffer(),
         // The corrected header pairs: the process's, shared by every
         // instance.
         adtHeaderPairs: this.adtHeaderPairs,

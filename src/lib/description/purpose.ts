@@ -103,6 +103,8 @@ function nounEnd(text: string, phrase: string, at: number): number {
   if (after !== '' && isWordCharacter(after)) return -1;
   // A possessive or a code already written leaves the noun as it is.
   if (after === "'" || text.startsWith(' (', end)) return -1;
+  // "the structure of a class" is a class's structure, not a DDIC structure.
+  if (phrase === 'structure' && text.startsWith(' of ', end)) return -1;
   const before = text.slice(0, at).toLowerCase();
   const another = NOT_THE_OBJECT.some(
     (word) =>

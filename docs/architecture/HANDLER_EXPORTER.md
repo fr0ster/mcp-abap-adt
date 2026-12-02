@@ -400,6 +400,40 @@ throws; absent, no bound). Without an owner the envelope tools, and every
 read given an `envelope_handle`, answer `envelopes_unavailable`. See
 [Envelopes in the core binaries](../user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 
+## The read buffer
+
+`EmbeddableMcpServer`'s `readBuffer` option (`InstanceReadBuffer | false`,
+`@mcp-abap-adt/lib/embeddable`) is the instance's read buffer: the sources
+and class outlines the source-parts reads (`GetSourcePart`,
+`GetObjectOutline`, compact `HandlerGetPartial`) keep, each used only when SAP
+answers `304 Not Modified` to the conditional read standing for it on that
+call. Absent: the instance makes its own with `DEFAULT_READ_BUFFER_MB` (64).
+`false`: none, every read is whole. One buffer per instance, and the bound is
+each instance's: N instances hold up to N times it:
+
+```typescript
+import {
+  EmbeddableMcpServer,
+  InstanceReadBuffer,
+} from "@mcp-abap-adt/lib/embeddable";
+
+const server = new EmbeddableMcpServer({
+  connection,
+  systemType: "onprem",
+  readBuffer: new InstanceReadBuffer({ maxMegabytes: 128 }), // this instance's alone
+});
+```
+
+The buffer belongs to the instance: every call of the instance reads the
+same kept texts, and an instance reads through the buffer over its own HTTP connection only (RFC and every
+envelope read whole). A buffer is made for one instance and never passed to
+another, as `heldLocks` and `envelopes`: nothing checks it at run time. An
+instance serves the SAP user its connection runs as; a host that serves
+several users gives each its own instance, connection and buffer.
+`HandlerExporter` takes no read buffer: on `getHandlerEntries()` and
+`registerOnServer` its calls read whole; a registry from `createRegistry()`
+reads through the buffer of the server it is handed to.
+
 ## Logging
 
 Pass a logger (`Logger` from `@mcp-abap-adt/logger`):

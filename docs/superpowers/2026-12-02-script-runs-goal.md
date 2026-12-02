@@ -18,15 +18,15 @@ reads only what the script returns.
 
 ## What changes
 
-- **Running a script returns a handle at once.** The script runs on; the session that started
-  it is not blocked and goes on serving its other calls. Its state and result are read by the
-  handle, it is stopped by the handle, and the session's runs can be listed — the same shape as
-  the background runs (`background-runs-memory`, `IBackgroundRuns`).
+- **Three tools: start, stop, state and result.** Starting returns a handle at once; the session
+  that started the script is not blocked and goes on serving its other calls. The state and the
+  result are read by the handle (without one, the caller's runs are listed); the run is stopped
+  by the handle. The same shape as the background runs (`IBackgroundRuns`).
 - **The script runs in a process of its own** (QuickJS): it cannot block the server, the session
   that started it, or any other session, whatever it does.
 - **The script's only way out is a tool call.** It calls a tool by name with arguments and gets
   the tool's answer; the server executes the call in the starting session, through the same
-  access checks, tool set and SAP connection as a call the model makes itself.
+  access checks and tool set as a call the model makes itself.
 
 ## Holds throughout
 
@@ -35,10 +35,10 @@ reads only what the script returns.
 - **Only what this user may do.** A tool the session does not offer, or a call the deny lists
   refuse, is refused to the script exactly as to the model. A script never reaches a tool, an
   argument or an object the model could not.
-- **Runs in the long session.** A script lives in the session that started it and uses that
-  session's SAP connection; every transport has a long session (stdio and SSE: the instance;
-  Streamable HTTP: the instance reached by its handle; an embedder: the session it keeps). A
-  running script keeps its session alive until it ends. No credential is stored for it.
+- **Runs on its own, like a background run.** A script opens its own SAP connection when it
+  starts, from the starting session's settings (as a code run does), and lives independently of
+  the server instance that started it, on every transport. No credential is written anywhere;
+  the connection is held in memory while the run lives.
 - **State behind an explicit handle**, cryptographically random, the caller's own: another
   caller's handle reads as an unknown one. A limit per caller keeps forgotten runs from piling
   up, as for background runs.

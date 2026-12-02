@@ -1611,6 +1611,13 @@
       "cloud": "src/__tests__/integration/coverage/textElements.live.test.ts"
     }
   },
+  "HandlerLock#FUNCTION_INCLUDE": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
   "HandlerLock#PROGRAM_TEXT_ELEMENTS": {
     "unit": "src/__tests__/unit/pins/compactSubResources.pins.test.ts",
     "live": {
@@ -1812,6 +1819,46 @@
       "onprem": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
+  "HandlerUpdatePartial#CLASS": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerUpdatePartial#FUNCTION_GROUP": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerUpdatePartial#FUNCTION_MODULE": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerUpdatePartial#INCLUDE": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerUpdatePartial#INTERFACE": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "HandlerUpdatePartial#PROGRAM": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
   "HandlerValidate#TYPE_GROUP": {
     "unit": "src/__tests__/unit/pins/typeGroup.pins.test.ts",
     "live": {
@@ -1956,6 +2003,46 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/serviceBinding.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/serviceBinding.live.test.ts"
+    }
+  },
+  "UpdateSourcePart#CLAS/OC": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "UpdateSourcePart#FUGR/F": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "UpdateSourcePart#FUGR/FF": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "UpdateSourcePart#INTF/OI": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "UpdateSourcePart#PROG/I": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
+    }
+  },
+  "UpdateSourcePart#PROG/P": {
+    "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/partialUpdate.live.test.ts"
     }
   },
   "UpdateTableSettings": {

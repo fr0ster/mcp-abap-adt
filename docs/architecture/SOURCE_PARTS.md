@@ -32,8 +32,9 @@ part of it that was asked for) and the elements it touches.
 
 ## 2. Measured facts this design rests on
 
-Read-only measurements. Onprem numbers come from the PR's measurements of 2026-11-27. Cloud
-numbers were measured on ABAP Cloud on 2026-11-28 unless another date is given.
+Read-only measurements, but for the source write (its storage of line ends, 2026-12-02). Onprem
+numbers come from the PR's measurements of 2026-11-27. Cloud numbers were measured on ABAP Cloud
+on 2026-11-28 unless another date is given.
 
 **Why parts at all (onprem, 2026-11-27).** Whole reads are fast: the largest class answers
 2.3 million characters in 1.4 s, and the largest program 5.4 million in 0.7 s. At roughly 3 to 4
@@ -116,6 +117,33 @@ view on cloud) wait for the cloud's `PROG/P` outline type in the server.
 - ADT serves no part of a source, measured onprem on 2026-11-04 (`src/lib/handlers/sourceRange.ts`).
 - `HEAD` on a source answers `400` (cloud).
 - A source `GET` carries `etag` and `last-modified` (cloud).
+
+**The source write: SAP's storage of line ends (measured 2026-12-02, on premise and on the
+cloud trial alike; `coverage/partialUpdate.live.test.ts`, the bodies recorded on the suite's
+connection).** An interface's source was written whole with `UpdateInterface` (`activate: false`)
+and read back at once at the inactive version (`GET …/source/main?version=inactive`). The `PUT`
+carried the text exactly as given (`¶` = CRLF, `↵` = LF, `·` = a blank):
+
+| | Text |
+|---|---|
+| Sent, with a final line end | `INTERFACE zmcp_bld_pu_if PUBLIC.¶` `  "a CRLF line¶` `  METHODS first.···¶` `  "an LF line↵` `  METHODS second.¶` `ENDINTERFACE.··↵` |
+| Sent, without one | the same, ending `ENDINTERFACE.··` |
+| Read back, both | `INTERFACE zmcp_bld_pu_if PUBLIC.¶` `  "a CRLF line¶` `  METHODS first.¶` `  "an LF line¶` `  METHODS second.¶` `ENDINTERFACE.` |
+
+Every difference, sent → stored: line 3 loses its trailing blanks; line 4's LF becomes CRLF;
+line 6 loses its trailing blanks; and with a final line end sent, line 6's LF is dropped. The
+same on both systems. Activation changes nothing further: the active text read after
+`ActivateObjects` equals the inactive one. So SAP stores a source with CRLF after every line but
+the last, no trailing blank, and no final line end, whatever was sent.
+
+The partial update on that text (`UpdateSourcePart`, an include edit adding a line after line 2
+and changing line 4): the merged text it sent kept T's form — CRLF after every line but the last,
+none at the end, the added line taking line 2's CRLF (§7, the line-end rule) — and SAP's read
+back equalled it byte for byte; the answered `source_hash` is the hash of that read back, and the
+base's hash, as `GetSourcePart` answers it, the hash of the text exactly as SAP answered it. So on
+these systems the line-end rule meets one form only: a mixed T, or a final line end, does not
+occur in SAP's answer, and a `\ No newline at end of file` marker that adds a final line end would
+be dropped on store (inference from the whole write above, not measured through a marker).
 
 **Onprem, measured on a large program (2026-11-28):**
 

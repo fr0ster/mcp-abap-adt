@@ -1449,6 +1449,33 @@ read_buffer:
       available_in: ["onprem", "cloud"]
       description: "Parts read twice through the read buffer: conditional reads answered 304; a change re-read"
 
+# The partial update (UpdateSourcePart, and compact HandlerLock ->
+# HandlerUpdatePartial -> unlock with HandlerLock FUNCTION_INCLUDE): the
+# suite creates these objects (on premise in $TMP, the program and the
+# include on premise only; on the cloud in environment.default_package),
+# changes them in parts, measures SAP's storage of line ends on the
+# interface, deletes them all and reads them back absent. A name already
+# taken fails the case before anything is created; an empty name fails it,
+# naming the parameter. The function include is the group's own, its name
+# L<group> plus a letter suffix (a numeric suffix cannot be deleted by ADT).
+# Read by coverage/partialUpdate.live.test.ts. onprem, cloud.
+partial_update:
+  test_cases:
+    - name: "update_in_parts"
+      # enabled, available_in: no longer read (where it runs is decided in code).
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Objects created, changed in parts, deleted"
+      params:
+        class_name: "ZMCP_BLD_PU_CLS"
+        interface_name: "ZMCP_BLD_PU_IF"
+        function_group_name: "ZMCP_BLD_PU_FGR"
+        function_include_name: "LZMCP_BLD_PU_FGRCUS"
+        function_module_name: "Z_MCP_BLD_PU_FM"
+        # On premise only: the cloud has no program of the customer's.
+        program_name: "ZMCP_BLD_PU_PROG"
+        include_name: "ZMCP_BLD_PU_INCL"
+
 # Text elements on ABAP cloud: the read of a delivered program's text
 # elements. Read by coverage/textElements.live.test.ts. cloud.
 text_elements_cloud_read:

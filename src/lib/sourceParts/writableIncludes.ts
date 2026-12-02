@@ -105,7 +105,7 @@ function own(
       }
       return programInclude(link, include);
     case 'PROG/I':
-      return programInclude(link, include);
+      return programInclude(link, include, linked(object.name), object.name);
     case 'FUGR/F':
       return groupLink(object.name, undefined, link, include);
     case 'FUGR/FF':
@@ -113,18 +113,24 @@ function own(
   }
 }
 
+/** `only`: the object's own include (`PROG/I`); absent: any (`PROG/P`'s). */
 function programInclude(
   link: string,
   include: string,
+  only?: string,
+  own?: string,
 ): WritableInclude | undefined {
   const rest = after(link, `${ADT}programs/includes/`);
   const name = rest === undefined ? undefined : segmentBefore(rest, MAIN);
+  if (name !== undefined && only !== undefined && name !== only) {
+    return undefined;
+  }
   return name === undefined
     ? undefined
     : {
         row: 'program_include',
         include,
-        lockTarget: { kind: 'include', name: unlinked(name) },
+        lockTarget: { kind: 'include', name: own ?? unlinked(name) },
       };
 }
 

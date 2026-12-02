@@ -50,32 +50,56 @@ function droppedFields(dropped: DroppedCandidate): AnswerObject {
   };
 }
 
+/** The codes whose words `refusalFields` supplies. */
+export type UpdateCode = Extract<
+  SourcePartsRefusal,
+  {
+    code:
+      | 'edits_empty'
+      | 'include_not_member'
+      | 'not_writable'
+      | 'source_changed'
+      | 'inactive_version'
+      | 'diff_malformed'
+      | 'hunks_order'
+      | 'hunks_overlap'
+      | 'part_outside'
+      | 'hunk_outside'
+      | 'hunk_mismatch'
+      | 'edits_overlap';
+  }
+>['code'];
+
 /** The fixed words of the partial update's refusals, by code (spec §6). */
-const UPDATE_WORDS: ReadonlyMap<string, string> = new Map(
-  Object.entries({
-    edits_empty: 'edits is empty: nothing to apply, nothing was sent.',
-    include_not_member:
-      "The include is not one of the object's include links, nothing was sent.",
-    not_writable:
-      "The function group's main source is not written by a partial update, nothing was sent.",
-    source_changed:
-      'The source changed since it was read: its hash is not source_hash, nothing was written.',
-    inactive_version:
-      'An inactive version of the source exists, and the diff does not rest on it, nothing was written; change your own unactivated change with version "inactive".',
-    diff_malformed: 'The diff is malformed, nothing was written.',
-    hunks_order: 'The hunks of the diff are not in order, nothing was written.',
-    hunks_overlap: 'Two hunks of the diff overlap, nothing was written.',
-    part_outside: 'The part lies outside the include, nothing was written.',
-    hunk_outside: 'A hunk lies outside its range, nothing was written.',
-    hunk_mismatch:
-      'A hunk does not match the source it is applied to, nothing was written.',
-    edits_overlap: 'Two edits overlap, nothing was written.',
-  }),
-);
+export const UPDATE_WORDS: Record<UpdateCode, string> = {
+  edits_empty: 'edits is empty: nothing to apply, nothing was sent.',
+  include_not_member:
+    "The include is not one of the object's include links, nothing was sent.",
+  not_writable:
+    "The function group's main source is not written by a partial update, nothing was sent.",
+  source_changed:
+    'The source changed since it was read: its hash is not source_hash, nothing was written.',
+  inactive_version:
+    'An inactive version of the source exists, and the diff does not rest on it, nothing was written; change your own unactivated change with version "inactive".',
+  diff_malformed: 'The diff is malformed, nothing was written.',
+  hunks_order: 'The hunks of the diff are not in order, nothing was written.',
+  hunks_overlap: 'Two hunks of the diff overlap, nothing was written.',
+  part_outside: 'The part lies outside the include, nothing was written.',
+  hunk_outside: 'A hunk lies outside its range, nothing was written.',
+  hunk_mismatch:
+    'A hunk does not match the source it is applied to, nothing was written.',
+  edits_overlap: 'Two edits overlap, nothing was written.',
+};
+
+function isUpdateCode(code: string): code is UpdateCode {
+  return Object.hasOwn(UPDATE_WORDS, code);
+}
 
 /** A refusal's fields: `not_found`'s dropped candidates flattened too. */
 export function refusalFields(refusal: SourcePartsRefusal): AnswerObject {
-  const words = UPDATE_WORDS.get(refusal.code);
+  const words = isUpdateCode(refusal.code)
+    ? UPDATE_WORDS[refusal.code]
+    : undefined;
   if (words !== undefined && !('message' in refusal)) {
     return { ...plainFields(refusal), message: words };
   }

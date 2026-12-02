@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { refusalFields } from '../../../lib/sourceParts/answers';
+import { refusalFields, UPDATE_WORDS } from '../../../lib/sourceParts/answers';
 import { LEGACY_SOURCE_PARTS_WORDS } from '../../../lib/sourceParts/legacy';
 import type { SourceObject } from '../../../lib/sourceParts/types';
 import { writableIncludeOf } from '../../../lib/sourceParts/writableIncludes';
@@ -76,7 +76,7 @@ describe('writableIncludeOf', () => {
       { type: 'PROG/I', name: 'ZP_TOP' },
       '/sap/bc/adt/programs/includes/zp_top/source/main',
       'program_include',
-      { kind: 'include', name: 'zp_top' },
+      { kind: 'include', name: 'ZP_TOP' },
     ],
     [
       'function include',
@@ -223,6 +223,21 @@ describe('the partial update words', () => {
       String(refusalFields({ code: 'inactive_version' }).message),
       /version "inactive"/,
     );
+  });
+  it('every new code has non-empty words', () => {
+    for (const [code, words] of Object.entries(UPDATE_WORDS)) {
+      assert.ok(words.length > 0, code);
+    }
+  });
+  it("PROG/I locks the object's own name", () => {
+    const r = writableIncludeOf(
+      { type: 'PROG/I', name: 'ZP_TOP' },
+      '/sap/bc/adt/programs/includes/ZP_Top/source/main',
+    );
+    assert.deepEqual((r as { lockTarget: object }).lockTarget, {
+      kind: 'include',
+      name: 'ZP_TOP',
+    });
   });
   it('the legacy words name the partial update', () => {
     assert.match(LEGACY_SOURCE_PARTS_WORDS, /partial update/);

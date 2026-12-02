@@ -52,8 +52,8 @@ types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includ
   (with `function_group_name`); a program's include sent as `PROGRAM`, or a module sent as
   `FUNCTION_GROUP`, is `include_not_member`. `PROGRAM` and `INCLUDE` on premise only.
 - **`HandlerLock` locks and unlocks a function group's include: `object_type`
-  `FUNCTION_INCLUDE`** (on premise and cloud), `object_name` the include alone (a `|` in it is
-  refused), `function_group_name` its group (required) — the function include's own lock, the
+  `FUNCTION_INCLUDE`** (on premise and cloud), `object_name` the include alone and
+  `function_group_name` its group (required; a `|` in either is refused) — the function include's own lock, the
   one `UpdateFunctionInclude` takes. It exists for `HandlerUpdatePartial`'s write of a function
   group's include; no other compact tool takes it.
 - **How a partial update behaves** (both tools):
@@ -116,6 +116,13 @@ types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includ
     41 / 40 / 39; on cloud, stdio: core 276, compact 41 (without the data tools;
     [HANDLERS_MANAGEMENT.md](docs/user-guide/HANDLERS_MANAGEMENT.md)). The read-only binaries are
     unchanged.
+
+### Fixed
+
+- **A function module's or function include's lock name is `GROUP|MEMBER` exactly.** The lock
+  and the unlock (compact `HandlerLock` `FUNCTION_MODULE` / `FUNCTION_INCLUDE`) refuse a name
+  with more than two `|`-separated parts or a blank part before any request; before, the parts
+  after the second were dropped and the call went out for a name nobody gave.
 
 ## [26.0.3] - 2026-12-02
 

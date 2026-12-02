@@ -170,6 +170,30 @@ describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', 
     });
   }
 
+  for (const action of ['lock', 'unlock'] as const) {
+    it(`${action} with a | in function_group_name: refused, nothing sent`, async () => {
+      const connection = connectionOn();
+      const answer = await handleHandlerLock(
+        { connection, heldLocks: holding(ISSUED) },
+        {
+          action,
+          object_type: 'FUNCTION_INCLUDE',
+          object_name: 'lzfgtop',
+          function_group_name: 'zfg|x',
+          ...(action === 'unlock' ? { lock_handle: ISSUED } : {}),
+        },
+      );
+      assert.equal(answer.isError, true);
+      assert.ok(
+        textOf(answer).includes(
+          'function_group_name names the function group alone with object_type FUNCTION_INCLUDE',
+        ),
+        textOf(answer),
+      );
+      assert.deepStrictEqual(connection.requests, []);
+    });
+  }
+
   it('the low lock and unlock tools offer no function_include', async () => {
     for (const definition of [LockObjectLow, UnlockObjectLow]) {
       const kinds: unknown = Reflect.get(

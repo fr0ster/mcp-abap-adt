@@ -51,6 +51,7 @@ import {
 } from '../../../lib/strategies/lockAnswer';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
+import { groupMemberOf } from './groupMember';
 import { lockSubResource } from './subResourceLocks';
 
 /** What a lock answers: the handle the update and the unlock take. */
@@ -154,24 +155,22 @@ export function lockRequest(
   let functionModuleName = '';
   let functionIncludeName = '';
   if (objectType === 'function_module') {
-    if (!object_name.toUpperCase().includes('|')) {
+    const named = groupMemberOf(object_name);
+    if (named === undefined) {
       return {
         refused: 'Function module name must be in format GROUP|FM_NAME',
       } as const;
     }
-    [functionGroupName, functionModuleName] = object_name
-      .toUpperCase()
-      .split('|');
+    [functionGroupName, functionModuleName] = named;
   }
   if (objectType === 'function_include') {
-    if (!object_name.toUpperCase().includes('|')) {
+    const named = groupMemberOf(object_name);
+    if (named === undefined) {
       return {
         refused: 'Function include name must be in format GROUP|INCLUDE_NAME',
       } as const;
     }
-    [functionGroupName, functionIncludeName] = object_name
-      .toUpperCase()
-      .split('|');
+    [functionGroupName, functionIncludeName] = named;
   }
 
   const objectName = object_name.toUpperCase();

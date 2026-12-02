@@ -1,5 +1,6 @@
 import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
+import { groupMemberOf } from './groupMember';
 /**
  * UnlockObject Handler - Unlock ABAP object after modification via ADT API
  *
@@ -147,24 +148,22 @@ export async function unlockObject(
   let functionModuleName = '';
   let functionIncludeName = '';
   if (objectType === 'function_module') {
-    if (!object_name.toUpperCase().includes('|')) {
+    const named = groupMemberOf(object_name);
+    if (named === undefined) {
       return return_error(
         new Error('Function module name must be in format GROUP|FM_NAME'),
       );
     }
-    [functionGroupName, functionModuleName] = object_name
-      .toUpperCase()
-      .split('|');
+    [functionGroupName, functionModuleName] = named;
   }
   if (objectType === 'function_include') {
-    if (!object_name.toUpperCase().includes('|')) {
+    const named = groupMemberOf(object_name);
+    if (named === undefined) {
       return return_error(
         new Error('Function include name must be in format GROUP|INCLUDE_NAME'),
       );
     }
-    [functionGroupName, functionIncludeName] = object_name
-      .toUpperCase()
-      .split('|');
+    [functionGroupName, functionIncludeName] = named;
   }
 
   const objectName = object_name.toUpperCase();

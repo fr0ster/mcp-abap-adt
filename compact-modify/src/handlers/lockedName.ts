@@ -13,9 +13,13 @@ export const FUNCTION_INCLUDE_NEEDS_GROUP_WORDS =
 export const FUNCTION_INCLUDE_NAME_ALONE_WORDS =
   'object_name names the include alone with object_type FUNCTION_INCLUDE: its function group goes in function_group_name';
 
+/** The words of a function include whose group carries a `|`. */
+export const FUNCTION_INCLUDE_GROUP_ALONE_WORDS =
+  'function_group_name names the function group alone with object_type FUNCTION_INCLUDE: no | in it';
+
 /**
  * The lock's name for `member`, or the refusal of a function include without
- * its group, or with a `|` in its name (the include alone; its group beside it).
+ * its group, or with a `|` in its name or its group's (each names one object).
  */
 export function lockedNameOf(
   member: string,
@@ -28,6 +32,9 @@ export function lockedNameOf(
   }
   if (functionGroupName === undefined || functionGroupName.trim() === '') {
     return new Error(FUNCTION_INCLUDE_NEEDS_GROUP_WORDS);
+  }
+  if (functionGroupName.includes('|')) {
+    return new Error(FUNCTION_INCLUDE_GROUP_ALONE_WORDS);
   }
   return `${functionGroupName.trim()}|${objectName}`;
 }

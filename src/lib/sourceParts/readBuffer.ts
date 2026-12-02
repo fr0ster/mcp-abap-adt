@@ -1,6 +1,8 @@
 /**
- * The instance's read buffer (docs/architecture/ARCHITECTURE.md "Transport Servers"): the answers the partial reads
- * keep for one server instance, and the members that use them.
+ * The read buffer (docs/architecture/ARCHITECTURE.md "Transport Servers"): the answers the partial reads
+ * keep — for one server instance in the binaries, for an embedder's long
+ * session under the scope it hands its instances — and the members that
+ * use them.
  *
  * A kept answer is the very response SAP sent at the `200`, and it is used
  * only when SAP answered `304` on this read to the conditional request that
@@ -9,7 +11,7 @@
  * outline on the class metadata's `ETag`. A read that fails returns the
  * failure as it is and drops what it stood on. No timer, no expiry: a bound
  * drops the entries used longest ago first, and the buffer ends with the
- * instance that holds it.
+ * instance or the embedder's session that holds it.
  */
 
 import type {

@@ -134,10 +134,12 @@ export { sessionKeepAliveMsOf } from '../lib/sessionKeepAlive.js';
  */
 export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
 /**
- * The instance's read buffer (ARCHITECTURE.md "Transport Servers"): the `readBuffer` option of
- * `EmbeddableMcpServer` and of the hosts' instances, one per instance;
- * `DEFAULT_READ_BUFFER_MB` the bound an instance's own takes;
- * `readBufferMaker` a host's maker of each instance's own.
+ * The read buffer (ARCHITECTURE.md "Transport Servers"): an embedder keeps
+ * one `InstanceReadBuffer` per long session and hands its scope
+ * (`ReadBufferScope`, `buffer.scope(<ReadBufferScopeKey>)`) to every
+ * `EmbeddableMcpServer` of the session as `readBuffer`; the binaries'
+ * hosts give each instance its own, `DEFAULT_READ_BUFFER_MB` the bound it
+ * takes and `readBufferMaker` their maker of it.
  */
 export {
   DEFAULT_READ_BUFFER_MB,

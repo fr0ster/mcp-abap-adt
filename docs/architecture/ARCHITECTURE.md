@@ -534,8 +534,10 @@ answers exactly as without the buffer, never with the metadata request's failure
   envelopes' recorded calls read whole.
 - **No timer, no expiry.** It is not a `StatePart`, so it never keeps an instance alive; a bound in
   megabytes (`--read-buffer-mb`, default 64; an entry weighs its text, key and `ETag` × 2 bytes plus 256)
-  drops the entries used longest ago first. The bound is per instance: N instances (SSE
-  connections, kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts `false`: none.
+  drops the entries used longest ago first. In the binaries the bound is per instance: N instances
+  (SSE connections, kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts
+  `false`: none. An embedder's bound is its session buffer's (`maxMegabytes`), shared by the
+  session's scopes in it.
 
 > **Design invariant:** One MCP session always maps to one SAP system, and switching SAP systems within the same session is not a supported scenario.
 >

@@ -4,9 +4,10 @@
  * connection it is called with: the call's own connection, over HTTP, reads
  * through the context's buffer; any other connection (an envelope or batch
  * view over it) and an RFC connection read whole, as today — no
- * `If-None-Match` is ever sent through them. An embedder's instance makes
- * its own buffer when none is given, takes the one given, and has none with
- * `readBuffer: false`; two instances never share one.
+ * `If-None-Match` is ever sent through them. An embedder's instance reads
+ * through the long session's scope it is given (`readBuffer`), shared by
+ * every instance of the session whatever its connection, and has none
+ * without one; two sessions' scopes keep apart.
  *
  * The reads are a class's source over the real adt-clients members on
  * `recordingConnection`: buffered, a call reads the class metadata first and

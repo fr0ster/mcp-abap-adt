@@ -42,7 +42,8 @@ import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
  * navigation as their documents (`rawDocument`, the shipped slots), every
  * include reader as the wire answer itself (`wireItself`: text and `etag`).
  *
- * With a `buffer` — the instance's buffer under its one scope
+ * With a `buffer` — the instance's buffer under its one scope, or the long
+ * session's scope an embedder gave
  * (docs/architecture/ARCHITECTURE.md "Transport Servers") — the members read through it
  * (`bufferedMembers`), a class's source and outline standing on the class
  * metadata read beside them. The factory is one call's: the member sets it

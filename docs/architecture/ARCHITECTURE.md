@@ -503,8 +503,8 @@ saying how a call of it behaves in batch mode: "Recordable: …", "When <argumen
 
 All transports extend `BaseMcpServer` which handles handler registration, connection context management, and per-request context injection.
 
-**The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps, per
-instance, what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
+**The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps — per
+instance in the binaries, per long session for an embedder (the table below) — what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
 `HandlerGetPartial`, through `codeAnalyzerOf`): each include's or module's source on its own
 `ETag`, and a class's own source and its outline on the class metadata's `ETag` (other outlines are
 read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `notModified` on a

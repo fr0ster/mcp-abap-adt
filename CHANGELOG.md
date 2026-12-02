@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.0.2] - 2026-12-02
+
+A patch for embedders: an embedder can now ask for the read buffer the way the Streamable HTTP
+pool uses it. No tool, tool parameter or server option changes.
+
+### Added
+
+- **`EmbeddableMcpServer`'s `readBufferOnlyWhileHolding` option** (default `false`). With `true`,
+  a call reads through the instance's read buffer only while the instance already holds state at
+  the call's start (a long session, held locks, an open batch or the answers it kept, an open envelope, a taken debugger); any other call reads
+  whole and sends no class metadata request, as in 26.0.0. It is for a host whose instance lasts
+  one request unless it holds state — the Streamable HTTP pool has done this since 26.0.1, but an
+  embedder could only turn the buffer on or off (`readBuffer: false`). A host that keeps its
+  instances between calls leaves it unset. See
+  [The read buffer](docs/architecture/HANDLER_EXPORTER.md#the-read-buffer).
+
 ## [26.0.1] - 2026-12-02
 
 A patch: the partial reads no longer download what SAP has not changed, the descriptions lead a

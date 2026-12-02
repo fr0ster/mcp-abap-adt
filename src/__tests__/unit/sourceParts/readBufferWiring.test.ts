@@ -38,6 +38,7 @@ import type {
   CodeAnalyzer,
   CodeAnalyzerFactory,
 } from '../../../lib/sourceParts/types';
+import { HeldLocks } from '../../../lib/state/heldLocks';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
   type RecordingConnection,
@@ -255,7 +256,10 @@ describe('whose entries a call reads: the scope', () => {
  */
 function wiredServer(
   connection: RecordingConnection,
-  options: Pick<EmbeddableMcpServerOptions, 'readBuffer'> = {},
+  options: Pick<
+    EmbeddableMcpServerOptions,
+    'readBuffer' | 'readBufferOnlyWhileHolding' | 'heldLocks'
+  > = {},
 ): EmbeddableMcpServer {
   let members: AnalyzerMembers | undefined;
   const probe = defineTool(
@@ -365,5 +369,46 @@ describe("the embedder's buffer (EmbeddableMcpServer readBuffer)", () => {
     await callTimes(wiredServer(second), 2);
     assert.deepStrictEqual(sent(first), BUFFERED_SENT);
     assert.deepStrictEqual(sent(second), BUFFERED_SENT);
+  });
+
+  it('readBufferOnlyWhileHolding: an instance holding no state reads whole', async () => {
+    const connection = httpConnection(WHOLE_ANSWERS);
+    await callTimes(
+      wiredServer(connection, { readBufferOnlyWhileHolding: true }),
+      2,
+    );
+    assert.deepStrictEqual(sent(connection), WHOLE_SENT);
+  });
+
+  it('readBufferOnlyWhileHolding: an instance holding a lock reads through its buffer', async () => {
+    const heldLocks = new HeldLocks();
+    heldLocks.hold('LOCK_HANDLE');
+    const connection = httpConnection(BUFFERED_ANSWERS);
+    await callTimes(
+      wiredServer(connection, { readBufferOnlyWhileHolding: true, heldLocks }),
+      2,
+    );
+    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
+  });
+
+  it('readBufferOnlyWhileHolding: a lock released before the calls reads whole', async () => {
+    const heldLocks = new HeldLocks();
+    heldLocks.hold('LOCK_HANDLE');
+    heldLocks.release('LOCK_HANDLE');
+    const connection = httpConnection(WHOLE_ANSWERS);
+    await callTimes(
+      wiredServer(connection, { readBufferOnlyWhileHolding: true, heldLocks }),
+      2,
+    );
+    assert.deepStrictEqual(sent(connection), WHOLE_SENT);
+  });
+
+  it('readBufferOnlyWhileHolding: false is the default: every call reads through the buffer', async () => {
+    const connection = httpConnection(BUFFERED_ANSWERS);
+    await callTimes(
+      wiredServer(connection, { readBufferOnlyWhileHolding: false }),
+      2,
+    );
+    assert.deepStrictEqual(sent(connection), BUFFERED_SENT);
   });
 });

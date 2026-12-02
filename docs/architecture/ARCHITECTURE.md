@@ -519,7 +519,7 @@ answers exactly as without the buffer, never with the metadata request's failure
 | stdio | one buffer, made at start | the process |
 | SSE | one per SSE connection's instance | the connection |
 | Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
-| embedder | `EmbeddableMcpServer`'s `readBuffer` (`InstanceReadBuffer \| false`); absent, the instance makes its own (`DEFAULT_READ_BUFFER_MB`) | the embedder's instance; one buffer per instance, never passed to another |
+| embedder | `EmbeddableMcpServer`'s `readBuffer` (`InstanceReadBuffer \| false`); absent, the instance makes its own (`DEFAULT_READ_BUFFER_MB`); `readBufferOnlyWhileHolding: true` (26.0.2) reads through it only while the instance holds state, as the Streamable HTTP pool | the embedder's instance; one buffer per instance, never passed to another |
 
 - **One scope per instance.** A call reads through `HandlerContext.readBuffer`, the instance's
   buffer under the instance's one scope (`BaseMcpServer.readBufferScope`, keyed by the instance

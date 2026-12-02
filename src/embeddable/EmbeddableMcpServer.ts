@@ -196,6 +196,19 @@ export interface EmbeddableMcpServerBaseOptions {
   readBuffer?: InstanceReadBuffer | false;
 
   /**
+   * Whether a call reads through the read buffer only while the instance
+   * already holds state at the call's start (`holdsState()`: a long
+   * session, held locks, an open batch or the answers it kept, an open
+   * envelope, a taken debugger). Default `false`: every
+   * call of an instance with a buffer reads through it. For an embedder
+   * whose instance lasts one request unless it holds state — as Streamable
+   * HTTP's pool: a one-request call could never use what it keeps, so it
+   * reads whole and sends no class metadata request, while a call on a kept
+   * instance reads through the buffer. No effect with `readBuffer: false`.
+   */
+  readBufferOnlyWhileHolding?: boolean;
+
+  /**
    * Logger instance
    * @default defaultLogger
    */
@@ -412,6 +425,9 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       }),
       ...(options.readBuffer !== undefined && {
         readBuffer: options.readBuffer,
+      }),
+      ...(options.readBufferOnlyWhileHolding !== undefined && {
+        readBufferOnlyWhileHolding: options.readBufferOnlyWhileHolding,
       }),
       ...(options.adtHeaderPairs !== undefined && {
         adtHeaderPairs: options.adtHeaderPairs,

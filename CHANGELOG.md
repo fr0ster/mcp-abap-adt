@@ -149,7 +149,7 @@ HTTP) are unchanged.
   not reuse; without a scope every read is whole, as in 26.0.0.
 - **Removed: `EmbeddableMcpServer`'s `readBufferOnlyWhileHolding` (26.0.2) and `readBuffer:
   InstanceReadBuffer | false`.** Both followed the per-instance buffer this release corrects;
-  26.0.2's option was added for cloud-llm-hub, which does not use `EmbeddableMcpServer`. An
+  26.0.2's option was added for a consumer that does not use `EmbeddableMcpServer`. An
   embedder passing either now passes the session's scope, or nothing. The Streamable HTTP pool
   keeps its own per-instance buffer for kept instances, unchanged.
 
@@ -2567,7 +2567,7 @@ Migration: [`docs/MIGRATION-14.0.md`](docs/MIGRATION-14.0.md).
   the wrong tools in bulk** (#241). *"Transport request optional for `$TMP`
   objects"* sat in 30 `Delete*` descriptions, so any request mentioning `$TMP`
   pulled the delete tools into the top of a consumer's tool-RAG. Measured in
-  cloud-llm-hub's retrieval — two collections, 0.7/0.3 fusion, translation, k=15,
+  a consumer's retrieval — two collections, 0.7/0.3 fusion, translation, k=15,
   developer role:
 
   | query | `Delete*` in the top 15, before | after |
@@ -2913,8 +2913,7 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   export was described as re-exporting the header constants; those live in
   `interfaces-network` now, and measured before removing it, nothing in this
   repository imported one through there. A consumer who did takes them from
-  `@mcp-abap-adt/interfaces-network` directly — which is also where
-  cloud-llm-hub already takes them from.
+  `@mcp-abap-adt/interfaces-network` directly.
 
 - **BREAKING: a write's body has one channel, `options.source`.**
   `interfaces-adt@9` merged what used to be `options.sourceCode` (ABAP text),
@@ -2971,7 +2970,7 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   on 2026-04-30, and odd-numbered releases are not on the platform. `typescript`
   stays on `^6.x` — no CAP package declares a `typescript` peer, but `cds-typer`
   and `cds-types` are developed on `^6.0.3`, `ts-jest` 29.4.13 declares
-  `typescript: ">=4.3 <7"`, and cloud-llm-hub type-checks against this project's
+  `typescript: ">=4.3 <7"`, and a consumer may type-check against this project's
   declarations on 6.
 
 - **`overrides` is gone.** It pinned `@hono/node-server` to `^2.0.5` against an
@@ -4012,7 +4011,7 @@ dependency tree.
 ## [7.0.0] - 2026-05-30
 
 ### Changed
-- **BREAKING: `EmbeddableMcpServer` now applies `ReadVsGetDedupStrategy` by default.** Previously the embeddable server defaulted to `NoDedupStrategy`, so exposing `readonly` + `high` together surfaced both `Read<X>` and `Get<X>` for the same operation (e.g. `ReadProgram` + `GetProgram`), leaving tool selection up to the client. Embedders (e.g. cloud-llm-hub) now get the same single-tool-per-operation view as the standalone launcher. Consumers that relied on both variants being exposed must opt out by passing `readOnlyDedupStrategy: new NoDedupStrategy()`. No code-level API change — the difference is the set of tools exposed to clients.
+- **BREAKING: `EmbeddableMcpServer` now applies `ReadVsGetDedupStrategy` by default.** Previously the embeddable server defaulted to `NoDedupStrategy`, so exposing `readonly` + `high` together surfaced both `Read<X>` and `Get<X>` for the same operation (e.g. `ReadProgram` + `GetProgram`), leaving tool selection up to the client. Embedders now get the same single-tool-per-operation view as the standalone launcher. Consumers that relied on both variants being exposed must opt out by passing `readOnlyDedupStrategy: new NoDedupStrategy()`. No code-level API change — the difference is the set of tools exposed to clients.
 
 ## [6.11.3] - 2026-05-30
 
@@ -4917,7 +4916,7 @@ These two auth paths pass full unit coverage but have **not** been exercised aga
 
 ## [2.0.0] - 2025-12-30
 ### Added
-- **EmbeddableMcpServer**: New server class for external integration (e.g., cloud-llm-hub)
+- **EmbeddableMcpServer**: New server class for external integration
   - Accepts injected `AbapConnection` from consumer
   - Extends `BaseMcpServer` with proper handler registration
   - Configurable exposition levels: `readonly`, `high`, `low`, `system`, `search`
@@ -5135,7 +5134,7 @@ await server.connect(transport);
 - .env file loading logic
 
 ### Migration Guide
-**For embedding in external servers (cloud-llm-hub, etc.):**
+**For embedding in external servers:**
 ```typescript
 // Before (1.2.x)
 import { mcp_abap_adt_server } from '@fr0ster/mcp-abap-adt/server/v1';
@@ -5155,7 +5154,7 @@ const mcpServer = server.mcpServer; // Use with transport
 ### Added
 - **Subpath export `./utils`** for internal utilities access
   - `@fr0ster/mcp-abap-adt/utils` - exports `sessionContext`, `getManagedConnection`, and other utilities
-  - Required for cloud-llm-hub integration to access session context
+  - Required for an embedding server to access session context
 
 ## [1.2.0] - 2025-12-21
 ### Changed
@@ -5167,7 +5166,7 @@ const mcpServer = server.mcpServer; // Use with transport
 - **v1 becomes Handler Exporter**
   - v1/index.ts now exports `HandlerExporter` class for external server integration
   - Allows registering ABAP ADT handlers on any McpServer instance
-  - Designed for embedding into existing Express/CDS/CAP servers (e.g., cloud-llm-hub)
+  - Designed for embedding into existing Express/CDS/CAP servers
 
 ### Added
 - **Subpath exports** for modular imports
@@ -5195,7 +5194,7 @@ const mcpServer = server.mcpServer; // Use with transport
 - No changes needed - `mcp-abap-adt` command works the same
 - To use legacy v1 server: `npm run start:legacy`
 
-**For library users (cloud-llm-hub, etc.):**
+**For library users:**
 ```typescript
 // Old way (v1 server class) - still works via legacy import
 import { mcp_abap_adt_server } from '@fr0ster/mcp-abap-adt';
@@ -5223,7 +5222,7 @@ Add path mapping to tsconfig.json:
   - New `IHttpApplication` interface for Express-like HTTP applications
   - `StreamableHttpServer` and `SseServer` now support `app` option in constructor
   - New `registerRoutes(app, options?)` method for embedding into existing Express/CDS/CAP servers
-  - Enables integration with cloud-llm-hub and other CAP-based applications
+  - Enables integration with CAP-based applications
   - Helper methods: `getPath()`, `getSsePath()`, `getPostPath()`
 
 ## [1.1.31] - 2025-12-21

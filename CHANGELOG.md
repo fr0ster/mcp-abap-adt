@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 A patch: the partial reads no longer download what SAP has not changed, the descriptions lead a
 model asking for an object's structure to the read that gives it, and a stdio start names a
-session SAP did not open. No tool is added or removed, no parameter changes (two descriptions are
-reworded, below), and the partial reads answer as before.
+session SAP did not open. No tool is added or removed, no tool parameter changes (two descriptions
+are reworded, below; the server gains `--read-buffer` and `--read-buffer-mb`), and the partial
+reads answer as before.
 
 ### Fixed
 

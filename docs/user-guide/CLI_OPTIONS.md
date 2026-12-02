@@ -529,10 +529,7 @@ refused at start.
 `--state-idle-minutes` bounds each pooled instance's held state — a long session (`SessionOpen`),
 a lock, a batch, a debug session — reached again by its `state_handle` (the `state_handle`
 argument every tool declares, or the `x-mcp-state-handle` header); see [Held State](#held-state)
-and [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session). A handle reaches
-its instance only with the identity that opened it — the request's system URL, client and user (a
-basic login, or a JWT's issuer, subject and tenant); another identity on it is answered as an
-unknown handle (`state is not available`).
+and [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session).
 
 ### DNS-rebinding protection
 
@@ -704,9 +701,9 @@ program's, an include's, a function group's, an interface's) and every whole rea
 the `Get<Type>` tools) read whole, as before; no answer changes.
 
 - **Whose:** an instance's buffer is its own, never shared, and every call of the instance reads
-  the same kept texts: a long session over Streamable HTTP (reached only by the identity that
-  opened it), an SSE stream, the stdio process, an embedder's instance. Within a long session a
-  renewed password or token changes nothing.
+  the same kept texts: a kept Streamable HTTP instance (a long session), an SSE stream, the stdio
+  process, an embedder's instance. Within a long session a renewed password or token changes
+  nothing.
 - **Where:** only over the call's own HTTP connection. RFC, ADT batch envelopes, batch mode and
   read envelopes read whole.
 - **How long:** no timer and no expiry. It ends with its instance: on stdio the process, on SSE the

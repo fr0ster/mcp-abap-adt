@@ -8,12 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [26.0.1] - 2026-12-02
 
 A patch: the partial reads no longer download what SAP has not changed, the descriptions lead a
-model asking for an object's structure to the read that gives it, a stdio start names a session
-SAP did not open, and a `state_handle` reaches its instance only for the identity that opened it.
-No tool is added or removed, no parameter changes (two descriptions are reworded, below), and the
-partial reads answer as before. One answer changes:
-over Streamable HTTP a `state_handle` sent with another identity than the one that opened it is
-answered `state is not available` (below).
+model asking for an object's structure to the read that gives it, and a stdio start names a
+session SAP did not open. No tool is added or removed, no parameter changes (two descriptions are
+reworded, below), and the partial reads answer as before.
 
 ### Fixed
 
@@ -40,10 +37,9 @@ answered `state is not available` (below).
     state at the call's start (a long session, a call routed by its `state_handle` to a kept
     instance); a call without one gets a one-request instance and reads whole, exactly as in
     26.0.0, with no class metadata request. The buffer belongs to the instance, and every call of
-    the instance reads the same kept texts: who reaches an instance is decided where the instance
-    is reached — a kept HTTP instance only by the identity that opened it (below), an SSE
-    stream and the stdio process serve one, an embedder gives each user an instance of its own. So
-    inside a long session a renewed password or token changes nothing. Only the call's own HTTP
+    the instance reads the same kept texts — a kept HTTP instance (a long session), an SSE stream,
+    the stdio process, an embedder's instance — so inside a long session a renewed password or
+    token changes nothing. Only the call's own HTTP
     connection reads through it: RFC, ADT batch envelopes, batch mode and read envelopes read
     whole.
   - **The options:** `--read-buffer` (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`; default
@@ -58,31 +54,6 @@ answered `state is not available` (below).
     `DEFAULT_READ_BUFFER_MB`; `false`, none). See
     [CLI options: Read Buffer](docs/user-guide/CLI_OPTIONS.md#read-buffer) and
     [Architecture](docs/architecture/ARCHITECTURE.md#transport-servers).
-- **A `state_handle` reaches its kept instance only for the identity that opened it** (Streamable
-  HTTP). The pool reached a kept instance for whoever sent its handle, and the held connection
-  took that request's credential, so a request with another user's credential, another client
-  or another system URL worked on the session the handle named. The pool now records, for each
-  instance, the identity of the request that made it — the system URL (through the `URL` parser:
-  scheme and host lower-cased, the default port and trailing slashes dropped, the query kept),
-  the client and the user: a basic login (trimmed, case ignored), or a JWT's `iss`, `sub` and
-  tenant (`zid`, else `tid`), read from the payload without checking the signature, strictly and
-  failing closed, only to bind the handle (SAP verifies the token); kept as a SHA-256 digest — and
-  finds an instance by the pair (handle, identity). Another identity, or none (a URL the parser
-  refuses, a token without a readable `sub`), gets exactly the unknown handle's answer, `state is
-  not available`: nothing is sent, and the instance, its SAP session, locks and long session are
-  untouched. The same user's renewed credential (a new password, a new token of the same user)
-  reaches the instance and is taken. The server stores no credential and never logs a handle.
-  A request whose user cannot be read opens no held state: its instance is never kept, so a lock,
-  a long session or a debug session its call takes is disposed after the call and its SAP session
-  logged off — which ends the locks in SAP —, as a one-request instance's are; if that cleanup
-  fails, a stateful SAP session it left ends by SAP's own timeout. A `ping` carrying a
-  handle carries no identity and gets a fresh instance, which logs on nowhere: harmless.
-  stdio and SSE are unchanged: an instance there serves one identity for its life.
-  - **Migration:** an HTTP client that sends one `state_handle` with another user's credential,
-    another client or another system URL now gets `state is not available` on it. Open a long
-    session (`SessionOpen`, compact `HandlerSession` `action: 'open'`) for each user and system
-    and switch between them by handle. A client that keeps one user and system per handle
-    changes nothing.
 - **A stdio start that SAP accepted without opening a session names it.** When the logon is
   accepted but no ABAP session is opened (the connection's `ADT_NOT_CONNECTED`), the start said
   only the error's class, `Error`. It now says: `Destination "<destination>" could not be connected

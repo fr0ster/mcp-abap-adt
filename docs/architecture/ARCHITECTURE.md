@@ -498,32 +498,10 @@ saying how a call of it behaves in batch mode: "Recordable: …", "When <argumen
 | Transport | Package | Class | Connection Model | Session Management |
 |:---|:---|:---|:---|:---|
 | stdio | core | `StdioServer` | Kept while the destination's provider is the same | Single persistent session |
-| HTTP | http | `StreamableHttpServer` | Per request, from its headers | Stateless; held state in pooled instances by `state_handle`, reached only with the identity that opened it |
+| HTTP | http | `StreamableHttpServer` | Per request, from its headers | Stateless; held state in pooled instances by `state_handle` |
 | SSE | sse | `SseServer` | Per connection, from its opening `GET` | Map by session ID |
 
 All transports extend `BaseMcpServer` which handles handler registration, connection context management, and per-request context injection.
-
-**A `state_handle` reaches its instance only with the identity that opened it** (Streamable
-HTTP; `server-runtime/src/http/InstancePool.ts`). The pool records, for each instance, the
-identity of the request that made it (`requestIdentityOf`, `src/lib/httpTransport/headerSource.ts`):
-the system URL through the platform `URL` parser (scheme and host lower-cased, the default port
-and trailing slashes dropped, the query kept; user, password and fragment never in it), the
-client (absent as `''`), and the user — a basic login, trimmed and upper-cased, or a JWT's `iss`,
-`sub` and tenant (`zid`, else `tid`), read from the payload without checking the signature in
-`tokenUserOf` alone: they bind the handle, SAP verifies the token, and nothing else is derived from
-a credential. The whole is hashed (SHA-256). A request names an instance by the pair (handle,
-identity): another identity, or none (a URL the parser refuses, a token without a readable `sub`),
-gets exactly the unknown handle's answer, `state is not available`, before anything is sent, and the
-instance — its SAP session, locks and long session — is untouched. The same user's renewed
-credential reaches the instance and is taken by its held connection; the server stores no
-credential. So one long session is one system, client and user; a consumer holds a handle for each
-and switches by handle. An instance made for a request with no identity is never kept
-(`InstancePool.settle`): no handle could reach it, so whatever its call took — locks, a long
-session, a debug session — is disposed after the call and its connections closed with a logoff,
-as a one-request instance's are; if that cleanup fails, a stateful SAP session it left ends by
-SAP's own timeout. A request whose user cannot be read opens no held state. A `ping`
-carries no identity: with a handle it gets a fresh instance, which logs on nowhere. stdio and SSE
-instances serve one identity for their life.
 
 **The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps, per
 instance, what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
@@ -545,10 +523,9 @@ answers exactly as without the buffer, never with the metadata request's failure
 
 - **One scope per instance.** A call reads through `HandlerContext.readBuffer`, the instance's
   buffer under the instance's one scope (`BaseMcpServer.readBufferScope`, keyed by the instance
-  itself): every call of an instance reads the same kept texts. Who reaches an instance is
-  decided where it is reached — a kept Streamable HTTP instance only by the identity that opened
-  it (above), an SSE stream and the stdio process serve one, an embedder gives each user an
-  instance of its own — so within a long session a renewed password or token changes nothing.
+  itself): every call of an instance reads the same kept texts — a kept Streamable HTTP
+  instance (a long session), an SSE stream, the stdio process, an embedder's instance — so within
+  a long session a renewed password or token changes nothing.
 - **Only the call's own HTTP connection.** The members factory buffers only `context.connection`
   when it is not RFC; the analyzer's navigation `$batch`, an envelope, batch mode's and read
   envelopes' recorded calls read whole.

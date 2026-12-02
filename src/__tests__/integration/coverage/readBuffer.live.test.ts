@@ -1,7 +1,7 @@
 /**
  * The partial-read buffer, live (docs/architecture/ARCHITECTURE.md "Transport Servers"): parts read
- * through `GetSourcePart`'s handler with a context holding one identity's
- * view of a fresh `InstanceReadBuffer` — the wiring a server instance gives
+ * through `GetSourcePart`'s handler with a context holding one scope of a
+ * fresh `InstanceReadBuffer` — the wiring a server instance gives
  * its calls (`codeAnalyzerOf(context)`: buffered members on the call's own
  * HTTP connection). Every request the reads send is recorded on the suite's
  * connection (method, path, `If-None-Match` sent, status), and the counts are

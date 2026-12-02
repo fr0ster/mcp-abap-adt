@@ -22,15 +22,16 @@ large object it does not fit the context at all.
 ## What changes
 
 - **A new write tool, `UpdateSourcePart`**, in the write sets (never in `-ro`). It takes the
-  object, the include the part lives in, that include's `source_hash` (and `etag`, when the model
-  has one) as `GetSourcePart` answered them, and one or more diffs. A diff is relative to a part
+  object, the include the part lives in, that include's `source_hash` as `GetSourcePart` answered
+  it, the version the diff rests on (`active` unless stated), and one or more diffs. A diff is relative to a part
   — its lines numbered from 1 within the part, the part named by the first and last line
   `GetSourcePart` answered — or relative to the whole include.
-- **Compact `HandlerUpdate`** takes the same edits for source objects, as an alternative to the
-  whole `source_code`.
+- **Compact gets its own handler, `HandlerUpdatePartial`**, beside `HandlerGetPartial`, for the
+  same object types. Like every compact write it does one operation under the lock the model
+  holds (`HandlerLock` before it, the unlock and `HandlerActivate` after it are the model's calls).
 - **The answer** says what was written: each edit's new first and last line in the include, and
-  the include's new `source_hash` and `etag` as SAP holds them after the write, so the model can
-  send its next diff without reading again.
+  the include's new `source_hash` as SAP holds it after the write, so the model can send its next
+  diff (on the inactive version it just wrote) without reading again.
 
 ## Holds throughout
 
@@ -38,11 +39,16 @@ large object it does not fit the context at all.
   exists only in MCP: the ADT libraries (adt-clients, adt-strategies, adt-code-analyzer) take
   and write whole sources and do not change for this. Applying a diff to a part is MCP lib's
   work.
-- **Nothing is guessed.** Under the lock the server reads the version a write overwrites (the
-  inactive one, which is the active one when there is none). Its hash must equal the
-  `source_hash` the model sent, and a sent `etag` must equal SAP's when SAP gives one; otherwise
-  the answer is `source_changed` and nothing is written. Equal text means the part's lines are
-  where the model read them, so the server does not locate anything again.
+- **A change rests on the active version.** By default the diff is applied to the active
+  version. The inactive version is changed only when the call states it (`version: 'inactive'`):
+  a second change before activation, made on purpose. With the active version as the base, an
+  inactive version that differs from it is refused, never overwritten.
+- **Nothing is guessed.** Under the lock the server reads the version the call rests on. Its
+  hash must equal the `source_hash` the model sent; otherwise the answer is `source_changed` and
+  nothing is written. Equal text means the part's lines are where the model read them, so the
+  server does not locate anything again.
+- **The lock is held as briefly as possible**: each call locks, reads, writes, reads back and
+  unlocks; nothing is held between calls.
 - **Every removed and context line of a diff must equal the text at its place**, line ends
   excluded; a part-relative diff must stay within the part's lines. Any refusal writes nothing.
 - **The lock is held from the read to the write and released on every path out**, as every

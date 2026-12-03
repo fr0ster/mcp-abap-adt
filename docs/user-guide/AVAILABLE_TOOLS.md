@@ -1900,7 +1900,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="getsourcepart-read-only-source"></a>
 #### GetSourcePart (Read-Only / Source)
-**Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from GetObjectOutline's parts view.
+**Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view.
 
 **Source:** `src/handlers/source/readonly/handleGetSourcePart.ts`
 
@@ -4965,7 +4965,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 <a id="updatesourcepart-high-level-source"></a>
 #### UpdateSourcePart (High-Level / Source)
-**Description:** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from GetSourcePart; for inactive use the last update's hash; reread on source_changed.
+**Description:** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.
 
 **Source:** `src/handlers/source/high/handleUpdateSourcePart.ts`
 
@@ -4981,7 +4981,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 - `transport_request` (string, optional) - Transport request (not task), required for transportable packages.
 - `version` (string, optional (default: active), one of: `active`, `inactive`) - Inactive for your own unactivated change.
 
-**On ABAP Cloud (`cloud`):** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from GetSourcePart; for inactive use the last update's hash; reread on source_changed.
+**On ABAP Cloud (`cloud`):** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.
 
 **Parameters (`cloud`):**
 - `activate` (boolean, optional (default: false))

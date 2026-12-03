@@ -64,13 +64,13 @@ export const outlineViews: Note = new Note(
 /** GetSourcePart: where to obtain its targets. */
 export const sourcePartTargets: Note = new Note(
   minted,
-  "Copy targets from GetObjectOutline's parts view.",
+  'Copy targets from the outline parts view.',
 );
 
 /** UpdateSourcePart: where its base comes from, and what a changed source means. */
 export const sourcePartUpdate: Note = new Note(
   minted,
-  "Copy include, source_hash and include-relative first_line/last_line from GetSourcePart; for inactive use the last update's hash; reread on source_changed.",
+  "Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.",
 );
 
 /** Whether and how `tool` runs in batch mode. */

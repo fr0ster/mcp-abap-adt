@@ -1706,7 +1706,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getsourcepart-read-only-source"></a>
 #### GetSourcePart (Read-Only / Source)
-**Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from GetObjectOutline's parts view.
+**Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view.
 
 **Source:** `src/handlers/source/readonly/handleGetSourcePart.ts`
 

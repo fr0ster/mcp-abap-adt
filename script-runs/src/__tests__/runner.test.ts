@@ -10,6 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { fork, spawn } from 'node:child_process';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { parentGone } from '../runner/parentCheck';
@@ -19,11 +20,20 @@ import {
   MALFORMED_MESSAGE,
   type McpResult,
   MESSAGE_NOT_SENT,
+  QUICKJS_NOT_STARTED,
   RUNNER_FAULT,
 } from '../runner/wire';
 import { Inbox } from './helpers/inbox';
 
 const RUNNER = path.join(__dirname, '..', 'runner', 'runner.js');
+
+/** The runner's own fixed words: an end that is not the script's. */
+const RUNNER_WORDS: readonly string[] = [
+  MALFORMED_MESSAGE,
+  MESSAGE_NOT_SENT,
+  QUICKJS_NOT_STARTED,
+  RUNNER_FAULT,
+];
 
 /** The runner forked with the plain options of these tests. */
 function forkRunner(stderr: 'ignore' | 'pipe' = 'ignore'): Inbox {
@@ -76,9 +86,13 @@ async function runScript(
     if (message.type === 'done' || message.type === 'failed') {
       const code = await inbox.exited;
       assert.deepEqual(inbox.rest(), []);
-      // A script's own end, done or failed, exits 0: the runner disposed
-      // every handle without a fault of its own.
-      assert.equal(code, 0);
+      // A script's own end, done or failed, exits 0; an end the runner
+      // states in its fixed words (a message the IPC channel cannot carry,
+      // say) exits 1.
+      const fixedWords =
+        message.type === 'failed' &&
+        RUNNER_WORDS.includes(message.error.message);
+      assert.equal(code, fixedWords ? 1 : 0);
       return { calls, end: message, code };
     }
     assert.fail(`unexpected message ${JSON.stringify(message)}`);
@@ -573,14 +587,33 @@ describe('the script runner', () => {
   });
 });
 
-/** Waits until no process `pid` exists. */
+/**
+ * Whether process `pid` still runs. An orphan that exited stays a zombie
+ * until its new parent reaps it, and a container's PID 1 that is not an
+ * init (node itself, say) never does: on Linux a zombie (state `Z` in
+ * `/proc/<pid>/stat`) has ended, and counts as gone.
+ */
+function running(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  if (process.platform !== 'linux') return true;
+  let stat: string;
+  try {
+    stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+  } catch {
+    return false;
+  }
+  // The state follows the command name, which ends at the last `)`.
+  const end = stat.lastIndexOf(')');
+  return stat.slice(end + 2, end + 3) !== 'Z';
+}
+
+/** Waits until process `pid` has ended. */
 async function gone(pid: number): Promise<void> {
-  for (;;) {
-    try {
-      process.kill(pid, 0);
-    } catch {
-      return;
-    }
+  while (running(pid)) {
     await new Promise((resolve) => setImmediate(resolve));
   }
 }

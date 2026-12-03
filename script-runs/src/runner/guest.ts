@@ -10,7 +10,7 @@
  * purpose is the parent check — that the server is gone.
  */
 
-import { parentPort, workerData } from 'node:worker_threads';
+import { parentPort } from 'node:worker_threads';
 import variant from '@jitl/quickjs-wasmfile-release-sync';
 import {
   newQuickJSWASMModuleFromVariant,
@@ -21,14 +21,12 @@ import { parentGone } from './parentCheck';
 import { ScriptPump } from './pump';
 import {
   GUEST_STACK_BYTES,
-  type GuestData,
   type GuestToMain,
   type MainToGuest,
 } from './threads';
 import { QUICKJS_NOT_STARTED, RUNNER_FAULT } from './wire';
 
 const port = parentPort;
-const data: GuestData = workerData;
 
 function post(message: GuestToMain): void {
   port?.postMessage(message);
@@ -44,8 +42,9 @@ class Guest {
   receive(message: MainToGuest): void {
     if (this.over) return;
     try {
-      if (message.kind === 'start') this.start(message.script);
-      else if (!this.pump?.answer(message.id, message.resultText)) {
+      if (message.kind === 'start') {
+        this.start(message.script, message.recordedPpid);
+      } else if (!this.pump?.answer(message.id, message.resultText)) {
         this.fault(RUNNER_FAULT);
       }
     } catch {
@@ -55,11 +54,11 @@ class Guest {
     }
   }
 
-  private start(script: string): void {
+  private start(script: string, recordedPpid: number): void {
     const runtime = this.module.newRuntime();
     runtime.setMaxStackSize(GUEST_STACK_BYTES);
     runtime.setInterruptHandler(() => {
-      if (!parentGone(data.recordedPpid)) return false;
+      if (!parentGone(recordedPpid)) return false;
       if (!this.parentReported) {
         this.parentReported = true;
         post({ kind: 'parent-gone' });

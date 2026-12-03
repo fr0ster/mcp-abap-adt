@@ -23,15 +23,14 @@ export const GUEST_STACK_BYTES = 1024 * 1024;
  */
 export const GUEST_NATIVE_STACK_MB = 64;
 
-/** What the worker is given at its start. */
-export interface GuestData {
-  /** The server's pid, recorded by the main thread at start. */
-  readonly recordedPpid: number;
-}
-
 /** Main thread → worker. */
 export type MainToGuest =
-  | { readonly kind: 'start'; readonly script: string }
+  | {
+      readonly kind: 'start';
+      readonly script: string;
+      /** The server's pid, recorded by the main thread at its start. */
+      readonly recordedPpid: number;
+    }
   | {
       readonly kind: 'answer';
       readonly id: number;

@@ -22,7 +22,6 @@ import { Worker } from 'node:worker_threads';
 import { jsonText } from './json';
 import {
   GUEST_NATIVE_STACK_MB,
-  type GuestData,
   type GuestToMain,
   type MainToGuest,
 } from './threads';
@@ -32,6 +31,7 @@ import {
   MESSAGE_NOT_SENT,
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT,
+  readChildMessage,
   readParentMessage,
 } from './wire';
 
@@ -106,7 +106,11 @@ class Runner {
         return;
       }
       this.started = true;
-      this.toGuest({ kind: 'start', script: message.script });
+      this.toGuest({
+        kind: 'start',
+        script: message.script,
+        recordedPpid,
+      });
     } else if (this.inFlight === undefined || this.inFlight !== message.id) {
       this.fault(MALFORMED_MESSAGE);
     } else {
@@ -132,19 +136,24 @@ class Runner {
       case 'fault':
         this.fault(message.words, message.log);
         return;
-      case 'call': {
-        const call: Extract<ChildToParent, { type: 'call' }> = JSON.parse(
-          message.text,
-        );
-        this.inFlight = call.id;
-        if (!send(call)) this.fault(MESSAGE_NOT_SENT, call.log);
-        return;
-      }
+      case 'call':
       case 'end': {
-        const end: Extract<ChildToParent, { type: 'done' | 'failed' }> =
-          JSON.parse(message.text);
-        this.over = true;
-        finish(end, 0, end.log);
+        // The worker's JSON text, read as any message from outside the
+        // type system is read.
+        const parsed: unknown = JSON.parse(message.text);
+        const read = readChildMessage(parsed);
+        if (read?.type === 'call' && message.kind === 'call') {
+          this.inFlight = read.id;
+          if (!send(read)) this.fault(MESSAGE_NOT_SENT, read.log);
+        } else if (
+          (read?.type === 'done' || read?.type === 'failed') &&
+          message.kind === 'end'
+        ) {
+          this.over = true;
+          finish(read, 0, read.log);
+        } else {
+          this.fault(RUNNER_FAULT);
+        }
         return;
       }
     }
@@ -163,11 +172,9 @@ class Runner {
 
 function main(): void {
   process.on('disconnect', () => process.exit(0));
-  const data: GuestData = { recordedPpid };
   let guest: Worker;
   try {
     guest = new Worker(path.join(__dirname, 'guest.js'), {
-      workerData: data,
       resourceLimits: { stackSizeMb: GUEST_NATIVE_STACK_MB },
     });
   } catch {

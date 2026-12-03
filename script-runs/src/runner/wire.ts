@@ -104,10 +104,11 @@ function isJsonValue(value: unknown): value is JsonValue {
         if (!Number.isFinite(current)) return false;
         continue;
       case 'object':
-        for (const member of Array.isArray(current)
-          ? current
-          : Object.values(current)) {
-          pending.push(member);
+        {
+          const members: readonly unknown[] = Array.isArray(current)
+            ? current
+            : Object.values(current);
+          for (const member of members) pending.push(member);
         }
         continue;
       default:
@@ -150,4 +151,72 @@ export function readParentMessage(raw: unknown): ParentToChild | undefined {
     return isMcpResult(result) ? { type: 'answer', id, result } : undefined;
   }
   return undefined;
+}
+
+/** A positive safe integer: a call's id. */
+function isCallId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+/** An array of strings: a message's log lines. */
+function isLog(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((line: unknown) => typeof line === 'string')
+  );
+}
+
+/**
+ * A child's message `raw` as the wire states it, or `undefined` when it is
+ * malformed. The runner reads with it what its worker posts as JSON text;
+ * the server reads the child's messages with it.
+ */
+export function readChildMessage(raw: unknown): ChildToParent | undefined {
+  if (!isRecord(raw)) return undefined;
+  switch (raw.type) {
+    case 'ready':
+      return hasExactKeys(raw, ['type']) ? { type: 'ready' } : undefined;
+    case 'call': {
+      if (!hasExactKeys(raw, ['type', 'id', 'name', 'args', 'log'])) {
+        return undefined;
+      }
+      const { id, name, args, log } = raw;
+      return isCallId(id) &&
+        typeof name === 'string' &&
+        isJsonValue(args) &&
+        isLog(log)
+        ? { type: 'call', id, name, args, log }
+        : undefined;
+    }
+    case 'done': {
+      const { result, log } = raw;
+      if (!isLog(log)) return undefined;
+      if (result === undefined) {
+        return hasExactKeys(raw, ['type', 'log'])
+          ? { type: 'done', log }
+          : undefined;
+      }
+      return hasExactKeys(raw, ['type', 'result', 'log']) && isJsonValue(result)
+        ? { type: 'done', result, log }
+        : undefined;
+    }
+    case 'failed': {
+      if (!hasExactKeys(raw, ['type', 'error', 'log'])) return undefined;
+      const { error, log } = raw;
+      if (!isRecord(error) || !isLog(log)) return undefined;
+      const { message, stack } = error;
+      if (typeof message !== 'string') return undefined;
+      if (stack === undefined) {
+        return hasExactKeys(error, ['message'])
+          ? { type: 'failed', error: { message }, log }
+          : undefined;
+      }
+      return typeof stack === 'string' &&
+        hasExactKeys(error, ['message', 'stack'])
+        ? { type: 'failed', error: { message, stack }, log }
+        : undefined;
+    }
+    default:
+      return undefined;
+  }
 }

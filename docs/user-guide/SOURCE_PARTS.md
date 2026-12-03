@@ -155,11 +155,15 @@ The model sends what it read back with the change:
 - `edits`: at least one, each a unified diff (hunks only, no `---` / `+++`
   header):
   - `{ "relative_to": "part", "first_line", "last_line", "diff" }` — a diff
-    of the part, its hunks numbered from the part's first line (1), with the
-    part's `first_line` and `last_line` in the include as the read answered
-    them. It changes only lines inside the part;
+    of the part. Hunk line numbers count within the part: line 1 is
+    `first_line`. For a three-line part at lines 22–24 of the include, a
+    hunk covering all three lines without changing their count starts
+    `@@ -1,3 +1,3 @@`, never `@@ -22,3 +22,3 @@`. The include's line
+    numbers go in `first_line` and `last_line` as the read answered them.
+    It changes only lines inside the part;
   - `{ "relative_to": "include", "diff" }` — a diff of the whole include,
-    numbered from its first line;
+    its hunk line numbers counted within the whole include: line 1 is the
+    include's first line;
 - `transport_request` for a transportable package; `UpdateSourcePart` also
   takes `activate` (default `false`).
 

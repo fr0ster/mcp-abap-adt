@@ -89,10 +89,8 @@ function outlineSchema(variant: ProjectionVariant) {
   return z.object({
     object_type: z
       .enum(OUTLINE_TYPES[variant])
-      .describe(
-        `ADT type of the object: ${OUTLINE_TYPES[variant].join(', ')} (class, interface, program, include, function group). An include answers the outline of its main program or function group.`,
-      ),
-    object_name: z.string().describe('Object name.'),
+      .describe('An include gives its main program or function group outline.'),
+    object_name: z.string(),
     version: READ_VERSION_FIELD,
     ...DETAIL_SHAPE,
     ...OUTLINE_VIEW_SHAPE,
@@ -112,7 +110,7 @@ export const TOOL_DEFINITION = {
     description: toolDescription({
       tag: 'read-only',
       purpose: purpose(
-        'Reads the components of an ABAP class, interface, program, include or function group, with where each one is defined in its source.',
+        'Reads ABAP object components and their source locations.',
       ),
       notes: [outlineViews],
     }),

@@ -937,7 +937,8 @@ and, where it has one, its hunk (its index in the edit).
   addition must come after line k with `1 ≤ k < n`, else `hunk_outside`, even when the text there
   would match: a part edit changes only the part. Lines before or after the part are changed by
   an include edit.
-- An **include edit** (`relative_to: "include"`): every old line within the include, a pure
+- An **include edit** (`relative_to: "include"`): its hunks are numbered within the whole
+  include (line 1 is the include's first line); every old line within the include, a pure
   addition after line 0 to the last, else `hunk_outside`.
 - Every context and removed line must equal T at its place, else `hunk_mismatch`, naming the
   line in T and the text the diff expected (T's own text is not echoed).

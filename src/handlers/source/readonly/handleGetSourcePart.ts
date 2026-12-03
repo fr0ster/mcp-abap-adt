@@ -46,9 +46,7 @@ export const TOOL_DEFINITION = {
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
-    purpose: purpose(
-      'Reads one or several elements of the source of an ABAP class, interface, program, include or function group, whole or in a range.',
-    ),
+    purpose: purpose('Reads selected ABAP source elements or ranges.'),
     notes: [sourcePartTargets],
   }),
   inputSchema: z.object(SOURCE_PART_SHAPE),

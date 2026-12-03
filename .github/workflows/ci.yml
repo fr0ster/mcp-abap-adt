@@ -5,7 +5,11 @@ on:
   # base (refs/pull/N/merge), so a push of that merge to main would test the
   # same tree a second time. Every pull request, whatever its base: a stacked PR
   # into a feature branch gets the same jobs (the rulesets require them by name).
+  # The types add the draft transitions to the default three: marking a PR
+  # ready runs the full matrix on its head, converting it back to a draft
+  # runs the one cell again (and merge-ready fails).
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
     inputs:
       full:
@@ -13,8 +17,9 @@ on:
         type: boolean
         default: true
 
-# A newer push to a pull request cancels that PR's older, now obsolete run;
-# a manual dispatch has a group of its own, so it is never cancelled.
+# A newer push to a pull request (or a draft transition) cancels that PR's
+# older, now obsolete run; a manual dispatch has a group of its own, so it is
+# never cancelled.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -56,14 +61,17 @@ jobs:
     # inactive cells a success conclusion rather than a skipped conclusion.
     # The lowest supported Node version on Linux is always active, including
     # the audit, install matrix, packaging and image gates exclusive to it.
+    # A draft pull request runs that cell alone; a pull request ready for
+    # review, and a dispatch with full=true, run all six. merge-ready below
+    # says whether the run is one a merge may rest on.
     # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
     env:
-      RUN_CELL: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/')) || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+      RUN_CELL: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full) }}
 
     steps:
       - name: Full matrix deferred
         if: env.RUN_CELL != 'true'
-        run: echo "Full matrix deferred; use a release PR or dispatch CI with full enabled."
+        run: echo "Full matrix deferred; mark the pull request ready for review, or dispatch CI with full=true."
 
       - name: Checkout code
         if: env.RUN_CELL == 'true'
@@ -487,3 +495,43 @@ jobs:
 
       - name: Run the meaning checks
         run: npm test -- --concurrency 1 --env MEANING_MODELS=bge-m3 src/__tests__/unit/descriptions/meaning.test.ts src/__tests__/unit/descriptions/descriptionQueries.test.ts
+
+  # The one check a merge rests on: the full matrix ran on this tree and every
+  # job passed. A draft pull request runs one cell, so its run fails here; a
+  # dispatch with full=false likewise. `if: always()` keeps it from being
+  # skipped — a skipped required check counts as passing — when a job it
+  # needs failed or was cancelled.
+  merge-ready:
+    name: merge-ready
+    needs: [build-and-test, meaning-vectors]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the full matrix, every job successful
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          FULL: ${{ inputs.full }}
+          MATRIX: ${{ needs.build-and-test.result }}
+          MEANING: ${{ needs.meaning-vectors.result }}
+        shell: bash
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "$DRAFT" = true ]; then
+            echo "::error::draft pull request: the full matrix has not run — mark the pull request ready for review to run it"
+            exit 1
+          fi
+          if [ "$EVENT" = workflow_dispatch ] && [ "$FULL" != true ]; then
+            echo "::error::dispatch with full=false: the full matrix has not run — dispatch CI with full=true"
+            exit 1
+          fi
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != workflow_dispatch ]; then
+            echo "::error::event $EVENT: only a pull request ready for review or a dispatch with full=true runs the full matrix"
+            exit 1
+          fi
+          if [ "$MATRIX" != success ] || [ "$MEANING" != success ]; then
+            echo "::error::build-and-test: $MATRIX, meaning-vectors: $MEANING — every job must succeed"
+            exit 1
+          fi
+          echo "The full matrix and meaning-vectors passed."

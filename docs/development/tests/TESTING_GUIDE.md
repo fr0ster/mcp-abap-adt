@@ -115,7 +115,7 @@ the tests needs Node 22.15 or later (CI takes the latest 22 and 24).
   number is the resources' of the machine running it, so each run states it: `npm test` passes
   `2` (a developer machine), and CI passes its own per cell after it
   (`npm test -- --concurrency <N>`; given twice, the last one wins) — `2` on every runner
-  kind, from `ci.yml`'s matrix, and `2` in `release.yml`. The figures are below.
+  kind, from `ci.yml`'s matrix (`release.yml` runs no tests). The figures are below.
 - **A bound per file, given by the script.** `npm test` passes `--file-timeout 600` (seconds;
   at most 2147483): a file still running then has its process tree ended as it is when the
   bound fires — every process still under the file's, whatever group or session it is in; a
@@ -254,12 +254,12 @@ skipped with that reason (`binSmoke.test.ts` likewise with `SKIP_BIN_SMOKE=true`
 SKIP_INSTALL_MATRIX=true npm run test:install
 ```
 
-**Where it runs in CI.** In one cell only: **ubuntu-latest with Node 22**, in `ci.yml` and in
-`release.yml`. In CI this cell is always active. Every other active cell
-(`ci.yml`: Node 24 on Linux, both macOS cells, both Windows cells;
-`release.yml`: Node 24) sets `SKIP_INSTALL_MATRIX: 'true'` on its install step, `Run install
-tests` (`npm run test:install`, after `npm test`; `workflowInventory.test.ts` holds both workflows
-to that). **Windows is not covered by CI:** with the suite on, both windows-latest cells hung in
+**Where it runs in CI.** In one cell only: **ubuntu-latest with Node 22**, in `ci.yml` (the
+release runs no tests). This cell is always active, on a draft pull request too. Every other
+active cell (Node 24 on Linux, both macOS cells, both Windows cells — active on a pull request
+ready for review and a dispatch with `full=true`) sets `SKIP_INSTALL_MATRIX: 'true'` on its
+install step, `Run install tests` (`npm run test:install`, after `npm test`;
+`workflowInventory.test.ts` holds the workflow to that). **Windows is not covered by CI:** with the suite on, both windows-latest cells hung in
 the test step for over 40 minutes, where the Linux and macOS cells finished the whole step in 9–11
 minutes; the cause is not established. A Windows run
 of the install matrix is a local run on a Windows machine.

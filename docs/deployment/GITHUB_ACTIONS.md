@@ -5,16 +5,31 @@ the MCP Registry, and neither needs a secret beyond the built-in `GITHUB_TOKEN`.
 
 ## CI (`ci.yml`)
 
-**Trigger:** every pull request; manual dispatch with boolean `full` (default: `true`). A
-push to `main` or `develop` runs no CI: the pull request's run already tested the PR merged
-into its base, the tree the merge lands. Superseded PR runs are cancelled.
+**Goal:** every change is tested once on the full matrix, right before it is merged, and the
+same tree is never tested twice; the release tests nothing again.
 
-**Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24. Routine PRs
-and dispatches with `full=false` run the full job workload on Ubuntu / Node 22 only
-(the lowest supported Node version);
-the other five jobs succeed with a no-op, retaining their required check names. PRs from
-`release/*` and dispatches with `full=true` exercise all six cells. The independent
-`meaning-vectors` job runs in both modes.
+**Trigger:** every pull request (`opened`, `synchronize`, `reopened`, `ready_for_review`,
+`converted_to_draft`); manual dispatch with boolean `full` (default: `true`). A push to `main`
+or `develop` runs no CI: the pull request's run already tested the PR merged into its base,
+the tree the merge lands. A newer push to a pull request cancels its superseded run.
+
+**Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24.
+- **Draft pull request:** each push runs the full job workload on Ubuntu / Node 22 only (the
+  lowest supported Node version); the other five jobs succeed with a no-op, keeping their
+  check names.
+- **Pull request ready for review:** all six cells, on the PR's current head (the merge ref
+  GitHub builds). Marking a draft ready starts this run.
+- **Dispatch:** `full=true` all six cells; `full=false` Ubuntu / Node 22 only.
+
+The independent `meaning-vectors` job runs in every mode.
+
+**`merge-ready`** (`needs: [build-and-test, meaning-vectors]`, `if: always()`, so it is never
+skipped — a skipped required check counts as passing) succeeds only on a non-draft pull request
+or a dispatch with `full=true` in which every needed job succeeded; otherwise it fails with a
+fixed message (a draft: "draft pull request: the full matrix has not run — mark the pull request
+ready for review to run it"). The branch ruleset requires `merge-ready`, so a pull request merges
+only after the full matrix passed on its head. Keep the pull request up to date with its base
+before merging: the release finds the run by its tree (below).
 
 **Every job is capped by `timeout-minutes`** (45 for a test job, 10 for the release job), so a
 hung test ends the run instead of GitHub's 6-hour default.
@@ -69,18 +84,17 @@ Every step gates the run; none is `continue-on-error`.
 **Permissions:** `contents: write` (to create the release); the `full-ci` gate uses only
 `actions: read` and `contents: read` (to inspect CI runs and commit trees).
 
-**Jobs:**
-1. `full-ci` — requires a successful CI run from a `release/*` PR or a full manual dispatch,
-   with all six named matrix jobs successful and their `Run tests` steps successful in that
-   same run. The run's head commit must have the same git tree SHA as the tagged commit;
-   the commit SHAs need not match. An up-to-date release PR normally satisfies this after
-   merge, without a second full run. A lightweight green run cannot satisfy the gate.
-2. `test` — after `full-ci` passes, Ubuntu × Node 22 and 24: `npm ci --ignore-scripts`, the audit CI runs, Biome lint (root and each package's
-   `lint:check`), build, test type-check, tests (every package's, in the one root `npm test`), the
-   server-runtime, server, http, sse, background-runs-memory and responsible-rules test type-check; on Node 22 also what CI runs on Ubuntu / Node 22 alone: `npm pack` of the
-   eighteen packages, the install of the tarballs and the twelve bins, the twelve Docker images
-   built from the tarballs and checked, and the Glama reference image when its version is on npm.
-3. `release` — after `test` passes: creates a GitHub Release for the tag with
+**Jobs:** the release tests nothing again — the change was tested once, on the full matrix,
+before it was merged.
+1. `full-ci` — finds that run: any successful `ci.yml` run — a pull request's (any head branch)
+   or a dispatch — whose head commit has the same git tree SHA as the tagged commit, with all six
+   `build-and-test (os, node)` jobs successful and their `Run tests` steps successful in that same
+   run. The commit SHAs need not match. A pull request's run has the PR head as its head commit,
+   so its tree is the merge commit's only when the PR was up to date with its base when merged —
+   the intended rule. A one-cell run cannot satisfy the gate. A run whose head commit the API no
+   longer resolves is skipped. None found: it fails, naming
+   `gh workflow run ci.yml --ref v<version> -f full=true`.
+2. `release` — after `full-ci` passes: creates a GitHub Release for the tag with
    `softprops/action-gh-release` and generated release notes. No package or other file is
    attached.
 
@@ -94,16 +108,16 @@ No workflow runs a dependency's install script, and nothing calls `npx`. `packag
 instead of running it.
 npm reads those settings in full from 11.19.0; the Node 22 runner's npm 10 reads none of them, so
 the workflows install with `--ignore-scripts`. `src/__tests__/unit/ci/workflowInventory.test.ts`
-holds both workflows, the package scripts and the git hook to this.
+holds the workflows, the package scripts and the git hook to this.
 
 ## Troubleshooting
 
 - **Release workflow did not trigger**: the tag must start with `v` and match `v*.*.*`, and it
   must be pushed (`git push origin v<version>`).
-- **Release failed**: if `full-ci` failed, dispatch CI with `full=true` on the tagged commit, wait
-  for success across all six cells, then rerun Release. For an existing tag, use
-  `gh workflow run ci.yml --ref v<version> -f full=true`. Otherwise read the `test` job's log —
-  a failing lint, build or test stops the release.
+- **Release failed**: `full-ci` found no full run of the tagged tree (main moved before the
+  merge, or the PR was merged out of date). Run
+  `gh workflow run ci.yml --ref v<version> -f full=true`, wait for all six cells to pass, then
+  rerun Release.
 
 ## Status badges
 

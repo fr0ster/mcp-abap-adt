@@ -231,14 +231,14 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 
 ## A release is not verified until an installed copy runs
 
-CI runs on pull requests and manual dispatch only, never on a push to `main` (the PR's run
-already tested the merged tree). Routine CI runs the full Ubuntu / Node 22 workload (including the audit, install and image
-gates) and `meaning-vectors`; the other five
-required matrix checks are no-ops. All six cells run for `release/*` PRs or a manual CI
-dispatch with `full=true` (default). Keep the release PR up to date with main before merging.
-The Release workflow accepts a successful full CI run whose head has the same git tree as
-the tagged commit, even if the commit SHAs differ. If the tree changed, dispatch full CI
-on the release commit and wait for success.
+CI runs on pull requests and manual dispatch only, never on a push to `main`. A draft PR
+runs the Ubuntu / Node 22 workload (audit, install and image gates included) and
+`meaning-vectors`; the other five matrix cells are no-ops. A PR ready for review, or a
+dispatch with `full=true`, runs all six cells once. `merge-ready` — the required check —
+fails unless the full matrix ran and every job passed. The version bump goes into the
+change's PR; keep it up to date with main, merge, tag the merge commit. Release tests
+nothing again: it accepts a successful full CI run whose head has the tagged commit's git
+tree; if main moved before the merge, dispatch full CI on the merge commit first.
 
 `release:dry` reporting `Published: 18  Skipped: 0` says the tarballs build. It
 says nothing about whether anything inside them runs: paths that resolve in a

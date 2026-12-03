@@ -5,7 +5,8 @@ How a release of this repository is made. Two things happen, and only one of the
 - **npm publishing is manual**, from a maintainer's machine: `npm run release:publish`
   (`scripts/publish-all.sh`). No workflow publishes to npm.
 - **The GitHub Release is automated**: pushing a `v*.*.*` tag runs `.github/workflows/release.yml`,
-  which tests the tag and creates a GitHub Release with generated notes. It attaches no files.
+  which finds the full CI run of the tagged tree (it tests nothing again) and creates a GitHub
+  Release with generated notes. It attaches no files.
 
 ## The eighteen packages
 
@@ -48,6 +49,9 @@ so that no package goes out on top of a dependency that is missing.
 `link:`, `workspace:`) and the lockfile free of links.
 
 ## Steps
+
+The version bump goes into the pull request that carries the change — there are no release
+branches.
 
 1. **Bump every manifest** — the eighteen above — and in each, the ranges on sibling packages
    (`@mcp-abap-adt/lib`, `background-runs-memory`, `responsible-rules`, `server-runtime`,
@@ -102,21 +106,19 @@ so that no package goes out on top of a dependency that is missing.
    ```bash
    npm run release:dry    # must end with "Published: 18  Skipped: 0"
    ```
-6. **Merge and validate the release tree**: use a `release/*` PR for the full pre-merge
-   matrix, keep it up to date with `main`, and wait for all six cells and `meaning-vectors`
-   to pass before merging. After merging, the commit to be tagged must have the same git
-   tree as the successful CI run's head commit (compare with `git rev-parse <sha>^{tree}`
-   for each commit). If the trees match, no additional dispatch is needed. If they differ,
-   dispatch CI with `full=true` on the commit to be tagged and wait for success. Then tag
-   the validated tree's commit and push the tag:
+6. **Merge and tag**: keep the change's pull request up to date with `main`, mark it ready for
+   review — that runs the full matrix (six cells and `meaning-vectors`) on its head — and merge
+   once `merge-ready` passes. Tag the merge commit and push the tag:
    ```bash
-   git tag v<version> <validated-sha>
+   git tag v<version> <merge-sha>
    git push origin v<version>
    ```
-   `release.yml` accepts either the successful release PR run or a full manual CI dispatch
-   with a matching head tree before running its own tests on Node 22 and 24 and creating
-   the GitHub Release. If the gate fails for an existing tag, run
-   `gh workflow run ci.yml --ref v<version> -f full=true`, wait for success, then rerun Release.
+   `release.yml` finds the pull request's run by tree: its head commit must have the merge
+   commit's git tree (`git rev-parse <sha>^{tree}`), which holds when the PR was up to date with
+   `main` when merged. If `main` moved before the merge, the trees differ: dispatch CI with
+   `full=true` on the merge commit (for an existing tag,
+   `gh workflow run ci.yml --ref v<version> -f full=true`), wait for all six cells, then rerun
+   Release. It runs no tests of its own.
 7. **Publish to npm**:
    ```bash
    npm run release:publish
@@ -197,22 +199,20 @@ so that no package goes out on top of a dependency that is missing.
 
 ## What the workflows check
 
-- `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`): Ubuntu / Node 22 for routine
-  runs; Ubuntu, macOS and Windows × Node 22 and 24 for `release/*` PRs and manual dispatches
-  with `full=true` (default). Inactive cells report success without work; `meaning-vectors`
-  always runs. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
+- `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`): Ubuntu / Node 22 for
+  a draft PR and a dispatch with `full=false`; Ubuntu, macOS and Windows × Node 22 and 24 for a PR
+  ready for review and a dispatch with `full=true` (default). Inactive cells report success
+  without work; `meaning-vectors` always runs; `merge-ready` fails unless the full matrix ran and
+  every job passed — the check a merge requires. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
   build, test type-check, tests, the server-runtime, server, http, sse, background-runs-memory and
   responsible-rules test type-check; on Ubuntu / Node 22 also `npm audit --audit-level=moderate`
   (the whole tree, dev dependencies included), `npm pack` of all eighteen packages, an install of
   the tarballs (`--ignore-scripts`) that runs each of the twelve bins' `--version` and `--help`,
   the twelve Docker images built from those tarballs and checked (`scripts/ci/check-images.mjs`),
   and the Glama reference images (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) once their pinned `core` is on npm.
-- `release.yml` (tag `v*.*.*`): requires a successful full CI run from a `release/*` PR or
-  manual dispatch whose head tree matches the tagged commit's tree, then
-  Ubuntu × Node 22 and 24 — the same install and
-  `npm audit --audit-level=moderate`, lint, build and tests — on Node 22 also the packing, the
-  install, the bins, the twelve images and the Glama reference image —, then a GitHub Release
-  (`softprops/action-gh-release`, generated notes).
+- `release.yml` (tag `v*.*.*`): requires a successful full CI run — any pull request's or a
+  dispatch — whose head tree matches the tagged commit's tree, then a GitHub Release
+  (`softprops/action-gh-release`, generated notes). It tests nothing again.
 
 Every job is capped by `timeout-minutes` (45 for a test job, 10 for the release job), and every
 step gates the run.

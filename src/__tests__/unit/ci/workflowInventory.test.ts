@@ -1,7 +1,7 @@
 /**
  * The pipelines check every package of the release, and only those.
  *
- * `ci.yml` and `release.yml` name the packages by hand in four places: the
+ * `ci.yml` names the packages by hand in four places: the
  * `npm pack` lists (what the install and the images take from this checkout
  * instead of the registry), the `ours` list of the install step's nested-copy
  * check, and one `lint:check` / `test:check` step per package. A package left
@@ -22,6 +22,8 @@ import { format } from 'node:util';
 import { RELEASE_DIRS, ROOT } from '../../helpers/installedRelease';
 
 const WORKFLOWS = ['ci.yml', 'release.yml'] as const;
+/** The workflow that tests: release.yml tests nothing again (it finds CI's run). */
+const TESTING = ['ci.yml'] as const;
 
 const read = (workflow: string): string[] =>
   readFileSync(join(ROOT, '.github', 'workflows', workflow), 'utf8').split(
@@ -83,7 +85,7 @@ function prefixed(lines: string[], script: string): string[] {
 const hasStep = (lines: string[], command: string): boolean =>
   lines.some((line) => line.trim() === `run: ${command}`);
 
-for (const file of WORKFLOWS) {
+for (const file of TESTING) {
   describe(format('%s names every package of the release', file), () => {
     const lines = read(file);
     const packages = RELEASE_DIRS.filter((dir) => dir !== '.');
@@ -137,17 +139,15 @@ const expression = (inner: string): string =>
 
 const INSTALL_MATRIX_GATE = {
   'ci.yml': `SKIP_INSTALL_MATRIX: ${expression("(matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true'")}`,
-  'release.yml': `SKIP_INSTALL_MATRIX: ${expression("matrix.node-version == 22 && 'false' || 'true'")}`,
 } as const;
 
 /**
  * Each workflow's `npm test` passes the node:test runner's concurrency
- * explicitly (D27 step 8): ci.yml per cell from its matrix, release.yml its
- * one value; the runner has no default.
+ * explicitly (D27 step 8): ci.yml per cell from its matrix; the runner has
+ * no default.
  */
 const TEST_RUN = {
   'ci.yml': `run: npm test -- --concurrency ${expression('matrix.test-concurrency')}`,
-  'release.yml': 'run: npm test -- --concurrency 2',
 } as const;
 
 /** The lines of the step named `name`, up to the next step. */
@@ -173,15 +173,29 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
     assert.ok(on.includes('  pull_request:'));
     assert.ok(on.includes('  workflow_dispatch:'));
     assert.equal(on.includes('  push:'), false);
+    // The draft transitions too: ready_for_review starts the full matrix,
+    // converted_to_draft the one cell again.
+    assert.equal(
+      on[on.indexOf('  pull_request:') + 1],
+      '    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]',
+    );
   });
 
-  it('selects the primary cell, release PRs and full manual dispatches', () => {
+  it('cancels a pull request run superseded by a newer one, never a dispatch', () => {
+    assert.ok(
+      lines.includes(
+        `  cancel-in-progress: ${expression("github.event_name == 'pull_request'")}`,
+      ),
+    );
+  });
+
+  it('selects the primary cell, a pull request ready for review and full manual dispatches', () => {
     assert.ok(lines.includes('  workflow_dispatch:'));
     assert.ok(lines.includes('        type: boolean'));
     assert.ok(lines.includes('        default: true'));
     const condition = [
       "(matrix.os == 'ubuntu-latest' && matrix.node-version == 22)",
-      "(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/'))",
+      "(github.event_name == 'pull_request' && !github.event.pull_request.draft)",
       "(github.event_name == 'workflow_dispatch' && inputs.full)",
     ].join(' || ');
     assert.ok(matrixJob.includes(`      RUN_CELL: ${expression(condition)}`));
@@ -191,6 +205,7 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
       ),
     );
     assert.ok(!matrixJob.some((line) => line.startsWith('    if:')));
+    assert.ok(!lines.some((line) => line.includes('release/')));
   });
 
   it('gates every matrix step except the successful deferred-cell no-op', () => {
@@ -236,10 +251,68 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
   });
 });
 
-it('Release requires successful full CI on the tagged tree before its own tests', () => {
+describe('merge-ready passes only a full run in which every job passed', () => {
+  const lines = read('ci.yml');
+  const job = lines.slice(lines.indexOf('  merge-ready:'));
+  const text = job.join('\n');
+
+  it('needs the matrix and the meaning checks, and is never skipped', () => {
+    assert.ok(
+      lines.indexOf('  merge-ready:') > lines.indexOf('  meaning-vectors:'),
+    );
+    assert.deepStrictEqual(job.slice(1, 4), [
+      '    name: merge-ready',
+      '    needs: [build-and-test, meaning-vectors]',
+      // A skipped required check counts as passing.
+      '    if: always()',
+    ]);
+  });
+
+  it('reads the event, the draft flag, the full input and both results', () => {
+    for (const line of [
+      `EVENT: ${expression('github.event_name')}`,
+      `DRAFT: ${expression('github.event.pull_request.draft')}`,
+      `FULL: ${expression('inputs.full')}`,
+      `MATRIX: ${expression('needs.build-and-test.result')}`,
+      `MEANING: ${expression('needs.meaning-vectors.result')}`,
+    ])
+      assert.ok(
+        job.some((l) => l.trim() === line),
+        line,
+      );
+  });
+
+  it('fails a draft, a dispatch without full, any other event and any job not successful', () => {
+    assert.ok(
+      text.includes(
+        'if [ "$EVENT" = pull_request ] && [ "$DRAFT" = true ]; then\n' +
+          '            echo "::error::draft pull request: the full matrix has not run — mark the pull request ready for review to run it"\n' +
+          '            exit 1',
+      ),
+    );
+    assert.ok(
+      text.includes(
+        'if [ "$EVENT" = workflow_dispatch ] && [ "$FULL" != true ]; then',
+      ),
+    );
+    assert.ok(
+      text.includes(
+        'if [ "$EVENT" != pull_request ] && [ "$EVENT" != workflow_dispatch ]; then',
+      ),
+    );
+    assert.ok(
+      text.includes(
+        'if [ "$MATRIX" != success ] || [ "$MEANING" != success ]; then',
+      ),
+    );
+    assert.equal(text.split('exit 1').length - 1, 4);
+  });
+});
+
+it('Release tests nothing again: it requires a successful full CI run of the tagged tree', () => {
   const lines = read('release.yml');
   const gate = lines
-    .slice(lines.indexOf('  full-ci:'), lines.indexOf('  test:'))
+    .slice(lines.indexOf('  full-ci:'), lines.indexOf('  release:'))
     .join('\n');
   assert.ok(gate.includes('actions: read'));
   assert.ok(gate.includes('contents: read'));
@@ -249,12 +322,14 @@ it('Release requires successful full CI on the tagged tree before its own tests'
     ),
   );
   assert.ok(gate.includes('runs?$query&status=success&per_page=100'));
-  assert.ok(gate.includes('.event == "workflow_dispatch"'));
+  // Any pull request run, whatever its head branch, and any dispatch.
   assert.ok(
     gate.includes(
-      '.event == "pull_request" and ((.head_branch // "") | startswith("release/"))',
+      'select(.event == "workflow_dispatch" or .event == "pull_request") | [.id, .head_sha] | @tsv',
     ),
   );
+  assert.ok(!gate.includes('head_branch'));
+  assert.ok(!lines.some((line) => line.includes('release/')));
   assert.ok(gate.includes('[.id, .head_sha] | @tsv'));
   assert.ok(
     gate.includes("commits/$GITHUB_SHA\" --jq '.commit.tree.sha // empty'"),
@@ -276,12 +351,24 @@ it('Release requires successful full CI on the tagged tree before its own tests'
   );
   assert.ok(gate.includes('for node in 22 24'));
   assert.ok(gate.includes('build-and-test ($os, $node)'));
-  assert.ok(gate.includes('dispatch CI with full=true on the tag'));
-  assert.equal(lines[lines.indexOf('  test:') + 1], '    needs: full-ci');
-  assert.equal(lines[lines.indexOf('  release:') + 1], '    needs: test');
+  assert.ok(
+    gate.includes(
+      'Run: gh workflow run ci.yml --ref $GITHUB_REF_NAME -f full=true — wait for all six cells to pass, then rerun Release.',
+    ),
+  );
+  // No test job: the jobs are the gate and the release, which needs it.
+  const jobs = lines
+    .slice(lines.indexOf('jobs:') + 1)
+    .filter((line) => /^ {2}[a-z-]+:$/.test(line));
+  assert.deepStrictEqual(jobs, ['  full-ci:', '  release:']);
+  assert.equal(lines[lines.indexOf('  release:') + 1], '    needs: full-ci');
+  assert.deepStrictEqual(
+    lines.filter((line) => line.trim().startsWith('run: npm')),
+    [],
+  );
 });
 
-for (const file of WORKFLOWS) {
+for (const file of TESTING) {
   describe(format('%s runs the install matrix in one cell', file), () => {
     const lines = read(file);
 
@@ -305,23 +392,15 @@ for (const file of WORKFLOWS) {
 
     it('the job runs where the gate assumes', () => {
       const text = lines.join('\n');
-      if (file === 'ci.yml') {
-        assert.ok(text.includes(`runs-on: ${expression('matrix.os')}`));
-        assert.ok(
-          text.includes('os: [ubuntu-latest, macos-latest, windows-latest]'),
-        );
-        // Every runner kind sets the concurrency its npm test passes.
-        for (const os of ['ubuntu-latest', 'macos-latest', 'windows-latest']) {
-          const at = lines.findIndex((line) => line.trim() === `- os: ${os}`);
-          assert.ok(at >= 0);
-          assert.equal(lines[at + 1]?.trim(), 'test-concurrency: 2');
-        }
-      } else {
-        const testJob = lines.slice(
-          lines.indexOf('  test:'),
-          lines.indexOf('  release:'),
-        );
-        assert.ok(testJob.includes('    runs-on: ubuntu-latest'));
+      assert.ok(text.includes(`runs-on: ${expression('matrix.os')}`));
+      assert.ok(
+        text.includes('os: [ubuntu-latest, macos-latest, windows-latest]'),
+      );
+      // Every runner kind sets the concurrency its npm test passes.
+      for (const os of ['ubuntu-latest', 'macos-latest', 'windows-latest']) {
+        const at = lines.findIndex((line) => line.trim() === `- os: ${os}`);
+        assert.ok(at >= 0);
+        assert.equal(lines[at + 1]?.trim(), 'test-concurrency: 2');
       }
       assert.ok(text.includes('node-version: [22, 24]'));
     });
@@ -347,7 +426,7 @@ it('the install matrix suite skips only on SKIP_INSTALL_MATRIX=true', () => {
  * neither, so the workflows install with `--ignore-scripts`. Nothing calls
  * `npx`, which fetches from the registry whatever it does not find installed.
  */
-for (const file of WORKFLOWS) {
+for (const file of TESTING) {
   describe(format('%s installs and runs nothing unreviewed', file), () => {
     const lines = read(file);
 
@@ -395,6 +474,12 @@ for (const file of WORKFLOWS) {
         [],
       );
     });
+  });
+}
+
+for (const file of WORKFLOWS) {
+  describe(format('%s caps its jobs and calls no npx', file), () => {
+    const lines = read(file);
 
     it('caps every job', () => {
       const body = lines.slice(lines.indexOf('jobs:') + 1);

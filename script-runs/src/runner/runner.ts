@@ -164,10 +164,22 @@ class Runner {
 function main(): void {
   process.on('disconnect', () => process.exit(0));
   const data: GuestData = { recordedPpid };
-  const guest = new Worker(path.join(__dirname, 'guest.js'), {
-    workerData: data,
-    resourceLimits: { stackSizeMb: GUEST_NATIVE_STACK_MB },
-  });
+  let guest: Worker;
+  try {
+    guest = new Worker(path.join(__dirname, 'guest.js'), {
+      workerData: data,
+      resourceLimits: { stackSizeMb: GUEST_NATIVE_STACK_MB },
+    });
+  } catch {
+    // Refused at creation — under `--permission` without `--allow-worker`,
+    // say: the run ends `failed` in fixed words, never Node's stack trace.
+    finish(
+      { type: 'failed', error: { message: QUICKJS_NOT_STARTED }, log: [] },
+      1,
+      [],
+    );
+    return;
+  }
   const runner = new Runner(guest);
   process.on('message', (raw: unknown) => runner.receive(raw));
 }

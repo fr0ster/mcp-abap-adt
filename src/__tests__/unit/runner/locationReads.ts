@@ -25,10 +25,18 @@
  *   not see; a module exporting one, used other than for a literal member
  *   (a computed key, passed whole, destructured) or loaded by `require` /
  *   `import()`, is refused;
- * - the operand of `typeof`: nothing is read.
+ * - the operand of `typeof`: nothing is read;
+ * - the module of `new Worker(…)` (`node:worker_threads`) or `fork(…)`
+ *   (`node:child_process`): a code load, accepted when the target is the
+ *   `.js` of a production source — the test build compiles that module
+ *   beside the others (`tsconfig.node-test.json`), nothing is placed for it,
+ *   and the suite that starts it proves it there; any other target is
+ *   refused.
  * Every other use of a location value is refused, and so is every other way
  * to the module's own location: `module`, `import.meta`, `createRequire`, a
- * `require` not called with one literal, an `import()` not called with one,
+ * `require` not called with one literal (`require.resolve` is taken only
+ * with a literal package name first, a load like `require`'s: a package name
+ * names no location of the module's own), an `import()` not called with one,
  * a `require` / `import()` of `module`, `node:module`, `process` or
  * `node:process`, and the members of `process` that name the program, by
  * symbol however they are reached (the global, a default, namespace or named
@@ -219,6 +227,8 @@ interface Known {
   /** `process.argv` and `process.mainModule`, the members naming the program. */
   argv: ts.Symbol | undefined;
   mainModule: ts.Symbol | undefined;
+  /** `Worker` of `node:worker_threads` and `fork` of `node:child_process`. */
+  entries: ReadonlySet<ts.Symbol>;
 }
 
 function knownSymbols(checker: ts.TypeChecker): Known {
@@ -277,6 +287,14 @@ function knownSymbols(checker: ts.TypeChecker): Known {
     ),
     argv: processType?.getProperty('argv'),
     mainModule: processType?.getProperty('mainModule'),
+    entries: new Set([
+      ...exportsOf(['worker_threads', 'node:worker_threads']).filter(
+        (symbol) => symbol.name === 'Worker',
+      ),
+      ...exportsOf(['child_process', 'node:child_process']).filter(
+        (symbol) => symbol.name === 'fork',
+      ),
+    ]),
   };
 }
 
@@ -293,6 +311,8 @@ export const WHY = {
   importMeta: 'import.meta, a location the scan does not resolve',
   createRequire: 'createRequire, a location the scan does not resolve',
   require: 'require not called with one literal',
+  entry:
+    'a module started by location that is not the .js of a production source',
   importCall: 'import() not called with one literal',
   argv: 'process.argv read where it can name the program',
   mainModule: 'process.mainModule, a location the scan does not resolve',
@@ -438,6 +458,22 @@ export function locationReads(
     return values;
   };
 
+  /**
+   * The module a worker or a child is started from by location: a code load
+   * when `target` is the `.js` of a production source, else refused.
+   */
+  const productionFiles: ReadonlySet<string> = new Set(
+    sources.map((file) => path.resolve(file)),
+  );
+  const started = (node: ts.Node, target: string): void => {
+    if (
+      !target.endsWith('.js') ||
+      !productionFiles.has(`${target.slice(0, -'.js'.length)}.ts`)
+    ) {
+      refuse(node, WHY.entry);
+    }
+  };
+
   /** `use` holds the location `target`: follow it to what is read. */
   const follow = (
     use: ts.Node,
@@ -490,7 +526,30 @@ export function locationReads(
         read(parent, target);
         return;
       }
+      if (
+        callee !== undefined &&
+        symbols.entries.has(callee) &&
+        parent.arguments[0] === node
+      ) {
+        started(node, target);
+        return;
+      }
       refuse(node, WHY.call);
+      return;
+    }
+    if (ts.isNewExpression(parent) && parent.arguments?.[0] === node) {
+      const constructed = parent.expression;
+      const symbol = ts.isIdentifier(constructed)
+        ? symbolOf(constructed)
+        : ts.isPropertyAccessExpression(constructed) &&
+            ts.isIdentifier(constructed.name)
+          ? symbolOf(constructed.name)
+          : undefined;
+      if (symbol !== undefined && symbols.entries.has(symbol)) {
+        started(node, target);
+        return;
+      }
+      refuse(node, WHY.unfollowed);
       return;
     }
     if (ts.isVariableDeclaration(parent) && parent.initializer === node) {
@@ -669,6 +728,31 @@ export function locationReads(
     }
   }
   for (const reference of referencesTo(symbols.require)) {
+    const access = reference.parent;
+    const resolveCall = access.parent;
+    const named =
+      ts.isPropertyAccessExpression(access) &&
+      access.expression === reference &&
+      access.name.text === 'resolve' &&
+      ts.isCallExpression(resolveCall) &&
+      resolveCall.expression === access
+        ? resolveCall.arguments[0]
+        : undefined;
+    if (named !== undefined) {
+      // `require.resolve` of a literal package name: a load like
+      // `require`'s; a relative or computed name stays refused.
+      if (
+        ts.isStringLiteralLike(named) &&
+        !named.text.startsWith('.') &&
+        !path.posix.isAbsolute(named.text) &&
+        !path.win32.isAbsolute(named.text)
+      ) {
+        loads.push({ node: resolveCall, specifier: named.text });
+      } else {
+        refuse(reference, WHY.require);
+      }
+      continue;
+    }
     const call = reference.parent;
     const first = ts.isCallExpression(call) ? call.arguments[0] : undefined;
     if (

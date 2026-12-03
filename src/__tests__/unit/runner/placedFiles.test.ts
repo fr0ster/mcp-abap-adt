@@ -214,6 +214,37 @@ describe('files production code reads beside itself', () => {
       WHY.require,
     );
     refusedForm(
+      'require.resolve of a computed name',
+      [
+        "const name = 'some-package';",
+        'export const A = require.resolve(name);',
+      ],
+      WHY.require,
+    );
+    refusedForm(
+      'a worker started from a file that is not a production module',
+      [
+        PATH,
+        "import { Worker } from 'node:worker_threads';",
+        "export const W = new Worker(path.join(__dirname, 'data.json'));",
+      ],
+      WHY.entry,
+    );
+    refusedForm(
+      'a child forked from a module no production source builds',
+      [
+        PATH,
+        "import { fork } from 'node:child_process';",
+        "fork(path.join(__dirname, 'missing.js'));",
+      ],
+      WHY.entry,
+    );
+    refusedForm(
+      'a location passed to another constructor',
+      [PATH, "export const U = new URL(path.join(__dirname, 'b.js'));"],
+      WHY.unfollowed,
+    );
+    refusedForm(
       'require of a computed name',
       ["const name = './x.json';", 'export const F: unknown = require(name);'],
       WHY.require,
@@ -277,6 +308,22 @@ describe('files production code reads beside itself', () => {
       ],
       WHY.unfollowed,
     );
+
+    it('clean: a package resolved by its literal name, a production module started by location', () => {
+      const { reads, unstated } = scan({
+        'pkg/src/started.ts': ['export {};'],
+        'pkg/src/starter.ts': [
+          PATH,
+          "import * as childProcess from 'node:child_process';",
+          "import { Worker } from 'node:worker_threads';",
+          "export const R = require.resolve('some-package', { paths: ['/x'] });",
+          "export const W = new Worker(path.join(__dirname, 'started.js'));",
+          "childProcess.fork(path.join(__dirname, 'started.js'));",
+        ],
+      });
+      assert.deepEqual(unstated, []);
+      assert.deepEqual(reads.targets, []);
+    });
 
     it('clean: what reads no location, and what the scan resolves', () => {
       const { reads, unstated } = scan({

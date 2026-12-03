@@ -1275,7 +1275,11 @@ class ReportingGroup extends BaseHandlerGroup {
   getHandlers(): HandlerEntry[] {
     return [
       {
-        toolDefinition: { name: 'Report', description: 'd' } as never,
+        toolDefinition: {
+          name: 'Report',
+          description: 'd',
+          inputSchema: z.object({}),
+        },
         call: async () => {
           this.observed = seen();
           return { content: [{ type: 'text', text: 'ok' }] };

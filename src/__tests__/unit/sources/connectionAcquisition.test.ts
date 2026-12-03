@@ -83,7 +83,10 @@ const PINNED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
     'bornAtStart(': 1,
   },
   'src/embeddable/BaseMcpServer.ts': {
-    '.getConnection(': 5,
+    // A tool call's two takes (the first, and the stale one taken again)
+    // are `admitAndExecute`'s, through its call site's `connections.get`,
+    // which is the instance's `getConnection` (spec §6.1).
+    '.getConnection(': 4,
     '.source.resolve(': 3,
     'birthEntry(': 3,
     'bornAtStart(': 1,

@@ -10,13 +10,10 @@ import {
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { HandlerContext } from '../handlers/interfaces.js';
 import {
-  type AbapGitAdmission,
   type AbapGitCall,
   type AbapGitRestrictionSignal,
-  admitAbapGitCall,
   NO_ABAPGIT_RESTRICTIONS,
   type RawAdmissionContext,
-  rawAbapGitRefusal,
 } from '../lib/abapGit/admission.js';
 import type { ApprovedEndpoint } from '../lib/abapGit/approvedEndpoints.js';
 import { abapGitServed } from '../lib/abapGit/availability.js';
@@ -27,18 +24,12 @@ import {
 import { installToolRequestSeam } from '../lib/abapGit/toolRequestSeam.js';
 import { isAbapGitTool } from '../lib/abapGit/tools.js';
 import type { IAccessChecks } from '../lib/access/accessChecks.js';
-import {
-  accessCallOf,
-  checkedArgumentsOf,
-} from '../lib/access/checkedArguments.js';
-import { refusalOf } from '../lib/access/listedAccessChecks.js';
-import { lazyPackageReader } from '../lib/access/packageReader.js';
+import { checkedArgumentsOf } from '../lib/access/checkedArguments.js';
 import {
   isLatched,
   registerActiveTool,
   shutdownRefusalAnswer,
 } from '../lib/activeTools.js';
-import { runWithAdtFailureReader } from '../lib/adtFailureReading.js';
 import {
   AdtHeaderPairs,
   type AdtHeaderPort,
@@ -79,37 +70,26 @@ import {
   BACKGROUND_INVALID_WORDS,
   backgroundObjectOf,
   isBackgroundRunTool,
-  isBackgroundTool,
   longToolInTheCall,
   readBackground,
   readObjectOf,
   runToolsOf,
-  withoutBackground,
 } from '../lib/backgroundRuns/tools.js';
 import {
   type BatchAvailability,
   createBatchAvailability,
 } from '../lib/batch/availability.js';
-import {
-  endsBatch,
-  isEnvelopeTool,
-  runsBesideBatch,
-} from '../lib/batch/batchTools.js';
+import { isEnvelopeTool, runsBesideBatch } from '../lib/batch/batchTools.js';
 import { eligible } from '../lib/batch/eligibility.js';
 import {
   envelopedDescription,
   envelopeSurfaceOf,
 } from '../lib/batch/envelopeSurface.js';
 import {
-  type EnvelopeArgs,
   type EnvelopeCall,
-  envelopeArgsOf,
-  envelopeRefusal,
-  envelopeSchemaOf,
   envelopeTarget,
   recordOf,
 } from '../lib/batch/envelopeTools.js';
-import { batchRefusal, endWithFailure } from '../lib/batch/execute.js';
 import type {
   BatchAnswer,
   InstanceBatch,
@@ -131,7 +111,6 @@ import {
   OUTSIDE_BATCH_SENTENCE,
   withBatchSentence,
 } from '../lib/batch/sentence.js';
-import { runWithCallTransport } from '../lib/callTransport.js';
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
 import {
   admitOnKind,
@@ -183,14 +162,7 @@ import {
   searchMeta,
   statedEnvironment,
 } from '../lib/listedTool.js';
-import { runLongCall } from '../lib/longCall.js';
-import {
-  BACKGROUND_NOT_FOR_RUN_WORDS,
-  isLongRead,
-  isLongTool,
-  readLongBackground,
-  statesBackground,
-} from '../lib/longTools.js';
+import { isLongTool, readLongBackground } from '../lib/longTools.js';
 import {
   closeOwnedConnections,
   endConnection,
@@ -243,7 +215,7 @@ import {
   type ReadBufferScope,
 } from '../lib/sourceParts/readBuffer.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
-import { HeldLocks, lockNotHeldWords } from '../lib/state/heldLocks.js';
+import { HeldLocks } from '../lib/state/heldLocks.js';
 import {
   InstanceState,
   type StateLogger,
@@ -251,20 +223,13 @@ import {
 } from '../lib/state/InstanceState.js';
 import type { StateIdleBound } from '../lib/state/idleBound.js';
 import type { LongSession, LongSessionPort } from '../lib/state/longSession.js';
-import {
-  withoutStateHandle,
-  withStateHandle,
-} from '../lib/state/stateHandleArgument.js';
+import { withStateHandle } from '../lib/state/stateHandleArgument.js';
 import {
   getStatedSystemContext,
   type IAdtSystemContext,
   systemContextFromConfiguration,
 } from '../lib/systemContext.js';
-import {
-  type AbapSystemKind,
-  declareSystemKind,
-  statedSystemKind,
-} from '../lib/systemKind.js';
+import { type AbapSystemKind, statedSystemKind } from '../lib/systemKind.js';
 import {
   isErrorResult,
   normalizeToolContent,
@@ -272,6 +237,13 @@ import {
 } from '../lib/toolResult.js';
 import { readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
+import {
+  admitAndExecute,
+  type CallSite,
+  callHandler,
+  rawRefusal,
+  type SiteTool,
+} from './admission/admitAndExecute.js';
 import type {
   ConnectionContext,
   ResolvedConnection,
@@ -325,25 +297,6 @@ interface BuiltConnection {
 const heldFlows = new AsyncLocalStorage<
   ReadonlyMap<object, IAbapConnection | null>
 >();
-
-/**
- * Whether a call of `tool` works on a connection of its own and takes no
- * place in the instance's main flow: a background run, a listed long read,
- * a debugger tool whose SAP work is on the debugger's own connections. Read
- * only for a handler group's tools, whose handlers are known: a callback a
- * registry registers itself always takes its turn.
- */
-function worksOnOwnConnection(
-  tool: string,
-  args: ToolArgs,
-  inBackground: boolean,
-): boolean {
-  return (
-    inBackground ||
-    (isLongTool(tool) && isLongRead(tool, args)) ||
-    isDebuggerOwnConnectionTool(tool)
-  );
-}
 
 /**
  * Whether `registry` is a composite one, typed by its default group type:
@@ -471,10 +424,16 @@ export abstract class BaseMcpServer extends McpServer {
   private bornOnce = false;
 
   /**
-   * The abapGit tools this instance registered (spec §4.5): always listed,
-   * served only where the system the call reaches serves abapGit.
+   * The tools this instance registered from a handler group, as its call
+   * site holds them (spec §6.1 step 1): every call of one is admitted and
+   * executed by `admitAndExecute`. The abapGit tools among them are always
+   * listed, served only where the system the call reaches serves abapGit
+   * (spec §4.5).
    */
-  private readonly abapGitTools = new Set<string>();
+  private readonly siteTools = new Map<string, SiteTool>();
+
+  /** The instance's call site, built on its first use (`callSite`). */
+  private instanceSite: CallSite | undefined;
 
   /**
    * The approved git endpoints the host configured (stdio: the
@@ -928,15 +887,9 @@ export abstract class BaseMcpServer extends McpServer {
       // The abapGit admission's raw steps on the request as it came, before
       // the SDK validates it (spec §4.4): a denied action, an undeclared
       // `background`, the import refusal, a blank package.
-      refusedCall: (tool, args) => {
-        if (!this.abapGitTools.has(tool)) return undefined;
-        const refused = rawAbapGitRefusal(
-          { tool, args },
-          this.abapGitRestrictions,
-          this.rawAdmissionContext(),
-        );
-        return refused === undefined ? undefined : this.refusalAnswer(refused);
-      },
+      // The same step the call site's admission runs (`rawRefusal`, spec
+      // §6.1 step 2), on a tool of its set.
+      refusedCall: (tool, args) => rawRefusal(this.callSite(), tool, args),
     });
     // The session's end: the transport closed (the SDK calls the protocol's
     // `onclose` once per transport). It is the instance's close
@@ -2316,421 +2269,6 @@ export abstract class BaseMcpServer extends McpServer {
             this.readOnlyTools === undefined
               ? undefined
               : checkedArgumentsOf(entry.toolDefinition, this.readOnlyTools);
-          const runCall = async (
-            args: ToolArgs,
-            signal: AbortSignal,
-            envelope?: EnvelopeArgs,
-          ) => {
-            // A call that names an envelope (spec §5.2): refused unless an
-            // envelope admits the tool, and refused for an envelope not of
-            // this session — before anything else, a connection included.
-            if (envelope?.present === true) {
-              const name = entry.toolDefinition.name;
-              if (envelopeSentence(name) === undefined) {
-                return this.refusalAnswer(
-                  new ServerRefusal(
-                    'envelope_not_recordable',
-                    envelopeNotRecordableWords(name),
-                  ),
-                );
-              }
-              const refused = envelopeRefusal(
-                this.envelopeContext(),
-                typeof envelope.handle === 'string' ? envelope.handle : '',
-              );
-              if (refused !== undefined) return this.refusalAnswer(refused);
-              if (envelope.background) {
-                return this.refusalAnswer(
-                  new ServerRefusal('batch_no_background'),
-                );
-              }
-            }
-            const recordInto =
-              envelope?.present === true && typeof envelope.handle === 'string'
-                ? envelope.handle
-                : undefined;
-            // A tool that works on no connection (the leftover-session
-            // tools): called without one being built or connected first.
-            if (
-              entry.connectionless === true ||
-              (typeof entry.connectionless === 'function' &&
-                entry.connectionless(args))
-            ) {
-              // While a batch is open such a tool is not served: it is
-              // neither a batch tool nor recordable.
-              if (this.batchOpenFor(entry.toolDefinition.name)) {
-                return this.refusalAnswer(
-                  new ServerRefusal(
-                    'batch_not_recordable',
-                    batchNotServedWords(entry.toolDefinition.name),
-                  ),
-                );
-              }
-              return this.runConnectionless(entry.call, args, signal);
-            }
-            let inUse: IAbapConnection | undefined;
-            let leaveFlow: (() => void) | undefined;
-            // The batch an end call (`HandlerBatch` end, `DebugBatchEnd`) ends: the one
-            // of its kind open when it came.
-            const endingKind = endsBatch(entry.toolDefinition.name, args);
-            const ending =
-              endingKind !== undefined ? this.batch?.opened() : undefined;
-            // An end with nothing to end is refused before a connection is
-            // taken (spec §5.2 step 1).
-            const nothingToEnd =
-              endingKind !== undefined
-                ? batchRefusal(this.batch, endingKind)
-                : undefined;
-            if (nothingToEnd !== undefined) {
-              return this.refusalAnswer(nothingToEnd);
-            }
-            // A call under a lock handle this instance does not hold is
-            // refused before a connection is taken: nothing is sent, no
-            // logon either — an unknown handle and another instance's alike.
-            const lockHandle = entry.heldLockOf?.(args);
-            if (lockHandle !== undefined && !this.heldLocks.holds(lockHandle)) {
-              return return_error(new Error(lockNotHeldWords(this.heldLocks)));
-            }
-            // A listed long tool's run mode (HandlerGet's run parts) is read
-            // in the call: a `background` on it is refused, nothing sent.
-            const longTool = isLongTool(entry.toolDefinition.name);
-            const longRead =
-              longTool && isLongRead(entry.toolDefinition.name, args);
-            if (longTool && !longRead && statesBackground(args)) {
-              return return_error(new Error(BACKGROUND_NOT_FOR_RUN_WORDS));
-            }
-            try {
-              // A run tool's `background` is the wrapper's: read, refused
-              // when it is not a boolean or when the host gave no strategy —
-              // before any connection — and never handed to the handler. A
-              // listed long read's is too: `true` by default, in the call
-              // when the host gave no strategy or a batch is open.
-              // A call recorded into an envelope never runs in the
-              // background: it is recorded, in the main flow.
-              const runsInBackground =
-                recordInto !== undefined
-                  ? false
-                  : isBackgroundTool(entry.toolDefinition.name)
-                    ? this.backgroundRequested(args)
-                    : longRead &&
-                      this.longReadInBackground(
-                        entry.toolDefinition.name,
-                        args,
-                      );
-              const handlerArgs =
-                isBackgroundTool(entry.toolDefinition.name) || longTool
-                  ? withoutBackground(args)
-                  : args;
-              // The call's connection and its turn, taken once: by the access
-              // checks' package reader when it reads first, else here.
-              const acquire = async () => {
-                // Get connection from context (this.connectionContext), with
-                // the call's signal (the session's end).
-                let connection = await this.getConnection(signal);
-                inUse = connection;
-                // One instance, one connection, one main flow: a call that works
-                // on the instance's connection waits until the call before it
-                // settled, whatever the client sends at once. Entered after the
-                // connection is ready, so concurrent callers still share one
-                // connect(). A background run and a listed long read work
-                // on a connection of their own and take no place in it; so do the
-                // debugger tools whose SAP work is on the debugger's own
-                // connections — their sends on this one (`onMainConnection`)
-                // still take their turn.
-                // While a batch is open every call but a batch tool's takes its
-                // turn: a recorded call is recorded in call order, a refused one
-                // is refused there — a long read in batch mode gets no
-                // connection of its own. The debugger batch is the debugger
-                // tools': they keep working outside the flow, their numbers
-                // in record order (spec §7).
-                const ownConnection =
-                  recordInto === undefined &&
-                  (!this.batchOpenFor(entry.toolDefinition.name) ||
-                    this.inDebuggerBatch(entry.toolDefinition.name)) &&
-                  worksOnOwnConnection(
-                    entry.toolDefinition.name,
-                    args,
-                    runsInBackground,
-                  );
-                if (!ownConnection) {
-                  leaveFlow = await this.enterMainFlow(signal);
-                  // The connection this call took before it waited may be one
-                  // whose session SAP already lost while the call ahead ran. It
-                  // is given back and the instance's connection taken again —
-                  // inside the flow, before the tool runs — so a queued batch
-                  // does not fail on the one lost session.
-                  if (this.isStaleBuilt(connection)) {
-                    inUse = undefined;
-                    this.connectionReleased(connection);
-                    connection = await this.getConnection(signal);
-                    inUse = connection;
-                  }
-                }
-                // The connection's system information, asked before the tool
-                // runs when it has none; its failure is this call's answer, and
-                // the tool never runs twice.
-                const before = await this.systemBeforeTool(
-                  connection,
-                  leaveFlow !== undefined,
-                  signal,
-                  (taken) => {
-                    inUse = taken;
-                  },
-                );
-                connection = before.connection;
-                const system = before.system;
-                // The call's destination's port, whichever connection
-                // its reads go on (a long read's own one included).
-                const batchAvailability = this.batchAvailabilityOf(connection);
-                // The variant of the call's ADT client: the kind this server
-                // states, for a connection the factory did not build.
-                declareSystemKind(connection, this.systemType);
-                return { connection, system, batchAvailability };
-              };
-              let taken: ReturnType<typeof acquire> | undefined;
-              const take = () => {
-                taken ??= acquire();
-                return taken;
-              };
-              // An abapGit call's one admission point (spec §4.3–§4.5,
-              // §5.1), whether or not access checks are configured: its raw
-              // steps again, then availability (decided here only: the
-              // tools are always listed), the R1 pre-read, the package
-              // check, the run-log pairing and the endpoint binding —
-              // before foreground or background dispatch. A refused call
-              // sends nothing but what admission read.
-              const abapGitTool = isAbapGitTool(entry.toolDefinition.name);
-              let abapGitAdmission: AbapGitAdmission | undefined;
-              if (abapGitTool) {
-                const verdict = await admitAbapGitCall(
-                  { tool: entry.toolDefinition.name, args },
-                  this.abapGitRestrictions,
-                  {
-                    ...this.rawAdmissionContext(),
-                    connection: async () => (await take()).connection,
-                    served: (connection) => this.abapGitServedOn(connection),
-                    endpoints: () => this.abapGitEndpointsOfCall(),
-                    accessChecks: this.accessChecks,
-                    packageReader: () =>
-                      lazyPackageReader(
-                        async () => (await take()).connection,
-                        this.logger,
-                        signal,
-                      ),
-                    logger: this.logger,
-                  },
-                );
-                if ('refused' in verdict) {
-                  return this.refusalAnswer(verdict.refused);
-                }
-                abapGitAdmission = verdict.admitted;
-              }
-              // The access checks (spec §3.2): once, before the call takes
-              // its connection; a refused call takes none, sends nothing and
-              // takes no batch number. A strategy that reads takes the call's
-              // connection through the reader, and the call goes on with it.
-              // An abapGit call was checked by its admission.
-              const accessCall =
-                this.accessChecks === undefined ||
-                checked === undefined ||
-                abapGitTool
-                  ? undefined
-                  : accessCallOf(entry.toolDefinition.name, checked, args);
-              if (this.accessChecks !== undefined && accessCall !== undefined) {
-                const verdict = await this.accessChecks.check(
-                  accessCall,
-                  lazyPackageReader(
-                    async () => (await take()).connection,
-                    this.logger,
-                    signal,
-                  ),
-                );
-                if (!verdict.allowed) {
-                  return this.refusalAnswer(refusalOf(verdict));
-                }
-              }
-              const { connection, system, batchAvailability } = await take();
-              const context: HandlerContext = {
-                connection,
-                logger: this.logger,
-                adtHeaders: this.adtHeadersOf(connection),
-                state: this.state,
-                debugger: () => this.takeDebugger(),
-                onMainConnection: (send) => this.onMainConnection(signal, send),
-                ...(this.batch !== undefined ? { batch: this.batch } : {}),
-                ...this.envelopeContext(),
-                ...(batchAvailability !== undefined
-                  ? { batchAvailability }
-                  : {}),
-                ...this.searchStrategies(),
-                heldLocks: this.heldLocks,
-                ...this.readBufferContext(),
-                ...(abapGitAdmission !== undefined ? { abapGitAdmission } : {}),
-                ...(this.longSessionPort !== undefined
-                  ? { longSession: this.longSessionPort }
-                  : {}),
-                ...(this.systemType !== undefined
-                  ? { systemType: this.systemType }
-                  : {}),
-                ...(this.leftoverSessions !== undefined
-                  ? { sessionFiles: this.leftoverSessions }
-                  : {}),
-              };
-
-              // If handler expects context+args (preferred), pass both.
-              // Otherwise, update group context and call with args only for backward compatibility.
-              // NOTE: Always await the handler result to ensure we get the resolved value for normalization
-              // Both branches run inside withKnownSystemContext: the
-              // responsible/master system are what the system names
-              // (src/lib/requestSystemResolution.ts), over anything stated.
-              // The destination's own .env enters the scope first, below the
-              // request's headers; it stands only where an on-premise system
-              // has no systeminformation.
-              // The whole call runs in the request signal scope, and
-              // a call whose signal aborted before its tool starts — after
-              // the connection is ready, after the system lookup — never
-              // reaches the tool.
-              const holdsFlow = leaveFlow !== undefined;
-              const resolved = <T>(fn: () => Promise<T>) =>
-                this.inHeldFlow(holdsFlow, context.connection, () =>
-                  runWithRequestSignal(signal, () =>
-                    withDestinationSystemContext(
-                      this.statedContextOf(context.connection),
-                      () =>
-                        // Asked before the tool (`systemBeforeTool`):
-                        // nothing is sent here.
-                        withKnownSystemContext(system, () => {
-                          throwIfRequestAborted(signal);
-                          // The call's own transport request, for the
-                          // failure renderer's transport hint.
-                          return runWithCallTransport(args, fn);
-                        }),
-                    ),
-                  ),
-                );
-              // An envelope (read inside the call's turn): the call is
-              // recorded into it, before any open batch is looked at.
-              if (recordInto !== undefined) {
-                return await this.recordIntoEnvelope({
-                  tool: entry.toolDefinition.name,
-                  call: entry.call,
-                  context,
-                  args: handlerArgs,
-                  holdsFlow,
-                  runsInBackground,
-                  system,
-                  handle: recordInto,
-                });
-              }
-              // Batch mode (read inside the call's turn): an eligible call is
-              // recorded, every other refused — before any handler is chosen.
-              if (this.batchOpenFor(entry.toolDefinition.name)) {
-                return await this.recordCall({
-                  tool: entry.toolDefinition.name,
-                  call: entry.call,
-                  context,
-                  args: handlerArgs,
-                  askedBackground: longRead && args.background === true,
-                  holdsFlow,
-                  runsInBackground,
-                  system,
-                  signal,
-                });
-              }
-              let handlerPromise: Promise<ToolResultLike>;
-              if (runsInBackground) {
-                // A background run — a code run, or a listed long read — on
-                // its one connection of its own (the read's handler runs on
-                // it directly, no `runLongCall`), answered at once with its
-                // handle; its answer goes to the strategy.
-                handlerPromise = resolved(() =>
-                  this.startBackground(
-                    entry.toolDefinition.name,
-                    longRead ? 'read' : 'code',
-                    entry.call,
-                    context,
-                    handlerArgs,
-                    signal,
-                  ),
-                );
-              } else if (longRead) {
-                // A listed long tool in the call: a read on a connection of
-                // its own, logged off after the answer.
-                handlerPromise = resolved(() =>
-                  runLongCall({
-                    name: entry.toolDefinition.name,
-                    connection,
-                    logger: this.logger,
-                    run: (own) =>
-                      callHandler(
-                        entry.call,
-                        { ...context, connection: own },
-                        handlerArgs,
-                      ),
-                  }),
-                );
-              } else {
-                // On the instance's connection, a handler's failure is read
-                // by the instance first (`readAdtFailure`).
-                handlerPromise = resolved(() =>
-                  holdsFlow
-                    ? runWithAdtFailureReader(
-                        (failed) => this.readAdtFailure(failed),
-                        () => entry.call(context, handlerArgs),
-                      )
-                    : entry.call(context, handlerArgs),
-                );
-              }
-
-              const result = await handlerPromise;
-
-              // Shared with BaseHandlerGroup so the two registration paths
-              // cannot drift apart.
-              const content = normalizeToolContent(result);
-
-              // A failed tool returns an isError result — it does not throw.
-              // Throwing would make the SDK re-wrap the text with "MCP error -32603: ".
-              if (isErrorResult(result)) {
-                // the batch end answering its own error: every number of its
-                // batch answers the same (spec §5.3).
-                if (this.batch !== undefined && ending !== undefined) {
-                  endWithFailure(
-                    this.batch,
-                    { content, isError: true },
-                    ending,
-                  );
-                }
-                return { content, isError: true };
-              }
-
-              return { content };
-            } catch (error) {
-              // The failure reader first: a chain failure or the
-              // server's own refusal is answered as the failure answer, its diagnostics on
-              // stderr only.
-              // The reader may be an override or a host's: guarded, so its
-              // own throw answers fixed words, never itself.
-              // An uncaught throw (connection setup, handler, transport) becomes a
-              // structured result. return_error extracts the ADT response body,
-              // which the SDK's own error.message would discard.
-              const failed = this.refusalAnswer(error);
-              // the batch end failing before `execute()` — taking the connection,
-              // the system lookup — ends batch mode with no map: every number
-              // answers this failure, as the call answers it; nothing is
-              // sent. Failing after (its own error thrown: a credential
-              // refusal, `batch_parts_mismatch`, `batch_unsplit`), its batch
-              // has already ended with no map, and its numbers answer this
-              // same answer. A batch begun since is not this call's to end.
-              if (this.batch !== undefined && ending !== undefined) {
-                endWithFailure(this.batch, failed, ending);
-              }
-              return failed;
-            } finally {
-              if (inUse !== undefined) this.connectionReleased(inUse);
-              leaveFlow?.();
-            }
-          };
-
           // The host's `state_handle` declaration, where it states one and
           // the tool declares none of its own: the argument routes the call
           // (the pool) and reaches no handler — the handler gets the
@@ -2766,45 +2304,20 @@ export abstract class BaseMcpServer extends McpServer {
           // `envelope_handle` and looseness are the dispatch's.
           promptTools.push({ definition, inputSchema: withHandle });
 
-          // Tracked from its entry, with its own request signal (`trackCall`).
+          // The tool as the call site holds it: every call of it — the
+          // model's, through the registered callback below, and a script
+          // run's — admitted and executed by one function (spec §6.1).
           const toolName = entry.toolDefinition.name;
+          this.siteTools.set(toolName, {
+            entry,
+            inputSchema,
+            checked,
+            stateHandleDeclared: declared,
+            envelopeDeclared: enveloping?.declared,
+          });
           const wrappedHandler = (args: ToolArgs) =>
-            this.trackCall(toolName, async (signal) => {
-              // An envelope execute takes its envelope as it arrives (spec
-              // §6.1 step 1): the owner and the session checked before a
-              // connection is taken — a refused execute sends nothing, not
-              // even a logon —, the envelope reserved in arrival order, and
-              // given back when the execution ends before its claim.
-              if (toolName === 'ExecuteReadEnvelope') {
-                const reserved = this.reserveEnvelope(args.envelope_handle);
-                if ('refused' in reserved) {
-                  return this.refusalAnswer(reserved.refused);
-                }
-                try {
-                  return await runCall(
-                    declared ? withoutStateHandle(args) : args,
-                    signal,
-                  );
-                } finally {
-                  this.envelopes?.release(reserved.envelope);
-                }
-              }
-              // A core tool's loose schema keeps every key the call gave:
-              // `envelope_handle` and `background` are read, then every key
-              // its own schema does not declare is dropped (spec §5.2).
-              const envelope =
-                enveloping === undefined
-                  ? undefined
-                  : envelopeArgsOf(args, enveloping.declared);
-              const given = envelope?.args ?? args;
-              return runCall(
-                declared ? withoutStateHandle(given) : given,
-                signal,
-                envelope,
-              );
-            });
+            admitAndExecute(this.callSite(), toolName, args);
           if (isAbapGitTool(entry.toolDefinition.name)) {
-            this.abapGitTools.add(entry.toolDefinition.name);
             this.abapGitSchemas.set(
               entry.toolDefinition.name,
               schemaOn(
@@ -3757,6 +3270,85 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
+   * The instance's call site (spec §6.1): every dependency of a tool call's
+   * admission and execution, taken from this instance — its tool set, its
+   * registration of active calls (`trackCall`), its connection source and
+   * main flow, its batch and envelopes, its access checks and abapGit
+   * restrictions. Built once, on first use; each member reads the instance
+   * when it is called, so an override of a protected member applies.
+   */
+  protected callSite(): CallSite {
+    this.instanceSite ??= {
+      tools: this.siteTools,
+      track: <T>(name: string, run: (signal: AbortSignal) => Promise<T>) =>
+        this.trackCall(name, run),
+      refusalAnswer: (error) => this.refusalAnswer(error),
+      logger: this.logger,
+      state: this.state,
+      heldLocks: this.heldLocks,
+      systemType: this.systemType,
+      accessChecks: this.accessChecks,
+      abapGit: {
+        restrictions: this.abapGitRestrictions,
+        rawContext: () => this.rawAdmissionContext(),
+        servedOn: (connection) => this.abapGitServedOn(connection),
+        endpoints: () => this.abapGitEndpointsOfCall(),
+      },
+      envelopes: {
+        context: () => this.envelopeContext(),
+        reserve: (handle) => this.reserveEnvelope(handle),
+        release: (envelope) => this.envelopes?.release(envelope),
+        record: (call) => this.recordIntoEnvelope(call),
+      },
+      batch: {
+        owner: this.batch,
+        openFor: (tool) => this.batchOpenFor(tool),
+        inDebuggerBatch: (tool) => this.inDebuggerBatch(tool),
+        record: (call) => this.recordCall(call),
+      },
+      background: {
+        requested: (args) => this.backgroundRequested(args),
+        longReadInBackground: (tool, args) =>
+          this.longReadInBackground(tool, args),
+        start: (tool, kind, call, context, args, signal) =>
+          this.startBackground(tool, kind, call, context, args, signal),
+      },
+      runConnectionless: (call, args, signal) =>
+        this.runConnectionless(call, args, signal),
+      connections: {
+        get: (signal) => this.getConnection(signal),
+        enterMainFlow: (signal) => this.enterMainFlow(signal),
+        isStale: (connection) => this.isStaleBuilt(connection),
+        released: (connection) => this.connectionReleased(connection),
+        systemBeforeTool: (connection, holdsFlow, signal, taken) =>
+          this.systemBeforeTool(connection, holdsFlow, signal, taken),
+        batchAvailabilityOf: (connection) =>
+          this.batchAvailabilityOf(connection),
+        adtHeadersOf: (connection) => this.adtHeadersOf(connection),
+        onMainConnection: <T>(
+          signal: AbortSignal,
+          send: (connection: IAbapConnection) => Promise<T>,
+        ) => this.onMainConnection(signal, send),
+        inHeldFlow: <T>(
+          holds: boolean,
+          connection: IAbapConnection | undefined,
+          fn: () => T,
+        ) => this.inHeldFlow(holds, connection, fn),
+        statedContextOf: (connection) => this.statedContextOf(connection),
+        readAdtFailure: (failed) => this.readAdtFailure(failed),
+      },
+      handlerParts: {
+        debugger: () => this.takeDebugger(),
+        searchStrategies: () => this.searchStrategies(),
+        readBuffer: () => this.readBufferContext(),
+        longSession: this.longSessionPort,
+        sessionFiles: this.leftoverSessions,
+      },
+    };
+    return this.instanceSite;
+  }
+
+  /**
    * One tool call, tracked from its entry — before the connection is
    * acquired — so idle() cannot miss a call still acquiring its connection.
    * The same entry and end are the user activity the state's idle bound
@@ -3986,18 +3578,6 @@ export abstract class BaseMcpServer extends McpServer {
       },
     });
   }
-}
-
-/**
- * Calls an entry's handler with `context`, in the call's own transport
- * request scope (the failure renderer's transport hint, `callTransport.ts`).
- */
-function callHandler(
-  call: HandlerEntry['call'],
-  context: HandlerContext,
-  args: ToolArgs,
-): Promise<ToolResultLike> {
-  return runWithCallTransport(args, () => call(context, args));
 }
 
 /**

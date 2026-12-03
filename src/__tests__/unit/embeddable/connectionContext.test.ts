@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
+import * as z from 'zod';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type {
   ConnectionContext,
@@ -96,7 +97,11 @@ const reportingRegistry = new CompositeHandlersRegistry([
     registerHandlers: () => {},
     getHandlers: (): HandlerEntry[] => [
       {
-        toolDefinition: { name: 'Report', description: 'd' } as never,
+        toolDefinition: {
+          name: 'Report',
+          description: 'd',
+          inputSchema: z.object({}),
+        },
         call: (async () => {
           const seen = getStatedSystemContext();
           return {

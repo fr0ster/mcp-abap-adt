@@ -239,8 +239,8 @@ or a base that moved, tests again). `merge-ready` — the required check — fai
 full matrix ran and every job passed, and then records the tested tree as the artifact
 `tested-tree-<tree>`. The version bump goes into the change's PR; keep it up to date with
 main, merge with a merge commit, tag it. Release runs no tests: `scripts/ci/release-gate.ts`
-finds the run by that artifact and trusts only the merged PR's own run (its head the
-merge's second parent) or a dispatch on the tag; the lockfile is audited again. If main
+finds the run by that artifact and trusts only the run of the PR merged into the tag (its
+head the merge's second parent, the PR's merge commit the tag) or a dispatch on the tag; the lockfile is audited again. If main
 moved before the merge, or the merge was a squash/rebase, dispatch full CI on the tag.
 
 `release:dry` reporting `Published: 18  Skipped: 0` says the tarballs build. It

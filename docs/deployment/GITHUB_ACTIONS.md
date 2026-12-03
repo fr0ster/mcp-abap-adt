@@ -98,9 +98,11 @@ merged.
 1. `full-ci` — `scripts/ci/release-gate.ts` (run by Node 24 as it is; unit-tested in
    `src/__tests__/unit/ci/releaseGate.test.ts` against a mocked GitHub) finds that run: it reads
    the tagged commit's tree and looks up the artifact `tested-tree-<tree>` directly (every page,
-   expired ones skipped; no scan of runs). A hit counts only when its run is a `ci.yml` run that
-   concluded `success` and is the tagged commit's producer — a `pull_request` run whose head is the
-   tagged merge commit's second parent, or a `workflow_dispatch` run on the tagged commit — and
+   expired ones skipped; no scan of runs). A hit counts only when its run is a `ci.yml` run (by
+   workflow id) that concluded `success` and is the tagged commit's producer — a `pull_request`
+   run of the PR merged into the tag (its head the merge's second parent; the PR, into the
+   default branch, merged with the tag as its merge commit and that head as its head), or a
+   `workflow_dispatch` run on the tagged commit — and
    when, in the attempt read (re-read afterwards: unchanged and still `success`), all six
    `build-and-test (os, node)` jobs succeeded with their `Run tests` step successful and
    `merge-ready` succeeded. The trust model is in [RELEASE.md](./RELEASE.md). None found: it

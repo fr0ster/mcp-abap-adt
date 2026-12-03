@@ -121,12 +121,14 @@ branches.
    `gh workflow run ci.yml --ref v<version> -f full=true`), wait for all six cells, then rerun
    Release. It runs no tests of its own; it audits the lockfile again.
 
-   **Trust model.** The evidence comes only from the merged pull request's own run — a
-   `pull_request` run whose head is the second parent of the tagged merge commit, so its
-   workflow and code are exactly the PR that was reviewed and merged — or from a
-   `workflow_dispatch` run on the tagged commit itself (the workflow of the tagged, reviewed
-   commit). A run of a branch that was not merged, or of any other event, is never accepted,
-   whatever tree it tested. Merge with a merge commit (`gh pr merge --merge`): the repository
+   **Trust model.** The evidence comes only from the run of the pull request merged into the
+   tag — a `pull_request` run of `ci.yml` (by workflow id) whose head is the second parent of
+   the tagged merge commit, where a PR into the default branch is merged with the tagged commit
+   as its `merge_commit_sha` and that head as its `head.sha`, so the run's workflow and code are
+   exactly the PR that was reviewed and merged — or from a `workflow_dispatch` run on the tagged
+   commit itself (the workflow of the tagged, reviewed commit). A run of a branch that was not
+   merged, of a stacked PR into another base, or of any other event, is never accepted, whatever
+   tree it tested. Merge with a merge commit (`gh pr merge --merge`): the repository
    also allows squash and rebase merges, and their commit has no second parent, so the gate
    fails closed with the dispatch hint — dispatch CI with `full=true` on the tag, then rerun
    Release.
@@ -221,8 +223,8 @@ branches.
   the tarballs (`--ignore-scripts`) that runs each of the twelve bins' `--version` and `--help`,
   the twelve Docker images built from those tarballs and checked (`scripts/ci/check-images.mjs`),
   and the Glama reference images (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) once their pinned `core` is on npm.
-- `release.yml` (tag `v*.*.*`): requires a successful full CI run — any pull request's or a
-  dispatch — that tested the tagged commit's tree (`scripts/ci/release-gate.ts`, by the
+- `release.yml` (tag `v*.*.*`): requires a successful full CI run — of the pull request merged
+  into the tag, or of a dispatch on the tag — that tested the tagged commit's tree (`scripts/ci/release-gate.ts`, by the
   `tested-tree-<tree>` artifact), and `npm audit --package-lock-only --audit-level=moderate`,
   then a GitHub Release (`softprops/action-gh-release`, generated notes). It runs no tests.
 

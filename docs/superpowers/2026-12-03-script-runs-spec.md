@@ -122,7 +122,12 @@ The runner evaluates the body as an async function and drives QuickJS itself:
    `running` until it is stopped; nothing detects it, no timer.
 
 Running one job per call is scheduling, not a limit: the pump runs every job there is until the
-promise settles. No QuickJS memory limit, no instruction limit. QuickJS's interrupt handler
+promise settles. No QuickJS memory limit, no instruction limit. **The guest's call stack has the size
+Node's has (about 1 MB, `runtime.setMaxStackSize`)**: a recursion too deep is the guest's own
+`InternalError: stack overflow`, catchable, and ends the run `failed` with the script's stack like
+any throw — a property of every JS engine, not a limit on the run (owner's decision). The host's
+conversions (the JSON rule, the wire validation) are iterative, so a deep value the script built
+converts at any depth. QuickJS's interrupt handler
 serves one purpose only, the parent check (§5.5). A fault of the runner itself (a QuickJS
 exception outside the guest, a malformed message from the parent) sends `failed` with fixed
 words and exits.

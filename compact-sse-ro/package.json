@@ -75,6 +75,7 @@
     "@mcp-abap-adt/compact-readonly-entries": "^26.1.0",
     "@mcp-abap-adt/lib": "^26.1.0",
     "@mcp-abap-adt/responsible-rules": "^26.1.0",
+    "@mcp-abap-adt/script-runs": "^26.1.0",
     "@mcp-abap-adt/server-runtime": "^26.1.0"
   },
   "devDependencies": {

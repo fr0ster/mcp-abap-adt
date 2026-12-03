@@ -206,6 +206,39 @@ for (const file of WORKFLOWS) {
   });
 }
 
+/**
+ * Script runs (spec §3.6, §9): the runner's suites (`script-runs/src`) run
+ * in the `npm test` of every cell — Linux, macOS and Windows on Node 22 and
+ * 24 — and every cell, the release's too, runs a script from a clean
+ * install of packed tarballs (`scripts/ci/script-runs-install.mjs`).
+ */
+for (const file of WORKFLOWS) {
+  describe(format('%s runs the script runner in every cell', file), () => {
+    const lines = read(file);
+
+    it('the npm test step and the packed-install step run unconditionally', () => {
+      for (const name of ['Run tests', 'Run a script from a packed install']) {
+        const body = step(lines, name).map((line) => line.trim());
+        assert.deepStrictEqual(
+          body.filter((line) => line.startsWith('if:')),
+          [],
+          name,
+        );
+      }
+      assert.ok(
+        step(lines, 'Run a script from a packed install')
+          .map((line) => line.trim())
+          .includes('run: node scripts/ci/script-runs-install.mjs'),
+      );
+    });
+  });
+}
+
+it("the runner's suites are a test root of npm test", () => {
+  const list = readFileSync(join(ROOT, 'tools', 'node-test-list.mjs'), 'utf8');
+  assert.ok(list.includes("  'script-runs/src',\n"));
+});
+
 it('the install matrix suite skips only on SKIP_INSTALL_MATRIX=true', () => {
   const source = readFileSync(
     join(ROOT, 'src', '__tests__', 'unit', 'installMatrix.test.ts'),

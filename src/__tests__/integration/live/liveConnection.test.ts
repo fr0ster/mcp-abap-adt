@@ -218,6 +218,7 @@ if (ENV_PATHS.length === 0) {
       installPackedRelease(workdir, [
         '.',
         'background-runs-memory',
+        'script-runs',
         'responsible-rules',
         'server-runtime',
         'http',

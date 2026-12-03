@@ -19,8 +19,9 @@
  *   core, compact, core-ro and compact-ro reach them only through
  *   server-runtime, declaring none;
  * - server-runtime reaches no binary package and neither half; it takes lib,
- *   background-runs-memory and responsible-rules as peers;
- * - background-runs-memory and responsible-rules take lib as a peer (the
+ *   background-runs-memory, script-runs and responsible-rules as peers;
+ * - background-runs-memory, script-runs and responsible-rules take lib as a
+ *   peer (the
  *   binary package owns it: spec §2a); a peer counts as declared;
  * - http reaches no sse and sse no http; neither reaches core;
  * - the stdio packages (core, compact, core-ro, compact-ro), the http
@@ -194,6 +195,13 @@ const PACKAGES: Row[] = [
     forbidden: [...CHAIN_STATE, ...TRANSPORTS, ...HALVES, RUNTIME],
     peers: ['@mcp-abap-adt/lib'],
   },
+  // The script runs: lib's contract and owner, its runner, nothing else of ours.
+  {
+    name: '@mcp-abap-adt/script-runs',
+    dir: 'script-runs',
+    forbidden: [...CHAIN_STATE, ...TRANSPORTS, ...HALVES, RUNTIME],
+    peers: ['@mcp-abap-adt/lib'],
+  },
   // The responsible rules: lib's hook, nothing else of ours.
   {
     name: '@mcp-abap-adt/responsible-rules',
@@ -227,6 +235,7 @@ const PACKAGES: Row[] = [
     peers: [
       '@mcp-abap-adt/lib',
       '@mcp-abap-adt/background-runs-memory',
+      '@mcp-abap-adt/script-runs',
       '@mcp-abap-adt/responsible-rules',
     ],
   },
@@ -319,6 +328,7 @@ const PACKAGES: Row[] = [
 const SIBLING_DIRS = [
   '.',
   'background-runs-memory',
+  'script-runs',
   'responsible-rules',
   'server-runtime',
   'server',

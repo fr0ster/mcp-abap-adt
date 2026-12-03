@@ -215,6 +215,7 @@ export function binaryPath(
 const PACKAGE_DIRS = [
   '.',
   'background-runs-memory',
+  'script-runs',
   'responsible-rules',
   'compact-readonly-entries',
   'compact-modify',

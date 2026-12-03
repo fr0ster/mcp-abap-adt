@@ -5,7 +5,7 @@
 //   npm run release:verify                 the root package.json's version
 //   npm run release:verify -- <version>    another one, e.g. 24.0.1
 //
-// 1. Every package of the release — the eighteen of scripts/publish-all.sh's
+// 1. Every package of the release — the nineteen of scripts/publish-all.sh's
 //    PACKAGES list, read from there — answers `npm view <name>@<version>
 //    version` with the version. When any does not, the script says "not
 //    visible yet", with the count, and exits 2: the registry can lag a few

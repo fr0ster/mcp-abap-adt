@@ -245,6 +245,7 @@ function installedRelease(): { bin: string; compactBin: string } {
     installPackedRelease(workdir, [
       '.',
       'background-runs-memory',
+      'script-runs',
       'responsible-rules',
       'server-runtime',
       'http',

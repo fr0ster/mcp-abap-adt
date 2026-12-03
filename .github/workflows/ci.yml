@@ -165,6 +165,14 @@ jobs:
           # established), so Windows is not covered by it in CI.
           SKIP_INSTALL_MATRIX: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true' }}
 
+      # The script runner from a clean install, in every cell (spec 3.6): lib,
+      # script-runs and one launcher packed from this checkout and installed
+      # outside it, then a script run under the permission flags — the read
+      # grant where npm put QuickJS, the runner's worker and its stack,
+      # `env: {}` and the relative `--allow-fs-read=.` on this platform.
+      - name: Run a script from a packed install
+        run: node scripts/ci/script-runs-install.mjs
+
       # **macOS + Node 24: a test process may die on SIGSEGV** — exit 139, at
       # a different test file each time, and a rerun passes. Every file runs in
       # a `node --test` process of its own, and a process that dies says
@@ -230,7 +238,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: npm audit --audit-level=moderate
 
-      # All eighteen packages. 10.0.0 split them: the repository root is
+      # All nineteen packages. 10.0.0 split them: the repository root is
       # `@mcp-abap-adt/lib` and `server/` is `@mcp-abap-adt/core`, which is the
       # one carrying the `mcp-abap-adt` binary. `npm pack` at the root produces
       # `mcp-abap-adt-lib-*.tgz`, so the install step below looked for a file
@@ -248,7 +256,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
           npm pack
-          npm pack ./background-runs-memory ./responsible-rules ./compact-readonly-entries ./compact-modify ./server-runtime ./http ./sse ./server ./compact ./compact-http ./compact-sse ./core-ro ./http-ro ./sse-ro ./compact-ro ./compact-http-ro ./compact-sse-ro
+          npm pack ./background-runs-memory ./script-runs ./responsible-rules ./compact-readonly-entries ./compact-modify ./server-runtime ./http ./sse ./server ./compact ./compact-http ./compact-sse ./core-ro ./http-ro ./sse-ro ./compact-ro ./compact-http-ro ./compact-sse-ro
 
       # **Both tarballs in one install, or this step cannot pass a release.**
       # `core` depends on `lib` by range, so installing the core tarball alone
@@ -287,13 +295,13 @@ jobs:
           # offer `./package.json`, so requiring that subpath is
           # ERR_PACKAGE_PATH_NOT_EXPORTED.
           # The same question for every sibling a package of this repository
-          # depends on, or takes as a peer (lib, background-runs-memory and
+          # depends on, or takes as a peer (lib, background-runs-memory, script-runs and
           # responsible-rules are peers of the packages below the binaries): a
           # nested copy is one the registry supplied instead.
           node -e "const {readFileSync,existsSync}=require('node:fs');
             const nm='node_modules/@mcp-abap-adt/';
             const pkg=n=>JSON.parse(readFileSync(nm+n+'/package.json','utf8'));
-            const ours=['lib','background-runs-memory','responsible-rules','server-runtime','http','sse','core','compact','compact-http','compact-sse','compact-readonly-entries','compact-modify','core-ro','http-ro','sse-ro','compact-ro','compact-http-ro','compact-sse-ro'];
+            const ours=['lib','background-runs-memory','script-runs','responsible-rules','server-runtime','http','sse','core','compact','compact-http','compact-sse','compact-readonly-entries','compact-modify','core-ro','http-ro','sse-ro','compact-ro','compact-http-ro','compact-sse-ro'];
             let bad=0;
             for (const p of ours) for (const [d,range] of Object.entries({...pkg(p).peerDependencies,...pkg(p).dependencies})) {
               const n=d.replace('@mcp-abap-adt/','');

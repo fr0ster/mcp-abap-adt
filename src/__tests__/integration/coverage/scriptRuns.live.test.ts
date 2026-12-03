@@ -37,10 +37,11 @@
  * terminal record kept (`finish`), after the run's cleanup logged its
  * connections off — never polled and never timed; then it is read once.
  *
- * The script-run tools have no unit pins yet, so they have no ledger row
- * and stay in `coverage-debt.json`: every call here goes through
- * `livePrepare`, which records no coverage key (a `liveCall` of a key
- * without a row is an orphan to the coverage guard).
+ * **What is covered.** Each script-run tool is called with `liveCall` in
+ * the case's body (its coverage key, its ledger row's live file; the unit
+ * pins are `scriptRuns.pins.test.ts`); the calls that prepare or check a
+ * case — the class's create, the direct outline reads, the read after a
+ * discard — go through `livePrepare`.
  */
 
 import assert from 'node:assert/strict';
@@ -79,6 +80,7 @@ import {
   type LiveAnswer,
   type LiveRunner,
   liveAnswerOf,
+  liveCall,
   livePrepare,
   liveSuite,
   recordCreated,
@@ -327,52 +329,39 @@ function payloadOf(answer: LiveAnswer): unknown {
   return JSON.parse(answer.text);
 }
 
-/** The tools of one family: the full set's or the compact set's. */
-interface ScriptTools {
-  readonly run: string;
-  readonly get: string;
-  readonly stop: string;
-}
-
-const FULL: ScriptTools = {
-  run: 'RunScript',
-  get: 'GetScriptRun',
-  stop: 'StopScript',
-};
-const COMPACT: ScriptTools = {
-  run: 'HandlerScriptRun',
-  get: 'HandlerScriptGet',
-  stop: 'HandlerScriptStop',
-};
-
-/**
- * Runs `script` with `tools.run` and answers the run's document once it
- * ended, as `tools.get` reads it: started `running`, its end waited for on
- * the store.
- */
-async function ranToItsEnd(
-  tools: ScriptTools,
-  script: string,
-): Promise<{ handle: string; run: unknown }> {
-  const started = payloadOf(
-    succeeded(tools.run, await livePrepare(tools.run, { script })),
-  );
+/** The handle a start answered, its run `running`. */
+function startedHandle(tool: string, answer: LiveAnswer): string {
+  const started = payloadOf(succeeded(tool, answer));
   const handle = member(started, 'handle');
   if (typeof handle !== 'string' || handle === '') {
-    throw new Error(
-      `${tools.run} answered no handle: ${JSON.stringify(started)}`,
-    );
+    throw new Error(`${tool} answered no handle: ${JSON.stringify(started)}`);
   }
   assertEquals(
     { state: member(started, 'state'), error: member(started, 'error') },
     { state: 'running', error: undefined },
   );
-  await runs().ended(handle);
-  const read = payloadOf(
-    succeeded(tools.get, await livePrepare(tools.get, { handle })),
-  );
+  return handle;
+}
+
+/** The run's document as a read answered it, for `handle`. */
+function runRead(tool: string, answer: LiveAnswer, handle: string): unknown {
+  const read = payloadOf(succeeded(tool, answer));
   assert.equal(member(read, 'handle'), handle);
-  return { handle, run: read };
+  return read;
+}
+
+/** The ended run discarded by a stop. */
+function discardedBy(tool: string, answer: LiveAnswer, handle: string): void {
+  assertEquals(payloadOf(succeeded(tool, answer)), {
+    handle,
+    state: 'discarded',
+  });
+}
+
+/** A read after the discard: "not available". */
+function notAvailable(answer: LiveAnswer): void {
+  assert.equal(answer.isError, true, answer.text);
+  assert.equal(member(payloadOf(answer), 'error'), 'script_run_not_available');
 }
 
 /**
@@ -397,17 +386,6 @@ function finishedResult(run: unknown, calls: number): unknown {
     },
   );
   return member(run, 'result');
-}
-
-/** The ended run is discarded by `tools.stop`, then read "not available". */
-async function discarded(tools: ScriptTools, handle: string): Promise<void> {
-  const stopped = payloadOf(
-    succeeded(tools.stop, await livePrepare(tools.stop, { handle })),
-  );
-  assertEquals(stopped, { handle, state: 'discarded' });
-  const gone = await livePrepare(tools.get, { handle });
-  assert.equal(gone.isError, true, gone.text);
-  assert.equal(member(payloadOf(gone), 'error'), 'script_run_not_available');
 }
 
 // ---------------------------------------------------------------------------
@@ -550,12 +528,15 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       return;
     }
     const { packageName, classNames } = named;
-    const { handle, run } = await ranToItsEnd(
-      FULL,
-      outlineScript(packageName, classNames),
-    );
+    const started = await liveCall('RunScript', {
+      script: outlineScript(packageName, classNames),
+    });
+    const handle = startedHandle('RunScript', started);
+    // Its end is waited for on the store, then read once.
+    await runs().ended(handle);
+    const read = await liveCall('GetScriptRun', { handle });
     // One search and two outline reads.
-    const result = finishedResult(run, 3);
+    const result = finishedResult(runRead('GetScriptRun', read, handle), 3);
 
     // The counts the outlines state, read directly: each class has a method.
     const expected: Record<string, number> = {};
@@ -566,7 +547,9 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     }
     assertEquals(result, expected);
 
-    await discarded(FULL, handle);
+    const stopped = await liveCall('StopScript', { handle });
+    discardedBy('StopScript', stopped, handle);
+    notAvailable(await livePrepare('GetScriptRun', { handle }));
   });
 
   describe('a write under a lock the script takes', () => {
@@ -587,7 +570,13 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
 
     it('HandlerScriptRun: a script locks its class, writes it under the handle and unlocks it', async () => {
       if (!scriptRunsHere()) return;
-      const { handle, run } = await ranToItsEnd(COMPACT, writeScript());
+      const started = await liveCall('HandlerScriptRun', {
+        script: writeScript(),
+      });
+      const handle = startedHandle('HandlerScriptRun', started);
+      await runs().ended(handle);
+      const got = await liveCall('HandlerScriptGet', { handle });
+      const run = runRead('HandlerScriptGet', got, handle);
       // The lock, the write and the unlock.
       assertEquals(finishedResult(run, 3), {
         locked: true,
@@ -605,7 +594,9 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       );
       assert.ok(read.text.includes(`DATA ${MARKER} TYPE i.`), read.text);
 
-      await discarded(COMPACT, handle);
+      const stopped = await liveCall('HandlerScriptStop', { handle });
+      discardedBy('HandlerScriptStop', stopped, handle);
+      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
     });
   });
 });

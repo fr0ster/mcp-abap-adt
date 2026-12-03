@@ -83,7 +83,7 @@ guest has no other host API, and an escape from QuickJS is an escape. **Node's p
 is supplementary**, not a sandbox — Node documents it as protection against accidental behaviour
 of trusted code. It is added where the running Node has it (`--permission` from 22.13 / 24,
 `--experimental-permission` before): no file-system writes, no child processes, no workers, no
-addons, and file-system reads only on the read grant (§3.2). Node before 25 cannot deny the child
+addons, no workers but the runner's own one (§3.3), and file-system reads only on the read grant (§3.2). Node before 25 cannot deny the child
 network; the guest has none either way. `engines` is unchanged.
 
 ### 3.2 The child's launch
@@ -123,11 +123,17 @@ The runner evaluates the body as an async function and drives QuickJS itself:
 
 Running one job per call is scheduling, not a limit: the pump runs every job there is until the
 promise settles. No QuickJS memory limit, no instruction limit. **The guest's call stack has the size
-Node's has (about 1 MB, `runtime.setMaxStackSize`)**: a recursion too deep is the guest's own
+Node's has (about 1 MB, `runtime.setMaxStackSize`)**; QuickJS runs on the native stack, so the
+runner evaluates the guest in one `worker_threads` Worker of its own, created with a native stack
+large enough (`resourceLimits.stackSizeMb`, measured per platform) that the guest's limit, not the
+native stack, is reached first — the runner may create that one worker (§3.1's flags grant it); the
+guest cannot create any: a recursion too deep is the guest's own
 `InternalError: stack overflow`, catchable, and ends the run `failed` with the script's stack like
 any throw — a property of every JS engine, not a limit on the run (owner's decision). The host's
 conversions (the JSON rule, the wire validation) are iterative, so a deep value the script built
-converts at any depth. QuickJS's interrupt handler
+converts at any depth. A value deeper than the running Node can serialise over IPC (Node 22/24:
+about 4,000 levels; it could not reach the model through MCP either) ends the run `failed` with
+fixed words, never lost silently. QuickJS's interrupt handler
 serves one purpose only, the parent check (§5.5). A fault of the runner itself (a QuickJS
 exception outside the guest, a malformed message from the parent) sends `failed` with fixed
 words and exits.

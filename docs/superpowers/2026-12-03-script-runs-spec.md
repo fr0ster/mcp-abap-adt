@@ -84,7 +84,9 @@ is supplementary**, not a sandbox — Node documents it as protection against ac
 of trusted code. It is added where the running Node has it (`--permission` from 22.13 / 24,
 `--experimental-permission` before): no file-system writes, no child processes, no workers, no
 addons, no workers but the runner's own one (§3.3), and file-system reads only on the read grant (§3.2). Node before 25 cannot deny the child
-network; the guest has none either way. `engines` is unchanged.
+network; the guest has none either way. Scripts need Node 22.13 or later (`--permission`):
+`@mcp-abap-adt/script-runs` declares `engines` `>=22.13.0` and exports `scriptRunsSupported()`; on an
+older Node the hosts register no script tools. Every other package's `engines` is unchanged.
 
 ### 3.2 The child's launch
 

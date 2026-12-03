@@ -5,11 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [26.1.1] - 2026-12-03
+## [26.1.2] - 2026-12-03
 
-A patch: a check that never ran is answered as a failure (#351); a partial update says how its
-hunks are numbered; `GetObjectsByType` refuses a `node_id` that is not one; shorter partial-source
-tool definitions.
+A patch: a check that never ran is answered as a failure. Reported in #351.
 
 ### Fixed
 
@@ -28,6 +26,15 @@ tool definitions.
   `analyseException` as before.
   **Migrating:** a caller that read `ran: false` from a successful answer reads `isError` and the
   message instead.
+
+### Dependencies
+
+- `@mcp-abap-adt/adt-strategies` ^0.30.2 (was ^0.30.1): `analyseCheckRun`.
+
+## [26.1.1] - 2026-12-03
+
+### Fixed
+
 - **Partial update hunk numbering made explicit.** In two runs through an
   embedding host, a model sent the include's line numbers in a part diff,
   leading to three refusals before it numbered the hunk within the part.
@@ -55,11 +62,6 @@ tool definitions.
   their consumers, including the compact partial-source tools. The part
   diff example and the distinction between part and include line numbering
   remain explicit; accepted arguments and tool behavior are unchanged.
-
-### Dependencies
-
-- `@mcp-abap-adt/adt-strategies` ^0.30.2 (was ^0.30.1): `analyseCheckRun`.
-
 
 ## [26.1.0] - 2026-12-02
 

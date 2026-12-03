@@ -201,7 +201,7 @@ describe('the script-run tools are listed', () => {
 describe('the read-only sets', () => {
   for (const [kind, set] of SETS) {
     const readOnly = kind.endsWith('-ro');
-    it(`${kind}: every script-run tool is [read-only] ${readOnly ? 'there' : 'but the read'}`, () => {
+    it(`${kind}: every script-run tool is [read-only] ${readOnly ? 'there' : 'but the run'}`, () => {
       const entries = set
         .groups(noConnectionContext(), 'stdio', { dataTools: true })
         .flatMap((group) => group.getHandlers())
@@ -213,10 +213,12 @@ describe('the read-only sets', () => {
       assert.equal(entries.length, 3);
       for (const entry of entries) {
         const name = entry.toolDefinition.name;
-        const read = name === 'GetScriptRun' || name === 'HandlerScriptGet';
+        // The run changes the system through the set's writes; the stop
+        // ends a process and the read reads: both change nothing in SAP.
+        const run = name === 'RunScript' || name === 'HandlerScriptRun';
         assert.equal(
           entry.toolDefinition.description.startsWith('[read-only] '),
-          readOnly || read,
+          readOnly || !run,
           name,
         );
         // Connectionless, and a script calls none of them.

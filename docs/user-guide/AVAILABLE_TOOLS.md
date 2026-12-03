@@ -5,8 +5,8 @@ Generated from the tool definitions the server builds (not from docs).
 ## Summary
 
 - Total tools: 378
-- Read-only tools: 139
-- High-level tools: 204
+- Read-only tools: 138
+- High-level tools: 205
 - Debug tools: 33
 - Session tools: 2
 
@@ -141,7 +141,6 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
     - [ListReadEnvelopes](#listreadenvelopes-read-only-read-envelope)
   - [Script Run](#read-only-script-run)
     - [GetScriptRun](#getscriptrun-read-only-script-run)
-    - [RunScript](#runscript-read-only-script-run)
     - [StopScript](#stopscript-read-only-script-run)
   - [Search](#read-only-search)
     - [GetObjectsByType](#getobjectsbytype-read-only-search)
@@ -361,6 +360,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
     - [DeleteProgram](#deleteprogram-high-level-program)
     - [GetProgram](#getprogram-high-level-program)
     - [UpdateProgram](#updateprogram-high-level-program)
+  - [Script Run](#high-level-script-run)
+    - [RunScript](#runscript-high-level-script-run)
   - [Service Binding](#high-level-service-binding)
     - [ActivateServiceBinding](#activateservicebinding-high-level-service-binding)
     - [CreateServiceBinding](#createservicebinding-high-level-service-binding)
@@ -1792,20 +1793,9 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 ---
 
-<a id="runscript-read-only-script-run"></a>
-#### RunScript (Read-Only / Script Run)
-**Description:** Runs a JavaScript program in which the session's tools are callable by name with arguments as each tool's schema states them, and gives the run's handle. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.
-
-**Source:** `src/handlers/script_run/handleRunScript.ts`
-
-**Parameters:**
-- `script` (string, required) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
-
----
-
 <a id="stopscript-read-only-script-run"></a>
 #### StopScript (Read-Only / Script Run)
-**Description:** Stops one of the caller's script runs by its handle, or discards a script run that has ended.
+**Description:** [read-only] Stops one of the caller's script runs by its handle, or discards a script run that has ended.
 
 **Source:** `src/handlers/script_run/handleStopScript.ts`
 
@@ -4790,6 +4780,20 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 - `program_name` (string, required) - Program name. Program must already exist.
 - `source_code` (string, required) - Complete ABAP program source code.
 - `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
+
+---
+
+<a id="high-level-script-run"></a>
+### High-Level / Script Run
+
+<a id="runscript-high-level-script-run"></a>
+#### RunScript (High-Level / Script Run)
+**Description:** Runs a JavaScript program in which the session's tools are callable by name with arguments as each tool's schema states them, and gives the run's handle. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.
+
+**Source:** `src/handlers/script_run/handleRunScript.ts`
+
+**Parameters:**
+- `script` (string, required) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
 
 ---
 

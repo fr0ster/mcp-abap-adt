@@ -3,8 +3,12 @@ import { purpose, toolDescription } from '../../lib/description';
 import { answerScriptStop } from '../../lib/scriptRuns/answers';
 import type { HandlerContext } from '../interfaces';
 
-/** StopScript's description parts; `[read-only]` added in the sets that change nothing. */
+/**
+ * StopScript's description: `[read-only]` in every set, as a background
+ * run's discard — it ends the run's process and changes nothing in SAP.
+ */
 const STOP_SCRIPT_PARTS = {
+  tag: 'read-only',
   purpose: purpose(
     "Stops one of the caller's script runs by its handle, or discards a script run that has ended.",
   ),
@@ -14,17 +18,10 @@ export const STOP_SCRIPT_SCHEMA = z.object({
   handle: z.string().describe('The handle a script run was started with.'),
 });
 
-/** StopScript in the sets that change the system. */
 export const TOOL_DEFINITION = {
   name: 'StopScript',
   description: toolDescription(STOP_SCRIPT_PARTS),
   inputSchema: STOP_SCRIPT_SCHEMA,
-} as const;
-
-/** StopScript in the read-only sets. */
-export const READ_ONLY_TOOL_DEFINITION = {
-  ...TOOL_DEFINITION,
-  description: toolDescription({ ...STOP_SCRIPT_PARTS, tag: 'read-only' }),
 } as const;
 
 export async function handleStopScript(

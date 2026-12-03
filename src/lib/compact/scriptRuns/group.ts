@@ -25,11 +25,10 @@ import {
 } from './handleHandlerScriptRun';
 import {
   TOOL_DEFINITION as HandlerScriptStop_Tool,
-  READ_ONLY_TOOL_DEFINITION as HandlerScriptStopReadOnly_Tool,
   handleHandlerScriptStop,
 } from './handleHandlerScriptStop';
 
-/** `reads`: the read-only compact set's tools, `[read-only]`. */
+/** `reads`: the read-only compact set's tools — HandlerScriptRun `[read-only]` there. */
 export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
   return excludedFromScripts(
     'script',
@@ -40,12 +39,7 @@ export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
           : HandlerScriptRun_Tool,
         handleHandlerScriptRun,
       ),
-      defineTool(
-        scope === 'reads'
-          ? HandlerScriptStopReadOnly_Tool
-          : HandlerScriptStop_Tool,
-        handleHandlerScriptStop,
-      ),
+      defineTool(HandlerScriptStop_Tool, handleHandlerScriptStop),
       defineTool(HandlerScriptGet_Tool, handleHandlerScriptGet),
     ].map((entry) => ({ ...entry, connectionless: true as const })),
   );

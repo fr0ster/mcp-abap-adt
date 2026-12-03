@@ -10,7 +10,6 @@ import {
 import {
   handleStopScript,
   TOOL_DEFINITION as StopScript_Tool,
-  READ_ONLY_TOOL_DEFINITION as StopScriptReadOnly_Tool,
 } from '../../../handlers/script_run/handleStopScript';
 import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
@@ -22,8 +21,9 @@ import {
 
 /**
  * Which script-run tools a set serves: `all` where the set changes the
- * system, `reads` in the read-only sets — the same tools, `[read-only]`,
- * whose programs reach only the read tools those sets serve.
+ * system, `reads` in the read-only sets — the same tools, RunScript
+ * `[read-only]` there, its programs reaching only the read tools those sets
+ * serve. StopScript and GetScriptRun are `[read-only]` in every set.
  */
 export type ScriptRunScope = 'all' | 'reads';
 
@@ -43,10 +43,7 @@ export function scriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
         scope === 'reads' ? RunScriptReadOnly_Tool : RunScript_Tool,
         handleRunScript,
       ),
-      defineTool(
-        scope === 'reads' ? StopScriptReadOnly_Tool : StopScript_Tool,
-        handleStopScript,
-      ),
+      defineTool(StopScript_Tool, handleStopScript),
       defineTool(GetScriptRun_Tool, handleGetScriptRun),
     ].map((entry) => ({ ...entry, connectionless: true as const })),
   );

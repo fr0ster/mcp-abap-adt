@@ -129,11 +129,10 @@ export interface ToolSet {
    */
   readonly backgroundRuns: boolean;
   /**
-   * Whether the set serves the script-run tools (`RunScript`, `StopScript`,
-   * `GetScriptRun`; compact `HandlerScript*`). The launcher hands the server
-   * instance an owner of script runs only then, and only on a Node that
-   * runs scripts (`scriptRunsSupported()`); without one, the tools are not
-   * listed.
+   * Whether the set's groups carry the script-run tools (`RunScript`,
+   * `StopScript`, `GetScriptRun`; compact `HandlerScript*`). A server
+   * instance lists them only when it was given an owner of script runs
+   * (`scriptRunOwner`).
    */
   readonly scriptRuns: boolean;
   /** The TOOLS section of the `--help` of a binary serving `transport`. */

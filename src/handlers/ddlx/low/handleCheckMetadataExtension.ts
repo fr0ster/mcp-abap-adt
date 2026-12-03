@@ -21,23 +21,21 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * about an object that exists, and the caller who has just written one and
  * wants the unsaved version says so.
  *
- * A `notProcessed` is not a refusal and never was — `analyseException` reads
- * an `exc:exception` or a non-2xx, and this is a 200 with a report inside. It
- * arrives as `ran: false` with the status text beside it, which is the honest
- * answer to "the check did not run", and is why this cost a caller an answer
- * rather than a false failure.
+ * A `notProcessed` is a 200 with a report inside, and the check did not run:
+ * `analyseCheckTool` refuses it (#351), with SAP's status text as the
+ * message, so the wrong version asked answers as a failure naming why.
  *
  * `checkMetadataExtension` takes no source parameter at all — unlike
  * ddl/structure, there is no unsaved-code check here to forward.
  */
 
 import { metadataExtensionDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseCheckTool } from '../../../lib/strategies/checkRun';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseCheck } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -89,7 +87,7 @@ export async function handleCheckMetadataExtension(
           .getMetadataExtension(resultsFor(metadataExtensionDocuments))
           .check({ name: ddlxName }, checkVersion, {
             headers,
-            analyse: analyseException,
+            analyse: analyseCheckTool,
           }),
       ),
     project(detail, terseCheck),

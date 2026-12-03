@@ -12,12 +12,12 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  */
 
 import { functionGroupDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseCheckTool } from '../../../lib/strategies/checkRun';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseCheck } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -69,7 +69,7 @@ export async function handleCheckFunctionGroup(
             args.version === 'inactive' ? 'inactive' : 'active',
             {
               headers,
-              analyse: analyseException,
+              analyse: analyseCheckTool,
             },
           ),
       ),

@@ -25,8 +25,10 @@
  *   not see; a module exporting one, used other than for a literal member
  *   (a computed key, passed whole, destructured) or loaded by `require` /
  *   `import()`, is refused;
- * - the operand of `typeof`, and the value of a `cwd` property (a child's
- *   working directory): nothing is read;
+ * - the operand of `typeof`, and the value of a `cwd` property of an object
+ *   literal the checker types as a child's or a worker's options
+ *   (`ForkOptions`, `SpawnOptions`, `SpawnOptionsWithoutStdio`,
+ *   `WorkerOptions`): nothing is read;
  * - the module of `new Worker(…)` (`node:worker_threads`) or `fork(…)`
  *   (`node:child_process`): a code load, accepted when the target is the
  *   `.js` of a production source of the same package — the test build compiles that module
@@ -231,6 +233,12 @@ interface Known {
   mainModule: ts.Symbol | undefined;
   /** `Worker` of `node:worker_threads` and `fork` of `node:child_process`. */
   entries: ReadonlySet<ts.Symbol>;
+  /**
+   * The options a child or a worker is started with (`ForkOptions`,
+   * `SpawnOptions`, `SpawnOptionsWithoutStdio`, `WorkerOptions`): the types
+   * whose `cwd` is a child's working directory.
+   */
+  childOptions: ReadonlySet<ts.Symbol>;
 }
 
 function knownSymbols(checker: ts.TypeChecker): Known {
@@ -295,6 +303,16 @@ function knownSymbols(checker: ts.TypeChecker): Known {
       ),
       ...exportsOf(['child_process', 'node:child_process']).filter(
         (symbol) => symbol.name === 'fork',
+      ),
+    ]),
+    childOptions: new Set([
+      ...exportsOf(['child_process', 'node:child_process']).filter((symbol) =>
+        ['ForkOptions', 'SpawnOptions', 'SpawnOptionsWithoutStdio'].includes(
+          symbol.name,
+        ),
+      ),
+      ...exportsOf(['worker_threads', 'node:worker_threads']).filter(
+        (symbol) => symbol.name === 'WorkerOptions',
       ),
     ]),
   };
@@ -485,6 +503,22 @@ export function locationReads(
     }
   };
 
+  /**
+   * Whether `literal` is, by the checker's contextual type, the options a
+   * child or a worker is started with — wherever it is written (a `fork`
+   * argument, or a `ForkOptions` field of a configuration).
+   */
+  const childOptionsLiteral = (literal: ts.Node): boolean => {
+    if (!ts.isObjectLiteralExpression(literal)) return false;
+    const type = checker.getContextualType(literal);
+    if (type === undefined) return false;
+    const members = type.isUnion() ? type.types : [type];
+    return members.some((member) => {
+      const symbol = resolved(member.aliasSymbol ?? member.getSymbol());
+      return symbol !== undefined && symbols.childOptions.has(symbol);
+    });
+  };
+
   /** `use` holds the location `target`: follow it to what is read. */
   const follow = (
     use: ts.Node,
@@ -567,7 +601,8 @@ export function locationReads(
       ts.isPropertyAssignment(parent) &&
       parent.initializer === node &&
       ts.isIdentifier(parent.name) &&
-      parent.name.text === 'cwd'
+      parent.name.text === 'cwd' &&
+      childOptionsLiteral(parent.parent)
     ) {
       // A child's working directory: nothing is read from it here.
       return;

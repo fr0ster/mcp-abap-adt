@@ -275,6 +275,20 @@ describe('files production code reads beside itself', () => {
       );
     });
     refusedForm(
+      'a cwd handed to another function',
+      [
+        PATH,
+        'declare function glob(pattern: string, options: { cwd: string }): string[];',
+        "export const G = glob('*.json', { cwd: path.join(__dirname, 'data') });",
+      ],
+      WHY.unfollowed,
+    );
+    refusedForm(
+      'a cwd in an untyped object',
+      [PATH, "export const O = { cwd: path.join(__dirname, 'data') };"],
+      WHY.unfollowed,
+    );
+    refusedForm(
       'a worker started from a file that is not a production module',
       [
         PATH,

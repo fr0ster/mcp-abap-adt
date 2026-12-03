@@ -24,8 +24,8 @@
  * Measured (2026-12-03, Docker `node:<version>`): 22.13.0, 22.23.4, 24.20.0
  * and 26.13.1 run a script under this configuration. 22.12.0, the last with
  * only `--experimental-permission`, does not resolve a package under a
- * per-package read grant: its runner answers `failed` ("could not start
- * QuickJS") and no script runs there.
+ * per-package read grant, so the launch needs `--permission`
+ * (`scriptRunsSupported`) and refuses in fixed words without it.
  */
 
 import { type ChildProcess, type ForkOptions, fork } from 'node:child_process';
@@ -57,15 +57,9 @@ export function scriptRunsSupported(): boolean {
   return process.allowedNodeEnvironmentFlags.has('--permission');
 }
 
-/**
- * `--permission` where the running Node has it (22.13 and later, 23.5 and
- * later), else its earlier name.
- */
-function permissionFlag(): string {
-  return process.allowedNodeEnvironmentFlags.has('--permission')
-    ? '--permission'
-    : '--experimental-permission';
-}
+/** What `launchConfiguration` throws on a Node without `--permission`. */
+export const SCRIPT_RUNS_UNSUPPORTED =
+  'script runs need Node 22.13 or later (--permission)';
 
 /** A package's manifest: its `name` and the names it depends on. */
 interface Manifest {
@@ -166,8 +160,11 @@ function quickJsPackages(): string[] {
  * start and forks each run's child with it (`launchRunner`).
  */
 export function launchConfiguration(): LaunchConfiguration {
+  // A host checks `scriptRunsSupported()` first; one that does not gets
+  // these fixed words, never a child that cannot start QuickJS.
+  if (!scriptRunsSupported()) throw new Error(SCRIPT_RUNS_UNSUPPORTED);
   const execArgv = [
-    permissionFlag(),
+    '--permission',
     '--allow-worker',
     '--allow-fs-read=.',
     ...quickJsPackages().map((dir) => `--allow-fs-read=${dir}`),

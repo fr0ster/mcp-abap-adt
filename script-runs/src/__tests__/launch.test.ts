@@ -5,9 +5,8 @@
  * Runs wherever the unit suite runs — `ci.yml`'s matrix is Linux, macOS and
  * Windows on Node 22 and 24, measured here on Linux; the clean install from
  * packed tarballs under the same flags is Task 8's CI step (spec §3.6).
- * Every cell of that matrix has `--permission` (Node 22.13 and later), so
- * the `--experimental-permission` branch (Node 22 before 22.13) is chosen
- * by `process.allowedNodeEnvironmentFlags` and not run in CI.
+ * Every cell of that matrix has `--permission` (Node 22.13 and later); a
+ * Node without it is simulated through `process.allowedNodeEnvironmentFlags`.
  */
 
 import assert from 'node:assert/strict';
@@ -28,10 +27,6 @@ const PACKAGE_DIR = path.join(__dirname, '..', '..');
 const RUNNER = path.join(PACKAGE_DIR, 'src', 'runner', 'runner.js');
 const PROBE = path.join(__dirname, 'fixtures', 'permissionProbe.js');
 const REPO = repositoryRoot(__dirname);
-
-const EXPECTED_FLAG = process.allowedNodeEnvironmentFlags.has('--permission')
-  ? '--permission'
-  : '--experimental-permission';
 
 /** The directory of the package `name` whose entry is `entry`. */
 function packageDirOf(name: string, entry: string): string {
@@ -110,13 +105,31 @@ describe('scriptRunsSupported', () => {
 });
 
 describe("the child's launch", () => {
+  it('is refused in fixed words where the running Node has no --permission', () => {
+    const flags = process.allowedNodeEnvironmentFlags;
+    Object.defineProperty(process, 'allowedNodeEnvironmentFlags', {
+      value: new Set([...flags].filter((f) => f !== '--permission')),
+      configurable: true,
+    });
+    try {
+      assert.throws(() => launchConfiguration(), {
+        message: scriptRuns.SCRIPT_RUNS_UNSUPPORTED,
+      });
+    } finally {
+      Object.defineProperty(process, 'allowedNodeEnvironmentFlags', {
+        value: flags,
+        configurable: true,
+      });
+    }
+  });
+
   it('forks the runner with exactly the configuration of spec §3.2', () => {
     const configuration = launchConfiguration();
     // `.` is the runner package: Node resolves a grant against the child's
     // `cwd` (the probe case below reads inside it and is refused outside).
     const grants = ['.', ...dependencyClosure()];
     assert.deepEqual(configuration.execArgv.slice(0, 2), [
-      EXPECTED_FLAG,
+      '--permission',
       '--allow-worker',
     ]);
     const granted = configuration.execArgv.slice(2);

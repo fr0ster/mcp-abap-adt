@@ -15,5 +15,6 @@ export {
   type LaunchConfiguration,
   launchConfiguration,
   launchRunner,
+  SCRIPT_RUNS_UNSUPPORTED,
   scriptRunsSupported,
 } from './launch';

@@ -976,7 +976,8 @@ for (const transportName of [
         // ActivateTypeGroup, eight more.
         // The ABAP keyword documentation (24.3.0): one more.
         // UpdateSourcePart (26.1.0): one more.
-        assert.equal(full.tools.length, onStdio ? 296 : onHttp ? 296 : 294);
+        // The script runs (RunScript, StopScript, GetScriptRun): three more.
+        assert.equal(full.tools.length, onStdio ? 299 : onHttp ? 299 : 297);
         {
           const actual = full.tools;
           for (const expected of [
@@ -1005,7 +1006,8 @@ for (const transportName of [
         // Type groups (24.3.0): GetTypeGroup and its three version tools,
         // four more.
         // The ABAP keyword documentation (24.3.0): one more.
-        assert.equal(fullRo.tools.length, onStdio ? 139 : onHttp ? 140 : 138);
+        // The script runs (RunScript, StopScript, GetScriptRun): three more.
+        assert.equal(fullRo.tools.length, onStdio ? 142 : onHttp ? 143 : 141);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',
@@ -1064,10 +1066,11 @@ for (const transportName of [
         // three background-run tools beside the run tool, HandlerBatch, and on
         // stdio the leftover-session list and logoff (no set serves a resume);
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
-        // HandlerAbapGitGet and HandlerAbapGit, always listed.
+        // HandlerAbapGitGet and HandlerAbapGit, always listed; the three
+        // script-run tools.
         assert.equal(
           compact.tools.length,
-          28 + 4 + 1 + 3 + 1 + 2 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          28 + 4 + 1 + 3 + 1 + 2 + 3 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -1083,10 +1086,11 @@ for (const transportName of [
         // compact-ro: the 17 that change nothing, the three background-run
         // tools of the long reads, HandlerBatch, and on stdio the
         // leftover-session list; without --enable-data-tools, not
-        // HandlerGetData: 16 of the 17; HandlerAbapGitGet, always listed.
+        // HandlerGetData: 16 of the 17; HandlerAbapGitGet, always listed;
+        // the three script-run tools.
         assert.equal(
           compactRo.tools.length,
-          16 + 3 + 1 + 1 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
+          16 + 3 + 1 + 1 + 3 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
         );
         assert.ok(compactRo.tools.includes('HandlerBackgroundRunGet'));
         assert.ok(compactRo.tools.includes('HandlerGet'));

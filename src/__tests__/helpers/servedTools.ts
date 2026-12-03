@@ -40,6 +40,7 @@ import {
 } from '../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from './adtStandIn';
 import { clientTransport } from './clientTransport';
+import { scriptRunsOf } from './listingScriptRuns';
 
 /** The system kinds a live run reaches: the on-premise system and the BTP trial. */
 export type SystemKind = 'onprem' | 'cloud';
@@ -138,6 +139,7 @@ async function stdioTools(kind: ToolSetKind): Promise<ListedTool[]> {
     {
       batch: new InstanceBatch({ keepRawParts: false }),
       ...backgroundRunsOf(toolSet),
+      ...scriptRunsOf(toolSet),
     },
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -155,6 +157,7 @@ async function sseTools(
     port: 0,
     batch: { keepRawParts: false },
     ...backgroundRunsOf(toolSet),
+    ...scriptRunsOf(toolSet),
   });
   await sse.start();
   const port = boundPort(sse);
@@ -189,6 +192,7 @@ async function httpTools(
       port: 0,
       batch: { keepRawParts: false },
       ...backgroundRunsOf(toolSet),
+      ...scriptRunsOf(toolSet),
     },
   );
   await mcp.start();
@@ -232,6 +236,7 @@ export async function binaryClient(
       {
         batch: new InstanceBatch({ keepRawParts: false }),
         ...backgroundRunsOf(toolSet),
+        ...scriptRunsOf(toolSet),
       },
     );
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -246,6 +251,7 @@ export async function binaryClient(
       port: 0,
       batch: { keepRawParts: false },
       ...backgroundRunsOf(toolSet),
+      ...scriptRunsOf(toolSet),
     });
     await sse.start();
     const port = boundPort(sse);
@@ -276,6 +282,7 @@ export async function binaryClient(
       port: 0,
       batch: { keepRawParts: false },
       ...backgroundRunsOf(toolSet),
+      ...scriptRunsOf(toolSet),
     },
   );
   await mcp.start();

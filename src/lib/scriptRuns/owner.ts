@@ -67,6 +67,15 @@ export interface ScriptRunOwnerOptions {
 
 const NOT_AVAILABLE = { refused: 'script_run_not_available' } as const;
 
+/** Stops waiting for a start to hold their handle (`heldAfterReservations`). */
+interface AwaitingHold {
+  /** The first stop's `stopped_by`. */
+  readonly by: ScriptRunStoppedBy;
+  /** The reservations under way at the first stop, until each settled. */
+  readonly pending: Set<object>;
+  readonly answers: Array<(run: ScriptRun | undefined) => void>;
+}
+
 /** Whether two owners are the same caller. */
 function sameOwner(a: ScriptRunOwnerKey, b: ScriptRunOwnerKey): boolean {
   return a.system === b.system && a.client === b.client && a.user === b.user;
@@ -75,13 +84,15 @@ function sameOwner(a: ScriptRunOwnerKey, b: ScriptRunOwnerKey): boolean {
 export class ScriptRunOwner implements ScriptRunChildren {
   private readonly runs = new Map<string, ScriptRun>();
   private readonly children = new Set<RunnerChild>();
-  /** Reservations not yet handed to `hold` (or ended without a run). */
-  private readonly reservations = new Set<Promise<void>>();
+  /** Reservations not yet handed to `hold` (or ended without a run), one token each. */
+  private readonly reservations = new Set<object>();
   /**
-   * Stops of a handle the store already shows and no start holds yet: the
-   * run is stopped as `hold` takes it, before its startup goes on.
+   * Stops of a handle the store already shows and no start holds yet, per
+   * handle: the run is stopped as `hold` takes it, before its startup goes
+   * on, and handed to those stops; when every reservation under way at the
+   * first stop settled without it, they are answered `undefined`.
    */
-  private readonly stopsAwaitingHold = new Map<string, ScriptRunStoppedBy>();
+  private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
   private readonly port: StartPort;
 
   constructor(options: ScriptRunOwnerOptions) {
@@ -94,21 +105,25 @@ export class ScriptRunOwner implements ScriptRunChildren {
       now,
       hold: (run) => {
         this.runs.set(run.handle, run);
-        const by = this.stopsAwaitingHold.get(run.handle);
-        if (by !== undefined) {
+        const awaiting = this.stopsAwaitingHold.get(run.handle);
+        if (awaiting !== undefined) {
           this.stopsAwaitingHold.delete(run.handle);
-          void run.stop(by);
+          void run.stop(awaiting.by);
+          for (const answer of awaiting.answers) answer(run);
         }
       },
       reserving: () => {
-        let settle: () => void = () => {};
-        const pending = new Promise<void>((resolve) => {
-          settle = resolve;
-        });
-        this.reservations.add(pending);
+        const token = {};
+        this.reservations.add(token);
         return () => {
-          this.reservations.delete(pending);
-          settle();
+          this.reservations.delete(token);
+          for (const [handle, awaiting] of [...this.stopsAwaitingHold]) {
+            awaiting.pending.delete(token);
+            if (awaiting.pending.size > 0) continue;
+            // Every reservation under way at the stop settled: none was it.
+            this.stopsAwaitingHold.delete(handle);
+            for (const answer of awaiting.answers) answer(undefined);
+          }
         };
       },
       kept: (run) => {
@@ -153,14 +168,20 @@ export class ScriptRunOwner implements ScriptRunChildren {
     owner: ScriptRunOwnerKey,
     by: ScriptRunStoppedBy,
   ): Promise<StopAnswer> {
-    let run = this.runs.get(handle);
+    const run = this.runs.get(handle);
     if (run === undefined) {
       const kept = await this.port.store.get(handle, owner);
       if (kept === undefined) return NOT_AVAILABLE;
       // A `starting` record no start holds may be a reservation not yet
       // handed over (an asynchronous store); an ended one is discarded.
       if (kept.state === 'starting') {
-        run = await this.heldAfterReservations(handle, by);
+        const held = await this.heldAfterReservations(handle, by);
+        if (held !== undefined) {
+          // Stopped as it was held: its own end answers, wherever the
+          // owner keeps it by then.
+          await held.stop(by);
+          return { handle, state: held.terminalState() ?? 'failed' };
+        }
       }
       if (run === undefined) return this.discard(handle, owner, undefined);
     }
@@ -171,28 +192,37 @@ export class ScriptRunOwner implements ScriptRunChildren {
   }
 
   /**
-   * The run `handle` once the reservations under way were handed over: an
-   * asynchronous store may show a reservation before its start holds the
-   * run, so a stop of a handle the store knows and the owner does not is
-   * left for `hold` — the run stopped as it is held, before its startup
-   * opens anything — and awaits them, no timer; then the held runs are read
-   * again. The reservation that made the handle began before the store
-   * showed it, so it is among those awaited, unless it was handed over
-   * already. `undefined`: the store's record is no run this owner holds.
+   * The run `handle` once a start holds it: an asynchronous store may show
+   * a reservation before its start holds the run, so a stop of a handle the
+   * store knows and the owner does not is left for `hold` — the run stopped
+   * as it is held, before its startup opens anything — and answered with
+   * that run as soon as it is held, no timer, whatever other reservation is
+   * still under way. The reservation that made the handle began before the
+   * store showed it, so it is among those under way now, unless it was
+   * handed over already. `undefined`: every reservation under way settled
+   * without it — the store's record is no run this owner holds.
    */
-  private async heldAfterReservations(
+  private heldAfterReservations(
     handle: string,
     by: ScriptRunStoppedBy,
   ): Promise<ScriptRun | undefined> {
     const held = this.runs.get(handle);
-    if (held !== undefined || this.reservations.size === 0) return held;
-    if (!this.stopsAwaitingHold.has(handle)) {
-      this.stopsAwaitingHold.set(handle, by);
+    if (held !== undefined || this.reservations.size === 0) {
+      return Promise.resolve(held);
     }
-    await Promise.all([...this.reservations]);
-    // No start held it: the stop left for `hold` goes.
-    this.stopsAwaitingHold.delete(handle);
-    return this.runs.get(handle);
+    return new Promise<ScriptRun | undefined>((answer) => {
+      const awaiting = this.stopsAwaitingHold.get(handle);
+      if (awaiting !== undefined) {
+        // A stop already waits for this handle: joined, its stop decides.
+        awaiting.answers.push(answer);
+        return;
+      }
+      this.stopsAwaitingHold.set(handle, {
+        by,
+        pending: new Set(this.reservations),
+        answers: [answer],
+      });
+    });
   }
 
   /**

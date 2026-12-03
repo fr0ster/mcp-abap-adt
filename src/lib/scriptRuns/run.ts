@@ -23,7 +23,8 @@
  *   failure; (b) every connection the run owns logged off
  *   (`closeOwnedConnections(run)`); one whose logoff did not complete stays
  *   owned (`retainUntilLogoffCompleted`) and is a cleanup failure — a logoff
- *   that could not be sent is tried again at shutdown (`forceClose`); (c) the
+ *   that failed is not sent again: the run's SAP session ends by SAP's own
+ *   timeout, and its locks with it; (c) the
  *   run's state and held locks disposed, closed to a late handler. A
  *   startup step still pending (the connect, the user check) is awaited
  *   first, and the run's connections' logoffs start before that wait, so
@@ -184,7 +185,7 @@ export const CHILD_NOT_ENDED_WORDS =
 
 /** Cleanup (b): a logoff that did not complete. */
 export const LOGOFF_NOT_COMPLETED_WORDS =
-  'a connection of the run was not logged off completely: it stays owned by the server, and a logoff that could not be sent is sent again at its shutdown';
+  "a connection of the run was not logged off completely: the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send the logoff again";
 
 /** Cleanup (c): the run's state could not be let go. */
 export const STATE_NOT_DISPOSED_WORDS =

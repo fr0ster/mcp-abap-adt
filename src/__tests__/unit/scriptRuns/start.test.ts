@@ -389,7 +389,7 @@ describe('a script run starts', () => {
   it('an asynchronous store: a stop of a reservation the store already shows reaches the run, never its record', async () => {
     const s = stand();
     const handover = deferred();
-    s.store.handoverGate = handover.promise;
+    s.store.handoverGates.push(handover.promise);
     const answer = s.owner.start(s.input());
     await until(() => s.events.includes('reserved'));
     // The store shows the run; its start does not hold it yet.
@@ -404,6 +404,42 @@ describe('a script run starts', () => {
     assert.equal(s.events.includes('discard'), false);
     assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
     assert.equal(s.events.includes('connection'), false);
+  });
+
+  it('an asynchronous store: a stop waits only for its own reservation, never an unrelated one, and answers stopped', async () => {
+    const s = stand();
+    const first = deferred();
+    const second = deferred();
+    s.store.handoverGates.push(first.promise, second.promise);
+    const answerA = s.owner.start(s.input());
+    const answerB = s.owner.start(s.input());
+    await until(
+      () => s.events.filter((event) => event === 'reserved').length === 2,
+    );
+    const [a, b] = (await s.store.list(OWNER)).map((run) => run.handle);
+    assert.ok(a !== undefined && b !== undefined);
+    let answered: unknown;
+    const stopped = s.owner.stop(a, OWNER, 'stop').then((answer) => {
+      answered = answer;
+      return answer;
+    });
+    first.resolve();
+    // A's run is stopped, cleaned up and kept while B's reservation is pending.
+    await until(() => answered !== undefined);
+    assert.deepEqual(answered, { handle: a, state: 'stopped' });
+    assert.equal(s.events.includes('discard'), false);
+    assert.equal((await s.owner.get(a, OWNER))?.stopped_by, 'stop');
+    const startedA = await answerA;
+    assert.ok('handle' in startedA && startedA.state === 'stopped');
+    // B, unrelated, starts as usual once handed over.
+    second.resolve();
+    await until(() => s.runner.children.length === 1);
+    s.runner.children[0]?.ready();
+    const startedB = await answerB;
+    assert.ok('handle' in startedB && startedB.handle === b);
+    assert.equal(startedB.state, 'running');
+    await stopped;
+    await s.owner.stop(b, OWNER, 'stop');
   });
 
   it('a start the IPC channel refuses at once: answered failed in fixed words, the run cleaned up', async () => {

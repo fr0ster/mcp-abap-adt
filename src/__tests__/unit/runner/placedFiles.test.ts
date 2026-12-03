@@ -399,7 +399,7 @@ describe('files production code reads beside itself', () => {
       assert.deepEqual(reads.targets, []);
     });
 
-    it("clean: a module of the same package checked by fs where it is installed is no target; another package's is", () => {
+    it("an existence check of a module of the same package is no target; another package's, and a read of the same module, are", () => {
       const { reads, unstated } = scan(
         {
           'other/package.json': ['{}'],
@@ -412,14 +412,19 @@ describe('files production code reads beside itself', () => {
             "export const OWN = fs.existsSync(path.join(__dirname, 'started.js'));",
             "export const OTHER = fs.existsSync(path.join(__dirname, '..', '..', 'other', 'src', 'b.js'));",
           ],
+          'pkg/src/reader.ts': [
+            PATH,
+            "import * as fs from 'node:fs';",
+            "export const TEXT = fs.readFileSync(path.join(__dirname, 'started.js'), 'utf8');",
+          ],
         },
         '',
       );
       assert.deepEqual(unstated, []);
-      assert.deepEqual(
-        reads.targets.map((read) => read.target),
-        ['other/src/b.js'],
-      );
+      assert.deepEqual(reads.targets.map((read) => read.target).sort(), [
+        'other/src/b.js',
+        'pkg/src/started.js',
+      ]);
     });
 
     it('clean: what reads no location, and what the scan resolves', () => {

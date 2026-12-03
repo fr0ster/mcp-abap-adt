@@ -514,7 +514,9 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   scriptRuns: owner, … })` or `logOffAtOnce(owner)` (`@mcp-abap-adt/lib/state`), which kill the
   children at the shutdown's start and again at the forced close.
 - **A connection without `flushGoodbye()`.** A run tracks each of its connections' logoff to its
-  completion, and keeps one whose logoff did not complete owned, for the shutdown to reach. A
+  completion, and keeps one whose logoff did not complete owned; a logoff that failed is recorded
+  in `cleanup_failures`, the run's SAP session then ends by SAP's own timeout, and its locks with
+  it — the server does not send it again. A
   connection you give without `flushGoodbye()` cannot show its completion: it is released from
   the run's ownership once its logoff is written and answered, with no `cleanup_failures` entry,
   while that logoff may still be in flight.

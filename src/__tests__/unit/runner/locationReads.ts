@@ -16,9 +16,10 @@
  *   is, since `resolve` restarts at an absolute one;
  * - an argument of a `node:fs` function (`fs`, `fs/promises`): read whole,
  *   its target; the source's own file or directory is refused (the test build
- *   holds the compiled one); the `.js` of a production source of the same
- *   package (a check that a module the code starts is installed) is no
- *   target — the test build compiles it beside the others;
+ *   holds the compiled one); `existsSync` of the `.js` of a production
+ *   source of the same package (a check that a module the code starts is
+ *   installed) is no target — the test build compiles it beside the others;
+ *   any other fs use of that `.js` is a read, its target;
  * - the value of a `const`: every reference to its symbol, in every
  *   production source, is followed in turn — by name, or as a namespace's
  *   member (`m.NAME`, `m['NAME']`, the checker's property of the namespace
@@ -223,6 +224,8 @@ interface Known {
   join: ts.Symbol | undefined;
   resolve: ts.Symbol | undefined;
   fs: ReadonlySet<ts.Symbol>;
+  /** `existsSync` of `node:fs`: an existence check, which reads nothing. */
+  existsSync: ReadonlySet<ts.Symbol>;
   createRequire: ReadonlySet<ts.Symbol>;
   dirname: ts.Symbol | undefined;
   filename: ts.Symbol | undefined;
@@ -284,6 +287,11 @@ function knownSymbols(checker: ts.TypeChecker): Known {
     resolve: platformType?.getProperty('resolve'),
     fs: new Set(
       exportsOf(['fs', 'node:fs', 'fs/promises', 'node:fs/promises']),
+    ),
+    existsSync: new Set(
+      exportsOf(['fs', 'node:fs']).filter(
+        (symbol) => symbol.name === 'existsSync',
+      ),
     ),
     createRequire,
     dirname: global('__dirname'),
@@ -569,9 +577,12 @@ export function locationReads(
         symbols.fs.has(callee) &&
         parent.arguments.some((argument) => argument === node)
       ) {
-        // A module of the same package (a check that it is installed): the
-        // test build compiles it beside the others, nothing is placed.
-        if (!compiledBeside(node, target)) read(parent, target);
+        // `existsSync` of a module of the same package (a check that it is
+        // installed): the test build compiles it beside the others, nothing
+        // is placed. Every other fs use of it is a read.
+        if (!(symbols.existsSync.has(callee) && compiledBeside(node, target))) {
+          read(parent, target);
+        }
         return;
       }
       if (

@@ -14,18 +14,14 @@
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { describe, it, mock } from 'node:test';
+import { describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { closeInstance } from '../../../lib/instanceClose';
-import {
-  forceClose,
-  logoffsAnswered,
-  ownedConnections,
-} from '../../../lib/ownedConnections';
+import { forceClose, ownedConnections } from '../../../lib/ownedConnections';
 import {
   CHILD_NOT_ENDED_WORDS,
   LOGOFF_NOT_COMPLETED_WORDS,
@@ -113,29 +109,6 @@ describe("a run's cleanup", () => {
     // Reached, joined: never a second logoff.
     assert.equal(main.logoffs, 1);
     assert.ok(ownedConnections().includes(main));
-  });
-
-  it('a logoff that failed (not written): cleanup_failures, the connection stays owned and forceClose at shutdown tries it again', async () => {
-    const s = stand({ logoffFailures: 1 });
-    const { handle } = await running(s);
-    const stderr = mock.method(process.stderr, 'write', () => true);
-    try {
-      await s.owner.stop(handle, OWNER, 'stop');
-    } finally {
-      stderr.mock.restore();
-    }
-    const kept = await s.owner.get(handle, OWNER);
-    assert.deepEqual(kept?.cleanup_failures, [LOGOFF_NOT_COMPLETED_WORDS]);
-    const main = s.opened[0];
-    assert.ok(main !== undefined);
-    assert.equal(main.logoffs, 1);
-    assert.ok(ownedConnections().includes(main));
-    await forceClose();
-    // Tried again, and written this time.
-    assert.equal(main.logoffs, 2);
-    assert.ok(s.events.includes('logoff main1'));
-    await logoffsAnswered();
-    assert.equal(ownedConnections().includes(main), false);
   });
 
   it('a connection without flushGoodbye: its completion is not observable — released once its logoff was written, no failure', async () => {

@@ -8,9 +8,7 @@
  * `endConnection` alone: `disconnect()` — the logoff, which releases the
  * locks its SAP session holds — called **once** whoever asks (connection 16
  * rejects a second call), a second caller joining the first; a failure is
- * logged in fixed words and never thrown. The one exception is a retaining
- * owner's (a script run's) connection whose `disconnect()` failed: it stays
- * owned and its next end — the shutdown's — calls `disconnect()` again. On connection 16 `disconnect()`
+ * logged in fixed words and never thrown. On connection 16 `disconnect()`
  * resolves once the logoff is **written** to the socket, not answered,
  * so nothing here waits on SAP.
  *
@@ -268,9 +266,6 @@ export function whenLogoffCompleted(
  * Ends `connection`: `disconnect()` once, joined by any later caller; a
  * failure is reported through `onFailure` (default: one stderr line in fixed
  * words), never thrown. Resolves when the logoff is written (connection 16).
- * A retaining owner's connection (`retainUntilLogoffCompleted`) whose
- * `disconnect()` failed stays owned and is not joined: the next end asked
- * for it — `forceClose()` at shutdown — calls `disconnect()` again.
  */
 export function endConnection(
   connection: OwnedConnection,
@@ -290,24 +285,11 @@ export function endConnection(
       complete = resolve;
     }),
   );
-  // A retaining owner's failed end is forgotten once `ending` holds it (a
-  // `disconnect()` may throw before that, synchronously).
-  let held = false;
-  let forget = false;
   const closing = (async () => {
     try {
       await connection.disconnect?.();
     } catch {
-      // A retaining owner's connection stays owned, and its failed end is
-      // forgotten: the next end asked — the process's logoffs at shutdown —
-      // tries the logoff again instead of joining this failure. Every other
-      // owner's ends here, as before: joined, never tried twice.
-      if (retained(connection)) {
-        forget = true;
-        if (held) ending.delete(connection);
-      } else {
-        logoffListeners.delete(connection);
-      }
+      logoffListeners.delete(connection);
       complete(false);
       try {
         onFailure();
@@ -319,8 +301,6 @@ export function endConnection(
     followAnswer(connection, complete);
   })();
   ending.set(connection, closing);
-  held = true;
-  if (forget) ending.delete(connection);
   writing.add(closing);
   const owner = owners.get(connection);
   const ofOwner =

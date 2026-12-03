@@ -5,8 +5,8 @@
  * `callFunction`, never through a global the script could have replaced:
  * a property read that runs a getter, a `toJSON` call, `Object.keys`,
  * `Array.isArray`, the primitive a wrapper object holds, `String(value)`,
- * `JSON.parse` of a tool's result, and the async function the script's body
- * becomes. A guest exception in any of them comes back as a thrown handle,
+ * `JSON.parse` of a tool's result, the async function the script's body
+ * becomes, and a `Set` the JSON walk keeps its open containers in. A guest exception in any of them comes back as a thrown handle,
  * never as a host exception.
  */
 
@@ -32,6 +32,10 @@ const INTRINSICS = `(() => {
   ];
   const TypeErrorOf = TypeError;
   const reject = Promise.reject.bind(Promise);
+  const SetOf = Set;
+  const setHas = Set.prototype.has;
+  const setAdd = Set.prototype.add;
+  const setDelete = Set.prototype.delete;
   return {
     get: (o, k) => o[k],
     invoke: (f, self, key) => apply(f, self, [key]),
@@ -44,9 +48,14 @@ const INTRINSICS = `(() => {
       return v;
     },
     text: (v) => text(v),
+    toNumber: (v) => +v,
     parse: (s) => parse(s),
     rejectType: (m) => reject(new TypeErrorOf(m)),
     run: (body) => new AsyncFunction(body)(),
+    newSet: () => new SetOf(),
+    setHas: (s, v) => apply(setHas, s, [v]),
+    setAdd: (s, v) => { apply(setAdd, s, [v]); },
+    setDelete: (s, v) => { apply(setDelete, s, [v]); },
   };
 })()`;
 
@@ -57,9 +66,14 @@ const NAMES = [
   'isArray',
   'unbox',
   'text',
+  'toNumber',
   'parse',
   'rejectType',
   'run',
+  'newSet',
+  'setHas',
+  'setAdd',
+  'setDelete',
 ] as const;
 
 type Name = (typeof NAMES)[number];
@@ -91,9 +105,14 @@ export class GuestRealm {
       isArray: read('isArray'),
       unbox: read('unbox'),
       text: read('text'),
+      toNumber: read('toNumber'),
       parse: read('parse'),
       rejectType: read('rejectType'),
       run: read('run'),
+      newSet: read('newSet'),
+      setHas: read('setHas'),
+      setAdd: read('setAdd'),
+      setDelete: read('setDelete'),
     };
     table.dispose();
     return new GuestRealm(context, functions);

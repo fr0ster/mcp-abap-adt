@@ -25,6 +25,7 @@ import { ScriptPump } from './pump';
 import {
   type ChildToParent,
   MALFORMED_MESSAGE,
+  MESSAGE_NOT_SENT,
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT,
   readParentMessage,
@@ -33,23 +34,38 @@ import {
 /** The parent this runner was forked by, as recorded at start. */
 const recordedPpid = process.ppid;
 
-/** Sends `message`; `then` runs once it is handed over or cannot be. */
-function send(message: ChildToParent, then?: () => void): void {
+/**
+ * Sends `message`; `then` runs once it is handed over or the channel is
+ * gone. `false` when the message cannot be written at all — Node's JSON
+ * serialisation of the IPC channel refuses it (on Node 22 and 24, a value
+ * nested more than about four thousand levels deep).
+ */
+function send(message: ChildToParent, then?: () => void): boolean {
   const done = then ?? (() => undefined);
   if (process.send === undefined || !process.connected) {
     done();
-    return;
+    return true;
   }
   try {
     process.send(message, undefined, {}, () => done());
+    return true;
   } catch {
-    done();
+    return false;
   }
 }
 
-/** Sends the last message and exits with `code` once it is handed over. */
-function finish(message: ChildToParent, code: number): void {
-  send(message, () => process.exit(code));
+/**
+ * Sends the last message and exits with `code` once it is handed over; a
+ * message that cannot be written ends the run `failed` with fixed words.
+ */
+function finish(message: ChildToParent, code: number, log: string[]): void {
+  if (send(message, () => process.exit(code))) return;
+  const failed: ChildToParent = {
+    type: 'failed',
+    error: { message: MESSAGE_NOT_SENT },
+    log,
+  };
+  if (!send(failed, () => process.exit(1))) process.exit(1);
 }
 
 /** One run's lifetime in this process. */
@@ -87,26 +103,34 @@ class Runner {
     });
     const context = runtime.newContext();
     this.pump = new ScriptPump(runtime, context, {
-      sendCall: (message) => send(message),
+      sendCall: (message) => {
+        if (!send(message)) this.fault(MESSAGE_NOT_SENT, message.log);
+      },
       end: (message) => {
         this.over = true;
-        finish(message, 0);
+        finish(message, 0, message.log);
       },
     });
     this.pump.start(script);
   }
 
   /** Ends the run `failed` with fixed `words`, the lines logged so far kept. */
-  private fault(words: string): void {
+  private fault(words: string, sentLog: string[] = []): void {
     if (this.over) return;
     this.over = true;
-    const log = this.pump?.pendingLog() ?? [];
-    try {
-      this.pump?.dispose();
-    } catch {
-      // A run faulted half-way may hold handles already gone; the exit frees the rest.
+    const log = [...sentLog, ...(this.pump?.pendingLog() ?? [])];
+    // A host exception may have left QuickJS half-unwound (Node's own stack
+    // overflowing inside its frames): freeing that runtime aborts on its
+    // leak assertion, so it is left to the exit. Every other fault leaves a
+    // consistent run, disposed whole.
+    if (words !== RUNNER_FAULT) {
+      try {
+        this.pump?.dispose();
+      } catch {
+        // Nothing more to free: the exit follows.
+      }
     }
-    finish({ type: 'failed', error: { message: words }, log }, 1);
+    finish({ type: 'failed', error: { message: words }, log }, 1, log);
   }
 }
 
@@ -119,6 +143,7 @@ async function main(): Promise<void> {
     finish(
       { type: 'failed', error: { message: QUICKJS_NOT_STARTED }, log: [] },
       1,
+      [],
     );
     return;
   }

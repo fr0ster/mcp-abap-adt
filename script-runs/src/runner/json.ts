@@ -1,15 +1,18 @@
 /**
  * The one JSON rule (spec §3.4), over guest handles: a value crosses as
  * JSON.stringify then JSON.parse would carry it — a `toJSON` honoured, a
- * wrapper object unwrapped, an object's own enumerable string keys in their
- * order — and every value JSON cannot represent as it is (`undefined` inside
- * an object or array, a function, a symbol, a bigint, NaN, ±Infinity, a
- * cycle) is an error naming its path (`$.items[3].size`), never dropped or
- * changed. A top-level `undefined` converts to no value; the caller decides
- * what that means.
+ * wrapper object unwrapped, an array's `length` read with ToLength, an
+ * object's own enumerable string keys in their order — and every value JSON
+ * cannot represent as it is (`undefined` inside an object or array, a
+ * function, a symbol, a bigint, NaN, ±Infinity, a cycle) is an error naming
+ * its path (`$.items[3].size`), never dropped or changed. A top-level
+ * `undefined` converts to no value; the caller decides what that means.
  *
  * The walk reads the guest value itself, through the realm's intrinsics; it
- * never dumps it.
+ * never dumps it. It is iterative (spec §3.3): an explicit stack of the
+ * containers being converted, so a value of any depth converts without
+ * growing the host's call stack. `jsonText` writes a converted value the
+ * same way.
  */
 
 import type { QuickJSHandle } from 'quickjs-emscripten-core';
@@ -43,10 +46,36 @@ export function propertyPath(path: string, key: string): string {
     : `${path}[${JSON.stringify(key)}]`;
 }
 
-const refused = (path: string, what: string): Converted => ({
-  ok: false,
-  error: `${path} is ${what}, which JSON cannot represent`,
-});
+const refusal = (path: string, what: string): string =>
+  `${path} is ${what}, which JSON cannot represent`;
+
+/** ToLength: an integer in [0, 2^53 - 1]; NaN is 0. */
+function toLength(length: number): number {
+  if (Number.isNaN(length) || length <= 0) return 0;
+  return Math.min(Math.floor(length), Number.MAX_SAFE_INTEGER);
+}
+
+/** A container being converted: its handles, its place, what is built so far. */
+interface Frame {
+  /** The container's value, after `toJSON` and unboxing. */
+  readonly value: QuickJSHandle;
+  /** Every handle this frame holds, `value` among them. */
+  readonly owned: QuickJSHandle[];
+  readonly path: string;
+  /** The array's items, or `undefined` for an object. */
+  readonly items: JsonValue[] | undefined;
+  /** The object's keys, in order; empty for an array. */
+  readonly keys: string[];
+  readonly entries: Array<[string, JsonValue]>;
+  readonly count: number;
+  next: number;
+}
+
+/** A value prepared for the walk: a leaf converted, a container to enter, or an error. */
+type Prepared =
+  | { readonly leaf: JsonValue | undefined }
+  | { readonly frame: Frame }
+  | { readonly error: string };
 
 /** The conversion of `value` (owned by the caller) under the one JSON rule. */
 export function toJsonValue(
@@ -54,36 +83,169 @@ export function toJsonValue(
   value: QuickJSHandle,
   path = '$',
 ): Converted {
-  return new Walk(realm).convert(value, path, '');
+  return new Walk(realm).run(value, path);
 }
 
 class Walk {
-  /** The objects being converted, outermost first: a repeat is a cycle. */
-  private readonly ancestors: QuickJSHandle[] = [];
+  /** The containers being converted, outermost first. */
+  private readonly stack: Frame[] = [];
+  /** The same containers in a guest `Set`: a repeat is a cycle, found in constant time. */
+  private open: QuickJSHandle | undefined;
 
   constructor(private readonly realm: GuestRealm) {}
 
-  convert(handle: QuickJSHandle, path: string, key: string): Converted {
-    const owned: QuickJSHandle[] = [];
+  /** Enters `frame`: on the stack and in the open set. */
+  private push(frame: Frame): void {
+    this.stack.push(frame);
+    if (this.open !== undefined) this.mark('setAdd', frame.value);
+  }
+
+  /** Leaves the innermost frame. */
+  private pop(): void {
+    const frame = this.stack.pop();
+    if (frame === undefined) return;
+    if (this.open !== undefined) this.mark('setDelete', frame.value);
+    for (const each of frame.owned) each.dispose();
+  }
+
+  private mark(name: 'setAdd' | 'setDelete', value: QuickJSHandle): void {
+    if (this.open === undefined) return;
+    const done = this.realm.call(name, this.open, value);
+    // Our own Set over an object: it does not throw.
+    if ('thrown' in done) done.thrown.dispose();
+    else done.value.dispose();
+  }
+
+  /** Whether `value` is a container already open on the path from the root. */
+  private isOpen(value: QuickJSHandle): boolean {
+    if (this.open === undefined) {
+      const created = this.realm.call('newSet');
+      if ('thrown' in created) {
+        created.thrown.dispose();
+        return false;
+      }
+      // Created at the first container, before any frame is entered.
+      this.open = created.value;
+    }
+    const found = this.realm.call('setHas', this.open, value);
+    if ('thrown' in found) {
+      found.thrown.dispose();
+      return false;
+    }
+    const open = this.realm.context.sameValue(
+      found.value,
+      this.realm.context.true,
+    );
+    found.value.dispose();
+    return open;
+  }
+
+  run(root: QuickJSHandle, path: string): Converted {
     try {
-      return this.convertOwned(handle, path, key, owned);
+      // The root handle is the caller's: the walk does not own it.
+      const first = this.prepare(root, [], path, '');
+      if ('error' in first) return { ok: false, error: first.error };
+      if ('leaf' in first) return { ok: true, value: first.leaf };
+      this.push(first.frame);
+      for (;;) {
+        const frame = this.stack[this.stack.length - 1];
+        if (frame === undefined) return { ok: false, error: path };
+        if (frame.next >= frame.count) {
+          this.pop();
+          const built: JsonValue =
+            frame.items ?? Object.fromEntries(frame.entries);
+          const parent = this.stack[this.stack.length - 1];
+          if (parent === undefined) return { ok: true, value: built };
+          this.attach(parent, built);
+          continue;
+        }
+        const child = this.child(frame);
+        if ('error' in child) return { ok: false, error: child.error };
+        if ('frame' in child) {
+          this.push(child.frame);
+          continue;
+        }
+        if (child.leaf === undefined) {
+          return {
+            ok: false,
+            error: refusal(this.childPath(frame), 'undefined'),
+          };
+        }
+        this.attach(frame, child.leaf);
+      }
     } finally {
-      for (const each of owned) each.dispose();
+      while (this.stack.length > 0) this.pop();
+      this.open?.dispose();
     }
   }
 
-  private threw(path: string, thrown: QuickJSHandle): Converted {
-    const { message } = this.realm.describe(thrown);
-    thrown.dispose();
-    return { ok: false, error: `${path} could not be read: ${message}` };
+  /** Adds `value` as `frame`'s next member. */
+  private attach(frame: Frame, value: JsonValue): void {
+    if (frame.items !== undefined) frame.items.push(value);
+    else frame.entries.push([frame.keys[frame.next] ?? '', value]);
+    frame.next += 1;
   }
 
-  private convertOwned(
+  private childKey(frame: Frame): string {
+    return frame.items !== undefined
+      ? String(frame.next)
+      : (frame.keys[frame.next] ?? '');
+  }
+
+  private childPath(frame: Frame): string {
+    return frame.items !== undefined
+      ? `${frame.path}[${frame.next}]`
+      : propertyPath(frame.path, this.childKey(frame));
+  }
+
+  /** Reads `frame`'s next member and prepares it. */
+  private child(frame: Frame): Prepared {
+    const { context } = this.realm;
+    const key = this.childKey(frame);
+    const path = this.childPath(frame);
+    const keyHandle =
+      frame.items !== undefined
+        ? context.newNumber(frame.next)
+        : context.newString(key);
+    const read = this.realm.call('get', frame.value, keyHandle);
+    keyHandle.dispose();
+    if ('thrown' in read) return this.threw(path, read.thrown);
+    return this.prepare(read.value, [read.value], path, key);
+  }
+
+  private threw(path: string, thrown: QuickJSHandle): Prepared {
+    const { message } = this.realm.describe(thrown);
+    thrown.dispose();
+    return { error: `${path} could not be read: ${message}` };
+  }
+
+  /**
+   * `toJSON`, unboxing, then the value's kind. `owned` holds the handles
+   * the walk owns for this value; a leaf or an error disposes them, a
+   * container's frame takes them.
+   */
+  private prepare(
     handle: QuickJSHandle,
+    owned: QuickJSHandle[],
     path: string,
     key: string,
+  ): Prepared {
+    let kept = false;
+    try {
+      const prepared = this.prepareOwned(handle, owned, path, key);
+      kept = 'frame' in prepared;
+      return prepared;
+    } finally {
+      if (!kept) for (const each of owned) each.dispose();
+    }
+  }
+
+  private prepareOwned(
+    handle: QuickJSHandle,
     owned: QuickJSHandle[],
-  ): Converted {
+    path: string,
+    key: string,
+  ): Prepared {
     const { context } = this.realm;
     let value = handle;
     const isObject = (h: QuickJSHandle): boolean =>
@@ -92,19 +254,19 @@ class Walk {
     // toJSON, as JSON.stringify asks it: of an object or a bigint.
     if (isObject(value) || context.typeof(value) === 'bigint') {
       const name = context.newString('toJSON');
-      owned.push(name);
       const toJSON = this.realm.call('get', value, name);
+      name.dispose();
       if ('thrown' in toJSON) return this.threw(path, toJSON.thrown);
       owned.push(toJSON.value);
       if (context.typeof(toJSON.value) === 'function') {
         const keyHandle = context.newString(key);
-        owned.push(keyHandle);
         const called = this.realm.call(
           'invoke',
           toJSON.value,
           value,
           keyHandle,
         );
+        keyHandle.dispose();
         if ('thrown' in called) return this.threw(path, called.thrown);
         owned.push(called.value);
         value = called.value;
@@ -120,127 +282,164 @@ class Walk {
 
     switch (context.typeof(value)) {
       case 'undefined':
-        // Only the root, entered with no ancestor, may be undefined.
-        return this.ancestors.length === 0
-          ? { ok: true, value: undefined }
-          : refused(path, 'undefined');
+        // Only the root, entered with no container, may be undefined.
+        return this.stack.length === 0
+          ? { leaf: undefined }
+          : { error: refusal(path, 'undefined') };
       case 'function':
-        return refused(path, 'a function');
+        return { error: refusal(path, 'a function') };
       case 'symbol':
-        return refused(path, 'a symbol');
+        return { error: refusal(path, 'a symbol') };
       case 'bigint':
-        return refused(path, 'a bigint');
+        return { error: refusal(path, 'a bigint') };
       case 'string':
-        return { ok: true, value: context.getString(value) };
+        return { leaf: context.getString(value) };
       case 'boolean':
-        return { ok: true, value: context.sameValue(value, context.true) };
+        return { leaf: context.sameValue(value, context.true) };
       case 'number': {
         const number = context.getNumber(value);
-        if (Number.isNaN(number)) return refused(path, 'NaN');
+        if (Number.isNaN(number)) return { error: refusal(path, 'NaN') };
         if (number === Number.POSITIVE_INFINITY) {
-          return refused(path, 'Infinity');
+          return { error: refusal(path, 'Infinity') };
         }
         if (number === Number.NEGATIVE_INFINITY) {
-          return refused(path, '-Infinity');
+          return { error: refusal(path, '-Infinity') };
         }
-        return { ok: true, value: number };
+        return { leaf: number };
       }
       case 'object':
-        if (context.sameValue(value, context.null)) {
-          return { ok: true, value: null };
-        }
-        return this.container(value, path);
+        if (context.sameValue(value, context.null)) return { leaf: null };
+        return this.container(value, owned, path);
       default:
-        return refused(path, `a value of type ${context.typeof(value)}`);
+        return {
+          error: refusal(path, `a value of type ${context.typeof(value)}`),
+        };
     }
   }
 
   /** An array or an object, entered once on the path from the root. */
-  private container(value: QuickJSHandle, path: string): Converted {
-    const { context } = this.realm;
-    if (this.ancestors.some((each) => context.sameValue(each, value))) {
-      return refused(path, 'a cycle');
-    }
-    this.ancestors.push(value);
-    try {
-      const isArray = this.realm.call('isArray', value);
-      if ('thrown' in isArray) return this.threw(path, isArray.thrown);
-      const array = context.sameValue(isArray.value, context.true);
-      isArray.value.dispose();
-      return array ? this.array(value, path) : this.object(value, path);
-    } finally {
-      this.ancestors.pop();
-    }
-  }
-
-  /** `value[key]` through the intrinsic, then converted at `path`. */
-  private member(
+  private container(
     value: QuickJSHandle,
-    key: string,
-    keyHandle: QuickJSHandle,
+    owned: QuickJSHandle[],
     path: string,
-  ): Converted {
-    const read = this.realm.call('get', value, keyHandle);
-    if ('thrown' in read) return this.threw(path, read.thrown);
-    try {
-      return this.convert(read.value, path, key);
-    } finally {
-      read.value.dispose();
-    }
-  }
-
-  private array(value: QuickJSHandle, path: string): Converted {
+  ): Prepared {
     const { context } = this.realm;
-    const lengthKey = context.newString('length');
-    const length = this.realm.call('get', value, lengthKey);
-    lengthKey.dispose();
-    if ('thrown' in length) return this.threw(path, length.thrown);
-    const count =
-      context.typeof(length.value) === 'number'
-        ? context.getNumber(length.value)
-        : 0;
-    length.value.dispose();
-    const items: JsonValue[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const index = context.newNumber(i);
-      const item = this.member(value, String(i), index, `${path}[${i}]`);
-      index.dispose();
-      if (!item.ok) return item;
-      if (item.value === undefined)
-        return refused(`${path}[${i}]`, 'undefined');
-      items.push(item.value);
+    if (this.isOpen(value)) {
+      return { error: refusal(path, 'a cycle') };
     }
-    return { ok: true, value: items };
+    const isArray = this.realm.call('isArray', value);
+    if ('thrown' in isArray) return this.threw(path, isArray.thrown);
+    const array = context.sameValue(isArray.value, context.true);
+    isArray.value.dispose();
+    if (array) {
+      const length = this.length(value, path);
+      if (typeof length !== 'number') return length;
+      return {
+        frame: {
+          value,
+          owned,
+          path,
+          items: [],
+          keys: [],
+          entries: [],
+          count: toLength(length),
+          next: 0,
+        },
+      };
+    }
+    const keys = this.keys(value, path);
+    if (!Array.isArray(keys)) return keys;
+    return {
+      frame: {
+        value,
+        owned,
+        path,
+        items: undefined,
+        keys,
+        entries: [],
+        count: keys.length,
+        next: 0,
+      },
+    };
   }
 
-  private object(value: QuickJSHandle, path: string): Converted {
+  /** `value.length` through ToNumber, as ToLength asks it. */
+  private length(value: QuickJSHandle, path: string): number | Prepared {
+    const { context } = this.realm;
+    const name = context.newString('length');
+    const read = this.realm.call('get', value, name);
+    name.dispose();
+    if ('thrown' in read) return this.threw(path, read.thrown);
+    const number = this.realm.call('toNumber', read.value);
+    read.value.dispose();
+    if ('thrown' in number) return this.threw(path, number.thrown);
+    const length = context.getNumber(number.value);
+    number.value.dispose();
+    return length;
+  }
+
+  /** `Object.keys(value)` as host strings. */
+  private keys(value: QuickJSHandle, path: string): string[] | Prepared {
     const { context } = this.realm;
     const keys = this.realm.call('keys', value);
     if ('thrown' in keys) return this.threw(path, keys.thrown);
     try {
-      const lengthKey = context.newString('length');
-      const length = this.realm.call('get', keys.value, lengthKey);
-      lengthKey.dispose();
-      if ('thrown' in length) return this.threw(path, length.thrown);
-      const count = context.getNumber(length.value);
-      length.value.dispose();
-      const entries: Array<[string, JsonValue]> = [];
+      const count = this.length(keys.value, path);
+      if (typeof count !== 'number') return count;
+      const names: string[] = [];
       for (let i = 0; i < count; i += 1) {
         const index = context.newNumber(i);
-        const keyRead = this.realm.call('get', keys.value, index);
+        const read = this.realm.call('get', keys.value, index);
         index.dispose();
-        if ('thrown' in keyRead) return this.threw(path, keyRead.thrown);
-        const key = context.getString(keyRead.value);
-        const where = propertyPath(path, key);
-        const member = this.member(value, key, keyRead.value, where);
-        keyRead.value.dispose();
-        if (!member.ok) return member;
-        if (member.value === undefined) return refused(where, 'undefined');
-        entries.push([key, member.value]);
+        if ('thrown' in read) return this.threw(path, read.thrown);
+        names.push(context.getString(read.value));
+        read.value.dispose();
       }
-      return { ok: true, value: Object.fromEntries(entries) };
+      return names;
     } finally {
       keys.value.dispose();
     }
+  }
+}
+
+/**
+ * `JSON.stringify(value)` for a converted value, written without recursion:
+ * a value of any depth is written without growing the host's call stack.
+ */
+export function jsonText(value: JsonValue): string {
+  const parts: string[] = [];
+  // Each entry: a value to write, or a literal piece of text.
+  const work: Array<{ value: JsonValue } | { text: string }> = [{ value }];
+  for (;;) {
+    const item = work.pop();
+    if (item === undefined) return parts.join('');
+    if ('text' in item) {
+      parts.push(item.text);
+      continue;
+    }
+    const current = item.value;
+    if (current === null || typeof current !== 'object') {
+      parts.push(JSON.stringify(current));
+      continue;
+    }
+    // Pushed in reverse, so they pop in order.
+    if (Array.isArray(current)) {
+      work.push({ text: ']' });
+      for (let i = current.length - 1; i >= 0; i -= 1) {
+        work.push({ value: current[i] ?? null });
+        if (i > 0) work.push({ text: ',' });
+      }
+      work.push({ text: '[' });
+      continue;
+    }
+    const keys = Object.keys(current);
+    work.push({ text: '}' });
+    for (let i = keys.length - 1; i >= 0; i -= 1) {
+      const key = keys[i] ?? '';
+      work.push({ value: current[key] ?? null });
+      work.push({ text: `${JSON.stringify(key)}:` });
+      if (i > 0) work.push({ text: ',' });
+    }
+    work.push({ text: '{' });
   }
 }

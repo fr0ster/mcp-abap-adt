@@ -16,12 +16,11 @@ export type JsonValue =
   | { [key: string]: JsonValue };
 
 /** A tool's MCP result, as the server's admission function answers it. */
-export interface McpResult {
+export type McpResult = { readonly [key: string]: JsonValue } & {
   readonly content: JsonValue[];
   readonly isError?: boolean;
   readonly structuredContent?: { [key: string]: JsonValue };
-  readonly [key: string]: JsonValue | undefined;
-}
+};
 
 /** Parent → child. */
 export type ParentToChild =
@@ -66,6 +65,10 @@ export const MALFORMED_MESSAGE =
 /** The fixed words of a fault of the runner itself, outside the script. */
 export const RUNNER_FAULT = 'the script runner failed outside the script';
 
+/** The fixed words of a message the IPC channel could not carry. */
+export const MESSAGE_NOT_SENT =
+  'the script runner could not send its message to the server';
+
 /** The fixed words of a QuickJS that could not be started. */
 export const QUICKJS_NOT_STARTED = 'the script runner could not start QuickJS';
 
@@ -83,20 +86,33 @@ function hasExactKeys(
   return own.length === keys.length && keys.every((key) => key in value);
 }
 
-/** A value of what JSON parsing yields, every number finite. */
+/**
+ * A value of what JSON parsing yields, every number finite — checked
+ * without recursion, so a message of any depth is read.
+ */
 function isJsonValue(value: unknown): value is JsonValue {
-  if (value === null) return true;
-  switch (typeof value) {
-    case 'boolean':
-    case 'string':
-      return true;
-    case 'number':
-      return Number.isFinite(value);
-    case 'object':
-      if (Array.isArray(value)) return value.every(isJsonValue);
-      return Object.values(value).every(isJsonValue);
-    default:
-      return false;
+  const pending: unknown[] = [value];
+  for (;;) {
+    if (pending.length === 0) return true;
+    const current = pending.pop();
+    if (current === null) continue;
+    switch (typeof current) {
+      case 'boolean':
+      case 'string':
+        continue;
+      case 'number':
+        if (!Number.isFinite(current)) return false;
+        continue;
+      case 'object':
+        for (const member of Array.isArray(current)
+          ? current
+          : Object.values(current)) {
+          pending.push(member);
+        }
+        continue;
+      default:
+        return false;
+    }
   }
 }
 

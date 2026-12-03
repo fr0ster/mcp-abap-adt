@@ -24,7 +24,7 @@ import type {
   QuickJSHandle,
   QuickJSRuntime,
 } from 'quickjs-emscripten-core';
-import { toJsonValue } from './json';
+import { jsonText, toJsonValue } from './json';
 import { GuestRealm } from './realm';
 import type { ChildToParent, JsonValue, McpResult } from './wire';
 
@@ -94,7 +94,7 @@ export class ScriptPump {
     const inFlight = this.inFlight;
     if (inFlight === undefined || inFlight.id !== id) return false;
     this.inFlight = undefined;
-    const text = this.context.newString(JSON.stringify(result));
+    const text = this.context.newString(jsonText(result));
     const parsed = this.realm.call('parse', text);
     text.dispose();
     // The parse of a JSON text never throws; a throw is the runner's fault.
@@ -150,7 +150,7 @@ export class ScriptPump {
     }
     const converted = toJsonValue(this.realm, value);
     if (converted.ok && converted.value !== undefined) {
-      return JSON.stringify(converted.value);
+      return jsonText(converted.value);
     }
     return this.realm.text(value) ?? 'a value that cannot be shown';
   }
@@ -164,6 +164,9 @@ export class ScriptPump {
     if (name === undefined || context.typeof(name) !== 'string') {
       return this.rejectType('mcp.call: the tool name must be a string');
     }
+    // The conversion runs the script's getters and `toJSON`: one that calls
+    // `mcp.call` queues its call before this one, which is queued only once
+    // its arguments are converted.
     const converted =
       args === undefined
         ? ({ ok: true, value: undefined } as const)

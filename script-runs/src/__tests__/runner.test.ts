@@ -15,8 +15,11 @@ import { describe, it } from 'node:test';
 import { parentGone } from '../runner/parentCheck';
 import {
   type ChildToParent,
+  type JsonValue,
   MALFORMED_MESSAGE,
   type McpResult,
+  MESSAGE_NOT_SENT,
+  RUNNER_FAULT,
 } from '../runner/wire';
 
 const RUNNER = path.join(__dirname, '..', 'runner', 'runner.js');
@@ -68,10 +71,10 @@ class Inbox {
 }
 
 /** The runner forked with the plain options of these tests. */
-function forkRunner(): Inbox {
+function forkRunner(stderr: 'ignore' | 'pipe' = 'ignore'): Inbox {
   return new Inbox(
     fork(RUNNER, [], {
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      stdio: ['ignore', 'ignore', stderr, 'ipc'],
       serialization: 'json',
       env: {},
       execArgv: [],
@@ -99,8 +102,12 @@ const text = (words: string): McpResult => ({
 async function runScript(
   script: string,
   answer: (call: Call) => McpResult = (call) => text(call.name),
+  stderr?: string[],
 ): Promise<Outcome> {
-  const inbox = forkRunner();
+  const inbox = forkRunner(stderr === undefined ? 'ignore' : 'pipe');
+  inbox.child.stderr?.on('data', (chunk: Buffer) => {
+    stderr?.push(chunk.toString());
+  });
   assert.deepEqual(await inbox.next(), { type: 'ready' });
   inbox.send({ type: 'start', script });
   const calls: Call[] = [];
@@ -403,6 +410,166 @@ describe('the script runner', () => {
         await inbox.exited;
       });
     }
+  });
+
+  describe('depth', () => {
+    const DEEP = 200_000;
+    /**
+     * The guest stack size awaits the owner: 1 MB of QuickJS stack is not
+     * reached before Node's own stack overflows inside the WASM frames.
+     */
+    const STACK_PENDING = 'guest stack size: the owner decides (fix round 1)';
+    /** A script building an array `depth` levels deep. */
+    const deepArray = (depth: number): string =>
+      `let a = []; for (let i = 0; i < ${depth}; i += 1) a = [a];`;
+
+    /** Whether this Node's JSON.stringify — the IPC channel's — carries `depth` levels. */
+    function carries(depth: number): boolean {
+      let value: unknown[] = [];
+      for (let i = 1; i < depth; i += 1) value = [value];
+      try {
+        JSON.stringify(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    /** The depth of nested one-element arrays, read without recursion. */
+    function depthOf(value: unknown): number {
+      let depth = 0;
+      let current = value;
+      while (Array.isArray(current)) {
+        depth += 1;
+        current = current[0];
+      }
+      return depth;
+    }
+
+    it('an uncaught deep recursion ends the run failed with the guest stack overflow', {
+      todo: STACK_PENDING,
+    }, async () => {
+      const stderr: string[] = [];
+      const outcome = await runScript(
+        'function f(n) { return f(n + 1) + 1; }\nreturn f(0);',
+        undefined,
+        stderr,
+      );
+      const message = failedWith(outcome);
+      assert.ok(message.includes('stack overflow'), message);
+      assert.notEqual(message, RUNNER_FAULT);
+      if (outcome.end.type === 'failed') {
+        assert.ok(
+          outcome.end.error.stack?.includes('f'),
+          outcome.end.error.stack,
+        );
+      }
+      assert.equal(stderr.join(''), '');
+    });
+
+    it('a caught deep recursion lets the script continue', {
+      todo: STACK_PENDING,
+    }, async () => {
+      const outcome = await runScript(
+        'function f(n) { return f(n + 1) + 1; }\n' +
+          'try { f(0); return "no overflow"; }' +
+          ' catch (e) { return ["caught", e instanceof InternalError, e.message]; }',
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: ['caught', true, 'stack overflow'],
+        log: [],
+      });
+    });
+
+    it('a deep JSON.stringify in the guest is the guest error', {
+      todo: STACK_PENDING,
+    }, async () => {
+      const outcome = await runScript(
+        `${deepArray(5_000)}\n` +
+          'try { return JSON.stringify(a).length; }' +
+          ' catch (e) { return String(e); }',
+      );
+      assert.equal(outcome.end.type, 'done');
+    });
+
+    it(`returning a ${DEEP}-deep array ends the run done with it where the IPC channel carries it`, async () => {
+      const stderr: string[] = [];
+      const outcome = await runScript(
+        `${deepArray(DEEP)}\nreturn a;`,
+        undefined,
+        stderr,
+      );
+      // Node's JSON serialisation of the IPC channel carries this depth on
+      // Node 26, not on Node 22 or 24 (about four thousand levels): there the
+      // run ends failed with fixed words, never silently.
+      if (carries(DEEP + 1)) {
+        assert.equal(outcome.end.type, 'done');
+        if (outcome.end.type === 'done') {
+          assert.equal(depthOf(outcome.end.result), DEEP + 1);
+        }
+      } else {
+        assert.deepEqual(outcome.end, {
+          type: 'failed',
+          error: { message: MESSAGE_NOT_SENT },
+          log: [],
+        });
+      }
+      assert.equal(stderr.join(''), '');
+    });
+
+    it(`console.log of a ${DEEP}-deep array is one JSON line`, async () => {
+      const stderr: string[] = [];
+      const outcome = await runScript(
+        `${deepArray(DEEP)}\nconsole.log(a);`,
+        undefined,
+        stderr,
+      );
+      assert.equal(outcome.end.type, 'done');
+      const [line] = outcome.end.log;
+      assert.equal(line, `${'['.repeat(DEEP + 1)}${']'.repeat(DEEP + 1)}`);
+      assert.equal(stderr.join(''), '');
+    });
+
+    it('a deep tool answer is read and reaches the script', async (t) => {
+      const depth = 5_000;
+      if (!carries(depth + 3)) {
+        t.skip("this Node's IPC channel cannot carry the answer");
+        return;
+      }
+      let value: JsonValue[] = [];
+      for (let i = 1; i < depth; i += 1) value = [value];
+      const outcome = await runScript(
+        "const r = await mcp.call('T', {});\n" +
+          'let d = 0; let v = r.structuredContent.v;\n' +
+          'while (Array.isArray(v)) { d += 1; v = v[0]; }\nreturn d;',
+        () => ({ content: [], structuredContent: { v: value } }),
+      );
+      assert.deepEqual(outcome.end, { type: 'done', result: depth, log: [] });
+    });
+
+    it('a cycle below a deep path is named at its depth', async () => {
+      const message = failedWith(
+        await runScript(
+          'const o = { a: { b: [0, {}] } }; o.a.b[1].back = o.a; return o;',
+        ),
+      );
+      assert.ok(message.startsWith('$.a.b[1].back '), message);
+    });
+
+    it('an array length is read with ToLength', async () => {
+      const outcome = await runScript(
+        "const length = (n) => new Proxy(['x', 'y', 'z'], {\n" +
+          "  get: (t, k) => (k === 'length' ? n : t[k]),\n" +
+          '});\n' +
+          "return [length(2.5), length(-1), length('2')];",
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: [['x', 'y'], [], ['x', 'y']],
+        log: [],
+      });
+    });
   });
 
   it('require, process, timers and import() are not reachable', async () => {

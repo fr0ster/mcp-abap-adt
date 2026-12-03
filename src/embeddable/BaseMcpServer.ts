@@ -238,9 +238,9 @@ import {
 import { readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
 import {
-  admitAndExecute,
   type CallSite,
   callHandler,
+  executeValidated,
   rawRefusal,
   type SiteTool,
 } from './admission/admitAndExecute.js';
@@ -426,7 +426,8 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * The tools this instance registered from a handler group, as its call
    * site holds them (spec §6.1 step 1): every call of one is admitted and
-   * executed by `admitAndExecute`. The abapGit tools among them are always
+   * executed by `admitAndExecute` (the model's through `executeValidated`,
+   * behind the seam and the SDK's validation). The abapGit tools among them are always
    * listed, served only where the system the call reaches serves abapGit
    * (spec §4.5).
    */
@@ -2315,8 +2316,10 @@ export abstract class BaseMcpServer extends McpServer {
             stateHandleDeclared: declared,
             envelopeDeclared: enveloping?.declared,
           });
+          // The seam and the SDK's validation ran steps 2 and 3 in front
+          // of it, against this schema (`executeValidated`).
           const wrappedHandler = (args: ToolArgs) =>
-            admitAndExecute(this.callSite(), toolName, args);
+            executeValidated(this.callSite(), toolName, args);
           if (isAbapGitTool(entry.toolDefinition.name)) {
             this.abapGitSchemas.set(
               entry.toolDefinition.name,

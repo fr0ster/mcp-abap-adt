@@ -20,7 +20,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
-import { admitAndExecute } from '../../../embeddable/admission/admitAndExecute';
+import {
+  admitAndExecute,
+  type CallSite,
+  executeValidated,
+} from '../../../embeddable/admission/admitAndExecute';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IAccessChecks } from '../../../lib/access/accessChecks';
 import {
@@ -203,4 +207,21 @@ describe('the model’s path and admitAndExecute answer alike', () => {
       assert.equal(site, model);
     });
   }
+});
+
+describe('the model’s call is registered in the tick it arrives', () => {
+  it('executeValidated reaches the site’s registration before anything is awaited', async () => {
+    const site = onprem()().site();
+    let tracked = false;
+    const spied: CallSite = {
+      ...site,
+      track: <T>(name: string, run: (signal: AbortSignal) => Promise<T>) => {
+        tracked = true;
+        return site.track(name, run);
+      },
+    };
+    const answer = executeValidated(spied, 'GetClass', { class_name: 'ZC' });
+    assert.equal(tracked, true);
+    assert.ok(JSON.stringify(await answer).includes('\\"success\\":true'));
+  });
 });

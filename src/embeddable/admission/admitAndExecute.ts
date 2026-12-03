@@ -2,11 +2,12 @@
  * One admission-and-execution boundary (spec §6.1): every check that
  * decides whether a tool call runs, and the call itself, in their existing
  * order — the session's tool set, the raw-request refusal, the argument
- * validation, the wrapper, the call's body, the entry's own call. The
- * model's call runs it from the tool's registered callback (the raw-request
- * seam and the SDK's own validation stay in front: the same steps, on the
- * request as it came); a script run's dispatcher runs it with the converted
- * arguments. Every dependency comes from the call site — the instance's, or
+ * validation, the wrapper, the call's body, the entry's own call. A script
+ * run's dispatcher runs it whole with the converted arguments. The model's
+ * call runs the same steps: the raw-request seam (`rawRefusal`) and the
+ * SDK's validation against the same registered schema in front, then
+ * `executeValidated` — step 1 and steps 4–6, the same code — from the tool's
+ * registered callback. Every dependency comes from the call site — the instance's, or
  * a run's — never from a module global or the instance itself, so the two
  * paths cannot differ in anything that decides admission.
  */
@@ -273,7 +274,10 @@ function invalidParams(words: string): FailureAnswer {
   };
 }
 
-/** The call's arguments as a record, when they are one (they may come from outside the type system). */
+/**
+ * The call's arguments as a record, when they are one. Checked at run time
+ * only because a script run's arguments come from outside the type system.
+ */
 function argumentsRecord(value: unknown): ToolArgs | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
@@ -331,6 +335,27 @@ export async function admitAndExecute(
   }
   // 4–6.
   return execute(site, name, tool, parsed.data);
+}
+
+/**
+ * The model's call, from the tool's registered callback: steps 2 and 3 have
+ * run in front of it on the same request — the raw-request seam
+ * (`rawRefusal`) and the SDK's validation against the same registered
+ * schema — so it runs step 1 and steps 4–6 only, with the arguments the SDK
+ * parsed. Nothing is awaited before the site's registration (`track`): the
+ * call is registered in the tick the SDK hands it over, so neither `idle()`
+ * nor the shutdown latch can miss it.
+ */
+export function executeValidated(
+  site: CallSite,
+  name: string,
+  args: ToolArgs,
+): Promise<CallAnswer> {
+  const tool = site.tools.get(name);
+  if (tool === undefined) {
+    return Promise.resolve(invalidParams(`Tool ${name} not found`));
+  }
+  return execute(site, name, tool, args);
 }
 
 /**

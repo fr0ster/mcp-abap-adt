@@ -74,6 +74,12 @@ const PRIMITIVES = [
   'birthEntry(',
   'buildConnection(',
   'connectedLogon(',
+  // A call site's connection source (spec §6.1): `admitAndExecute` takes a
+  // call's connection through it, and every site that is built declares
+  // one. A new site (a script run's) is pinned here, and reviewed for the
+  // kind check, before it passes.
+  'connections.get(',
+  'connections: {',
 ] as const;
 
 /** The reviewed acquisitions: file → primitive → count (declarations and comments included). */
@@ -84,15 +90,20 @@ const PINNED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   },
   'src/embeddable/BaseMcpServer.ts': {
     // A tool call's two takes (the first, and the stale one taken again)
-    // are `admitAndExecute`'s, through its call site's `connections.get`,
-    // which is the instance's `getConnection` (spec §6.1).
+    // are `admitAndExecute`'s, through its call site's `connections.get`;
+    // the instance's site (`callSite`) answers it with `getConnection`.
     '.getConnection(': 4,
+    'connections: {': 1,
     '.source.resolve(': 3,
     'birthEntry(': 3,
     'bornAtStart(': 1,
     'buildConnection(': 4,
     'connectedLogon(': 3,
     'createAbapConnection(': 3,
+  },
+  'src/embeddable/admission/admitAndExecute.ts': {
+    'connections.get(': 2,
+    'connections: {': 1,
   },
   'src/handlers/package/high/handleDeletePackage.ts': {
     'openFreshConnection(': 1,
@@ -126,6 +137,20 @@ describe('the paths that hand a connection to work', () => {
       }
     }
     assert.deepStrictEqual(found, PINNED);
+  });
+
+  it("the instance's call site takes a call's connection with getConnection", () => {
+    const text = fs.readFileSync(
+      path.join(ROOT, 'src/embeddable/BaseMcpServer.ts'),
+      'utf8',
+    );
+    const start = text.indexOf('protected callSite(): CallSite {');
+    assert.ok(start > 0);
+    const site = text.slice(start, text.indexOf('\n  }\n', start));
+    const block = site.slice(site.indexOf('connections: {'));
+    const get = block.indexOf('get: (signal) => this.getConnection(signal),');
+    assert.ok(get > 0);
+    assert.ok(get < block.indexOf('\n      },'));
   });
 
   it('getConnection checks the one kind before it resolves, builds or hands on', () => {

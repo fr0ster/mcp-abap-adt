@@ -106,9 +106,11 @@ branches.
    ```bash
    npm run release:dry    # must end with "Published: 18  Skipped: 0"
    ```
-6. **Merge and tag**: keep the change's pull request up to date with `main`, mark it ready for
-   review — that runs the full matrix (six cells and `meaning-vectors`) on its head — and merge
-   once `merge-ready` passes. Tag the merge commit and push the tag:
+6. **Merge and tag**: keep the change's pull request up to date with `main`, then run the full
+   matrix — pushes never run it; `npm run pr:matrix -- <PR number>` does (it marks the PR
+   draft, then ready: the `ready_for_review` event runs the six cells and `meaning-vectors` on
+   its head) — and merge once `merge-ready` passes. A push after that run removes
+   `merge-ready` from the new head: run `pr:matrix` again. Tag the merge commit and push the tag:
    ```bash
    git tag v<version> <merge-sha>
    git push origin v<version>
@@ -213,11 +215,12 @@ branches.
 ## What the workflows check
 
 - `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`): Ubuntu / Node 22 for
-  a draft PR and a dispatch with `full=false`; Ubuntu, macOS and Windows × Node 22 and 24 for a PR
-  ready for review and a dispatch with `full=true` (default). Inactive cells report success
-  without work; `meaning-vectors` always runs; `merge-ready` — the check a merge requires — exists
-  only in a full run and fails unless every job passed; a draft run's checks carry a `draft · `
-  prefix. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
+  a light run (every pull request event but `ready_for_review`, a dispatch with `full=false`);
+  Ubuntu, macOS and Windows × Node 22 and 24 for a full run (`ready_for_review` —
+  `npm run pr:matrix -- <n>` — and a dispatch with `full=true`, the default). Inactive cells
+  report success without work; `meaning-vectors` always runs; `merge-ready` — the check a merge
+  requires — exists only in a full run and fails unless every job passed; a light run's checks
+  carry a `light · ` prefix. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
   build, test type-check, tests, the server-runtime, server, http, sse, background-runs-memory and
   responsible-rules test type-check; on Ubuntu / Node 22 also `npm audit --audit-level=moderate`
   (the whole tree, dev dependencies included), `npm pack` of all eighteen packages, an install of

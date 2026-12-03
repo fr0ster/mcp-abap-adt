@@ -20,6 +20,11 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { requiredJobs } from '../../../../scripts/ci/release-gate';
+import {
+  type Context,
+  evaluate,
+  innerOf,
+} from '../../helpers/actionsExpression';
 import { RELEASE_DIRS, ROOT } from '../../helpers/installedRelease';
 
 const WORKFLOWS = ['ci.yml', 'release.yml'] as const;
@@ -138,10 +143,6 @@ for (const file of TESTING) {
 const expression = (inner: string): string =>
   ['$', '{{ ', inner, ' }}'].join('');
 
-/** The full-run mode: a pull request ready for review, or a dispatch with full=true. */
-const FULL =
-  "(github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full)";
-
 const INSTALL_MATRIX_GATE = {
   'ci.yml': `SKIP_INSTALL_MATRIX: ${expression("(matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true'")}`,
 } as const;
@@ -186,14 +187,9 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
     );
   });
 
-  it('cancels a pull request run superseded by a newer one of the same mode, never a dispatch', () => {
-    // Draft runs supersede draft runs, ready runs ready runs: a late draft
-    // run never cancels a ready full run.
-    assert.ok(
-      lines.includes(
-        `  group: ci-${expression('github.workflow')}-${expression("github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.draft && 'draft' || 'ready') || github.run_id")}`,
-      ),
-    );
+  it('cancels a pull request run superseded by a newer one, never a dispatch', () => {
+    // The group per mode is evaluated below ("the full matrix runs only
+    // when asked").
     assert.ok(
       lines.includes(
         `  cancel-in-progress: ${expression("github.event_name == 'pull_request'")}`,
@@ -201,12 +197,12 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
     );
   });
 
-  it('selects the primary cell, a pull request ready for review and full manual dispatches', () => {
+  it('selects the primary cell, ready_for_review and full manual dispatches', () => {
     assert.ok(lines.includes('  workflow_dispatch:'));
     assert.ok(lines.includes('        type: boolean'));
     assert.ok(lines.includes('        default: true'));
-    const condition = `(matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || ${FULL}`;
-    assert.ok(matrixJob.includes(`      RUN_CELL: ${expression(condition)}`));
+    // RUN_CELL is evaluated per mode below.
+    assert.ok(matrixJob.some((line) => line.startsWith('      RUN_CELL: ')));
     assert.ok(!matrixJob.some((line) => line.startsWith('    if:')));
     assert.ok(!lines.some((line) => line.includes('release/')));
   });
@@ -279,7 +275,6 @@ describe('merge-ready passes only a full run in which every job passed', () => {
       // A skipped required check counts as passing.
       '    if: always()',
     ]);
-    assert.ok(job.includes(`      FULL_RUN: ${expression(FULL)}`));
   });
 
   it('reads both results', () => {
@@ -293,11 +288,11 @@ describe('merge-ready passes only a full run in which every job passed', () => {
       );
   });
 
-  it('a draft run (named draft · not mergeable) succeeds saying so; a full run fails on any job not successful', () => {
+  it('a light run (named light · not mergeable) succeeds saying so; a full run fails on any job not successful', () => {
     assert.ok(
       text.includes(
         'if [ "$FULL_RUN" != true ]; then\n' +
-          '            echo "::notice::draft run: the full matrix has not run — mark the pull request ready for review (or dispatch CI with full=true) to run it"\n' +
+          '            echo "::notice::light run: the full matrix has not run — run npm run pr:matrix -- <PR number> (or dispatch CI with full=true) to run it"\n' +
           '            exit 0',
       ),
     );
@@ -311,80 +306,146 @@ describe('merge-ready passes only a full run in which every job passed', () => {
 });
 
 /**
- * A job's `name:` per mode. Each mode-dependent name is written
- * `$` + `{{ (FULL) && <full name> || <draft name> }}`, each side a quoted
- * literal or a `format(...)` of the matrix: both non-empty, so the
- * `&& ||` choice is sound. Read by plain code, evaluated for one mode and
- * one matrix cell.
+ * The mode is the workflow's to decide, read from its own text and
+ * evaluated (`helpers/actionsExpression.ts`) for every event ci.yml takes:
+ * the full matrix only on `ready_for_review` and on a dispatch with
+ * full=true; every other pull request event, draft or not, is light.
  */
-function nameIn(
-  lines: string[],
-  jobId: string,
-  mode: 'full' | 'draft',
-  cell: { os: string; node: number } = { os: '', node: 0 },
-): string {
-  const at = lines.indexOf(`  ${jobId}:`);
-  const line = lines.slice(at + 1).find((l) => l.startsWith('    name: '));
-  assert.ok(line !== undefined, jobId);
-  const value = line.slice('    name: '.length);
-  const head = `${['$', '{{ '].join('')}(${FULL}) && `;
-  assert.ok(value.startsWith(head), jobId);
-  assert.ok(value.endsWith(' }}'), jobId);
-  const sides = value.slice(head.length, -' }}'.length).split(' || ');
-  assert.equal(sides.length, 2, jobId);
-  const side = (mode === 'full' ? sides[0] : sides[1]) ?? '';
-  const formatHead = 'format(';
-  if (side.startsWith(formatHead)) {
-    const inner = side.slice(formatHead.length, -1);
-    const close = inner.indexOf("'", 1);
-    assert.ok(inner.startsWith("'") && close > 0, side);
-    assert.deepStrictEqual(inner.slice(close + 1).split(', '), [
-      '',
-      'matrix.os',
-      'matrix.node-version',
-    ]);
-    return inner
-      .slice(1, close)
-      .replace('{0}', cell.os)
-      .replace('{1}', String(cell.node));
-  }
-  assert.ok(side.startsWith("'") && side.endsWith("'"), side);
-  return side.slice(1, -1);
-}
-
-describe("check names carry the mode: a draft run never reports a full run's check", () => {
+describe('the full matrix runs only when asked: ready_for_review or a full dispatch', () => {
   const lines = read('ci.yml');
   const cells = ['ubuntu-latest', 'macos-latest', 'windows-latest'].flatMap(
     (os) => [22, 24].map((node) => ({ os, node })),
   );
-  const names = (mode: 'full' | 'draft') => [
-    ...cells.map((cell) => nameIn(lines, 'build-and-test', mode, cell)),
-    nameIn(lines, 'meaning-vectors', mode),
-    nameIn(lines, 'merge-ready', mode),
+  /** The one-expression value of `key:` within the job `jobId` (or the top level). */
+  const rawOf = (jobId: string | undefined, key: string): string => {
+    const from = jobId === undefined ? 0 : lines.indexOf(`  ${jobId}:`);
+    assert.ok(from >= 0, jobId);
+    const line = lines
+      .slice(from + 1)
+      .find((l) => l.trimStart().startsWith(`${key}: `));
+    assert.ok(line !== undefined, `${jobId} ${key}`);
+    return line.trimStart().slice(`${key}: `.length);
+  };
+  const exprOf = (jobId: string, key: string): string =>
+    innerOf(rawOf(jobId, key));
+
+  type Scenario = { label: string; full: boolean; context: Context };
+  const pr = (action: string, draft: boolean): Scenario => ({
+    label: `pull_request ${action}${draft ? ' (draft)' : ''}`,
+    full: action === 'ready_for_review',
+    context: {
+      github: {
+        event_name: 'pull_request',
+        workflow: 'CI',
+        run_id: '99',
+        event: { action, pull_request: { draft, number: 7 } },
+      },
+      inputs: {},
+    },
+  });
+  const dispatch = (full: boolean): Scenario => ({
+    label: `workflow_dispatch full=${full}`,
+    full,
+    context: {
+      github: {
+        event_name: 'workflow_dispatch',
+        workflow: 'CI',
+        run_id: '99',
+        event: {},
+      },
+      inputs: { full },
+    },
+  });
+  const scenarios: Scenario[] = [
+    ...['opened', 'synchronize', 'reopened', 'converted_to_draft'].flatMap(
+      (action) => [pr(action, true), pr(action, false)],
+    ),
+    pr('ready_for_review', false),
+    dispatch(true),
+    dispatch(false),
   ];
-
-  it('a full run: the six cells, meaning-vectors and merge-ready, exactly', () => {
-    assert.deepStrictEqual(names('full'), [
-      ...requiredJobs(),
-      'meaning-vectors',
-      'merge-ready',
-    ]);
+  const withCell = (
+    context: Context,
+    cell: { os: string; node: number },
+  ): Context => ({
+    ...context,
+    matrix: { os: cell.os, 'node-version': cell.node },
   });
 
-  it("a draft run: every name carries `draft · `, none is merge-ready or a cell's", () => {
-    const draft = names('draft');
-    assert.deepStrictEqual(draft, [
-      ...requiredJobs().map((name) => `draft · ${name}`),
-      'draft · meaning-vectors',
-      'draft · not mergeable',
-    ]);
-    const full = new Set(names('full'));
-    for (const name of draft) {
-      assert.ok(!full.has(name), name);
-      assert.ok(!name.includes('merge-ready'), name);
-      assert.ok(!name.startsWith('build-and-test'), name);
-    }
-  });
+  const names = (context: Context) => [
+    ...cells.map((cell) =>
+      evaluate(exprOf('build-and-test', 'name'), withCell(context, cell)),
+    ),
+    evaluate(exprOf('meaning-vectors', 'name'), context),
+    evaluate(exprOf('merge-ready', 'name'), context),
+  ];
+  const FULL_NAMES = [...requiredJobs(), 'meaning-vectors', 'merge-ready'];
+
+  for (const scenario of scenarios) {
+    describe(scenario.label, () => {
+      it(
+        scenario.full
+          ? 'full: the real names, merge-ready among them'
+          : 'light: every name `light · `, no merge-ready, no cell name',
+        () => {
+          const got = names(scenario.context);
+          if (scenario.full) {
+            assert.deepStrictEqual(got, FULL_NAMES);
+            return;
+          }
+          assert.deepStrictEqual(got, [
+            ...requiredJobs().map((name) => `light · ${name}`),
+            'light · meaning-vectors',
+            'light · not mergeable',
+          ]);
+          for (const name of got) {
+            assert.ok(!FULL_NAMES.includes(String(name)), String(name));
+            assert.ok(!String(name).includes('merge-ready'), String(name));
+          }
+        },
+      );
+
+      it(
+        scenario.full
+          ? 'every cell works'
+          : 'only ubuntu-latest + Node 22 works',
+        () => {
+          for (const cell of cells)
+            assert.equal(
+              evaluate(
+                exprOf('build-and-test', 'RUN_CELL'),
+                withCell(scenario.context, cell),
+              ),
+              scenario.full ||
+                (cell.os === 'ubuntu-latest' && cell.node === 22),
+              `${cell.os} ${cell.node}`,
+            );
+        },
+      );
+
+      it(`merge-ready's FULL_RUN is ${scenario.full}`, () => {
+        assert.equal(
+          evaluate(exprOf('merge-ready', 'FULL_RUN'), scenario.context),
+          scenario.full,
+        );
+      });
+
+      it('its concurrency group is per pull request and per mode; a dispatch its own', () => {
+        const raw = rawOf(undefined, 'group');
+        const prefix = `ci-${expression('github.workflow')}-`;
+        assert.ok(raw.startsWith(prefix), raw);
+        const group = evaluate(
+          innerOf(raw.slice(prefix.length)),
+          scenario.context,
+        );
+        const isPr = scenario.label.startsWith('pull_request');
+        assert.equal(
+          group,
+          isPr ? `pr-7-${scenario.full ? 'full' : 'light'}` : '99',
+        );
+      });
+    });
+  }
 });
 
 describe('Release tests nothing again', () => {
@@ -697,4 +758,58 @@ it('every Dockerfile installs with --ignore-scripts', () => {
     installs.filter((line) => !line.includes('--ignore-scripts')),
     [],
   );
+});
+
+/**
+ * `npm run pr:matrix -- <n>` (scripts/ci/pr-matrix.sh) is the explicit action
+ * that runs the full matrix: it checks its argument and that the PR is open,
+ * marks a non-draft PR draft, marks it ready (`ready_for_review`), then looks
+ * for the run — in that order — and never pushes. Read as text: the script
+ * calls GitHub, so no test runs it.
+ */
+describe('pr:matrix asks for the full matrix in one fixed order and never pushes', () => {
+  const script = readFileSync(
+    join(ROOT, 'scripts', 'ci', 'pr-matrix.sh'),
+    'utf8',
+  )
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'));
+  const at = (line: string): number => {
+    const index = script.indexOf(line);
+    assert.ok(index >= 0, line);
+    return index;
+  };
+
+  it('is the npm script pr:matrix', () => {
+    const { scripts = {} } = JSON.parse(
+      readFileSync(join(ROOT, 'package.json'), 'utf8'),
+    ) as { scripts?: Record<string, string> };
+    assert.equal(scripts['pr:matrix'], 'bash scripts/ci/pr-matrix.sh');
+  });
+
+  it('refuses a missing or non-numeric argument, then a PR not open, then undoes ready, marks ready, finds the run', () => {
+    const order = [
+      "'' | *[!0-9]*)",
+      'exit 2',
+      'state=$(gh pr view "$pr" --json state --jq .state)',
+      'if [ "$state" != OPEN ]; then',
+      'if [ "$draft" = false ]; then',
+      'gh pr ready "$pr" --undo',
+      'gh pr ready "$pr"',
+      'ids=$(gh run list --workflow ci.yml --event pull_request --commit "$head" \\',
+    ].map(at);
+    assert.deepStrictEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+    );
+    assert.equal(script[at('gh pr ready "$pr" --undo') + 1], 'fi');
+  });
+
+  it('pushes nothing and runs no git', () => {
+    assert.deepStrictEqual(
+      script.filter((line) => line.includes('push') || /\bgit\b/.test(line)),
+      [],
+    );
+  });
 });

@@ -12,29 +12,39 @@ the merge (then CI is dispatched with `full=true` on the merge commit), tests ag
 **Trigger:** every pull request (`opened`, `synchronize`, `reopened`, `ready_for_review`,
 `converted_to_draft`); manual dispatch with boolean `full` (default: `true`). A push to `main`
 or `develop` runs no CI: the pull request's run already tested the PR merged into its base,
-the tree the merge lands. A newer run of a pull request cancels its superseded run of the same
-mode: draft runs supersede draft runs, ready runs ready runs, so a late draft run never cancels a
-ready full run (group `ci-<workflow>-pr-<number>-<draft|ready>`; a dispatch has its own). The
-two modes are not ordered against each other: if a stale run reports last and wins, push again
-or re-run the pull request's latest run.
+the tree the merge lands.
+
+**The full matrix runs only when asked — pushes never run it; `npm run pr:matrix -- <n>`
+does.** A run is **full** on `ready_for_review` and on a dispatch with `full=true`; every other
+pull request event — `opened` (draft or not), `synchronize`, `reopened`, `converted_to_draft` —
+and a dispatch with `full=false` is **light**. `npm run pr:matrix -- <PR number>`
+(`scripts/ci/pr-matrix.sh`) is the explicit action, in one fixed order: it refuses unless the PR
+is open, marks a non-draft PR draft (`gh pr ready --undo`), marks it ready (`gh pr ready`, the
+`ready_for_review` event), and prints the full run's URL once it appears (up to 30 checks, 10 s
+apart — a bounded wait of this CLI helper). It never pushes. A push after the full run leaves the
+new head without `merge-ready`: the merge waits for the next `pr:matrix`.
 
 **Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24.
-- **Draft pull request:** each push runs the full job workload on Ubuntu / Node 22 only (the
-  lowest supported Node version); the other five jobs succeed with a no-op.
-- **Pull request ready for review:** all six cells, on the PR's current head (the merge ref
-  GitHub builds). Marking a draft ready starts this run.
-- **Dispatch:** `full=true` all six cells; `full=false` Ubuntu / Node 22 only.
+- **Light run:** the full job workload on Ubuntu / Node 22 only (the lowest supported Node
+  version); the other five jobs succeed with a no-op.
+- **Full run:** all six cells, on the PR's current head (the merge ref GitHub builds), or on the
+  dispatched ref.
 
 The independent `meaning-vectors` job runs in every mode.
 
-**Check names carry the mode.** A draft run (a draft pull request, a dispatch with
-`full=false`) names its checks `draft · build-and-test (os, node)`, `draft · meaning-vectors` and
-`draft · not mergeable` (which succeeds with a notice that the full matrix has not run); none of
-them satisfies the ruleset. A full run (a pull request ready for review, a dispatch with
-`full=true`) names them `build-and-test (os, node)`, `meaning-vectors` and `merge-ready`. A
-draft run never reports a full run's check name, so the order of a push and of marking the pull
-request ready does not matter: a draft run cannot shadow the full run's checks on the same
-commit. **The ruleset requires `merge-ready` only.**
+**Check names carry the mode.** A light run names its checks `light · build-and-test (os, node)`,
+`light · meaning-vectors` and `light · not mergeable` (which succeeds with a notice that the full
+matrix has not run); none of them satisfies the ruleset. A full run names them
+`build-and-test (os, node)`, `meaning-vectors` and `merge-ready`. A light run never reports a
+full run's check name, so the order of a push and of the explicit action does not matter: a light
+run cannot shadow the full run's checks on the same commit. **The ruleset requires `merge-ready`
+only.**
+
+**Concurrency:** a newer run of a pull request cancels its superseded run of the same mode —
+light runs supersede light runs, full runs full runs, so a light run never cancels a full run
+(group `ci-<workflow>-pr-<number>-<full|light>`; a dispatch has its own). Two runs of one mode
+are not ordered against each other: if a stale run reports last and wins, run `pr:matrix` again
+or re-run the latest run.
 
 **`merge-ready`** exists only in a full run (`needs: [build-and-test, meaning-vectors]`,
 `if: always()`, so it is never skipped — a skipped required check counts as passing). It

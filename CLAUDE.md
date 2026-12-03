@@ -231,14 +231,16 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 
 ## A release is not verified until an installed copy runs
 
-CI runs on pull requests and manual dispatch only, never on a push to `main`. A draft PR
-runs the Ubuntu / Node 22 workload (audit, install and image gates included) and
-`meaning-vectors`; the other five matrix cells are no-ops. A PR ready for review, or a
-dispatch with `full=true`, runs all six cells — once per tree in the normal flow (a rerun,
-or a base that moved, tests again). A draft run's checks are named `draft · …` and never
-satisfy the ruleset. `merge-ready` — the one required check — exists only in a full run,
-fails unless every job passed, and then records the tested tree as the artifact
-`tested-tree-<tree>`. The version bump goes into the change's PR; keep it up to date with
+CI runs on pull requests and manual dispatch only, never on a push to `main`. The full
+matrix runs only when asked: pushes never run it; `npm run pr:matrix -- <n>` does (draft,
+then ready: `ready_for_review`), as does a dispatch with `full=true` — once per tree in the
+normal flow (a rerun, or a base that moved, tests again). Every other run is light: the
+Ubuntu / Node 22 workload (audit, install and image gates included) and `meaning-vectors`,
+the other five cells no-ops, every check named `light · …`, never satisfying the ruleset;
+so the order of a push and of `pr:matrix` does not matter, and a push after the full run
+leaves the new head without `merge-ready` until the next `pr:matrix`. `merge-ready` — the
+one check the ruleset requires — exists only in a full run, fails unless every job passed,
+and then records the tested tree as the artifact `tested-tree-<tree>`. The version bump goes into the change's PR; keep it up to date with
 main, merge with a merge commit, tag it. Release runs no tests: `scripts/ci/release-gate.ts`
 finds the run by that artifact and trusts only the run of the PR merged into the tag (its
 head the merge's second parent, the PR's merge commit the tag) or a dispatch on the tag; the lockfile is audited again. If main

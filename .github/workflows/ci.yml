@@ -5,9 +5,13 @@ on:
   # base (refs/pull/N/merge), so a push of that merge to main would test the
   # same tree a second time. Every pull request, whatever its base: a stacked PR
   # into a feature branch gets the same jobs (the rulesets require them by name).
-  # The types add the draft transitions to the default three: marking a PR
-  # ready runs the full matrix on its head, converting it back to a draft
-  # runs the one cell again (and merge-ready fails).
+  # The full matrix runs only on an explicit action, never on a push:
+  # `ready_for_review` (marking the PR ready — `npm run pr:matrix -- <n>` does
+  # it in a fixed order) or a dispatch with full=true. Every other event —
+  # opened, synchronize, reopened, converted_to_draft, draft or not — is a
+  # light run: ubuntu/22 alone, every check named `light · …`, no
+  # merge-ready. A push after the full run leaves the new head without
+  # merge-ready, so the merge waits for the next explicit action.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
@@ -18,22 +22,22 @@ on:
         default: true
 
 # A newer run of a pull request in the same mode cancels its older, now
-# obsolete one: draft runs supersede draft runs, ready runs ready runs, so a
-# late draft run never cancels a ready full run. A manual dispatch has a group
-# of its own, so it is never cancelled.
+# obsolete one: light runs supersede light runs, full runs full runs, so a
+# light run never cancels a full run. A manual dispatch has a group of its
+# own, so it is never cancelled.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.draft && 'draft' || 'ready') || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.action == 'ready_for_review' && 'full' || 'light') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
-    # The name depends on the mode, so a draft run never reports a check of
-    # the full run's name: a full run (a pull request ready for review, a
-    # dispatch with full=true) reports `build-and-test (os, node)`, a draft
-    # run (a draft pull request, a dispatch with full=false)
-    # `draft · build-and-test (os, node)`. The matrix's test-concurrency key
+    # The name depends on the mode, so a light run never reports a check of
+    # the full run's name: a full run (`ready_for_review`, a dispatch with
+    # full=true) reports `build-and-test (os, node)`, a light run (every
+    # other pull request event, a dispatch with full=false)
+    # `light · build-and-test (os, node)`. The matrix's test-concurrency key
     # must not change either. Job `name` may read github, inputs and matrix.
-    name: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full)) && format('build-and-test ({0}, {1})', matrix.os, matrix.node-version) || format('draft · build-and-test ({0}, {1})', matrix.os, matrix.node-version) }}
+    name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && format('build-and-test ({0}, {1})', matrix.os, matrix.node-version) || format('light · build-and-test ({0}, {1})', matrix.os, matrix.node-version) }}
     # A hung test is capped here instead of by GitHub's 6-hour default. The
     # slowest cell took ~21 minutes (windows-latest, Node 22, 2026-10-22); on
     # Windows the suite has hung for 40+ minutes before (see SKIP_INSTALL_MATRIX).
@@ -66,17 +70,17 @@ jobs:
     # inactive cells a success conclusion rather than a skipped conclusion.
     # The lowest supported Node version on Linux is always active, including
     # the audit, install matrix, packaging and image gates exclusive to it.
-    # A draft pull request runs that cell alone; a pull request ready for
-    # review, and a dispatch with full=true, run all six. merge-ready below
+    # A light run runs that cell alone; a full run (`ready_for_review`, a
+    # dispatch with full=true) runs all six. merge-ready below
     # says whether the run is one a merge may rest on.
     # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
     env:
-      RUN_CELL: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+      RUN_CELL: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
 
     steps:
       - name: Full matrix deferred
         if: env.RUN_CELL != 'true'
-        run: echo "Full matrix deferred; mark the pull request ready for review, or dispatch CI with full=true."
+        run: echo "Full matrix deferred; run npm run pr:matrix -- <PR number>, or dispatch CI with full=true."
 
       - name: Checkout code
         if: env.RUN_CELL == 'true'
@@ -416,8 +420,8 @@ jobs:
   # choice: plan 10.8a), served by an Ollama service container. The branch
   # ruleset requires this job by its exact name.
   meaning-vectors:
-    # Named per mode, as the matrix: a draft run's never shadows the full run's.
-    name: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'meaning-vectors' || 'draft · meaning-vectors' }}
+    # Named per mode, as the matrix: a light run's never shadows the full run's.
+    name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'meaning-vectors' || 'light · meaning-vectors' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -507,11 +511,11 @@ jobs:
   # required check counts as passing — when a job it needs failed or was
   # cancelled.
   merge-ready:
-    # `merge-ready` exists only in a full run. A draft run names this job
-    # `draft · not mergeable` and it succeeds, saying so: it never reports a
-    # check named merge-ready, so the order of a push and of marking the pull
-    # request ready never matters.
-    name: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'merge-ready' || 'draft · not mergeable' }}
+    # `merge-ready` exists only in a full run. A light run names this job
+    # `light · not mergeable` and it succeeds, saying so: it never reports a
+    # check named merge-ready, so the order of a push and of the explicit
+    # action never matters.
+    name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'merge-ready' || 'light · not mergeable' }}
     needs: [build-and-test, meaning-vectors]
     if: always()
     runs-on: ubuntu-latest
@@ -519,7 +523,7 @@ jobs:
     permissions:
       contents: read
     env:
-      FULL_RUN: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+      FULL_RUN: ${{ (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
     steps:
       - name: Require the full matrix, every job successful
         env:
@@ -528,7 +532,7 @@ jobs:
         shell: bash
         run: |
           if [ "$FULL_RUN" != true ]; then
-            echo "::notice::draft run: the full matrix has not run — mark the pull request ready for review (or dispatch CI with full=true) to run it"
+            echo "::notice::light run: the full matrix has not run — run npm run pr:matrix -- <PR number> (or dispatch CI with full=true) to run it"
             exit 0
           fi
           if [ "$MATRIX" != success ] || [ "$MEANING" != success ]; then

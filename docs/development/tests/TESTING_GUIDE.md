@@ -255,9 +255,9 @@ SKIP_INSTALL_MATRIX=true npm run test:install
 ```
 
 **Where it runs in CI.** In one cell only: **ubuntu-latest with Node 22**, in `ci.yml` (the
-release runs no tests). This cell is always active, on a draft pull request too. Every other
-active cell (Node 24 on Linux, both macOS cells, both Windows cells — active on a pull request
-ready for review and a dispatch with `full=true`) sets `SKIP_INSTALL_MATRIX: 'true'` on its
+release runs no tests). This cell is always active, in a light run too. Every other
+active cell (Node 24 on Linux, both macOS cells, both Windows cells — active in a full run:
+`ready_for_review`, which `npm run pr:matrix -- <n>` raises, and a dispatch with `full=true`) sets `SKIP_INSTALL_MATRIX: 'true'` on its
 install step, `Run install tests` (`npm run test:install`, after `npm test`;
 `workflowInventory.test.ts` holds the workflow to that). **Windows is not covered by CI:** with the suite on, both windows-latest cells hung in
 the test step for over 40 minutes, where the Linux and macOS cells finished the whole step in 9–11

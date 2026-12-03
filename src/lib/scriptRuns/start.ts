@@ -12,7 +12,8 @@
  *    the run), its authenticated user compared with the starting session's;
  * 4. the child forked; its `ready` awaited — no timer;
  * 5. `begin(handle)`: the commit boundary — no script code ran before it;
- * 6. `start` sent: `{ handle, state: 'running', started_at }`.
+ * 6. `start` sent: `{ handle, state: 'running', started_at }`; a send the
+ *    IPC channel refused at once fails the run, answered `failed`.
  *
  * **One winner between the startup and a stop (D2):** every step, once its
  * await settled, first reads whether a stop was chosen; then the startup
@@ -65,6 +66,13 @@ export type StartRefusal =
 export interface StartPort extends RunOwnerPort {
   /** The run exists from its reservation: the owner holds it. */
   hold(run: ScriptRun): void;
+  /**
+   * A reservation begins: until the returned settle is called — right after
+   * `hold`, or once the reservation was refused or threw — a stop of a
+   * handle the owner does not hold awaits it, so a stop of a run whose
+   * reservation an asynchronous store already shows reaches the held run.
+   */
+  reserving(): () => void;
 }
 
 /** Runs the start (see the file header). */
@@ -83,14 +91,17 @@ export async function startScriptRun(
 
   // 2. The reservation.
   const startedAt = port.now().toISOString();
+  const settled = port.reserving();
   let reserved: Awaited<ReturnType<StartPort['store']['reserve']>>;
   try {
     reserved = await port.store.reserve(input.owner, startedAt);
   } catch (error) {
+    settled();
     unregister();
     throw error;
   }
   if ('refused' in reserved) {
+    settled();
     unregister();
     return { refused: 'script_run_limit', limit: reserved.limit };
   }
@@ -104,6 +115,7 @@ export async function startScriptRun(
   );
   run = started;
   port.hold(started);
+  settled();
 
   const ended = async (): Promise<StartAnswer> => {
     await started.ended;
@@ -123,6 +135,9 @@ export async function startScriptRun(
     return ended();
   };
 
+  // A stop that came while the reservation was handed over (an
+  // asynchronous store showed it first): `hold` stopped the run.
+  if (started.stopping) return ended();
   // The shutdown began while the reservation was pending: its stop is this
   // run's too.
   if (isLatched() || interrupted()) {
@@ -178,7 +193,8 @@ export async function startScriptRun(
   if (!started.stoppable) return ended();
   started.commit();
 
-  // 6. The script handed over.
-  started.sendStart(input.script);
+  // 6. The script handed over: a submission the channel refused at once
+  // failed the run, and the start answers so.
+  if (!started.sendStart(input.script)) return ended();
   return { handle: started.handle, state: 'running', started_at: startedAt };
 }

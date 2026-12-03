@@ -187,15 +187,26 @@ export interface FakeConnection extends IAbapConnection {
 export function fakeConnection(
   name: string,
   events: string[] = [],
-  options: { logoffAnswered?: boolean; noFlush?: boolean } = {},
+  options: {
+    logoffAnswered?: boolean;
+    noFlush?: boolean;
+    /** How many `disconnect()` calls fail (not written) before one succeeds. */
+    logoffFailures?: number;
+  } = {},
 ): FakeConnection {
   const base = recordingConnection();
+  let failures = options.logoffFailures ?? 0;
   const connection: FakeConnection = {
     ...base,
     name,
     logoffs: 0,
     async disconnect() {
       connection.logoffs += 1;
+      if (failures > 0) {
+        failures -= 1;
+        events.push(`logoff ${name} failed`);
+        throw new Error('the logoff was not written');
+      }
       events.push(`logoff ${name}`);
     },
     async flushGoodbye() {
@@ -214,6 +225,12 @@ export class RecordingStore implements IScriptRuns {
   beginGate: Promise<void> | undefined;
   /** Held until the case resolves it: `reserve` pending. */
   reserveGate: Promise<void> | undefined;
+  /**
+   * Held until the case resolves it: the reservation already made (a get
+   * and a list show it), its answer not yet handed back — an asynchronous
+   * store's window.
+   */
+  handoverGate: Promise<void> | undefined;
   finishAnswer: 'kept' | 'refused' | undefined;
   discardAnswer: 'refused' | undefined;
   readonly finished: ScriptRunAnswer[] = [];
@@ -223,7 +240,12 @@ export class RecordingStore implements IScriptRuns {
   async reserve(owner: ScriptRunOwnerKey, startedAt: string) {
     this.events.push('reserve');
     if (this.reserveGate !== undefined) await this.reserveGate;
-    return this.inner.reserve(owner, startedAt);
+    const reserved = this.inner.reserve(owner, startedAt);
+    if (this.handoverGate !== undefined) {
+      this.events.push('reserved');
+      await this.handoverGate;
+    }
+    return reserved;
   }
   async begin(handle: string): Promise<void> {
     this.events.push('begin');
@@ -543,6 +565,8 @@ export interface StandOptions {
   connectHangs?: boolean;
   /** Logoffs written but not answered. */
   logoffAnswered?: boolean;
+  /** How many logoffs of the run's connection fail (not written) before one succeeds. */
+  logoffFailures?: number;
   /** Connections without `flushGoodbye()`: completion not observable. */
   noFlush?: boolean;
   /** Reading the run connection's user fails (a transport failure). */
@@ -605,6 +629,9 @@ export function stand(options: StandOptions = {}): Stand {
           ? { logoffAnswered: options.logoffAnswered }
           : {}),
         ...(options.noFlush !== undefined ? { noFlush: options.noFlush } : {}),
+        ...(options.logoffFailures !== undefined
+          ? { logoffFailures: options.logoffFailures }
+          : {}),
       });
       own(connection, { role: 'fresh' });
       registerFreshConnectionFactory(connection, async () =>

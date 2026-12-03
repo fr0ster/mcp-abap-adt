@@ -22,7 +22,8 @@
  *   it owned (`liveChildren`, killed again at shutdown) and is a cleanup
  *   failure; (b) every connection the run owns logged off
  *   (`closeOwnedConnections(run)`); one whose logoff did not complete stays
- *   owned (`retainUntilLogoffCompleted`) and is a cleanup failure; (c) the
+ *   owned (`retainUntilLogoffCompleted`) and is a cleanup failure — a logoff
+ *   that could not be sent is tried again at shutdown (`forceClose`); (c) the
  *   run's state and held locks disposed, closed to a late handler. A
  *   startup step still pending (the connect, the user check) is awaited
  *   first, and the run's connections' logoffs start before that wait, so
@@ -169,6 +170,10 @@ export const MALFORMED_CHILD_MESSAGE_WORDS =
 export const ANSWER_NOT_SENT_WORDS =
   'the server could not send a tool answer to the script process';
 
+/** The fixed words of a script the server could not hand to the child. */
+export const START_NOT_SENT_WORDS =
+  'the server could not send the script to the script process: no script code ran';
+
 /** The fixed words of a dispatch that threw instead of answering. */
 export const DISPATCH_FAILED_WORDS =
   "the server could not run the script's tool call";
@@ -179,7 +184,7 @@ export const CHILD_NOT_ENDED_WORDS =
 
 /** Cleanup (b): a logoff that did not complete. */
 export const LOGOFF_NOT_COMPLETED_WORDS =
-  'a connection of the run was not logged off completely: it stays owned by the server and is logged off at its shutdown';
+  'a connection of the run was not logged off completely: it stays owned by the server, and a logoff that could not be sent is sent again at its shutdown';
 
 /** Cleanup (c): the run's state could not be let go. */
 export const STATE_NOT_DISPOSED_WORDS =
@@ -391,10 +396,16 @@ export class ScriptRun {
     this.committed = true;
   }
 
-  /** Step 6: the script handed to the child; the run is `running`. */
-  sendStart(script: string): void {
+  /**
+   * Step 6: the script handed to the child; the run is `running`. `false`
+   * when the submission failed at once (the IPC channel refused it): the run
+   * then entered cleanup, `failed` (`START_NOT_SENT_WORDS`), and the start
+   * answers that. A failure the channel reports later fails the run as any
+   * message that could not be sent.
+   */
+  sendStart(script: string): boolean {
     this.phase = 'running';
-    this.sendToChild({ type: 'start', script });
+    return this.sendToChild({ type: 'start', script }, START_NOT_SENT_WORDS);
   }
 
   /** A startup failure after the reservation: recorded `failed`, its step named. */
@@ -565,22 +576,31 @@ export class ScriptRun {
     }
   }
 
-  private sendToChild(message: RunnerParentMessage): void {
+  /**
+   * Sends `message` to the child; a failure fails the run in `words`.
+   * `false` when the send threw at once (the run then failed here).
+   */
+  private sendToChild(
+    message: RunnerParentMessage,
+    words: string = ANSWER_NOT_SENT_WORDS,
+  ): boolean {
     const child = this.child;
-    if (child === undefined) return;
     const failed = () => {
-      this.decide({
-        state: 'failed',
-        error: { message: ANSWER_NOT_SENT_WORDS },
-      });
+      this.decide({ state: 'failed', error: { message: words } });
     };
+    if (child === undefined) {
+      failed();
+      return false;
+    }
     try {
       child.send(message, (error) => {
         if (error !== null) failed();
       });
     } catch {
       failed();
+      return false;
     }
+    return true;
   }
 
   // ---- cleanup ----

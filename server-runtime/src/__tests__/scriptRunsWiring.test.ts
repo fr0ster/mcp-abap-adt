@@ -15,6 +15,8 @@
 
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import fsModule, { type PathLike } from 'node:fs';
+import { sep } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
 import { headerContext } from '@mcp-abap-adt/lib/http-transport';
@@ -238,6 +240,30 @@ describe('stdio: the launcher’s script runs', () => {
       assert.equal(
         stderr.some((line) => line.includes('/secret/path')),
         false,
+      );
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("the runner's own file missing from the install: the launcher starts, no script-run tool, one line in fixed words", async () => {
+    const exists = fsModule.existsSync;
+    mock.method(
+      fsModule,
+      'existsSync',
+      (file: PathLike) =>
+        !(typeof file === 'string' && file.endsWith(`${sep}runner.js`)) &&
+        exists(file),
+    );
+    const { server, client, stderr } = await run();
+    try {
+      const names = (await client.listTools()).tools.map((tool) => tool.name);
+      assert.ok(names.length > 0);
+      for (const name of FULL) assert.equal(names.includes(name), false);
+      assert.equal(ownerOf(server), undefined);
+      assert.deepEqual(
+        stderr.filter((line) => line === SCRIPT_RUNS_NOT_INSTALLED_LINE),
+        [SCRIPT_RUNS_NOT_INSTALLED_LINE],
       );
     } finally {
       await client.close();

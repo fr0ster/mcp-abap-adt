@@ -16,7 +16,9 @@
  *   is, since `resolve` restarts at an absolute one;
  * - an argument of a `node:fs` function (`fs`, `fs/promises`): read whole,
  *   its target; the source's own file or directory is refused (the test build
- *   holds the compiled one);
+ *   holds the compiled one); the `.js` of a production source of the same
+ *   package (a check that a module the code starts is installed) is no
+ *   target — the test build compiles it beside the others;
  * - the value of a `const`: every reference to its symbol, in every
  *   production source, is followed in turn — by name, or as a namespace's
  *   member (`m.NAME`, `m['NAME']`, the checker's property of the namespace
@@ -492,15 +494,14 @@ export function locationReads(
     const parts = slashed(root, file).split('/');
     return parts.length > 1 && parts[0] !== 'src' ? (parts[0] ?? '') : '';
   };
+  /** Whether `target` is the `.js` of a production source of `node`'s package. */
+  const compiledBeside = (node: ts.Node, target: string): boolean =>
+    target.endsWith('.js') &&
+    productionFiles.has(`${target.slice(0, -'.js'.length)}.ts`) &&
+    packageOf(target) ===
+      packageOf(path.resolve(node.getSourceFile().fileName));
   const started = (node: ts.Node, target: string): void => {
-    if (
-      !target.endsWith('.js') ||
-      !productionFiles.has(`${target.slice(0, -'.js'.length)}.ts`) ||
-      packageOf(target) !==
-        packageOf(path.resolve(node.getSourceFile().fileName))
-    ) {
-      refuse(node, WHY.entry);
-    }
+    if (!compiledBeside(node, target)) refuse(node, WHY.entry);
   };
 
   /**
@@ -568,7 +569,9 @@ export function locationReads(
         symbols.fs.has(callee) &&
         parent.arguments.some((argument) => argument === node)
       ) {
-        read(parent, target);
+        // A module of the same package (a check that it is installed): the
+        // test build compiles it beside the others, nothing is placed.
+        if (!compiledBeside(node, target)) read(parent, target);
         return;
       }
       if (

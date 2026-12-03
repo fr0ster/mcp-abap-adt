@@ -74,7 +74,7 @@ With a handle, the run as it is now:
 | `error` | `{ message, stack }` when the script threw, its result could not be converted, its process ended without an answer (a crash, a kill from outside, memory exhausted: fixed words naming the exit code or signal), or a message between the server and the process was malformed |
 | `calls` | the number of tool calls the script made |
 | `log` | the script's `console.log` lines received so far |
-| `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a process not confirmed ended, a connection not logged off completely — the server keeps either and ends it at its shutdown) |
+| `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a process not confirmed ended — the server keeps it and kills it at its shutdown —; a connection not logged off completely — the server keeps it: a logoff that could not be sent is sent again at its shutdown, one sent and not answered is not sent twice) |
 | `store_failure` | only when the store refused the run's final record: the server keeps the run until it is discarded |
 
 Without a handle: `{ "runs": [{ "handle", "state", "started_at", "ended_at"? }] }` — your runs in
@@ -211,7 +211,8 @@ answer, handed to the script as it is.
 ## Requirements and limits
 
 - **Node 22.13 or later** runs scripts: the process runs under Node's permission model
-  (`--permission`, which 22.13 brought). The servers themselves still run on Node 22; on Node
+  (`--permission`, which 22.13 brought). The servers themselves, and the
+  `@mcp-abap-adt/script-runs` package they depend on, install and run on Node 22; on Node
   22.0–22.12 they list no script tool and say so once on stderr at start:
   `[MCP] script runs need Node 22.13 or later (--permission) and an installed server, not a single executable: the script-run tools are not served`.
 - **An installed server, not a portable build.** A [portable build](../installation/PORTABLE.md) is

@@ -8,8 +8,9 @@ the in-memory store of runs; the contracts and the tools are
 [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib)'s. The server launchers
 depend on it; an application embedding lib installs it only to offer scripts.
 
-**Node 22.13 or later** (`--permission`). On an older Node `scriptRunsSupported()` is `false`,
-`scriptRunOwner()` answers `undefined` and no script tool is listed.
+The package installs on Node 22, like the servers; **scripts run on Node 22.13 or later**
+(`--permission`). On an older Node `scriptRunsSupported()` is `false`, `scriptRunOwner()` answers
+`undefined` and no script tool is listed.
 
 ```ts
 import { EmbeddableMcpServer } from '@mcp-abap-adt/lib/embeddable';

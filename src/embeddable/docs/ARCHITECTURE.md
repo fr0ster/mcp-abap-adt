@@ -451,12 +451,14 @@ their answers are kept is the host's: a strategy.
 A script run ([Script runs](../../../docs/user-guide/SCRIPT_RUNS.md)) is a model's JavaScript
 program run in a child process of its own (QuickJS) that calls the session's tools. lib holds the
 contracts and the run's machinery; the store and the runner are `@mcp-abap-adt/script-runs`,
-which an embedder installs only to offer scripts (it needs Node 22.13 or later, for
-`--permission`).
+which an embedder installs only to offer scripts (it installs on Node 22; scripts run on Node
+22.13 or later, for `--permission`).
 
 - **The owner of a process's runs** is one `ScriptRunOwner` (`@mcp-abap-adt/lib/embeddable`),
-  built from a store (`IScriptRuns`: `reserve`, `begin`, `finish`, `get`, `list`, `discard`, each
-  checked against the run's owner, every method may answer a promise) and a runner
+  built from a store (`IScriptRuns`: `reserve`, `begin`, `finish`, `get`, `list`, `discard`;
+  `reserve` takes the run's owner, and `get`, `list` and `discard` are checked against the caller
+  as owner; `begin` and `finish` take only a handle — the owner's own steps for a run it holds,
+  never a caller's; every method may answer a promise) and a runner
   (`ScriptRunner`: how a child is launched and its messages read). Build it **once per process**
   and hand the same one to every instance, so a run started on one instance is read and stopped
   on another. `@mcp-abap-adt/script-runs`' `scriptRunOwner({ prefix? })` builds it over its

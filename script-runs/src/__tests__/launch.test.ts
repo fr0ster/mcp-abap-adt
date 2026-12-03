@@ -11,13 +11,17 @@
 
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
-import * as fs from 'node:fs';
+import fsModule, * as fs from 'node:fs';
 import * as path from 'node:path';
 import seaModule from 'node:sea';
 import { describe, it, mock } from 'node:test';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import * as scriptRuns from '../index';
-import { launchConfiguration, launchRunner } from '../launch';
+import {
+  launchConfiguration,
+  launchRunner,
+  SCRIPT_RUNNER_FILES_MISSING,
+} from '../launch';
 import { type ChildToParent, QUICKJS_NOT_STARTED } from '../runner/wire';
 import type { ProbeReport } from './fixtures/permissionProbe';
 import { Inbox } from './helpers/inbox';
@@ -140,6 +144,31 @@ describe("the child's launch", () => {
       });
     }
   });
+
+  for (const missing of ['runner.js', 'guest.js']) {
+    it(`is refused in fixed words where the runner's ${missing} is missing from the install`, () => {
+      const exists = fsModule.existsSync;
+      const existsSync = mock.method(
+        fsModule,
+        'existsSync',
+        (file: fs.PathLike) =>
+          !(
+            typeof file === 'string' &&
+            path.basename(file) === missing &&
+            path.basename(path.dirname(file)) === 'runner'
+          ) && exists(file),
+      );
+      try {
+        assert.throws(() => launchConfiguration(), {
+          message: SCRIPT_RUNNER_FILES_MISSING,
+        });
+      } finally {
+        existsSync.mock.restore();
+      }
+      // Present, the same configuration resolves.
+      assert.ok(launchConfiguration().execArgv.length > 2);
+    });
+  }
 
   it('forks the runner with exactly the configuration of spec §3.2', () => {
     const configuration = launchConfiguration();

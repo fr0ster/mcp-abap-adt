@@ -24,8 +24,9 @@ import {
   SCRIPT_OWNER_MISMATCH_WORDS,
   SCRIPT_OWNER_UNREADABLE_WORDS,
   SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+  START_NOT_SENT_WORDS,
 } from '../../../lib/scriptRuns/run';
-import { deferred, OWNER, type Stand, stand, until } from './runHarness';
+import { deferred, OWNER, type Stand, stand, turns, until } from './runHarness';
 
 /** An instance as a host builds one. */
 class ScriptServer extends BaseMcpServer {}
@@ -383,5 +384,68 @@ describe('a script run starts', () => {
     assert.equal(started.state, 'running');
     assert.equal(s.events.includes('connection'), true);
     await s.owner.stop(started.handle, OWNER, 'stop');
+  });
+
+  it('an asynchronous store: a stop of a reservation the store already shows reaches the run, never its record', async () => {
+    const s = stand();
+    const handover = deferred();
+    s.store.handoverGate = handover.promise;
+    const answer = s.owner.start(s.input());
+    await until(() => s.events.includes('reserved'));
+    // The store shows the run; its start does not hold it yet.
+    const handle = (await s.store.list(OWNER))[0]?.handle ?? '';
+    assert.notEqual(handle, '');
+    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    handover.resolve();
+    assert.deepEqual(await stopped, { handle, state: 'stopped' });
+    const started = await answer;
+    assert.ok('handle' in started && started.state === 'stopped');
+    // Stopped as a live run: its record kept, nothing discarded, nothing opened.
+    assert.equal(s.events.includes('discard'), false);
+    assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
+    assert.equal(s.events.includes('connection'), false);
+  });
+
+  it('a start the IPC channel refuses at once: answered failed in fixed words, the run cleaned up', async () => {
+    const s = stand();
+    const answer = s.owner.start(s.input());
+    await until(() => s.runner.children.length === 1);
+    const child = s.runner.children[0];
+    assert.ok(child !== undefined);
+    child.send = () => {
+      throw new Error('channel closed');
+    };
+    child.ready();
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'failed');
+    assert.deepEqual(started.error, { message: START_NOT_SENT_WORDS });
+    const kept = await s.owner.get(started.handle, OWNER);
+    assert.equal(kept?.state, 'failed');
+    assert.equal(s.opened[0]?.logoffs, 1);
+    assert.deepEqual(child.kills, ['SIGKILL']);
+  });
+
+  it("a session close joins a run already stopping: it settles only after that run's cleanup, with no second stop", async () => {
+    const connect = deferred();
+    const s = stand({ connectGate: connect.promise });
+    const answer = s.owner.start(s.input());
+    await until(() => s.events.includes('connection'));
+    const handle = (await s.owner.list(OWNER))[0]?.handle ?? '';
+    // The stop's cleanup is held by the pending connect.
+    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    let closed = false;
+    const cut = s.owner.cutBy(s.instance, 'session_closed').then(() => {
+      closed = true;
+    });
+    await turns();
+    assert.equal(closed, false);
+    connect.resolve();
+    await cut;
+    assert.equal(s.store.finished.length, 1);
+    assert.deepEqual(await stopped, { handle, state: 'stopped' });
+    await answer;
+    // The first stop decided: no second stop.
+    assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
   });
 });

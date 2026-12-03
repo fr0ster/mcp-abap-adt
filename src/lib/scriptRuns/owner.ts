@@ -75,6 +75,13 @@ function sameOwner(a: ScriptRunOwnerKey, b: ScriptRunOwnerKey): boolean {
 export class ScriptRunOwner implements ScriptRunChildren {
   private readonly runs = new Map<string, ScriptRun>();
   private readonly children = new Set<RunnerChild>();
+  /** Reservations not yet handed to `hold` (or ended without a run). */
+  private readonly reservations = new Set<Promise<void>>();
+  /**
+   * Stops of a handle the store already shows and no start holds yet: the
+   * run is stopped as `hold` takes it, before its startup goes on.
+   */
+  private readonly stopsAwaitingHold = new Map<string, ScriptRunStoppedBy>();
   private readonly port: StartPort;
 
   constructor(options: ScriptRunOwnerOptions) {
@@ -87,6 +94,22 @@ export class ScriptRunOwner implements ScriptRunChildren {
       now,
       hold: (run) => {
         this.runs.set(run.handle, run);
+        const by = this.stopsAwaitingHold.get(run.handle);
+        if (by !== undefined) {
+          this.stopsAwaitingHold.delete(run.handle);
+          void run.stop(by);
+        }
+      },
+      reserving: () => {
+        let settle: () => void = () => {};
+        const pending = new Promise<void>((resolve) => {
+          settle = resolve;
+        });
+        this.reservations.add(pending);
+        return () => {
+          this.reservations.delete(pending);
+          settle();
+        };
       },
       kept: (run) => {
         if (this.runs.get(run.handle) === run) this.runs.delete(run.handle);
@@ -130,11 +153,16 @@ export class ScriptRunOwner implements ScriptRunChildren {
     owner: ScriptRunOwnerKey,
     by: ScriptRunStoppedBy,
   ): Promise<StopAnswer> {
-    const run = this.runs.get(handle);
+    let run = this.runs.get(handle);
     if (run === undefined) {
       const kept = await this.port.store.get(handle, owner);
       if (kept === undefined) return NOT_AVAILABLE;
-      return this.discard(handle, owner, undefined);
+      // A `starting` record no start holds may be a reservation not yet
+      // handed over (an asynchronous store); an ended one is discarded.
+      if (kept.state === 'starting') {
+        run = await this.heldAfterReservations(handle, by);
+      }
+      if (run === undefined) return this.discard(handle, owner, undefined);
     }
     if (!sameOwner(run.owner, owner)) return NOT_AVAILABLE;
     if (run.recorded) return this.discard(handle, owner, run);
@@ -143,15 +171,41 @@ export class ScriptRunOwner implements ScriptRunChildren {
   }
 
   /**
-   * Stops every run `instance` started that a stop still changes
-   * (`stopped_by` `by`); resolves once each ended. The session-ending close
-   * (`cutScriptRuns`).
+   * The run `handle` once the reservations under way were handed over: an
+   * asynchronous store may show a reservation before its start holds the
+   * run, so a stop of a handle the store knows and the owner does not is
+   * left for `hold` — the run stopped as it is held, before its startup
+   * opens anything — and awaits them, no timer; then the held runs are read
+   * again. The reservation that made the handle began before the store
+   * showed it, so it is among those awaited, unless it was handed over
+   * already. `undefined`: the store's record is no run this owner holds.
+   */
+  private async heldAfterReservations(
+    handle: string,
+    by: ScriptRunStoppedBy,
+  ): Promise<ScriptRun | undefined> {
+    const held = this.runs.get(handle);
+    if (held !== undefined || this.reservations.size === 0) return held;
+    if (!this.stopsAwaitingHold.has(handle)) {
+      this.stopsAwaitingHold.set(handle, by);
+    }
+    await Promise.all([...this.reservations]);
+    // No start held it: the stop left for `hold` goes.
+    this.stopsAwaitingHold.delete(handle);
+    return this.runs.get(handle);
+  }
+
+  /**
+   * The session-ending close (`cutScriptRuns`): stops every run `instance`
+   * started that a stop still changes (`stopped_by` `by`), and joins those
+   * already stopping or in cleanup — their own end, never a second stop;
+   * resolves once each ended.
    */
   cutBy(instance: object, by: ScriptRunStoppedBy): Promise<void> {
-    const stops = [...this.runs.values()]
-      .filter((run) => run.instance === instance && run.stoppable)
-      .map((run) => run.stop(by));
-    return Promise.all(stops).then(() => undefined);
+    const ends = [...this.runs.values()]
+      .filter((run) => run.instance === instance)
+      .map((run) => (run.stoppable ? run.stop(by) : run.ended));
+    return Promise.all(ends).then(() => undefined);
   }
 
   /**

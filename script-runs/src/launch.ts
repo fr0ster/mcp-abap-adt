@@ -35,6 +35,8 @@ import { isSea } from 'node:sea';
 
 /** The runner module, beside this one in the package's build. */
 const RUNNER_MODULE = path.join(__dirname, 'runner', 'runner.js');
+/** The guest module the runner's worker loads, beside the runner. */
+const GUEST_MODULE = path.join(__dirname, 'runner', 'guest.js');
 /** The runner package: the parent of the build directory. */
 const RUNNER_PACKAGE = path.join(__dirname, '..');
 
@@ -64,6 +66,10 @@ export function scriptRunsSupported(): boolean {
 /** What `launchConfiguration` throws on a Node without `--permission`. */
 export const SCRIPT_RUNS_UNSUPPORTED =
   'script runs need Node 22.13 or later (--permission) and an installed server, not a single executable';
+
+/** What `launchConfiguration` throws where the runner's own files are missing. */
+export const SCRIPT_RUNNER_FILES_MISSING =
+  "script runs: the runner's files are missing from the installed package";
 
 /** A package's manifest: its `name` and the names it depends on. */
 interface Manifest {
@@ -167,6 +173,11 @@ export function launchConfiguration(): LaunchConfiguration {
   // A host checks `scriptRunsSupported()` first; one that does not gets
   // these fixed words, never a child that cannot start QuickJS.
   if (!scriptRunsSupported()) throw new Error(SCRIPT_RUNS_UNSUPPORTED);
+  // The files the launch forks and the runner's worker loads: an install
+  // without them would list script tools no run could start.
+  if (!fs.existsSync(RUNNER_MODULE) || !fs.existsSync(GUEST_MODULE)) {
+    throw new Error(SCRIPT_RUNNER_FILES_MISSING);
+  }
   const execArgv = [
     '--permission',
     '--allow-worker',

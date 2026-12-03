@@ -68,7 +68,9 @@ meant to keep programs the model writes off a server adds `RunScript` (compact
 - **`@mcp-abap-adt/script-runs`** (new package, Apache-2.0): the runner — QuickJS in one worker
   thread of a child process forked with `--permission`, `--allow-worker`, a read grant of its own
   packages, an empty environment and only the IPC channel —, its launch, `InMemoryScriptRuns`
-  and `scriptRunOwner()`. Every server package depends on it; `engines` `>=22.13.0`. Published
+  and `scriptRunOwner()`. Every server package depends on it; `engines` `>=22.0.0`, like the
+  servers: the package installs on Node 22, and scripts run on Node 22.13 or later
+  (`scriptRunsSupported()`). Published
   after `@mcp-abap-adt/lib` and `background-runs-memory`, before `server-runtime`.
 - **Embedding.** `EmbeddableMcpServer` takes `scriptRuns: { owner, tools: 'full' | 'compact',
   scope: 'all' | 'reads' }` — one `ScriptRunOwner` per process (script-runs' `scriptRunOwner()`),
@@ -81,16 +83,18 @@ meant to keep programs the model writes off a server adds `RunScript` (compact
   `@mcp-abap-adt/lib/state`. A registry's own tools (registered without a `HandlerEntry`) are not
   callable from a script. lib exports `IScriptRuns`, `ScriptRunOwner` and the runner's contract
   from `@mcp-abap-adt/lib/embeddable`; `HandlerEntry` takes `scriptExcluded`, the reason a tool
-  is not callable from a script. A server that overrode `readFailure` overrides `failureReader()`
-  now for a script's calls to read failures its way too. See
+  is not callable from a script. See
   [Script runs: the owner](src/embeddable/docs/ARCHITECTURE.md#script-runs-the-owner-2620).
+- **Embedder migration:** a server that overrode `readFailure` overrides `failureReader()` now, so
+  a script's calls read failures its way too; an override of `readFailure` alone does not reach
+  them.
 
 ### Dependencies
 
 - `@mcp-abap-adt/script-runs` (new) depends on `quickjs-emscripten-core` and
-  `@jitl/quickjs-wasmfile-release-sync`, both pinned exactly at `0.32.0`. No other package's
-  dependencies change; the launchers and `server-runtime` take `@mcp-abap-adt/script-runs`
-  `^26.2.0` beside their other siblings.
+  `@jitl/quickjs-wasmfile-release-sync`, both pinned exactly at `0.32.0`.
+- The launchers and `server-runtime` take `@mcp-abap-adt/script-runs` `^26.2.0` beside their other
+  siblings. No other third-party dependency is added or changed.
 
 ## [26.1.2] - 2026-12-03
 

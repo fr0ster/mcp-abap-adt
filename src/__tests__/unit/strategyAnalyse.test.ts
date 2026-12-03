@@ -12,6 +12,7 @@ import {
 import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { corpusBody, corpusSidecar } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
 
@@ -238,5 +239,46 @@ describe('what a strategy never does', () => {
     );
     assert.equal(verdict, ADT_NO_FAILURE);
     assert.notEqual(verdict, undefined);
+  });
+});
+
+describe('a check tool: findings are its answer, a check that never ran is a failure (#351)', () => {
+  for (const name of [
+    'refusal-check-nonexistent-object--01-checkrun',
+    'check-ddlx-inactive-version--01-checkrun',
+  ]) {
+    it(format('%s (notProcessed) is a failure', name), () => {
+      const verdict = analyseCheckTool(ADT_NO_FAILURE, wire(name));
+      assert.notEqual(verdict, ADT_NO_FAILURE);
+      assert.equal((verdict as IAdtError).origin, 'refusal');
+    });
+  }
+
+  for (const name of [
+    'refusal-syntax-check--01-checkrun',
+    'check-success-verdict--01-checkrun',
+    'check-ddlx-active-version--01-checkrun',
+  ]) {
+    it(
+      format('%s (processed) is no failure, its messages the answer', name),
+      () => {
+        assert.equal(
+          analyseCheckTool(ADT_NO_FAILURE, wire(name)),
+          ADT_NO_FAILURE,
+        );
+      },
+    );
+  }
+
+  it('a failure the library already saw stays one', () => {
+    const library = {
+      origin: 'http',
+      message: 'refused',
+    } as unknown as IAdtError;
+    const answer = wire('check-success-verdict--01-checkrun');
+    assert.deepStrictEqual(
+      analyseCheckTool(library, answer),
+      analyseException(library, answer),
+    );
   });
 });

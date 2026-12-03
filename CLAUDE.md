@@ -136,7 +136,7 @@ upgrade waiting to happen. Measured 2026-09-24:
   `typescript` peer at all, and CAP's docs name no version — `cds watch` runs
   `cds-tsx`, which transpiles without type checking. But cds-typer and cds-types
   both devDepend on `typescript ^6.0.3`, so 6 is what SAP tests.
-- cloud-llm-hub type-checks against this project's `.d.ts` on TypeScript 6 with
+- An external consumer type-checks against this project's `.d.ts` on TypeScript 6 with
   `moduleResolution: node`.
 
 If the question comes back, SAP moving is the deciding condition.
@@ -231,6 +231,26 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 
 ## A release is not verified until an installed copy runs
 
+CI runs on pull requests and manual dispatch only, never on a push to `main`. The full
+matrix runs only when asked: pushes never run it; `npm run pr:matrix -- <n>` does (draft,
+then ready: `ready_for_review`), as does a dispatch with `full=true` — once per tree in the
+normal flow (a rerun, or a base that moved, tests again). Every other run is light: on
+Ubuntu / Node 22 only lint, build, the type-checks and `npm test` (no audit, pack, install
+test, `test:install`, Docker image or `meaning-vectors`), the other three cells no-ops, every
+check named `light · …`, never satisfying the ruleset. A full run has four cells — Ubuntu on
+Node 22 and 24, macOS and Windows on Node 22 (each OS for OS differences, Linux for Node
+differences), each adding `test:install` —, the release work once in `release-checks` (audit,
+`npm pack`, the tarball install, the Docker images), `meaning-vectors` and `merge-ready`; the
+Glama images are not in CI (they need the published `core`);
+so the order of a push and of `pr:matrix` does not matter, and a push after the full run
+leaves the new head without `merge-ready` until the next `pr:matrix`. `merge-ready` — the
+one check the ruleset requires — exists only in a full run, fails unless every job passed,
+and then records the tested tree as the artifact `tested-tree-<tree>`. The version bump goes into the change's PR; keep it up to date with
+main, merge with a merge commit, tag it. Release runs no tests: `scripts/ci/release-gate.ts`
+finds the run by that artifact and trusts only the run of the PR merged into the tag (its
+head the merge's second parent, the PR's merge commit the tag) or a dispatch on the tag; the lockfile is audited again. If main
+moved before the merge, or the merge was a squash/rebase, dispatch full CI on the tag.
+
 `release:dry` reporting `Published: 18  Skipped: 0` says the tarballs build. It
 says nothing about whether anything inside them runs: paths that resolve in a
 checkout resolve differently under `node_modules`.
@@ -264,7 +284,7 @@ names nothing concrete.** We say `class`; we do not say which class. It holds fo
 tool descriptions, parameter descriptions, code comments, test data and captured
 fixtures alike, and the reason is retrieval, not taste: ask for a report in `$TMP`
 and a search over the descriptions returns everything whose text mentions `$TMP`,
-whatever the rest of the sentence says. Issue #241 measured it in cloud-llm-hub's
+whatever the rest of the sentence says. Issue #241 measured it in a consumer's
 tool-RAG — `Delete*` went from 12 of the top 15 to 1 once the literal left their
 text. In a PARAMETER description it is worse in a second way: the model fills the
 argument from what it reads there, and an example transport request addressed a

@@ -55,22 +55,22 @@ export const classLocalIncludes: Note = new Note(
   'The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own.',
 );
 
-/** GetObjectOutline: its two views. */
+/** GetObjectOutline: its filters narrow only the parts view. */
 export const outlineViews: Note = new Note(
   minted,
-  'With a view: the kinds of its elements with their counts, or every element with its address and the interface of each piece, for reading a source in parts.',
+  'Filters require view "parts".',
 );
 
-/** GetSourcePart: how its elements are named and what it answers. */
+/** GetSourcePart: where to obtain its targets. */
 export const sourcePartTargets: Note = new Note(
   minted,
-  "Each element is named by its address or ref from the outline's parts view; each comes with its text as SAP holds it, where it stands in its include and the include's hash.",
+  'Copy targets from the outline parts view.',
 );
 
 /** UpdateSourcePart: where its base comes from, and what a changed source means. */
 export const sourcePartUpdate: Note = new Note(
   minted,
-  "The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again.",
+  "Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.",
 );
 
 /**

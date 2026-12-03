@@ -59,7 +59,7 @@ export interface EmbedderScriptRuns {
 export interface EmbeddableMcpServerBaseOptions {
   /**
    * ABAP connection to use for all handler calls
-   * Injected from consumer (e.g., CloudSdkAbapConnection in cloud-llm-hub)
+   * Injected by the consumer (its own connection, e.g. one built on the Cloud SDK)
    */
   connection: IAbapConnection;
 
@@ -379,7 +379,7 @@ export type EmbeddableMcpServerOptions =
 /**
  * Embeddable MCP Server for integration with external applications
  *
- * This server is designed for consumers like cloud-llm-hub that:
+ * This server is designed for consumers that:
  * - Have their own connection management (e.g., BTP destinations, Cloud SDK)
  * - Create new server instance per request (SSE/HTTP mode)
  * - Need to inject connection from outside

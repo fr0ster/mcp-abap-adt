@@ -971,8 +971,8 @@ function debugLog(message: string): void {
 // `export * from '@mcp-abap-adt/interfaces'`, described as re-exporting the
 // header constants. Those constants live in `@mcp-abap-adt/interfaces-network`
 // since the contract split, and measured before removing it: nothing in this
-// repository imported one through here, and the one consumer that uses them —
-// cloud-llm-hub — imports them from the contract package directly. A star
+// repository imported one through here, and the one external consumer known to
+// use them imports them from the contract package directly. A star
 // re-export also decides for a consumer WHICH version of the contract they
 // compile against, which is the coupling the split was made to end.
 //

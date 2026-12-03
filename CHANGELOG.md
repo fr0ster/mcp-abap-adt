@@ -5,6 +5,64 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.1.2] - 2026-12-03
+
+A patch: a check that never ran is answered as a failure. Reported in #351.
+
+### Fixed
+
+- **A `Check*` tool answers a check that did not run with `isError: true`.** When SAP answers a
+  check run's report `notProcessed` — the object does not exist, or (for a metadata extension)
+  the version asked for is not there — the check never ran, and the tool answered it as a
+  success, `isError: false`, with only `ran: false` inside. It is now a failure: `isError: true`,
+  SAP's status text as the message (for example "Error while reading the object … from the
+  database"), `origin: "refusal"`. A check that ran is unchanged: its findings, messages of type
+  `E` included, are its answer, `isError: false`, with `ran: true` and `messages`. This covers
+  every check tool — `CheckClass`, `CheckInterface`, `CheckProgram`, `CheckFunctionGroup`,
+  `CheckFunctionModule`, `CheckTable`, `CheckStructure`, `CheckTableType`, `CheckDomain`,
+  `CheckDataElement`, `CheckDdl`, `CheckBehaviorDefinition`, `CheckMetadataExtension`,
+  `CheckPackage` — and the compact `HandlerCheckRun`. The abapGit checks are not check runs and
+  are unchanged. The verdict is adt-strategies' `analyseCheckRun` (0.30.2), beside
+  `analyseException` as before.
+  **Migrating:** a caller that read `ran: false` from a successful answer reads `isError` and the
+  message instead.
+
+### Dependencies
+
+- `@mcp-abap-adt/adt-strategies` ^0.30.2 (was ^0.30.1): `analyseCheckRun`.
+
+## [26.1.1] - 2026-12-03
+
+### Fixed
+
+- **Partial update hunk numbering made explicit.** In two runs through an
+  embedding host, a model sent the include's line numbers in a part diff,
+  leading to three refusals before it numbered the hunk within the part.
+  The schemas of `UpdateSourcePart` and `HandlerUpdatePartial`, the user
+  guide and the `hunk_outside` / `hunk_mismatch` refusals now make the
+  distinction explicit: with `relative_to: "part"`, line 1 is
+  `first_line` and a three-line part uses `@@ -1,3 +1,3 @@`; the
+  include's line numbers go in `first_line` and `last_line`. With
+  `relative_to: "include"`, line 1 is the include's first line. No change
+  to how the server applies a diff.
+- `GetObjectsByType` refuses non-numeric `node_id` values before sending a request and
+  explains that an empty SAP response cannot confirm whether the requested node exists.
+
+### Changed
+
+- **Shorter partial-source tool definitions.** Reduced the descriptions and
+  JSON input schemas of `GetObjectOutline`, `GetSourcePart` and
+  `UpdateSourcePart`, keeping the call guidance and every validation rule.
+  Measured as tool description plus compact JSON Schema (characters, on
+  premise, before server-added transport and read-envelope metadata):
+  `GetObjectOutline` 2,383 to 1,383 (334 + 2,049 to 98 + 1,285),
+  `GetSourcePart` 2,947 to 1,857 (348 + 2,599 to 107 + 1,750), and
+  `UpdateSourcePart` 3,147 to 1,913 (450 + 2,697 to 196 + 1,717).
+  Shared detail, read-version and read-envelope wording is shorter across
+  their consumers, including the compact partial-source tools. The part
+  diff example and the distinction between part and include line numbering
+  remain explicit; accepted arguments and tool behavior are unchanged.
+
 ## [26.1.0] - 2026-12-02
 
 A minor: source code is changed in parts. A model that read a part of a large object sends a
@@ -30,7 +88,7 @@ types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includ
   `function_group`, `include`, `source_hash` — plus `version` (the base, default `active`),
   `edits`, `transport_request` and `activate` (default `false`). Each edit is a unified diff
   (hunks only), either `{ relative_to: "part", first_line, last_line, diff }` — the part's lines
-  as read, its hunks numbered from the part's first line and confined to the part — or
+  as read, its hunks numbered within the part (line 1 is `first_line`) and confined to the part — or
   `{ relative_to: "include", diff }`. One call locks the object (a class for its local includes;
   a program include, a function include and a function module as themselves), reads the include
   past the read buffer, compares the hash, applies every hunk at the lines it names (nothing
@@ -148,9 +206,10 @@ HTTP) are unchanged.
 - **Absent `readBuffer`: no buffer.** An instance no longer makes its own 64 MB buffer it could
   not reuse; without a scope every read is whole, as in 26.0.0.
 - **Removed: `EmbeddableMcpServer`'s `readBufferOnlyWhileHolding` (26.0.2) and `readBuffer:
-  InstanceReadBuffer | false`.** Both followed the per-instance buffer this release corrects;
-  26.0.2's option was added for cloud-llm-hub, which does not use `EmbeddableMcpServer`. An
-  embedder passing either now passes the session's scope, or nothing. The Streamable HTTP pool
+  InstanceReadBuffer | false`.** Both followed the per-instance buffer this release corrects:
+  26.0.2's option only let an instance buffer while it held state, and a host that builds an
+  instance per request gains nothing from an instance's own buffer — the session's scope
+  replaces both. An embedder passing either now passes the session's scope, or nothing. The Streamable HTTP pool
   keeps its own per-instance buffer for kept instances, unchanged.
 
 ## [26.0.2] - 2026-12-02
@@ -2567,7 +2626,7 @@ Migration: [`docs/MIGRATION-14.0.md`](docs/MIGRATION-14.0.md).
   the wrong tools in bulk** (#241). *"Transport request optional for `$TMP`
   objects"* sat in 30 `Delete*` descriptions, so any request mentioning `$TMP`
   pulled the delete tools into the top of a consumer's tool-RAG. Measured in
-  cloud-llm-hub's retrieval — two collections, 0.7/0.3 fusion, translation, k=15,
+  a consumer's retrieval — two collections, 0.7/0.3 fusion, translation, k=15,
   developer role:
 
   | query | `Delete*` in the top 15, before | after |
@@ -2913,8 +2972,7 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   export was described as re-exporting the header constants; those live in
   `interfaces-network` now, and measured before removing it, nothing in this
   repository imported one through there. A consumer who did takes them from
-  `@mcp-abap-adt/interfaces-network` directly — which is also where
-  cloud-llm-hub already takes them from.
+  `@mcp-abap-adt/interfaces-network` directly.
 
 - **BREAKING: a write's body has one channel, `options.source`.**
   `interfaces-adt@9` merged what used to be `options.sourceCode` (ABAP text),
@@ -2971,8 +3029,8 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   on 2026-04-30, and odd-numbered releases are not on the platform. `typescript`
   stays on `^6.x` — no CAP package declares a `typescript` peer, but `cds-typer`
   and `cds-types` are developed on `^6.0.3`, `ts-jest` 29.4.13 declares
-  `typescript: ">=4.3 <7"`, and cloud-llm-hub type-checks against this project's
-  declarations on 6.
+  `typescript: ">=4.3 <7"`, and an external consumer type-checks against this
+  project's declarations on 6.
 
 - **`overrides` is gone.** It pinned `@hono/node-server` to `^2.0.5` against an
   sdk that declared `^1.19.9`; sdk 1.30.1 declares `^1.19.9 || ^2.0.5` itself,
@@ -4012,7 +4070,7 @@ dependency tree.
 ## [7.0.0] - 2026-05-30
 
 ### Changed
-- **BREAKING: `EmbeddableMcpServer` now applies `ReadVsGetDedupStrategy` by default.** Previously the embeddable server defaulted to `NoDedupStrategy`, so exposing `readonly` + `high` together surfaced both `Read<X>` and `Get<X>` for the same operation (e.g. `ReadProgram` + `GetProgram`), leaving tool selection up to the client. Embedders (e.g. cloud-llm-hub) now get the same single-tool-per-operation view as the standalone launcher. Consumers that relied on both variants being exposed must opt out by passing `readOnlyDedupStrategy: new NoDedupStrategy()`. No code-level API change — the difference is the set of tools exposed to clients.
+- **BREAKING: `EmbeddableMcpServer` now applies `ReadVsGetDedupStrategy` by default.** Previously the embeddable server defaulted to `NoDedupStrategy`, so exposing `readonly` + `high` together surfaced both `Read<X>` and `Get<X>` for the same operation (e.g. `ReadProgram` + `GetProgram`), leaving tool selection up to the client. Embedders now get the same single-tool-per-operation view as the standalone launcher. Consumers that relied on both variants being exposed must opt out by passing `readOnlyDedupStrategy: new NoDedupStrategy()`. No code-level API change — the difference is the set of tools exposed to clients.
 
 ## [6.11.3] - 2026-05-30
 
@@ -4917,7 +4975,7 @@ These two auth paths pass full unit coverage but have **not** been exercised aga
 
 ## [2.0.0] - 2025-12-30
 ### Added
-- **EmbeddableMcpServer**: New server class for external integration (e.g., cloud-llm-hub)
+- **EmbeddableMcpServer**: New server class for external integration
   - Accepts injected `AbapConnection` from consumer
   - Extends `BaseMcpServer` with proper handler registration
   - Configurable exposition levels: `readonly`, `high`, `low`, `system`, `search`
@@ -5135,7 +5193,7 @@ await server.connect(transport);
 - .env file loading logic
 
 ### Migration Guide
-**For embedding in external servers (cloud-llm-hub, etc.):**
+**For embedding in external servers:**
 ```typescript
 // Before (1.2.x)
 import { mcp_abap_adt_server } from '@fr0ster/mcp-abap-adt/server/v1';
@@ -5155,7 +5213,7 @@ const mcpServer = server.mcpServer; // Use with transport
 ### Added
 - **Subpath export `./utils`** for internal utilities access
   - `@fr0ster/mcp-abap-adt/utils` - exports `sessionContext`, `getManagedConnection`, and other utilities
-  - Required for cloud-llm-hub integration to access session context
+  - Required for an embedding server to access session context
 
 ## [1.2.0] - 2025-12-21
 ### Changed
@@ -5167,7 +5225,7 @@ const mcpServer = server.mcpServer; // Use with transport
 - **v1 becomes Handler Exporter**
   - v1/index.ts now exports `HandlerExporter` class for external server integration
   - Allows registering ABAP ADT handlers on any McpServer instance
-  - Designed for embedding into existing Express/CDS/CAP servers (e.g., cloud-llm-hub)
+  - Designed for embedding into existing Express/CDS/CAP servers
 
 ### Added
 - **Subpath exports** for modular imports
@@ -5195,7 +5253,7 @@ const mcpServer = server.mcpServer; // Use with transport
 - No changes needed - `mcp-abap-adt` command works the same
 - To use legacy v1 server: `npm run start:legacy`
 
-**For library users (cloud-llm-hub, etc.):**
+**For library users:**
 ```typescript
 // Old way (v1 server class) - still works via legacy import
 import { mcp_abap_adt_server } from '@fr0ster/mcp-abap-adt';
@@ -5223,7 +5281,7 @@ Add path mapping to tsconfig.json:
   - New `IHttpApplication` interface for Express-like HTTP applications
   - `StreamableHttpServer` and `SseServer` now support `app` option in constructor
   - New `registerRoutes(app, options?)` method for embedding into existing Express/CDS/CAP servers
-  - Enables integration with cloud-llm-hub and other CAP-based applications
+  - Enables integration with CAP-based applications
   - Helper methods: `getPath()`, `getSsePath()`, `getPostPath()`
 
 ## [1.1.31] - 2025-12-21

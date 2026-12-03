@@ -46,47 +46,29 @@ export const UPDATE_PART_TYPES = {
 >;
 
 /** One edit: of a part (its lines in the include), or of the whole include. */
-const EDIT_FIELD = editField('GetSourcePart');
+const EDIT_FIELD = editField();
 
 /** UpdateSourcePart's input on `variant`. */
 function updateSourcePartSchema(variant: ProjectionVariant) {
   return z.object({
-    object_type: z
-      .enum(UPDATE_PART_TYPES[variant])
-      .describe(
-        `ADT type of the object: ${UPDATE_PART_TYPES[variant].join(', ')}.`,
-      ),
+    object_type: z.enum(UPDATE_PART_TYPES[variant]),
     object_name: SOURCE_PART_SHAPE.object_name,
     function_group: SOURCE_PART_SHAPE.function_group,
-    include: z
-      .string()
-      .describe('The include GetSourcePart gave the part in (its include).'),
-    source_hash: z
-      .string()
-      .describe(
-        'The source_hash of the version the diff rests on: as GetSourcePart gave it, or as this tool gave it after a change not yet activated.',
-      ),
+    include: z.string(),
+    source_hash: z.string(),
     version: z
       .enum(['active', 'inactive'])
       .default('active')
       .optional()
-      .describe(
-        "The version the diff rests on: active (default), or inactive for one's own unactivated change.",
-      ),
-    edits: z
-      .array(EDIT_FIELD)
-      .describe('The edits to apply, at least one, each to its own place.'),
+      .describe('Inactive for your own unactivated change.'),
+    edits: z.array(EDIT_FIELD).describe('At least one edit.'),
     transport_request: z
       .string()
       .optional()
       .describe(
-        'Transport request number, not a task. Required for transportable packages.',
+        'Transport request (not task), required for transportable packages.',
       ),
-    activate: z
-      .boolean()
-      .default(false)
-      .optional()
-      .describe('Activate after update. Default: false.'),
+    activate: z.boolean().default(false).optional(),
     ...DETAIL_SHAPE,
   });
 }
@@ -96,11 +78,7 @@ export const TOOL_DEFINITION = {
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
     description: updateTool({
-      purpose: purpose(
-        variant === 'onprem'
-          ? 'Updates part of the source of an ABAP class, interface, program, include or function module by a unified diff of the part or of its include.'
-          : 'Updates part of the source of an ABAP class, interface or function module by a unified diff of the part or of its include.',
-      ),
+      purpose: purpose('Updates ABAP source in parts by unified diffs.'),
       notes: [sourcePartUpdate],
     }),
     inputSchema: updateSourcePartSchema(variant),

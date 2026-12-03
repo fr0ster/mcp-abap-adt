@@ -26,7 +26,7 @@
  * strategy and which projection a handler chose; the channel file proves
  * what reaches the wire. Neither is a substitute for the other.
  *
- * The thirteen checks (`analyseException`/`terseCheck`) and the six
+ * The thirteen checks (`analyseCheckTool`/`terseCheck`) and the six
  * not-deletion-service exceptions (`analyseException`, not
  * `analyseDeletion`) are proven the same way, for the same reason.
  */
@@ -75,6 +75,7 @@ import { handleCheckTableType } from '../../handlers/table_type/high/handleCheck
 import { handleDeleteTableType } from '../../handlers/table_type/high/handleDeleteTableType';
 import { handleDeleteCdsUnitTest } from '../../handlers/unit_test/high/handleDeleteCdsUnitTest';
 import * as clients from '../../lib/clients';
+import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { parseStructure } from '../../lib/strategies/reading';
 import { corpusBody } from '../helpers/adtCorpus';
@@ -332,7 +333,7 @@ describe('the six not-deletion-service exceptions: analyseException, never analy
   });
 });
 
-describe('the thirteen checks: analyseException, and terseCheck fields', () => {
+describe('the thirteen checks: analyseCheckTool, and terseCheck fields', () => {
   for (const [_n, handler, args] of [
     [
       'CheckBehaviorDefinition',
@@ -370,7 +371,7 @@ describe('the thirteen checks: analyseException, and terseCheck fields', () => {
     ['CheckTableType', handleCheckTableType, { table_type_name: 'ZTT_X' }],
   ] as [string, any, Record<string, unknown>][]) {
     it(
-      format('%s takes analyseException and projects the check report', _n),
+      format('%s takes analyseCheckTool and projects the check report', _n),
       async () => {
         const document = corpusBody('check-success-verdict--01-checkrun');
         const seen: unknown[] = [];
@@ -382,7 +383,7 @@ describe('the thirteen checks: analyseException, and terseCheck fields', () => {
           },
         });
         const result: any = await (handler as any)(context as any, args);
-        assert.deepStrictEqual(seen, [analyseException]);
+        assert.deepStrictEqual(seen, [analyseCheckTool]);
         // terseCheck's own fields, so a projection swapped for terseDeletion fails
         // here rather than passing as "some JSON came back".
         assertMatchObject(JSON.parse(result.content[0].text), { ran: true });

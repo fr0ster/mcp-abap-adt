@@ -218,6 +218,12 @@ message about no object (`Activation was cancelled.`) carries its type and text.
 activation run (more than one object, or a type activated as a group) names the run's object it
 is about as `objectName` and `uri`, and its source as `source_uri` beside `position`.
 
+A check that ran answers its findings as its result, `isError: false`, with `ran: true` and
+`messages` — messages of type `E` included: they are what the check found. A check SAP did not
+run (its report `notProcessed`: the object does not exist, or the version asked for is not
+there) is a failure, `isError: true`, with SAP's status text as the message. Before 26.1.1 such
+an answer was `isError: false` with `ran: false`; read `isError` instead.
+
 ### Text elements
 
 Read program text symbols, selection texts and headings on premise and in ABAP Cloud with

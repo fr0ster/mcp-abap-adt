@@ -146,7 +146,7 @@ export function handlerGetPartialDefinitionFor(
         .min(1)
         .optional()
         .describe(
-          'Selected elements by address or ref from the outline. Copy refs verbatim. Omit targets to browse the outline. With targets, omit view, filters, limit and offset.',
+          'Outline addresses or refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.',
         ),
       start_line: SOURCE_PART_SHAPE.start_line,
       end_line: SOURCE_PART_SHAPE.end_line,
@@ -313,7 +313,7 @@ export function handlerUpdatePartialDefinitionFor(
           "The version the diff rests on: active (default), or inactive for one's own unactivated change.",
         ),
       edits: z
-        .array(editField('HandlerGetPartial'))
+        .array(editField())
         .describe('The edits to apply, at least one, each to its own place.'),
       lock_handle: requiredText(
         'lock_handle is required: lock the object first and pass the handle the lock gave.',

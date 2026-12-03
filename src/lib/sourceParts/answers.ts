@@ -71,6 +71,9 @@ export type UpdateCode = Extract<
   }
 >['code'];
 
+const HUNK_NUMBERING =
+  'Hunk line 1 is first_line for relative_to "part", or the include\'s first line for relative_to "include".';
+
 /** The fixed words of the partial update's refusals, by code (spec §6). */
 export const UPDATE_WORDS: Record<UpdateCode, string> = {
   edits_empty: 'edits is empty: nothing to apply, nothing was sent.',
@@ -88,9 +91,8 @@ export const UPDATE_WORDS: Record<UpdateCode, string> = {
   hunks_order: 'The hunks of the diff are not in order, nothing was written.',
   hunks_overlap: 'Two hunks of the diff overlap, nothing was written.',
   part_outside: 'The part lies outside the include, nothing was written.',
-  hunk_outside: 'A hunk lies outside its range, nothing was written.',
-  hunk_mismatch:
-    'A hunk does not match the source it is applied to, nothing was written.',
+  hunk_outside: `A hunk lies outside its range, nothing was written. ${HUNK_NUMBERING}`,
+  hunk_mismatch: `A hunk does not match the source it is applied to, nothing was written. ${HUNK_NUMBERING}`,
   edits_overlap: 'Two edits overlap, nothing was written.',
 };
 

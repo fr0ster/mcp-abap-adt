@@ -23,6 +23,7 @@ import {
   type ToolArgs,
 } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { editField } from '../../../lib/sourceParts/schema';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
@@ -91,6 +92,18 @@ async function call(
 }
 
 describe('UpdateSourcePart: the schema', () => {
+  it('the shared edit descriptions distinguish part and include hunk numbering', () => {
+    const [part, include] = editField().options;
+    assert.equal(
+      part.shape.diff.description,
+      'Hunk line 1 is first_line (e.g. @@ -1,3 +1,3 @@), not include numbering.',
+    );
+    assert.equal(
+      include.shape.diff.description,
+      "Hunk line 1 is the include's first line.",
+    );
+  });
+
   for (const [name, edit] of [
     ['a part edit without its lines', { relative_to: 'part', diff: '' }],
     [

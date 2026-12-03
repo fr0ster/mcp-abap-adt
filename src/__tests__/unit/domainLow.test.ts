@@ -9,6 +9,7 @@ import { handleCheckDomain } from '../../handlers/domain/low/handleCheckDomain';
 import { handleUpdateDomain } from '../../handlers/domain/low/handleUpdateDomain';
 import { DEFAULT_ADT_HEADERS } from '../../lib/adtHeaders/defaultPairs';
 import * as clients from '../../lib/clients';
+import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { analyseLock } from '../../lib/strategies/lockAnswer';
 import { structured, verbatim } from '../../lib/strategies/reading';
@@ -62,12 +63,12 @@ describe('CheckDomainLow', () => {
     });
   });
 
-  it('hands check its own analyseException, and status active (the default)', async () => {
+  it('hands check analyseCheckTool, and status active (the default)', async () => {
     fakeClient = seen.client;
     await handleCheckDomain(context as any, { domain_name: 'ZD' });
     const call = seen.calls.filter((c) => c.member === 'check').at(-1);
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.equal(call?.args[1], 'active');
   });
 });

@@ -14,7 +14,9 @@ the merge (then CI is dispatched with `full=true` on the merge commit), tests ag
 or `develop` runs no CI: the pull request's run already tested the PR merged into its base,
 the tree the merge lands. A newer run of a pull request cancels its superseded run of the same
 mode: draft runs supersede draft runs, ready runs ready runs, so a late draft run never cancels a
-ready full run (group `ci-<workflow>-pr-<number>-<draft|ready>`; a dispatch has its own).
+ready full run (group `ci-<workflow>-pr-<number>-<draft|ready>`; a dispatch has its own). The
+two modes are not ordered against each other: if a stale run reports last and wins, push again
+or re-run the pull request's latest run.
 
 **Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24.
 - **Draft pull request:** each push runs the full job workload on Ubuntu / Node 22 only (the
@@ -95,13 +97,15 @@ Every step gates the run; none is `continue-on-error`.
 merged.
 1. `full-ci` — `scripts/ci/release-gate.ts` (run by Node 24 as it is; unit-tested in
    `src/__tests__/unit/ci/releaseGate.test.ts` against a mocked GitHub) finds that run: it reads
-   the tagged commit's tree and looks up the artifact `tested-tree-<tree>` directly (no scan of
-   runs). Each hit counts only when its run is a `ci.yml` run whose head is in this repository
-   (a fork's run uses its own copy of the workflow), concluded `success`, and in its latest attempt
-   all six `build-and-test (os, node)` jobs succeeded with their `Run tests` step successful. Any
-   pull request's run or dispatch qualifies. The tree is the one tested: a pull request's merge
-   commit has the tag's tree when the PR was up to date with its base when merged — the intended
-   rule. None found: it fails, naming `gh workflow run ci.yml --ref v<version> -f full=true`.
+   the tagged commit's tree and looks up the artifact `tested-tree-<tree>` directly (every page,
+   expired ones skipped; no scan of runs). A hit counts only when its run is a `ci.yml` run that
+   concluded `success` and is the tagged commit's producer — a `pull_request` run whose head is the
+   tagged merge commit's second parent, or a `workflow_dispatch` run on the tagged commit — and
+   when, in the attempt read (re-read afterwards: unchanged and still `success`), all six
+   `build-and-test (os, node)` jobs succeeded with their `Run tests` step successful and
+   `merge-ready` succeeded. The trust model is in [RELEASE.md](./RELEASE.md). None found: it
+   fails, naming `gh workflow run ci.yml --ref v<version> -f full=true`; an unanswered API call
+   fails with its own message (rerun Release).
 2. `audit` — `npm audit --package-lock-only --audit-level=moderate` (the lockfile, no install):
    not a retest — an advisory published after the pull request's run stops the release.
 3. `release` — after `full-ci` and `audit` pass: creates a GitHub Release for the tag with

@@ -238,9 +238,10 @@ dispatch with `full=true`, runs all six cells — once per tree in the normal fl
 or a base that moved, tests again). `merge-ready` — the required check — fails unless the
 full matrix ran and every job passed, and then records the tested tree as the artifact
 `tested-tree-<tree>`. The version bump goes into the change's PR; keep it up to date with
-main, merge, tag the merge commit. Release runs no tests: `scripts/ci/release-gate.ts`
-finds the run by that artifact, and the lockfile is audited again; if main moved before
-the merge, dispatch full CI on the merge commit first.
+main, merge with a merge commit, tag it. Release runs no tests: `scripts/ci/release-gate.ts`
+finds the run by that artifact and trusts only the merged PR's own run (its head the
+merge's second parent) or a dispatch on the tag; the lockfile is audited again. If main
+moved before the merge, or the merge was a squash/rebase, dispatch full CI on the tag.
 
 `release:dry` reporting `Published: 18  Skipped: 0` says the tarballs build. It
 says nothing about whether anything inside them runs: paths that resolve in a

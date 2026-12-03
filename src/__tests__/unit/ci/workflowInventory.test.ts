@@ -232,7 +232,18 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
           ),
         );
       } else {
-        assert.ok(condition?.startsWith("if: env.RUN_CELL == 'true'"), name);
+        // Exactly one of the three gated forms: the plain gate, the primary
+        // cell's extra gates, the macOS crash steps — nothing that could
+        // loosen the gate after its prefix.
+        assert.ok(
+          condition !== undefined &&
+            [
+              "if: env.RUN_CELL == 'true'",
+              "if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22",
+              "if: env.RUN_CELL == 'true' && failure() && runner.os == 'macOS'",
+            ].includes(condition),
+          name,
+        );
       }
     }
     const meaning = lines.slice(lines.indexOf('  meaning-vectors:'));

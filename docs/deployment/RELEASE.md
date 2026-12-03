@@ -120,6 +120,16 @@ branches.
    `full=true` on the merge commit (for an existing tag,
    `gh workflow run ci.yml --ref v<version> -f full=true`), wait for all six cells, then rerun
    Release. It runs no tests of its own; it audits the lockfile again.
+
+   **Trust model.** The evidence comes only from the merged pull request's own run — a
+   `pull_request` run whose head is the second parent of the tagged merge commit, so its
+   workflow and code are exactly the PR that was reviewed and merged — or from a
+   `workflow_dispatch` run on the tagged commit itself (the workflow of the tagged, reviewed
+   commit). A run of a branch that was not merged, or of any other event, is never accepted,
+   whatever tree it tested. Merge with a merge commit (`gh pr merge --merge`): the repository
+   also allows squash and rebase merges, and their commit has no second parent, so the gate
+   fails closed with the dispatch hint — dispatch CI with `full=true` on the tag, then rerun
+   Release.
 7. **Publish to npm**:
    ```bash
    npm run release:publish

@@ -159,6 +159,119 @@ function step(lines: string[], name: string): string[] {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
+describe('CI keeps all required checks but defers non-primary cells', () => {
+  const lines = read('ci.yml');
+  const matrixJob = lines.slice(
+    lines.indexOf('  build-and-test:'),
+    lines.indexOf('  meaning-vectors:'),
+  );
+
+  it('selects the primary cell, release PRs and full manual dispatches', () => {
+    assert.ok(lines.includes('  workflow_dispatch:'));
+    assert.ok(lines.includes('        type: boolean'));
+    assert.ok(lines.includes('        default: true'));
+    const condition = [
+      "(matrix.os == 'ubuntu-latest' && matrix.node-version == 22)",
+      "(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/'))",
+      "(github.event_name == 'workflow_dispatch' && inputs.full)",
+    ].join(' || ');
+    assert.ok(matrixJob.includes(`      RUN_CELL: ${expression(condition)}`));
+    assert.ok(
+      matrixJob.includes(
+        `    name: build-and-test (${expression('matrix.os')}, ${expression('matrix.node-version')})`,
+      ),
+    );
+    assert.ok(!matrixJob.some((line) => line.startsWith('    if:')));
+  });
+
+  it('gates every matrix step except the successful deferred-cell no-op', () => {
+    const steps = matrixJob
+      .filter((line) => line.startsWith('      - name: '))
+      .map((line) => line.trim().slice('- name: '.length));
+    assert.ok(steps.includes('Full matrix deferred'));
+    for (const name of steps) {
+      const condition = step(matrixJob, name)
+        .find((line) => line.startsWith('        if: '))
+        ?.trim();
+      if (name === 'Full matrix deferred') {
+        assert.equal(condition, "if: env.RUN_CELL != 'true'");
+        assert.ok(
+          step(matrixJob, name).some((line) =>
+            line.startsWith('        run: echo '),
+          ),
+        );
+      } else {
+        assert.ok(condition?.startsWith("if: env.RUN_CELL == 'true'"), name);
+      }
+    }
+    const meaning = lines.slice(lines.indexOf('  meaning-vectors:'));
+    assert.ok(!meaning.some((line) => line.includes('RUN_CELL')));
+  });
+
+  it('keeps the audit, packaging and image gates on the always-active primary cell', () => {
+    for (const name of [
+      'Security audit (moderate+)',
+      'Verify the packages can be created',
+      'Test package installation (Unix)',
+      'Build and check the Docker images',
+      'Build the Glama reference images',
+    ]) {
+      assert.equal(
+        step(matrixJob, name)
+          .find((line) => line.startsWith('        if: '))
+          ?.trim(),
+        "if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22",
+        name,
+      );
+    }
+  });
+});
+
+it('Release requires successful full CI on the tagged tree before its own tests', () => {
+  const lines = read('release.yml');
+  const gate = lines
+    .slice(lines.indexOf('  full-ci:'), lines.indexOf('  test:'))
+    .join('\n');
+  assert.ok(gate.includes('actions: read'));
+  assert.ok(gate.includes('contents: read'));
+  assert.ok(
+    gate.includes(
+      'for query in "event=workflow_dispatch&head_sha=$GITHUB_SHA" "event=pull_request" "event=workflow_dispatch"',
+    ),
+  );
+  assert.ok(gate.includes('runs?$query&status=success&per_page=100'));
+  assert.ok(gate.includes('.event == "workflow_dispatch"'));
+  assert.ok(
+    gate.includes(
+      '.event == "pull_request" and ((.head_branch // "") | startswith("release/"))',
+    ),
+  );
+  assert.ok(gate.includes('[.id, .head_sha] | @tsv'));
+  assert.ok(
+    gate.includes("commits/$GITHUB_SHA\" --jq '.commit.tree.sha // empty'"),
+  );
+  assert.ok(
+    gate.includes("commits/$head_sha\" --jq '.commit.tree.sha // empty'"),
+  );
+  assert.ok(gate.includes('[ "$run_tree" = "$tag_tree" ] || continue'));
+  assert.ok(
+    gate.includes('actions/runs/$run_id/jobs?filter=latest&per_page=100'),
+  );
+  assert.ok(
+    gate.includes(
+      '.conclusion == "success" and any(.steps[]?; .name == "Run tests" and .conclusion == "success")',
+    ),
+  );
+  assert.ok(
+    gate.includes('for os in ubuntu-latest macos-latest windows-latest'),
+  );
+  assert.ok(gate.includes('for node in 22 24'));
+  assert.ok(gate.includes('build-and-test ($os, $node)'));
+  assert.ok(gate.includes('dispatch CI with full=true on the tag'));
+  assert.equal(lines[lines.indexOf('  test:') + 1], '    needs: full-ci');
+  assert.equal(lines[lines.indexOf('  release:') + 1], '    needs: test');
+});
+
 for (const file of WORKFLOWS) {
   describe(format('%s runs the install matrix in one cell', file), () => {
     const lines = read(file);
@@ -195,11 +308,11 @@ for (const file of WORKFLOWS) {
           assert.equal(lines[at + 1]?.trim(), 'test-concurrency: 2');
         }
       } else {
-        // The test job, the first of the file.
-        assert.equal(
-          lines.find((line) => line.trim().startsWith('runs-on:'))?.trim(),
-          'runs-on: ubuntu-latest',
+        const testJob = lines.slice(
+          lines.indexOf('  test:'),
+          lines.indexOf('  release:'),
         );
+        assert.ok(testJob.includes('    runs-on: ubuntu-latest'));
       }
       assert.ok(text.includes('node-version: [22, 24]'));
     });

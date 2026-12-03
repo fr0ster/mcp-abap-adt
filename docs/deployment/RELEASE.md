@@ -102,12 +102,21 @@ so that no package goes out on top of a dependency that is missing.
    ```bash
    npm run release:dry    # must end with "Published: 18  Skipped: 0"
    ```
-6. **Merge**, then tag the merge commit and push the tag:
+6. **Merge and validate the release tree**: use a `release/*` PR for the full pre-merge
+   matrix, keep it up to date with `main`, and wait for all six cells and `meaning-vectors`
+   to pass before merging. After merging, the commit to be tagged must have the same git
+   tree as the successful CI run's head commit (compare with `git rev-parse <sha>^{tree}`
+   for each commit). If the trees match, no additional dispatch is needed. If they differ,
+   dispatch CI with `full=true` on the commit to be tagged and wait for success. Then tag
+   the validated tree's commit and push the tag:
    ```bash
-   git tag v<version>
+   git tag v<version> <validated-sha>
    git push origin v<version>
    ```
-   `release.yml` runs the tests on Node 22 and 24 and, if they pass, creates the GitHub Release.
+   `release.yml` accepts either the successful release PR run or a full manual CI dispatch
+   with a matching head tree before running its own tests on Node 22 and 24 and creating
+   the GitHub Release. If the gate fails for an existing tag, run
+   `gh workflow run ci.yml --ref v<version> -f full=true`, wait for success, then rerun Release.
 7. **Publish to npm**:
    ```bash
    npm run release:publish
@@ -188,15 +197,19 @@ so that no package goes out on top of a dependency that is missing.
 
 ## What the workflows check
 
-- `ci.yml` (push and pull request to `main` / `develop`): Ubuntu, macOS and Windows × Node 22 and
-  24 — install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
+- `ci.yml` (push to `main` / `develop`, any PR, manual dispatch): Ubuntu / Node 22 for routine
+  runs; Ubuntu, macOS and Windows × Node 22 and 24 for `release/*` PRs and manual dispatches
+  with `full=true` (default). Inactive cells report success without work; `meaning-vectors`
+  always runs. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
   build, test type-check, tests, the server-runtime, server, http, sse, background-runs-memory and
   responsible-rules test type-check; on Ubuntu / Node 22 also `npm audit --audit-level=moderate`
   (the whole tree, dev dependencies included), `npm pack` of all eighteen packages, an install of
   the tarballs (`--ignore-scripts`) that runs each of the twelve bins' `--version` and `--help`,
   the twelve Docker images built from those tarballs and checked (`scripts/ci/check-images.mjs`),
   and the Glama reference images (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) once their pinned `core` is on npm.
-- `release.yml` (tag `v*.*.*`): Ubuntu × Node 22 and 24 — the same install and
+- `release.yml` (tag `v*.*.*`): requires a successful full CI run from a `release/*` PR or
+  manual dispatch whose head tree matches the tagged commit's tree, then
+  Ubuntu × Node 22 and 24 — the same install and
   `npm audit --audit-level=moderate`, lint, build and tests — on Node 22 also the packing, the
   install, the bins, the twelve images and the Glama reference image —, then a GitHub Release
   (`softprops/action-gh-release`, generated notes).

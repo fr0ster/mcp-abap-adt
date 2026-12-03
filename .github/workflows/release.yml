@@ -9,7 +9,63 @@ permissions:
   contents: write  # Required for creating releases
 
 jobs:
+  full-ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require full CI on the tagged tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # An up-to-date release PR can have the same tree as its final merge
+          # commit even when the commit SHAs differ. Compare trees, not SHAs.
+          # Job names alone are insufficient: lightweight CI also reports
+          # success. Each of the six jobs in one run must have run the tests.
+          tag_tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.commit.tree.sha // empty')
+          if [ -z "$tag_tree" ]; then
+            echo "::error::Could not resolve the tree of tagged commit $GITHUB_SHA."
+            exit 1
+          fi
+          # Preserve the direct dispatch-on-tag lookup, then consider release
+          # PRs and dispatches on other commits with the same tree.
+          for query in "event=workflow_dispatch&head_sha=$GITHUB_SHA" "event=pull_request" "event=workflow_dispatch"; do
+            candidates=$(gh api --paginate \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?$query&status=success&per_page=100" \
+              --jq '.workflow_runs[] | select(.event == "workflow_dispatch" or (.event == "pull_request" and ((.head_branch // "") | startswith("release/")))) | [.id, .head_sha] | @tsv')
+            while IFS=$'\t' read -r run_id head_sha; do
+              [ -n "$run_id" ] && [ -n "$head_sha" ] || continue
+              # Old run heads may no longer be available through the API.
+              if ! run_tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head_sha" --jq '.commit.tree.sha // empty'); then
+                echo "::warning::Could not resolve the tree of CI run $run_id ($head_sha); skipping it."
+                continue
+              fi
+              [ "$run_tree" = "$tag_tree" ] || continue
+              tested=$(gh api --paginate \
+                "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100" \
+                --jq '.jobs[] | select(.conclusion == "success" and any(.steps[]?; .name == "Run tests" and .conclusion == "success")) | .name')
+              missing=0
+              for os in ubuntu-latest macos-latest windows-latest; do
+                for node in 22 24; do
+                  if ! grep -Fxq "build-and-test ($os, $node)" <<< "$tested"; then
+                    missing=1
+                  fi
+                done
+              done
+              if [ "$missing" -eq 0 ]; then
+                echo "Full CI passed for tree $tag_tree in run $run_id ($head_sha), matching tagged commit $GITHUB_SHA."
+                exit 0
+              fi
+            done <<< "$candidates"
+          done
+          echo "::error::No successful full CI run matches the tree of tagged commit $GITHUB_SHA. A release/ PR must have passed all six cells with the same tree, or dispatch CI with full=true on the tag, wait for all six cells to pass, then rerun Release."
+          exit 1
+
   test:
+    needs: full-ci
     # A hung test is capped here instead of by GitHub's 6-hour default. The
     # slower cell took ~14 minutes (Node 22, 2026-10-21); ci.yml's cap.
     timeout-minutes: 45

@@ -5,14 +5,20 @@ the MCP Registry, and neither needs a secret beyond the built-in `GITHUB_TOKEN`.
 
 ## CI (`ci.yml`)
 
-**Trigger:** push to `main` or `develop`; pull requests to `main` or `develop`.
+**Trigger:** push to `main` or `develop`; every pull request; manual dispatch with boolean
+`full` (default: `true`). Superseded PR runs are cancelled.
 
-**Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24.
+**Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24. Routine PRs,
+pushes and dispatches with `full=false` run the full job workload on Ubuntu / Node 22 only
+(the lowest supported Node version);
+the other five jobs succeed with a no-op, retaining their required check names. PRs from
+`release/*` and dispatches with `full=true` exercise all six cells. The independent
+`meaning-vectors` job runs in both modes.
 
 **Every job is capped by `timeout-minutes`** (45 for a test job, 10 for the release job), so a
 hung test ends the run instead of GitHub's 6-hour default.
 
-**Steps, on every combination:**
+**Steps, on every active combination:**
 1. `npm ci --ignore-scripts` — no dependency's install script runs (see "Install scripts" below)
 2. Biome lint: `npm run lint:check -- --diagnostic-level=error`, then each package's `lint:check`
    (`server`, `http`, `sse`, `compact`, `compact-readonly-entries`, `compact-modify`, `background-runs-memory`,
@@ -22,13 +28,15 @@ hung test ends the run instead of GitHub's 6-hour default.
 5. `npm test` — every package's suites, once: the test build, then the node:test runner
    (`tools/run-tests.mjs`), whose walk finds every `….test.ts` under a `__tests__` directory of the root
    `src` and every package's `src`
-6. The server-runtime, server, http, sse, background-runs-memory and responsible-rules test type-check:
+6. `npm run test:install` — bin smoke tests on all active cells; the install-layout matrix on
+   Ubuntu / Node 22 only
+7. The server-runtime, server, http, sse, background-runs-memory and responsible-rules test type-check:
    `npm --prefix <dir> run test:check` (since 19.2.0 the transports' launch code and its suites live in `server-runtime`;
    `server`, `http` and `sse` keep the test of their own entry points)
 
 Every step gates the run; none is `continue-on-error`.
 
-**On Ubuntu / Node 22 only:**
+**On Ubuntu / Node 22 only (always active):**
 - `npm audit --audit-level=moderate` — every known advisory of moderate severity or above in the
   whole tree, dev dependencies included, fails the run
 - `npm pack` of all eighteen packages (`lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries`,
@@ -57,15 +65,21 @@ Every step gates the run; none is `continue-on-error`.
 
 **Trigger:** a pushed tag matching `v*.*.*`.
 
-**Permissions:** `contents: write` (to create the release).
+**Permissions:** `contents: write` (to create the release); the `full-ci` gate uses only
+`actions: read` and `contents: read` (to inspect CI runs and commit trees).
 
 **Jobs:**
-1. `test` — Ubuntu × Node 22 and 24: `npm ci --ignore-scripts`, the audit CI runs, Biome lint (root and each package's
+1. `full-ci` — requires a successful CI run from a `release/*` PR or a full manual dispatch,
+   with all six named matrix jobs successful and their `Run tests` steps successful in that
+   same run. The run's head commit must have the same git tree SHA as the tagged commit;
+   the commit SHAs need not match. An up-to-date release PR normally satisfies this after
+   merge, without a second full run. A lightweight green run cannot satisfy the gate.
+2. `test` — after `full-ci` passes, Ubuntu × Node 22 and 24: `npm ci --ignore-scripts`, the audit CI runs, Biome lint (root and each package's
    `lint:check`), build, test type-check, tests (every package's, in the one root `npm test`), the
    server-runtime, server, http, sse, background-runs-memory and responsible-rules test type-check; on Node 22 also what CI runs on Ubuntu / Node 22 alone: `npm pack` of the
    eighteen packages, the install of the tarballs and the twelve bins, the twelve Docker images
    built from the tarballs and checked, and the Glama reference image when its version is on npm.
-2. `release` — after `test` passes: creates a GitHub Release for the tag with
+3. `release` — after `test` passes: creates a GitHub Release for the tag with
    `softprops/action-gh-release` and generated release notes. No package or other file is
    attached.
 
@@ -85,7 +99,10 @@ holds both workflows, the package scripts and the git hook to this.
 
 - **Release workflow did not trigger**: the tag must start with `v` and match `v*.*.*`, and it
   must be pushed (`git push origin v<version>`).
-- **Release failed**: read the `test` job's log — a failing lint, build or test stops the release.
+- **Release failed**: if `full-ci` failed, dispatch CI with `full=true` on the tagged commit, wait
+  for success across all six cells, then rerun Release. For an existing tag, use
+  `gh workflow run ci.yml --ref v<version> -f full=true`. Otherwise read the `test` job's log —
+  a failing lint, build or test stops the release.
 
 ## Status badges
 

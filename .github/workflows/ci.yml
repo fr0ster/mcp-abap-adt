@@ -6,6 +6,12 @@ on:
   # Every pull request, whatever its base: a stacked PR into a feature branch
   # gets the same jobs (the rulesets require them by name).
   pull_request:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run the full OS and Node.js matrix
+        type: boolean
+        default: true
 
 # A newer push to a pull request cancels that PR's older, now obsolete run;
 # each push has a group of its own, so no push run is ever cancelled.
@@ -44,11 +50,27 @@ jobs:
           - os: windows-latest
             test-concurrency: 2
 
+    # Job-level if is evaluated before matrix expansion. Keep all six jobs
+    # present and skip only their expensive steps. GitHub treats skipped jobs
+    # as passing required checks, but an explicit successful no-op step gives
+    # inactive cells a success conclusion rather than a skipped conclusion.
+    # The lowest supported Node version on Linux is always active, including
+    # the audit, install matrix, packaging and image gates exclusive to it.
+    # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
+    env:
+      RUN_CELL: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/')) || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+
     steps:
+      - name: Full matrix deferred
+        if: env.RUN_CELL != 'true'
+        run: echo "Full matrix deferred; use a release PR or dispatch CI with full enabled."
+
       - name: Checkout code
+        if: env.RUN_CELL == 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node.js ${{ matrix.node-version }}
+        if: env.RUN_CELL == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -58,6 +80,7 @@ jobs:
           cache: 'npm'
 
       - name: Show the runtime
+        if: env.RUN_CELL == 'true'
         run: node -p "process.version + ' ' + process.platform + '-' + process.arch" && npm -v
 
       # --ignore-scripts: the Node 22 runner's npm 10 does not read package.json
@@ -66,70 +89,90 @@ jobs:
       # every one of them. It also skips the root's own `prepare` (husky), which
       # CI has no use for.
       - name: Install dependencies
+        if: env.RUN_CELL == 'true'
         run: npm ci --ignore-scripts
 
       - name: Run Biome lint
+        if: env.RUN_CELL == 'true'
         run: npm run lint:check -- --diagnostic-level=error
 
       # The root step covers `src` only; every other package lints its own
       # sources.
       - name: Run Biome lint (server)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix server run lint:check
 
       - name: Run Biome lint (http)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix http run lint:check
 
       - name: Run Biome lint (sse)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix sse run lint:check
 
       - name: Run Biome lint (compact)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix compact run lint:check
 
       - name: Run Biome lint (compact-readonly-entries)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-readonly-entries run lint:check
 
       - name: Run Biome lint (compact-modify)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-modify run lint:check
 
       - name: Run Biome lint (background-runs-memory)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix background-runs-memory run lint:check
 
       - name: Run Biome lint (responsible-rules)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix responsible-rules run lint:check
 
       # The launch code of the three transports and its suites (19.2.0).
       - name: Run Biome lint (server-runtime)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix server-runtime run lint:check
 
       # Their suites run in the root `npm test` (the runner walks every
       # package's `src`).
       - name: Run Biome lint (compact-http)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-http run lint:check
 
       - name: Run Biome lint (compact-sse)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-sse run lint:check
 
       # The six read-only packages; their suites run in the root
       # `npm test` (the runner walks every package's `src`).
       - name: Run Biome lint (core-ro)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix core-ro run lint:check
 
       - name: Run Biome lint (http-ro)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix http-ro run lint:check
 
       - name: Run Biome lint (sse-ro)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix sse-ro run lint:check
 
       - name: Run Biome lint (compact-ro)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-ro run lint:check
 
       - name: Run Biome lint (compact-http-ro)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-http-ro run lint:check
 
       - name: Run Biome lint (compact-sse-ro)
+        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-sse-ro run lint:check
 
       - name: Build project
+        if: env.RUN_CELL == 'true'
         run: npm run build
 
       # The build compiles `src` without the tests, and the test build
@@ -137,6 +180,7 @@ jobs:
       # and what they import, so this step is the one place every test
       # file's types are checked, with `tsconfig.test.json`.
       - name: Type-check tests
+        if: env.RUN_CELL == 'true'
         run: npm run test:check
 
       # No `continue-on-error` here. It was on this step from the day the
@@ -148,17 +192,20 @@ jobs:
       # The runner has no default concurrency: each cell passes its own
       # (the matrix above); after the script's own value, the last one wins.
       - name: Run tests
+        if: env.RUN_CELL == 'true'
         run: npm test -- --concurrency ${{ matrix.test-concurrency }}
 
       # The suites that pack and install the release (`npm run test:install`:
       # installMatrix, binSmoke) are a run of their own (D27, step 15): the
       # unit run reaches no outside service.
       - name: Run install tests
+        if: env.RUN_CELL == 'true'
         run: npm run test:install
         env:
           # The install matrix (installMatrix.test.ts: ~100 s and ~20 npm
-          # installs on Linux) runs on one cell only, ubuntu-latest + Node 22;
-          # every other cell skips it, and the suite says so. On windows-latest
+          # installs on Linux) runs on the always-active cell, ubuntu-latest
+          # + Node 22; every other active cell skips it, and the suite says
+          # so. On windows-latest
           # both cells hung for 40+ minutes in the test step with it (cause not
           # established), so Windows is not covered by it in CI.
           SKIP_INSTALL_MATRIX: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true' }}
@@ -170,7 +217,7 @@ jobs:
       # steps put its summary (process, parent, signal, faulting thread) in the
       # log and keep the full reports as an artifact.
       - name: Summarise macOS crash reports
-        if: failure() && runner.os == 'macOS'
+        if: env.RUN_CELL == 'true' && failure() && runner.os == 'macOS'
         run: |
           sw_vers
           # Only reports written during this job: the image ships older ones
@@ -189,7 +236,7 @@ jobs:
           node scripts/ci/ips-summary.cjs $files
 
       - name: Keep macOS crash reports
-        if: failure() && runner.os == 'macOS'
+        if: env.RUN_CELL == 'true' && failure() && runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
           name: crash-reports-node${{ matrix.node-version }}
@@ -203,27 +250,33 @@ jobs:
       # transports' launch code and its suites live in server-runtime; server,
       # http and sse keep the test of their own entry points.
       - name: Type-check server-runtime tests
+        if: env.RUN_CELL == 'true'
         run: npm --prefix server-runtime run test:check
 
       - name: Type-check server tests
+        if: env.RUN_CELL == 'true'
         run: npm --prefix server run test:check
 
       - name: Type-check http tests
+        if: env.RUN_CELL == 'true'
         run: npm --prefix http run test:check
 
       - name: Type-check sse tests
+        if: env.RUN_CELL == 'true'
         run: npm --prefix sse run test:check
 
       - name: Type-check background-runs-memory tests
+        if: env.RUN_CELL == 'true'
         run: npm --prefix background-runs-memory run test:check
 
       - name: Type-check responsible-rules tests
+        if: env.RUN_CELL == 'true'
         run: npm --prefix responsible-rules run test:check
 
       # Any known advisory of moderate severity or above in the whole tree —
       # what the packages ship and every dev dependency — fails the run.
       - name: Security audit (moderate+)
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
+        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: npm audit --audit-level=moderate
 
       # All eighteen packages. 10.0.0 split them: the repository root is
@@ -241,7 +294,7 @@ jobs:
       # 19.2.0 added `server-runtime`, which every binary package depends on:
       # without its tarball here the install would take it from the registry.
       - name: Verify the packages can be created
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
+        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
           npm pack
           npm pack ./background-runs-memory ./responsible-rules ./compact-readonly-entries ./compact-modify ./server-runtime ./http ./sse ./server ./compact ./compact-http ./compact-sse ./core-ro ./http-ro ./sse-ro ./compact-ro ./compact-http-ro ./compact-sse-ro
@@ -259,7 +312,7 @@ jobs:
       # runner's permissions for nothing this check is about, and the point is
       # that the binary the package declares runs at all.
       - name: Test package installation (Unix)
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
+        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
           mkdir -p /tmp/install-check && cd /tmp/install-check
           npm init -y > /dev/null
@@ -321,7 +374,7 @@ jobs:
       # `tools/call` whose x-sap-* credential reaches an ADT stand-in; a `-ro`
       # image lists no write tool.
       - name: Build and check the Docker images
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
+        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
           mkdir -p "$RUNNER_TEMP/tarballs"
           cp mcp-abap-adt-*.tgz "$RUNNER_TEMP/tarballs/"
@@ -331,7 +384,7 @@ jobs:
       # version, which is on npm only once the release is published: it is
       # each built when it can be, and the run says so when it cannot.
       - name: Build the Glama reference images
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
+        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
           for variant in onprem cloud; do
             version=$(sed -n 's/^ARG CORE_VERSION=//p' "docker/Dockerfile.inspect.$variant")

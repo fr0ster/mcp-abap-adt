@@ -255,7 +255,8 @@ SKIP_INSTALL_MATRIX=true npm run test:install
 ```
 
 **Where it runs in CI.** In one cell only: **ubuntu-latest with Node 22**, in `ci.yml` and in
-`release.yml`. Every other cell (`ci.yml`: Node 24 on Linux, both macOS cells, both Windows cells;
+`release.yml`. In CI this cell is always active. Every other active cell
+(`ci.yml`: Node 24 on Linux, both macOS cells, both Windows cells;
 `release.yml`: Node 24) sets `SKIP_INSTALL_MATRIX: 'true'` on its install step, `Run install
 tests` (`npm run test:install`, after `npm test`; `workflowInventory.test.ts` holds both workflows
 to that). **Windows is not covered by CI:** with the suite on, both windows-latest cells hung in

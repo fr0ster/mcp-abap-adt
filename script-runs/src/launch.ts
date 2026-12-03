@@ -31,6 +31,7 @@
 import { type ChildProcess, type ForkOptions, fork } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isSea } from 'node:sea';
 
 /** The runner module, beside this one in the package's build. */
 const RUNNER_MODULE = path.join(__dirname, 'runner', 'runner.js');
@@ -48,18 +49,21 @@ export interface LaunchConfiguration {
 }
 
 /**
- * Whether the running Node can launch the runner: it has `--permission`
- * (22.13 and later). Node 22.0–22.12, with only `--experimental-permission`,
- * cannot resolve the QuickJS packages under the read grant (measured on
- * 22.12.0), so a host registers no script tools there.
+ * Whether this process can launch the runner: it is no single executable
+ * and its Node has `--permission` (22.13 and later). A single executable
+ * (Node's SEA, as the portable builds are) carries no runner file and no
+ * QuickJS module on disk, and its `require` loads built-in modules only.
+ * Node 22.0–22.12, with only `--experimental-permission`, cannot resolve the
+ * QuickJS packages under the read grant (measured on 22.12.0). A host
+ * registers no script tools where this is false.
  */
 export function scriptRunsSupported(): boolean {
-  return process.allowedNodeEnvironmentFlags.has('--permission');
+  return !isSea() && process.allowedNodeEnvironmentFlags.has('--permission');
 }
 
 /** What `launchConfiguration` throws on a Node without `--permission`. */
 export const SCRIPT_RUNS_UNSUPPORTED =
-  'script runs need Node 22.13 or later (--permission)';
+  'script runs need Node 22.13 or later (--permission) and an installed server, not a single executable';
 
 /** A package's manifest: its `name` and the names it depends on. */
 interface Manifest {

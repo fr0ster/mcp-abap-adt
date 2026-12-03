@@ -212,7 +212,10 @@ answer, handed to the script as it is.
 - **Node 22.13 or later** runs scripts: the process runs under Node's permission model
   (`--permission`, which 22.13 brought). The servers themselves still run on Node 22; on Node
   22.0–22.12 they list no script tool and say so once on stderr at start:
-  `[MCP] script runs need Node 22.13 or later (--permission): the script-run tools are not served`.
+  `[MCP] script runs need Node 22.13 or later (--permission) and an installed server, not a single executable: the script-run tools are not served`.
+- **An installed server, not a portable build.** A [portable build](../installation/PORTABLE.md) is
+  one executable: it carries no runner file and no QuickJS module on disk, so it lists no script tool
+  and says the same line at start. Install the server from npm to run scripts.
 - **The script's size over HTTP.** The Streamable HTTP and SSE servers read a request body with
   Express's JSON parser at its default limit, 100 KB, so a `RunScript` request larger than that is
   refused before it reaches the server — the script with its JSON encoding and the rest of the MCP

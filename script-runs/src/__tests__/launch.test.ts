@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { describe, it } from 'node:test';
+import seaModule from 'node:sea';
+import { describe, it, mock } from 'node:test';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import * as scriptRuns from '../index';
 import { launchConfiguration, launchRunner } from '../launch';
@@ -101,6 +102,23 @@ describe('scriptRunsSupported', () => {
       });
     }
     assert.equal(scriptRuns.scriptRunsSupported(), flags.has('--permission'));
+  });
+});
+
+describe('scriptRunsSupported in a single executable', () => {
+  it('is false where the process is a single executable (a portable build), whatever its Node', () => {
+    const isSea = mock.method(seaModule, 'isSea', () => true);
+    try {
+      assert.equal(scriptRuns.scriptRunsSupported(), false);
+      assert.throws(
+        () => scriptRuns.launchConfiguration(),
+        (error: unknown) =>
+          error instanceof Error &&
+          error.message === scriptRuns.SCRIPT_RUNS_UNSUPPORTED,
+      );
+    } finally {
+      isSea.mock.restore();
+    }
   });
 });
 

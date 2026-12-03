@@ -62,6 +62,8 @@ meant to keep programs the model writes off a server adds `RunScript` (compact
     on Windows that is best effort.
   - **Node 22.13 or later** runs scripts (the child runs under `--permission`). The servers still
     run on Node 22; on 22.0–22.12 they list no script tool and say so once on stderr.
+  - **No script runs in a portable build**: one executable carries no runner file and no QuickJS
+    module on disk, so it lists no script tool and says so once on stderr at start.
   - The user guide: [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 - **`@mcp-abap-adt/script-runs`** (new package, Apache-2.0): the runner — QuickJS in one worker
   thread of a child process forked with `--permission`, `--allow-worker`, a read grant of its own

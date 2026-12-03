@@ -5,7 +5,7 @@ import type { HandlerContext } from '../interfaces';
 
 /**
  * StopScript's description: `[read-only]` in every set, as a background
- * run's discard — it ends the run's process and changes nothing in SAP.
+ * run's discard — it ends the run and its sessions; it writes no object.
  */
 const STOP_SCRIPT_PARTS = {
   tag: 'read-only',

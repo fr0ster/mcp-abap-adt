@@ -30,6 +30,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.js"
+    },
+    "./runner": {
+      "types": "./dist/runner/runner.d.ts",
+      "import": "./dist/runner/runner.js",
+      "require": "./dist/runner/runner.js"
     }
   },
   "files": [
@@ -45,6 +50,10 @@
     "test:check": "tsc --noEmit -p tsconfig.test.json",
     "lint:check": "biome check src",
     "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "quickjs-emscripten-core": "0.32.0"
   },
   "peerDependencies": {
     "@mcp-abap-adt/lib": "^26.1.0"

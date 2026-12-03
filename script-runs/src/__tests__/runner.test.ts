@@ -1,0 +1,485 @@
+/**
+ * The runner, the child side of a script run (spec §3.3–§3.5, §5.5, §7):
+ * each case forks the runner as the test build compiled it and speaks its
+ * wire as the server would — `ready`, `start`, then a `call` answered at a
+ * time, until `done` or `failed` and the child's exit.
+ *
+ * Runs on every platform; the parent-death cases kill a real intermediate
+ * parent process.
+ */
+
+import assert from 'node:assert/strict';
+import { type ChildProcess, fork, spawn } from 'node:child_process';
+import * as path from 'node:path';
+import { describe, it } from 'node:test';
+import { parentGone } from '../runner/parentCheck';
+import {
+  type ChildToParent,
+  MALFORMED_MESSAGE,
+  type McpResult,
+} from '../runner/wire';
+
+const RUNNER = path.join(__dirname, '..', 'runner', 'runner.js');
+
+/** The child's messages and its exit, read in order. */
+class Inbox {
+  private readonly queue: unknown[] = [];
+  private waiting: ((message: unknown) => void) | undefined;
+  private exitWaiting: ((message: unknown) => void) | undefined;
+  readonly exited: Promise<number | null>;
+
+  constructor(readonly child: ChildProcess) {
+    child.on('message', (message: unknown) => {
+      const waiting = this.waiting;
+      this.waiting = undefined;
+      if (waiting) waiting(message);
+      else this.queue.push(message);
+    });
+    this.exited = new Promise((resolve) => {
+      child.on('exit', (code) => {
+        resolve(code);
+        const waiting = this.waiting ?? this.exitWaiting;
+        this.waiting = undefined;
+        if (waiting) waiting({ type: 'exited', code });
+      });
+    });
+  }
+
+  /** The next message, or `{ type: 'exited' }` when the child exits first. */
+  next(): Promise<unknown> {
+    const queued = this.queue.shift();
+    if (queued !== undefined) return Promise.resolve(queued);
+    if (this.child.exitCode !== null || this.child.signalCode !== null) {
+      return Promise.resolve({ type: 'exited', code: this.child.exitCode });
+    }
+    return new Promise((resolve) => {
+      this.waiting = resolve;
+    });
+  }
+
+  /** Every message received and not yet read. */
+  rest(): unknown[] {
+    return this.queue.splice(0);
+  }
+
+  send(message: unknown): void {
+    this.child.send(message as object);
+  }
+}
+
+/** The runner forked with the plain options of these tests. */
+function forkRunner(): Inbox {
+  return new Inbox(
+    fork(RUNNER, [], {
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      serialization: 'json',
+      env: {},
+      execArgv: [],
+    }),
+  );
+}
+
+type Call = Extract<ChildToParent, { type: 'call' }>;
+type End = Extract<ChildToParent, { type: 'done' | 'failed' }>;
+
+interface Outcome {
+  calls: Call[];
+  end: End;
+  code: number | null;
+}
+
+const text = (words: string): McpResult => ({
+  content: [{ type: 'text', text: words }],
+});
+
+/**
+ * Runs `script` to its end, answering each call with `answer(call)`; every
+ * message after `ready` is a `call`, then one `done` or `failed`.
+ */
+async function runScript(
+  script: string,
+  answer: (call: Call) => McpResult = (call) => text(call.name),
+): Promise<Outcome> {
+  const inbox = forkRunner();
+  assert.deepEqual(await inbox.next(), { type: 'ready' });
+  inbox.send({ type: 'start', script });
+  const calls: Call[] = [];
+  for (;;) {
+    const message = (await inbox.next()) as ChildToParent | { type: 'exited' };
+    if (message.type === 'call') {
+      calls.push(message);
+      inbox.send({ type: 'answer', id: message.id, result: answer(message) });
+      continue;
+    }
+    if (message.type === 'done' || message.type === 'failed') {
+      const code = await inbox.exited;
+      assert.deepEqual(inbox.rest(), []);
+      // A script's own end, done or failed, exits 0: the runner disposed
+      // every handle without a fault of its own.
+      assert.equal(code, 0);
+      return { calls, end: message, code };
+    }
+    assert.fail(`unexpected message ${JSON.stringify(message)}`);
+  }
+}
+
+/** The failed end's message, asserting it failed. */
+function failedWith(outcome: Outcome): string {
+  assert.equal(outcome.end.type, 'failed', JSON.stringify(outcome.end));
+  if (outcome.end.type !== 'failed') return '';
+  return outcome.end.error.message;
+}
+
+describe('the script runner', () => {
+  it('a JSON result ends the run done with it', async () => {
+    const outcome = await runScript(
+      "return { a: 1, b: [true, null, 'x'], c: { d: -0.5 } };",
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: { a: 1, b: [true, null, 'x'], c: { d: -0.5 } },
+      log: [],
+    });
+    assert.equal(outcome.code, 0);
+  });
+
+  it('a throw ends the run failed with its message and stack', async () => {
+    const outcome = await runScript(
+      "function inner() { throw new Error('boom'); }\ninner();",
+    );
+    assert.equal(failedWith(outcome), 'boom');
+    assert.equal(outcome.end.type, 'failed');
+    if (outcome.end.type === 'failed') {
+      assert.equal(typeof outcome.end.error.stack, 'string');
+      assert.ok(outcome.end.error.stack?.includes('inner'));
+    }
+  });
+
+  it('a thrown non-error is its text', async () => {
+    assert.equal(failedWith(await runScript("throw 'plain';")), 'plain');
+  });
+
+  it('a syntax error ends the run failed', async () => {
+    const outcome = await runScript('return (;');
+    assert.equal(outcome.end.type, 'failed');
+  });
+
+  it('an undefined result ends the run done without a result', async () => {
+    const outcome = await runScript('const x = 1;');
+    assert.deepEqual(outcome.end, { type: 'done', log: [] });
+    assert.ok(!('result' in outcome.end));
+  });
+
+  describe('the one JSON rule', () => {
+    const refused: Array<[string, string, string]> = [
+      [
+        'nested undefined',
+        'return { items: [0, 0, 0, { size: undefined }] };',
+        '$.items[3].size',
+      ],
+      ['an undefined array element', 'return [1, undefined];', '$[1]'],
+      ['a function', 'return { f: () => 1 };', '$.f'],
+      ['a top-level function', 'return () => 1;', '$'],
+      ['a symbol', "return [Symbol('s')];", '$[0]'],
+      ['a bigint', 'return { n: 1n };', '$.n'],
+      ['NaN', 'return { v: NaN };', '$.v'],
+      ['Infinity', 'return { v: Infinity };', '$.v'],
+      ['-Infinity', 'return { v: -Infinity };', '$.v'],
+      ['a cycle', 'const o = {}; o.self = o; return { o };', '$.o.self'],
+      ['a key no identifier', "return { 'a b': undefined };", '$["a b"]'],
+    ];
+    for (const [kind, script, where] of refused) {
+      it(`${kind} is an error naming ${where}`, async () => {
+        const message = failedWith(await runScript(script));
+        assert.ok(message.startsWith(`${where} `), message);
+      });
+    }
+
+    it('the words name what JSON cannot represent', async () => {
+      const message = failedWith(await runScript('return { v: NaN };'));
+      assert.equal(message, '$.v is NaN, which JSON cannot represent');
+    });
+
+    it('toJSON is honoured: a Date becomes its ISO string', async () => {
+      const outcome = await runScript(
+        'return { when: new Date(0), k: { toJSON(key) { return key; } } };',
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: { when: '1970-01-01T00:00:00.000Z', k: 'k' },
+        log: [],
+      });
+    });
+
+    it('a shared reference that is no cycle is converted', async () => {
+      const outcome = await runScript('const s = { x: 1 }; return [s, s];');
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: [{ x: 1 }, { x: 1 }],
+        log: [],
+      });
+    });
+
+    it('a throwing getter is an error naming its path', async () => {
+      const message = failedWith(
+        await runScript(
+          "return { a: { get b() { throw new Error('nope'); } } };",
+        ),
+      );
+      assert.ok(message.startsWith('$.a.b '), message);
+      assert.ok(message.includes('nope'), message);
+    });
+
+    it('a call argument that does not convert rejects with a TypeError, nothing sent', async () => {
+      const outcome = await runScript(
+        "try { await mcp.call('T', { bad: () => 1 }); return 'sent'; }" +
+          ' catch (e) { return [e instanceof TypeError, e.message]; }',
+      );
+      assert.deepEqual(outcome.calls, []);
+      assert.equal(outcome.end.type, 'done');
+      if (outcome.end.type !== 'done') return;
+      const [isTypeError, words] = outcome.end.result as [boolean, string];
+      assert.equal(isTypeError, true);
+      assert.ok(words.startsWith('$.bad '), words);
+    });
+  });
+
+  it('console.log lines arrive with the next call and with the end', async () => {
+    const outcome = await runScript(
+      "console.log('one', 2, { a: 1 });\n" +
+        "await mcp.call('T', { x: 1 });\n" +
+        "console.log('two', undefined, Symbol('s'), () => 1);\n" +
+        'return 1;',
+    );
+    assert.equal(outcome.calls.length, 1);
+    assert.deepEqual(outcome.calls[0], {
+      type: 'call',
+      id: 1,
+      name: 'T',
+      args: { x: 1 },
+      log: ['one 2 {"a":1}'],
+    });
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: 1,
+      log: ['two undefined Symbol(s) () => 1'],
+    });
+  });
+
+  it('mcp.call resolves an isError result without throwing', async () => {
+    const refusal: McpResult = {
+      content: [{ type: 'text', text: 'refused' }],
+      isError: true,
+    };
+    const outcome = await runScript(
+      "const r = await mcp.call('T', {}); return r;",
+      () => refusal,
+    );
+    assert.deepEqual(outcome.end, { type: 'done', result: refusal, log: [] });
+  });
+
+  it('calls are serialised: an unawaited second call waits for the first answer', async () => {
+    const outcome = await runScript(
+      "const a = mcp.call('A', { n: 1 });\n" +
+        "const b = mcp.call('B', { n: 2 });\n" +
+        'const ra = await a;\n' +
+        "console.log('a answered');\n" +
+        'const rb = await b;\n' +
+        'return [ra.content[0].text, rb.content[0].text];',
+    );
+    assert.deepEqual(
+      outcome.calls.map((call) => [call.id, call.name, call.args, call.log]),
+      [
+        [1, 'A', { n: 1 }, []],
+        // Sent only after A's answer ran the script on: its log holds the
+        // line logged after `await a`.
+        [2, 'B', { n: 2 }, ['a answered']],
+      ],
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: ['A', 'B'],
+      log: [],
+    });
+  });
+
+  it('a call not yet started at the end is not sent', async () => {
+    const outcome = await runScript("mcp.call('Late', {}); return 'over';");
+    assert.deepEqual(outcome.calls, []);
+    assert.deepEqual(outcome.end, { type: 'done', result: 'over', log: [] });
+  });
+
+  it('a top-level promise settled while jobs are still queued ends the run', async () => {
+    const outcome = await runScript(
+      'let n = 0;\n' +
+        'const spin = async () => { for (;;) { n += 1; await null; } };\n' +
+        'spin();\n' +
+        'await null; await null;\n' +
+        "return 'settled';",
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: 'settled',
+      log: [],
+    });
+  });
+
+  it('a pending-forever promise sends nothing more', async () => {
+    const inbox = forkRunner();
+    assert.deepEqual(await inbox.next(), { type: 'ready' });
+    inbox.send({ type: 'start', script: 'await new Promise(() => {});' });
+    // An answer to no call is malformed: the failed it draws is the next
+    // message, so nothing was sent before it.
+    inbox.send({ type: 'answer', id: 1, result: text('x') });
+    assert.deepEqual(await inbox.next(), {
+      type: 'failed',
+      error: { message: MALFORMED_MESSAGE },
+      log: [],
+    });
+    await inbox.exited;
+  });
+
+  describe('a malformed message from the parent', () => {
+    const malformed: Array<[string, unknown]> = [
+      ['a string', 'start'],
+      ['an unknown type', { type: 'begin', script: 'return 1;' }],
+      ['a start without a script', { type: 'start' }],
+      ['a start with a field more', { type: 'start', script: '', x: 1 }],
+      ['an answer before start', { type: 'answer', id: 1, result: text('') }],
+    ];
+    for (const [kind, message] of malformed) {
+      it(`${kind} ends the run failed with fixed words`, async () => {
+        const inbox = forkRunner();
+        assert.deepEqual(await inbox.next(), { type: 'ready' });
+        inbox.send(message);
+        assert.deepEqual(await inbox.next(), {
+          type: 'failed',
+          error: { message: MALFORMED_MESSAGE },
+          log: [],
+        });
+        assert.notEqual(await inbox.exited, null);
+      });
+    }
+
+    const answers: Array<[string, unknown]> = [
+      ['another id', { type: 'answer', id: 2, result: text('') }],
+      ['no content', { type: 'answer', id: 1, result: { isError: true } }],
+      [
+        'a non-boolean isError',
+        { type: 'answer', id: 1, result: { content: [], isError: 'yes' } },
+      ],
+      ['a second start', { type: 'start', script: 'return 1;' }],
+    ];
+    for (const [kind, message] of answers) {
+      it(`${kind} while a call is in flight ends the run failed`, async () => {
+        const inbox = forkRunner();
+        assert.deepEqual(await inbox.next(), { type: 'ready' });
+        inbox.send({
+          type: 'start',
+          script: "console.log('before'); await mcp.call('T', {});",
+        });
+        const call = (await inbox.next()) as Call;
+        assert.equal(call.type, 'call');
+        inbox.send(message);
+        assert.deepEqual(await inbox.next(), {
+          type: 'failed',
+          error: { message: MALFORMED_MESSAGE },
+          log: [],
+        });
+        await inbox.exited;
+      });
+    }
+  });
+
+  it('require, process, timers and import() are not reachable', async () => {
+    const outcome = await runScript(
+      'const kinds = [typeof require, typeof process, typeof setTimeout,\n' +
+        '  typeof setInterval, typeof module, typeof globalThis.process];\n' +
+        "let imported = 'imported';\n" +
+        "try { await import('node:fs'); } catch (e) { imported = 'refused'; }\n" +
+        'return { kinds, imported };',
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: {
+        kinds: Array(6).fill('undefined'),
+        imported: 'refused',
+      },
+      log: [],
+    });
+  });
+});
+
+/** Waits until no process `pid` exists. */
+async function gone(pid: number): Promise<void> {
+  for (;;) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+/**
+ * An intermediate parent: forks the runner, starts `script` and reports the
+ * runner's pid once `stage` is reached — `started` right after `start` is
+ * sent, `call` once the runner asked its first call (never answered).
+ */
+function intermediate(script: string, stage: 'started' | 'call'): Inbox {
+  const code = `
+    const { fork } = require('node:child_process');
+    const child = fork(${JSON.stringify(RUNNER)}, [], {
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      serialization: 'json', env: {}, execArgv: [],
+    });
+    child.on('message', (m) => {
+      if (m.type === 'ready') {
+        child.send({ type: 'start', script: ${JSON.stringify(script)} });
+        if (${JSON.stringify(stage)} === 'started') process.send({ pid: child.pid });
+      } else if (m.type === 'call') {
+        process.send({ pid: child.pid });
+      }
+    });
+  `;
+  return new Inbox(
+    spawn(process.execPath, ['-e', code], {
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      serialization: 'json',
+      env: {},
+    }),
+  );
+}
+
+describe('the runner ends when its parent dies', () => {
+  for (const [state, script, stage] of [
+    ['waiting', "await mcp.call('T', {});", 'call'],
+    ['computing', 'for (;;) {}', 'started'],
+  ] as const) {
+    it(`while ${state}`, async () => {
+      const parent = intermediate(script, stage);
+      const { pid } = (await parent.next()) as { pid: number };
+      assert.equal(typeof pid, 'number');
+      parent.child.kill('SIGKILL');
+      await parent.exited;
+      await gone(pid);
+    });
+  }
+});
+
+describe('parentGone', () => {
+  it('on Linux and macOS: the live ppid differs from the recorded one', () => {
+    assert.equal(parentGone(process.ppid, 'linux'), false);
+    assert.equal(parentGone(process.ppid + 1, 'darwin'), true);
+  });
+
+  it('on Windows: the recorded parent no longer exists', async () => {
+    assert.equal(parentGone(process.pid, 'win32'), false);
+    const child = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+    const pid = child.pid;
+    assert.equal(typeof pid, 'number');
+    await new Promise((resolve) => child.on('exit', resolve));
+    assert.equal(parentGone(pid ?? 0, 'win32'), true);
+  });
+});

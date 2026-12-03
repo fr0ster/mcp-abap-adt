@@ -33,8 +33,11 @@
   // (`unit/sources/descriptionsFunctional.test.ts` walks every one,
   // `index.test.ts` loads three, with `lib/utils` and `lib/logger`). The
   // launchers and version modules `server-runtime/src/__tests__/secondCopy.test.ts`
-  // requires at run time are built for the same reason.
+  // requires at run time are built for the same reason, and so is the script
+  // runner, which `script-runs/src/__tests__/runner.test.ts` forks by its
+  // compiled path.
   "include": [
+    "script-runs/src/runner/runner.ts",
     "src/handlers/**/*.ts",
     "src/lib/utils.ts",
     "src/lib/logger.ts",

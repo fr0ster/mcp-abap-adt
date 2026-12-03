@@ -232,6 +232,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@mcp-abap-adt/auth-broker": "^5.1.0",
     "@mcp-abap-adt/auth-stores": "^5.1.0",
     "@mcp-abap-adt/interfaces-auth-broker": "^1.4.0",
@@ -241,6 +242,7 @@
     "express": "^5.1.0",
     "husky": "^9.1.7",
     "postject": "^1.0.0-alpha.6",
+    "quickjs-emscripten-core": "0.32.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.2"
   },

@@ -5,7 +5,8 @@ the MCP Registry, and neither needs a secret beyond the built-in `GITHUB_TOKEN`.
 
 ## CI (`ci.yml`)
 
-**Goal:** every change is tested on the full matrix right before it is merged — once per tree
+**Goal:** every push gets a quick light run that tests the change; every change is tested in a
+full run right before it is merged — once per tree
 in the normal flow — and the release tests nothing again. A rerun, or a base that moved before
 the merge (then CI is dispatched with `full=true` on the merge commit), tests again.
 
@@ -24,18 +25,25 @@ is open, marks a non-draft PR draft (`gh pr ready --undo`), marks it ready (`gh 
 apart — a bounded wait of this CLI helper). It never pushes. A push after the full run leaves the
 new head without `merge-ready`: the merge waits for the next `pr:matrix`.
 
-**Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24.
-- **Light run:** the full job workload on Ubuntu / Node 22 only (the lowest supported Node
-  version); the other five jobs succeed with a no-op.
-- **Full run:** all six cells, on the PR's current head (the merge ref GitHub builds), or on the
-  dispatched ref.
-
-The independent `meaning-vectors` job runs in every mode.
+**Cells:** four — `ubuntu-latest` on Node 22 and 24, `macos-latest` and `windows-latest` on
+Node 22 (the lowest supported version). What differs between operating systems (paths, shells,
+process handling) needs each OS; what differs between Node versions is checked on Linux. A
+fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
+- **Light run (every push):** the Ubuntu / Node 22 cell alone, and only what tests the change:
+  install, lint (root and each package), build, the type-checks (root and each package's
+  `test:check`) and `npm test`. No audit, no `npm pack`, no install test, no `test:install`, no
+  Docker image, no `meaning-vectors`. The other three cells succeed with a no-op;
+  `release-checks` and `meaning-vectors` are skipped.
+- **Full run:** the four cells, each with `npm run test:install` as well; the release work once,
+  in `release-checks`; `meaning-vectors`; `merge-ready`. On the PR's current head (the merge ref
+  GitHub builds), or on the dispatched ref.
 
 **Check names carry the mode.** A light run names its checks `light · build-and-test (os, node)`,
-`light · meaning-vectors` and `light · not mergeable` (which succeeds with a notice that the full
-matrix has not run); none of them satisfies the ruleset. A full run names them
-`build-and-test (os, node)`, `meaning-vectors` and `merge-ready`. A light run never reports a
+`light · release-checks`, `light · meaning-vectors` (both skipped) and `light · not mergeable`
+(which succeeds with a notice that the full run has not run); none of them satisfies the
+ruleset. A full run names them `build-and-test (ubuntu-latest, 22)`,
+`build-and-test (ubuntu-latest, 24)`, `build-and-test (macos-latest, 22)`,
+`build-and-test (windows-latest, 22)`, `release-checks`, `meaning-vectors` and `merge-ready`. A light run never reports a
 full run's check name, so the order of a push and of the explicit action does not matter: a light
 run cannot shadow the full run's checks on the same commit. **The ruleset requires `merge-ready`
 only.**
@@ -46,10 +54,10 @@ own): the newest run cancels every older one, so two runs of one PR never test s
 a full run of the old head, which could no longer gate the merge. Runs are not ordered by
 GitHub: if a stale run reports last and wins, run `pr:matrix` again or re-run the latest run.
 
-**`merge-ready`** exists only in a full run (`needs: [build-and-test, meaning-vectors]`,
-`if: always()`, so it is never skipped — a skipped required check counts as passing). It
-succeeds only when every needed job succeeded, so a pull request merges only after the full
-matrix passed on its head. When it succeeds it records the tree the cells
+**`merge-ready`** exists only in a full run (`needs: [build-and-test, release-checks,
+meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required check counts as
+passing). It succeeds only when every needed job succeeded, so a pull request merges only after
+the full run passed on its head. When it succeeds it records the tree the cells
 tested — that of `github.sha`, the commit they checked out (for a pull request GitHub's merge
 commit, not the PR head) — as an artifact named `tested-tree-<tree sha>`, kept 90 days. Keep the
 pull request up to date with its base before merging: the release finds the run by that tree
@@ -58,7 +66,7 @@ pull request up to date with its base before merging: the release finds the run 
 **Every job is capped by `timeout-minutes`** (45 for a test job, 10 for the release job), so a
 hung test ends the run instead of GitHub's 6-hour default.
 
-**Steps, on every active combination:**
+**Steps, on every active cell** (a light run: steps 1–5 and 7):
 1. `npm ci --ignore-scripts` — no dependency's install script runs (see "Install scripts" below)
 2. Biome lint: `npm run lint:check -- --diagnostic-level=error`, then each package's `lint:check`
    (`server`, `http`, `sse`, `compact`, `compact-readonly-entries`, `compact-modify`, `background-runs-memory`,
@@ -68,15 +76,15 @@ hung test ends the run instead of GitHub's 6-hour default.
 5. `npm test` — every package's suites, once: the test build, then the node:test runner
    (`tools/run-tests.mjs`), whose walk finds every `….test.ts` under a `__tests__` directory of the root
    `src` and every package's `src`
-6. `npm run test:install` — bin smoke tests on all active cells; the install-layout matrix on
-   Ubuntu / Node 22 only
+6. `npm run test:install` — full run only: bin smoke tests on all four cells; the install-layout
+   matrix on Ubuntu / Node 22 only
 7. The server-runtime, server, http, sse, background-runs-memory and responsible-rules test type-check:
    `npm --prefix <dir> run test:check` (since 19.2.0 the transports' launch code and its suites live in `server-runtime`;
    `server`, `http` and `sse` keep the test of their own entry points)
 
 Every step gates the run; none is `continue-on-error`.
 
-**On Ubuntu / Node 22 only (always active):**
+**Once per full run, in `release-checks`** (Ubuntu / Node 22: install, build, then):
 - `npm audit --audit-level=moderate` — every known advisory of moderate severity or above in the
   whole tree, dev dependencies included, fails the run
 - `npm pack` of all eighteen packages (`lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries`,
@@ -97,9 +105,11 @@ Every step gates the run; none is `continue-on-error`.
   credentials reaches an ADT stand-in (`scripts/ci/adt-stand-in.mjs`, a container on the check's own
   Docker network) with exactly that credential. A `-ro` image lists no write tool, and its write
   sibling does. The images and containers are removed at the end.
-- `docker/Dockerfile.inspect.onprem` and `docker/Dockerfile.inspect.cloud` (the Glama references) each
-  built and its `mcp-abap-adt --version` run — when its pinned `core` version is on npm; before the release is published the step says so and builds
-  nothing.
+
+**Glama images are not in CI.** `docker/Dockerfile.inspect.onprem` and
+`docker/Dockerfile.inspect.cloud` install `core` from npm at their pinned version, so they can be
+built only after the release is published; Glama builds them from the repository. No workflow
+checks the published images.
 
 ## Release (`release.yml`)
 
@@ -119,9 +129,10 @@ merged.
    run of the PR merged into the tag (its head the merge's second parent; the PR, into the
    default branch, merged with the tag as its merge commit and that head as its head), or a
    `workflow_dispatch` run on the tagged commit — and
-   when, in the attempt read (re-read afterwards: unchanged and still `success`), all six
-   `build-and-test (os, node)` jobs succeeded with their `Run tests` step successful and
-   `merge-ready` succeeded. The trust model is in [RELEASE.md](./RELEASE.md). None found: it
+   when, in the attempt read (re-read afterwards: unchanged and still `success`), the four cells
+   `build-and-test (ubuntu-latest, 22)`, `(ubuntu-latest, 24)`, `(macos-latest, 22)` and
+   `(windows-latest, 22)` succeeded with their `Run tests` step successful and `merge-ready`
+   succeeded (which itself requires `release-checks` and `meaning-vectors`). The trust model is in [RELEASE.md](./RELEASE.md). None found: it
    fails, naming `gh workflow run ci.yml --ref v<version> -f full=true`; an unanswered API call
    fails with its own message (rerun Release).
 2. `audit` — `npm audit --package-lock-only --audit-level=moderate` (the lockfile, no install):
@@ -149,7 +160,7 @@ holds the workflows, the package scripts and the git hook to this.
 - **Release failed**: if `audit` failed, an advisory appeared since the PR's run: fix it in a new
   pull request. If `full-ci` found no full run of the tagged tree (main moved before the merge,
   the PR was merged out of date, or the artifact is older than its 90 days), run
-  `gh workflow run ci.yml --ref v<version> -f full=true`, wait for all six cells to pass, then
+  `gh workflow run ci.yml --ref v<version> -f full=true`, wait for the full run to pass, then
   rerun Release.
 
 ## Status badges

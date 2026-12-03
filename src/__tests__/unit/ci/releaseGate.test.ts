@@ -3,7 +3,7 @@
  * tested the tagged commit's tree — by the artifact merge-ready names after
  * the tree its cells checked out — and accepts it only when the run is the
  * merged pull request's own (its head the tagged merge's second parent) or a
- * dispatch on the tag, all six cells passed with their tests and merge-ready
+ * dispatch on the tag, all four cells passed with their tests and merge-ready
  * passed, in an attempt that did not change while it was read. A mocked
  * GitHub answers; nothing reaches the network.
  */
@@ -207,7 +207,7 @@ const gate = (get: GitHubGet) =>
 
 const refused = {
   ok: false,
-  message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${TAG_TREE} of tagged commit ${TAG_SHA}. Run: gh workflow run ci.yml --ref v1.2.3 -f full=true — wait for all six cells to pass, then rerun Release.`,
+  message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${TAG_TREE} of tagged commit ${TAG_SHA}. Run: gh workflow run ci.yml --ref v1.2.3 -f full=true — wait for all four cells to pass, then rerun Release.`,
 } as const;
 
 const accepted = (runId: number) =>
@@ -354,6 +354,25 @@ describe('the release gate: evidence and provenance', () => {
 });
 
 describe('the release gate: the jobs of the attempt', () => {
+  it('requires the four cells: every OS on Node 22, Linux on 22 and 24', () => {
+    assert.deepStrictEqual(requiredJobs(), [
+      'build-and-test (ubuntu-latest, 22)',
+      'build-and-test (ubuntu-latest, 24)',
+      'build-and-test (macos-latest, 22)',
+      'build-and-test (windows-latest, 22)',
+    ]);
+  });
+
+  it('fails when any one of the four cells is missing', async () => {
+    for (let index = 0; index < requiredJobs().length; index++) {
+      const { get } = github({
+        pages: [[named(7)]],
+        runs: [prRun(7, { jobs: replaced(index, undefined) })],
+      });
+      assert.deepStrictEqual(await gate(get), refused, String(index));
+    }
+  });
+
   const cellIndex = 3;
   const cellName = requiredJobs()[cellIndex] ?? '';
   for (const [label, job] of [
@@ -403,7 +422,7 @@ describe('the release gate: the jobs of the attempt', () => {
     }
   });
 
-  it('passes on a partial rerun whose latest attempt has all six successful', async () => {
+  it('passes on a partial rerun whose latest attempt has all four successful', async () => {
     // filter=latest answers the rerun attempt's jobs; the attempt is stable.
     const { get, asked } = github({
       pages: [[named(8)]],

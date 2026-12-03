@@ -108,8 +108,8 @@ branches.
    ```
 6. **Merge and tag**: keep the change's pull request up to date with `main`, then run the full
    matrix — pushes never run it; `npm run pr:matrix -- <PR number>` does (it marks the PR
-   draft, then ready: the `ready_for_review` event runs the six cells and `meaning-vectors` on
-   its head) — and merge once `merge-ready` passes. A push after that run removes
+   draft, then ready: the `ready_for_review` event runs the four cells, `release-checks` and
+   `meaning-vectors` on its head) — and merge once `merge-ready` passes. A push after that run removes
    `merge-ready` from the new head: run `pr:matrix` again. Tag the merge commit and push the tag:
    ```bash
    git tag v<version> <merge-sha>
@@ -120,7 +120,7 @@ branches.
    (`git rev-parse <sha>^{tree}`) is the merge commit's on `main` when the PR was up to date with
    `main` when merged. If `main` moved before the merge, the trees differ: dispatch CI with
    `full=true` on the merge commit (for an existing tag,
-   `gh workflow run ci.yml --ref v<version> -f full=true`), wait for all six cells, then rerun
+   `gh workflow run ci.yml --ref v<version> -f full=true`), wait for the full run, then rerun
    Release. It runs no tests of its own; it audits the lockfile again.
 
    **Trust model.** The evidence comes only from the run of the pull request merged into the
@@ -214,19 +214,22 @@ branches.
 
 ## What the workflows check
 
-- `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`): Ubuntu / Node 22 for
-  a light run (every pull request event but `ready_for_review`, a dispatch with `full=false`);
-  Ubuntu, macOS and Windows × Node 22 and 24 for a full run (`ready_for_review` —
-  `npm run pr:matrix -- <n>` — and a dispatch with `full=true`, the default). Inactive cells
-  report success without work; `meaning-vectors` always runs; `merge-ready` — the check a merge
-  requires — exists only in a full run and fails unless every job passed; a light run's checks
-  carry a `light · ` prefix. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
-  build, test type-check, tests, the server-runtime, server, http, sse, background-runs-memory and
-  responsible-rules test type-check; on Ubuntu / Node 22 also `npm audit --audit-level=moderate`
-  (the whole tree, dev dependencies included), `npm pack` of all eighteen packages, an install of
-  the tarballs (`--ignore-scripts`) that runs each of the twelve bins' `--version` and `--help`,
-  the twelve Docker images built from those tarballs and checked (`scripts/ci/check-images.mjs`),
-  and the Glama reference images (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) once their pinned `core` is on npm.
+- `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`). A **light run**
+  (every pull request event but `ready_for_review`, a dispatch with `full=false`) tests the
+  change on Ubuntu / Node 22 only: `npm ci --ignore-scripts`, Biome lint (root and each
+  package's `lint:check`), build, the type-checks (root and each package's `test:check`) and
+  `npm test`; its checks carry a `light · ` prefix and none satisfies the ruleset. A **full run**
+  (`ready_for_review` — `npm run pr:matrix -- <n>` — and a dispatch with `full=true`, the
+  default) runs four cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for
+  what differs between operating systems, Linux for what differs between Node versions — each
+  the light run's steps plus `npm run test:install`; once, in `release-checks` (Ubuntu / Node 22),
+  `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of
+  all eighteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
+  twelve bins' `--version` and `--help`, and the twelve Docker images built from those tarballs
+  and checked (`scripts/ci/check-images.mjs`); `meaning-vectors`; and `merge-ready` — the one
+  check the ruleset requires —, which fails unless every job passed. The Glama reference images
+  (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) are not built in CI:
+  they install `core` from npm, so they exist only after the publish (Glama builds them).
 - `release.yml` (tag `v*.*.*`): requires a successful full CI run — of the pull request merged
   into the tag, or of a dispatch on the tag — that tested the tagged commit's tree (`scripts/ci/release-gate.ts`, by the
   `tested-tree-<tree>` artifact), and `npm audit --package-lock-only --audit-level=moderate`,

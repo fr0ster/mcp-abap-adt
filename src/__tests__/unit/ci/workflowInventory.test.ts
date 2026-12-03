@@ -19,7 +19,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
-import { requiredJobs } from '../../../../scripts/ci/release-gate';
+import { CELLS, requiredJobs } from '../../../../scripts/ci/release-gate';
 import {
   type Context,
   evaluate,
@@ -135,9 +135,10 @@ for (const file of TESTING) {
 
 /**
  * The install matrix runs in one CI cell: ubuntu-latest + Node 22. It runs
- * in a step of its own, `npm run test:install` (D27, step 15), which sets
- * `SKIP_INSTALL_MATRIX` to `'true'` in every other cell (on windows-latest
- * both cells hung in the test step with it); the `npm test` step sets none.
+ * in a step of its own, `npm run test:install` (D27, step 15), full run
+ * only, which sets `SKIP_INSTALL_MATRIX` to `'true'` in every other cell (on
+ * windows-latest the cells hung in the test step with it); the `npm test`
+ * step sets none.
  */
 /** A GitHub Actions expression, `$` + `{{ inner }}`, built so no literal looks like a JS template. */
 const expression = (inner: string): string =>
@@ -165,12 +166,88 @@ function step(lines: string[], name: string): string[] {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
+/** The jobs of ci.yml, in order. */
+const CI_JOBS = [
+  'build-and-test',
+  'release-checks',
+  'meaning-vectors',
+  'merge-ready',
+] as const;
+
+/** The lines of ci.yml's job `id`, up to the next job. */
+function jobLines(lines: string[], id: string): string[] {
+  const start = lines.indexOf(`  ${id}:`);
+  assert.ok(start >= 0, id);
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^ {2}[a-z-]+:$/.test(line));
+  return [lines[start] ?? '', ...(end === -1 ? rest : rest.slice(0, end))];
+}
+
+/** The names of the steps in a job's lines. */
+const stepNames = (job: string[]): string[] =>
+  job
+    .filter((line) => line.startsWith('      - name: '))
+    .map((line) => line.trim().slice('- name: '.length));
+
+/**
+ * What a light run does: the ubuntu-latest + Node 22 cell's steps under the
+ * plain gate — install, lint, build, the type-checks and `npm test`, nothing
+ * of the release.
+ */
+const LIGHT_STEPS = [
+  'Checkout code',
+  `Setup Node.js ${expression('matrix.node-version')}`,
+  'Show the runtime',
+  'Install dependencies',
+  'Run Biome lint',
+  'Run Biome lint (server)',
+  'Run Biome lint (http)',
+  'Run Biome lint (sse)',
+  'Run Biome lint (compact)',
+  'Run Biome lint (compact-readonly-entries)',
+  'Run Biome lint (compact-modify)',
+  'Run Biome lint (background-runs-memory)',
+  'Run Biome lint (responsible-rules)',
+  'Run Biome lint (server-runtime)',
+  'Run Biome lint (compact-http)',
+  'Run Biome lint (compact-sse)',
+  'Run Biome lint (core-ro)',
+  'Run Biome lint (http-ro)',
+  'Run Biome lint (sse-ro)',
+  'Run Biome lint (compact-ro)',
+  'Run Biome lint (compact-http-ro)',
+  'Run Biome lint (compact-sse-ro)',
+  'Build project',
+  'Type-check tests',
+  'Run tests',
+  'Type-check server-runtime tests',
+  'Type-check server tests',
+  'Type-check http tests',
+  'Type-check sse tests',
+  'Type-check background-runs-memory tests',
+  'Type-check responsible-rules tests',
+];
+
+/** The release work, once per full run, in release-checks. */
+const ONCE_STEPS = [
+  'Security audit (moderate+)',
+  'Verify the packages can be created',
+  'Test package installation (Unix)',
+  'Build and check the Docker images',
+];
+
 describe('CI keeps all required checks but defers non-primary cells', () => {
   const lines = read('ci.yml');
-  const matrixJob = lines.slice(
-    lines.indexOf('  build-and-test:'),
-    lines.indexOf('  meaning-vectors:'),
-  );
+  const matrixJob = jobLines(lines, 'build-and-test');
+
+  it('has exactly its four jobs', () => {
+    assert.deepStrictEqual(
+      lines
+        .slice(lines.indexOf('jobs:') + 1)
+        .filter((line) => /^ {2}[a-z-]+:$/.test(line)),
+      CI_JOBS.map((id) => `  ${id}:`),
+    );
+  });
 
   it('runs on pull requests and dispatch only, never on a push', () => {
     // A PR's run tests the PR merged into its base; a push of that merge would
@@ -208,9 +285,7 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
   });
 
   it('gates every matrix step except the successful deferred-cell no-op', () => {
-    const steps = matrixJob
-      .filter((line) => line.startsWith('      - name: '))
-      .map((line) => line.trim().slice('- name: '.length));
+    const steps = stepNames(matrixJob);
     assert.ok(steps.includes('Full matrix deferred'));
     for (const name of steps) {
       const condition = step(matrixJob, name)
@@ -224,40 +299,80 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
           ),
         );
       } else {
-        // Exactly one of the three gated forms: the plain gate, the primary
-        // cell's extra gates, the macOS crash steps — nothing that could
-        // loosen the gate after its prefix.
+        // Exactly one of the three gated forms: the plain gate, the full
+        // run's gate, the macOS crash steps — nothing that could loosen the
+        // gate after its prefix.
         assert.ok(
           condition !== undefined &&
             [
               "if: env.RUN_CELL == 'true'",
-              "if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22",
+              "if: env.RUN_CELL == 'true' && env.FULL_RUN == 'true'",
               "if: env.RUN_CELL == 'true' && failure() && runner.os == 'macOS'",
             ].includes(condition),
           name,
         );
       }
     }
-    const meaning = lines.slice(lines.indexOf('  meaning-vectors:'));
+    const meaning = jobLines(lines, 'meaning-vectors');
     assert.ok(!meaning.some((line) => line.includes('RUN_CELL')));
   });
 
-  it('keeps the audit, packaging and image gates on the always-active primary cell', () => {
-    for (const name of [
-      'Security audit (moderate+)',
-      'Verify the packages can be created',
-      'Test package installation (Unix)',
-      'Build and check the Docker images',
-      'Build the Glama reference images',
-    ]) {
-      assert.equal(
-        step(matrixJob, name)
-          .find((line) => line.startsWith('        if: '))
-          ?.trim(),
-        "if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22",
-        name,
+  it('a light run does only install, lint, build, the type-checks and npm test', () => {
+    const gatedBy = (condition: string): string[] =>
+      stepNames(matrixJob).filter((name) =>
+        step(matrixJob, name).some((line) => line.trim() === condition),
       );
-    }
+    assert.deepStrictEqual(gatedBy("if: env.RUN_CELL == 'true'"), LIGHT_STEPS);
+    // The full run adds test:install to every active cell, and nothing else.
+    assert.deepStrictEqual(
+      gatedBy("if: env.RUN_CELL == 'true' && env.FULL_RUN == 'true'"),
+      ['Run install tests'],
+    );
+    // Its commands, not its comments (the next job's opening comment is
+    // read here too).
+    const text = matrixJob
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n');
+    for (const once of [
+      'npm audit',
+      'npm pack',
+      'check-images',
+      'install-check',
+      'MEANING',
+      ...ONCE_STEPS,
+    ])
+      assert.ok(!text.includes(once), once);
+  });
+
+  it('does the release work once, in release-checks: audit, pack, install, images', () => {
+    const job = jobLines(lines, 'release-checks');
+    assert.deepStrictEqual(stepNames(job), [
+      'Checkout code',
+      'Setup Node.js 22',
+      'Install dependencies',
+      'Build project',
+      ...ONCE_STEPS,
+    ]);
+    assert.ok(job.includes('    runs-on: ubuntu-latest'));
+    assert.ok(job.includes('          node-version: 22'));
+    // No step of its own is gated: the job-level if decides (evaluated below).
+    assert.deepStrictEqual(
+      job.filter((line) => line.startsWith('        if:')),
+      [],
+    );
+  });
+
+  it('builds no Glama image: those install core from npm, after the publish', () => {
+    assert.deepStrictEqual(
+      lines.filter(
+        (line) =>
+          line.includes('Dockerfile.inspect') ||
+          line.includes('inspect-') ||
+          line.includes('npm view') ||
+          (line.trim().startsWith('- name: ') && /glama/i.test(line)),
+      ),
+      [],
+    );
   });
 });
 
@@ -266,20 +381,21 @@ describe('merge-ready passes only a full run in which every job passed', () => {
   const job = lines.slice(lines.indexOf('  merge-ready:'));
   const text = job.join('\n');
 
-  it('needs the matrix and the meaning checks, and is never skipped', () => {
+  it('needs the cells, the release work and the meaning checks, and is never skipped', () => {
     assert.ok(
       lines.indexOf('  merge-ready:') > lines.indexOf('  meaning-vectors:'),
     );
     assert.deepStrictEqual(job.slice(6, 8), [
-      '    needs: [build-and-test, meaning-vectors]',
+      '    needs: [build-and-test, release-checks, meaning-vectors]',
       // A skipped required check counts as passing.
       '    if: always()',
     ]);
   });
 
-  it('reads both results', () => {
+  it('reads every result', () => {
     for (const line of [
       `MATRIX: ${expression('needs.build-and-test.result')}`,
+      `RELEASE: ${expression('needs.release-checks.result')}`,
       `MEANING: ${expression('needs.meaning-vectors.result')}`,
     ])
       assert.ok(
@@ -298,7 +414,7 @@ describe('merge-ready passes only a full run in which every job passed', () => {
     );
     assert.ok(
       text.includes(
-        'if [ "$MATRIX" != success ] || [ "$MEANING" != success ]; then',
+        'if [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then',
       ),
     );
     assert.equal(text.split('exit 1').length - 1, 1);
@@ -313,16 +429,12 @@ describe('merge-ready passes only a full run in which every job passed', () => {
  */
 describe('the full matrix runs only when asked: ready_for_review or a full dispatch', () => {
   const lines = read('ci.yml');
-  const cells = ['ubuntu-latest', 'macos-latest', 'windows-latest'].flatMap(
-    (os) => [22, 24].map((node) => ({ os, node })),
-  );
+  const cells = CELLS.map(({ os, node }) => ({ os, node: Number(node) }));
   /** The one-expression value of `key:` within the job `jobId` (or the top level). */
   const rawOf = (jobId: string | undefined, key: string): string => {
-    const from = jobId === undefined ? 0 : lines.indexOf(`  ${jobId}:`);
-    assert.ok(from >= 0, jobId);
-    const line = lines
-      .slice(from + 1)
-      .find((l) => l.trimStart().startsWith(`${key}: `));
+    // Within the job's own lines: a key the job lacks is not another job's.
+    const scope = jobId === undefined ? lines : jobLines(lines, jobId).slice(1);
+    const line = scope.find((l) => l.trimStart().startsWith(`${key}: `));
     assert.ok(line !== undefined, `${jobId} ${key}`);
     return line.trimStart().slice(`${key}: `.length);
   };
@@ -377,10 +489,16 @@ describe('the full matrix runs only when asked: ready_for_review or a full dispa
     ...cells.map((cell) =>
       evaluate(exprOf('build-and-test', 'name'), withCell(context, cell)),
     ),
+    evaluate(exprOf('release-checks', 'name'), context),
     evaluate(exprOf('meaning-vectors', 'name'), context),
     evaluate(exprOf('merge-ready', 'name'), context),
   ];
-  const FULL_NAMES = [...requiredJobs(), 'meaning-vectors', 'merge-ready'];
+  const FULL_NAMES = [
+    ...requiredJobs(),
+    'release-checks',
+    'meaning-vectors',
+    'merge-ready',
+  ];
 
   for (const scenario of scenarios) {
     describe(scenario.label, () => {
@@ -396,6 +514,7 @@ describe('the full matrix runs only when asked: ready_for_review or a full dispa
           }
           assert.deepStrictEqual(got, [
             ...requiredJobs().map((name) => `light · ${name}`),
+            'light · release-checks',
             'light · meaning-vectors',
             'light · not mergeable',
           ]);
@@ -424,12 +543,35 @@ describe('the full matrix runs only when asked: ready_for_review or a full dispa
         },
       );
 
-      it(`merge-ready's FULL_RUN is ${scenario.full}`, () => {
+      it(`merge-ready's and the cells' FULL_RUN is ${scenario.full}`, () => {
         assert.equal(
           evaluate(exprOf('merge-ready', 'FULL_RUN'), scenario.context),
           scenario.full,
         );
+        for (const cell of cells)
+          assert.equal(
+            evaluate(
+              exprOf('build-and-test', 'FULL_RUN'),
+              withCell(scenario.context, cell),
+            ),
+            scenario.full,
+            `${cell.os} ${cell.node}`,
+          );
       });
+
+      it(
+        scenario.full
+          ? 'release-checks and meaning-vectors run'
+          : 'release-checks and meaning-vectors are skipped',
+        () => {
+          for (const id of ['release-checks', 'meaning-vectors'])
+            assert.equal(
+              evaluate(exprOf(id, 'if'), scenario.context),
+              scenario.full,
+              id,
+            );
+        },
+      );
 
       it('its concurrency group is one per pull request; a dispatch its own', () => {
         const raw = rawOf(undefined, 'group');
@@ -566,19 +708,30 @@ for (const file of TESTING) {
       );
     });
 
-    it('the job runs where the gate assumes', () => {
-      const text = lines.join('\n');
-      assert.ok(text.includes(`runs-on: ${expression('matrix.os')}`));
-      assert.ok(
-        text.includes('os: [ubuntu-latest, macos-latest, windows-latest]'),
-      );
-      // Every runner kind sets the concurrency its npm test passes.
-      for (const os of ['ubuntu-latest', 'macos-latest', 'windows-latest']) {
-        const at = lines.findIndex((line) => line.trim() === `- os: ${os}`);
-        assert.ok(at >= 0);
-        assert.equal(lines[at + 1]?.trim(), 'test-concurrency: 2');
+    it("the matrix is exactly the gate's four cells, each with its concurrency", () => {
+      const job = jobLines(lines, 'build-and-test');
+      assert.ok(job.includes(`    runs-on: ${expression('matrix.os')}`));
+      const matrix = job.slice(job.indexOf('      matrix:') + 1);
+      assert.equal(matrix[0], '        include:');
+      // Each entry: os, node-version, test-concurrency — and nothing else
+      // under the matrix (no os or node-version list to cross).
+      const entries: { os: string; node: number }[] = [];
+      for (let at = 1; matrix[at]?.startsWith('          '); at += 3) {
+        const os = matrix[at]?.trim() ?? '';
+        assert.ok(os.startsWith('- os: '), os);
+        const node = matrix[at + 1]?.trim() ?? '';
+        assert.ok(node.startsWith('node-version: '), node);
+        assert.equal(matrix[at + 2]?.trim(), 'test-concurrency: 2');
+        entries.push({
+          os: os.slice('- os: '.length),
+          node: Number(node.slice('node-version: '.length)),
+        });
       }
-      assert.ok(text.includes('node-version: [22, 24]'));
+      assert.deepStrictEqual(
+        entries,
+        CELLS.map(({ os, node }) => ({ os, node: Number(node) })),
+      );
+      assert.equal(entries.length, 4);
     });
   });
 }

@@ -234,9 +234,14 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 CI runs on pull requests and manual dispatch only, never on a push to `main`. The full
 matrix runs only when asked: pushes never run it; `npm run pr:matrix -- <n>` does (draft,
 then ready: `ready_for_review`), as does a dispatch with `full=true` — once per tree in the
-normal flow (a rerun, or a base that moved, tests again). Every other run is light: the
-Ubuntu / Node 22 workload (audit, install and image gates included) and `meaning-vectors`,
-the other five cells no-ops, every check named `light · …`, never satisfying the ruleset;
+normal flow (a rerun, or a base that moved, tests again). Every other run is light: on
+Ubuntu / Node 22 only lint, build, the type-checks and `npm test` (no audit, pack, install
+test, `test:install`, Docker image or `meaning-vectors`), the other three cells no-ops, every
+check named `light · …`, never satisfying the ruleset. A full run has four cells — Ubuntu on
+Node 22 and 24, macOS and Windows on Node 22 (each OS for OS differences, Linux for Node
+differences), each adding `test:install` —, the release work once in `release-checks` (audit,
+`npm pack`, the tarball install, the Docker images), `meaning-vectors` and `merge-ready`; the
+Glama images are not in CI (they need the published `core`);
 so the order of a push and of `pr:matrix` does not matter, and a push after the full run
 leaves the new head without `merge-ready` until the next `pr:matrix`. `merge-ready` — the
 one check the ruleset requires — exists only in a full run, fails unless every job passed,

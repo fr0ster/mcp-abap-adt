@@ -9,15 +9,18 @@ on:
   # `ready_for_review` (marking the PR ready — `npm run pr:matrix -- <n>` does
   # it in a fixed order) or a dispatch with full=true. Every other event —
   # opened, synchronize, reopened, draft or not — is a
-  # light run: ubuntu/22 alone, every check named `light · …`, no
-  # merge-ready. A push after the full run leaves the new head without
+  # light run: ubuntu/22 alone, and only what tests the change — lint, build,
+  # the type-checks and `npm test` —, every check named `light · …`, no
+  # merge-ready. A full run: four cells (Ubuntu on Node 22 and 24, macOS and
+  # Windows on Node 22), the release work once (release-checks), the meaning
+  # checks, merge-ready. A push after the full run leaves the new head without
   # merge-ready, so the merge waits for the next explicit action.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       full:
-        description: Run the full OS and Node.js matrix
+        description: Run the full run (four cells, release-checks, meaning-vectors)
         type: boolean
         default: true
 
@@ -51,33 +54,43 @@ jobs:
       # macOS segfault below used to take the whole matrix down with it, and
       # the cancelled jobs told nothing about their own platforms.
       fail-fast: false
+      # Four cells, the ones release-gate.ts requires (CELLS): what differs
+      # between operating systems needs each OS, so macOS and Windows run on
+      # the lowest supported Node; what differs between Node versions is
+      # checked on Linux, on 22 and 24.
+      # test-concurrency: how many node:test files run at once (D27, measured
+      # 2026-11-08; docs/development/tests/TESTING_GUIDE.md, "Concurrency is
+      # a setting"): from 2 on the longest file bounds the wall time, 4 costs
+      # 0.9-1.4 GB more for at most 2 s, and macOS (3 cores) slows above 2.
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        node-version: [22, 24]
-        # How many node:test files run at once, per runner kind (D27, measured
-        # 2026-11-08; docs/development/tests/TESTING_GUIDE.md, "Concurrency is
-        # a setting"): from 2 on the longest file bounds the wall time, 4 costs
-        # 0.9-1.4 GB more for at most 2 s, and macOS (3 cores) slows above 2.
         include:
           - os: ubuntu-latest
+            node-version: 22
+            test-concurrency: 2
+          - os: ubuntu-latest
+            node-version: 24
             test-concurrency: 2
           - os: macos-latest
+            node-version: 22
             test-concurrency: 2
           - os: windows-latest
+            node-version: 22
             test-concurrency: 2
 
-    # Job-level if is evaluated before matrix expansion. Keep all six jobs
+    # Job-level if is evaluated before matrix expansion. Keep all four jobs
     # present and skip only their expensive steps. GitHub treats skipped jobs
     # as passing required checks, but an explicit successful no-op step gives
     # inactive cells a success conclusion rather than a skipped conclusion.
-    # The lowest supported Node version on Linux is always active, including
-    # the audit, install matrix, packaging and image gates exclusive to it.
-    # A light run runs that cell alone; a full run (`ready_for_review`, a
-    # dispatch with full=true) runs all six. merge-ready below
-    # says whether the run is one a merge may rest on.
+    # The lowest supported Node version on Linux is always active. A light
+    # run runs that cell alone, and only lint, build, the type-checks and
+    # `npm test` (FULL_RUN gates `npm run test:install`); a full run
+    # (`ready_for_review`, a dispatch with full=true) runs all four, each
+    # with `test:install`. merge-ready below says whether the run is one a
+    # merge may rest on.
     # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
     env:
       RUN_CELL: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+      FULL_RUN: ${{ (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
 
     steps:
       - name: Full matrix deferred
@@ -216,9 +229,10 @@ jobs:
 
       # The suites that pack and install the release (`npm run test:install`:
       # installMatrix, binSmoke) are a run of their own (D27, step 15): the
-      # unit run reaches no outside service.
+      # unit run reaches no outside service. Full run only: a light run tests
+      # the change, not the release.
       - name: Run install tests
-        if: env.RUN_CELL == 'true'
+        if: env.RUN_CELL == 'true' && env.FULL_RUN == 'true'
         run: npm run test:install
         env:
           # The install matrix (installMatrix.test.ts: ~100 s and ~20 npm
@@ -229,8 +243,9 @@ jobs:
           # established), so Windows is not covered by it in CI.
           SKIP_INSTALL_MATRIX: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true' }}
 
-      # **macOS + Node 24: a test process may die on SIGSEGV** — exit 139, at
-      # a different test file each time, and a rerun passes. Every file runs in
+      # **macOS: a test process may die on SIGSEGV** — exit 139, at a
+      # different test file each time, and a rerun passes (seen on Node 24,
+      # which the macOS cell no longer runs; the steps stay for any crash). Every file runs in
       # a `node --test` process of its own, and a process that dies says
       # nothing, so the only record is the system's crash report. These two
       # steps put its summary (process, parent, signal, faulting thread) in the
@@ -292,10 +307,41 @@ jobs:
         if: env.RUN_CELL == 'true'
         run: npm --prefix responsible-rules run test:check
 
+  # The release work, once per full run: what is the release's own and not
+  # the platform's — the audit, `npm pack` of every package, the install of
+  # those tarballs, the Docker images built from them — on ubuntu-latest +
+  # Node 22, the lowest supported Node. Full run only (a light run tests the
+  # change, not the release); merge-ready needs it. The Glama reference
+  # images are not built here: they install `core` from npm, so they can
+  # only be built once the release is published.
+  release-checks:
+    name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'release-checks' || 'light · release-checks' }}
+    if: ${{ (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          check-latest: true
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # The tarballs carry the built `dist` of every package.
+      - name: Build project
+        run: npm run build
+
       # Any known advisory of moderate severity or above in the whole tree —
       # what the packages ship and every dev dependency — fails the run.
       - name: Security audit (moderate+)
-        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: npm audit --audit-level=moderate
 
       # All eighteen packages. 10.0.0 split them: the repository root is
@@ -313,7 +359,6 @@ jobs:
       # 19.2.0 added `server-runtime`, which every binary package depends on:
       # without its tarball here the install would take it from the registry.
       - name: Verify the packages can be created
-        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
           npm pack
           npm pack ./background-runs-memory ./responsible-rules ./compact-readonly-entries ./compact-modify ./server-runtime ./http ./sse ./server ./compact ./compact-http ./compact-sse ./core-ro ./http-ro ./sse-ro ./compact-ro ./compact-http-ro ./compact-sse-ro
@@ -331,7 +376,6 @@ jobs:
       # runner's permissions for nothing this check is about, and the point is
       # that the binary the package declares runs at all.
       - name: Test package installation (Unix)
-        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
           mkdir -p /tmp/install-check && cd /tmp/install-check
           npm init -y > /dev/null
@@ -393,37 +437,21 @@ jobs:
       # `tools/call` whose x-sap-* credential reaches an ADT stand-in; a `-ro`
       # image lists no write tool.
       - name: Build and check the Docker images
-        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
           mkdir -p "$RUNNER_TEMP/tarballs"
           cp mcp-abap-adt-*.tgz "$RUNNER_TEMP/tarballs/"
           node scripts/ci/check-images.mjs --tarballs "$RUNNER_TEMP/tarballs" --tag ci
 
-      # The Glama reference images install `core` from npm at its pinned
-      # version, which is on npm only once the release is published: it is
-      # each built when it can be, and the run says so when it cannot.
-      - name: Build the Glama reference images
-        if: env.RUN_CELL == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 22
-        run: |
-          for variant in onprem cloud; do
-            version=$(sed -n 's/^ARG CORE_VERSION=//p' "docker/Dockerfile.inspect.$variant")
-            if [ -z "$(npm view "@mcp-abap-adt/core@$version" version 2>/dev/null)" ]; then
-              echo "@mcp-abap-adt/core@$version is not on npm yet: Dockerfile.inspect.$variant not built"
-              continue
-            fi
-            docker build -f "docker/Dockerfile.inspect.$variant" -t "mcp-abap-adt-test/inspect-$variant:ci" docker
-            docker run --rm "mcp-abap-adt-test/inspect-$variant:ci" mcp-abap-adt --version
-            docker image rm "mcp-abap-adt-test/inspect-$variant:ci"
-          done
-
   # Plan step 10.8a: the vector checks of meaning — each assembled tool's
   # description and its name must rank its own function first among every
   # tool's — with one model, `bge-m3` on the CPU (the owner's interim
-  # choice: plan 10.8a), served by an Ollama service container. The branch
-  # ruleset requires this job by its exact name.
+  # choice: plan 10.8a), served by an Ollama service container. Full run
+  # only; merge-ready needs it.
   meaning-vectors:
-    # Named per mode, as the matrix: a light run's never shadows the full run's.
+    # Named per mode, as the matrix: a light run's (skipped) never shadows the
+    # full run's.
     name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'meaning-vectors' || 'light · meaning-vectors' }}
+    if: ${{ (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -518,7 +546,7 @@ jobs:
     # check named merge-ready, so the order of a push and of the explicit
     # action never matters.
     name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'merge-ready' || 'light · not mergeable' }}
-    needs: [build-and-test, meaning-vectors]
+    needs: [build-and-test, release-checks, meaning-vectors]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -530,6 +558,7 @@ jobs:
       - name: Require the full matrix, every job successful
         env:
           MATRIX: ${{ needs.build-and-test.result }}
+          RELEASE: ${{ needs.release-checks.result }}
           MEANING: ${{ needs.meaning-vectors.result }}
         shell: bash
         run: |
@@ -537,11 +566,11 @@ jobs:
             echo "::notice::light run: the full matrix has not run — run npm run pr:matrix -- <PR number> (or dispatch CI with full=true) to run it"
             exit 0
           fi
-          if [ "$MATRIX" != success ] || [ "$MEANING" != success ]; then
-            echo "::error::build-and-test: $MATRIX, meaning-vectors: $MEANING — every job must succeed"
+          if [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then
+            echo "::error::build-and-test: $MATRIX, release-checks: $RELEASE, meaning-vectors: $MEANING — every job must succeed"
             exit 1
           fi
-          echo "The full matrix and meaning-vectors passed."
+          echo "The four cells, release-checks and meaning-vectors passed."
 
       # The evidence the release gate reads (scripts/ci/release-gate.ts):
       # the tree the cells TESTED — the commit they checked out, github.sha,

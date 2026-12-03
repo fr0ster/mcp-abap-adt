@@ -27,8 +27,10 @@
  *   commit itself. Any other event, a branch's run that was not merged, a
  *   stacked PR into another base, a squash or rebase merge (no second
  *   parent) are refused: dispatch full CI on the tag instead;
- * - in the attempt read, all six `build-and-test (os, node)` jobs succeeded
- *   with their `Run tests` step successful, and `merge-ready` succeeded;
+ * - in the attempt read, all four `build-and-test (os, node)` cells (CELLS)
+ *   succeeded with their `Run tests` step successful, and `merge-ready`
+ *   succeeded (which ci.yml lets succeed only when release-checks and
+ *   meaning-vectors did too);
  * - the run, read again after its jobs, is still that attempt and success.
  *
  * Every GitHub call goes through one function (`get`), which the tests
@@ -36,12 +38,17 @@
  * An unanswered call is told apart from an answer that holds no evidence.
  */
 
-export const OSES = [
-  'ubuntu-latest',
-  'macos-latest',
-  'windows-latest',
+/**
+ * ci.yml's full-run cells: every OS on the lowest supported Node (what
+ * differs between operating systems), and Linux on each supported Node
+ * (what differs between Node versions).
+ */
+export const CELLS = [
+  { os: 'ubuntu-latest', node: 22 },
+  { os: 'ubuntu-latest', node: 24 },
+  { os: 'macos-latest', node: 22 },
+  { os: 'windows-latest', node: 22 },
 ] as const;
-export const NODES = [22, 24] as const;
 export const MERGE_READY = 'merge-ready';
 export const PAGE = 100;
 
@@ -61,9 +68,9 @@ export interface GateOptions {
 
 export const artifactName = (tree: string): string => `tested-tree-${tree}`;
 
-/** The six matrix job names the gate requires. */
+/** The four cell job names the gate requires. */
 export const requiredJobs = (): string[] =>
-  OSES.flatMap((os) => NODES.map((node) => `build-and-test (${os}, ${node})`));
+  CELLS.map(({ os, node }) => `build-and-test (${os}, ${node})`);
 
 /** A property of a value from the network, or undefined. */
 function field(value: unknown, key: string): unknown {
@@ -79,7 +86,7 @@ const text = (value: unknown): string | undefined =>
 const integer = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) ? value : undefined;
 
-/** Whether a jobs answer shows all six cells passed with their tests, and merge-ready. */
+/** Whether a jobs answer shows all four cells passed with their tests, and merge-ready. */
 export function jobsPassed(jobsAnswer: unknown): boolean {
   const tested = new Set<string>();
   let mergeReady = false;
@@ -270,7 +277,7 @@ export async function releaseGate({
     );
   return {
     ok: false,
-    message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${tree} of tagged commit ${sha}. Run: gh workflow run ci.yml --ref ${refName} -f full=true — wait for all six cells to pass, then rerun Release.`,
+    message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${tree} of tagged commit ${sha}. Run: gh workflow run ci.yml --ref ${refName} -f full=true — wait for all four cells to pass, then rerun Release.`,
   };
 }
 

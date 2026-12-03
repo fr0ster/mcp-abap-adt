@@ -423,8 +423,7 @@ export async function executeEnvelopeTool(
 }
 
 /** The parameter description of `envelope_handle` on an admitted read (spec §5.1). */
-export const ENVELOPE_HANDLE_WORDS =
-  'The handle of an open collection of read calls: the call is recorded into it and its result comes back when the collection is executed.';
+export const ENVELOPE_HANDLE_WORDS = 'Open read envelope handle.';
 
 /** What a core tool's call carries for the envelopes, read before its own schema's keys are kept. */
 export interface EnvelopeArgs {

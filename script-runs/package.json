@@ -20,7 +20,7 @@
   ],
   "type": "commonjs",
   "engines": {
-    "node": ">=22.0.0",
+    "node": ">=22.13.0",
     "npm": ">=9.0.0"
   },
   "main": "dist/index.js",

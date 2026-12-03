@@ -3,10 +3,17 @@
  * `IScriptRuns` (the contract of `@mcp-abap-adt/lib`) keeping each owner's
  * runs and their answers in the process's memory. The launchers create one
  * and hand it to their server instances; an embedder takes it, or
- * implements `IScriptRuns` itself.
+ * implements `IScriptRuns` itself. `scriptRunsSupported()` tells whether
+ * the running Node can launch the runner; `launchRunner` forks it.
  */
 export {
   InMemoryScriptRuns,
   type InMemoryScriptRunsOptions,
   SCRIPT_RUNS_PER_OWNER,
 } from './InMemoryScriptRuns';
+export {
+  type LaunchConfiguration,
+  launchConfiguration,
+  launchRunner,
+  scriptRunsSupported,
+} from './launch';

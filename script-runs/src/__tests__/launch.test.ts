@@ -16,6 +16,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
+import * as scriptRuns from '../index';
 import { launchConfiguration, launchRunner } from '../launch';
 import { type ChildToParent, QUICKJS_NOT_STARTED } from '../runner/wire';
 import type { ProbeReport } from './fixtures/permissionProbe';
@@ -80,6 +81,33 @@ function inside(dir: string, file: string): boolean {
 }
 
 type End = Extract<ChildToParent, { type: 'done' | 'failed' }>;
+
+describe('scriptRunsSupported', () => {
+  it('is true exactly where the running Node has --permission (22.13 and later)', () => {
+    assert.equal(
+      scriptRuns.scriptRunsSupported(),
+      process.allowedNodeEnvironmentFlags.has('--permission'),
+    );
+  });
+
+  it('answers by the flag, not by the version string', () => {
+    const flags = process.allowedNodeEnvironmentFlags;
+    const without = new Set([...flags].filter((f) => f !== '--permission'));
+    Object.defineProperty(process, 'allowedNodeEnvironmentFlags', {
+      value: without,
+      configurable: true,
+    });
+    try {
+      assert.equal(scriptRuns.scriptRunsSupported(), false);
+    } finally {
+      Object.defineProperty(process, 'allowedNodeEnvironmentFlags', {
+        value: flags,
+        configurable: true,
+      });
+    }
+    assert.equal(scriptRuns.scriptRunsSupported(), flags.has('--permission'));
+  });
+});
 
 describe("the child's launch", () => {
   // The test build's name hook answers `require.resolve` from Node 24 on;

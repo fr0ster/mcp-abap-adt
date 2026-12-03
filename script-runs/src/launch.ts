@@ -36,6 +36,16 @@ export interface LaunchConfiguration {
 }
 
 /**
+ * Whether the running Node can launch the runner: it has `--permission`
+ * (22.13 and later). Node 22.0–22.12, with only `--experimental-permission`,
+ * cannot resolve the QuickJS packages under the read grant (measured on
+ * 22.12.0), so a host registers no script tools there.
+ */
+export function scriptRunsSupported(): boolean {
+  return process.allowedNodeEnvironmentFlags.has('--permission');
+}
+
+/**
  * `--permission` where the running Node has it (22.13 and later, 23.5 and
  * later), else its earlier name.
  */

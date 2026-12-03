@@ -6,6 +6,7 @@ import {
   handleLogoffLeftoverSession,
   TOOL_DEFINITION as LogoffLeftoverSession_Tool,
 } from '../../../handlers/leftover_session/session/handleLogoffLeftoverSession';
+import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
   defineTool,
@@ -22,10 +23,13 @@ import {
  * calls it without logging on first.
  */
 export function leftoverSessionEntries(): HandlerEntry[] {
-  return [
-    defineTool(ListLeftoverSessions_Tool, handleListLeftoverSessions),
-    defineTool(LogoffLeftoverSession_Tool, handleLogoffLeftoverSession),
-  ].map((entry) => ({ ...entry, connectionless: true as const }));
+  return excludedFromScripts(
+    'session',
+    [
+      defineTool(ListLeftoverSessions_Tool, handleListLeftoverSessions),
+      defineTool(LogoffLeftoverSession_Tool, handleLogoffLeftoverSession),
+    ].map((entry) => ({ ...entry, connectionless: true as const })),
+  );
 }
 
 export class LeftoverSessionHandlersGroup extends BaseHandlerGroup {

@@ -106,7 +106,26 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    * description carry its batch sentence.
    */
   readonly communicationBatch?: true;
+  /**
+   * Why a script run's dispatcher never calls the tool (spec §6.2): it is
+   * bound to the MCP session, to a batch or an envelope, to the debugger,
+   * to the background runs, or is a script tool itself. Absent: the tool is
+   * callable from a script (a `connectionless` entry is excluded
+   * whatever this says). **A new entry decides its script eligibility** — a
+   * tool of the sets with no decision in `scriptEligibility.test.ts`'s
+   * table fails it. See `scriptEligible`.
+   */
+  readonly scriptExcluded?: ScriptExclusion;
 }
+
+/** The reasons a tool is not callable from a script run. */
+export type ScriptExclusion =
+  | 'session'
+  | 'batch'
+  | 'envelope'
+  | 'debugger'
+  | 'background_runs'
+  | 'script';
 
 /**
  * Pairs a tool definition with its handler, checked by the compiler: the

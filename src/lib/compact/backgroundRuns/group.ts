@@ -9,6 +9,7 @@ import {
   defineTool,
   type HandlerEntry,
 } from '../../handlers/index';
+import { excludedFromScripts } from '../../scriptRuns/eligibility';
 import {
   TOOL_DEFINITION as HandlerBackgroundRunDiscard_Tool,
   handleHandlerBackgroundRunDiscard,
@@ -23,14 +24,17 @@ import {
 } from './handleHandlerBackgroundRunList';
 
 export function compactBackgroundRunEntries(): HandlerEntry[] {
-  return [
-    defineTool(HandlerBackgroundRunGet_Tool, handleHandlerBackgroundRunGet),
-    defineTool(HandlerBackgroundRunList_Tool, handleHandlerBackgroundRunList),
-    defineTool(
-      HandlerBackgroundRunDiscard_Tool,
-      handleHandlerBackgroundRunDiscard,
-    ),
-  ].map((entry) => ({ ...entry, connectionless: true as const }));
+  return excludedFromScripts(
+    'background_runs',
+    [
+      defineTool(HandlerBackgroundRunGet_Tool, handleHandlerBackgroundRunGet),
+      defineTool(HandlerBackgroundRunList_Tool, handleHandlerBackgroundRunList),
+      defineTool(
+        HandlerBackgroundRunDiscard_Tool,
+        handleHandlerBackgroundRunDiscard,
+      ),
+    ].map((entry) => ({ ...entry, connectionless: true as const })),
+  );
 }
 
 export class CompactBackgroundRunHandlersGroup extends BaseHandlerGroup {

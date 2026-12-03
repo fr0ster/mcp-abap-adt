@@ -118,6 +118,7 @@ import {
   handleMemorySnapshotList,
   TOOL_DEFINITION as MemorySnapshotList_Tool,
 } from '../../../handlers/debugger/debug/handleMemorySnapshotList';
+import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import { defineTool, type HandlerEntry } from '../interfaces.js';
 
@@ -134,6 +135,18 @@ export class DebugHandlersGroup extends BaseHandlerGroup {
 
   getHandlers(): HandlerEntry[] {
     return [
+      ...this.debuggerEntries(),
+      // The memory snapshot reads work outside any debug session, on the
+      // instance's connection: callable from a script.
+      defineTool(MemorySnapshotList_Tool, handleMemorySnapshotList),
+      defineTool(MemorySnapshotGet_Tool, handleMemorySnapshotGet),
+      defineTool(MemorySnapshotDelta_Tool, handleMemorySnapshotDelta),
+    ];
+  }
+
+  /** The debugger's own tools: its state is the instance's, never a script's. */
+  private debuggerEntries(): HandlerEntry[] {
+    return excludedFromScripts('debugger', [
       defineTool(DebugStartListener_Tool, handleDebugStartListener),
       defineTool(DebugTakeOverListener_Tool, handleDebugTakeOverListener),
       defineTool(DebugWait_Tool, handleDebugWait),
@@ -164,9 +177,6 @@ export class DebugHandlersGroup extends BaseHandlerGroup {
       defineTool(AmdpDebugGetTable_Tool, handleAmdpDebugGetTable),
       defineTool(AmdpDebugCancel_Tool, handleAmdpDebugCancel),
       defineTool(AmdpDebugStop_Tool, handleAmdpDebugStop),
-      defineTool(MemorySnapshotList_Tool, handleMemorySnapshotList),
-      defineTool(MemorySnapshotGet_Tool, handleMemorySnapshotGet),
-      defineTool(MemorySnapshotDelta_Tool, handleMemorySnapshotDelta),
-    ];
+    ]);
   }
 }

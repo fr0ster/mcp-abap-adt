@@ -18,6 +18,7 @@ import {
   TOOL_DEFINITION as DebugBatchEnd_Tool,
   handleDebugBatchEnd,
 } from '../../../handlers/debugger/debug/handleDebugBatchEnd';
+import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
   defineTool,
@@ -27,14 +28,14 @@ import {
 
 /** The three tools; each handler takes `(context, args)`. */
 export function debugBatchToolEntries(): HandlerEntry[] {
-  return [
+  return excludedFromScripts('debugger', [
     defineTool(DebugBatchBegin_Tool, handleDebugBatchBegin),
     defineTool(DebugBatchEnd_Tool, handleDebugBatchEnd),
     {
       ...defineTool(DebugBatchAnswers_Tool, handleDebugBatchAnswers),
       connectionless: true as const,
     },
-  ];
+  ]);
 }
 
 export class DebugBatchHandlersGroup extends BaseHandlerGroup {

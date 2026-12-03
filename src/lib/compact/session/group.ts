@@ -9,6 +9,7 @@ import {
   type HandlerContext,
   type HandlerEntry,
 } from '../../handlers/index';
+import { excludedFromScripts } from '../../scriptRuns/eligibility';
 import {
   TOOL_DEFINITION as HandlerLeftoverSessionList_Tool,
   handleHandlerLeftoverSessionList,
@@ -19,16 +20,19 @@ import {
 } from './handleHandlerLeftoverSessionLogoff';
 
 export function compactLeftoverSessionEntries(): HandlerEntry[] {
-  return [
-    defineTool(
-      HandlerLeftoverSessionList_Tool,
-      handleHandlerLeftoverSessionList,
-    ),
-    defineTool(
-      HandlerLeftoverSessionLogoff_Tool,
-      handleHandlerLeftoverSessionLogoff,
-    ),
-  ].map((entry) => ({ ...entry, connectionless: true as const }));
+  return excludedFromScripts(
+    'session',
+    [
+      defineTool(
+        HandlerLeftoverSessionList_Tool,
+        handleHandlerLeftoverSessionList,
+      ),
+      defineTool(
+        HandlerLeftoverSessionLogoff_Tool,
+        handleHandlerLeftoverSessionLogoff,
+      ),
+    ].map((entry) => ({ ...entry, connectionless: true as const })),
+  );
 }
 
 export class CompactLeftoverSessionHandlersGroup extends BaseHandlerGroup {

@@ -275,9 +275,10 @@ describe('a check tool: findings are its answer, a check that never ran is a fai
       origin: 'http',
       message: 'refused',
     } as unknown as IAdtError;
-    assert.notEqual(
-      analyseCheckTool(library, wire('check-success-verdict--01-checkrun')),
-      ADT_NO_FAILURE,
+    const answer = wire('check-success-verdict--01-checkrun');
+    assert.deepStrictEqual(
+      analyseCheckTool(library, answer),
+      analyseException(library, answer),
     );
   });
 });

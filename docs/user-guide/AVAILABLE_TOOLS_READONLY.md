@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads, which run in the background by default. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 143
+- Total tools: 146
 
 ## Navigation
 
@@ -132,6 +132,10 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
     - [ExecuteReadEnvelope](#executereadenvelope-read-only-read-envelope)
     - [DiscardReadEnvelope](#discardreadenvelope-read-only-read-envelope)
     - [ListReadEnvelopes](#listreadenvelopes-read-only-read-envelope)
+  - [Script Run](#read-only-script-run)
+    - [RunScript](#runscript-read-only-script-run)
+    - [StopScript](#stopscript-read-only-script-run)
+    - [GetScriptRun](#getscriptrun-read-only-script-run)
   - [Search](#read-only-search)
     - [SearchObject](#searchobject-read-only-search)
     - [GetObjectsList](#getobjectslist-read-only-search)
@@ -1580,6 +1584,42 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
+<a id="read-only-script-run"></a>
+### Read-Only / Script Run
+
+<a id="runscript-read-only-script-run"></a>
+#### RunScript (Read-Only / Script Run)
+**Description:** [read-only] Runs a JavaScript program in which the session's tools are callable by name with arguments as each tool's schema states them, and gives the run's handle. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.
+
+**Source:** `src/handlers/script_run/handleRunScript.ts`
+
+**Parameters:**
+- `script` (string, required) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
+
+---
+
+<a id="stopscript-read-only-script-run"></a>
+#### StopScript (Read-Only / Script Run)
+**Description:** [read-only] Stops one of the caller's script runs by its handle, or discards a script run that has ended.
+
+**Source:** `src/handlers/script_run/handleStopScript.ts`
+
+**Parameters:**
+- `handle` (string, required) - The handle a script run was started with.
+
+---
+
+<a id="getscriptrun-read-only-script-run"></a>
+#### GetScriptRun (Read-Only / Script Run)
+**Description:** [read-only] Reads one of the caller's script runs by its handle, with its state and result, or lists the caller's script runs.
+
+**Source:** `src/handlers/script_run/handleGetScriptRun.ts`
+
+**Parameters:**
+- `handle` (string, optional) - The handle a script run was started with; without it, the caller's script runs are listed.
+
+---
+
 <a id="read-only-search"></a>
 ### Read-Only / Search
 
@@ -2392,4 +2432,4 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
-*Last updated: 2026-12-02*
+*Last updated: 2026-12-03*

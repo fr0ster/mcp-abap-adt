@@ -17,6 +17,7 @@ import type {
   SystemContextResolver,
   SystemContextRules,
 } from '../lib/requestSystemResolution';
+import type { ScriptRunTools } from '../lib/scriptRuns/port';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure';
 import type { ReadBufferScope } from '../lib/sourceParts/readBuffer';
@@ -49,6 +50,12 @@ export interface HandlerContext {
    * host's strategy and the call's caller; absent where the host gave none.
    */
   backgroundRuns?: BackgroundRunTools;
+  /**
+   * The script-run tools' port, for this instance and this call: the
+   * process's runs and the call's caller; absent where the host gave no
+   * owner of script runs.
+   */
+  scriptRuns?: ScriptRunTools;
   /**
    * The owner of this instance's batch state (the host's, `batch` option),
    * for the batch tools; absent where the host gave none — they answer

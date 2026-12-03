@@ -6,6 +6,7 @@ import {
 import { listedTool } from '../../listedTool.js';
 import { isLongTool } from '../../longTools.js';
 import type { ListedPromptTool } from '../../prompts/types.js';
+import { isScriptRunTool } from '../../scriptRuns/tools.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import type {
   HandlerEntry,
@@ -114,7 +115,8 @@ export class CompositeHandlersRegistry<
     for (const group of this.handlerGroups) {
       for (const entry of group.getHandlers()) {
         const name = entry.toolDefinition.name;
-        if (isBackgroundRunTool(name) || names.has(name)) continue;
+        if (isBackgroundRunTool(name) || isScriptRunTool(name)) continue;
+        if (names.has(name)) continue;
         const definition = isLongTool(name)
           ? longToolInTheCall(entry.toolDefinition)
           : entry.toolDefinition;
@@ -148,8 +150,9 @@ export class CompositeHandlersRegistry<
         if (!listedTool(entry.toolDefinition, environment).listed) continue;
         const name = entry.toolDefinition.name;
         // A plain registration keeps no background runs: no
-        // background-run tool is listed (`BaseHandlerGroup.registerOneTool`).
-        if (isBackgroundRunTool(name)) continue;
+        // background-run tool is listed (`BaseHandlerGroup.registerOneTool`),
+        // and no script runs: no script-run tool.
+        if (isBackgroundRunTool(name) || isScriptRunTool(name)) continue;
         if (this.registeredTools.has(name)) {
           const msg = `Duplicate tool registration detected: "${name}" in group "${group.getName()}"`;
           if (this.failOnDuplicate) {

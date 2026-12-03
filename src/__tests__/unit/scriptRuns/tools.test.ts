@@ -1,0 +1,678 @@
+/**
+ * The script-run tools (spec §2, §4): `RunScript`, `StopScript`,
+ * `GetScriptRun` and compact's `HandlerScriptRun`, `HandlerScriptStop`,
+ * `HandlerScriptGet`, called by an MCP client on a server instance whose
+ * host gave an owner of script runs — each answer's shape exactly, every
+ * refusal with nothing reserved; listed only with an owner; `[read-only]` in
+ * the read-only sets, whose programs reach only their read tools.
+ *
+ * Runs in the unit suite: an injected instance on recording connections,
+ * the runner's children fakes speaking its wire (`runHarness.ts`).
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import {
+  compactDataEntries,
+  compactReadOnlyEntries,
+} from '@mcp-abap-adt/compact-readonly-entries';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import {
+  latch,
+  resetProcessLatchForTests,
+  shutdownRefusalAnswer,
+} from '../../../lib/activeTools';
+import {
+  SCRIPT_OWNER_UNKNOWN_WORDS,
+  SCRIPT_RUN_DISCARD_FAILED_WORDS,
+  SCRIPT_RUN_NOT_AVAILABLE_WORDS,
+  SCRIPT_RUNS_UNAVAILABLE_WORDS,
+  scriptRunLimitWords,
+} from '../../../lib/auth/serverRefusal';
+import { partsOfDescription } from '../../../lib/description';
+import { noopLogger } from '../../../lib/handlerLogger';
+import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
+import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
+import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import { SCRIPT_RUNNER_UNAVAILABLE_WORDS } from '../../../lib/scriptRuns/run';
+import {
+  compactReadOnlyToolSetOf,
+  compactToolSetOf,
+  fullReadOnlyToolSet,
+  fullToolSet,
+  registryOf,
+  type ToolSet,
+} from '../../../lib/toolSet';
+import { clientOf } from '../backgroundRuns/harness';
+import { noteFaults, purposeFaults } from '../descriptions/descriptionRules';
+import {
+  type FakeChild,
+  fakeRunner,
+  RecordingStore,
+  sapConnection,
+  until,
+} from './runHarness';
+
+afterEach(() => {
+  resetProcessLatchForTests();
+});
+
+const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
+  ['core', fullToolSet],
+  ['core-ro', fullReadOnlyToolSet],
+  [
+    'compact',
+    compactToolSetOf({
+      readOnly: compactReadOnlyEntries,
+      data: compactDataEntries,
+      modify: compactModifyEntries,
+    }),
+  ],
+  [
+    'compact-ro',
+    compactReadOnlyToolSetOf({
+      readOnly: compactReadOnlyEntries,
+      data: compactDataEntries,
+    }),
+  ],
+];
+
+const FULL_NAMES = ['RunScript', 'StopScript', 'GetScriptRun'] as const;
+const COMPACT_NAMES = [
+  'HandlerScriptRun',
+  'HandlerScriptStop',
+  'HandlerScriptGet',
+] as const;
+const scriptEntryNames: ReadonlySet<string> = new Set([
+  ...FULL_NAMES,
+  ...COMPACT_NAMES,
+]);
+const namesOf = (kind: string) =>
+  kind.startsWith('compact') ? COMPACT_NAMES : FULL_NAMES;
+
+/** An instance on an injected connection, registering `registry`. */
+class ScriptServer extends BaseMcpServer {
+  constructor(
+    connection: IAbapConnection,
+    registry: CompositeHandlersRegistry,
+    options: { owner?: ScriptRunOwner; principal?: string } = {},
+  ) {
+    super({
+      name: 'script-tools',
+      logger: noopLogger,
+      systemType: 'onprem',
+      ...(options.owner !== undefined ? { scriptRunOwner: options.owner } : {}),
+      ...(options.principal !== undefined
+        ? { scriptRunPrincipal: options.principal }
+        : {}),
+    });
+    this.setConnectionContext({ kind: 'injected', connection });
+    this.registerHandlers(registry);
+  }
+  /** The snapshot a run started now would take. */
+  source() {
+    return this.scriptRunSource(new AbortController().signal);
+  }
+}
+
+/** A stand: an owner on a recording store and fake children, a server of `set`. */
+function stand(
+  set: ToolSet = fullToolSet,
+  options: { principal?: string | null; runnerFails?: boolean } = {},
+) {
+  const events: string[] = [];
+  const store = new RecordingStore(events);
+  const runner = fakeRunner(events, {
+    ...(options.runnerFails === true ? { fails: true } : {}),
+  });
+  const owner = new ScriptRunOwner({ store, runner });
+  const starting = sapConnection('starting', 'EMBEDDED_SAP', events);
+  registerFreshConnectionFactory(starting, async () =>
+    sapConnection('run', 'EMBEDDED_SAP', events),
+  );
+  const principal =
+    options.principal === null ? undefined : (options.principal ?? 'p-1');
+  const server = new ScriptServer(
+    starting,
+    registryOf(set, 'stdio', { dataTools: false }),
+    { owner, ...(principal !== undefined ? { principal } : {}) },
+  );
+  return { events, store, runner, owner, server };
+}
+
+type Stand = ReturnType<typeof stand>;
+
+/** Starts a run through `tool`, playing the child up to `ready`. */
+async function started(
+  s: Stand,
+  call: Awaited<ReturnType<typeof clientOf>>['call'],
+  tool = 'RunScript',
+) {
+  const before = s.runner.children.length;
+  const answer = call(tool, { script: 'return 1' });
+  await until(() => s.runner.children.length > before);
+  const child = s.runner.children[before] as FakeChild;
+  child.ready();
+  return { answer: await answer, child };
+}
+
+describe('the script-run tools are listed', () => {
+  for (const [kind, set] of SETS) {
+    it(`in ${kind} with an owner of script runs, and not without one`, async () => {
+      const connection = sapConnection('c', 'U');
+      const registry = registryOf(set, 'stdio', { dataTools: false });
+      const withOwner = new ScriptServer(connection, registry, {
+        owner: new ScriptRunOwner({
+          store: new RecordingStore([]),
+          runner: fakeRunner([]),
+        }),
+      });
+      const without = new ScriptServer(connection, registry);
+      for (const [server, listed] of [
+        [withOwner, true],
+        [without, false],
+      ] as const) {
+        const client = await clientOf(server);
+        try {
+          const names = new Set(
+            (await client.list()).tools.map((tool) => tool.name),
+          );
+          for (const name of namesOf(kind)) {
+            assert.equal(names.has(name), listed, `${kind} ${name}`);
+          }
+          // The other names' tools are never listed in this set.
+          for (const name of kind.startsWith('compact')
+            ? FULL_NAMES
+            : COMPACT_NAMES) {
+            assert.equal(names.has(name), false, `${kind} ${name}`);
+          }
+        } finally {
+          await client.close();
+        }
+      }
+    });
+  }
+});
+
+describe('the read-only sets', () => {
+  for (const [kind, set] of SETS) {
+    const readOnly = kind.endsWith('-ro');
+    it(`${kind}: every script-run tool is [read-only] ${readOnly ? 'there' : 'but the read'}`, () => {
+      const entries = set
+        .groups(noConnectionContext(), 'stdio', { dataTools: true })
+        .flatMap((group) => group.getHandlers())
+        .filter((entry) =>
+          (namesOf(kind) as readonly string[]).includes(
+            entry.toolDefinition.name,
+          ),
+        );
+      assert.equal(entries.length, 3);
+      for (const entry of entries) {
+        const name = entry.toolDefinition.name;
+        const read = name === 'GetScriptRun' || name === 'HandlerScriptGet';
+        assert.equal(
+          entry.toolDefinition.description.startsWith('[read-only] '),
+          readOnly || read,
+          name,
+        );
+        // Connectionless, and a script calls none of them.
+        assert.equal(entry.connectionless, true, name);
+        assert.equal(entry.scriptExcluded, 'script', name);
+      }
+    });
+  }
+
+  for (const [kind, full] of [
+    ['core-ro', fullToolSet],
+    ['compact-ro', SETS[2]?.[1]],
+  ] as const) {
+    it(`${kind}: a script reaches only the read tools the set serves`, async () => {
+      const set = SETS.find(([each]) => each === kind)?.[1];
+      assert.ok(set !== undefined && full !== undefined);
+      const served = (each: ToolSet) =>
+        new Set(
+          each
+            .groups(noConnectionContext(), 'stdio', { dataTools: false })
+            .flatMap((group) => group.getHandlers())
+            .filter(scriptEligible)
+            .map((entry) => entry.toolDefinition.name),
+        );
+      const readNames = served(set);
+      const writeOnly = [...served(full)].filter(
+        (name) => !readNames.has(name),
+      );
+      assert.ok(writeOnly.length > 0);
+      const { server } = stand(set);
+      const source = await server.source();
+      assert.ok('snapshot' in source);
+      // What the run's dispatcher admits: the session's tools its
+      // eligibility leaves (spec §6.2).
+      const reachable = [...source.snapshot.tools]
+        .filter(([, tool]) => scriptEligible(tool.entry))
+        .map(([name]) => name);
+      assert.ok(reachable.length > 0);
+      assert.deepEqual(
+        reachable.filter((name) => writeOnly.includes(name)),
+        [],
+      );
+      assert.deepEqual(
+        reachable.filter((name) => !readNames.has(name)),
+        [],
+      );
+    });
+  }
+});
+
+describe('RunScript (spec §2.1)', () => {
+  it('answers { handle, state: running, started_at } once the script was handed over', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const { answer, child } = await started(s, client.call);
+      assert.equal(answer.isError, false);
+      assert.deepEqual(Object.keys(answer.payload), [
+        'handle',
+        'state',
+        'started_at',
+      ]);
+      assert.equal(answer.payload.state, 'running');
+      assert.equal(typeof answer.payload.handle, 'string');
+      assert.equal(
+        new Date(String(answer.payload.started_at)).toISOString(),
+        answer.payload.started_at,
+      );
+      assert.deepEqual(child.sent, [{ type: 'start', script: 'return 1' }]);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('a startup failure after the reservation: { handle, state: failed, started_at, error }', async () => {
+    const s = stand(fullToolSet, { runnerFails: true });
+    const client = await clientOf(s.server);
+    try {
+      const answer = await client.call('RunScript', { script: 'return 1' });
+      assert.equal(answer.isError, false);
+      assert.deepEqual(Object.keys(answer.payload), [
+        'handle',
+        'state',
+        'started_at',
+        'error',
+      ]);
+      assert.equal(answer.payload.state, 'failed');
+      assert.deepEqual(answer.payload.error, {
+        message: SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+      });
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('refused script_owner_unknown with nothing reserved', async () => {
+    const s = stand(fullToolSet, { principal: null });
+    const client = await clientOf(s.server);
+    try {
+      const answer = await client.call('RunScript', { script: 'return 1' });
+      assert.equal(answer.isError, true);
+      assert.deepEqual(answer.payload, {
+        error: 'script_owner_unknown',
+        message: SCRIPT_OWNER_UNKNOWN_WORDS,
+      });
+      assert.equal(s.events.includes('reserve'), false);
+      assert.equal(s.runner.children.length, 0);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('refused script_runs_unavailable with nothing reserved: no system', async () => {
+    const s = stand();
+    const connection = sapConnection('nowhere', 'U');
+    connection.getBaseUrl = async () => undefined as never;
+    const server = new ScriptServer(
+      connection,
+      registryOf(fullToolSet, 'stdio', { dataTools: false }),
+      { owner: s.owner, principal: 'p-1' },
+    );
+    const client = await clientOf(server);
+    try {
+      const answer = await client.call('RunScript', { script: 'return 1' });
+      assert.equal(answer.isError, true);
+      assert.deepEqual(answer.payload, {
+        error: 'script_runs_unavailable',
+        message: SCRIPT_RUNS_UNAVAILABLE_WORDS,
+      });
+      assert.equal(s.events.includes('reserve'), false);
+    } finally {
+      await client.close();
+    }
+  });
+
+  for (const [tool, stopTool] of [
+    ['RunScript', 'StopScript'],
+    ['HandlerScriptRun', 'HandlerScriptStop'],
+  ] as const) {
+    it(`${tool} refused script_run_limit at the limit, naming ${stopTool}; nothing reserved`, async () => {
+      const set =
+        tool === 'RunScript' ? fullToolSet : (SETS[2]?.[1] as ToolSet);
+      const s = stand(set);
+      s.store.reserve = async () => {
+        s.events.push('reserve');
+        return { refused: 'limit' as const, limit: 16 };
+      };
+      const client = await clientOf(s.server);
+      try {
+        const answer = await client.call(tool, { script: 'return 1' });
+        assert.equal(answer.isError, true);
+        assert.deepEqual(answer.payload, {
+          error: 'script_run_limit',
+          message: scriptRunLimitWords(16, stopTool),
+        });
+        assert.equal(s.runner.children.length, 0);
+        assert.deepEqual(await s.owner.list(await owner(s)), []);
+      } finally {
+        await client.close();
+      }
+    });
+  }
+
+  it('refused with the shutdown refusal once the shutdown began, nothing reserved', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      latch();
+      const answer = await client.call('RunScript', { script: 'return 1' });
+      assert.equal(answer.isError, true);
+      assert.deepEqual(
+        answer.content,
+        shutdownRefusalAnswer().content as unknown,
+      );
+      assert.equal(s.events.includes('reserve'), false);
+    } finally {
+      resetProcessLatchForTests();
+      await client.close();
+    }
+  });
+});
+
+/** The caller's owner key, as the stand's server resolves it. */
+async function owner(s: Stand): Promise<ScriptRunOwnerKey> {
+  const source = await s.server.source();
+  assert.ok('owner' in source);
+  return source.owner;
+}
+
+describe('GetScriptRun (spec §2.2, §4)', () => {
+  it('while running: { handle, state, started_at, calls, log }; then the ended document', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const { answer, child } = await started(s, client.call);
+      const handle = String(answer.payload.handle);
+      const running = await client.call('GetScriptRun', { handle });
+      assert.equal(running.isError, false);
+      assert.deepEqual(running.payload, {
+        handle,
+        state: 'running',
+        started_at: answer.payload.started_at,
+        calls: 0,
+        log: [],
+      });
+      child.done({ n: 1 }, ['a line']);
+      await until(() => s.events.includes('finish finished'));
+      const ended = await client.call('GetScriptRun', { handle });
+      assert.deepEqual(Object.keys(ended.payload), [
+        'handle',
+        'state',
+        'started_at',
+        'ended_at',
+        'result',
+        'calls',
+        'log',
+      ]);
+      assert.equal(ended.payload.state, 'finished');
+      assert.deepEqual(ended.payload.result, { n: 1 });
+      assert.deepEqual(ended.payload.log, ['a line']);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('a stopped run names stopped_by after its state; a failed one its error', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const first = await started(s, client.call);
+      const stoppedHandle = String(first.answer.payload.handle);
+      await client.call('StopScript', { handle: stoppedHandle });
+      const stopped = await client.call('GetScriptRun', {
+        handle: stoppedHandle,
+      });
+      assert.deepEqual(Object.keys(stopped.payload).slice(0, 4), [
+        'handle',
+        'state',
+        'stopped_by',
+        'started_at',
+      ]);
+      assert.equal(stopped.payload.stopped_by, 'stop');
+      const second = await started(s, client.call);
+      const failedHandle = String(second.answer.payload.handle);
+      second.child.failed('boom');
+      await until(() => s.events.includes('finish failed'));
+      const failed = await client.call('GetScriptRun', {
+        handle: failedHandle,
+      });
+      assert.equal(failed.payload.state, 'failed');
+      assert.deepEqual(failed.payload.error, { message: 'boom' });
+      assert.equal('result' in failed.payload, false);
+      assert.equal('stopped_by' in failed.payload, false);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("without a handle: { runs: [{ handle, state, started_at, ended_at? }] }, the caller's alone", async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const { answer, child } = await started(s, client.call);
+      const handle = String(answer.payload.handle);
+      const listed = await client.call('GetScriptRun', {});
+      assert.deepEqual(listed.payload, {
+        runs: [
+          { handle, state: 'running', started_at: answer.payload.started_at },
+        ],
+      });
+      child.done(1);
+      await until(() => s.events.includes('finish finished'));
+      const after = await client.call('GetScriptRun', {});
+      const runs = after.payload.runs as Array<Record<string, unknown>>;
+      assert.equal(runs.length, 1);
+      assert.deepEqual(Object.keys(runs[0] ?? {}), [
+        'handle',
+        'state',
+        'started_at',
+        'ended_at',
+      ]);
+      // Another caller lists none of them.
+      const other = new ScriptServer(
+        sapConnection('other', 'EMBEDDED_SAP'),
+        registryOf(fullToolSet, 'stdio', { dataTools: false }),
+        { owner: s.owner, principal: 'p-2' },
+      );
+      const otherClient = await clientOf(other);
+      try {
+        assert.deepEqual((await otherClient.call('GetScriptRun', {})).payload, {
+          runs: [],
+        });
+      } finally {
+        await otherClient.close();
+      }
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("an unknown handle and another caller's answer the same: script_run_not_available", async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const { answer } = await started(s, client.call);
+      const handle = String(answer.payload.handle);
+      const other = new ScriptServer(
+        sapConnection('other', 'EMBEDDED_SAP'),
+        registryOf(fullToolSet, 'stdio', { dataTools: false }),
+        { owner: s.owner, principal: 'p-2' },
+      );
+      const otherClient = await clientOf(other);
+      try {
+        const refused = {
+          error: 'script_run_not_available',
+          message: SCRIPT_RUN_NOT_AVAILABLE_WORDS,
+        };
+        for (const [who, name, args] of [
+          [otherClient, 'GetScriptRun', { handle }],
+          [otherClient, 'StopScript', { handle }],
+          [client, 'GetScriptRun', { handle: 'no-such-handle' }],
+          [client, 'StopScript', { handle: 'no-such-handle' }],
+        ] as const) {
+          const answered = await who.call(name, args);
+          assert.equal(answered.isError, true, `${name} ${args.handle}`);
+          assert.deepEqual(answered.payload, refused);
+        }
+        // The run is untouched: still running, its owner's.
+        assert.equal(
+          (await client.call('GetScriptRun', { handle })).payload.state,
+          'running',
+        );
+      } finally {
+        await otherClient.close();
+      }
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+describe('StopScript (spec §2.3)', () => {
+  it('a running run: { handle, state: stopped }; an ended one: { handle, state: discarded }, then forgotten', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const { answer } = await started(s, client.call);
+      const handle = String(answer.payload.handle);
+      const stopped = await client.call('StopScript', { handle });
+      assert.equal(stopped.isError, false);
+      assert.deepEqual(stopped.payload, { handle, state: 'stopped' });
+      const discarded = await client.call('StopScript', { handle });
+      assert.deepEqual(discarded.payload, { handle, state: 'discarded' });
+      const gone = await client.call('GetScriptRun', { handle });
+      assert.equal(gone.isError, true);
+      assert.equal(gone.payload.error, 'script_run_not_available');
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('a discard the store refuses: script_run_discard_failed, the run still readable', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const { answer, child } = await started(s, client.call);
+      const handle = String(answer.payload.handle);
+      child.done(1);
+      await until(() => s.events.includes('finish finished'));
+      s.store.discardAnswer = 'refused';
+      const refused = await client.call('StopScript', { handle });
+      assert.equal(refused.isError, true);
+      assert.deepEqual(refused.payload, {
+        error: 'script_run_discard_failed',
+        message: SCRIPT_RUN_DISCARD_FAILED_WORDS,
+      });
+      assert.equal(
+        (await client.call('GetScriptRun', { handle })).payload.state,
+        'finished',
+      );
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('the compact tools answer the same documents', async () => {
+    const s = stand(SETS[2]?.[1] as ToolSet);
+    const client = await clientOf(s.server);
+    try {
+      const { answer } = await started(s, client.call, 'HandlerScriptRun');
+      const handle = String(answer.payload.handle);
+      assert.equal(answer.payload.state, 'running');
+      assert.equal(
+        (await client.call('HandlerScriptGet', { handle })).payload.state,
+        'running',
+      );
+      assert.deepEqual(
+        (await client.call('HandlerScriptGet', {})).payload.runs,
+        [{ handle, state: 'running', started_at: answer.payload.started_at }],
+      );
+      assert.deepEqual(
+        (await client.call('HandlerScriptStop', { handle })).payload,
+        { handle, state: 'stopped' },
+      );
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+describe('the descriptions (spec §8)', () => {
+  const entries = SETS.flatMap(([, set]) =>
+    set
+      .groups(noConnectionContext(), 'stdio', { dataTools: false })
+      .flatMap((group) => group.getHandlers())
+      .filter((entry) => scriptEntryNames.has(entry.toolDefinition.name)),
+  );
+
+  it('keep the description rules: one purpose sentence of the function, notes with no word of form', () => {
+    assert.equal(entries.length, 12);
+    const faults: string[] = [];
+    for (const entry of entries) {
+      const { name, description } = entry.toolDefinition;
+      const parts = partsOfDescription(description);
+      if (parts === undefined) {
+        faults.push(`${name}: written whole`);
+        continue;
+      }
+      for (const fault of purposeFaults(parts.purpose.text)) {
+        faults.push(`${name}: its purpose ${fault}`);
+      }
+      for (const note of parts.notes ?? []) {
+        for (const fault of noteFaults(note.text, 'batch')) {
+          faults.push(`${name}: its note ${fault}`);
+        }
+      }
+    }
+    assert.deepEqual([...new Set(faults)], []);
+  });
+
+  it("RunScript says it runs a JavaScript program over the session's tools by name and schema, and names the tools it cannot call", () => {
+    const run = entries.find(
+      (entry) => entry.toolDefinition.name === 'RunScript',
+    );
+    const text = run?.toolDefinition.description ?? '';
+    for (const words of [
+      'Runs a JavaScript program',
+      "the session's tools are callable by name",
+      "with arguments as each tool's schema states them",
+      'mcp.call(name, args)',
+      'the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger)',
+      'the background-run tools and the script tools',
+    ]) {
+      assert.ok(text.includes(words), words);
+    }
+    // A JavaScript program is no ABAP program: no type code beside it.
+    assert.equal(text.includes('(PROG)'), false);
+  });
+});

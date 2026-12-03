@@ -1,0 +1,20 @@
+/**
+ * The script-run tools by name (spec §2): `RunScript`, `StopScript`,
+ * `GetScriptRun`, and compact's `HandlerScriptRun`, `HandlerScriptStop`,
+ * `HandlerScriptGet` — listed only where the host gave an owner of script
+ * runs (a server instance given `scriptRunOwner`).
+ */
+
+const SCRIPT_RUN_TOOLS: ReadonlySet<string> = new Set([
+  'RunScript',
+  'StopScript',
+  'GetScriptRun',
+  'HandlerScriptRun',
+  'HandlerScriptStop',
+  'HandlerScriptGet',
+]);
+
+/** Whether `name` starts, stops or reads script runs. */
+export function isScriptRunTool(name: string): boolean {
+  return SCRIPT_RUN_TOOLS.has(name);
+}

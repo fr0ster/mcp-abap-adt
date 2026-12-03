@@ -34,6 +34,7 @@ import { ReadOnlyHandlersGroup } from '../../../lib/handlers/groups/ReadOnlyHand
 import { SystemHandlersGroup } from '../../../lib/handlers/groups/SystemHandlersGroup';
 import type { IHandlerGroup } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
@@ -143,14 +144,19 @@ describe('the data tools, by set and transport', () => {
           );
         });
 
+        // The fixtures' servers are given no owner of script runs, so they
+        // list no script-run tool (`BaseMcpServer.registerHandlers`).
+        const onListed = on.filter((name) => !isScriptRunTool(name));
+        const offListed = off.filter((name) => !isScriptRunTool(name));
+
         it('serves the fixture with the flag on', () => {
           const listed = new Set(fixtureNames(transport, kind));
           assert.deepEqual(
-            [...new Set(on)].filter((name) => !listed.has(name)),
+            [...new Set(onListed)].filter((name) => !listed.has(name)),
             [],
           );
           assert.deepEqual(
-            [...listed].filter((name) => !on.includes(name)),
+            [...listed].filter((name) => !onListed.includes(name)),
             [],
           );
         });
@@ -159,7 +165,7 @@ describe('the data tools, by set and transport', () => {
           const expected = fixtureNames(transport, kind).filter(
             (name) => !ALL_DATA.includes(name),
           );
-          assert.deepEqual([...new Set(off)].sort(), expected);
+          assert.deepEqual([...new Set(offListed)].sort(), expected);
         });
 
         it('a registry of the set serves what its groups serve', () => {

@@ -4,8 +4,7 @@
  * A tool with no row fails the test; add its row when its entry is added.
  * Tools a registry registers on its own (`registerAllTools`, no entry) are
  * not in a call site's tool map and are reached by no script, so they have
- * no row. The script tools (RunScript, GetScriptRun, StopScript) join as
- * `script` with Task 7.
+ * no row.
  */
 import type { ScriptExclusion } from '../../../lib/handlers/interfaces';
 
@@ -341,6 +340,7 @@ export const EXCLUDED: Readonly<Record<string, ScriptExclusion>> = {
   DiscardReadEnvelope: 'envelope',
   ExecuteReadEnvelope: 'envelope',
   GetBackgroundRun: 'background_runs',
+  GetScriptRun: 'script',
   HandlerBackgroundRunDiscard: 'background_runs',
   HandlerBackgroundRunGet: 'background_runs',
   HandlerBackgroundRunList: 'background_runs',
@@ -352,11 +352,16 @@ export const EXCLUDED: Readonly<Record<string, ScriptExclusion>> = {
   HandlerDebugStep: 'debugger',
   HandlerLeftoverSessionList: 'session',
   HandlerLeftoverSessionLogoff: 'session',
+  HandlerScriptGet: 'script',
+  HandlerScriptRun: 'script',
+  HandlerScriptStop: 'script',
   HandlerSession: 'session',
   ListBackgroundRuns: 'background_runs',
   ListLeftoverSessions: 'session',
   ListReadEnvelopes: 'envelope',
   LogoffLeftoverSession: 'session',
+  RunScript: 'script',
   SessionClose: 'session',
   SessionOpen: 'session',
+  StopScript: 'script',
 };

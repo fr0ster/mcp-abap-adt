@@ -73,6 +73,16 @@ export const sourcePartUpdate: Note = new Note(
   "The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again.",
 );
 
+/**
+ * RunScript: how the program calls a tool, and which tools of the session
+ * it cannot call (spec §8, §6.2): the session-bound ones, the background-run
+ * tools and the script tools.
+ */
+export const scriptCallableTools: Note = new Note(
+  minted,
+  'In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.',
+);
+
 /** Whether and how `tool` runs in batch mode. */
 export function batchable(tool: string): Note {
   return new Note(minted, batchSentence(tool));

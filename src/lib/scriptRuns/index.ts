@@ -29,6 +29,12 @@ export {
   type ScriptRunOwnerOptions,
   type StopAnswer,
 } from './owner';
+export {
+  type ScriptRunTools,
+  type ScriptRunToolsSource,
+  type StoppedScriptRun,
+  scriptRunTools,
+} from './port';
 export type {
   RunnerChild,
   RunnerChildMessage,
@@ -41,3 +47,4 @@ export type {
   StartAnswer,
   StartRefusal,
 } from './start';
+export { isScriptRunTool } from './tools';

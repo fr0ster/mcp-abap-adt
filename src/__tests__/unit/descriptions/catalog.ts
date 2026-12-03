@@ -11,10 +11,12 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { InMemoryScriptRuns } from '../../../../script-runs/src/InMemoryScriptRuns';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import type { ToolSetKind } from '../../../lib/config/binaries';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
+import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
@@ -81,6 +83,16 @@ class CatalogServer extends BaseMcpServer {
       batch: new InstanceBatch({ keepRawParts: false }),
       // As the launchers: every set keeps background runs.
       backgroundRuns: new InMemoryBackgroundRuns(),
+      // As the launchers: every set offers script runs; the catalog starts none.
+      scriptRunOwner: new ScriptRunOwner({
+        store: new InMemoryScriptRuns(),
+        runner: {
+          launch: () => {
+            throw new Error('the catalog starts no script run');
+          },
+          readMessage: () => undefined,
+        },
+      }),
     });
     this.registerHandlers(registry);
   }

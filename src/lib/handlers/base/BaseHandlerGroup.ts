@@ -28,6 +28,7 @@ import {
 } from '../../listedTool.js';
 import { runLongCall } from '../../longCall.js';
 import { isLongRead, isLongTool } from '../../longTools.js';
+import { isScriptRunTool } from '../../scriptRuns/tools.js';
 import { statedSystemKind, stateSystemKind } from '../../systemKind.js';
 import { normalizeToolContent, type ToolResultLike } from '../../toolResult.js';
 import { return_error } from '../../utils.js';
@@ -119,8 +120,10 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
   ): void {
     // A group registered on its own keeps no background runs: no
     // background-run tool is listed, and a listed long tool is listed
-    // without `background` and answers in the call.
+    // without `background` and answers in the call. No script runs either:
+    // no script-run tool is listed.
     if (isBackgroundRunTool(entry.toolDefinition.name)) return;
+    if (isScriptRunTool(entry.toolDefinition.name)) return;
     const listed = listedTool(
       isLongTool(entry.toolDefinition.name)
         ? longToolInTheCall(entry.toolDefinition)

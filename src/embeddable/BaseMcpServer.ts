@@ -214,6 +214,8 @@ import {
   sapUserOf,
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
+import { scriptRunTools } from '../lib/scriptRuns/port.js';
+import { isScriptRunTool } from '../lib/scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
 import {
@@ -1224,7 +1226,8 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * What a thrown value is, as the client's answer: lib's
    * `failureOf`. A server that knows more failures (core: the destination
-   * layer's) reads those first, then this.
+   * layer's) reads those first, then this. Override `failureReader`, not
+   * this: a script run reads its failures with `failureReader()`.
    */
   protected readFailure(thrown: unknown): ReadFailure | undefined {
     return this.failureReader()(thrown);
@@ -2282,6 +2285,11 @@ export abstract class BaseMcpServer extends McpServer {
           if (this.backgroundRuns === undefined && isBackgroundRunTool(name)) {
             continue;
           }
+          // The script-run tools likewise, only where the host gave an
+          // owner of script runs.
+          if (this.scriptRunOwner === undefined && isScriptRunTool(name)) {
+            continue;
+          }
           if (
             isLongTool(name) &&
             (this.backgroundRuns === undefined ||
@@ -2931,6 +2939,16 @@ export abstract class BaseMcpServer extends McpServer {
               ),
             }
           : {}),
+        ...(this.scriptRunOwner !== undefined
+          ? {
+              scriptRuns: scriptRunTools({
+                owner: this.scriptRunOwner,
+                instance: this,
+                source: () => this.scriptRunSource(signal),
+                caller: () => this.scriptRunCaller(signal),
+              }),
+            }
+          : {}),
       };
       const result = await runWithRequestSignal(signal, () => {
         throwIfRequestAborted(signal);
@@ -3072,6 +3090,55 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
+   * The caller's owner of script runs (spec §5.1), for a read, a list or a
+   * stop: as `scriptRunSource` resolves it, on the connection the call
+   * holds, without the run's snapshot.
+   */
+  protected async scriptRunCaller(
+    signal: AbortSignal,
+  ): Promise<
+    | { readonly refused: ScriptOwnerRefusal }
+    | { readonly owner: ScriptRunOwnerKey }
+  > {
+    const context = this.connectionContext;
+    if (context === null) return { refused: 'script_runs_unavailable' };
+    return this.onMainConnection(signal, async (connection) => {
+      const owner = await this.scriptOwnerOn(connection, context, signal);
+      return 'refused' in owner ? owner : { owner };
+    });
+  }
+
+  /**
+   * The owner of script runs on `connection` (spec §5.1): a built
+   * connection's system, client and the SAP user its session authenticates
+   * as; an injected one's system, client `''` and the principal the embedder
+   * states.
+   */
+  private async scriptOwnerOn(
+    connection: IAbapConnection,
+    context: ConnectionContext,
+    signal: AbortSignal,
+  ): Promise<ScriptRunOwnerKey | { readonly refused: ScriptOwnerRefusal }> {
+    let source: ScriptOwnerSource;
+    if (context.kind === 'injected') {
+      const principal = this.scriptRunPrincipal;
+      source = {
+        system: await this.systemKeyOf(connection),
+        client: '',
+        user: async () => principal,
+      };
+    } else {
+      const resolved = await this.resolveCaller(signal);
+      source = {
+        system: targetOf(resolved.settings),
+        client: resolved.settings.client ?? '',
+        user: () => sapUserOf(connection),
+      };
+    }
+    return resolveScriptOwner(source);
+  }
+
+  /**
    * What a script run takes of this instance at the call that starts it
    * (spec §5.1, §5.3): the caller's owner — or why it cannot be established,
    * nothing reserved — and the run's snapshot. Read on the connection the
@@ -3094,28 +3161,13 @@ export abstract class BaseMcpServer extends McpServer {
     const requestContext = getRequestContext();
     const endpoints = this.abapGitEndpointsOfCall();
     return this.onMainConnection(signal, async (connection) => {
-      const startingUser = () => sapUserOf(connection);
-      let source: ScriptOwnerSource;
-      let expectedUser: string | undefined;
-      if (context.kind === 'injected') {
-        const system = await this.systemKeyOf(connection);
-        const principal = this.scriptRunPrincipal;
-        source = { system, client: '', user: async () => principal };
-        // Compared like with like: the run's SAP user with the starting
-        // connection's, never with the principal.
-        expectedUser = system === undefined ? undefined : await startingUser();
-      } else {
-        const resolved = await this.resolveCaller(signal);
-        source = {
-          system: targetOf(resolved.settings),
-          client: resolved.settings.client ?? '',
-          user: startingUser,
-        };
-      }
-      const owner = await resolveScriptOwner(source);
+      const owner = await this.scriptOwnerOn(connection, context, signal);
       if ('refused' in owner) return owner;
+      // Compared like with like: an injected connection's run is compared
+      // with the starting connection's SAP user, never with the principal;
+      // a built one's owner is that user already.
       const expected =
-        expectedUser ?? (context.kind === 'injected' ? undefined : owner.user);
+        context.kind === 'injected' ? await sapUserOf(connection) : owner.user;
       if (expected === undefined) return { refused: 'script_owner_unknown' };
       const systemKey = await this.systemKeyOf(connection);
       const system =

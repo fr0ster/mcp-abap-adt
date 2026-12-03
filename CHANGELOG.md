@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   include's line numbers go in `first_line` and `last_line`. With
   `relative_to: "include"`, line 1 is the include's first line. No change
   to how the server applies a diff.
+- `GetObjectsByType` refuses non-numeric `node_id` values before sending a request and
+  explains that an empty SAP response cannot confirm whether the requested node exists.
 
 ### Changed
 

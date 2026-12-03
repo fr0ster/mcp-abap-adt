@@ -1786,7 +1786,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Parameters:**
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `format` (string, optional) - [read-only] Output format: 'parsed' (default). 'raw' is accepted for backward compatibility and answers the same TSV.
-- `node_id` (string, required) - [read-only] Node ID
+- `node_id` (string, required) - [read-only] Numeric node ID from GetObjectStructure, not an object type.
 - `parent_name` (string, required) - [read-only] Parent object name
 - `parent_tech_name` (string, required) - [read-only] Parent technical name
 - `parent_type` (string, required) - [read-only] Parent object type

@@ -55,8 +55,10 @@ describe('CheckClass: a check that never ran is a failure, findings are the answ
     assert.equal(result.isError, true);
     const body = payload(result);
     assert.equal(body.origin, 'refusal');
-    assert.equal(typeof body.message, 'string');
-    assert.notEqual(body.message.length, 0);
+    assert.equal(
+      body.message,
+      'Resource CLASS ZMCP_BLD_NOPE_CLS99 does not exist.',
+    );
   });
 
   it('a check that ran and found an E message answers isError false with it', async () => {
@@ -69,7 +71,11 @@ describe('CheckClass: a check that never ran is a failure, findings are the answ
     const body = payload(result);
     assertMatchObject(body, { ran: true });
     assert.equal(
-      body.messages.some((m: { type: string }) => m.type === 'E'),
+      body.messages.some(
+        (m: { type: string; text: string }) =>
+          m.type === 'E' &&
+          m.text === 'Type "STRONG_BUT_NOT_A_REAL_TYPE" is unknown.',
+      ),
       true,
     );
   });

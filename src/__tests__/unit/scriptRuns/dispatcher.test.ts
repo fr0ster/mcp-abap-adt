@@ -1,0 +1,244 @@
+/**
+ * A script run's dispatcher and its detached context (spec §5.3, §6, §9
+ * Admission and Lifecycle): the run's call site is built from scratch and
+ * shares no member with the instance's; the dispatcher refuses the tools a
+ * script may not call and a `state_handle` or `background` argument, and
+ * runs a listed long tool in the call; a handler's context is the run's —
+ * its connection, its own held locks, a state with no idle bound —; and a
+ * call dispatched after the instance was evicted still runs
+ * (`dispatch after eviction`).
+ *
+ * Runs in the unit suite on an injected instance whose connections are
+ * recording ones; nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { CallSite } from '../../../embeddable/admission/admitAndExecute';
+import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import { noopLogger } from '../../../lib/handlerLogger';
+import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import {
+  detachedContext,
+  dispatchScriptCall,
+  scriptArgumentWords,
+  scriptExcludedWords,
+} from '../../../lib/scriptRuns/dispatcher';
+import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import { HeldLocks } from '../../../lib/state/heldLocks';
+import { NO_IDLE_BOUND } from '../../../lib/state/idleBound';
+import {
+  type FakeConnection,
+  fakeRunner,
+  RecordingStore,
+  type Seen,
+  sapConnection,
+  TestGroup,
+  testEntries,
+  until,
+} from './runHarness';
+
+/** An embedder's instance serving the test tools, its call site within reach. */
+class Instance extends BaseMcpServer {
+  constructor(connection: IAbapConnection) {
+    super({
+      name: 'dispatcher',
+      logger: noopLogger,
+      systemType: 'onprem',
+      scriptRunPrincipal: 'principal',
+    });
+    this.setConnectionContext({ kind: 'injected', connection });
+  }
+  serve(group: TestGroup): void {
+    this.registerHandlers(new CompositeHandlersRegistry([group]));
+  }
+  site(): CallSite {
+    return this.callSite();
+  }
+  source() {
+    return this.scriptRunSource(new AbortController().signal);
+  }
+}
+
+interface World {
+  instance: Instance;
+  starting: FakeConnection;
+  /** The connections the host's factory returned, in order. */
+  fresh: FakeConnection[];
+  seen: Seen[];
+  events: string[];
+}
+
+function world(): World {
+  const events: string[] = [];
+  const seen: Seen[] = [];
+  const starting = sapConnection('starting', 'EMB', events);
+  const fresh: FakeConnection[] = [];
+  registerFreshConnectionFactory(starting, async () => {
+    const connection = sapConnection(`fresh${fresh.length + 1}`, 'EMB', events);
+    fresh.push(connection);
+    return connection;
+  });
+  const instance = new Instance(starting);
+  instance.serve(new TestGroup(testEntries({ seen, events })));
+  return { instance, starting, fresh, seen, events };
+}
+
+async function snapshotOf(w: World) {
+  const source = await w.instance.source();
+  assert.ok('owner' in source);
+  return source;
+}
+
+const textOf = (answer: { content: { text: string }[] }) =>
+  answer.content.map((entry) => entry.text).join('');
+
+describe("a script run's call site", () => {
+  it("is built from scratch: it shares no member with the instance's", async () => {
+    const w = world();
+    const { snapshot } = await snapshotOf(w);
+    const run = {};
+    const { site } = detachedContext(snapshot, run);
+    const theirs = w.instance.site();
+    // The admission snapshot's values are the server's start's, equal by
+    // design (spec §5.3): the logger, the access-check strategy, the
+    // restrictions. Every other member — each function, each part — is the
+    // run's own.
+    const snapshotValues = new Set(['logger', 'accessChecks', 'restrictions']);
+    const compare = (ours: object, instance: object, path: string) => {
+      for (const [key, value] of Object.entries(ours)) {
+        const other = (instance as Record<string, unknown>)[key];
+        if (snapshotValues.has(key)) {
+          assert.equal(value, other, `${path}.${key} is the snapshot's`);
+          continue;
+        }
+        if (
+          (typeof value === 'object' && value !== null) ||
+          typeof value === 'function'
+        ) {
+          assert.notEqual(value, other, `${path}.${key} is the instance's`);
+        }
+      }
+    };
+    compare(site, theirs, 'site');
+    for (const part of [
+      'connections',
+      'envelopes',
+      'batch',
+      'background',
+      'abapGit',
+      'handlerParts',
+    ] as const) {
+      compare(site[part], theirs[part], part);
+    }
+    assert.notEqual(site.tools, theirs.tools);
+    assert.notEqual(site.state, theirs.state);
+    assert.notEqual(site.heldLocks, theirs.heldLocks);
+  });
+
+  it('holds its own HeldLocks (not routed by state_handle) and a state with no idle bound', async () => {
+    const w = world();
+    const { snapshot } = await snapshotOf(w);
+    const { site } = detachedContext(snapshot, {});
+    assert.ok(site.heldLocks instanceof HeldLocks);
+    assert.equal(site.heldLocks.routedByStateHandle, false);
+    assert.equal(site.state.idleMinutes, NO_IDLE_BOUND);
+  });
+});
+
+describe("a script's call", () => {
+  it('refuses a tool a script may not call, running nothing', async () => {
+    const w = world();
+    const { snapshot } = await snapshotOf(w);
+    const { site } = detachedContext(snapshot, {});
+    const answer = await dispatchScriptCall(site, 'Session', {});
+    assert.equal(answer.isError, true);
+    assert.ok(textOf(answer).includes(scriptExcludedWords('Session')));
+  });
+
+  for (const argument of ['state_handle', 'background'] as const) {
+    it(`refuses a ${argument} argument, running nothing`, async () => {
+      const w = world();
+      const { snapshot } = await snapshotOf(w);
+      const { site } = detachedContext(snapshot, {});
+      const answer = await dispatchScriptCall(site, 'Echo', {
+        text: 'x',
+        [argument]: argument === 'background' ? false : 'H',
+      });
+      assert.equal(answer.isError, true);
+      assert.ok(textOf(answer).includes(scriptArgumentWords(argument)));
+      assert.equal(w.seen.length, 0);
+    });
+  }
+
+  it('runs a listed long tool in the call, on a connection of its own, with the schema without background', async () => {
+    const w = world();
+    const { snapshot } = await snapshotOf(w);
+    const { site, context } = detachedContext(snapshot, {});
+    assert.equal(
+      'background' in (site.tools.get('SearchObject')?.inputSchema.shape ?? {}),
+      false,
+    );
+    await context.connect();
+    const answer = await dispatchScriptCall(site, 'SearchObject', {
+      query: 'ZCL',
+    });
+    assert.equal(answer.isError, undefined);
+    assert.equal(textOf(answer), 'found ZCL');
+    // In the call: on a fresh connection of its own, logged off after.
+    assert.equal(w.seen[0]?.context.connection, w.fresh[1]);
+    assert.ok(w.events.includes('logoff fresh2'));
+  });
+
+  it("runs on the run's own connection, with the run's held locks and state", async () => {
+    const w = world();
+    const { snapshot } = await snapshotOf(w);
+    const { site, context } = detachedContext(snapshot, {});
+    const main = await context.connect();
+    const answer = await dispatchScriptCall(site, 'Echo', { text: 'hi' });
+    assert.equal(textOf(answer), 'hi');
+    const seen = w.seen[0]?.context;
+    assert.equal(seen?.connection, main);
+    assert.notEqual(seen?.connection, w.starting);
+    assert.equal(seen?.heldLocks, site.heldLocks);
+    assert.equal(seen?.state, site.state);
+    assert.equal(seen?.state.idleMinutes, NO_IDLE_BOUND);
+  });
+
+  it('dispatch after eviction', async () => {
+    const w = world();
+    const source = await snapshotOf(w);
+    const events: string[] = [];
+    const runner = fakeRunner(events);
+    const owner = new ScriptRunOwner({
+      store: new RecordingStore(events),
+      runner,
+    });
+    const answer = owner.start({
+      instance: w.instance,
+      owner: source.owner,
+      script: 'return 1',
+      snapshot: source.snapshot,
+    });
+    await until(() => runner.children.length === 1);
+    const child = runner.children[0];
+    assert.ok(child !== undefined);
+    child.ready();
+    const started = await answer;
+    assert.ok('handle' in started && started.state === 'running');
+    // The pool evicts the instance: its state undone, its connections closed.
+    await w.instance.dispose();
+    await w.instance.terminalClose();
+    child.call(1, 'Echo', { text: 'after' });
+    await until(() => child.sent.length === 2);
+    assert.deepEqual(child.sent[1], {
+      type: 'answer',
+      id: 1,
+      result: { content: [{ type: 'text', text: 'after' }] },
+    });
+    // On the run's own connection.
+    assert.equal(w.seen[0]?.context.connection, w.fresh[0]);
+    await owner.stop(started.handle, source.owner, 'stop');
+  });
+});

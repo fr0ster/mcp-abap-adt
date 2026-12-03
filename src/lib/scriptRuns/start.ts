@@ -1,0 +1,159 @@
+/**
+ * A script run's start and its commit boundary (spec §5.2):
+ *
+ * 1. registered among the live tools — a shutdown already begun refuses
+ *    here, nothing reserved (the caller resolved the owner before);
+ * 2. `reserve(owner, started_at)` — a place taken atomically, or refused at
+ *    the owner's limit; the run exists from here, `starting`, listed and
+ *    stoppable;
+ * 3. the run's detached context built, its main connection opened (owned by
+ *    the run), its authenticated user compared with the starting session's;
+ * 4. the child forked; its `ready` awaited — no timer;
+ * 5. `begin(handle)`: the commit boundary — no script code ran before it;
+ * 6. `start` sent: `{ handle, state: 'running', started_at }`.
+ *
+ * **One winner between the startup and a stop (D2):** every step, once its
+ * await settled, first reads whether a stop was chosen; then the startup
+ * never resumes — no further step, no `start`, no script code — and a step
+ * still pending is awaited only by the cleanup. The run then answers
+ * `stopped`. A failure of steps 3–5 is a failed run, recorded with its
+ * step named, and answered `failed`.
+ */
+
+import type { ScriptRunAnswer, ScriptRunOwnerKey } from './contract';
+import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
+import {
+  FRESH_CONNECTION_UNAVAILABLE_WORDS,
+  type RunOwnerPort,
+  registerRun,
+  SCRIPT_OWNER_MISMATCH_WORDS,
+  SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+  ScriptRun,
+} from './run';
+
+/** The fixed words of a store that could not record the run as running. */
+export const BEGIN_NOT_RECORDED_WORDS =
+  'the store could not record the run as running: no script code ran';
+
+/** What a start is given: the caller's owner (resolved), its script, its instance's snapshot. */
+export interface ScriptRunStartInput {
+  /** The instance whose call starts the run: its session-ending close cuts it. */
+  readonly instance: object;
+  readonly owner: ScriptRunOwnerKey;
+  readonly script: string;
+  readonly snapshot: ScriptRunSnapshot;
+}
+
+/** A start's answer once a place was reserved (spec §2.1). */
+export interface StartAnswer {
+  readonly handle: string;
+  readonly state: 'running' | 'stopped' | 'failed';
+  readonly started_at: string;
+  readonly error?: ScriptRunAnswer['error'];
+}
+
+/** A start refused with nothing reserved. */
+export type StartRefusal =
+  | { readonly refused: 'script_run_limit'; readonly limit: number }
+  | { readonly refused: 'shutdown' };
+
+/** What the start needs of the owner beside the run's port. */
+export interface StartPort extends RunOwnerPort {
+  /** The run exists from its reservation: the owner holds it. */
+  hold(run: ScriptRun): void;
+}
+
+/** Runs the start (see the file header). */
+export async function startScriptRun(
+  port: StartPort,
+  input: ScriptRunStartInput,
+): Promise<StartAnswer | StartRefusal> {
+  // 1. Registered first: a shutdown already begun refuses here.
+  let run: ScriptRun | undefined;
+  const key = {};
+  const unregister = registerRun(key, () => {
+    void run?.stop('host_shutdown');
+  });
+  if (unregister === undefined) return { refused: 'shutdown' };
+
+  // 2. The reservation.
+  const startedAt = port.now().toISOString();
+  let reserved: Awaited<ReturnType<StartPort['store']['reserve']>>;
+  try {
+    reserved = await port.store.reserve(input.owner, startedAt);
+  } catch (error) {
+    unregister();
+    throw error;
+  }
+  if ('refused' in reserved) {
+    unregister();
+    return { refused: 'script_run_limit', limit: reserved.limit };
+  }
+  const started = new ScriptRun(
+    reserved.handle,
+    input.owner,
+    input.instance,
+    startedAt,
+    port,
+    unregister,
+  );
+  run = started;
+  port.hold(started);
+
+  const ended = async (): Promise<StartAnswer> => {
+    await started.ended;
+    const answer = started.answer();
+    const state = answer.state === 'stopped' ? 'stopped' : 'failed';
+    return {
+      handle: started.handle,
+      state,
+      started_at: startedAt,
+      ...(state === 'failed' && answer.error !== undefined
+        ? { error: answer.error }
+        : {}),
+    };
+  };
+  const fail = (words: string): Promise<StartAnswer> => {
+    started.failStartup(words);
+    return ended();
+  };
+
+  // 3. The detached context and the run's own connection.
+  const { context } = detachedContext(input.snapshot, started);
+  started.attach(context);
+  let connection: Awaited<ReturnType<typeof context.connect>>;
+  try {
+    connection = await started.step(context.connect());
+  } catch {
+    if (started.stopping) return ended();
+    return fail(FRESH_CONNECTION_UNAVAILABLE_WORDS);
+  }
+  if (started.stopping) return ended();
+  let same = false;
+  try {
+    same = await started.step(context.sameUser(connection));
+  } catch {
+    same = false;
+  }
+  if (started.stopping) return ended();
+  if (!same) return fail(SCRIPT_OWNER_MISMATCH_WORDS);
+
+  // 4. The child, and its `ready`.
+  const ready = await started.step(started.fork());
+  if (!started.stoppable) return ended();
+  if (ready !== 'ready') return fail(SCRIPT_RUNNER_UNAVAILABLE_WORDS);
+
+  // 5. The commit boundary.
+  try {
+    await started.step(Promise.resolve(port.store.begin(started.handle)));
+  } catch {
+    if (!started.stoppable) return ended();
+    return fail(BEGIN_NOT_RECORDED_WORDS);
+  }
+  if (!started.stoppable) return ended();
+  started.commit();
+
+  // 6. The script handed over.
+  started.sendStart(input.script);
+  return { handle: started.handle, state: 'running', started_at: startedAt };
+}

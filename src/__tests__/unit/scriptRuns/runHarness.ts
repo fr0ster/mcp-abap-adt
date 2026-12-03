@@ -1,0 +1,518 @@
+/**
+ * The stand the script-run suites run on, inside the unit suite: a fake
+ * runner child that speaks the runner's wire (read by the runner's own
+ * strict reader, `readChildMessage`), a store that records what it is
+ * asked (`InMemoryScriptRuns` underneath, its answers overridable per
+ * case), a snapshot whose connections are fakes owned by the run, and a few
+ * tools. Nothing leaves the process. The kill cases fork the real runner
+ * instead (`realRunner`).
+ */
+
+import { EventEmitter } from 'node:events';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import * as z from 'zod';
+import { InMemoryScriptRuns } from '../../../../script-runs/src/InMemoryScriptRuns';
+import {
+  launchConfiguration,
+  launchRunner,
+} from '../../../../script-runs/src/launch';
+import { readChildMessage } from '../../../../script-runs/src/runner/wire';
+import type { SiteTool } from '../../../embeddable/admission/admitAndExecute';
+import { noopLogger } from '../../../lib/handlerLogger';
+import {
+  defineTool,
+  type HandlerContext,
+  type HandlerEntry,
+  type IHandlerGroup,
+} from '../../../lib/handlers/interfaces';
+import { own } from '../../../lib/ownedConnections';
+import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import { currentRequestSignal } from '../../../lib/requestSignal';
+import type {
+  IScriptRuns,
+  ScriptRunAnswer,
+  ScriptRunOwnerKey,
+} from '../../../lib/scriptRuns/contract';
+import type { ScriptRunSnapshot } from '../../../lib/scriptRuns/dispatcher';
+import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import type {
+  RunnerChild,
+  RunnerParentMessage,
+  ScriptRunner,
+} from '../../../lib/scriptRuns/run';
+import type { ScriptRunStartInput } from '../../../lib/scriptRuns/start';
+import { recordingConnection } from '../../helpers/recordingConnection';
+
+export const OWNER: ScriptRunOwnerKey = {
+  system: 'SYS',
+  client: '100',
+  user: 'RUN_USER',
+};
+export const OTHER: ScriptRunOwnerKey = { ...OWNER, user: 'SOMEONE_ELSE' };
+
+/** A promise and its settlers. */
+export function deferred<T = void>(): {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (error: unknown) => void;
+} {
+  let resolve: (value: T) => void = () => {};
+  let reject: (error: unknown) => void = () => {};
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+/** Turns of the event loop until `done()` holds (no clock); fails after many. */
+export async function until(done: () => boolean, turns = 2000): Promise<void> {
+  for (let i = 0; i < turns; i += 1) {
+    if (done()) return;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  throw new Error('the condition never held');
+}
+
+/** `count` turns of the event loop (no clock). */
+export async function turns(count = 20): Promise<void> {
+  for (let i = 0; i < count; i += 1) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+}
+
+/** A child that speaks the runner's wire, driven by the case. */
+export class FakeChild extends EventEmitter implements RunnerChild {
+  pid: number | undefined = 4242;
+  exitCode: number | null = null;
+  signalCode: NodeJS.Signals | null = null;
+  readonly sent: RunnerParentMessage[] = [];
+  readonly kills: string[] = [];
+  /** `false`: `kill()` fails and the child stays alive. */
+  killable = true;
+
+  constructor(private readonly events: string[] = []) {
+    super();
+  }
+
+  send(
+    message: RunnerParentMessage,
+    callback: (error: Error | null) => void,
+  ): boolean {
+    this.sent.push(message);
+    this.events.push(`send ${message.type}`);
+    queueMicrotask(() => callback(null));
+    return true;
+  }
+
+  kill(signal: NodeJS.Signals): boolean {
+    this.kills.push(signal);
+    if (!this.killable) return false;
+    queueMicrotask(() => this.exit(null, signal));
+    return true;
+  }
+
+  /** The process ends. */
+  exit(code: number | null, signal: NodeJS.Signals | null = null): void {
+    if (this.exitCode !== null || this.signalCode !== null) return;
+    this.exitCode = code;
+    this.signalCode = signal;
+    this.emit('exit', code, signal);
+  }
+
+  /** The runner sends `message`. */
+  say(message: unknown): void {
+    this.emit('message', message);
+  }
+
+  ready(): void {
+    this.say({ type: 'ready' });
+  }
+
+  call(id: number, name: string, args: unknown, log: string[] = []): void {
+    this.say({ type: 'call', id, name, args, log });
+  }
+
+  done(result?: unknown, log: string[] = []): void {
+    this.say(
+      result === undefined
+        ? { type: 'done', log }
+        : { type: 'done', result, log },
+    );
+    // The runner exits after its end.
+    queueMicrotask(() => this.exit(0));
+  }
+
+  failed(message: string, log: string[] = []): void {
+    this.say({ type: 'failed', error: { message }, log });
+    queueMicrotask(() => this.exit(0));
+  }
+}
+
+/** A runner whose children are fakes (`next()` makes each), or that cannot launch. */
+export function fakeRunner(
+  events: string[],
+  options: { fails?: boolean } = {},
+): ScriptRunner & { readonly children: FakeChild[] } {
+  const children: FakeChild[] = [];
+  return {
+    children,
+    launch: () => {
+      events.push('fork');
+      if (options.fails === true) throw new Error('runner missing');
+      const child = new FakeChild(events);
+      children.push(child);
+      return child;
+    },
+    readMessage: (raw) => readChildMessage(raw),
+  };
+}
+
+/** The real runner, as the host launches it. */
+export function realRunner(): ScriptRunner {
+  const configuration = launchConfiguration();
+  return {
+    launch: () => launchRunner(configuration),
+    readMessage: (raw) => readChildMessage(raw),
+  };
+}
+
+/** A connection whose logoff is written and answered — or not, as the case says. */
+export interface FakeConnection extends IAbapConnection {
+  readonly name: string;
+  logoffs: number;
+}
+
+export function fakeConnection(
+  name: string,
+  events: string[] = [],
+  options: { logoffAnswered?: boolean } = {},
+): FakeConnection {
+  const base = recordingConnection();
+  const connection: FakeConnection = {
+    ...base,
+    name,
+    logoffs: 0,
+    async disconnect() {
+      connection.logoffs += 1;
+      events.push(`logoff ${name}`);
+    },
+    async flushGoodbye() {
+      if (options.logoffAnswered === false) throw new Error('no answer');
+    },
+  };
+  return connection;
+}
+
+/** A store that records what it is asked, its answers overridable. */
+export class RecordingStore implements IScriptRuns {
+  readonly inner = new InMemoryScriptRuns({ prefix: 'T' });
+  /** Held until the case resolves it: `begin` pending. */
+  beginGate: Promise<void> | undefined;
+  finishAnswer: 'kept' | 'refused' | undefined;
+  discardAnswer: 'refused' | undefined;
+  readonly finished: ScriptRunAnswer[] = [];
+
+  constructor(private readonly events: string[]) {}
+
+  reserve(owner: ScriptRunOwnerKey, startedAt: string) {
+    this.events.push('reserve');
+    return this.inner.reserve(owner, startedAt);
+  }
+  async begin(handle: string): Promise<void> {
+    this.events.push('begin');
+    if (this.beginGate !== undefined) await this.beginGate;
+    this.events.push('begun');
+    this.inner.begin(handle);
+  }
+  finish(handle: string, answer: ScriptRunAnswer): 'kept' | 'refused' {
+    this.events.push(`finish ${answer.state}`);
+    this.finished.push(answer);
+    if (this.finishAnswer === 'refused') return 'refused';
+    return this.inner.finish(handle, answer);
+  }
+  get(handle: string, owner: ScriptRunOwnerKey) {
+    return this.inner.get(handle, owner);
+  }
+  list(owner: ScriptRunOwnerKey) {
+    return this.inner.list(owner);
+  }
+  discard(handle: string, owner: ScriptRunOwnerKey) {
+    this.events.push('discard');
+    if (this.discardAnswer === 'refused') return 'refused' as const;
+    return this.inner.discard(handle, owner);
+  }
+}
+
+/** A tool of the snapshot, as the instance's site registers it. */
+export function siteTool(entry: HandlerEntry): SiteTool {
+  return {
+    entry,
+    inputSchema: entry.toolDefinition.inputSchema,
+    checked: undefined,
+    stateHandleDeclared: false,
+    envelopeDeclared: undefined,
+  };
+}
+
+/** What a tool's call saw of its context. */
+export interface Seen {
+  context: HandlerContext;
+  args: Record<string, unknown>;
+  /** The call's request signal, as the handler sees it. */
+  signal: AbortSignal | undefined;
+}
+
+const text = (value: string) => ({
+  isError: false,
+  content: [{ type: 'text' as const, text: value }],
+});
+
+/** The tools the cases call, as a snapshot holds them. */
+export function testTools(stand: {
+  seen: Seen[];
+  gate?: Promise<void>;
+  events: string[];
+}): Map<string, SiteTool> {
+  return new Map(
+    testEntries(stand).map((entry) => [
+      entry.toolDefinition.name,
+      siteTool(entry),
+    ]),
+  );
+}
+
+/** A handler group of `entries`, as a registry serves it. */
+export class TestGroup implements IHandlerGroup {
+  constructor(private readonly entries: HandlerEntry[]) {}
+  getName(): string {
+    return 'script-run-tests';
+  }
+  getHandlers(): HandlerEntry[] {
+    return this.entries;
+  }
+  registerHandlers(): void {}
+}
+
+/**
+ * A connection whose session authenticates as `user`: `systeminformation`
+ * names it; every other request answers as `recordingConnection` does.
+ */
+export function sapConnection(
+  name: string,
+  user: string,
+  events: string[] = [],
+): FakeConnection {
+  const connection = fakeConnection(name, events);
+  const answer = connection.makeAdtRequest.bind(connection);
+  return Object.assign(connection, {
+    makeAdtRequest: (async (options) => {
+      if (options.url.includes('systeminformation')) {
+        return {
+          data: JSON.stringify({ userName: user, systemID: 'SID' }),
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+        };
+      }
+      return answer(options);
+    }) as IAbapConnection['makeAdtRequest'],
+  });
+}
+
+/** The tools the cases call: an echo, one held until released, a lock, an excluded one, a long read. */
+export function testEntries(stand: {
+  seen: Seen[];
+  gate?: Promise<void>;
+  events: string[];
+}): HandlerEntry[] {
+  return [
+    defineTool(
+      {
+        name: 'Echo',
+        description: 'echo',
+        inputSchema: z.object({ text: z.string() }),
+      },
+      async (context, args) => {
+        stand.seen.push({ context, args, signal: currentRequestSignal() });
+        stand.events.push(`tool Echo ${args.text}`);
+        return text(args.text);
+      },
+    ),
+    defineTool(
+      {
+        name: 'Wait',
+        description: 'held until the case releases it',
+        inputSchema: z.object({}),
+      },
+      async (context, args) => {
+        stand.seen.push({ context, args, signal: currentRequestSignal() });
+        stand.events.push('tool Wait');
+        await stand.gate;
+        stand.events.push('tool Wait answered');
+        return text('waited');
+      },
+    ),
+    defineTool(
+      {
+        name: 'Lock',
+        description: 'opens a lock session of its own and holds a lock',
+        inputSchema: z.object({}),
+      },
+      async (context) => {
+        const session = fakeConnection('lock', stand.events);
+        own(session, { role: 'lock' });
+        context.heldLocks?.hold('LOCK1', 'own');
+        stand.events.push('tool Lock');
+        return text('locked');
+      },
+    ),
+    defineTool(
+      {
+        name: 'LateOpen',
+        description: 'opens a connection once the case releases it',
+        inputSchema: z.object({}),
+      },
+      async () => {
+        stand.events.push('tool LateOpen');
+        await stand.gate;
+        try {
+          own(fakeConnection('late', stand.events), { role: 'fresh' });
+          stand.events.push('late owned');
+        } catch {
+          stand.events.push('late refused');
+        }
+        return text('late');
+      },
+    ),
+    {
+      ...defineTool(
+        {
+          name: 'Session',
+          description: 'a session-bound tool',
+          inputSchema: z.object({}),
+        },
+        async () => text('never'),
+      ),
+      scriptExcluded: 'session',
+    },
+    defineTool(
+      {
+        name: 'SearchObject',
+        description: 'a listed long read',
+        inputSchema: z.object({
+          query: z.string(),
+          background: z.boolean().optional(),
+        }),
+      },
+      async (context, args) => {
+        stand.seen.push({ context, args, signal: currentRequestSignal() });
+        return text(`found ${args.query}`);
+      },
+    ),
+  ];
+}
+
+export interface Stand {
+  events: string[];
+  store: RecordingStore;
+  runner: ReturnType<typeof fakeRunner>;
+  owner: ScriptRunOwner;
+  instance: object;
+  seen: Seen[];
+  /** The connections the snapshot opened for runs, in order. */
+  opened: FakeConnection[];
+  gate: ReturnType<typeof deferred<void>>;
+  snapshot: ScriptRunSnapshot;
+  input(script?: string): ScriptRunStartInput;
+}
+
+export interface StandOptions {
+  runnerFails?: boolean;
+  /** The SAP user the run's connection authenticates as. */
+  runUser?: string | undefined;
+  /** Held until resolved: the connect pending. */
+  connectGate?: Promise<void>;
+  /** The run's connection cannot be opened. */
+  connectFails?: boolean;
+  /** Logoffs written but not answered. */
+  logoffAnswered?: boolean;
+  runner?: ScriptRunner;
+}
+
+/** A stand: an owner over a recording store and a fake runner, one instance, a snapshot. */
+export function stand(options: StandOptions = {}): Stand {
+  const events: string[] = [];
+  const store = new RecordingStore(events);
+  const runner = fakeRunner(events, {
+    ...(options.runnerFails !== undefined
+      ? { fails: options.runnerFails }
+      : {}),
+  });
+  const owner = new ScriptRunOwner({
+    store,
+    runner: options.runner ?? runner,
+  });
+  const seen: Seen[] = [];
+  const gate = deferred();
+  const opened: FakeConnection[] = [];
+  const tools = testTools({ seen, gate: gate.promise, events });
+  const snapshot: ScriptRunSnapshot = {
+    tools,
+    logger: noopLogger,
+    systemType: 'onprem',
+    accessChecks: undefined,
+    abapGit: {
+      restrictions: { packages: false, requests: false },
+      rawContext: { kind: 'onprem', deniedAction: () => undefined },
+      endpoints: { endpoints: [] },
+      servedOn: async () => false,
+    },
+    searchStrategies: {},
+    system: undefined,
+    statedContext: undefined,
+    requestContext: undefined,
+    adtHeaders: undefined as never,
+    batchAvailability: undefined,
+    readFailure: () => undefined,
+    openConnection: async () => {
+      events.push('connection');
+      if (options.connectGate !== undefined) await options.connectGate;
+      if (options.connectFails === true) throw new Error('no connection');
+      const connection = fakeConnection(`main${opened.length + 1}`, events, {
+        ...(options.logoffAnswered !== undefined
+          ? { logoffAnswered: options.logoffAnswered }
+          : {}),
+      });
+      own(connection, { role: 'fresh' });
+      registerFreshConnectionFactory(connection, async () =>
+        fakeConnection('long', events),
+      );
+      opened.push(connection);
+      return connection;
+    },
+    expectedUser: 'RUN_USER',
+    sapUserOf: async () => {
+      events.push('owner check');
+      return 'runUser' in options ? options.runUser : 'RUN_USER';
+    },
+  };
+  const instance = { name: 'instance' };
+  return {
+    events,
+    store,
+    runner,
+    owner,
+    instance,
+    seen,
+    opened,
+    gate,
+    snapshot,
+    input: (script = 'return 1') => ({
+      instance,
+      owner: OWNER,
+      script,
+      snapshot,
+    }),
+  };
+}

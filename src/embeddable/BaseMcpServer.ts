@@ -173,7 +173,11 @@ import {
   refuseWhenClosed,
   runAsOwner,
 } from '../lib/ownedConnections.js';
-import { freshConnectionAvailable } from '../lib/packageSessions.js';
+import {
+  freshConnectionAvailable,
+  inheritFreshConnectionFactory,
+  openFreshConnection,
+} from '../lib/packageSessions.js';
 import { abapPrompts } from '../lib/prompts/prompts.js';
 import { registerPrompts } from '../lib/prompts/register.js';
 import { promptKindOf, promptSourceOf } from '../lib/prompts/source.js';
@@ -182,6 +186,7 @@ import type {
   ListedPromptTool,
   PromptSource,
 } from '../lib/prompts/types.js';
+import { getRequestContext } from '../lib/requestContext.js';
 import {
   raceRequestSignal,
   runWithRequestSignal,
@@ -200,6 +205,15 @@ import {
   withDestinationSystemContext,
   withKnownSystemContext,
 } from '../lib/requestSystemResolution.js';
+import type { ScriptRunOwnerKey } from '../lib/scriptRuns/contract.js';
+import type { ScriptRunSnapshot } from '../lib/scriptRuns/dispatcher.js';
+import {
+  resolveScriptOwner,
+  type ScriptOwnerRefusal,
+  type ScriptOwnerSource,
+  sapUserOf,
+} from '../lib/scriptRuns/identity.js';
+import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
 import {
@@ -476,6 +490,12 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected readonly runOwner: BackgroundRunOwner;
 
+  /** The process's script runs (`scriptRunOwner` option); absent: none. */
+  protected readonly scriptRunOwner: ScriptRunOwner | undefined;
+
+  /** The embedder-stated principal of this instance's session (`scriptRunPrincipal`). */
+  private readonly scriptRunPrincipal: string | undefined;
+
   /**
    * The listed long tools this instance lists without `background`: it
    * holds no strategy, or serves no tool that reads their runs. They answer
@@ -661,6 +681,21 @@ export abstract class BaseMcpServer extends McpServer {
      */
     backgroundRunOwner?: BackgroundRunOwner | undefined;
     /**
+     * The owner of the process's script runs (`ScriptRunOwner`), created by
+     * the host beside its store and runner and shared by its instances. The
+     * instance's session-ending close stops the runs it started
+     * (`cutScriptRuns`). Absent: this instance starts none.
+     */
+    scriptRunOwner?: ScriptRunOwner | undefined;
+    /**
+     * The principal the embedder states for this instance's session: a
+     * script run's owner's user on an injected connection (spec §5.1) — the
+     * embedder's binding to its own authentication. Absent there: script
+     * runs are refused `script_owner_unknown`. Not read for a connection the
+     * server connects, whose owner is the SAP user it authenticates as.
+     */
+    scriptRunPrincipal?: string | undefined;
+    /**
      * The owner of this instance's batch state, created by the host for this
      * instance alone (never shared between instances): the open batch and
      * the last batch's answers, held state under the idle bound. Absent:
@@ -830,6 +865,8 @@ export abstract class BaseMcpServer extends McpServer {
         ? undefined
         : requestsInFlightOf(options.requestsInFlight, 'requestsInFlight');
     this.runOwner = options.backgroundRunOwner ?? new BackgroundRunOwner();
+    this.scriptRunOwner = options.scriptRunOwner;
+    this.scriptRunPrincipal = options.scriptRunPrincipal;
     this.state = new InstanceState({
       idleMinutes: options.stateIdleMinutes,
       ...(options.isStateHandleTaken !== undefined && {
@@ -1329,17 +1366,7 @@ export abstract class BaseMcpServer extends McpServer {
    * narrowed call answers; `undefined` otherwise.
    */
   private deniedAbapGitAction(call: AbapGitCall): string | undefined {
-    if (!('action' in call.args)) return undefined;
-    const schema = this.abapGitSchemas.get(call.tool);
-    if (schema === undefined) return undefined;
-    const parsed = schema.safeParse(call.args);
-    if (parsed.success) return undefined;
-    const issues = parsed.error.issues.filter(
-      (issue) => issue.path[0] === 'action',
-    );
-    return issues.length === 0
-      ? undefined
-      : invalidArgumentsWords(call.tool, issues);
+    return deniedActionIn(this.abapGitSchemas)(call);
   }
 
   /** Whether the system `connection` reaches serves abapGit (`abapGitServed`), by its system key. */
@@ -3023,6 +3050,102 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
+   * The instance close (`closeInstance`): every script run this instance
+   * started is stopped (`stopped_by: 'session_closed'`) — its child killed
+   * and its connections latched in this tick; resolves once each run's
+   * cleanup completed. An HTTP instance's eviction never calls it.
+   */
+  cutScriptRuns(): Promise<void> {
+    return (
+      this.scriptRunOwner?.cutBy(this, 'session_closed') ?? Promise.resolve()
+    );
+  }
+
+  /**
+   * What a script run takes of this instance at the call that starts it
+   * (spec §5.1, §5.3): the caller's owner — or why it cannot be established,
+   * nothing reserved — and the run's snapshot. Read on the connection the
+   * call holds (`onMainConnection`), so the owner's user is SAP's for the
+   * starting session: a built connection's — the user its session
+   * authenticates as, never a stated responsible —, an injected one's the
+   * principal the embedder states (`scriptRunPrincipal`), its SAP user then
+   * what the run's own connection is compared with.
+   */
+  protected async scriptRunSource(signal: AbortSignal): Promise<
+    | { readonly refused: ScriptOwnerRefusal }
+    | {
+        readonly owner: ScriptRunOwnerKey;
+        readonly snapshot: ScriptRunSnapshot;
+      }
+  > {
+    const context = this.connectionContext;
+    if (context === null) return { refused: 'script_runs_unavailable' };
+    const logger = this.logger;
+    const requestContext = getRequestContext();
+    const endpoints = this.abapGitEndpointsOfCall();
+    return this.onMainConnection(signal, async (connection) => {
+      const startingUser = () => sapUserOf(connection);
+      let source: ScriptOwnerSource;
+      let expectedUser: string | undefined;
+      if (context.kind === 'injected') {
+        const system = await this.systemKeyOf(connection);
+        const principal = this.scriptRunPrincipal;
+        source = { system, client: '', user: async () => principal };
+        // Compared like with like: the run's SAP user with the starting
+        // connection's, never with the principal.
+        expectedUser = system === undefined ? undefined : await startingUser();
+      } else {
+        const resolved = await this.resolveCaller(signal);
+        source = {
+          system: targetOf(resolved.settings),
+          client: resolved.settings.client ?? '',
+          user: startingUser,
+        };
+      }
+      const owner = await resolveScriptOwner(source);
+      if ('refused' in owner) return owner;
+      const expected =
+        expectedUser ?? (context.kind === 'injected' ? undefined : owner.user);
+      if (expected === undefined) return { refused: 'script_owner_unknown' };
+      const systemKey = await this.systemKeyOf(connection);
+      const system =
+        this.systems.get(connection)?.parameters ??
+        (await this.requireSystem(connection));
+      const snapshot: ScriptRunSnapshot = {
+        tools: new Map(this.siteTools),
+        logger,
+        systemType: this.systemType,
+        accessChecks: this.accessChecks,
+        abapGit: {
+          restrictions: this.abapGitRestrictions,
+          rawContext: {
+            ...this.rawAdmissionContext(),
+            deniedAction: deniedActionIn(new Map(this.abapGitSchemas)),
+          },
+          endpoints,
+          servedOn: (own) => abapGitServed(own, systemKey, logger),
+        },
+        searchStrategies: this.searchStrategies(),
+        system,
+        statedContext: this.statedContextOf(connection),
+        requestContext,
+        adtHeaders: this.adtHeadersOf(connection),
+        batchAvailability: this.batchAvailabilityOf(connection),
+        readFailure: (thrown) => this.readFailure(thrown),
+        openConnection: async () => {
+          const own = await openFreshConnection(connection, logger);
+          // The run's connection opens fresh ones as the instance's does.
+          inheritFreshConnectionFactory(connection, own);
+          return own;
+        },
+        expectedUser: expected,
+        sapUserOf: (own) => sapUserOf(own),
+      };
+      return { owner, snapshot };
+    });
+  }
+
+  /**
    * The run tool on the run's own connection, answered as this wrapper
    * answers a tool: its content, `isError` when it failed; a throw read by
    * the failure reader, else `return_error`. Its own request scope: the
@@ -3581,6 +3704,30 @@ export abstract class BaseMcpServer extends McpServer {
       },
     });
   }
+}
+
+/**
+ * A compact abapGit call's denied action, read from `schemas` (each
+ * registered abapGit tool's schema on the instance's kind): the schema
+ * refusing its `action`, in the words a narrowed call answers; `undefined`
+ * otherwise.
+ */
+function deniedActionIn(
+  schemas: ReadonlyMap<string, ReturnType<typeof schemaOn>>,
+): (call: AbapGitCall) => string | undefined {
+  return (call) => {
+    if (!('action' in call.args)) return undefined;
+    const schema = schemas.get(call.tool);
+    if (schema === undefined) return undefined;
+    const parsed = schema.safeParse(call.args);
+    if (parsed.success) return undefined;
+    const issues = parsed.error.issues.filter(
+      (issue) => issue.path[0] === 'action',
+    );
+    return issues.length === 0
+      ? undefined
+      : invalidArgumentsWords(call.tool, issues);
+  };
 }
 
 /**

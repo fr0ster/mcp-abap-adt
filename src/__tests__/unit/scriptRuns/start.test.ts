@@ -1,0 +1,243 @@
+/**
+ * A script run's start and its commit boundary (spec §5.2, §2.1, §9
+ * Lifecycle): the start order, no script code before `begin`, a stop that
+ * wins over every startup step, startup failures recorded `failed` and
+ * logged off, a start that never reports ready, the limit and the shutdown
+ * refused with nothing reserved.
+ *
+ * Runs in the unit suite on a fake runner child (`runHarness.ts`); nothing
+ * leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { latch, resetProcessLatchForTests } from '../../../lib/activeTools';
+import {
+  FRESH_CONNECTION_UNAVAILABLE_WORDS,
+  SCRIPT_OWNER_MISMATCH_WORDS,
+  SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+} from '../../../lib/scriptRuns/run';
+import { deferred, OWNER, stand, until } from './runHarness';
+
+describe('a script run starts', () => {
+  it('in order: reserve, connection, owner check, fork, ready, begin, start', async () => {
+    const s = stand();
+    const answer = s.owner.start(s.input('return 1'));
+    await until(() => s.runner.children.length === 1);
+    s.runner.children[0]?.ready();
+    const started = await answer;
+    assert.deepEqual(s.events, [
+      'reserve',
+      'connection',
+      'owner check',
+      'fork',
+      'begin',
+      'begun',
+      'send start',
+    ]);
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'running');
+    assert.deepEqual(s.runner.children[0]?.sent, [
+      { type: 'start', script: 'return 1' },
+    ]);
+  });
+
+  it('runs no script code before begin: start is sent only once begin is recorded', async () => {
+    const s = stand();
+    const gate = deferred();
+    s.store.beginGate = gate.promise;
+    const answer = s.owner.start(s.input());
+    await until(() => s.runner.children.length === 1);
+    const child = s.runner.children[0];
+    child?.ready();
+    await until(() => s.events.includes('begin'));
+    // begin pending: nothing handed to the child.
+    assert.deepEqual(child?.sent, []);
+    gate.resolve();
+    const started = await answer;
+    assert.ok('handle' in started && started.state === 'running');
+    assert.equal(
+      s.events.indexOf('begun') < s.events.indexOf('send start'),
+      true,
+    );
+  });
+
+  it('a stop while begin is pending wins: no start is sent, the run is stopped', async () => {
+    const s = stand();
+    const gate = deferred();
+    s.store.beginGate = gate.promise;
+    const answer = s.owner.start(s.input());
+    await until(() => s.runner.children.length === 1);
+    const child = s.runner.children[0];
+    child?.ready();
+    await until(() => s.events.includes('begin'));
+    const handle = (await s.owner.list(OWNER))[0]?.handle ?? '';
+    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    gate.resolve();
+    assert.deepEqual(await stopped, { handle, state: 'stopped' });
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'stopped');
+    assert.equal(
+      child?.sent.some((message) => message.type === 'start'),
+      false,
+    );
+    const kept = await s.owner.get(handle, OWNER);
+    assert.equal(kept?.state, 'stopped');
+    assert.equal(kept?.stopped_by, 'stop');
+    // The run's connection was logged off.
+    assert.ok(s.events.includes('logoff main1'));
+  });
+
+  it('the runner missing: recorded failed (script_runner_unavailable) and logged off', async () => {
+    const s = stand({ runnerFails: true });
+    const started = await s.owner.start(s.input());
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'failed');
+    assert.deepEqual(started.error, {
+      message: SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+    });
+    assert.ok(s.events.includes('logoff main1'));
+    assert.equal(s.store.finished[0]?.state, 'failed');
+    assert.equal(
+      (await s.owner.get(started.handle, OWNER))?.error?.message,
+      SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+    );
+  });
+
+  it('the child exits before ready: recorded failed and logged off', async () => {
+    const s = stand();
+    const answer = s.owner.start(s.input());
+    await until(() => s.runner.children.length === 1);
+    s.runner.children[0]?.exit(1);
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'failed');
+    assert.deepEqual(started.error, {
+      message: SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+    });
+    assert.ok(s.events.includes('logoff main1'));
+  });
+
+  it('a runner that fails before ready (QuickJS not started): recorded failed (script_runner_unavailable)', async () => {
+    const s = stand();
+    const answer = s.owner.start(s.input());
+    await until(() => s.runner.children.length === 1);
+    s.runner.children[0]?.failed('the script runner could not start QuickJS');
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'failed');
+    assert.deepEqual(started.error, {
+      message: SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+    });
+    assert.ok(s.events.includes('logoff main1'));
+  });
+
+  it("an owner mismatch: the run's connection authenticates as another user — failed, logged off, no fork", async () => {
+    const s = stand({ runUser: 'SOMEONE_ELSE' });
+    const started = await s.owner.start(s.input());
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'failed');
+    assert.deepEqual(started.error, { message: SCRIPT_OWNER_MISMATCH_WORDS });
+    assert.equal(s.events.includes('fork'), false);
+    assert.ok(s.events.includes('logoff main1'));
+  });
+
+  it("an unknown user on the run's connection is a mismatch too", async () => {
+    const s = stand({ runUser: undefined });
+    const started = await s.owner.start(s.input());
+    assert.ok('handle' in started);
+    assert.deepEqual(started.error, { message: SCRIPT_OWNER_MISMATCH_WORDS });
+  });
+
+  it("the run's connection cannot be opened: failed (fresh_connection_unavailable)", async () => {
+    const s = stand({ connectFails: true });
+    const started = await s.owner.start(s.input());
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'failed');
+    assert.deepEqual(started.error, {
+      message: FRESH_CONNECTION_UNAVAILABLE_WORDS,
+    });
+    assert.equal(s.events.includes('fork'), false);
+  });
+
+  it('a stop while the connection is pending wins: the connect is only awaited for cleanup', async () => {
+    const connect = deferred();
+    const s = stand({ connectGate: connect.promise });
+    const answer = s.owner.start(s.input());
+    await until(() => s.events.includes('connection'));
+    const handle = (await s.owner.list(OWNER))[0]?.handle ?? '';
+    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    connect.resolve();
+    assert.deepEqual(await stopped, { handle, state: 'stopped' });
+    const started = await answer;
+    assert.ok('handle' in started && started.state === 'stopped');
+    assert.equal(s.events.includes('fork'), false);
+    assert.equal(s.events.includes('owner check'), false);
+  });
+
+  for (const [ending, end, stoppedBy] of [
+    [
+      'a stop',
+      (s: ReturnType<typeof stand>, handle: string) =>
+        s.owner.stop(handle, OWNER, 'stop'),
+      'stop',
+    ],
+    [
+      'the session close',
+      (s: ReturnType<typeof stand>) =>
+        s.owner.cutBy(s.instance, 'session_closed'),
+      'session_closed',
+    ],
+    [
+      'the shutdown',
+      (s: ReturnType<typeof stand>) => {
+        s.owner.killAll();
+        return Promise.resolve();
+      },
+      'host_shutdown',
+    ],
+  ] as const) {
+    it(`a start that never reports ready is listed starting and ended by ${ending}`, async () => {
+      const s = stand();
+      const answer = s.owner.start(s.input());
+      await until(() => s.runner.children.length === 1);
+      const listed = await s.owner.list(OWNER);
+      assert.equal(listed.length, 1);
+      assert.equal(listed[0]?.state, 'starting');
+      const handle = listed[0]?.handle ?? '';
+      assert.equal((await s.owner.get(handle, OWNER))?.state, 'starting');
+      await end(s, handle);
+      const started = await answer;
+      assert.ok('handle' in started);
+      assert.equal(started.state, 'stopped');
+      const kept = await s.owner.get(handle, OWNER);
+      assert.equal(kept?.stopped_by, stoppedBy);
+      // Killed with SIGKILL (the shutdown's kill is idempotent: it may come twice).
+      const kills = s.runner.children[0]?.kills ?? [];
+      assert.ok(kills.length >= 1);
+      assert.ok(kills.every((signal) => signal === 'SIGKILL'));
+      assert.equal(s.owner.liveChildren(), 0);
+    });
+  }
+
+  it('refused at the limit with nothing more reserved', async () => {
+    const s = stand();
+    for (let i = 0; i < 16; i += 1) {
+      await s.store.inner.reserve(OWNER, new Date().toISOString());
+    }
+    const refused = await s.owner.start(s.input());
+    assert.deepEqual(refused, { refused: 'script_run_limit', limit: 16 });
+    assert.equal(s.events.includes('connection'), false);
+  });
+
+  it('refused once the shutdown began, before anything is reserved', async () => {
+    const s = stand();
+    latch();
+    try {
+      assert.deepEqual(await s.owner.start(s.input()), { refused: 'shutdown' });
+      assert.deepEqual(s.events, []);
+    } finally {
+      resetProcessLatchForTests();
+    }
+  });
+});

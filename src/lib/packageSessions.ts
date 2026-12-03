@@ -83,6 +83,24 @@ export function registerFreshConnectionFactory(
 }
 
 /**
+ * Makes `fresh` — a connection `openFreshConnection` opened from `from` — a
+ * source of fresh connections as `from` is: a connection the host's
+ * `freshConnection` returned gets the same factory (a sibling the factory
+ * built has its own record already). A script run's main connection
+ * (spec §5.6) opens its long reads' and lock sessions' this way, as the
+ * instance's does.
+ */
+export function inheritFreshConnectionFactory(
+  from: object,
+  fresh: object,
+): void {
+  const factory = hostFactories.get(from);
+  if (factory !== undefined && !hostFactories.has(fresh)) {
+    hostFactories.set(fresh, factory);
+  }
+}
+
+/**
  * A connection of its own, ready for requests, decided from a registry keyed
  * by the connection object — never from the connection's configuration
  *:

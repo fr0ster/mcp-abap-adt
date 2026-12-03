@@ -91,6 +91,13 @@ export class FakeChild extends EventEmitter implements RunnerChild {
   readonly kills: string[] = [];
   /** `false`: `kill()` fails and the child stays alive. */
   killable = true;
+  /**
+   * Windows: the first kill terminates the process at once, its `exit` is
+   * reported a few turns later, and a kill sent meanwhile answers `false`
+   * (the process is already gone) — measured on the CI's Windows cell.
+   */
+  windowsKill = false;
+  private killed = false;
 
   constructor(private readonly events: string[] = []) {
     super();
@@ -109,6 +116,12 @@ export class FakeChild extends EventEmitter implements RunnerChild {
   kill(signal: NodeJS.Signals): boolean {
     this.kills.push(signal);
     if (!this.killable) return false;
+    if (this.windowsKill) {
+      if (this.killed) return false;
+      this.killed = true;
+      setImmediate(() => setImmediate(() => this.exit(1, null)));
+      return true;
+    }
     queueMicrotask(() => this.exit(null, signal));
     return true;
   }

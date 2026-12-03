@@ -250,6 +250,8 @@ export class ScriptRun {
   private stepPending = false;
   private child: RunnerChild | undefined;
   private exitSeen = false;
+  /** A kill was sent and taken: the child's end is awaited, not killed again. */
+  private killSent = false;
   private exited: Promise<void> = Promise.resolve();
   private onReady:
     | ((outcome: 'ready' | 'gone' | 'malformed') => void)
@@ -619,9 +621,13 @@ export class ScriptRun {
 
   private killChild(): boolean {
     const child = this.child;
-    if (child === undefined || this.exitSeen) return true;
+    if (child === undefined || this.exitSeen || this.killSent) return true;
     try {
-      return child.kill('SIGKILL');
+      // On Windows a second kill of a process already terminated answers
+      // false before its exit is reported (measured on CI): once a kill was
+      // taken, the end is awaited, never judged by another kill.
+      this.killSent = child.kill('SIGKILL');
+      return this.killSent;
     } catch {
       return false;
     }

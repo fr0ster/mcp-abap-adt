@@ -87,6 +87,22 @@ describe('a script run ends', () => {
     assert.equal('result' in (kept ?? {}), false);
   });
 
+  it('a stop where a second kill answers false before the exit (Windows) waits for the exit, no cleanup failure', async () => {
+    const s = stand();
+    const { handle, child } = await running(s);
+    child.windowsKill = true;
+    assert.deepEqual(await s.owner.stop(handle, OWNER, 'stop'), {
+      handle,
+      state: 'stopped',
+    });
+    // One kill taken; the cleanup awaited the exit instead of killing again.
+    assert.deepEqual(child.kills, ['SIGKILL']);
+    assert.equal(s.owner.liveChildren(), 0);
+    const kept = await s.owner.get(handle, OWNER);
+    assert.equal(kept?.state, 'stopped');
+    assert.equal('cleanup_failures' in (kept ?? {}), false);
+  });
+
   it('a stop in running with a call in flight aborts it and does not wait for it', async () => {
     const s = stand();
     const { handle, child } = await running(s);

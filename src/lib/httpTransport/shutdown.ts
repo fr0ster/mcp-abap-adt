@@ -21,6 +21,7 @@
 import {
   installShutdownSequence,
   logOffAtOnce,
+  type ScriptRunChildren,
   type ShutdownProcess,
 } from '../shutdownSequence';
 
@@ -40,6 +41,8 @@ export interface TransportShutdownOptions {
   processLike: ShutdownProcess;
   /** `--shutdown-timeout` in milliseconds; absent: none. */
   shutdownTimeoutMs?: number | undefined;
+  /** The host's script runs: every child killed at the start and at the forced close. */
+  scriptRuns?: ScriptRunChildren | undefined;
 }
 
 /** Installs the triggers and answers the sequence, for a caller that shuts down for its own reason. */
@@ -53,7 +56,7 @@ export function installTransportShutdown(
     },
     run: async (step) => {
       step('the logoffs');
-      await logOffAtOnce();
+      await logOffAtOnce(options.scriptRuns);
       options.release?.();
       return { lines: [] };
     },
@@ -61,5 +64,6 @@ export function installTransportShutdown(
     stderr: options.stderr,
     processLike: options.processLike,
     shutdownTimeoutMs: options.shutdownTimeoutMs,
+    scriptRuns: options.scriptRuns,
   });
 }

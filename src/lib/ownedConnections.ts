@@ -134,10 +134,34 @@ const answeringFor = new WeakMap<object, Set<Promise<void>>>();
 const ownerScope = new AsyncLocalStorage<object>();
 /** Each recorded connection's owner, kept past its end for `refuseWhenClosed`. */
 const owners = new WeakMap<OwnedConnection, object | undefined>();
+/**
+ * Owners whose connections stay owned until their logoff COMPLETED
+ * (`retainUntilLogoffCompleted`): a script run's.
+ */
+const retaining = new WeakSet<object>();
 
 /** The fixed words of a close that failed. */
 export const CLOSE_FAILED_WORDS =
   '[MCP] A connection the server owns could not be closed (its logoff was not written)';
+
+/**
+ * Keeps every connection `owner` owns in the owned set until its logoff
+ * completed (`logoffCompleted`), not only until its end began: a logoff not
+ * written, or written and not answered, leaves the connection owned —
+ * listed by `ownedConnections(owner)` and reached by `forceClose()` — so
+ * recording that its logoff did not complete never gives it up (a script
+ * run's cleanup, spec §5.4 D4). Other owners' connections leave the set
+ * when their end begins, as before.
+ */
+export function retainUntilLogoffCompleted(owner: object): void {
+  retaining.add(owner);
+}
+
+/** Whether `connection`'s owner keeps it owned until its logoff completed. */
+function retained(connection: OwnedConnection): boolean {
+  const owner = owners.get(connection);
+  return owner !== undefined && retaining.has(owner);
+}
 
 /** Runs `fn` with `owner` as the instance a connection opened inside belongs to. */
 export function runAsOwner<T>(owner: object, fn: () => T): T {
@@ -247,7 +271,9 @@ export function endConnection(
 ): Promise<void> {
   const running = ending.get(connection);
   if (running) return running;
-  owned.delete(connection);
+  // A retained connection leaves the set only once its logoff completed
+  // (`followAnswer`).
+  if (!retained(connection)) owned.delete(connection);
   let complete: (completed: boolean) => void = () => {};
   completions.set(
     connection,
@@ -321,6 +347,7 @@ function followAnswer(
     }
     const listeners = completed ? (logoffListeners.get(connection) ?? []) : [];
     logoffListeners.delete(connection);
+    if (completed) owned.delete(connection);
     for (const listener of listeners) {
       try {
         listener();

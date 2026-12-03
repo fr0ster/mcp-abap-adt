@@ -53,13 +53,34 @@ import { child } from './thrownValue';
  * (`logoffsAnswered`: the connection's `flushGoodbye()`, no timer, the answer
  * not read); it waits for no tool.
  */
-export async function logOffAtOnce(): Promise<void> {
+export async function logOffAtOnce(
+  scriptRuns?: ScriptRunChildren,
+): Promise<void> {
+  killScriptRuns(scriptRuns);
   const written = forceClose();
   interrupt();
   await written;
   // The orderly end: no socket closes before its logoff is answered — SAP
   // ends a security session only once it received the logoff whole.
   await logoffsAnswered();
+}
+
+/**
+ * The host's owner of script runs (`ScriptRunOwner`), as the shutdown sees
+ * it: `killAll()` stops every run it holds (`stopped_by: 'host_shutdown'`)
+ * and kills every child it owns, synchronously — idempotent.
+ */
+export interface ScriptRunChildren {
+  killAll(): void;
+}
+
+/** Kills every script run's child, synchronously; a throw changes nothing of the shutdown. */
+function killScriptRuns(scriptRuns: ScriptRunChildren | undefined): void {
+  try {
+    scriptRuns?.killAll();
+  } catch {
+    // The logoffs go on: a child left alive ends itself with its parent.
+  }
 }
 
 /** A listener as Node's own contract takes one (`EventEmitter.on`). */
@@ -130,6 +151,11 @@ export interface ShutdownSequenceOptions {
   onStdinEnd?: boolean | undefined;
   /** `--shutdown-timeout` in milliseconds: the forced close after this long. Absent: none. */
   shutdownTimeoutMs?: number | undefined;
+  /**
+   * The host's script runs: every child killed in the trigger's tick, right
+   * after the latch, and again at the forced close. Absent: none.
+   */
+  scriptRuns?: ScriptRunChildren | undefined;
 }
 
 /** The forced close's line for a tool still running. */
@@ -188,6 +214,7 @@ export function installShutdownSequence(
       // Read before the logoffs: what was pending when the waiting ended.
       const tools = pending();
       const step = currentStep;
+      killScriptRuns(options.scriptRuns);
       await forceClose();
       for (const name of tools) stderr(stillRunningLine(name));
       if (step !== undefined) stderr(cutShortLine(step));
@@ -209,6 +236,8 @@ export function installShutdownSequence(
     if (running === undefined) {
       // First, in this tick: no call is admitted from here on.
       latch();
+      // Every script run's child, in the same tick (spec §5.5).
+      killScriptRuns(options.scriptRuns);
       options.begin?.();
       if (options.shutdownTimeoutMs !== undefined) {
         timer = setTimeout(() => {

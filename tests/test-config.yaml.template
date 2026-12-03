@@ -1366,6 +1366,26 @@ outline_cloud_read:
         # cloud: needed — a delivered program readable on the cloud system.
         program_name: ""
 
+# Script runs, live (RunScript / HandlerScriptRun, GetScriptRun /
+# HandlerScriptGet, StopScript / HandlerScriptStop). The read case: a script
+# searches a package and counts the methods of two classes in it, read only —
+# name the shared package and two shared classes in it that declare a method
+# (shared_dependencies; both below exist on premise and on the cloud). Empty
+# package_name or not two class_names: the case is skipped, naming the
+# reason. The write case needs no keys: it creates its own class in $TMP on
+# premise and in environment.default_package on the cloud.
+# Read by coverage/scriptRuns.live.test.ts. onprem and cloud.
+script_runs:
+  test_cases:
+    - name: "outline_method_counts"
+      description: "A script counts the methods of two shared classes in the shared package"
+      params:
+        # onprem, cloud: needed — shared_dependencies.package of that system.
+        package_name: "ZMCP_SHARED"              # ← CHANGE: the shared package
+        # onprem, cloud: needed — two shared classes in that package, each
+        # declaring at least one method.
+        class_names: ["ZMCP_SHR_PROF_CLS", "ZMCP_SHR_DUMP_CLS"]
+
 # The ABAP keyword documentation, read only (GetAbapKeywordDocumentation,
 # compact HandlerSystem keyword_documentation): the keyword a query asks for.
 # Read by coverage/keywordDocumentation.live.test.ts. onprem, cloud.

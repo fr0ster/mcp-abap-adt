@@ -1,0 +1,611 @@
+/**
+ * Script runs, live (spec §9 Live), on both systems: a model's script runs
+ * in the real runner — a QuickJS child forked under the permission flags,
+ * as the launchers fork it — and calls the session's tools on a real SAP
+ * system through the server's own dispatch:
+ *
+ * - `RunScript`: a script searches the shared package (`GetPackageContents`),
+ *   reads the outlines of two shared classes in it (`GetObjectOutline`) and
+ *   returns each one's method count. Read only: the classes are the shared
+ *   ones the suites already have (`shared_dependencies.classes`), named by
+ *   the case `script_runs` / `outline_method_counts`; nothing is created.
+ * - `HandlerScriptRun`: a script takes a class's lock (`HandlerLock`),
+ *   writes its source under the handle it got (`HandlerUpdate` with
+ *   `lock_handle`) and releases the lock (`HandlerLock` `unlock`). The class
+ *   is the test's own — its name read free before its create, recorded for
+ *   cleanup before it, deleted after and read absent — in `$TMP` on premise
+ *   and in the configured package on the cloud (`ownPackage`).
+ *
+ * Each case asserts what the script returned (the run's `result`) and the
+ * run's end as `GetScriptRun` / `HandlerScriptGet` reads it — `finished`,
+ * no error, no cleanup failure, the calls the script made — then discards
+ * the run with `StopScript` / `HandlerScriptStop` and reads it gone.
+ *
+ * **Where the calls go.** The suite is a `liveSuite`; its cases go to an
+ * in-process server of their own (`useLiveRunner`), as in
+ * `backgroundRuns.live.test.ts`: the full and the compact sets on a guarded
+ * connection opened as `liveSuite`'s runner opens one, given an owner of
+ * script runs as the launchers give theirs — the in-memory store and the
+ * runner of `@mcp-abap-adt/script-runs`, its launch configuration resolved
+ * once — the runs' owner's user the SAP user of that connection
+ * (`scriptRunPrincipal`). A run's own connection, and the lock session its
+ * script opens, are the connection's guarded siblings (the fresh-connection
+ * factory registered for it). The server is reached over an in-memory MCP
+ * transport (`McpSession`): no SDK client, so no request timer.
+ *
+ * **What is waited on.** A run's end is waited for on the store — its
+ * terminal record kept (`finish`), after the run's cleanup logged its
+ * connections off — never polled and never timed; then it is read once.
+ *
+ * The script-run tools have no unit pins yet, so they have no ledger row
+ * and stay in `coverage-debt.json`: every call here goes through
+ * `livePrepare`, which records no coverage key (a `liveCall` of a key
+ * without a row is an orphan to the coverage guard).
+ */
+
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { compactToolSet } from '../../../../compact/src/launcher';
+import { scriptRunner } from '../../../../script-runs/src/host';
+import { InMemoryScriptRuns } from '../../../../script-runs/src/InMemoryScriptRuns';
+import {
+  launchConfiguration,
+  SCRIPT_RUNS_UNSUPPORTED,
+  scriptRunsSupported,
+} from '../../../../script-runs/src/launch';
+import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
+import type {
+  IScriptRuns,
+  ScriptRunAnswer,
+  ScriptRunOwnerKey,
+} from '../../../lib/scriptRuns/contract';
+import { sapUserOf } from '../../../lib/scriptRuns/identity';
+import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import { fullToolSet } from '../../../lib/toolSet';
+import type { SystemKind } from '../../helpers/servedTools';
+import { getTestDestination } from '../helpers/authHelpers';
+import { configuredSystemKind, getTestCase } from '../helpers/configHelpers';
+import {
+  deleteRecorded,
+  expectAbsent,
+  expectNameFree,
+  type LiveAnswer,
+  type LiveRunner,
+  liveAnswerOf,
+  livePrepare,
+  liveSuite,
+  recordCreated,
+  useLiveRunner,
+} from '../helpers/live';
+import { assertEquals } from '../helpers/liveAssert';
+import { endTestConnection, trackConnection } from '../helpers/openConnections';
+import { primeSystemContext } from '../helpers/primeSystemContext';
+import {
+  type GuardedConnection,
+  guardedTestConnection,
+} from '../helpers/refusalGuard';
+import { skipRunningTest } from '../helpers/runningTest';
+import { McpSession } from '../helpers/testers/hardMode';
+import { member, onRequest, ownPackage, succeeded } from './ownObjects';
+
+// ---------------------------------------------------------------------------
+// The store: the launchers' in-memory store, each run's end awaitable
+
+/** A promise and its resolve, settled by the code under test. */
+interface Deferred {
+  readonly promise: Promise<void>;
+  resolve(): void;
+}
+
+function deferred(): Deferred {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+/**
+ * `InMemoryScriptRuns`, as the launchers' owner holds it, with each run's
+ * terminal record awaitable: a run's end is waited for on the store, never
+ * polled.
+ */
+class ObservedScriptRuns implements IScriptRuns {
+  private readonly kept = new InMemoryScriptRuns();
+  private readonly ends = new Map<string, Deferred>();
+
+  private endOf(handle: string): Deferred {
+    const known = this.ends.get(handle);
+    if (known !== undefined) return known;
+    const made = deferred();
+    this.ends.set(handle, made);
+    return made;
+  }
+
+  /** Settles once the run `handle`'s terminal record was asked for. */
+  ended(handle: string): Promise<void> {
+    return this.endOf(handle).promise;
+  }
+
+  reserve(owner: ScriptRunOwnerKey, startedAt: string) {
+    return this.kept.reserve(owner, startedAt);
+  }
+
+  begin(handle: string) {
+    return this.kept.begin(handle);
+  }
+
+  async finish(
+    handle: string,
+    answer: ScriptRunAnswer,
+  ): Promise<'kept' | 'refused'> {
+    try {
+      return await this.kept.finish(handle, answer);
+    } finally {
+      this.endOf(handle).resolve();
+    }
+  }
+
+  get(handle: string, owner: ScriptRunOwnerKey) {
+    return this.kept.get(handle, owner);
+  }
+
+  list(owner: ScriptRunOwnerKey) {
+    return this.kept.list(owner);
+  }
+
+  discard(handle: string, owner: ScriptRunOwnerKey) {
+    return this.kept.discard(handle, owner);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The in-process server, and its runner
+
+class LiveScriptServer extends BaseMcpServer {
+  use(connection: IAbapConnection, destination: string): void {
+    this.setConnectionContext({
+      kind: 'injected',
+      connection,
+      // An RFC connection answers no URL: the host states the system a run
+      // is kept for, here the destination, which names one system.
+      system: destination,
+      destination,
+    });
+  }
+  register(): void {
+    const context = noConnectionContext();
+    this.registerHandlers(
+      new CompositeHandlersRegistry(
+        [fullToolSet, compactToolSet].flatMap((toolSet) =>
+          toolSet.groups(context, 'stdio', { dataTools: true }),
+        ),
+      ),
+    );
+  }
+}
+
+const silent = { info() {}, debug() {}, warn() {}, error() {} };
+
+/** The served runs' store, while the suite's server runs. */
+let served: ObservedScriptRuns | undefined;
+
+function runs(): ObservedScriptRuns {
+  if (served === undefined) throw new Error('no server: inside the suite only');
+  return served;
+}
+
+/**
+ * The runner of the suite: the configured destination's guarded connection
+ * (as `liveSuite`'s runner opens it), injected into an in-process server
+ * serving the full and the compact sets with an owner of script runs; every
+ * call goes through the server's dispatch. The connection's fresh
+ * connections are the test's guarded siblings.
+ */
+async function serverRunner(system: SystemKind): Promise<LiveRunner> {
+  const destination = await getTestDestination();
+  if (destination === null) {
+    throw new Error('the test config names no destination');
+  }
+  const open = () =>
+    guardedTestConnection(destination.settings, destination.credential, {
+      kind: system,
+    });
+  const connection = trackConnection(open());
+  await connection.connect();
+  await primeSystemContext(connection);
+  const user = await sapUserOf(connection);
+  if (user === undefined) {
+    throw new Error('SAP names no user for the configured destination');
+  }
+
+  const own: GuardedConnection[] = [];
+  registerFreshConnectionFactory(connection, async () => {
+    const fresh = open();
+    own.push(fresh);
+    return fresh;
+  });
+
+  const store = new ObservedScriptRuns();
+  const owner = new ScriptRunOwner({
+    store,
+    runner: scriptRunner(launchConfiguration()),
+  });
+  const server = new LiveScriptServer({
+    name: 'live-script-runs',
+    logger: silent,
+    systemType: system,
+    systemContextResolver: defaultSystemContextResolver,
+    scriptRunOwner: owner,
+    scriptRunPrincipal: user,
+  });
+  server.use(connection, destination.destination);
+  server.register();
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  // No SDK Client: it arms a request timer on every call, and a live step
+  // waits on SAP for as long as SAP takes (noSdkClientTimer.test.ts).
+  const client = new McpSession(clientSide);
+  await server.connect(serverSide);
+  await client.initialize();
+
+  served = store;
+  return {
+    system,
+    user: destination.settings.username ?? '',
+    connection: () => connection,
+    call: async (tool, args) => liveAnswerOf(await client.callTool(tool, args)),
+    close: async () => {
+      served = undefined;
+      await client.close();
+      await server.terminalClose();
+      // The host's shutdown: no child outlives the suite.
+      owner.killAll();
+      // A fresh connection the server did not log off (none, when every
+      // run ended its cleanup) is logged off here.
+      for (const fresh of own) {
+        if (fresh.isConnected()) await endTestConnection(fresh);
+      }
+    },
+  };
+}
+
+/** The configured system, inside a `liveSuite` that runs on it. */
+function configuredSystem(): SystemKind {
+  const kind = configuredSystemKind();
+  if (kind !== 'onprem' && kind !== 'cloud') {
+    throw new Error(`no system this suite runs on is configured: ${kind}`);
+  }
+  return kind;
+}
+
+/**
+ * The cases of the enclosing describe go to the script-run server: its
+ * runner is the suite's from before them until after them, when `cleanup`
+ * runs on it first, then it is closed and its connection logged off. On a
+ * Node that cannot launch the runner no server is started; each case skips.
+ */
+function servedWithScriptRuns(cleanup: () => Promise<void>): void {
+  let runner: LiveRunner | undefined;
+  before(async () => {
+    if (!scriptRunsSupported()) return;
+    runner = await serverRunner(configuredSystem());
+    useLiveRunner(runner);
+  });
+  after(async () => {
+    const ending = runner;
+    runner = undefined;
+    if (ending === undefined) return;
+    try {
+      await cleanup();
+    } finally {
+      useLiveRunner(undefined);
+      await ending.close();
+      await endTestConnection(ending.connection());
+    }
+  });
+}
+
+/** Whether the case can run here; else it skips with the reason. */
+function scriptRunsHere(): boolean {
+  if (scriptRunsSupported()) return true;
+  skipRunningTest(SCRIPT_RUNS_UNSUPPORTED);
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// The runs and their answers
+
+/** The JSON of an answer. */
+function payloadOf(answer: LiveAnswer): unknown {
+  return JSON.parse(answer.text);
+}
+
+/** The tools of one family: the full set's or the compact set's. */
+interface ScriptTools {
+  readonly run: string;
+  readonly get: string;
+  readonly stop: string;
+}
+
+const FULL: ScriptTools = {
+  run: 'RunScript',
+  get: 'GetScriptRun',
+  stop: 'StopScript',
+};
+const COMPACT: ScriptTools = {
+  run: 'HandlerScriptRun',
+  get: 'HandlerScriptGet',
+  stop: 'HandlerScriptStop',
+};
+
+/**
+ * Runs `script` with `tools.run` and answers the run's document once it
+ * ended, as `tools.get` reads it: started `running`, its end waited for on
+ * the store.
+ */
+async function ranToItsEnd(
+  tools: ScriptTools,
+  script: string,
+): Promise<{ handle: string; run: unknown }> {
+  const started = payloadOf(
+    succeeded(tools.run, await livePrepare(tools.run, { script })),
+  );
+  const handle = member(started, 'handle');
+  if (typeof handle !== 'string' || handle === '') {
+    throw new Error(
+      `${tools.run} answered no handle: ${JSON.stringify(started)}`,
+    );
+  }
+  assertEquals(
+    { state: member(started, 'state'), error: member(started, 'error') },
+    { state: 'running', error: undefined },
+  );
+  await runs().ended(handle);
+  const read = payloadOf(
+    succeeded(tools.get, await livePrepare(tools.get, { handle })),
+  );
+  assert.equal(member(read, 'handle'), handle);
+  return { handle, run: read };
+}
+
+/**
+ * The run ended `finished` with `calls` tool calls, no error, no cleanup or
+ * store failure; its result is answered.
+ */
+function finishedResult(run: unknown, calls: number): unknown {
+  assertEquals(
+    {
+      state: member(run, 'state'),
+      error: member(run, 'error'),
+      calls: member(run, 'calls'),
+      cleanup_failures: member(run, 'cleanup_failures'),
+      store_failure: member(run, 'store_failure'),
+    },
+    {
+      state: 'finished',
+      error: undefined,
+      calls,
+      cleanup_failures: undefined,
+      store_failure: undefined,
+    },
+  );
+  return member(run, 'result');
+}
+
+/** The ended run is discarded by `tools.stop`, then read "not available". */
+async function discarded(tools: ScriptTools, handle: string): Promise<void> {
+  const stopped = payloadOf(
+    succeeded(tools.stop, await livePrepare(tools.stop, { handle })),
+  );
+  assertEquals(stopped, { handle, state: 'discarded' });
+  const gone = await livePrepare(tools.get, { handle });
+  assert.equal(gone.isError, true, gone.text);
+  assert.equal(member(payloadOf(gone), 'error'), 'script_run_not_available');
+}
+
+// ---------------------------------------------------------------------------
+// The read case: its configuration, and the counts read directly
+
+/** The package and the two shared classes the read case names, or why not. */
+function outlineCase():
+  | { packageName: string; classNames: [string, string] }
+  | { skipped: string } {
+  const key = 'script_runs.test_cases[name=outline_method_counts].params';
+  const params = getTestCase('script_runs', 'outline_method_counts')?.params;
+  const packageName = member(params, 'package_name');
+  const classNames = member(params, 'class_names');
+  if (typeof packageName !== 'string' || packageName === '') {
+    return { skipped: `${key}.package_name is not set` };
+  }
+  if (
+    !Array.isArray(classNames) ||
+    classNames.length !== 2 ||
+    !classNames.every((name) => typeof name === 'string' && name !== '')
+  ) {
+    return { skipped: `${key}.class_names does not name two classes` };
+  }
+  const [first, second] = classNames.map((name) => String(name).toUpperCase());
+  if (first === undefined || second === undefined) {
+    return { skipped: `${key}.class_names does not name two classes` };
+  }
+  return {
+    packageName: packageName.toUpperCase(),
+    classNames: [first, second],
+  };
+}
+
+/** A class's methods as its outline states them: its `CLAS/OM` components. */
+async function methodCount(className: string): Promise<number> {
+  const answer = succeeded(
+    `GetObjectOutline ${className}`,
+    await livePrepare('GetObjectOutline', {
+      object_type: 'CLAS/OC',
+      object_name: className,
+      detail: 'medium',
+    }),
+  );
+  const children = member(member(payloadOf(answer), 'outline'), 'children');
+  if (!Array.isArray(children)) {
+    throw new Error(
+      `the outline of ${className} has no children: ${answer.text}`,
+    );
+  }
+  return children.filter((child) => member(child, 'type') === 'CLAS/OM').length;
+}
+
+/**
+ * The read script: the package searched, each named class found in it, its
+ * outline read and its methods counted, the counts returned by name.
+ */
+function outlineScript(packageName: string, classNames: readonly string[]) {
+  return `
+const packageName = ${JSON.stringify(packageName)};
+const classNames = ${JSON.stringify(classNames)};
+const textOf = (answer) => answer.content[0].text;
+const listed = await mcp.call('GetPackageContents', { package_name: packageName, detail: 'medium' });
+if (listed.isError) throw new Error('GetPackageContents: ' + textOf(listed));
+const objects = JSON.parse(textOf(listed));
+const counts = {};
+for (const name of classNames) {
+  if (!objects.some((object) => object.name === name && object.type.startsWith('CLAS'))) {
+    throw new Error(name + ' is not in ' + packageName);
+  }
+  const read = await mcp.call('GetObjectOutline', { object_type: 'CLAS/OC', object_name: name, detail: 'medium' });
+  if (read.isError) throw new Error('GetObjectOutline ' + name + ': ' + textOf(read));
+  counts[name] = JSON.parse(textOf(read)).outline.children.filter((child) => child.type === 'CLAS/OM').length;
+}
+return counts;
+`;
+}
+
+// ---------------------------------------------------------------------------
+// The write case: its own class
+
+const SUFFIX = randomBytes(2).toString('hex').toUpperCase();
+const CLASS = `ZMCP_SR${SUFFIX}`;
+const MARKER = 'lv_script_wrote';
+
+/** The class's source the script writes: it declares the marker. */
+const WRITTEN_SOURCE = [
+  `CLASS ${CLASS.toLowerCase()} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
+  '  PUBLIC SECTION.',
+  `    DATA ${MARKER} TYPE i.`,
+  'ENDCLASS.',
+  `CLASS ${CLASS.toLowerCase()} IMPLEMENTATION.`,
+  'ENDCLASS.',
+].join('\n');
+
+/**
+ * The write script: the class locked, its source written under the handle
+ * the lock gave, the lock released whatever the write answered; what each
+ * step answered returned.
+ */
+function writeScript(): string {
+  return `
+const className = ${JSON.stringify(CLASS)};
+const onRequest = ${JSON.stringify(onRequest())};
+const textOf = (answer) => answer.content[0].text;
+const locked = await mcp.call('HandlerLock', { object_type: 'CLASS', object_name: className });
+if (locked.isError) throw new Error('HandlerLock: ' + textOf(locked));
+const handle = JSON.parse(textOf(locked)).lock_handle;
+let written;
+try {
+  written = await mcp.call('HandlerUpdate', {
+    object_type: 'CLASS',
+    class_name: className,
+    source_code: ${JSON.stringify(WRITTEN_SOURCE)},
+    lock_handle: handle,
+    ...onRequest,
+  });
+} finally {
+  const unlocked = await mcp.call('HandlerLock', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: handle });
+  if (unlocked.isError) throw new Error('HandlerLock unlock: ' + textOf(unlocked));
+}
+if (written.isError) throw new Error('HandlerUpdate: ' + textOf(written));
+return { locked: typeof handle === 'string' && handle !== '', written: true, unlocked: true };
+`;
+}
+
+// ---------------------------------------------------------------------------
+// The cases
+
+liveSuite(['onprem', 'cloud'], 'Script runs', () => {
+  servedWithScriptRuns(async () => {
+    await deleteRecorded();
+    await expectAbsent({ tool: 'GetClass', args: { class_name: CLASS } });
+  });
+
+  it("RunScript: a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {
+    if (!scriptRunsHere()) return;
+    const named = outlineCase();
+    if ('skipped' in named) {
+      skipRunningTest(named.skipped);
+      return;
+    }
+    const { packageName, classNames } = named;
+    const { handle, run } = await ranToItsEnd(
+      FULL,
+      outlineScript(packageName, classNames),
+    );
+    // One search and two outline reads.
+    const result = finishedResult(run, 3);
+
+    // The counts the outlines state, read directly: each class has a method.
+    const expected: Record<string, number> = {};
+    for (const name of classNames) {
+      const count = await methodCount(name);
+      assert.ok(count > 0, `${name}: its outline states no method`);
+      expected[name] = count;
+    }
+    assertEquals(result, expected);
+
+    await discarded(FULL, handle);
+  });
+
+  describe('a write under a lock the script takes', () => {
+    before(async () => {
+      if (!scriptRunsSupported()) return;
+      await expectNameFree({ tool: 'GetClass', args: { class_name: CLASS } });
+      recordCreated('DeleteClass', { class_name: CLASS, ...onRequest() });
+      succeeded(
+        'CreateClass',
+        await livePrepare('CreateClass', {
+          class_name: CLASS,
+          package_name: ownPackage(),
+          description: 'MCP script run live case',
+          ...onRequest(),
+        }),
+      );
+    });
+
+    it('HandlerScriptRun: a script locks its class, writes it under the handle and unlocks it', async () => {
+      if (!scriptRunsHere()) return;
+      const { handle, run } = await ranToItsEnd(COMPACT, writeScript());
+      // The lock, the write and the unlock.
+      assertEquals(finishedResult(run, 3), {
+        locked: true,
+        written: true,
+        unlocked: true,
+      });
+
+      // The write is the class's inactive source.
+      const read = succeeded(
+        'GetClass inactive',
+        await livePrepare('GetClass', {
+          class_name: CLASS,
+          version: 'inactive',
+        }),
+      );
+      assert.ok(read.text.includes(`DATA ${MARKER} TYPE i.`), read.text);
+
+      await discarded(COMPACT, handle);
+    });
+  });
+});

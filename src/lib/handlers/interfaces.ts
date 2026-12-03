@@ -112,7 +112,7 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    * to the background runs, or is a script tool itself. Absent: the tool is
    * callable from a script (a `connectionless` entry is excluded
    * whatever this says). **A new entry decides its script eligibility** — a
-   * tool of the sets with no decision in `scriptEligibility.test.ts`'s
+   * tool of the sets with no decision in `eligibility.test.ts`'s
    * table fails it. See `scriptEligible`.
    */
   readonly scriptExcluded?: ScriptExclusion;

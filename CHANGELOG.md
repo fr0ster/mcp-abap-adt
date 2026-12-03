@@ -20,6 +20,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `relative_to: "include"`, line 1 is the include's first line. No change
   to how the server applies a diff.
 
+### Changed
+
+- **Shorter partial-source tool definitions.** Reduced the descriptions and
+  JSON input schemas of `GetObjectOutline`, `GetSourcePart` and
+  `UpdateSourcePart`, keeping the call guidance and every validation rule.
+  Measured as tool description plus compact JSON Schema (characters, on
+  premise, before server-added transport and read-envelope metadata):
+  `GetObjectOutline` 2,383 to 1,383 (334 + 2,049 to 98 + 1,285),
+  `GetSourcePart` 2,947 to 1,857 (348 + 2,599 to 107 + 1,750), and
+  `UpdateSourcePart` 3,147 to 1,913 (450 + 2,697 to 196 + 1,717).
+  Shared detail, read-version and read-envelope wording is shorter across
+  their consumers, including the compact partial-source tools. The part
+  diff example and the distinction between part and include line numbering
+  remain explicit; accepted arguments and tool behavior are unchanged.
+
 ## [26.1.0] - 2026-12-02
 
 A minor: source code is changed in parts. A model that read a part of a large object sends a

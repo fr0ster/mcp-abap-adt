@@ -34,7 +34,7 @@ per request.
 - `background` — Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. false: the call answers the result itself. Applies to the repository reads: object_type PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, TABLE_TYPE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TRANSPORT, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS, and the parts object_structure, node_structure, virtual_folders.
 - `object_type` — ABAP object type for routed compact operation.
 - `part` — The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text. main_programs (INCLUDE): the include's main programs. draft (PROGRAM, INCLUDE, INTERFACE, CLASS, BEHAVIOR_IMPLEMENTATION, FUNCTION_MODULE, FUNCTION_GROUP, DDL, BEHAVIOR_DEFINITION, METADATA_EXTENSION, SERVICE_DEFINITION, TABLE, STRUCTURE, DOMAIN, DATA_ELEMENT, TABLE_TYPE): whether each part of the object holds an unactivated change, and whose.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `package_name` — Package name.
 - `package_names` — Several package names (part contents), read together, as GetPackageContents answers them: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.
 - `max_results` — Accepted for compatibility (part contents): every member is answered.
@@ -61,7 +61,7 @@ per request.
 - `run_id` — Run id: a unit test run (UNIT_TEST, CDS_UNIT_TEST) or an activation run (parts activation_status, activation_results).
 - `with_long_polling` — With part activation_status: when true, the status read is held by SAP until the activation run ends, and answers its final status.
 - `response_format` — Response format for SERVICE_BINDING reads.
-- `version` — The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+- `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 - `object_adt_type` — ADT type code of the object (object_structure) or of the parent node (node_structure).
 - `object_name` — Object name (object_structure) or parent name (node_structure).
 - `node_id` — Node id to expand (node_structure); the root when absent.
@@ -81,7 +81,7 @@ per request.
 - `background` — Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. false: the call answers the result itself. Applies to the repository reads: object_type PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, TABLE_TYPE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TRANSPORT, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS, and the parts object_structure, node_structure, virtual_folders.
 - `object_type` — ABAP object type for routed compact operation.
 - `part` — The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text. main_programs (INCLUDE): the include's main programs. draft (INTERFACE, CLASS, BEHAVIOR_IMPLEMENTATION, FUNCTION_MODULE, FUNCTION_GROUP, DDL, BEHAVIOR_DEFINITION, METADATA_EXTENSION, SERVICE_DEFINITION, TABLE, STRUCTURE, DOMAIN, DATA_ELEMENT, TABLE_TYPE): whether each part of the object holds an unactivated change, and whose.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `package_name` — Package name.
 - `package_names` — Several package names (part contents), read together, as GetPackageContents answers them: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.
 - `max_results` — Accepted for compatibility (part contents): every member is answered.
@@ -108,7 +108,7 @@ per request.
 - `run_id` — Run id: a unit test run (UNIT_TEST, CDS_UNIT_TEST) or an activation run (parts activation_status, activation_results).
 - `with_long_polling` — With part activation_status: when true, the status read is held by SAP until the activation run ends, and answers its final status.
 - `response_format` — Response format for SERVICE_BINDING reads.
-- `version` — The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
+- `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 - `object_adt_type` — ADT type code of the object (object_structure) or of the parent node (node_structure).
 - `object_name` — Object name (object_structure) or parent name (node_structure).
 - `node_id` — Node id to expand (node_structure); the root when absent.
@@ -134,10 +134,10 @@ per request.
 - `object_type` (required) — ABAP object type. For a function module outline, browse its function group.
 - `object_name` (required) — ABAP object name.
 - `function_group_name` — Enclosing function group. Required for a function module.
-- `version` — The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.
-- `targets` — Selected elements by address or ref from the outline. Copy refs verbatim. Omit targets to browse the outline. With targets, omit view, filters, limit and offset.
-- `start_line` — First line to answer, counted from the element's first line (1). Only with one target.
-- `end_line` — Last line to answer, included, counted from the element's first line. Only with one target.
+- `version` — "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+- `targets` — Outline addresses or refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
+- `start_line` — First element-relative line.
+- `end_line` — Inclusive last element-relative line.
 - `element_types` — Index or parts view: keep these ADT element types.
 - `element_name` — Index or parts view: exact element name or a * mask, case ignored.
 - `parent` — Index or parts view: keep children of this enclosing element name, case ignored.
@@ -176,7 +176,7 @@ per request.
 - `object_type` — search_object: Optional: restrict the search to one type: a name of the system's object types list — a main type (e.g. CLAS, DEVC, TABL), an alias of one subtype (e.g. STRU for structures, DTAB for database tables, FUNC for function modules) or a group — or an ADT type code, which stands for the name that selects it (e.g. TABL/DS for STRU, FUGR/FF for FUNC, ENHO/XHH for ENHO), either case; or a name standing for a code, written in lower case (e.g. class, structure, table, function), read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). where_used: Type of the ABAP object: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, MSAG/N, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, PROG/PX. A function module is named as object_name says. PROG/PX is a program's or a function group's text elements; container says which. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).
 - `container` — where_used: with object_type PROG/PX, required: whose text elements they are, program or function_group; taken by PROG/PX alone.
 - `maxResults` — search_object: most results to read; absent, SAP gives at most 200.
-- `detail` — search_source, search_object, where_used, package_tree, transports, atc_findings, atc_results, atc_result, keyword_documentation: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — search_source, search_object, where_used, package_tree, transports, atc_findings, atc_results, atc_result, keyword_documentation: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `objects` — where_used: several objects, read together (give this or object_name and object_type); the type filters apply to every object.
 - `enable_all_types` — where_used: true selects every object type of the where-used scope (default false, the SAP default scope).
 - `enable_only_types` — where_used: the only ADT object types searched, codes of the object's where-used scope (e.g. 'CLAS/OC', 'DDLS/DF').
@@ -288,7 +288,7 @@ per request.
 - `run_id` (required) — Unit test run id.
 - `with_navigation_uris` — Include ADT navigation URIs in the result payload.
 - `format` — Result format.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerCdsUnitTestStatus
 
@@ -316,7 +316,7 @@ per request.
 - `run_id` (required) — Unit test run id.
 - `with_navigation_uris` — Include ADT navigation URIs in the result payload.
 - `format` — Result format.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerProfileList
 
@@ -328,7 +328,7 @@ per request.
 
 **Parameters:**
 
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerProfileView
 
@@ -361,7 +361,7 @@ per request.
 **Parameters:**
 
 - `background` — Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. false: the call answers the result itself.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `feed_type` — Which runtime feed to list. Default "dumps" (ABAP short dumps). "system_messages" and "gateway_errors" read the other two ADT runtime feeds through the same call.
 - `user` — Entries of this user.
 - `runtime_error` — Dumps whose runtime error contains this text, in any case.
@@ -428,7 +428,7 @@ per request.
 - `object_name` — Table or CDS view whose rows are read, all columns. Used when sql_query is absent.
 - `sql_query` — ABAP SQL SELECT naming the columns, conditions and order to read.
 - `max_rows` (required) — Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerCreate
 
@@ -480,7 +480,7 @@ per request.
 - `binding_variant` — Binding variant (SERVICE_BINDING create); ODATA_V4_UI when absent.
 - `name` — Object name for handlers that require a generic `name` (behavior definition, metadata extension).
 - `implementation_type` — Behavior definition implementation type.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 **On ABAP Cloud (`cloud`):** Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a transport, creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).
 
@@ -522,7 +522,7 @@ per request.
 - `binding_variant` — Binding variant (SERVICE_BINDING create); ODATA_V4_UI when absent.
 - `name` — Object name for handlers that require a generic `name` (behavior definition, metadata extension).
 - `implementation_type` — Behavior definition implementation type.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerUpdate
 
@@ -632,7 +632,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of the main source of a program (PROG) under its lock, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**Description:** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of the main source of a program (PROG) under its lock, updates part of an include (PROG) under the lock of the include, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. Copy include, source_hash and include-relative first_line/last_line from the read; for inactive use the last update's hash; reread on source_changed. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Available in:** cloud, onprem
 
@@ -648,7 +648,7 @@ per request.
 - `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.
 - `transport_request` — Transport request number, not a task. Required for transportable packages.
 
-**On ABAP Cloud (`cloud`):** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. The include and source_hash come from the read of the part at its default version, the active one; version inactive changes one's own unactivated change, its base the source_hash this tool gave; source_changed means the source changed since it was read: read the part again. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
+**On ABAP Cloud (`cloud`):** Updates part of a class (CLAS) or of its local includes under the lock of the class, updates part of an interface (INTF) under the lock of the interface, updates part of an include (FUGR) of a function group (FUGR) under the lock of that include, locked as FUNCTION_INCLUDE, updates part of a function module (FUGR) under the lock of the function module, by a unified diff of the part or of its include. Copy include, source_hash and include-relative first_line/last_line from the read; for inactive use the last update's hash; reread on source_changed. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
 
 **Parameters (`cloud`):**
 
@@ -764,7 +764,7 @@ per request.
 - `target_system` — Target system id.
 - `owner` — Transport owner user.
 - `task_type` — Type given to the request's task: S Development/Correction (default), R Repair, X Unclassified.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerTransportSortAndCompress
 
@@ -911,7 +911,7 @@ per request.
 - `watchpoint_id` — abap deleteWatchpoint: the id SAP gave the watchpoint.
 - `request_user` — abap, user mode: the SAP user whose requests the breakpoints and the listener catch; the connected SAP user when omitted. The first abap call of a debug state fixes it.
 - `debugging_mode` — abap: user (when omitted) catches every request of the request user; terminal catches the requests that carry this debug state's terminal_id and ide_id. The first abap call of a debug state fixes it.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerDebugSession
 
@@ -933,7 +933,7 @@ per request.
 - `settings` — abap setDebuggerSettings: the settings sent; a field left out keeps its value.
 - `request_user` — abap, user mode: the SAP user whose requests the breakpoints and the listener catch; the connected SAP user when omitted. The first abap call of a debug state fixes it.
 - `debugging_mode` — abap: user (when omitted) catches every request of the request user; terminal catches the requests that carry this debug state's terminal_id and ide_id. The first abap call of a debug state fixes it.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerDebugStep
 
@@ -955,7 +955,7 @@ per request.
 - `parent_name` — For a function module: its function group.
 - `position` — abap setStackPosition: the frame's position in the stack.
 - `debuggee_id` — amdp: the debuggee id of the break event.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerDebugMaintain
 
@@ -977,7 +977,7 @@ per request.
 - `debuggee_id` — amdp getDataPreview: the debuggee id of the break event.
 - `query` — amdp getDataPreview: a SELECT over the table variable; every column when omitted.
 - `row_number` — amdp getDataPreview: how many rows SAP answers, at least 1; SAP requires it.
-- `detail` — How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer; "raw" what SAP sent.
+- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
 ### HandlerDebugBatch
 
@@ -1079,7 +1079,7 @@ per request.
 - `url` — external_repo: required, the remote repository URL over HTTPS, without a user, a password, a query or a fragment.
 - `filename` — file: required, the file name.
 - `version` — file: required, local (the system's) or remote (the remote branch's).
-- `detail` — repos: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer. external_repo: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer. staging: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer.
+- `detail` — repos: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer. external_repo: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer. staging: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
 
 **On ABAP Cloud (`cloud`):** [read-only] Reads the linked abapGit repositories, checks a remote repository, reads what a pull would change, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, reads a run's error log.
 
@@ -1092,7 +1092,7 @@ per request.
 - `filename` — file: required, the file name.
 - `version` — file: required, local (the system's) or remote (the remote branch's).
 - `app_log_key` — error_log: required, the run log key the repository list answers for the repository's last run.
-- `detail` — repos: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer. external_repo: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer. modified_objects: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer. staging: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer. error_log: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer.
+- `detail` — repos: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer. external_repo: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer. modified_objects: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer. staging: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer. error_log: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
 
 ### HandlerAbapGit
 
@@ -1133,7 +1133,7 @@ per request.
 - `comment` — push: required, the commit message.
 - `author` — push: required, the commit author: name and email.
 - `committer` — push: required, the committer: name and email.
-- `detail` — branch_info: How much of the answer to return: "terse" (default) what a next call needs: the identifiers and a short description; "medium" every item the tool read, with its main properties; "full" the tool's whole answer.
+- `detail` — branch_info: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
 
 ## Streamable HTTP Binaries
 

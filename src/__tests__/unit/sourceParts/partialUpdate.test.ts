@@ -1285,11 +1285,7 @@ describe('refusals under the lock: nothing written, UNLOCK sent', () => {
       if (refusal.code === 'hunk_outside' || refusal.code === 'hunk_mismatch') {
         assert.match(
           String(message),
-          /relative_to "part", hunk line numbers count within the part from 1 \(first_line\), never in the include/,
-        );
-        assert.match(
-          String(message),
-          /relative_to "include", line 1 is the include's first line/,
+          /Hunk line 1 is first_line for relative_to "part", or the include's first line for relative_to "include"\./,
         );
       }
       assert.deepStrictEqual(fields, refusal);

@@ -38,24 +38,20 @@ export const OUTLINE_VIEW_SHAPE = {
     .enum(['kinds', 'parts'])
     .optional()
     .describe(
-      "A view of the outline: \"kinds\" each element type with its count and each include with its element count, no names; \"parts\" every element flat, a readable one with its address and ref for reading it in parts, and the interface of each piece (a method's declaration, a form's or module's opening statement, a local class's or interface's definition). Without it the outline answers as at detail.",
+      'Omit for standard outline; kinds counts by type and include, parts lists flat elements with addresses, refs and interfaces.',
     ),
   element_types: z
     .array(z.string())
     .optional()
-    .describe('With view "parts": only elements of these ADT types.'),
+    .describe('ADT element types to keep (case ignored).'),
   element_name: z
     .string()
     .optional()
-    .describe(
-      'With view "parts": only elements of this name, exact or with * for any run of characters, case ignored.',
-    ),
+    .describe('Exact element name or * mask, case ignored.'),
   parent: z
     .string()
     .optional()
-    .describe(
-      'With view "parts": only the children of the element of this name (its innermost enclosing name), case ignored.',
-    ),
+    .describe('Innermost enclosing element name, case ignored.'),
 };
 
 /** The view and filters a call gave. */

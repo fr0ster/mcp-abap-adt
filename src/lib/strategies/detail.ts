@@ -18,18 +18,17 @@ export type { AnswerDetail };
  * each tool listing the levels it offers.
  */
 export const LEVEL_SENTENCES = {
-  terse:
-    '"terse" (default) what a next call needs: the identifiers and a short description',
-  medium: '"medium" every item the tool read, with its main properties',
-  full: '"full" the tool\'s whole answer',
-  raw: '"raw" what SAP sent',
+  terse: '"terse" (default) identifiers and summaries',
+  medium: '"medium" all items, main properties',
+  full: '"full" whole answer',
+  raw: '"raw" SAP response',
 } as const;
 
 /** The shared text over the levels a tool offers, in their order. */
 export function levelWords(
   levels: readonly (keyof typeof LEVEL_SENTENCES)[],
 ): string {
-  return `How much of the answer to return: ${levels.map((level) => LEVEL_SENTENCES[level]).join('; ')}.`;
+  return `${levels.map((level) => LEVEL_SENTENCES[level]).join('; ')}.`;
 }
 
 const LEVEL_WORDS = levelWords(['terse', 'medium', 'full', 'raw']);

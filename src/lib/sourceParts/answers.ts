@@ -72,7 +72,7 @@ export type UpdateCode = Extract<
 >['code'];
 
 const HUNK_NUMBERING =
-  'With relative_to "part", hunk line numbers count within the part from 1 (first_line), never in the include; with relative_to "include", line 1 is the include\'s first line.';
+  'Hunk line 1 is first_line for relative_to "part", or the include\'s first line for relative_to "include".';
 
 /** The fixed words of the partial update's refusals, by code (spec §6). */
 export const UPDATE_WORDS: Record<UpdateCode, string> = {

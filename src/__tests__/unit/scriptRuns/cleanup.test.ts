@@ -111,6 +111,19 @@ describe("a run's cleanup", () => {
     assert.ok(ownedConnections().includes(main));
   });
 
+  it('a connection without flushGoodbye: its completion is not observable — released once its logoff was written, no failure', async () => {
+    const s = stand({ noFlush: true });
+    const { handle } = await running(s);
+    await s.owner.stop(handle, OWNER, 'stop');
+    const kept = await s.owner.get(handle, OWNER);
+    assert.equal(kept?.state, 'stopped');
+    assert.equal(kept?.cleanup_failures, undefined);
+    const main = s.opened[0];
+    assert.ok(main !== undefined);
+    assert.equal(main.logoffs, 1);
+    assert.equal(ownedConnections().includes(main), false);
+  });
+
   it('a store refusing finish: answered from the owner with store_failure, then discardable', async () => {
     const s = stand();
     s.store.finishAnswer = 'refused';

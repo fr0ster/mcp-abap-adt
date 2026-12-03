@@ -1227,7 +1227,17 @@ export abstract class BaseMcpServer extends McpServer {
    * layer's) reads those first, then this.
    */
   protected readFailure(thrown: unknown): ReadFailure | undefined {
-    return failureOf(thrown);
+    return this.failureReader()(thrown);
+  }
+
+  /**
+   * The failure reader as a function bound to the values it reads, not to
+   * this instance (`readFailure` calls it): a script run keeps the one its
+   * start took (spec §5.3, nothing of the instance afterwards). A server
+   * that knows more failures overrides this.
+   */
+  protected failureReader(): (thrown: unknown) => ReadFailure | undefined {
+    return failureOf;
   }
 
   /**
@@ -3131,7 +3141,7 @@ export abstract class BaseMcpServer extends McpServer {
         requestContext,
         adtHeaders: this.adtHeadersOf(connection),
         batchAvailability: this.batchAvailabilityOf(connection),
-        readFailure: (thrown) => this.readFailure(thrown),
+        readFailure: this.failureReader(),
         openConnection: async () => {
           const own = await openFreshConnection(connection, logger);
           // The run's connection opens fresh ones as the instance's does.

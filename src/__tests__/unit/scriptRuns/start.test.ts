@@ -10,10 +10,15 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { latch, resetProcessLatchForTests } from '../../../lib/activeTools';
+import {
+  interrupt,
+  latch,
+  resetProcessLatchForTests,
+} from '../../../lib/activeTools';
 import {
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
   SCRIPT_OWNER_MISMATCH_WORDS,
+  SCRIPT_OWNER_UNREADABLE_WORDS,
   SCRIPT_RUNNER_UNAVAILABLE_WORDS,
 } from '../../../lib/scriptRuns/run';
 import { deferred, OWNER, stand, until } from './runHarness';
@@ -142,6 +147,17 @@ describe('a script run starts', () => {
     assert.ok(s.events.includes('logoff main1'));
   });
 
+  it("a failure to read the run connection's user: failed in its own words, logged off, no fork", async () => {
+    const s = stand({ sapUserFails: true });
+    const started = await s.owner.start(s.input());
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'failed');
+    assert.deepEqual(started.error, { message: SCRIPT_OWNER_UNREADABLE_WORDS });
+    assert.notEqual(SCRIPT_OWNER_UNREADABLE_WORDS, SCRIPT_OWNER_MISMATCH_WORDS);
+    assert.equal(s.events.includes('fork'), false);
+    assert.ok(s.events.includes('logoff main1'));
+  });
+
   it("an unknown user on the run's connection is a mismatch too", async () => {
     const s = stand({ runUser: undefined });
     const started = await s.owner.start(s.input());
@@ -228,6 +244,28 @@ describe('a script run starts', () => {
     const refused = await s.owner.start(s.input());
     assert.deepEqual(refused, { refused: 'script_run_limit', limit: 16 });
     assert.equal(s.events.includes('connection'), false);
+  });
+
+  it('a shutdown while the reservation is pending stops the run (host_shutdown): nothing opened', async () => {
+    const s = stand();
+    const gate = deferred();
+    s.store.reserveGate = gate.promise;
+    const answer = s.owner.start(s.input());
+    await until(() => s.events.includes('reserve'));
+    // The shutdown's tick: the latch, then every live call interrupted.
+    latch();
+    interrupt();
+    try {
+      gate.resolve();
+      const started = await answer;
+      assert.ok('handle' in started);
+      assert.equal(started.state, 'stopped');
+      const kept = await s.owner.get(started.handle, OWNER);
+      assert.equal(kept?.stopped_by, 'host_shutdown');
+      assert.equal(s.events.includes('connection'), false);
+    } finally {
+      resetProcessLatchForTests();
+    }
   });
 
   it('refused once the shutdown began, before anything is reserved', async () => {

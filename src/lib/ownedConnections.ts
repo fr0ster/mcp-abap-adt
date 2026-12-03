@@ -83,7 +83,11 @@ interface Owned {
   role: ConnectionRole;
 }
 
-/** Owned and not yet ended, in creation order. */
+/**
+ * Owned, in creation order: until its end began — a retaining owner's
+ * (`retainUntilLogoffCompleted`) until its logoff completed, or was written
+ * on a connection whose completion is not observable (no `flushGoodbye()`).
+ */
 const owned = new Map<OwnedConnection, Owned>();
 /** Each `disconnect()` asked for, so a second caller joins it. */
 const ending = new WeakMap<OwnedConnection, Promise<void>>();
@@ -331,8 +335,12 @@ function followAnswer(
   complete: (completed: boolean) => void,
 ): void {
   if (connection.flushGoodbye === undefined) {
-    // Nothing to wait for the answer with: the logoff never completes here.
+    // Nothing to wait for the answer with: its completion is not
+    // observable, so it is not reported completed — but its logoff was
+    // written, so nothing more can be done with it: it leaves the owned
+    // set (a retaining owner's too) and is no failure of its owner.
     logoffListeners.delete(connection);
+    owned.delete(connection);
     complete(false);
     return;
   }
@@ -393,7 +401,11 @@ export function logoffCompleted(connection: OwnedConnection): Promise<boolean> {
   return completions.get(connection) ?? Promise.resolve(false);
 }
 
-/** The connections `owner` owns and has not ended (every owner's: none given). */
+/**
+ * The connections `owner` owns (every owner's: none given): those whose
+ * end has not begun, and a retaining owner's whose logoff has not
+ * completed — not written, or written and not answered.
+ */
 export function ownedConnections(
   owner?: object,
   roles?: readonly ConnectionRole[],

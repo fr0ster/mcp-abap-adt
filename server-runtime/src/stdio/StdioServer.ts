@@ -251,12 +251,20 @@ export class StdioServer extends BaseMcpServer {
     this.stdioMessageLimit = opts?.stdioMessageLimit ?? STDIO_MESSAGE_LIMIT;
   }
 
-  /** The destination layer's failures first, then lib's reader. */
-  protected override readFailure(thrown: unknown): ReadFailure | undefined {
-    return destinationFailureOf(thrown, {
-      sentenceFor: this.sentenceFor,
-      ...(this.destination !== undefined && { destination: this.destination }),
-    });
+  /**
+   * The destination layer's failures first, then lib's reader: bound to
+   * the sentence and the destination served now, not to this instance.
+   */
+  protected override failureReader(): (
+    thrown: unknown,
+  ) => ReadFailure | undefined {
+    const sentenceFor = this.sentenceFor;
+    const destination = this.destination;
+    return (thrown) =>
+      destinationFailureOf(thrown, {
+        sentenceFor,
+        ...(destination !== undefined && { destination }),
+      });
   }
 
   /**

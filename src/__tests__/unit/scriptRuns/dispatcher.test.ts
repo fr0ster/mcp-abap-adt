@@ -13,11 +13,13 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { CallSite } from '../../../embeddable/admission/admitAndExecute';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { endConnection } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import {
   detachedContext,
@@ -28,6 +30,8 @@ import {
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { HeldLocks } from '../../../lib/state/heldLocks';
 import { NO_IDLE_BOUND } from '../../../lib/state/idleBound';
+import { adtStandIn } from '../../helpers/adtStandIn';
+import { StandServer, silent } from '../backgroundRuns/harness';
 import {
   type FakeConnection,
   fakeRunner,
@@ -38,6 +42,13 @@ import {
   testEntries,
   until,
 } from './runHarness';
+
+/** A built instance (a source of settings, as http's headers give them). */
+class BuiltInstance extends StandServer {
+  source() {
+    return this.scriptRunSource(new AbortController().signal);
+  }
+}
 
 /** An embedder's instance serving the test tools, its call site within reach. */
 class Instance extends BaseMcpServer {
@@ -240,5 +251,74 @@ describe("a script's call", () => {
     // On the run's own connection.
     assert.equal(w.seen[0]?.context.connection, w.fresh[0]);
     await owner.stop(started.handle, source.owner, 'stop');
+  });
+  it("dispatch after eviction: a built connection (Streamable HTTP), its session replaced from the evicted instance's settings", async () => {
+    const standIn = await adtStandIn();
+    try {
+      standIn.systemInformation('RUN_USER');
+      const seen: Seen[] = [];
+      const events: string[] = [];
+      const server = new BuiltInstance({
+        name: 'built',
+        logger: silent,
+        systemType: 'onprem',
+        transportCloseEndsSession: false,
+      });
+      server.use({
+        settings: {
+          url: standIn.url,
+          client: '100',
+          authType: 'basic',
+          username: 'RUN_USER',
+        },
+        credential: new BasicAuthProvider('RUN_USER', 'secret'),
+      });
+      server.register(
+        new CompositeHandlersRegistry([
+          new TestGroup(testEntries({ seen, events })),
+        ]),
+      );
+      const source = await server.source();
+      assert.ok('owner' in source);
+      const runner = fakeRunner(events);
+      const owner = new ScriptRunOwner({
+        store: new RecordingStore(events),
+        runner,
+      });
+      const answer = owner.start({
+        instance: server,
+        owner: source.owner,
+        script: 'return 1',
+        snapshot: source.snapshot,
+      });
+      await until(() => runner.children.length === 1);
+      const child = runner.children[0];
+      assert.ok(child !== undefined);
+      child.ready();
+      const started = await answer;
+      assert.ok('handle' in started && started.state === 'running');
+      child.call(1, 'Echo', { text: 'before' });
+      await until(() => child.sent.length === 2);
+      const first = seen[0]?.context.connection;
+      assert.ok(first !== undefined);
+      // The pool evicts the instance; then SAP ends the run's session.
+      await server.dispose();
+      await server.terminalClose();
+      await endConnection(first);
+      child.call(2, 'Echo', { text: 'after' });
+      await until(() => child.sent.length === 3);
+      assert.deepEqual(child.sent[2], {
+        type: 'answer',
+        id: 2,
+        result: { content: [{ type: 'text', text: 'after' }] },
+      });
+      // A new session of the run's own, from the evicted instance's settings.
+      const second = seen[1]?.context.connection;
+      assert.ok(second !== undefined);
+      assert.notEqual(second, first);
+      await owner.stop(started.handle, source.owner, 'stop');
+    } finally {
+      await standIn.close();
+    }
   });
 });

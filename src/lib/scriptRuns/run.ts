@@ -154,6 +154,10 @@ export const FRESH_CONNECTION_UNAVAILABLE_WORDS =
 export const SCRIPT_OWNER_MISMATCH_WORDS =
   "script_owner_mismatch: the run's own connection does not authenticate as the user who started it";
 
+/** The fixed words of a run whose own connection's user could not be read. */
+export const SCRIPT_OWNER_UNREADABLE_WORDS =
+  "script_owner_mismatch: the user the run's own connection authenticates as could not be read, so the run did not start";
+
 /** The fixed words of a malformed message from the child. */
 export const MALFORMED_CHILD_MESSAGE_WORDS =
   'the script process sent a malformed message';
@@ -473,7 +477,15 @@ export class ScriptRun {
     this.log.push(...message.log);
     this.calls = message.id;
     const context = this.context;
-    if (context === undefined) return;
+    if (context === undefined) {
+      // A call before the run has a context cannot be answered: the run
+      // ends, never leaving the child waiting.
+      this.decide({
+        state: 'failed',
+        error: { message: DISPATCH_FAILED_WORDS },
+      });
+      return;
+    }
     const controller = new AbortController();
     const id = message.id;
     this.inFlight = { controller, id };
@@ -663,12 +675,13 @@ export class ScriptRun {
  * Registers a run among the live tools (spec §5.2 step 1): refused —
  * `undefined` — once the process's shutdown began. The registration's
  * signal is the process's interruption (`interrupt()`): it stops the run,
- * `host_shutdown`.
+ * `host_shutdown`; `interrupted()` tells a start whose run did not exist
+ * yet when it came.
  */
 export function registerRun(
   key: object,
   stop: () => void,
-): (() => void) | undefined {
+): { unregister: () => void; interrupted: () => boolean } | undefined {
   const controller = new AbortController();
   const unregister = registerActiveTool(controller, {
     instance: key,
@@ -676,5 +689,5 @@ export function registerRun(
   });
   if (unregister === undefined) return undefined;
   controller.signal.addEventListener('abort', stop, { once: true });
-  return unregister;
+  return { unregister, interrupted: () => controller.signal.aborted };
 }

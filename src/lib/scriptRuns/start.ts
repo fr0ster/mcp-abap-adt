@@ -20,6 +20,7 @@
  * step named, and answered `failed`.
  */
 
+import { isLatched } from '../activeTools';
 import type { ScriptRunAnswer, ScriptRunOwnerKey } from './contract';
 import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
 import {
@@ -27,6 +28,7 @@ import {
   type RunOwnerPort,
   registerRun,
   SCRIPT_OWNER_MISMATCH_WORDS,
+  SCRIPT_OWNER_UNREADABLE_WORDS,
   SCRIPT_RUNNER_UNAVAILABLE_WORDS,
   ScriptRun,
 } from './run';
@@ -71,10 +73,11 @@ export async function startScriptRun(
   // 1. Registered first: a shutdown already begun refuses here.
   let run: ScriptRun | undefined;
   const key = {};
-  const unregister = registerRun(key, () => {
+  const registered = registerRun(key, () => {
     void run?.stop('host_shutdown');
   });
-  if (unregister === undefined) return { refused: 'shutdown' };
+  if (registered === undefined) return { refused: 'shutdown' };
+  const { unregister, interrupted } = registered;
 
   // 2. The reservation.
   const startedAt = port.now().toISOString();
@@ -118,6 +121,13 @@ export async function startScriptRun(
     return ended();
   };
 
+  // The shutdown began while the reservation was pending: its stop is this
+  // run's too.
+  if (isLatched() || interrupted()) {
+    void started.stop('host_shutdown');
+    return ended();
+  }
+
   // 3. The detached context and the run's own connection.
   const { context } = detachedContext(input.snapshot, started);
   started.attach(context);
@@ -129,11 +139,13 @@ export async function startScriptRun(
     return fail(FRESH_CONNECTION_UNAVAILABLE_WORDS);
   }
   if (started.stopping) return ended();
-  let same = false;
+  let same: boolean;
   try {
     same = await started.step(context.sameUser(connection));
   } catch {
-    same = false;
+    // Fail closed: the user could not be read.
+    if (started.stopping) return ended();
+    return fail(SCRIPT_OWNER_UNREADABLE_WORDS);
   }
   if (started.stopping) return ended();
   if (!same) return fail(SCRIPT_OWNER_MISMATCH_WORDS);

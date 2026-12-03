@@ -186,7 +186,7 @@ export interface FakeConnection extends IAbapConnection {
 export function fakeConnection(
   name: string,
   events: string[] = [],
-  options: { logoffAnswered?: boolean } = {},
+  options: { logoffAnswered?: boolean; noFlush?: boolean } = {},
 ): FakeConnection {
   const base = recordingConnection();
   const connection: FakeConnection = {
@@ -201,6 +201,8 @@ export function fakeConnection(
       if (options.logoffAnswered === false) throw new Error('no answer');
     },
   };
+  // A connection whose logoff's completion is not observable.
+  if (options.noFlush === true) delete connection.flushGoodbye;
   return connection;
 }
 
@@ -209,14 +211,17 @@ export class RecordingStore implements IScriptRuns {
   readonly inner = new InMemoryScriptRuns({ prefix: 'T' });
   /** Held until the case resolves it: `begin` pending. */
   beginGate: Promise<void> | undefined;
+  /** Held until the case resolves it: `reserve` pending. */
+  reserveGate: Promise<void> | undefined;
   finishAnswer: 'kept' | 'refused' | undefined;
   discardAnswer: 'refused' | undefined;
   readonly finished: ScriptRunAnswer[] = [];
 
   constructor(private readonly events: string[]) {}
 
-  reserve(owner: ScriptRunOwnerKey, startedAt: string) {
+  async reserve(owner: ScriptRunOwnerKey, startedAt: string) {
     this.events.push('reserve');
+    if (this.reserveGate !== undefined) await this.reserveGate;
     return this.inner.reserve(owner, startedAt);
   }
   async begin(handle: string): Promise<void> {
@@ -437,6 +442,10 @@ export interface StandOptions {
   connectFails?: boolean;
   /** Logoffs written but not answered. */
   logoffAnswered?: boolean;
+  /** Connections without `flushGoodbye()`: completion not observable. */
+  noFlush?: boolean;
+  /** Reading the run connection's user fails (a transport failure). */
+  sapUserFails?: boolean;
   runner?: ScriptRunner;
 }
 
@@ -483,6 +492,7 @@ export function stand(options: StandOptions = {}): Stand {
         ...(options.logoffAnswered !== undefined
           ? { logoffAnswered: options.logoffAnswered }
           : {}),
+        ...(options.noFlush !== undefined ? { noFlush: options.noFlush } : {}),
       });
       own(connection, { role: 'fresh' });
       registerFreshConnectionFactory(connection, async () =>
@@ -494,6 +504,7 @@ export function stand(options: StandOptions = {}): Stand {
     expectedUser: 'RUN_USER',
     sapUserOf: async () => {
       events.push('owner check');
+      if (options.sapUserFails === true) throw new Error('no answer');
       return 'runUser' in options ? options.runUser : 'RUN_USER';
     },
   };

@@ -27,9 +27,13 @@ concurrency:
 
 jobs:
   build-and-test:
-    # The name the branch ruleset requires, word for word: the matrix's
-    # test-concurrency key must not change it.
-    name: build-and-test (${{ matrix.os }}, ${{ matrix.node-version }})
+    # The name depends on the mode, so a draft run never reports a check of
+    # the full run's name: a full run (a pull request ready for review, a
+    # dispatch with full=true) reports `build-and-test (os, node)`, a draft
+    # run (a draft pull request, a dispatch with full=false)
+    # `draft · build-and-test (os, node)`. The matrix's test-concurrency key
+    # must not change either. Job `name` may read github, inputs and matrix.
+    name: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full)) && format('build-and-test ({0}, {1})', matrix.os, matrix.node-version) || format('draft · build-and-test ({0}, {1})', matrix.os, matrix.node-version) }}
     # A hung test is capped here instead of by GitHub's 6-hour default. The
     # slowest cell took ~21 minutes (windows-latest, Node 22, 2026-10-22); on
     # Windows the suite has hung for 40+ minutes before (see SKIP_INSTALL_MATRIX).
@@ -412,7 +416,8 @@ jobs:
   # choice: plan 10.8a), served by an Ollama service container. The branch
   # ruleset requires this job by its exact name.
   meaning-vectors:
-    name: meaning-vectors
+    # Named per mode, as the matrix: a draft run's never shadows the full run's.
+    name: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'meaning-vectors' || 'draft · meaning-vectors' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -498,39 +503,33 @@ jobs:
         run: npm test -- --concurrency 1 --env MEANING_MODELS=bge-m3 src/__tests__/unit/descriptions/meaning.test.ts src/__tests__/unit/descriptions/descriptionQueries.test.ts
 
   # The one check a merge rests on: the full matrix ran on this tree and every
-  # job passed. A draft pull request runs one cell, so its run fails here; a
-  # dispatch with full=false likewise. `if: always()` keeps it from being
-  # skipped — a skipped required check counts as passing — when a job it
-  # needs failed or was cancelled.
+  # job passed. `if: always()` keeps it from being skipped — a skipped
+  # required check counts as passing — when a job it needs failed or was
+  # cancelled.
   merge-ready:
-    name: merge-ready
+    # `merge-ready` exists only in a full run. A draft run names this job
+    # `draft · not mergeable` and it succeeds, saying so: it never reports a
+    # check named merge-ready, so the order of a push and of marking the pull
+    # request ready never matters.
+    name: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'merge-ready' || 'draft · not mergeable' }}
     needs: [build-and-test, meaning-vectors]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+    env:
+      FULL_RUN: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full) }}
     steps:
       - name: Require the full matrix, every job successful
         env:
-          EVENT: ${{ github.event_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
-          FULL: ${{ inputs.full }}
           MATRIX: ${{ needs.build-and-test.result }}
           MEANING: ${{ needs.meaning-vectors.result }}
         shell: bash
         run: |
-          if [ "$EVENT" = pull_request ] && [ "$DRAFT" = true ]; then
-            echo "::error::draft pull request: the full matrix has not run — mark the pull request ready for review to run it"
-            exit 1
-          fi
-          if [ "$EVENT" = workflow_dispatch ] && [ "$FULL" != true ]; then
-            echo "::error::dispatch with full=false: the full matrix has not run — dispatch CI with full=true"
-            exit 1
-          fi
-          if [ "$EVENT" != pull_request ] && [ "$EVENT" != workflow_dispatch ]; then
-            echo "::error::event $EVENT: only a pull request ready for review or a dispatch with full=true runs the full matrix"
-            exit 1
+          if [ "$FULL_RUN" != true ]; then
+            echo "::notice::draft run: the full matrix has not run — mark the pull request ready for review (or dispatch CI with full=true) to run it"
+            exit 0
           fi
           if [ "$MATRIX" != success ] || [ "$MEANING" != success ]; then
             echo "::error::build-and-test: $MATRIX, meaning-vectors: $MEANING — every job must succeed"
@@ -541,13 +540,16 @@ jobs:
       # The evidence the release gate reads (scripts/ci/release-gate.ts):
       # the tree the cells TESTED — the commit they checked out, github.sha,
       # which for a pull request is GitHub's merge commit, not the PR head.
-      # Only on success: a failed check above skips these steps.
+      # Only in a full run, and only on success: a failed check above skips
+      # these steps (an `if:` without a status function implies success()).
       - name: Checkout the tested commit
+        if: env.FULL_RUN == 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
       - name: Read the tested tree
+        if: env.FULL_RUN == 'true'
         id: tested
         run: |
           tree=$(git rev-parse "$GITHUB_SHA^{tree}")
@@ -555,6 +557,7 @@ jobs:
           printf 'run %s\ncommit %s\ntree %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$tree" > "$RUNNER_TEMP/tested-tree.txt"
 
       - name: Record the tested tree
+        if: env.FULL_RUN == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: tested-tree-${{ steps.tested.outputs.tree }}

@@ -19,6 +19,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
+import { requiredJobs } from '../../../../scripts/ci/release-gate';
 import { RELEASE_DIRS, ROOT } from '../../helpers/installedRelease';
 
 const WORKFLOWS = ['ci.yml', 'release.yml'] as const;
@@ -137,6 +138,10 @@ for (const file of TESTING) {
 const expression = (inner: string): string =>
   ['$', '{{ ', inner, ' }}'].join('');
 
+/** The full-run mode: a pull request ready for review, or a dispatch with full=true. */
+const FULL =
+  "(github.event_name == 'pull_request' && !github.event.pull_request.draft) || (github.event_name == 'workflow_dispatch' && inputs.full)";
+
 const INSTALL_MATRIX_GATE = {
   'ci.yml': `SKIP_INSTALL_MATRIX: ${expression("(matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true'")}`,
 } as const;
@@ -200,17 +205,8 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
     assert.ok(lines.includes('  workflow_dispatch:'));
     assert.ok(lines.includes('        type: boolean'));
     assert.ok(lines.includes('        default: true'));
-    const condition = [
-      "(matrix.os == 'ubuntu-latest' && matrix.node-version == 22)",
-      "(github.event_name == 'pull_request' && !github.event.pull_request.draft)",
-      "(github.event_name == 'workflow_dispatch' && inputs.full)",
-    ].join(' || ');
+    const condition = `(matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || ${FULL}`;
     assert.ok(matrixJob.includes(`      RUN_CELL: ${expression(condition)}`));
-    assert.ok(
-      matrixJob.includes(
-        `    name: build-and-test (${expression('matrix.os')}, ${expression('matrix.node-version')})`,
-      ),
-    );
     assert.ok(!matrixJob.some((line) => line.startsWith('    if:')));
     assert.ok(!lines.some((line) => line.includes('release/')));
   });
@@ -278,19 +274,16 @@ describe('merge-ready passes only a full run in which every job passed', () => {
     assert.ok(
       lines.indexOf('  merge-ready:') > lines.indexOf('  meaning-vectors:'),
     );
-    assert.deepStrictEqual(job.slice(1, 4), [
-      '    name: merge-ready',
+    assert.deepStrictEqual(job.slice(6, 8), [
       '    needs: [build-and-test, meaning-vectors]',
       // A skipped required check counts as passing.
       '    if: always()',
     ]);
+    assert.ok(job.includes(`      FULL_RUN: ${expression(FULL)}`));
   });
 
-  it('reads the event, the draft flag, the full input and both results', () => {
+  it('reads both results', () => {
     for (const line of [
-      `EVENT: ${expression('github.event_name')}`,
-      `DRAFT: ${expression('github.event.pull_request.draft')}`,
-      `FULL: ${expression('inputs.full')}`,
       `MATRIX: ${expression('needs.build-and-test.result')}`,
       `MEANING: ${expression('needs.meaning-vectors.result')}`,
     ])
@@ -300,22 +293,12 @@ describe('merge-ready passes only a full run in which every job passed', () => {
       );
   });
 
-  it('fails a draft, a dispatch without full, any other event and any job not successful', () => {
+  it('a draft run (named draft · not mergeable) succeeds saying so; a full run fails on any job not successful', () => {
     assert.ok(
       text.includes(
-        'if [ "$EVENT" = pull_request ] && [ "$DRAFT" = true ]; then\n' +
-          '            echo "::error::draft pull request: the full matrix has not run — mark the pull request ready for review to run it"\n' +
-          '            exit 1',
-      ),
-    );
-    assert.ok(
-      text.includes(
-        'if [ "$EVENT" = workflow_dispatch ] && [ "$FULL" != true ]; then',
-      ),
-    );
-    assert.ok(
-      text.includes(
-        'if [ "$EVENT" != pull_request ] && [ "$EVENT" != workflow_dispatch ]; then',
+        'if [ "$FULL_RUN" != true ]; then\n' +
+          '            echo "::notice::draft run: the full matrix has not run — mark the pull request ready for review (or dispatch CI with full=true) to run it"\n' +
+          '            exit 0',
       ),
     );
     assert.ok(
@@ -323,7 +306,84 @@ describe('merge-ready passes only a full run in which every job passed', () => {
         'if [ "$MATRIX" != success ] || [ "$MEANING" != success ]; then',
       ),
     );
-    assert.equal(text.split('exit 1').length - 1, 4);
+    assert.equal(text.split('exit 1').length - 1, 1);
+  });
+});
+
+/**
+ * A job's `name:` per mode. Each mode-dependent name is written
+ * `$` + `{{ (FULL) && <full name> || <draft name> }}`, each side a quoted
+ * literal or a `format(...)` of the matrix: both non-empty, so the
+ * `&& ||` choice is sound. Read by plain code, evaluated for one mode and
+ * one matrix cell.
+ */
+function nameIn(
+  lines: string[],
+  jobId: string,
+  mode: 'full' | 'draft',
+  cell: { os: string; node: number } = { os: '', node: 0 },
+): string {
+  const at = lines.indexOf(`  ${jobId}:`);
+  const line = lines.slice(at + 1).find((l) => l.startsWith('    name: '));
+  assert.ok(line !== undefined, jobId);
+  const value = line.slice('    name: '.length);
+  const head = `${['$', '{{ '].join('')}(${FULL}) && `;
+  assert.ok(value.startsWith(head), jobId);
+  assert.ok(value.endsWith(' }}'), jobId);
+  const sides = value.slice(head.length, -' }}'.length).split(' || ');
+  assert.equal(sides.length, 2, jobId);
+  const side = (mode === 'full' ? sides[0] : sides[1]) ?? '';
+  const formatHead = 'format(';
+  if (side.startsWith(formatHead)) {
+    const inner = side.slice(formatHead.length, -1);
+    const close = inner.indexOf("'", 1);
+    assert.ok(inner.startsWith("'") && close > 0, side);
+    assert.deepStrictEqual(inner.slice(close + 1).split(', '), [
+      '',
+      'matrix.os',
+      'matrix.node-version',
+    ]);
+    return inner
+      .slice(1, close)
+      .replace('{0}', cell.os)
+      .replace('{1}', String(cell.node));
+  }
+  assert.ok(side.startsWith("'") && side.endsWith("'"), side);
+  return side.slice(1, -1);
+}
+
+describe("check names carry the mode: a draft run never reports a full run's check", () => {
+  const lines = read('ci.yml');
+  const cells = ['ubuntu-latest', 'macos-latest', 'windows-latest'].flatMap(
+    (os) => [22, 24].map((node) => ({ os, node })),
+  );
+  const names = (mode: 'full' | 'draft') => [
+    ...cells.map((cell) => nameIn(lines, 'build-and-test', mode, cell)),
+    nameIn(lines, 'meaning-vectors', mode),
+    nameIn(lines, 'merge-ready', mode),
+  ];
+
+  it('a full run: the six cells, meaning-vectors and merge-ready, exactly', () => {
+    assert.deepStrictEqual(names('full'), [
+      ...requiredJobs(),
+      'meaning-vectors',
+      'merge-ready',
+    ]);
+  });
+
+  it("a draft run: every name carries `draft · `, none is merge-ready or a cell's", () => {
+    const draft = names('draft');
+    assert.deepStrictEqual(draft, [
+      ...requiredJobs().map((name) => `draft · ${name}`),
+      'draft · meaning-vectors',
+      'draft · not mergeable',
+    ]);
+    const full = new Set(names('full'));
+    for (const name of draft) {
+      assert.ok(!full.has(name), name);
+      assert.ok(!name.includes('merge-ready'), name);
+      assert.ok(!name.startsWith('build-and-test'), name);
+    }
   });
 });
 
@@ -384,17 +444,23 @@ describe('merge-ready records the tested tree, only on success', () => {
     .filter((line) => line.startsWith('      - name: '))
     .map((line) => line.trim().slice('- name: '.length));
 
-  it('checks first, then reads the tree of the checked-out commit and uploads it, with no if of their own', () => {
+  it('checks first, then — in a full run only — reads the tree of the checked-out commit and uploads it', () => {
     assert.deepStrictEqual(steps, [
       'Require the full matrix, every job successful',
       'Checkout the tested commit',
       'Read the tested tree',
       'Record the tested tree',
     ]);
-    // A step without `if:` runs only when every step before it succeeded.
+    // An `if:` without a status function implies success(): each runs only
+    // when every step before it succeeded, and only in a full run.
     for (const name of steps)
-      assert.ok(
-        !step(job, name).some((line) => line.trim().startsWith('if:')),
+      assert.deepStrictEqual(
+        step(job, name)
+          .map((line) => line.trim())
+          .filter((line) => line.startsWith('if:')),
+        name === 'Require the full matrix, every job successful'
+          ? []
+          : ["if: env.FULL_RUN == 'true'"],
         name,
       );
     assert.ok(

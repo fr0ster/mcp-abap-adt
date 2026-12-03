@@ -215,8 +215,9 @@ branches.
 - `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`): Ubuntu / Node 22 for
   a draft PR and a dispatch with `full=false`; Ubuntu, macOS and Windows × Node 22 and 24 for a PR
   ready for review and a dispatch with `full=true` (default). Inactive cells report success
-  without work; `meaning-vectors` always runs; `merge-ready` fails unless the full matrix ran and
-  every job passed — the check a merge requires. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
+  without work; `meaning-vectors` always runs; `merge-ready` — the check a merge requires — exists
+  only in a full run and fails unless every job passed; a draft run's checks carry a `draft · `
+  prefix. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),
   build, test type-check, tests, the server-runtime, server, http, sse, background-runs-memory and
   responsible-rules test type-check; on Ubuntu / Node 22 also `npm audit --audit-level=moderate`
   (the whole tree, dev dependencies included), `npm pack` of all eighteen packages, an install of

@@ -20,20 +20,26 @@ or re-run the pull request's latest run.
 
 **Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24.
 - **Draft pull request:** each push runs the full job workload on Ubuntu / Node 22 only (the
-  lowest supported Node version); the other five jobs succeed with a no-op, keeping their
-  check names.
+  lowest supported Node version); the other five jobs succeed with a no-op.
 - **Pull request ready for review:** all six cells, on the PR's current head (the merge ref
   GitHub builds). Marking a draft ready starts this run.
 - **Dispatch:** `full=true` all six cells; `full=false` Ubuntu / Node 22 only.
 
 The independent `meaning-vectors` job runs in every mode.
 
-**`merge-ready`** (`needs: [build-and-test, meaning-vectors]`, `if: always()`, so it is never
-skipped — a skipped required check counts as passing) succeeds only on a non-draft pull request
-or a dispatch with `full=true` in which every needed job succeeded; otherwise it fails with a
-fixed message (a draft: "draft pull request: the full matrix has not run — mark the pull request
-ready for review to run it"). The branch ruleset requires `merge-ready`, so a pull request merges
-only after the full matrix passed on its head. When it succeeds it records the tree the cells
+**Check names carry the mode.** A draft run (a draft pull request, a dispatch with
+`full=false`) names its checks `draft · build-and-test (os, node)`, `draft · meaning-vectors` and
+`draft · not mergeable` (which succeeds with a notice that the full matrix has not run); none of
+them satisfies the ruleset. A full run (a pull request ready for review, a dispatch with
+`full=true`) names them `build-and-test (os, node)`, `meaning-vectors` and `merge-ready`. A
+draft run never reports a full run's check name, so the order of a push and of marking the pull
+request ready does not matter: a draft run cannot shadow the full run's checks on the same
+commit. **The ruleset requires `merge-ready` only.**
+
+**`merge-ready`** exists only in a full run (`needs: [build-and-test, meaning-vectors]`,
+`if: always()`, so it is never skipped — a skipped required check counts as passing). It
+succeeds only when every needed job succeeded, so a pull request merges only after the full
+matrix passed on its head. When it succeeds it records the tree the cells
 tested — that of `github.sha`, the commit they checked out (for a pull request GitHub's merge
 commit, not the PR head) — as an artifact named `tested-tree-<tree sha>`, kept 90 days. Keep the
 pull request up to date with its base before merging: the release finds the run by that tree

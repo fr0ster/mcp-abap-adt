@@ -249,8 +249,18 @@ export class RecordingStore implements IScriptRuns {
     if (this.finishAnswer === 'refused') return 'refused';
     return this.inner.finish(handle, answer);
   }
-  get(handle: string, owner: ScriptRunOwnerKey) {
-    return this.inner.get(handle, owner);
+  /** One per `get`, in order, each held until the case resolves it: the answer read, not yet handed back. */
+  readonly getGates: Promise<void>[] = [];
+  async get(handle: string, owner: ScriptRunOwnerKey) {
+    const answer = this.inner.get(handle, owner);
+    const gate = this.getGates.shift();
+    if (gate !== undefined) {
+      this.events.push('got');
+      await gate;
+      // An asynchronous store answers what it holds now.
+      return this.inner.get(handle, owner);
+    }
+    return answer;
   }
   list(owner: ScriptRunOwnerKey) {
     return this.inner.list(owner);

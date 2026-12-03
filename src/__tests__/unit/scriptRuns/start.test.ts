@@ -442,6 +442,29 @@ describe('a script run starts', () => {
     await s.owner.stop(b, OWNER, 'stop');
   });
 
+  it('an asynchronous store whose get answers after the start took the run: the stop stops the live run, never discards it', async () => {
+    const s = stand();
+    const handover = deferred();
+    s.store.handoverGates.push(handover.promise);
+    const answer = s.owner.start(s.input());
+    await until(() => s.events.includes('reserved'));
+    const handle = (await s.store.list(OWNER))[0]?.handle ?? '';
+    const got = deferred();
+    s.store.getGates.push(got.promise);
+    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    await until(() => s.events.includes('got'));
+    // The start takes the run and commits it while the get is pending.
+    handover.resolve();
+    await until(() => s.runner.children.length === 1);
+    s.runner.children[0]?.ready();
+    const started = await answer;
+    assert.ok('handle' in started && started.state === 'running');
+    got.resolve();
+    assert.deepEqual(await stopped, { handle, state: 'stopped' });
+    assert.equal(s.events.includes('discard'), false);
+    assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
+  });
+
   it('a start the IPC channel refuses at once: answered failed in fixed words, the run cleaned up', async () => {
     const s = stand();
     const answer = s.owner.start(s.input());

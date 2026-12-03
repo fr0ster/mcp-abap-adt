@@ -168,13 +168,20 @@ export class ScriptRunOwner implements ScriptRunChildren {
     owner: ScriptRunOwnerKey,
     by: ScriptRunStoppedBy,
   ): Promise<StopAnswer> {
-    const run = this.runs.get(handle);
+    let run = this.runs.get(handle);
     if (run === undefined) {
       const kept = await this.port.store.get(handle, owner);
       if (kept === undefined) return NOT_AVAILABLE;
-      // A `starting` record no start holds may be a reservation not yet
-      // handed over (an asynchronous store); an ended one is discarded.
-      if (kept.state === 'starting') {
+      // The store's answer may come after a start took the run (an
+      // asynchronous store): the live run is looked up again, and a held
+      // run is stopped or joined, never discarded as a record.
+      run = this.runs.get(handle);
+      if (
+        run === undefined &&
+        (kept.state === 'starting' || kept.state === 'running')
+      ) {
+        // A record no start holds yet may be a reservation not yet handed
+        // over: the stop waits for its own handle's.
         const held = await this.heldAfterReservations(handle, by);
         if (held !== undefined) {
           // Stopped as it was held: its own end answers, wherever the
@@ -183,6 +190,7 @@ export class ScriptRunOwner implements ScriptRunChildren {
           return { handle, state: held.terminalState() ?? 'failed' };
         }
       }
+      // Ended and not live: discarded.
       if (run === undefined) return this.discard(handle, owner, undefined);
     }
     if (!sameOwner(run.owner, owner)) return NOT_AVAILABLE;

@@ -5,8 +5,12 @@
  * `GetObjectNodeFromCache` answers a node of the list it cached and reads
  * the object its `OBJECT_URI` names (a minimal class document answers).
  */
-import { after, before, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import { handleGetObjectsByType } from '../../../handlers/search/readonly/handleGetObjectsByType';
+import { declareSystemKind } from '../../../lib/systemKind';
 import { PIN_STAND_HOST, pinCases } from '../../helpers/pinCases';
+import { recordingConnection } from '../../helpers/recordingConnection';
 
 /** A package's class folder, as SAP's node structure answers it (shortened). */
 const CLASS_FOLDER = {
@@ -19,6 +23,74 @@ const CLASS_METADATA = {
   status: 200,
   data: '<?xml version="1.0" encoding="utf-8"?><class:abapClass xmlns:class="http://www.sap.com/adt/oo/classes" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZCL_MCP_PIN" adtcore:type="CLAS/OC"/>',
 };
+
+describe('GetObjectsByType node IDs', () => {
+  const parent = {
+    parent_name: '/DMO/FLIGHT_LEGACY',
+    parent_tech_name: '/DMO/FLIGHT_LEGACY',
+    parent_type: 'DEVC',
+  };
+
+  for (const variant of ['onprem', 'cloud'] as const) {
+    it(`refuses malformed node IDs without sending a request (${variant})`, async () => {
+      const connection = recordingConnection();
+      declareSystemKind(connection, variant);
+      for (const node_id of [
+        'CLAS',
+        'CLAS/OC',
+        '',
+        ' 29',
+        '29\n',
+        '-1',
+        '2.9',
+      ]) {
+        const result = await handleGetObjectsByType(
+          { connection, logger: undefined },
+          { ...parent, node_id },
+        );
+        assert.equal(result.isError, true);
+        assert.match(
+          result.content[0]?.text ?? '',
+          /^invalid_node_id:.*GetObjectStructure/,
+        );
+      }
+      assert.deepStrictEqual(connection.requests, []);
+    });
+
+    it(`reports an empty level as inconclusive (${variant})`, async () => {
+      const connection = recordingConnection([
+        {
+          status: 200,
+          data: '<?xml version="1.0" encoding="utf-8"?><asx:abap version="1.0" xmlns:asx="http://www.sap.com/abapxml"><asx:values><DATA><TREE_CONTENT/><CATEGORIES/><OBJECT_TYPES/></DATA></asx:values></asx:abap>',
+        },
+      ]);
+      declareSystemKind(connection, variant);
+      const result = await handleGetObjectsByType(
+        { connection, logger: undefined },
+        { ...parent, node_id: '999999' },
+      );
+      assert.equal(result.isError, false);
+      assert.equal(connection.requests.length, 1);
+      assert.match(
+        result.content[0]?.text ?? '',
+        /# node_id 999999\n# count 0\n# note SAP returned no entries; cannot tell whether this node_id exists or is empty\./,
+      );
+    });
+
+    it(`accepts an unpadded numeric node ID (${variant})`, async () => {
+      const connection = recordingConnection([CLASS_FOLDER]);
+      declareSystemKind(connection, variant);
+      const result = await handleGetObjectsByType(
+        { connection, logger: undefined },
+        { ...parent, node_id: '29' },
+      );
+      assert.equal(result.isError, false);
+      assert.equal(connection.requests.length, 1);
+      assert.match(result.content[0]?.text ?? '', /# node_id 29\n# count 1/);
+      assert.match(result.content[0]?.text ?? '', /CLAS\/OC\tZCL_MCP_PIN/);
+    });
+  }
+});
 
 /** The server's requests around a cached node's read, answered by what each is. */
 const answerOf = (wire: { status: number; data: string }) => ({

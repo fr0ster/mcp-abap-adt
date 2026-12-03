@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.1.1] - Unreleased
+
+### Fixed
+
+- `GetObjectsByType` refuses non-numeric `node_id` values before sending a request and
+  explains that an empty SAP response cannot confirm whether the requested node exists.
+
 ## [26.1.0] - 2026-12-02
 
 A minor: source code is changed in parts. A model that read a part of a large object sends a

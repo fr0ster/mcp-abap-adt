@@ -416,8 +416,8 @@ export function testEntries(stand: {
         return text(`found ${args.query}`);
       },
     ),
-    // A listed long tool whose schema carries a refinement, as GetWhereUsed's
-    // does: zod refuses `.omit()` on such a schema.
+    // A listed long tool whose schema carries an object-level rule and an
+    // in-the-call twin, as GetWhereUsed's does.
     defineTool(
       {
         name: 'GetWhereUsed',
@@ -443,6 +443,33 @@ export function testEntries(stand: {
         return text(`used ${args.object_name ?? ''}`);
       },
     ),
+    // Another listed long tool with an object-level rule and its twin, as
+    // GetPackageContents's: the run's site must not narrow it either.
+    defineTool(
+      {
+        name: 'GetPackageContents',
+        description: 'a listed long read with a refined schema',
+        inputSchema: withInCallSchema(
+          z
+            .object({
+              package_name: z.string().optional(),
+              package_names: z.array(z.string()).optional(),
+              background: z.boolean().optional(),
+            })
+            .superRefine(onePackage),
+          z
+            .object({
+              package_name: z.string().optional(),
+              package_names: z.array(z.string()).optional(),
+            })
+            .superRefine(onePackage),
+        ),
+      },
+      async (context, args) => {
+        stand.seen.push({ context, args, signal: currentRequestSignal() });
+        return text(`contents ${args.package_name ?? ''}`);
+      },
+    ),
   ];
 }
 
@@ -453,6 +480,19 @@ function oneForm(
 ): void {
   if (value.object_name === undefined && value.objects === undefined) {
     ctx.addIssue({ code: 'custom', message: 'object_name or objects' });
+  }
+}
+
+/** GetPackageContents's object-level rule, as the stand's tool states it. */
+function onePackage(
+  value: {
+    package_name?: string | undefined;
+    package_names?: string[] | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.package_name === undefined && value.package_names === undefined) {
+    ctx.addIssue({ code: 'custom', message: 'one package form' });
   }
 }
 

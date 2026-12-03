@@ -45,7 +45,6 @@ import { answerRead, type FailureAnswer } from '../auth/answerFailure';
 import type { DestinationSystemContext } from '../auth/destinationSystemContext';
 import { type ReadFailure, readGuarded } from '../auth/failures';
 import { ServerRefusal } from '../auth/serverRefusal';
-import { schemaWithoutBackground } from '../backgroundRuns/tools';
 import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
@@ -156,28 +155,6 @@ function spent(connection: IAbapConnection): boolean {
   }
 }
 
-/**
- * The session's tools as a script's call parses them: a listed long tool
- * runs in the call, so its schema is the one without `background`.
- */
-function scriptTools(
-  tools: ReadonlyMap<string, SiteTool>,
-): ReadonlyMap<string, SiteTool> {
-  const own = new Map<string, SiteTool>();
-  for (const [name, tool] of tools) {
-    own.set(
-      name,
-      isLongTool(name) && 'background' in tool.inputSchema.shape
-        ? // The in-the-call twin its rules were built with, as a listing
-          // without background runs hands it out: zod 4 refuses `.omit()` on
-          // a schema with an object-level rule (measured on E19, GetWhereUsed).
-          { ...tool, inputSchema: schemaWithoutBackground(tool.inputSchema) }
-        : tool,
-    );
-  }
-  return own;
-}
-
 /** A script's call refused by the dispatcher, answered as a tool's failure. */
 function refused(words: string): FailureAnswer {
   return return_error(new Error(words));
@@ -204,6 +181,23 @@ export function dispatchScriptCall(
         return Promise.resolve(refused(scriptArgumentWords(argument)));
       }
     }
+  }
+  // A listed long tool runs in the call. Its schema is the one the session
+  // registered, untouched: narrowing it is not safe — zod 4 refuses `.omit()`
+  // on a schema with an object-level rule, and the registered schema is not
+  // always the definition's (measured on E19: GetWhereUsed, then
+  // GetPackageContents, whose registered schema carries `detail`). A script's
+  // own `background` was refused above; absent means a background run, so it
+  // is stated false here.
+  if (
+    tool !== undefined &&
+    isLongTool(name) &&
+    'background' in tool.inputSchema.shape &&
+    typeof args === 'object' &&
+    args !== null &&
+    !Array.isArray(args)
+  ) {
+    return admitAndExecute(site, name, { ...args, background: false });
   }
   return admitAndExecute(site, name, args);
 }
@@ -257,7 +251,7 @@ export function detachedContext(
     return read !== undefined ? answerRead(read) : return_error(error);
   };
   const site: CallSite = {
-    tools: scriptTools(snapshot.tools),
+    tools: snapshot.tools,
     track: <T>(name: string, work: (signal: AbortSignal) => Promise<T>) => {
       // Registered with the run, not the instance: the instance's close or
       // eviction does not reach it; the run's latch and the process's do.

@@ -168,7 +168,7 @@ function inTheCallWords(description: string): string {
  * with (`withInCallSchema`; zod 4 cannot `.omit` from a schema with an
  * object-level rule), else the schema with the property omitted.
  */
-export function schemaWithoutBackground(
+function schemaWithoutBackground(
   schema: ToolDefinition['inputSchema'],
 ): ToolDefinition['inputSchema'] {
   const inCall = inCallSchemaOf(schema);

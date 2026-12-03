@@ -192,14 +192,10 @@ describe("a script's call", () => {
     });
   }
 
-  it('runs a listed long tool in the call, on a connection of its own, with the schema without background', async () => {
+  it('runs a listed long tool in the call, on a connection of its own', async () => {
     const w = world();
     const { snapshot } = await snapshotOf(w);
     const { site, context } = detachedContext(snapshot, {});
-    assert.equal(
-      'background' in (site.tools.get('SearchObject')?.inputSchema.shape ?? {}),
-      false,
-    );
     await context.connect();
     const answer = await dispatchScriptCall(site, 'SearchObject', {
       query: 'ZCL',
@@ -211,29 +207,30 @@ describe("a script's call", () => {
     assert.ok(w.events.includes('logoff fresh2'));
   });
 
-  it('runs a listed long tool whose schema is refined in the call, where the session lists it with background (measured on E19: GetWhereUsed)', async () => {
-    const w = world(new InMemoryBackgroundRuns());
-    assert.equal(
-      'background' in
-        (w.instance.site().tools.get('GetWhereUsed')?.inputSchema.shape ?? {}),
-      true,
-    );
-    const { snapshot } = await snapshotOf(w);
-    const { site, context } = detachedContext(snapshot, {});
-    assert.equal(
-      'background' in (site.tools.get('GetWhereUsed')?.inputSchema.shape ?? {}),
-      false,
-    );
-    await context.connect();
-    const answer = await dispatchScriptCall(site, 'GetWhereUsed', {
-      object_name: 'ZCL_X',
+  for (const [tool, args, answered] of [
+    ['GetWhereUsed', { object_name: 'ZCL_X' }, 'used ZCL_X'],
+    ['GetPackageContents', { package_name: 'ZPKG' }, 'contents ZPKG'],
+  ] as const) {
+    it(`runs ${tool} (an object-level rule; measured on E19) in the call where the session lists it with background`, async () => {
+      const w = world(new InMemoryBackgroundRuns());
+      const { snapshot } = await snapshotOf(w);
+      // Building the run's site narrows no schema: it does not throw.
+      const { site, context } = detachedContext(snapshot, {});
+      assert.equal(
+        'background' in (site.tools.get(tool)?.inputSchema.shape ?? {}),
+        true,
+      );
+      await context.connect();
+      const answer = await dispatchScriptCall(site, tool, { ...args });
+      assert.equal(answer.isError, undefined);
+      assert.equal(textOf(answer), answered);
+      // In the call: the result itself, not a background run's handle.
+      assert.equal(w.seen.length, 1);
+      // The rule still holds.
+      const refused = await dispatchScriptCall(site, tool, {});
+      assert.equal(refused.isError, true);
     });
-    assert.equal(answer.isError, undefined);
-    assert.equal(textOf(answer), 'used ZCL_X');
-    // The rule still holds in the call.
-    const refused = await dispatchScriptCall(site, 'GetWhereUsed', {});
-    assert.equal(refused.isError, true);
-  });
+  }
 
   it("runs on the run's own connection, with the run's held locks and state", async () => {
     const w = world();

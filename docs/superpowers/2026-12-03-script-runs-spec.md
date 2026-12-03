@@ -81,8 +81,7 @@ The guest is model-written code. **The trusted computing base is QuickJS, its WA
 runner's host bindings** (`mcp.call`, `console.log`, the job pump, the JSON conversion): the
 guest has no other host API, and an escape from QuickJS is an escape. **Node's permission model
 is supplementary**, not a sandbox — Node documents it as protection against accidental behaviour
-of trusted code. It is added where the running Node has it (`--permission` from 22.13 / 24,
-`--experimental-permission` before): no file-system writes, no child processes, no workers, no
+of trusted code. It is added with `--permission` (Node 22.13 / 24 and later): no file-system writes, no child processes, no workers, no
 addons, no workers but the runner's own one (§3.3), and file-system reads only on the read grant (§3.2). Node before 25 cannot deny the child
 network; the guest has none either way. Scripts need Node 22.13 or later (`--permission`):
 `@mcp-abap-adt/script-runs` declares `engines` `>=22.13.0` and exports `scriptRunsSupported()`; on an

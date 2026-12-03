@@ -1239,6 +1239,30 @@ describe('refusals under the lock: nothing written, UNLOCK sent', () => {
       { code: 'hunk_mismatch', edit: 0, hunk: 0, line: 3, expected: 'L9' },
     ],
     [
+      'hunk_outside in a part numbered as the include',
+      [
+        {
+          relative_to: 'part',
+          first_line: 3,
+          last_line: 5,
+          diff: '@@ -3,3 +3,3 @@\n-L3\n+X3\n L4\n L5\n',
+        },
+      ],
+      { code: 'hunk_outside', edit: 0, hunk: 0 },
+    ],
+    [
+      'hunk_mismatch in a part',
+      [
+        {
+          relative_to: 'part',
+          first_line: 3,
+          last_line: 5,
+          diff: '@@ -1,1 +1,1 @@\n-L9\n+X3\n',
+        },
+      ],
+      { code: 'hunk_mismatch', edit: 0, hunk: 0, line: 3, expected: 'L9' },
+    ],
+    [
       'edits_overlap',
       [
         CHANGE_LINE_3,
@@ -1258,6 +1282,16 @@ describe('refusals under the lock: nothing written, UNLOCK sent', () => {
       assert.equal(answer.isError, true);
       const { message, ...fields } = payloadOf(answer);
       assert.equal(typeof message, 'string');
+      if (refusal.code === 'hunk_outside' || refusal.code === 'hunk_mismatch') {
+        assert.match(
+          String(message),
+          /relative_to "part", hunk line numbers count within the part from 1 \(first_line\), never in the include/,
+        );
+        assert.match(
+          String(message),
+          /relative_to "include", line 1 is the include's first line/,
+        );
+      }
       assert.deepStrictEqual(fields, refusal);
       assert.equal(ours.sent.filter(isPut).length, 0);
       assert.equal(ours.sent.filter(isUnlock).length, 1);

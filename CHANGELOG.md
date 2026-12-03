@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.1.1] - Unreleased
+
+### Fixed
+
+- **Partial update hunk numbering made explicit.** In two runs through an
+  embedding host, a model sent the include's line numbers in a part diff,
+  leading to three refusals before it numbered the hunk within the part.
+  The schemas of `UpdateSourcePart` and `HandlerUpdatePartial`, the user
+  guide and the `hunk_outside` / `hunk_mismatch` refusals now make the
+  distinction explicit: with `relative_to: "part"`, line 1 is
+  `first_line` and a three-line part uses `@@ -1,3 +1,3 @@`; the
+  include's line numbers go in `first_line` and `last_line`. With
+  `relative_to: "include"`, line 1 is the include's first line. No change
+  to how the server applies a diff.
+
 ## [26.1.0] - 2026-12-02
 
 A minor: source code is changed in parts. A model that read a part of a large object sends a
@@ -30,7 +45,7 @@ types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includ
   `function_group`, `include`, `source_hash` — plus `version` (the base, default `active`),
   `edits`, `transport_request` and `activate` (default `false`). Each edit is a unified diff
   (hunks only), either `{ relative_to: "part", first_line, last_line, diff }` — the part's lines
-  as read, its hunks numbered from the part's first line and confined to the part — or
+  as read, its hunks numbered within the part (line 1 is `first_line`) and confined to the part — or
   `{ relative_to: "include", diff }`. One call locks the object (a class for its local includes;
   a program include, a function include and a function module as themselves), reads the include
   past the read buffer, compares the hash, applies every hunk at the lines it names (nothing

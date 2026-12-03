@@ -129,7 +129,7 @@ export function editField(reader: string) {
       diff: z
         .string()
         .describe(
-          "A unified diff of the part's text, its hunks numbered from the part's first line (1).",
+          "A unified diff of the part's text. Hunk line numbers count within the part: line 1 is first_line (a three-line part: @@ -1,3 +1,3 @@). Never use the include's line numbers in the hunks; those go in first_line and last_line.",
         ),
     }),
     z.strictObject({
@@ -137,7 +137,7 @@ export function editField(reader: string) {
       diff: z
         .string()
         .describe(
-          "A unified diff of the include's text, its hunks numbered from the include's first line (1).",
+          "A unified diff of the include's text. Hunk line numbers count within the whole include: line 1 is the include's first line.",
         ),
     }),
   ]);

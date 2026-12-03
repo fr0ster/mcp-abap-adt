@@ -8,7 +8,7 @@
  * have no low tier at all).
  *
  * Task 10's per-operation table (Create/Update -> analyseException, statusOnly,
- * terseWrite; Check -> analyseException, structured, terseCheck; Activate ->
+ * terseWrite; Check -> analyseCheckTool, structured, terseCheck; Activate ->
  * analyseActivation; Validate -> analyseException; Delete -> analyseDeletion;
  * Lock/Unlock -> no strategy at all) applies unchanged across every family in
  * this cluster. What differs per family is the factory, the shipped result
@@ -90,6 +90,7 @@ import { handleUpdateTable } from '../../handlers/table/low/handleUpdateTable';
 import { DEFAULT_ADT_HEADERS } from '../../lib/adtHeaders/defaultPairs';
 import * as clients from '../../lib/clients';
 import { listedTool } from '../../lib/listedTool';
+import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { analyseLock } from '../../lib/strategies/lockAnswer';
 import { structured, verbatim } from '../../lib/strategies/reading';
@@ -308,7 +309,7 @@ describe('class', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getClass');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.equal(call?.args[1], 'active');
   });
 
@@ -336,7 +337,7 @@ describe('interface', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getInterface');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.equal(call?.args[1], 'active');
   });
 
@@ -386,7 +387,7 @@ describe('behavior_definition', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getBehaviorDefinition');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.equal(call?.args[1], 'active');
   });
 
@@ -442,7 +443,7 @@ describe('ddl', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getDdl');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], {
       ddlName: 'ZVW_X',
       source: 'define view ZVW_X as select from t000 {client};',
@@ -511,7 +512,7 @@ describe('ddlx (metadataExtension)', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getMetadataExtension');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], { name: 'ZI_X_DDLX' });
     assert.equal(call?.args[1], 'active');
   });
@@ -564,7 +565,7 @@ describe('structure', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getStructure');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], {
       structureName: 'ZST_X',
       source: 'define structure zst_x { client : abap.clnt; }',
@@ -626,7 +627,7 @@ describe('table', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getTable');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     // adt-clients 43 sends `config.source` with the check run (#9), as the
     // structure check does: ddl_code reaches it.
     assert.deepStrictEqual(call?.args[0], {
@@ -691,7 +692,7 @@ describe('program', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getProgram');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], { programName: 'Z_X' });
     assert.equal(call?.args[1], 'active');
   });
@@ -810,7 +811,7 @@ describe('function (function group)', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getFunctionGroup');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], { functionGroupName: 'ZFG_X' });
     assert.equal(call?.args[1], 'active');
   });
@@ -843,7 +844,7 @@ describe('function (function module)', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getFunctionModule');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], {
       functionModuleName: 'ZFM_X',
       functionGroupName: 'ZFG_X',
@@ -920,7 +921,7 @@ describe('data_element', () => {
     const call = callTo('check');
     assert.equal(call?.factory, 'getDataElement');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.equal(call?.args[1], 'active');
   });
 
@@ -1417,7 +1418,7 @@ describe('package — no Activate tool (a package is a container, no activation)
     assert.deepStrictEqual(call?.args[0], { packageName: 'ZP_X' });
     assert.equal(call?.args[1], 'active');
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
   });
 
   it('CheckPackageLow reads the real check-success-verdict fixture through terseCheck — pinning the projection, not only the analyse', async () => {

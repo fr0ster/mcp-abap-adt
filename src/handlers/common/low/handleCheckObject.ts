@@ -5,7 +5,7 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  *
  * A dispatcher: one branch runs per call, over the same family clients every
  * low-level CheckX handler in this migration uses. Each branch carries its
- * own `resultsFor(xDocuments)` and `analyseException`.
+ * own `resultsFor(xDocuments)` and `analyseCheckTool`.
  *
  * **Why not `analyseCheck`.** A check tool's answer IS its findings. The
  * shipped `analyseCheck` turns a `chkrun:checkMessage` of type `E` into a
@@ -14,10 +14,10 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * answered `return_response` every time, with `success` inside and the
  * findings beside it; a caller read the messages either way. That is the
  * behaviour restored here, in the new shape: `terseCheck` answers `ran`,
- * `status_text` and `messages`, so "it ran and found errors" and "it never
- * ran" are both readable, and neither is dressed as a transport failure.
- * `analyseException` still refuses what genuinely failed: an
- * `exc:exception`, a non-2xx, a connection that broke.
+ * `status_text` and `messages`. A check that never ran (`notProcessed`) is
+ * the one answer that is a failure: `analyseCheckTool` refuses it, beside
+ * what `analyseException` refuses — an `exc:exception`, a non-2xx, a
+ * connection that broke (#351).
  */
 
 import {
@@ -36,7 +36,6 @@ import {
   tableDocuments,
   tableTypeDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { CHECK_KINDS, type CheckKind } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
@@ -44,6 +43,7 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { analyseCheckTool } from '../../../lib/strategies/checkRun';
 import { detailOf } from '../../../lib/strategies/detail';
 import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
 import { project, terseCheck } from '../../../lib/strategies/projections';
@@ -174,7 +174,7 @@ export async function checkObject(
               .check(
                 { className: objectName, source: source_code },
                 checkVersion,
-                { headers, analyse: analyseException },
+                { headers, analyse: analyseCheckTool },
               ),
           );
         case 'program':
@@ -183,7 +183,7 @@ export async function checkObject(
               .getProgram(resultsFor(programDocuments))
               .check({ programName: objectName }, checkVersion, {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
         case 'interface':
@@ -192,7 +192,7 @@ export async function checkObject(
               .getInterface(resultsFor(interfaceDocuments))
               .check({ interfaceName: objectName }, checkVersion, {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
         case 'function_group':
@@ -201,7 +201,7 @@ export async function checkObject(
               .getFunctionGroup(resultsFor(functionGroupDocuments))
               .check({ functionGroupName: objectName }, checkVersion, {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
         case 'table':
@@ -210,7 +210,7 @@ export async function checkObject(
               .getTable(resultsFor(tableDocuments))
               .check({ tableName: objectName }, checkVersion, {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
         case 'table_type':
@@ -219,7 +219,7 @@ export async function checkObject(
               .getTableType(resultsFor(tableTypeDocuments))
               .check({ tableTypeName: objectName }, checkVersion, {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
         case 'structure':
@@ -229,7 +229,7 @@ export async function checkObject(
               .check(
                 { structureName: objectName, source: source_code },
                 checkVersion,
-                { headers, analyse: analyseException },
+                { headers, analyse: analyseCheckTool },
               ),
           );
         case 'ddl':
@@ -239,7 +239,7 @@ export async function checkObject(
               .check(
                 { ddlName: objectName, source: source_code },
                 checkVersion,
-                { headers, analyse: analyseException },
+                { headers, analyse: analyseCheckTool },
               ),
           );
         case 'domain':
@@ -248,7 +248,7 @@ export async function checkObject(
               .getDomain(resultsFor(domainDocuments))
               .check({ domainName: objectName }, checkVersion, {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
         case 'data_element':
@@ -257,7 +257,7 @@ export async function checkObject(
               .getDataElement(resultsFor(dataElementDocuments))
               .check({ dataElementName: objectName }, checkVersion, {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
         case 'behavior_definition':
@@ -269,7 +269,7 @@ export async function checkObject(
                 .getBehaviorDefinition(resultsFor(behaviorDefinitionDocuments))
                 .check({ name: objectName }, checkVersion, {
                   headers,
-                  analyse: analyseException,
+                  analyse: analyseCheckTool,
                 }),
           );
         case 'metadata_extension':
@@ -278,7 +278,7 @@ export async function checkObject(
               .getMetadataExtension(resultsFor(metadataExtensionDocuments))
               .check({ name: objectName }, checkVersion, {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
         case 'function_module':
@@ -298,7 +298,7 @@ export async function checkObject(
                       functionModuleName,
                     },
                     checkVersion,
-                    { headers, analyse: analyseException },
+                    { headers, analyse: analyseCheckTool },
                   ),
               ),
           );
@@ -309,7 +309,7 @@ export async function checkObject(
               .getPackage(resultsFor(packageDocuments))
               .check({ packageName: objectName }, 'active', {
                 headers,
-                analyse: analyseException,
+                analyse: analyseCheckTool,
               }),
           );
       }

@@ -15,6 +15,7 @@ import {
 } from '../../handlers/common/low/handleValidateObject';
 import * as clients from '../../lib/clients';
 import { defineTool } from '../../lib/handlers/interfaces';
+import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { analyseDeletion } from '../../lib/strategies/deletionRefusal';
 import { analyseLock } from '../../lib/strategies/lockAnswer';
 import { structured } from '../../lib/strategies/reading';
@@ -283,7 +284,7 @@ describe('CheckObjectLow', () => {
     });
   });
 
-  it('hands check its own analyseException, with the requested version as the second argument', async () => {
+  it('hands check analyseCheckTool, with the requested version as the second argument', async () => {
     fakeClient = seen.client;
     await handleCheckObject(context as any, {
       object_type: 'class',
@@ -292,7 +293,7 @@ describe('CheckObjectLow', () => {
     });
     const call = seen.calls.filter((c) => c.member === 'check').at(-1);
     assert.equal(call?.carriedAnalyse, true);
-    assert.equal(call?.analyse, analyseException);
+    assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], {
       className: 'ZCL_X',
       source: undefined,

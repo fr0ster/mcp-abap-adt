@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
+import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { handleCheckMetadataExtension as high } from '../../handlers/ddlx/high/handleCheckMetadataExtension';
 import { handleCheckMetadataExtension as low } from '../../handlers/ddlx/low/handleCheckMetadataExtension';
 import * as clients from '../../lib/clients';
+import { analyseCheckTool } from '../../lib/strategies/checkRun';
 import { parseStructure } from '../../lib/strategies/reading';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
@@ -70,16 +73,23 @@ describe('CheckMetadataExtensionLow names the version it checks', () => {
     });
 
     assert.deepStrictEqual(asked, ['inactive']);
-    // **Not a failure.** A `notProcessed` is a 200 with a report in it, and
-    // `analyseException` refuses on an exception or a non-2xx and nothing
-    // else. The caller is told the check did not run, and why — which is what
-    // `terseCheck`'s `ran` is for.
-    assert.equal(result.isError, false);
+    // The handler carries `analyseCheckTool`, which refuses this capture: a
+    // `notProcessed` is a check that did not run (#351). This fake answers
+    // without applying the analyse, so the projection is what it pins; the
+    // verdict on the same capture is asserted below and in strategyAnalyse.
     assertMatchObject(payload(result), {
       ran: false,
       status_text:
         'Error while reading the object ZMCP_BLD_DDLX_CHK from the database',
     });
+    assert.notEqual(
+      analyseCheckTool(ADT_NO_FAILURE, {
+        status: 200,
+        headers: {},
+        data: NOT_PROCESSED,
+      } as unknown as IAdtWireResponse),
+      ADT_NO_FAILURE,
+    );
   });
 
   it('treats anything else as active rather than passing it on', async () => {

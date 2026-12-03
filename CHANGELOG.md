@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.1.1] - 2026-12-03
+
+A patch: a check that never ran is answered as a failure. Reported in #351.
+
+### Fixed
+
+- **A `Check*` tool answers a check that did not run with `isError: true`.** When SAP answers a
+  check run's report `notProcessed` — the object does not exist, or (for a metadata extension)
+  the version asked for is not there — the check never ran, and the tool answered it as a
+  success, `isError: false`, with only `ran: false` inside. It is now a failure: `isError: true`,
+  SAP's status text as the message (for example "Error while reading the object … from the
+  database"), `origin: "refusal"`. A check that ran is unchanged: its findings, messages of type
+  `E` included, are its answer, `isError: false`, with `ran: true` and `messages`. This covers
+  every check tool — `CheckClass`, `CheckInterface`, `CheckProgram`, `CheckFunctionGroup`,
+  `CheckFunctionModule`, `CheckTable`, `CheckStructure`, `CheckTableType`, `CheckDomain`,
+  `CheckDataElement`, `CheckDdl`, `CheckBehaviorDefinition`, `CheckMetadataExtension`,
+  `CheckPackage` — and the compact `HandlerCheckRun`. The abapGit checks are not check runs and
+  are unchanged. The verdict is adt-strategies' `analyseCheckRun` (0.30.2), beside
+  `analyseException` as before.
+  **Migrating:** a caller that read `ran: false` from a successful answer reads `isError` and the
+  message instead.
+
+### Dependencies
+
+- `@mcp-abap-adt/adt-strategies` ^0.30.2 (was ^0.30.1): `analyseCheckRun`.
+
 ## [26.1.0] - 2026-12-02
 
 A minor: source code is changed in parts. A model that read a part of a large object sends a

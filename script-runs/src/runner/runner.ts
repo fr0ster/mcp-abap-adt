@@ -1,27 +1,31 @@
 /**
  * The script runner: the child process a script run forks (spec §3).
  *
- * It loads QuickJS, says `ready`, takes one `start { script }`, and runs the
- * script with the job pump; its only ways out are `mcp.call` — a `call`
- * message, answered by the parent — and `console.log`, whose lines travel
- * with the next call and the end. It ends with `done` or `failed` and exits.
+ * The main thread keeps the IPC with the server: it says `ready` once the
+ * guest's worker has loaded QuickJS, takes one `start { script }`, relays
+ * each `call` the guest makes and its `answer`, one in flight, and ends
+ * with the guest's `done` or `failed` and exits. The guest runs in the
+ * runner's one worker (`guest.ts`), whose native stack outlasts the guest's
+ * own stack limit (spec §3.3).
  *
- * Every message from the parent is read as data from outside the type
- * system; a malformed or unexpected one, or a fault of the runner itself,
- * sends `failed` with fixed words and exits.
+ * Every message from the server is read as data from outside the type
+ * system; a malformed or unexpected one, a message the channel cannot carry,
+ * or a fault of the runner itself sends `failed` with fixed words and exits.
  *
- * The parent's death ends the child in whichever state it is in: waiting,
- * through the IPC channel's `disconnect`; computing in QuickJS, through the
- * interrupt handler, whose one purpose is the parent check. No timer.
+ * The parent's death ends the child in whichever state it is in: the IPC
+ * channel's `disconnect` reaches this thread, which is never the one
+ * computing; the worker's interrupt handler checks the parent too. No timer.
  */
 
-import variant from '@jitl/quickjs-wasmfile-release-sync';
+import * as path from 'node:path';
+import { Worker } from 'node:worker_threads';
+import { jsonText } from './json';
 import {
-  newQuickJSWASMModuleFromVariant,
-  type QuickJSWASMModule,
-} from 'quickjs-emscripten-core';
-import { parentGone } from './parentCheck';
-import { ScriptPump } from './pump';
+  GUEST_NATIVE_STACK_MB,
+  type GuestData,
+  type GuestToMain,
+  type MainToGuest,
+} from './threads';
 import {
   type ChildToParent,
   MALFORMED_MESSAGE,
@@ -68,88 +72,104 @@ function finish(message: ChildToParent, code: number, log: string[]): void {
   if (!send(failed, () => process.exit(1))) process.exit(1);
 }
 
-/** One run's lifetime in this process. */
+/** One run's lifetime in this process: the server's side of the worker. */
 class Runner {
-  private pump: ScriptPump | undefined;
+  private ready = false;
+  private started = false;
+  /** The id of the call the server is answering, if one is in flight. */
+  private inFlight: number | undefined;
   private over = false;
 
-  constructor(private readonly module: QuickJSWASMModule) {}
+  constructor(private readonly guest: Worker) {
+    guest.on('message', (message: GuestToMain) => this.fromGuest(message));
+    guest.on('error', () =>
+      this.fault(this.ready ? RUNNER_FAULT : QUICKJS_NOT_STARTED),
+    );
+    guest.on('exit', () =>
+      this.fault(this.ready ? RUNNER_FAULT : QUICKJS_NOT_STARTED),
+    );
+  }
 
+  private toGuest(message: MainToGuest): void {
+    this.guest.postMessage(message);
+  }
+
+  /** A message of the server's. */
   receive(raw: unknown): void {
-    if (this.over) return;
-    try {
-      const message = readParentMessage(raw);
-      if (message === undefined) {
+    if (this.over || !this.ready) return;
+    const message = readParentMessage(raw);
+    if (message === undefined) {
+      this.fault(MALFORMED_MESSAGE);
+    } else if (message.type === 'start') {
+      if (this.started) {
         this.fault(MALFORMED_MESSAGE);
-      } else if (message.type === 'start') {
-        if (this.pump !== undefined) this.fault(MALFORMED_MESSAGE);
-        else this.start(message.script);
-      } else if (
-        this.pump === undefined ||
-        !this.pump.answer(message.id, message.result)
-      ) {
-        this.fault(MALFORMED_MESSAGE);
+        return;
       }
-    } catch {
-      this.fault(RUNNER_FAULT);
+      this.started = true;
+      this.toGuest({ kind: 'start', script: message.script });
+    } else if (this.inFlight === undefined || this.inFlight !== message.id) {
+      this.fault(MALFORMED_MESSAGE);
+    } else {
+      this.inFlight = undefined;
+      this.toGuest({
+        kind: 'answer',
+        id: message.id,
+        resultText: jsonText(message.result),
+      });
     }
   }
 
-  private start(script: string): void {
-    const runtime = this.module.newRuntime();
-    runtime.setInterruptHandler(() => {
-      if (parentGone(recordedPpid)) process.exit(0);
-      return false;
-    });
-    const context = runtime.newContext();
-    this.pump = new ScriptPump(runtime, context, {
-      sendCall: (message) => {
-        if (!send(message)) this.fault(MESSAGE_NOT_SENT, message.log);
-      },
-      end: (message) => {
+  private fromGuest(message: GuestToMain): void {
+    if (this.over) return;
+    switch (message.kind) {
+      case 'ready':
+        this.ready = true;
+        send({ type: 'ready' });
+        return;
+      case 'parent-gone':
+        process.exit(0);
+        return;
+      case 'fault':
+        this.fault(message.words, message.log);
+        return;
+      case 'call': {
+        const call: Extract<ChildToParent, { type: 'call' }> = JSON.parse(
+          message.text,
+        );
+        this.inFlight = call.id;
+        if (!send(call)) this.fault(MESSAGE_NOT_SENT, call.log);
+        return;
+      }
+      case 'end': {
+        const end: Extract<ChildToParent, { type: 'done' | 'failed' }> =
+          JSON.parse(message.text);
         this.over = true;
-        finish(message, 0, message.log);
-      },
-    });
-    this.pump.start(script);
+        finish(end, 0, end.log);
+        return;
+      }
+    }
   }
 
-  /** Ends the run `failed` with fixed `words`, the lines logged so far kept. */
-  private fault(words: string, sentLog: string[] = []): void {
+  /**
+   * Ends the run `failed` with fixed `words`. The worker is not asked to
+   * free QuickJS first: it may be computing, and the process exit ends it.
+   */
+  private fault(words: string, log: string[] = []): void {
     if (this.over) return;
     this.over = true;
-    const log = [...sentLog, ...(this.pump?.pendingLog() ?? [])];
-    // A host exception may have left QuickJS half-unwound (Node's own stack
-    // overflowing inside its frames): freeing that runtime aborts on its
-    // leak assertion, so it is left to the exit. Every other fault leaves a
-    // consistent run, disposed whole.
-    if (words !== RUNNER_FAULT) {
-      try {
-        this.pump?.dispose();
-      } catch {
-        // Nothing more to free: the exit follows.
-      }
-    }
     finish({ type: 'failed', error: { message: words }, log }, 1, log);
   }
 }
 
-async function main(): Promise<void> {
+function main(): void {
   process.on('disconnect', () => process.exit(0));
-  let module: QuickJSWASMModule;
-  try {
-    module = await newQuickJSWASMModuleFromVariant(variant);
-  } catch {
-    finish(
-      { type: 'failed', error: { message: QUICKJS_NOT_STARTED }, log: [] },
-      1,
-      [],
-    );
-    return;
-  }
-  const runner = new Runner(module);
+  const data: GuestData = { recordedPpid };
+  const guest = new Worker(path.join(__dirname, 'guest.js'), {
+    workerData: data,
+    resourceLimits: { stackSizeMb: GUEST_NATIVE_STACK_MB },
+  });
+  const runner = new Runner(guest);
   process.on('message', (raw: unknown) => runner.receive(raw));
-  send({ type: 'ready' });
 }
 
-void main();
+main();

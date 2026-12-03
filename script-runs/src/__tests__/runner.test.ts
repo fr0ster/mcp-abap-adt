@@ -414,11 +414,6 @@ describe('the script runner', () => {
 
   describe('depth', () => {
     const DEEP = 200_000;
-    /**
-     * The guest stack size awaits the owner: 1 MB of QuickJS stack is not
-     * reached before Node's own stack overflows inside the WASM frames.
-     */
-    const STACK_PENDING = 'guest stack size: the owner decides (fix round 1)';
     /** A script building an array `depth` levels deep. */
     const deepArray = (depth: number): string =>
       `let a = []; for (let i = 0; i < ${depth}; i += 1) a = [a];`;
@@ -446,9 +441,7 @@ describe('the script runner', () => {
       return depth;
     }
 
-    it('an uncaught deep recursion ends the run failed with the guest stack overflow', {
-      todo: STACK_PENDING,
-    }, async () => {
+    it('an uncaught deep recursion ends the run failed with the guest stack overflow', async () => {
       const stderr: string[] = [];
       const outcome = await runScript(
         'function f(n) { return f(n + 1) + 1; }\nreturn f(0);',
@@ -456,20 +449,18 @@ describe('the script runner', () => {
         stderr,
       );
       const message = failedWith(outcome);
-      assert.ok(message.includes('stack overflow'), message);
+      assert.equal(message, 'stack overflow');
       assert.notEqual(message, RUNNER_FAULT);
       if (outcome.end.type === 'failed') {
         assert.ok(
-          outcome.end.error.stack?.includes('f'),
+          outcome.end.error.stack?.includes('at f'),
           outcome.end.error.stack,
         );
       }
       assert.equal(stderr.join(''), '');
     });
 
-    it('a caught deep recursion lets the script continue', {
-      todo: STACK_PENDING,
-    }, async () => {
+    it('a caught deep recursion lets the script continue', async () => {
       const outcome = await runScript(
         'function f(n) { return f(n + 1) + 1; }\n' +
           'try { f(0); return "no overflow"; }' +
@@ -482,15 +473,51 @@ describe('the script runner', () => {
       });
     });
 
-    it('a deep JSON.stringify in the guest is the guest error', {
-      todo: STACK_PENDING,
-    }, async () => {
+    it('a deep JSON.stringify in the guest is the guest stack overflow', async () => {
       const outcome = await runScript(
-        `${deepArray(5_000)}\n` +
+        `${deepArray(DEEP)}\n` +
           'try { return JSON.stringify(a).length; }' +
           ' catch (e) { return String(e); }',
       );
-      assert.equal(outcome.end.type, 'done');
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: 'InternalError: stack overflow',
+        log: [],
+      });
+    });
+
+    it('a deep recursion through toString is the guest stack overflow', async () => {
+      const outcome = await runScript(
+        'const o = { toString() { return String(o); } };\n' +
+          'try { String(o); return "no overflow"; }' +
+          ' catch (e) { return [e instanceof InternalError, e.message]; }',
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: [true, 'stack overflow'],
+        log: [],
+      });
+    });
+
+    it('a 20,000-deep tool answer reaches the script or is its own stack overflow', async (t) => {
+      const depth = 20_000;
+      if (!carries(depth + 3)) {
+        t.skip("this Node's IPC channel cannot carry the answer");
+        return;
+      }
+      let value: JsonValue[] = [];
+      for (let i = 1; i < depth; i += 1) value = [value];
+      const outcome = await runScript(
+        "const r = await mcp.call('T', {});\n" +
+          'let d = 0; let v = r.structuredContent.v;\n' +
+          'while (Array.isArray(v)) { d += 1; v = v[0]; }\nreturn d;',
+        () => ({ content: [], structuredContent: { v: value } }),
+      );
+      if (outcome.end.type === 'done') {
+        assert.deepEqual(outcome.end, { type: 'done', result: depth, log: [] });
+      } else {
+        assert.equal(failedWith(outcome), 'stack overflow');
+      }
     });
 
     it(`returning a ${DEEP}-deep array ends the run done with it where the IPC channel carries it`, async () => {

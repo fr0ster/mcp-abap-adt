@@ -32,10 +32,10 @@ export type ParentToChild =
     };
 
 /** What a run's failure carries. */
-export interface RunError {
+export type RunError = {
   readonly message: string;
   readonly stack?: string;
-}
+};
 
 /** Child → parent. */
 export type ChildToParent =

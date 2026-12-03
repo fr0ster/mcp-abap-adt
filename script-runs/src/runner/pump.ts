@@ -26,7 +26,7 @@ import type {
 } from 'quickjs-emscripten-core';
 import { jsonText, toJsonValue } from './json';
 import { GuestRealm } from './realm';
-import type { ChildToParent, JsonValue, McpResult } from './wire';
+import type { ChildToParent, JsonValue } from './wire';
 
 type CallMessage = Extract<ChildToParent, { type: 'call' }>;
 type EndMessage = Extract<ChildToParent, { type: 'done' | 'failed' }>;
@@ -87,23 +87,25 @@ export class ScriptPump {
   }
 
   /**
-   * The answer to the call in flight: resolves its promise and pumps.
-   * `false` when no call with `id` is in flight.
+   * The answer to the call in flight, as JSON text: resolves its promise
+   * and pumps. The guest's own `JSON.parse` brings it in; a throw there (a
+   * result deeper than the guest's stack) rejects the call with the guest's
+   * error. `false` when no call with `id` is in flight.
    */
-  answer(id: number, result: McpResult): boolean {
+  answer(id: number, resultText: string): boolean {
     const inFlight = this.inFlight;
     if (inFlight === undefined || inFlight.id !== id) return false;
     this.inFlight = undefined;
-    const text = this.context.newString(jsonText(result));
+    const text = this.context.newString(resultText);
     const parsed = this.realm.call('parse', text);
     text.dispose();
-    // The parse of a JSON text never throws; a throw is the runner's fault.
     if ('thrown' in parsed) {
+      inFlight.call.deferred.reject(parsed.thrown);
       parsed.thrown.dispose();
-      throw new Error('a tool result could not enter the script');
+    } else {
+      inFlight.call.deferred.resolve(parsed.value);
+      parsed.value.dispose();
     }
-    inFlight.call.deferred.resolve(parsed.value);
-    parsed.value.dispose();
     inFlight.call.deferred.dispose();
     this.pump();
     return true;

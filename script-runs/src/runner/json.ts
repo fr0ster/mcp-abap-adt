@@ -403,13 +403,26 @@ class Walk {
 }
 
 /**
- * `JSON.stringify(value)` for a converted value, written without recursion:
+ * Plain JSON data as the runner writes it: a converted value or one of the
+ * wire's messages. A member that is `undefined` is left out, as
+ * JSON.stringify leaves it out.
+ */
+export type JsonData =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly JsonData[]
+  | { readonly [key: string]: JsonData | undefined };
+
+/**
+ * `JSON.stringify(value)` for plain JSON data, written without recursion:
  * a value of any depth is written without growing the host's call stack.
  */
-export function jsonText(value: JsonValue): string {
+export function jsonText(value: JsonData): string {
   const parts: string[] = [];
   // Each entry: a value to write, or a literal piece of text.
-  const work: Array<{ value: JsonValue } | { text: string }> = [{ value }];
+  const work: Array<{ value: JsonData } | { text: string }> = [{ value }];
   for (;;) {
     const item = work.pop();
     if (item === undefined) return parts.join('');
@@ -423,7 +436,7 @@ export function jsonText(value: JsonValue): string {
       continue;
     }
     // Pushed in reverse, so they pop in order.
-    if (Array.isArray(current)) {
+    if (isList(current)) {
       work.push({ text: ']' });
       for (let i = current.length - 1; i >= 0; i -= 1) {
         work.push({ value: current[i] ?? null });
@@ -432,14 +445,24 @@ export function jsonText(value: JsonValue): string {
       work.push({ text: '[' });
       continue;
     }
-    const keys = Object.keys(current);
+    const members: Array<[string, JsonData]> = [];
+    for (const key of Object.keys(current)) {
+      const member = current[key];
+      if (member !== undefined) members.push([key, member]);
+    }
     work.push({ text: '}' });
-    for (let i = keys.length - 1; i >= 0; i -= 1) {
-      const key = keys[i] ?? '';
-      work.push({ value: current[key] ?? null });
+    for (let i = members.length - 1; i >= 0; i -= 1) {
+      const [key, member] = members[i] ?? ['', null];
+      work.push({ value: member });
       work.push({ text: `${JSON.stringify(key)}:` });
       if (i > 0) work.push({ text: ',' });
     }
     work.push({ text: '{' });
   }
+}
+
+function isList(
+  value: Exclude<JsonData, null | boolean | number | string>,
+): value is readonly JsonData[] {
+  return Array.isArray(value);
 }

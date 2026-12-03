@@ -45,6 +45,7 @@ import { answerRead, type FailureAnswer } from '../auth/answerFailure';
 import type { DestinationSystemContext } from '../auth/destinationSystemContext';
 import { type ReadFailure, readGuarded } from '../auth/failures';
 import { ServerRefusal } from '../auth/serverRefusal';
+import { schemaWithoutBackground } from '../backgroundRuns/tools';
 import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
@@ -167,7 +168,10 @@ function scriptTools(
     own.set(
       name,
       isLongTool(name) && 'background' in tool.inputSchema.shape
-        ? { ...tool, inputSchema: tool.inputSchema.omit({ background: true }) }
+        ? // The in-the-call twin its rules were built with, as a listing
+          // without background runs hands it out: zod 4 refuses `.omit()` on
+          // a schema with an object-level rule (measured on E19, GetWhereUsed).
+          { ...tool, inputSchema: schemaWithoutBackground(tool.inputSchema) }
         : tool,
     );
   }

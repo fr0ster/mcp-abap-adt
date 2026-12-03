@@ -11,12 +11,15 @@
  * Runs in the unit suite on an injected instance whose connections are
  * recording ones; nothing leaves the process.
  */
+
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
+import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { CallSite } from '../../../embeddable/admission/admitAndExecute';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { endConnection } from '../../../lib/ownedConnections';
@@ -52,12 +55,13 @@ class BuiltInstance extends StandServer {
 
 /** An embedder's instance serving the test tools, its call site within reach. */
 class Instance extends BaseMcpServer {
-  constructor(connection: IAbapConnection) {
+  constructor(connection: IAbapConnection, backgroundRuns?: IBackgroundRuns) {
     super({
       name: 'dispatcher',
       logger: noopLogger,
       systemType: 'onprem',
       scriptRunPrincipal: 'principal',
+      ...(backgroundRuns !== undefined && { backgroundRuns }),
     });
     this.setConnectionContext({ kind: 'injected', connection });
   }
@@ -81,7 +85,12 @@ interface World {
   events: string[];
 }
 
-function world(): World {
+/**
+ * `backgroundRuns`: the host gave a store, so the session lists its long
+ * tools with `background` (as the shipped servers do); without one they are
+ * listed in the call, already without it.
+ */
+function world(backgroundRuns?: IBackgroundRuns): World {
   const events: string[] = [];
   const seen: Seen[] = [];
   const starting = sapConnection('starting', 'EMB', events);
@@ -91,7 +100,7 @@ function world(): World {
     fresh.push(connection);
     return connection;
   });
-  const instance = new Instance(starting);
+  const instance = new Instance(starting, backgroundRuns);
   instance.serve(new TestGroup(testEntries({ seen, events })));
   return { instance, starting, fresh, seen, events };
 }
@@ -200,6 +209,30 @@ describe("a script's call", () => {
     // In the call: on a fresh connection of its own, logged off after.
     assert.equal(w.seen[0]?.context.connection, w.fresh[1]);
     assert.ok(w.events.includes('logoff fresh2'));
+  });
+
+  it('runs a listed long tool whose schema is refined in the call, where the session lists it with background (measured on E19: GetWhereUsed)', async () => {
+    const w = world(new InMemoryBackgroundRuns());
+    assert.equal(
+      'background' in
+        (w.instance.site().tools.get('GetWhereUsed')?.inputSchema.shape ?? {}),
+      true,
+    );
+    const { snapshot } = await snapshotOf(w);
+    const { site, context } = detachedContext(snapshot, {});
+    assert.equal(
+      'background' in (site.tools.get('GetWhereUsed')?.inputSchema.shape ?? {}),
+      false,
+    );
+    await context.connect();
+    const answer = await dispatchScriptCall(site, 'GetWhereUsed', {
+      object_name: 'ZCL_X',
+    });
+    assert.equal(answer.isError, undefined);
+    assert.equal(textOf(answer), 'used ZCL_X');
+    // The rule still holds in the call.
+    const refused = await dispatchScriptCall(site, 'GetWhereUsed', {});
+    assert.equal(refused.isError, true);
   });
 
   it("runs on the run's own connection, with the run's held locks and state", async () => {

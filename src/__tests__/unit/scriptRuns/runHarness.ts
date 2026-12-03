@@ -19,6 +19,7 @@ import {
 import { readChildMessage } from '../../../../script-runs/src/runner/wire';
 import type { SiteTool } from '../../../embeddable/admission/admitAndExecute';
 import { noopLogger } from '../../../lib/handlerLogger';
+import { withInCallSchema } from '../../../lib/handlers/argumentRules';
 import {
   defineTool,
   type HandlerContext,
@@ -415,7 +416,44 @@ export function testEntries(stand: {
         return text(`found ${args.query}`);
       },
     ),
+    // A listed long tool whose schema carries a refinement, as GetWhereUsed's
+    // does: zod refuses `.omit()` on such a schema.
+    defineTool(
+      {
+        name: 'GetWhereUsed',
+        description: 'a listed long read with a refined schema',
+        inputSchema: withInCallSchema(
+          z
+            .object({
+              object_name: z.string().optional(),
+              objects: z.array(z.string()).optional(),
+              background: z.boolean().optional(),
+            })
+            .superRefine(oneForm),
+          z
+            .object({
+              object_name: z.string().optional(),
+              objects: z.array(z.string()).optional(),
+            })
+            .superRefine(oneForm),
+        ),
+      },
+      async (context, args) => {
+        stand.seen.push({ context, args, signal: currentRequestSignal() });
+        return text(`used ${args.object_name ?? ''}`);
+      },
+    ),
   ];
+}
+
+/** GetWhereUsed's object-level rule, as the stand's tool states it. */
+function oneForm(
+  value: { object_name?: string | undefined; objects?: string[] | undefined },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.object_name === undefined && value.objects === undefined) {
+    ctx.addIssue({ code: 'custom', message: 'object_name or objects' });
+  }
 }
 
 export interface Stand {

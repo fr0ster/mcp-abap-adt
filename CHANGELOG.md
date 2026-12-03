@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [26.1.1] - 2026-12-03
 
-A patch: a check that never ran is answered as a failure. Reported in #351.
+A patch: a check that never ran is answered as a failure (#351); a partial update says how its
+hunks are numbered; `GetObjectsByType` refuses a `node_id` that is not one; shorter partial-source
+tool definitions.
 
 ### Fixed
 
@@ -26,10 +28,38 @@ A patch: a check that never ran is answered as a failure. Reported in #351.
   `analyseException` as before.
   **Migrating:** a caller that read `ran: false` from a successful answer reads `isError` and the
   message instead.
+- **Partial update hunk numbering made explicit.** In two runs through an
+  embedding host, a model sent the include's line numbers in a part diff,
+  leading to three refusals before it numbered the hunk within the part.
+  The schemas of `UpdateSourcePart` and `HandlerUpdatePartial`, the user
+  guide and the `hunk_outside` / `hunk_mismatch` refusals now make the
+  distinction explicit: with `relative_to: "part"`, line 1 is
+  `first_line` and a three-line part uses `@@ -1,3 +1,3 @@`; the
+  include's line numbers go in `first_line` and `last_line`. With
+  `relative_to: "include"`, line 1 is the include's first line. No change
+  to how the server applies a diff.
+- `GetObjectsByType` refuses non-numeric `node_id` values before sending a request and
+  explains that an empty SAP response cannot confirm whether the requested node exists.
+
+### Changed
+
+- **Shorter partial-source tool definitions.** Reduced the descriptions and
+  JSON input schemas of `GetObjectOutline`, `GetSourcePart` and
+  `UpdateSourcePart`, keeping the call guidance and every validation rule.
+  Measured as tool description plus compact JSON Schema (characters, on
+  premise, before server-added transport and read-envelope metadata):
+  `GetObjectOutline` 2,383 to 1,383 (334 + 2,049 to 98 + 1,285),
+  `GetSourcePart` 2,947 to 1,857 (348 + 2,599 to 107 + 1,750), and
+  `UpdateSourcePart` 3,147 to 1,913 (450 + 2,697 to 196 + 1,717).
+  Shared detail, read-version and read-envelope wording is shorter across
+  their consumers, including the compact partial-source tools. The part
+  diff example and the distinction between part and include line numbering
+  remain explicit; accepted arguments and tool behavior are unchanged.
 
 ### Dependencies
 
 - `@mcp-abap-adt/adt-strategies` ^0.30.2 (was ^0.30.1): `analyseCheckRun`.
+
 
 ## [26.1.0] - 2026-12-02
 
@@ -56,7 +86,7 @@ types one by one must add `HandlerLock.FUNCTION_INCLUDE` to keep function includ
   `function_group`, `include`, `source_hash` — plus `version` (the base, default `active`),
   `edits`, `transport_request` and `activate` (default `false`). Each edit is a unified diff
   (hunks only), either `{ relative_to: "part", first_line, last_line, diff }` — the part's lines
-  as read, its hunks numbered from the part's first line and confined to the part — or
+  as read, its hunks numbered within the part (line 1 is `first_line`) and confined to the part — or
   `{ relative_to: "include", diff }`. One call locks the object (a class for its local includes;
   a program include, a function include and a function module as themselves), reads the include
   past the read buffer, compares the hash, applies every hunk at the lines it names (nothing

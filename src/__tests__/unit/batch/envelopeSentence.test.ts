@@ -35,7 +35,7 @@ describe('the envelope sentence', () => {
   it('entries with a when: the When form, in the words of the table', () => {
     assert.equal(
       envelopeSentenceOf([row([{ argument: 'part', equals: ['metadata'] }])]),
-      'When part is metadata, with envelope_handle, the call is recorded under the next number and sent with the other calls of that handle; its result comes back then.',
+      'When part is metadata, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.',
     );
   });
 

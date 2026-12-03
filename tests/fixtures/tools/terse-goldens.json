@@ -774,7 +774,7 @@
   "GetObjectsByType an empty level": {
     "isError": false,
     "parts": [
-      "# parent DEVC/K ZPKG\n# node_id 000029\n# count 0\ntype\tname\ttech_name\turi\tdescription"
+      "# parent DEVC/K ZPKG\n# node_id 000029\n# count 0\n# note SAP returned no entries; cannot tell whether this node_id exists or is empty.\ntype\tname\ttech_name\turi\tdescription"
     ]
   },
   "SearchSource rows at objects": {

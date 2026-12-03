@@ -69,7 +69,7 @@
       "user",
       "terminal"
     ],
-    "inputSchema.detail.description": "How much of the answer to return: \"terse\" (default) what a next call needs: the identifiers and a short description; \"medium\" every item the tool read, with its main properties; \"full\" the tool's whole answer; \"raw\" what SAP sent.",
+    "inputSchema.detail.description": "\"terse\" (default) identifiers and summaries; \"medium\" all items, main properties; \"full\" whole answer; \"raw\" SAP response.",
     "inputSchema.detail.enum": [
       "terse",
       "medium",
@@ -102,7 +102,7 @@
     "inputSchema.parent_name.description": "For a function module: its function group.",
     "inputSchema.position.description": "abap setStackPosition: the frame's position in the stack.",
     "inputSchema.debuggee_id.description": "amdp: the debuggee id of the break event.",
-    "inputSchema.detail.description": "How much of the answer to return: \"terse\" (default) what a next call needs: the identifiers and a short description; \"medium\" every item the tool read, with its main properties; \"full\" the tool's whole answer; \"raw\" what SAP sent.",
+    "inputSchema.detail.description": "\"terse\" (default) identifiers and summaries; \"medium\" all items, main properties; \"full\" whole answer; \"raw\" SAP response.",
     "inputSchema.detail.enum": [
       "terse",
       "medium",
@@ -153,7 +153,7 @@
       "user",
       "terminal"
     ],
-    "inputSchema.detail.description": "How much of the answer to return: \"terse\" (default) what a next call needs: the identifiers and a short description; \"medium\" every item the tool read, with its main properties; \"full\" the tool's whole answer; \"raw\" what SAP sent.",
+    "inputSchema.detail.description": "\"terse\" (default) identifiers and summaries; \"medium\" all items, main properties; \"full\" whole answer; \"raw\" SAP response.",
     "inputSchema.detail.enum": [
       "terse",
       "medium",
@@ -186,7 +186,7 @@
     "inputSchema.debuggee_id.description": "amdp getDataPreview: the debuggee id of the break event.",
     "inputSchema.query.description": "amdp getDataPreview: a SELECT over the table variable; every column when omitted.",
     "inputSchema.row_number.description": "amdp getDataPreview: how many rows SAP answers, at least 1; SAP requires it.",
-    "inputSchema.detail.description": "How much of the answer to return: \"terse\" (default) what a next call needs: the identifiers and a short description; \"medium\" every item the tool read, with its main properties; \"full\" the tool's whole answer; \"raw\" what SAP sent.",
+    "inputSchema.detail.description": "\"terse\" (default) identifiers and summaries; \"medium\" all items, main properties; \"full\" whole answer; \"raw\" SAP response.",
     "inputSchema.detail.enum": [
       "terse",
       "medium",
@@ -200,7 +200,7 @@
     "inputSchema.object_name.description": "Table or CDS view whose rows are read, all columns. Used when sql_query is absent.",
     "inputSchema.sql_query.description": "ABAP SQL SELECT naming the columns, conditions and order to read.",
     "inputSchema.max_rows.description": "Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.",
-    "inputSchema.detail.description": "How much of the answer to return: \"terse\" (default) what a next call needs: the identifiers and a short description; \"medium\" every item the tool read, with its main properties; \"full\" the tool's whole answer; \"raw\" what SAP sent.",
+    "inputSchema.detail.description": "\"terse\" (default) identifiers and summaries; \"medium\" all items, main properties; \"full\" whole answer; \"raw\" SAP response.",
     "inputSchema.detail.enum": [
       "terse",
       "medium",
@@ -266,7 +266,7 @@
       "function_group"
     ],
     "inputSchema.maxResults.description": "search_object: most results to read; absent, SAP gives at most 200.",
-    "inputSchema.detail.description": "search_source, search_object, where_used, package_tree, transports, atc_findings, atc_results, atc_result, keyword_documentation: How much of the answer to return: \"terse\" (default) what a next call needs: the identifiers and a short description; \"medium\" every item the tool read, with its main properties; \"full\" the tool's whole answer; \"raw\" what SAP sent.",
+    "inputSchema.detail.description": "search_source, search_object, where_used, package_tree, transports, atc_findings, atc_results, atc_result, keyword_documentation: \"terse\" (default) identifiers and summaries; \"medium\" all items, main properties; \"full\" whole answer; \"raw\" SAP response.",
     "inputSchema.detail.enum": [
       "terse",
       "medium",

@@ -9,7 +9,7 @@ import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 
 const READ_VERSION_WORDS =
-  'The version read: "active" (default) the activated version, "inactive" the version saved and awaiting activation, "workingArea" the version in the working area, as ADT answers it.';
+  '"active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.';
 
 /** The version a read names, as ADT takes it. */
 export type ReadVersion = AdtReadVersion;

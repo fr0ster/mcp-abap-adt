@@ -254,7 +254,11 @@ export async function handleGetObjectsByType(
     );
   }
   // SAP accepts both padded node keys (000029) and their unpadded form (29).
-  if (typeof node_id !== 'string' || !node_id || /[^0-9]/.test(node_id)) {
+  if (
+    typeof node_id !== 'string' ||
+    !node_id ||
+    !Array.from(node_id).every((char) => char >= '0' && char <= '9')
+  ) {
     return return_error(
       'invalid_node_id: node_id must be a numeric node ID from GetObjectStructure, not an object type; nothing was sent.',
     );

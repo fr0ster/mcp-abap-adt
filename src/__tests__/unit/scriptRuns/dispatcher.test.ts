@@ -232,6 +232,34 @@ describe("a script's call", () => {
     });
   }
 
+  for (const [label, args, answered] of [
+    [
+      'UNIT_TEST',
+      { object_type: 'UNIT_TEST', object_name: 'RUN1' },
+      'got UNIT_TEST',
+    ],
+    [
+      'part ACTIVATION_STATUS',
+      { object_type: 'CLAS', object_name: 'RUN1', part: 'ACTIVATION_STATUS' },
+      'got CLAS ACTIVATION_STATUS',
+    ],
+  ] as const) {
+    it(`serves the compact HandlerGet's run mode (${label}) where the session lists it with background, as the model's same call is`, async () => {
+      const w = world(new InMemoryBackgroundRuns());
+      const { snapshot } = await snapshotOf(w);
+      const { site, context } = detachedContext(snapshot, {});
+      assert.equal(
+        'background' in (site.tools.get('HandlerGet')?.inputSchema.shape ?? {}),
+        true,
+      );
+      await context.connect();
+      const answer = await dispatchScriptCall(site, 'HandlerGet', { ...args });
+      assert.equal(answer.isError, undefined, textOf(answer));
+      assert.equal(textOf(answer), answered);
+      assert.equal(w.seen.length, 1);
+    });
+  }
+
   it("runs on the run's own connection, with the run's held locks and state", async () => {
     const w = world();
     const { snapshot } = await snapshotOf(w);

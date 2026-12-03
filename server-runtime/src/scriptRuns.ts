@@ -17,17 +17,35 @@ import {
 export const SCRIPT_RUNS_NOT_SERVED_LINE = `[MCP] ${SCRIPT_RUNS_UNSUPPORTED}: the script-run tools are not served`;
 
 /**
+ * The start's line where the runner's launch configuration could not be
+ * resolved (its packages not found where Node's lookup finds them — a
+ * package not installed, a malformed manifest, a Yarn PnP install). Fixed
+ * words: no path, no error's message.
+ */
+export const SCRIPT_RUNS_NOT_INSTALLED_LINE =
+  "[MCP] script runs: the runner's packages could not be found where Node finds them: the script-run tools are not served";
+
+/**
  * The process's owner of script runs where `toolSet` serves them; none
- * where it does not, or where the running Node cannot launch the runner —
- * that one said once on stderr. Without an owner no script-run tool is
- * listed.
+ * where it does not, where the running Node cannot launch the runner, or
+ * where the runner's launch configuration cannot be resolved — each of the
+ * last two said once on stderr, in fixed words. Without an owner no
+ * script-run tool is listed; the launcher starts either way.
  */
 export function launcherScriptRuns(
   toolSet: ToolSet,
   stderr: (line: string) => void,
 ): ScriptRunOwner | undefined {
   if (!toolSet.scriptRuns) return undefined;
-  const owner = scriptRunOwner();
+  let owner: ScriptRunOwner | undefined;
+  try {
+    owner = scriptRunOwner();
+  } catch {
+    // The manifest walk threw: its words name paths, so none of them is
+    // printed.
+    stderr(SCRIPT_RUNS_NOT_INSTALLED_LINE);
+    return undefined;
+  }
   if (owner === undefined) stderr(SCRIPT_RUNS_NOT_SERVED_LINE);
   return owner;
 }

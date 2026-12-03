@@ -21,9 +21,13 @@ import { headerContext } from '@mcp-abap-adt/lib/http-transport';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import * as launchModule from '../../../script-runs/src/launch';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { main as httpMain } from '../http/launcher';
-import { SCRIPT_RUNS_NOT_SERVED_LINE } from '../scriptRuns';
+import {
+  SCRIPT_RUNS_NOT_INSTALLED_LINE,
+  SCRIPT_RUNS_NOT_SERVED_LINE,
+} from '../scriptRuns';
 import { main as sseMain } from '../sse/launcher';
 import { readCoreConfig } from '../stdio/config/coreParameters';
 import { launch } from '../stdio/launcher';
@@ -209,6 +213,31 @@ describe('stdio: the launcher’s script runs', () => {
       assert.deepEqual(
         stderr.filter((line) => line === SCRIPT_RUNS_NOT_SERVED_LINE),
         [SCRIPT_RUNS_NOT_SERVED_LINE],
+      );
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("a launch configuration that throws (the runner's packages not found): the launcher starts, no script-run tool, one line in fixed words", async () => {
+    const thrown =
+      'script runs: /secret/path/quickjs-emscripten-core is not installed';
+    mock.method(launchModule, 'launchConfiguration', () => {
+      throw new Error(thrown);
+    });
+    const { server, client, stderr } = await run();
+    try {
+      const names = (await client.listTools()).tools.map((tool) => tool.name);
+      assert.ok(names.length > 0);
+      for (const name of FULL) assert.equal(names.includes(name), false);
+      assert.equal(ownerOf(server), undefined);
+      assert.deepEqual(
+        stderr.filter((line) => line === SCRIPT_RUNS_NOT_INSTALLED_LINE),
+        [SCRIPT_RUNS_NOT_INSTALLED_LINE],
+      );
+      assert.equal(
+        stderr.some((line) => line.includes('/secret/path')),
+        false,
       );
     } finally {
       await client.close();

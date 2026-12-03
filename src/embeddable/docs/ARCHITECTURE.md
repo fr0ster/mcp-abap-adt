@@ -501,6 +501,9 @@ which an embedder installs only to offer scripts (it needs Node 22.13 or later, 
   background-run and script tools; `state_handle` and `background` refused). **A registry's own
   tools** — ones it registers itself in `registerAllTools`, with no `HandlerEntry` — are not in
   that map, so no script reaches them.
+- **Failures read your way.** A script's calls read failures with the instance's
+  `failureReader()`, taken at the run's start: a server that overrode `readFailure` overrides
+  `failureReader()` now, which `readFailure` calls too, so both paths read them its way.
 - **Ends.** The instance's session-ending close (`closeInstance`: its transport's close, or yours)
   stops the runs that instance started (`stopped_by: 'session_closed'`); a run's own connections
   are not the instance's, so nothing else of the instance ends them. **The process's shutdown is

@@ -56,9 +56,9 @@ meant to keep programs the model writes off a server adds `RunScript` (compact
     an unknown one; 16 runs per user, starting, running and kept. Sessions of one technical SAP
     user share its runs.
   - **No timeout, step or memory limit.** A run ends when its script ends, when it is stopped,
-    when the session that started it closes (stdio, SSE, an embedder's transport close; a
-    Streamable HTTP eviction does not end it), or at the shutdown, which kills every script
-    process. A server that dies unexpectedly leaves no script process behind on Linux and macOS;
+    when the session that started it closes (SSE, an embedder's transport close; a Streamable
+    HTTP eviction does not end it), or at the shutdown, which kills every script process — on
+    stdio the client's close is the end of stdin, which starts the shutdown (`host_shutdown`). A server that dies unexpectedly leaves no script process behind on Linux and macOS;
     on Windows that is best effort.
   - **Node 22.13 or later** runs scripts (the child runs under `--permission`). The servers still
     run on Node 22; on 22.0–22.12 they list no script tool and say so once on stderr.
@@ -81,7 +81,8 @@ meant to keep programs the model writes off a server adds `RunScript` (compact
   `@mcp-abap-adt/lib/state`. A registry's own tools (registered without a `HandlerEntry`) are not
   callable from a script. lib exports `IScriptRuns`, `ScriptRunOwner` and the runner's contract
   from `@mcp-abap-adt/lib/embeddable`; `HandlerEntry` takes `scriptExcluded`, the reason a tool
-  is not callable from a script. See
+  is not callable from a script. A server that overrode `readFailure` overrides `failureReader()`
+  now for a script's calls to read failures its way too. See
   [Script runs: the owner](src/embeddable/docs/ARCHITECTURE.md#script-runs-the-owner-2620).
 
 ### Dependencies

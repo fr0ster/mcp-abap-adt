@@ -186,11 +186,12 @@ while the run lives, and are logged off when it ends.
 stopped, or when its session or the server ends:
 
 - `StopScript` kills its process at once;
-- **the session's end** — stdio's client closing, an SSE stream closing, an embedding
-  application's transport close — stops the runs that session started (`session_closed`). A
-  Streamable HTTP instance's eviction does not: the run goes on;
+- **the session's end** — an SSE stream closing, an embedding application's transport close —
+  stops the runs that session started (`session_closed`). A Streamable HTTP instance's eviction
+  does not: the run goes on;
 - **the server's shutdown**, orderly or forced, kills every script process at its start
-  (`host_shutdown`) and logs every run's sessions off.
+  (`host_shutdown`) and logs every run's sessions off. On stdio the client closing is the end of
+  stdin, which starts the shutdown: the runs end `host_shutdown`, not `session_closed`.
 
 A script that loops forever costs its process's CPU until it is stopped. The host's CPU and
 memory are shared and not bounded by the server; each run is one Node process. `log` lines are

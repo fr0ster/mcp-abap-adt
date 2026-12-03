@@ -251,7 +251,9 @@ describe('files production code reads beside itself', () => {
     });
     refusedForm(
       'require.resolve of a name installed nowhere',
-      ["export const A = require.resolve('@mcp-abap-adt/script-runs/runner');"],
+      [
+        "export const A = require.resolve('@mcp-abap-adt/script-runs/missing');",
+      ],
       WHY.repoResolve,
     );
     it("a child forked from another package's module", () => {

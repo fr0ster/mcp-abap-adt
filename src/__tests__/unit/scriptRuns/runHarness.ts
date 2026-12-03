@@ -416,6 +416,24 @@ export function testEntries(stand: {
         return text(`found ${args.query}`);
       },
     ),
+    // The compact HandlerGet, a listed long tool with run modes (a unit-test
+    // run, an activation run) read in the call, `background` listed beside.
+    defineTool(
+      {
+        name: 'HandlerGet',
+        description: 'a listed long tool with run modes',
+        inputSchema: z.object({
+          object_type: z.string(),
+          object_name: z.string().optional(),
+          part: z.string().optional(),
+          background: z.boolean().optional(),
+        }),
+      },
+      async (context, args) => {
+        stand.seen.push({ context, args, signal: currentRequestSignal() });
+        return text(`got ${args.object_type} ${args.part ?? ''}`.trim());
+      },
+    ),
     // A listed long tool whose schema carries an object-level rule and an
     // in-the-call twin, as GetWhereUsed's does.
     defineTool(
@@ -518,6 +536,11 @@ export interface StandOptions {
   connectGate?: Promise<void>;
   /** The run's connection cannot be opened. */
   connectFails?: boolean;
+  /**
+   * The run's connection, owned, whose connect never settles on its own:
+   * it fails only once the connection is ended (its socket gone).
+   */
+  connectHangs?: boolean;
   /** Logoffs written but not answered. */
   logoffAnswered?: boolean;
   /** Connections without `flushGoodbye()`: completion not observable. */
@@ -566,6 +589,17 @@ export function stand(options: StandOptions = {}): Stand {
       events.push('connection');
       if (options.connectGate !== undefined) await options.connectGate;
       if (options.connectFails === true) throw new Error('no connection');
+      if (options.connectHangs === true) {
+        const hanging = fakeConnection('hanging', events);
+        own(hanging, { role: 'fresh' });
+        const gone = deferred();
+        const disconnect = hanging.disconnect?.bind(hanging);
+        hanging.disconnect = async () => {
+          gone.reject(new Error('the connection ended'));
+          await disconnect?.();
+        };
+        await gone.promise;
+      }
       const connection = fakeConnection(`main${opened.length + 1}`, events, {
         ...(options.logoffAnswered !== undefined
           ? { logoffAnswered: options.logoffAnswered }

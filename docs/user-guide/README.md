@@ -16,7 +16,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](SOURCE_PARTS.md)
 - **Background long reads**: a handle at once, the result read or cancelled later — [Background runs](README.md#background-runs-of-the-long-reads)
-- **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle — [Script runs](SCRIPT_RUNS.md)
+- **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle; not in a portable build — [Script runs](SCRIPT_RUNS.md)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](TOOL_SEARCH.md)
 - **Long session over Streamable HTTP**: one SAP session across calls by `state_handle` — [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session)
@@ -79,7 +79,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md)** - The twelve binaries and the tools each serves
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
 - **[PROMPTS.md](PROMPTS.md)** - The MCP prompts per binary and kind: the prompts, their `object_type` values, how a client shows them, the refusal (auto-generated)
-- **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Script runs (`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScript*`): the script, what it may call, the JSON rule, whose run it is, how it ends, the requirements, a worked example
+- **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Script runs (`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScript*`): the script, what it may call, the JSON rule, whose run it is, how it ends, the requirements (not in a portable build), a worked example
 - **[BATCH_MODE.md](BATCH_MODE.md)** - Batch mode (the compact binaries, `HandlerBatch`) and the read envelopes (the core binaries, `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
 - **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
 - **[TOOL_SEARCH.md](TOOL_SEARCH.md)** - Tool search: the three texts per tool (`description`, `keywords` for BM25, `semantic` for vectors), where a client reads them

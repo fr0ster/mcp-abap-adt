@@ -49,7 +49,6 @@ import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
 import type { JsonValue } from '../json';
-import { isLongTool } from '../longTools';
 import { endConnection, isEnded, runAsOwner } from '../ownedConnections';
 import {
   type getRequestContext,
@@ -182,23 +181,15 @@ export function dispatchScriptCall(
       }
     }
   }
-  // A listed long tool runs in the call. Its schema is the one the session
-  // registered, untouched: narrowing it is not safe — zod 4 refuses `.omit()`
-  // on a schema with an object-level rule, and the registered schema is not
-  // always the definition's (measured on E19: GetWhereUsed, then
-  // GetPackageContents, whose registered schema carries `detail`). A script's
-  // own `background` was refused above; absent means a background run, so it
-  // is stated false here.
-  if (
-    tool !== undefined &&
-    isLongTool(name) &&
-    'background' in tool.inputSchema.shape &&
-    typeof args === 'object' &&
-    args !== null &&
-    !Array.isArray(args)
-  ) {
-    return admitAndExecute(site, name, { ...args, background: false });
-  }
+  // A listed long tool runs in the call: the run's site answers
+  // `longReadInBackground` false, so a long read runs in the call with its
+  // arguments as they came, and a run mode (HandlerGet's UNIT_TEST,
+  // CDS_UNIT_TEST, activation_status, activation_results, draft) is served
+  // as the model's same call is — a `background` stated here would refuse
+  // it. Nothing is added to the arguments: the schema is the one the
+  // session registered, untouched (zod 4 refuses `.omit()` on a schema with
+  // an object-level rule — measured on E19: GetWhereUsed,
+  // GetPackageContents).
   return admitAndExecute(site, name, args);
 }
 

@@ -34,6 +34,13 @@ export function scriptRunner(configuration: LaunchConfiguration): ScriptRunner {
  * under `options.prefix`) and the runner, its launch configuration resolved
  * now, once. `undefined` where the running Node cannot launch the runner
  * (`scriptRunsSupported()`): the host then registers no script tools.
+ *
+ * Throws where the launch configuration cannot be resolved: the walk of
+ * the QuickJS packages' manifests (`launchConfiguration`) throws when a
+ * package is not installed where Node's `node_modules` lookup finds it (a
+ * Yarn PnP install among others) or a manifest is not JSON. Its error's
+ * message names paths; a host that catches it serves no script tools and
+ * says so in its own words.
  */
 export function scriptRunOwner(
   options: InMemoryScriptRunsOptions = {},

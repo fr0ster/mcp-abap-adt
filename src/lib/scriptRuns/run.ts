@@ -23,7 +23,10 @@
  *   failure; (b) every connection the run owns logged off
  *   (`closeOwnedConnections(run)`); one whose logoff did not complete stays
  *   owned (`retainUntilLogoffCompleted`) and is a cleanup failure; (c) the
- *   run's state and held locks disposed, closed to a late handler.
+ *   run's state and held locks disposed, closed to a late handler. A
+ *   startup step still pending (the connect, the user check) is awaited
+ *   first, and the run's connections' logoffs start before that wait, so
+ *   the step settles by its connection's end.
  * - **Record**: the owner holds the run until the store kept its terminal
  *   record (`finish`, asked once); a refusal keeps it with `store_failure`,
  *   and no second record is made.
@@ -237,6 +240,8 @@ export class ScriptRun {
     | undefined;
   /** A startup step still pending when a stop came: awaited before cleanup. */
   private pendingStep: Promise<unknown> | undefined;
+  /** Whether `pendingStep` has not settled yet. */
+  private stepPending = false;
   private child: RunnerChild | undefined;
   private exitSeen = false;
   private exited: Promise<void> = Promise.resolve();
@@ -324,10 +329,11 @@ export class ScriptRun {
 
   /** A startup step pending: awaited by a stop's cleanup, never resumed. */
   step<T>(pending: Promise<T>): Promise<T> {
-    this.pendingStep = pending.then(
-      () => undefined,
-      () => undefined,
-    );
+    this.stepPending = true;
+    const settled = () => {
+      this.stepPending = false;
+    };
+    this.pendingStep = pending.then(settled, settled);
     return pending;
   }
 
@@ -612,12 +618,16 @@ export class ScriptRun {
   }
 
   private async cleanup(): Promise<void> {
-    // A startup step pending when the stop came: awaited, its outcome
-    // changes nothing (spec §5.2).
+    // A startup step pending when the stop came (the connect, the user
+    // check): the run's connections end first, so a step waiting on one
+    // settles by that connection's end — no timer —; then it is awaited,
+    // its outcome changing nothing (spec §5.2).
+    const ending = this.stepPending ? closeOwnedConnections(this) : undefined;
     await this.pendingStep;
     this.phase = 'cleanup';
     const failures: string[] = [];
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
+    await ending;
     await closeOwnedConnections(this);
     if (ownedConnections(this).length > 0) {
       failures.push(LOGOFF_NOT_COMPLETED_WORDS);

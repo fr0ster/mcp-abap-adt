@@ -5,7 +5,9 @@
  *    here, nothing reserved (the caller resolved the owner before);
  * 2. `reserve(owner, started_at)` — a place taken atomically, or refused at
  *    the owner's limit; the run exists from here, `starting`, listed and
- *    stoppable;
+ *    stoppable — a shutdown begun meanwhile stops it `host_shutdown`, a
+ *    session-ending close of its instance begun before it was held stops
+ *    it `session_closed`, nothing opened;
  * 3. the run's detached context built, its main connection opened (owned by
  *    the run), its authenticated user compared with the starting session's;
  * 4. the child forked; its `ready` awaited — no timer;
@@ -125,6 +127,17 @@ export async function startScriptRun(
   // run's too.
   if (isLatched() || interrupted()) {
     void started.stop('host_shutdown');
+    return ended();
+  }
+  // The instance's session-ending close began before the run was held —
+  // during the caller's source read (systeminformation) or a pending
+  // reservation —, so its cut (`cutBy`) did not reach this run: it is
+  // stopped here, `session_closed`, nothing opened. Only `closeInstance`
+  // latches an instance; an HTTP instance's eviction (its undo and its
+  // terminal close) does not, and the run lives on (spec §5.3). From here
+  // on the run is held, and the close's cut reaches it.
+  if (isLatched(input.instance)) {
+    void started.stop('session_closed');
     return ended();
   }
 

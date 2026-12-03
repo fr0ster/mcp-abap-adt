@@ -30,11 +30,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.js"
-    },
-    "./runner": {
-      "types": "./dist/runner/runner.d.ts",
-      "import": "./dist/runner/runner.js",
-      "require": "./dist/runner/runner.js"
     }
   },
   "files": [

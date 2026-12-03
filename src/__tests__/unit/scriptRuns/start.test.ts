@@ -10,18 +10,25 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import {
   interrupt,
   latch,
   resetProcessLatchForTests,
 } from '../../../lib/activeTools';
+import { noopLogger } from '../../../lib/handlerLogger';
+import { closeInstance } from '../../../lib/instanceClose';
+import { scriptRunTools } from '../../../lib/scriptRuns/port';
 import {
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
   SCRIPT_OWNER_MISMATCH_WORDS,
   SCRIPT_OWNER_UNREADABLE_WORDS,
   SCRIPT_RUNNER_UNAVAILABLE_WORDS,
 } from '../../../lib/scriptRuns/run';
-import { deferred, OWNER, stand, until } from './runHarness';
+import { deferred, OWNER, type Stand, stand, until } from './runHarness';
+
+/** An instance as a host builds one. */
+class ScriptServer extends BaseMcpServer {}
 
 describe('a script run starts', () => {
   it('in order: reserve, connection, owner check, fork, ready, begin, start', async () => {
@@ -191,6 +198,25 @@ describe('a script run starts', () => {
     assert.equal(s.events.includes('owner check'), false);
   });
 
+  it('a stop while a connect that never settles on its own is pending: the stop ends the connection, the step settles, the run ends stopped', async () => {
+    const s = stand({ connectHangs: true });
+    const answer = s.owner.start(s.input());
+    await until(() => s.events.includes('connection'));
+    const handle = (await s.owner.list(OWNER))[0]?.handle ?? '';
+    let settled = false;
+    const stopped = s.owner.stop(handle, OWNER, 'stop').then((value) => {
+      settled = true;
+      return value;
+    });
+    // No clock: the stop settles by the connection's end alone.
+    await until(() => settled);
+    assert.deepEqual(await stopped, { handle, state: 'stopped' });
+    assert.ok(s.events.includes('logoff hanging'));
+    const started = await answer;
+    assert.ok('handle' in started && started.state === 'stopped');
+    assert.equal(s.events.includes('fork'), false);
+  });
+
   for (const [ending, end, stoppedBy] of [
     [
       'a stop',
@@ -277,5 +303,85 @@ describe('a script run starts', () => {
     } finally {
       resetProcessLatchForTests();
     }
+  });
+
+  /**
+   * RunScript as an instance serves it (`scriptRunTools`): the caller's
+   * source read — the systeminformation read on its connection — held
+   * until the case releases it.
+   */
+  const startingOn = (s: Stand) => {
+    const server = new ScriptServer({
+      name: 'scripts',
+      logger: noopLogger,
+      scriptRunOwner: s.owner,
+    });
+    const read = deferred();
+    const tools = scriptRunTools({
+      owner: s.owner,
+      instance: server,
+      source: async () => {
+        s.events.push('systeminformation');
+        await read.promise;
+        return { owner: OWNER, snapshot: s.snapshot };
+      },
+      caller: async () => ({ owner: OWNER }),
+    });
+    return { server, read, tools };
+  };
+
+  it('a session close during the source read (systeminformation) stops the run (session_closed): its connection never opened', async () => {
+    const s = stand();
+    const { server, read, tools } = startingOn(s);
+    const answer = tools.start('return 1');
+    await until(() => s.events.includes('systeminformation'));
+    await closeInstance(server);
+    read.resolve();
+    // Ended without the child's ready: no clock, a bounded wait.
+    await until(() => s.store.finished.length === 1);
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'stopped');
+    const kept = await s.owner.get(started.handle, OWNER);
+    assert.equal(kept?.stopped_by, 'session_closed');
+    assert.equal(s.events.includes('connection'), false);
+    assert.equal(s.events.includes('fork'), false);
+  });
+
+  it('a session close while the reservation is pending stops the run (session_closed): nothing opened', async () => {
+    const s = stand();
+    const { server, read, tools } = startingOn(s);
+    const gate = deferred();
+    s.store.reserveGate = gate.promise;
+    read.resolve();
+    const answer = tools.start('return 1');
+    await until(() => s.events.includes('reserve'));
+    await closeInstance(server);
+    gate.resolve();
+    await until(() => s.store.finished.length === 1);
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'stopped');
+    const kept = await s.owner.get(started.handle, OWNER);
+    assert.equal(kept?.stopped_by, 'session_closed');
+    assert.equal(s.events.includes('connection'), false);
+  });
+
+  it("an HTTP instance's eviction during the start (its undo, its terminal close) leaves the run starting: it runs", async () => {
+    const s = stand();
+    const { server, read, tools } = startingOn(s);
+    const answer = tools.start('return 1');
+    await until(() => s.events.includes('systeminformation'));
+    // The pool evicts the instance: no close of its session.
+    await server.dispose();
+    await server.terminalClose();
+    read.resolve();
+    await until(() => s.runner.children.length === 1);
+    s.runner.children[0]?.ready();
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'running');
+    assert.equal(s.events.includes('connection'), true);
+    await s.owner.stop(started.handle, OWNER, 'stop');
   });
 });

@@ -31,6 +31,7 @@ import {
   type ToolSet,
 } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
+import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
 import {
   readSseConfig,
@@ -176,6 +177,9 @@ export async function launch(
     config.accessRestrictions,
   );
   deps.stderr(restricted.startLine);
+  // The process's script runs: one owner for every instance and the
+  // shutdown, which kills every run's child (spec §5.5).
+  const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr);
   const server = new SseServer(restricted.registry, {
     // The kind resolved here, passed explicitly: nothing is written into
     // the process environment.
@@ -215,6 +219,7 @@ export async function launch(
     ...(options.toolSet.backgroundRuns && {
       backgroundRuns: new InMemoryBackgroundRuns(),
     }),
+    ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
     // SearchSource's strategies: the shipped ones (DO22, DO24).
     sapAnswerStrategy: skipSapAnswers,
     lineMatchStrategy: substringLineMatch,
@@ -231,6 +236,7 @@ export async function launch(
     }),
   });
   installTransportShutdown({
+    scriptRuns,
     stopListening: () => server.stopListening(),
     release: () => server.releaseConnections(),
     shutdownTimeoutMs:

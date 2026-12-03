@@ -16,6 +16,7 @@ import type {
   ReadBufferSettings,
   RouteRegistrationOptions,
   SapAnswerStrategy,
+  ScriptRunOwner,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   AdtHeaderPairs,
@@ -155,6 +156,14 @@ export interface SseServerOptions {
    */
   backgroundRuns?: IBackgroundRuns | undefined;
   /**
+   * The owner of the process's script runs, handed to every stream's
+   * instance (the launcher's: lib's `ScriptRunOwner` over
+   * `@mcp-abap-adt/script-runs`): a run is read and stopped from any
+   * stream of its owner; a stream's close stops the runs it started.
+   * Absent: no script-run tool is listed.
+   */
+  scriptRunOwner?: ScriptRunOwner | undefined;
+  /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
    */
@@ -243,6 +252,7 @@ export class SseServer {
   private readonly sessionKeepAliveMs?: number | undefined;
   private readonly stateLogger: StateLogger;
   private readonly backgroundRuns: IBackgroundRuns | undefined;
+  private readonly scriptRunOwner: ScriptRunOwner | undefined;
   private readonly accessChecks: IAccessChecks | undefined;
   private readonly abapGitRestrictions: AbapGitRestrictionSignal | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
@@ -298,6 +308,7 @@ export class SseServer {
     // From the options as given: the silent default of `this.logger` is never the state's.
     this.stateLogger = stateLoggerOf(opts ?? {});
     this.backgroundRuns = opts?.backgroundRuns;
+    this.scriptRunOwner = opts?.scriptRunOwner;
     this.accessChecks = opts?.accessChecks;
     this.abapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;
@@ -473,26 +484,13 @@ export class SseServer {
     await Promise.all([...this.connections.values()].map((c) => c.close()));
   }
 
-  private async handleGet(req: Request, res: Response): Promise<void> {
-    // The shutdown began: no new connection (embedded hosts keep their
-    // listener; a launcher's is closed already).
-    if (isLatched()) {
-      if (!res.headersSent)
-        res.writeHead(503).end('the server is shutting down');
-      return;
-    }
-    // The connection's source, from this GET's x-sap-* headers alone; a
-    // header this server no longer serves is refused, never ignored.
-    let context: ConnectionContext;
-    try {
-      context = headerContext(req.headers);
-    } catch (error) {
-      this.answerFailure(res, error);
-      return;
-    }
-
-    this.logger.debug('SSE GET: credentials from x-sap-* headers');
-
+  /**
+   * A stream's instance, on the server's settings: the process's owners
+   * (background runs, script runs) and header pairs shared, its batch
+   * state, envelopes, locks and read buffer its own. The GET gives it its
+   * connection source (`init`).
+   */
+  private createSessionServer() {
     class SessionServer extends BaseMcpServer {
       constructor(
         private readonly registry: IHandlersRegistry,
@@ -508,6 +506,7 @@ export class SseServer {
           accessChecks?: IAccessChecks;
           abapGitRestrictions?: AbapGitRestrictionSignal;
           backgroundRunOwner?: BackgroundRunOwner;
+          scriptRunOwner?: ScriptRunOwner;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
           codeAnalyzer?: CodeAnalyzerFactory;
@@ -538,60 +537,82 @@ export class SseServer {
       }
     }
 
-    const server = new SessionServer(
-      this.handlersRegistry,
-      this.logger,
-      this.version,
-      {
-        // Every stream's instance builds for the server's kind.
-        systemType: this.systemType,
-        // The server's one kind, fixed at its construction: never re-read.
-        systemTypeFromEnvironment: false,
-        stateIdleMinutes: this.stateIdleMinutes,
-        // The stream's held connection is kept alive while the stream is open.
-        sessionKeepAliveMs: this.sessionKeepAliveMs,
-        stateLogger: this.stateLogger,
-        ...(this.sapAnswerStrategy !== undefined && {
-          sapAnswerStrategy: this.sapAnswerStrategy,
-        }),
-        ...(this.lineMatchStrategy !== undefined && {
-          lineMatchStrategy: this.lineMatchStrategy,
-        }),
-        ...(this.codeAnalyzer !== undefined && {
-          codeAnalyzer: this.codeAnalyzer,
-        }),
-        ...(this.partsPerEnvelope !== undefined && {
-          partsPerEnvelope: this.partsPerEnvelope,
-        }),
-        ...(this.requestsInFlight !== undefined && {
-          requestsInFlight: this.requestsInFlight,
-        }),
-        ...(this.accessChecks !== undefined && {
-          accessChecks: this.accessChecks,
-        }),
-        ...(this.abapGitRestrictions !== undefined && {
-          abapGitRestrictions: this.abapGitRestrictions,
-        }),
-        ...(this.backgroundRuns !== undefined && {
-          backgroundRuns: this.backgroundRuns,
-          // The running runs' owner is this server's, shared by every
-          // instance it makes: a discard reaching any of them cancels.
-          backgroundRunOwner: this.runOwner,
-        }),
-        // Batch mode: this connection's own, never shared with another.
-        ...(this.batchSettings !== undefined && {
-          batch: new InstanceBatch(this.batchSettings),
-          // The read envelopes: this instance's own, never shared.
-          envelopes: new InstanceEnvelopes(this.batchSettings),
-        }),
-        // The locks this connection's instance took: a write, a delete or
-        // an unlock under a lock_handle is sent only under one it holds.
-        heldLocks: new HeldLocks(),
-        // The read buffer: this connection's instance's own, never shared.
-        readBuffer: this.makeReadBuffer(),
-        adtHeaderPairs: this.adtHeaderPairs,
-      },
-    );
+    return new SessionServer(this.handlersRegistry, this.logger, this.version, {
+      // Every stream's instance builds for the server's kind.
+      systemType: this.systemType,
+      // The server's one kind, fixed at its construction: never re-read.
+      systemTypeFromEnvironment: false,
+      stateIdleMinutes: this.stateIdleMinutes,
+      // The stream's held connection is kept alive while the stream is open.
+      sessionKeepAliveMs: this.sessionKeepAliveMs,
+      stateLogger: this.stateLogger,
+      ...(this.sapAnswerStrategy !== undefined && {
+        sapAnswerStrategy: this.sapAnswerStrategy,
+      }),
+      ...(this.lineMatchStrategy !== undefined && {
+        lineMatchStrategy: this.lineMatchStrategy,
+      }),
+      ...(this.codeAnalyzer !== undefined && {
+        codeAnalyzer: this.codeAnalyzer,
+      }),
+      ...(this.partsPerEnvelope !== undefined && {
+        partsPerEnvelope: this.partsPerEnvelope,
+      }),
+      ...(this.requestsInFlight !== undefined && {
+        requestsInFlight: this.requestsInFlight,
+      }),
+      ...(this.accessChecks !== undefined && {
+        accessChecks: this.accessChecks,
+      }),
+      ...(this.abapGitRestrictions !== undefined && {
+        abapGitRestrictions: this.abapGitRestrictions,
+      }),
+      ...(this.backgroundRuns !== undefined && {
+        backgroundRuns: this.backgroundRuns,
+        // The running runs' owner is this server's, shared by every
+        // instance it makes: a discard reaching any of them cancels.
+        backgroundRunOwner: this.runOwner,
+      }),
+      // The process's script runs: one owner for every stream.
+      ...(this.scriptRunOwner !== undefined && {
+        scriptRunOwner: this.scriptRunOwner,
+      }),
+      // Batch mode: this connection's own, never shared with another.
+      ...(this.batchSettings !== undefined && {
+        batch: new InstanceBatch(this.batchSettings),
+        // The read envelopes: this instance's own, never shared.
+        envelopes: new InstanceEnvelopes(this.batchSettings),
+      }),
+      // The locks this connection's instance took: a write, a delete or
+      // an unlock under a lock_handle is sent only under one it holds.
+      heldLocks: new HeldLocks(),
+      // The read buffer: this connection's instance's own, never shared.
+      readBuffer: this.makeReadBuffer(),
+      adtHeaderPairs: this.adtHeaderPairs,
+    });
+  }
+
+  private async handleGet(req: Request, res: Response): Promise<void> {
+    // The shutdown began: no new connection (embedded hosts keep their
+    // listener; a launcher's is closed already).
+    if (isLatched()) {
+      if (!res.headersSent)
+        res.writeHead(503).end('the server is shutting down');
+      return;
+    }
+    // The connection's source, from this GET's x-sap-* headers alone; a
+    // header this server no longer serves is refused, never ignored.
+    let context: ConnectionContext;
+    try {
+      context = headerContext(req.headers);
+    } catch (error) {
+      this.answerFailure(res, error);
+      return;
+    }
+
+    this.logger.debug('SSE GET: credentials from x-sap-* headers');
+
+    const server = this.createSessionServer();
     server.init(context);
 
     const transport = new SSEServerTransport(this.postPath, res);

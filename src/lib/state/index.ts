@@ -15,6 +15,7 @@ export {
 export {
   installShutdownSequence,
   logOffAtOnce,
+  type ScriptRunChildren,
   type ShutdownProcess,
 } from '../shutdownSequence';
 export * from './heldLocks';

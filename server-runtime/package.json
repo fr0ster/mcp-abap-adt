@@ -119,12 +119,14 @@
   "peerDependencies": {
     "@mcp-abap-adt/background-runs-memory": "^26.1.0",
     "@mcp-abap-adt/lib": "^26.1.0",
-    "@mcp-abap-adt/responsible-rules": "^26.1.0"
+    "@mcp-abap-adt/responsible-rules": "^26.1.0",
+    "@mcp-abap-adt/script-runs": "^26.1.0"
   },
   "devDependencies": {
     "@mcp-abap-adt/background-runs-memory": "^26.1.0",
     "@mcp-abap-adt/lib": "^26.1.0",
     "@mcp-abap-adt/responsible-rules": "^26.1.0",
+    "@mcp-abap-adt/script-runs": "^26.1.0",
     "@types/node": "*",
     "typescript": "*"
   }

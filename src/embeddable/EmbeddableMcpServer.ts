@@ -31,6 +31,7 @@ import type {
   SystemContextResolver,
   SystemContextRules,
 } from '../lib/requestSystemResolution.js';
+import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
 import type { ReadBufferScope } from '../lib/sourceParts/readBuffer.js';
@@ -85,6 +86,28 @@ export interface EmbeddableMcpServerBaseOptions {
    * long tool answers in the call.
    */
   backgroundRuns?: IBackgroundRuns;
+  /**
+   * The process's script runs (`RunScript`, `StopScript`, `GetScriptRun`):
+   * one `ScriptRunOwner` you create from a store (`IScriptRuns` —
+   * `@mcp-abap-adt/script-runs`'s `InMemoryScriptRuns`, or your own) and
+   * that package's runner, and hand to every instance you make, so a run
+   * started on one is read and stopped on another. Each run works on a
+   * connection of its own, from `freshConnection`. The instance's
+   * session-ending close stops the runs it started; your process's shutdown
+   * calls the owner's `killAll()`, which ends every run's child at once.
+   * The script-run tools are added beside your registry's tools when it
+   * carries none of them. Without it, no script-run tool is listed.
+   */
+  scriptRuns?: ScriptRunOwner;
+  /**
+   * The principal you state for this instance's session: a script run's
+   * owner's user (with the system — the connection's URL, else `system` —
+   * and client `''`). It is your binding to your own authentication: runs
+   * are kept, read and stopped per principal, so give each user of yours a
+   * different one. Without it, `RunScript` is refused
+   * (`script_owner_unknown`).
+   */
+  scriptRunPrincipal?: string;
   /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
@@ -389,6 +412,12 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       }),
       ...(options.backgroundRuns !== undefined && {
         backgroundRuns: options.backgroundRuns,
+      }),
+      ...(options.scriptRuns !== undefined && {
+        scriptRunOwner: options.scriptRuns,
+      }),
+      ...(options.scriptRunPrincipal !== undefined && {
+        scriptRunPrincipal: options.scriptRunPrincipal,
       }),
       ...(options.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: options.sapAnswerStrategy,

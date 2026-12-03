@@ -112,6 +112,7 @@ import {
   withBatchSentence,
 } from '../lib/batch/sentence.js';
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
+import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
   admitOnKind,
   createAbapConnection,
@@ -133,6 +134,7 @@ import {
   toolDescription,
 } from '../lib/description';
 import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
+import { ScriptRunHandlersGroup } from '../lib/handlers/groups/ScriptRunHandlersGroup.js';
 import {
   type HandlerEntry,
   type IHandlerGroup,
@@ -2228,8 +2230,8 @@ export abstract class BaseMcpServer extends McpServer {
   protected registerHandlers(handlersRegistry: IHandlersRegistry): void {
     // Get handler groups from registry
     if (isCompositeRegistry(handlersRegistry)) {
-      const groups = this.withBackgroundRunTools(
-        handlersRegistry.getHandlerGroups(),
+      const groups = this.withScriptRunTools(
+        this.withBackgroundRunTools(handlersRegistry.getHandlerGroups()),
       );
       // Where the instance has a batch owner and its set serves the
       // communication batch, every tool's description but a batch tool's
@@ -2471,6 +2473,35 @@ export abstract class BaseMcpServer extends McpServer {
       added.push(new CompactBackgroundRunHandlersGroup(noConnectionContext()));
     }
     return [...groups, ...added];
+  }
+
+  /**
+   * The registry's groups, and — on an instance given an owner of script
+   * runs whose registry carries no script-run tool (an embedder's own
+   * registry) — the script-run tools beside them: compact's where the
+   * registry's tools are compact ones (`Handler…`), the full ones
+   * otherwise; `RunScript` `[read-only]` where every tool of the registry
+   * is a read-only set's, as in the `-ro` sets. A registry that carries
+   * them (every shipped set) is served as it is; without an owner nothing
+   * is added (and none is listed).
+   */
+  private withScriptRunTools(groups: IHandlerGroup[]): IHandlerGroup[] {
+    if (this.scriptRunOwner === undefined) return groups;
+    const names = groups.flatMap((group) =>
+      group
+        .getHandlers()
+        .map((entry: HandlerEntry) => entry.toolDefinition.name),
+    );
+    if (names.some(isScriptRunTool)) return groups;
+    const readOnly = readOnlyToolNames();
+    const scope = names.every((name) => readOnly.has(name)) ? 'reads' : 'all';
+    const compact = names.some((name) => name.startsWith('Handler'));
+    return [
+      ...groups,
+      compact
+        ? new CompactScriptRunHandlersGroup(noConnectionContext(), scope)
+        : new ScriptRunHandlersGroup(noConnectionContext(), scope),
+    ];
   }
 
   /**

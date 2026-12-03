@@ -25,6 +25,7 @@ import {
   type ReadBufferSettings,
   readBufferMaker,
   type SapAnswerStrategy,
+  type ScriptRunOwner,
   sessionKeepAliveMsOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import type {
@@ -166,6 +167,14 @@ export interface StreamableHttpServerOptions {
    */
   backgroundRuns?: IBackgroundRuns | undefined;
   /**
+   * The owner of the process's script runs, handed to every instance (the
+   * launcher's: lib's `ScriptRunOwner` over `@mcp-abap-adt/script-runs`):
+   * a run is read and stopped from any instance of its owner. An
+   * instance's long-session close stops the runs it started; its eviction
+   * does not. Absent: no script-run tool is listed.
+   */
+  scriptRunOwner?: ScriptRunOwner | undefined;
+  /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
    */
@@ -289,6 +298,7 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly sessionKeepAliveMs?: number | undefined;
   private readonly stateLogger: StateLogger;
   private readonly backgroundRunsStore: IBackgroundRuns | undefined;
+  private readonly instanceScriptRunOwner: ScriptRunOwner | undefined;
   private readonly instanceAccessChecks: IAccessChecks | undefined;
   private readonly instanceAbapGitRestrictions:
     | AbapGitRestrictionSignal
@@ -334,6 +344,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         : sessionKeepAliveMsOf(opts.sessionKeepAliveMs, 'sessionKeepAliveMs');
     this.stateLogger = stateLoggerOf(opts ?? {});
     this.backgroundRunsStore = opts?.backgroundRuns;
+    this.instanceScriptRunOwner = opts?.scriptRunOwner;
     this.instanceAccessChecks = opts?.accessChecks;
     this.instanceAbapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;
@@ -689,6 +700,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           accessChecks?: IAccessChecks;
           abapGitRestrictions?: AbapGitRestrictionSignal;
           backgroundRunOwner?: BackgroundRunOwner;
+          scriptRunOwner?: ScriptRunOwner;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
           codeAnalyzer?: CodeAnalyzerFactory;
@@ -788,6 +800,10 @@ export class StreamableHttpServer extends BaseMcpServer {
           // The running runs' owner is this server's, shared by every
           // instance it makes: a discard reaching any of them cancels.
           backgroundRunOwner: this.runOwner,
+        }),
+        // The process's script runs: one owner for every instance.
+        ...(this.instanceScriptRunOwner !== undefined && {
+          scriptRunOwner: this.instanceScriptRunOwner,
         }),
         // Batch mode: this pooled instance's own, never shared with another.
         ...(this.batchSettings !== undefined && {

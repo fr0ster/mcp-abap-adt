@@ -24,7 +24,7 @@ import { Inbox } from './helpers/inbox';
 
 /** The runner package as the test build holds it: `script-runs/`. */
 const PACKAGE_DIR = path.join(__dirname, '..', '..');
-/** The runner the test build compiled, where no manifest names it. */
+/** The runner the test build compiled. */
 const RUNNER = path.join(PACKAGE_DIR, 'src', 'runner', 'runner.js');
 const PROBE = path.join(__dirname, 'fixtures', 'permissionProbe.js');
 const REPO = repositoryRoot(__dirname);
@@ -110,25 +110,11 @@ describe('scriptRunsSupported', () => {
 });
 
 describe("the child's launch", () => {
-  // The test build's name hook answers `require.resolve` from Node 24 on;
-  // Node 22's module hooks answer `require` only. A real install resolves
-  // the name by the package's own `exports` on every Node — Task 8's clean
-  // install from packed tarballs runs it on 22 and 24.
-  const hookResolves = Number(process.versions.node.split('.')[0]) >= 24;
-  it('resolves the runner by its package name', {
-    skip: hookResolves
-      ? false
-      : "Node 22: the test build's name hook does not answer require.resolve",
-  }, () => {
-    assert.equal(launchConfiguration().modulePath, RUNNER);
-    assert.deepEqual(launchConfiguration(), launchConfiguration(RUNNER));
-  });
-
   it('forks the runner with exactly the configuration of spec §3.2', () => {
-    const configuration = launchConfiguration(RUNNER);
-    assert.equal(configuration.modulePath, RUNNER);
-
-    const grants = [PACKAGE_DIR, ...dependencyClosure()];
+    const configuration = launchConfiguration();
+    // `.` is the runner package: Node resolves a grant against the child's
+    // `cwd` (the probe case below reads inside it and is refused outside).
+    const grants = ['.', ...dependencyClosure()];
     assert.deepEqual(configuration.execArgv.slice(0, 2), [
       EXPECTED_FLAG,
       '--allow-worker',
@@ -150,10 +136,11 @@ describe("the child's launch", () => {
   });
 
   it('grants both QuickJS packages, the WASM file included, where npm put them', () => {
-    const { execArgv } = launchConfiguration(RUNNER);
+    const { execArgv } = launchConfiguration();
     const dirs = execArgv
       .filter((flag) => flag.startsWith('--allow-fs-read='))
-      .map((flag) => flag.slice('--allow-fs-read='.length));
+      .map((flag) => flag.slice('--allow-fs-read='.length))
+      .map((dir) => path.resolve(PACKAGE_DIR, dir));
     for (const file of [
       require.resolve('quickjs-emscripten-core', { paths: [PACKAGE_DIR] }),
       require.resolve('@jitl/quickjs-wasmfile-release-sync/wasm', {
@@ -182,7 +169,7 @@ describe("the child's launch", () => {
     process.execArgv.push(...parentFlags);
     let configuration: ReturnType<typeof launchConfiguration>;
     try {
-      configuration = launchConfiguration(RUNNER);
+      configuration = launchConfiguration();
     } finally {
       process.execArgv.splice(0, process.execArgv.length, ...original);
     }
@@ -192,15 +179,12 @@ describe("the child's launch", () => {
         `${flag} reached the child`,
       );
     }
-    assert.deepEqual(
-      configuration.execArgv,
-      launchConfiguration(RUNNER).execArgv,
-    );
+    assert.deepEqual(configuration.execArgv, launchConfiguration().execArgv);
     assert.equal(configuration.options.execArgv, configuration.execArgv);
   });
 
   it('runs a script end to end under the permission flags, the worker started', async () => {
-    const inbox = new Inbox(launchRunner(launchConfiguration(RUNNER)));
+    const inbox = new Inbox(launchRunner(launchConfiguration()));
     assert.deepEqual(await inbox.next(), { type: 'ready' });
     inbox.send({
       type: 'start',
@@ -240,7 +224,7 @@ describe("the child's launch", () => {
   });
 
   it('the child cannot write, spawn or read outside its grant; workers are the runner’s', async () => {
-    const configuration = launchConfiguration(RUNNER);
+    const configuration = launchConfiguration();
     const written = path.join(PACKAGE_DIR, 'permission-probe-written');
     const inbox = new Inbox(fork(PROBE, [], configuration.options));
     inbox.send({
@@ -277,13 +261,13 @@ describe("the child's launch", () => {
   });
 
   it('a refused worker ends the run failed in fixed words, exit 1', async () => {
-    const configuration = launchConfiguration(RUNNER);
+    const configuration = launchConfiguration();
     const execArgv = configuration.execArgv.filter(
       (flag) => flag !== '--allow-worker',
     );
     assert.equal(execArgv.length, configuration.execArgv.length - 1);
     const inbox = new Inbox(
-      fork(configuration.modulePath, [], {
+      fork(RUNNER, [], {
         ...configuration.options,
         execArgv,
       }),

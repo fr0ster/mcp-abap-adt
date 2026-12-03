@@ -88,10 +88,12 @@ async function runScript(
       assert.deepEqual(inbox.rest(), []);
       // A script's own end, done or failed, exits 0; an end the runner
       // states in its fixed words (a message the IPC channel cannot carry,
-      // say) exits 1.
+      // say) exits 1. The runner's end carries no stack: a script that
+      // throws an Error with those words still has its own stack.
       const fixedWords =
         message.type === 'failed' &&
-        RUNNER_WORDS.includes(message.error.message);
+        RUNNER_WORDS.includes(message.error.message) &&
+        message.error.stack === undefined;
       assert.equal(code, fixedWords ? 1 : 0);
       return { calls, end: message, code };
     }
@@ -107,6 +109,14 @@ function failedWith(outcome: Outcome): string {
 }
 
 describe('the script runner', () => {
+  it("a script throwing the runner's words ends with its own stack, exit 0", async () => {
+    const outcome = await runScript(
+      `throw new Error(${JSON.stringify(RUNNER_FAULT)});`,
+    );
+    assert.equal(failedWith(outcome), RUNNER_FAULT);
+    assert.equal(outcome.code, 0);
+  });
+
   it('a JSON result ends the run done with it', async () => {
     const outcome = await runScript(
       "return { a: 1, b: [true, null, 'x'], c: { d: -0.5 } };",

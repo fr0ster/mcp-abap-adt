@@ -13,6 +13,7 @@
  * clean counter-example beside them.
  */
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
@@ -33,10 +34,15 @@ after(() => scratch.remove());
 
 let fixtures = 0;
 
-/** A fixture repository holding `files` (path → lines), scanned under `dir`. */
+/**
+ * A fixture repository holding `files` (path → lines) and `links` (a
+ * symbolic link's path → its target, relative to the link), scanned under
+ * `dir`.
+ */
 function scan(
   files: Readonly<Record<string, readonly string[]>>,
   dir = 'pkg/src',
+  links: Readonly<Record<string, string>> = {},
 ): {
   reads: LocationReads;
   unstated: string[];
@@ -45,6 +51,11 @@ function scan(
   const repo = path.join(scratch.dir, `repo-${fixtures}`);
   for (const [file, lines] of Object.entries(files)) {
     writeAt(repo, file, [...lines, ''].join('\n'));
+  }
+  for (const [link, target] of Object.entries(links)) {
+    const at = path.join(repo, ...link.split('/'));
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(target, at, 'dir');
   }
   const sources = productionSources(path.join(repo, ...dir.split('/')));
   const reads = locationReads(
@@ -221,6 +232,48 @@ describe('files production code reads beside itself', () => {
       ],
       WHY.require,
     );
+    it('require.resolve of a repository package linked into node_modules', () => {
+      const { unstated } = scan(
+        {
+          'sibling/package.json': [
+            '{ "name": "sibling", "types": "src/index.ts" }',
+          ],
+          'sibling/src/index.ts': ['export const S = 1;'],
+          'pkg/src/form.ts': ["export const A = require.resolve('sibling');"],
+        },
+        'pkg/src',
+        { 'node_modules/sibling': '../sibling' },
+      );
+      assert.ok(
+        unstated.some((finding) => finding.endsWith(`: ${WHY.repoResolve}`)),
+        unstated.join('\n'),
+      );
+    });
+    refusedForm(
+      'require.resolve of a name installed nowhere',
+      ["export const A = require.resolve('@mcp-abap-adt/script-runs/runner');"],
+      WHY.repoResolve,
+    );
+    it("a child forked from another package's module", () => {
+      const { unstated } = scan(
+        {
+          'other/package.json': ['{}'],
+          'other/src/b.ts': ['export {};'],
+          'pkg/package.json': ['{}'],
+          'pkg/src/form.ts': [
+            PATH,
+            "import { fork } from 'node:child_process';",
+            "fork(path.join(__dirname, '..', '..', 'other', 'src', 'b.js'));",
+          ],
+        },
+        '',
+      );
+      assert.ok(
+        unstated.some((finding) => finding.startsWith('pkg/src/form.ts:3: ')) &&
+          unstated.every((finding) => finding.endsWith(`: ${WHY.entry}`)),
+        unstated.join('\n'),
+      );
+    });
     refusedForm(
       'a worker started from a file that is not a production module',
       [
@@ -309,8 +362,12 @@ describe('files production code reads beside itself', () => {
       WHY.unfollowed,
     );
 
-    it('clean: a package resolved by its literal name, a production module started by location', () => {
+    it('clean: an installed package resolved by its literal name, a module of the same package started by location, a cwd', () => {
       const { reads, unstated } = scan({
+        'node_modules/some-package/package.json': [
+          '{ "name": "some-package", "types": "index.d.ts" }',
+        ],
+        'node_modules/some-package/index.d.ts': ['export {};'],
         'pkg/src/started.ts': ['export {};'],
         'pkg/src/starter.ts': [
           PATH,
@@ -318,7 +375,8 @@ describe('files production code reads beside itself', () => {
           "import { Worker } from 'node:worker_threads';",
           "export const R = require.resolve('some-package', { paths: ['/x'] });",
           "export const W = new Worker(path.join(__dirname, 'started.js'));",
-          "childProcess.fork(path.join(__dirname, 'started.js'));",
+          "const HERE = path.join(__dirname, '..');",
+          "childProcess.fork(path.join(__dirname, 'started.js'), [], { cwd: HERE });",
         ],
       });
       assert.deepEqual(unstated, []);

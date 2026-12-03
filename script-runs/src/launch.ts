@@ -4,12 +4,18 @@
  *
  * - `execArgv` is the permission flag, `--allow-worker` (the runner's one
  *   worker, spec §3.3) and the read grant — never the parent's flags;
- * - the read grant is the directory of the runner package and of each
- *   QuickJS package it loads, as `require.resolve` finds them from the
- *   package that depends on them, so a hoisted or a nested npm layout is
- *   granted where it is;
+ * - the read grant is the runner package — `.`, which Node resolves against
+ *   the child's `cwd`, the runner package — and each QuickJS package with
+ *   its dependencies where Node's module lookup finds them: the two this
+ *   package depends on by `require.resolve`, theirs by the `node_modules`
+ *   lookup from the package that depends on them, so a hoisted or a nested
+ *   npm layout is granted where it is;
  * - `env: {}`, `cwd` the runner package, no stdio but the IPC channel
  *   (a stdio MCP server owns stdout), JSON serialisation.
+ *
+ * The runner package is the one this module belongs to: the runner and the
+ * package directory are found by this module's own location, never by a
+ * name.
  *
  * The permission model is supplementary (spec §3.1): the guest has no host
  * API for files, processes, workers or the network either way. Node before
@@ -26,10 +32,16 @@ import { type ChildProcess, type ForkOptions, fork } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-/** What the server forks the runner with. */
+/** The runner module, beside this one in the package's build. */
+const RUNNER_MODULE = path.join(__dirname, 'runner', 'runner.js');
+/** The runner package: the parent of the build directory. */
+const RUNNER_PACKAGE = path.join(__dirname, '..');
+
+/**
+ * What the server forks each run's child with, resolved once at its start
+ * (`launchConfiguration`).
+ */
 export interface LaunchConfiguration {
-  /** The runner module, `@mcp-abap-adt/script-runs/runner`. */
-  readonly modulePath: string;
   /** The child's Node flags; `options.execArgv` is this array. */
   readonly execArgv: string[];
   readonly options: ForkOptions;
@@ -55,97 +67,124 @@ function permissionFlag(): string {
     : '--experimental-permission';
 }
 
-/** The `name` of the manifest in `dir`, if it has one. */
-function manifestName(dir: string): string | undefined {
-  const manifest = path.join(dir, 'package.json');
-  if (!fs.existsSync(manifest)) return undefined;
-  // A file outside the type system: only a string `name` is read.
-  const parsed: unknown = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-  return typeof parsed === 'object' &&
-    parsed !== null &&
-    'name' in parsed &&
-    typeof parsed.name === 'string'
-    ? parsed.name
-    : undefined;
+/** A package's manifest: its `name` and the names it depends on. */
+interface Manifest {
+  readonly name: string | undefined;
+  readonly dependencies: string[];
+}
+
+/** The manifest in `dir`, if it has one — a file outside the type system. */
+function manifestIn(dir: string): Manifest | undefined {
+  const file = path.join(dir, 'package.json');
+  if (!fs.existsSync(file)) return undefined;
+  const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (typeof parsed !== 'object' || parsed === null) return undefined;
+  const name =
+    'name' in parsed && typeof parsed.name === 'string'
+      ? parsed.name
+      : undefined;
+  const dependencies =
+    'dependencies' in parsed &&
+    typeof parsed.dependencies === 'object' &&
+    parsed.dependencies !== null
+      ? Object.keys(parsed.dependencies)
+      : [];
+  return { name, dependencies };
 }
 
 /**
- * The directory of the package `name`, from a file `require.resolve` found
- * for it: the nearest directory above holding the manifest of that name.
+ * The directory of the package `name` holding `resolved`, a file
+ * `require.resolve` found for it: the nearest directory above whose
+ * manifest has that name.
  */
-function packageDir(name: string, resolved: string): string {
+function packageHolding(name: string, resolved: string): string {
   let dir = path.dirname(resolved);
-  while (manifestName(dir) !== name) {
+  while (manifestIn(dir)?.name !== name) {
     const parent = path.dirname(dir);
     if (parent === dir) {
       throw new Error(`script runs: no package directory for ${name}`);
     }
     dir = parent;
   }
-  return dir;
+  return fs.realpathSync(dir);
 }
 
 /**
- * The read grant: the runner package, then each QuickJS package and its
- * dependency, resolved from the package that depends on it. The versions
- * are pinned exactly (spec §3.6), so this is their whole dependency closure;
- * `launch.test.ts` walks the installed manifests and holds the two equal.
+ * The directory of the package `name` as Node's `node_modules` lookup finds
+ * it from the package in `from`: `node_modules/<name>` in `from`, then in
+ * each directory above that is not itself a `node_modules`.
  */
-function readGrant(runnerDir: string): string[] {
-  const core = packageDir(
-    'quickjs-emscripten-core',
-    require.resolve('quickjs-emscripten-core', { paths: [runnerDir] }),
+function packageFrom(name: string, from: string): string {
+  let dir = from;
+  for (;;) {
+    if (path.basename(dir) !== 'node_modules') {
+      const candidate = path.join(dir, 'node_modules', ...name.split('/'));
+      if (manifestIn(candidate)?.name === name) {
+        return fs.realpathSync(candidate);
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      throw new Error(`script runs: ${name} is not installed`);
+    }
+    dir = parent;
+  }
+}
+
+/**
+ * The QuickJS packages and every package they depend on, each where Node
+ * finds it. The two this package depends on are named here, as in its
+ * manifest (`launch.test.ts` holds the two lists equal); below them the
+ * installed manifests are walked.
+ */
+function quickJsPackages(): string[] {
+  const found = new Set<string>();
+  const walk = (dir: string): void => {
+    if (found.has(dir)) return;
+    found.add(dir);
+    for (const name of manifestIn(dir)?.dependencies ?? []) {
+      walk(packageFrom(name, dir));
+    }
+  };
+  walk(
+    packageHolding(
+      'quickjs-emscripten-core',
+      require.resolve('quickjs-emscripten-core'),
+    ),
   );
-  const variant = packageDir(
-    '@jitl/quickjs-wasmfile-release-sync',
-    require.resolve('@jitl/quickjs-wasmfile-release-sync', {
-      paths: [runnerDir],
-    }),
+  walk(
+    packageHolding(
+      '@jitl/quickjs-wasmfile-release-sync',
+      require.resolve('@jitl/quickjs-wasmfile-release-sync'),
+    ),
   );
-  const coreFfi = packageDir(
-    '@jitl/quickjs-ffi-types',
-    require.resolve('@jitl/quickjs-ffi-types', { paths: [core] }),
-  );
-  const variantFfi = packageDir(
-    '@jitl/quickjs-ffi-types',
-    require.resolve('@jitl/quickjs-ffi-types', { paths: [variant] }),
-  );
-  return [...new Set([runnerDir, core, variant, coreFfi, variantFfi])];
+  return [...found];
 }
 
 /**
  * The launch's configuration, resolved now: the server resolves it once at
- * start and forks each run's child with it. `modulePath` is the runner
- * module as `require.resolve` finds `@mcp-abap-adt/script-runs/runner`; the
- * test build, which holds the runner where no manifest names it, passes its
- * compiled one.
+ * start and forks each run's child with it (`launchRunner`).
  */
-export function launchConfiguration(
-  modulePath: string = require.resolve('@mcp-abap-adt/script-runs/runner'),
-): LaunchConfiguration {
-  // The runner module is `<package>/<build>/runner/runner.js`.
-  const runnerDir = path.dirname(path.dirname(path.dirname(modulePath)));
+export function launchConfiguration(): LaunchConfiguration {
   const execArgv = [
     permissionFlag(),
     '--allow-worker',
-    ...readGrant(runnerDir).map((dir) => `--allow-fs-read=${dir}`),
+    '--allow-fs-read=.',
+    ...quickJsPackages().map((dir) => `--allow-fs-read=${dir}`),
   ];
   return {
-    modulePath,
     execArgv,
     options: {
       execArgv,
       env: {},
-      cwd: runnerDir,
+      cwd: RUNNER_PACKAGE,
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
       serialization: 'json',
     },
   };
 }
 
-/** Forks one run's child with `configuration`. */
-export function launchRunner(
-  configuration: LaunchConfiguration = launchConfiguration(),
-): ChildProcess {
-  return fork(configuration.modulePath, [], configuration.options);
+/** Forks one run's child with the configuration resolved at start. */
+export function launchRunner(configuration: LaunchConfiguration): ChildProcess {
+  return fork(RUNNER_MODULE, [], configuration.options);
 }

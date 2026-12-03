@@ -25,18 +25,20 @@
  *   not see; a module exporting one, used other than for a literal member
  *   (a computed key, passed whole, destructured) or loaded by `require` /
  *   `import()`, is refused;
- * - the operand of `typeof`: nothing is read;
+ * - the operand of `typeof`, and the value of a `cwd` property (a child's
+ *   working directory): nothing is read;
  * - the module of `new Worker(…)` (`node:worker_threads`) or `fork(…)`
  *   (`node:child_process`): a code load, accepted when the target is the
- *   `.js` of a production source — the test build compiles that module
+ *   `.js` of a production source of the same package — the test build compiles that module
  *   beside the others (`tsconfig.node-test.json`), nothing is placed for it,
  *   and the suite that starts it proves it there; any other target is
  *   refused.
  * Every other use of a location value is refused, and so is every other way
  * to the module's own location: `module`, `import.meta`, `createRequire`, a
  * `require` not called with one literal (`require.resolve` is taken only
- * with a literal package name first, a load like `require`'s: a package name
- * names no location of the module's own), an `import()` not called with one,
+ * with the literal name of an installed third-party package — one that
+ * resolves under `node_modules` — a load like `require`'s; a package of this
+ * repository, its own or a sibling, is refused), an `import()` not called with one,
  * a `require` / `import()` of `module`, `node:module`, `process` or
  * `node:process`, and the members of `process` that name the program, by
  * symbol however they are reached (the global, a default, namespace or named
@@ -312,7 +314,9 @@ export const WHY = {
   createRequire: 'createRequire, a location the scan does not resolve',
   require: 'require not called with one literal',
   entry:
-    'a module started by location that is not the .js of a production source',
+    'a module started by location that is not the .js of a production source of the same package',
+  repoResolve:
+    'require.resolve of a name that is not an installed third-party package',
   importCall: 'import() not called with one literal',
   argv: 'process.argv read where it can name the program',
   mainModule: 'process.mainModule, a location the scan does not resolve',
@@ -465,10 +469,17 @@ export function locationReads(
   const productionFiles: ReadonlySet<string> = new Set(
     sources.map((file) => path.resolve(file)),
   );
+  /** The package a repository file belongs to: its first directory, or the root's. */
+  const packageOf = (file: string): string => {
+    const parts = slashed(root, file).split('/');
+    return parts.length > 1 && parts[0] !== 'src' ? (parts[0] ?? '') : '';
+  };
   const started = (node: ts.Node, target: string): void => {
     if (
       !target.endsWith('.js') ||
-      !productionFiles.has(`${target.slice(0, -'.js'.length)}.ts`)
+      !productionFiles.has(`${target.slice(0, -'.js'.length)}.ts`) ||
+      packageOf(target) !==
+        packageOf(path.resolve(node.getSourceFile().fileName))
     ) {
       refuse(node, WHY.entry);
     }
@@ -550,6 +561,15 @@ export function locationReads(
         return;
       }
       refuse(node, WHY.unfollowed);
+      return;
+    }
+    if (
+      ts.isPropertyAssignment(parent) &&
+      parent.initializer === node &&
+      ts.isIdentifier(parent.name) &&
+      parent.name.text === 'cwd'
+    ) {
+      // A child's working directory: nothing is read from it here.
       return;
     }
     if (ts.isVariableDeclaration(parent) && parent.initializer === node) {
@@ -646,6 +666,22 @@ export function locationReads(
       ? undefined
       : checker.getSymbolAtLocation(source);
   };
+  /** Whether `specifier` resolves from `from` to a file under `node_modules`. */
+  const installedPackage = (
+    specifier: string,
+    from: ts.SourceFile,
+  ): boolean => {
+    const file = ts.resolveModuleName(
+      specifier,
+      from.fileName,
+      program.getCompilerOptions(),
+      ts.sys,
+    ).resolvedModule?.resolvedFileName;
+    return (
+      file !== undefined &&
+      path.resolve(file).split(path.sep).includes('node_modules')
+    );
+  };
   /** `require` / `import()` of a builtin that reaches the program's location. */
   const BUILTINS: ReadonlySet<string> = new Set([
     'module',
@@ -739,17 +775,22 @@ export function locationReads(
         ? resolveCall.arguments[0]
         : undefined;
     if (named !== undefined) {
-      // `require.resolve` of a literal package name: a load like
-      // `require`'s; a relative or computed name stays refused.
+      // `require.resolve` of a literal name: taken only when it names an
+      // installed third-party package (resolved under `node_modules`), whose
+      // location is not this repository's; a relative or computed name, and
+      // a package of this repository (its own or a sibling, which the test
+      // build holds elsewhere), stay refused.
       if (
-        ts.isStringLiteralLike(named) &&
-        !named.text.startsWith('.') &&
-        !path.posix.isAbsolute(named.text) &&
-        !path.win32.isAbsolute(named.text)
+        !ts.isStringLiteralLike(named) ||
+        named.text.startsWith('.') ||
+        path.posix.isAbsolute(named.text) ||
+        path.win32.isAbsolute(named.text)
       ) {
-        loads.push({ node: resolveCall, specifier: named.text });
-      } else {
         refuse(reference, WHY.require);
+      } else if (!installedPackage(named.text, resolveCall.getSourceFile())) {
+        refuse(reference, WHY.repoResolve);
+      } else {
+        loads.push({ node: resolveCall, specifier: named.text });
       }
       continue;
     }

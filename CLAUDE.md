@@ -231,7 +231,8 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 
 ## A release is not verified until an installed copy runs
 
-Routine CI runs the full Ubuntu / Node 22 workload (including the audit, install and image
+CI runs on pull requests and manual dispatch only, never on a push to `main` (the PR's run
+already tested the merged tree). Routine CI runs the full Ubuntu / Node 22 workload (including the audit, install and image
 gates) and `meaning-vectors`; the other five
 required matrix checks are no-ops. All six cells run for `release/*` PRs or a manual CI
 dispatch with `full=true` (default). Keep the release PR up to date with main before merging.

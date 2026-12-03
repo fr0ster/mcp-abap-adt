@@ -5,11 +5,12 @@ the MCP Registry, and neither needs a secret beyond the built-in `GITHUB_TOKEN`.
 
 ## CI (`ci.yml`)
 
-**Trigger:** push to `main` or `develop`; every pull request; manual dispatch with boolean
-`full` (default: `true`). Superseded PR runs are cancelled.
+**Trigger:** every pull request; manual dispatch with boolean `full` (default: `true`). A
+push to `main` or `develop` runs no CI: the pull request's run already tested the PR merged
+into its base, the tree the merge lands. Superseded PR runs are cancelled.
 
-**Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24. Routine PRs,
-pushes and dispatches with `full=false` run the full job workload on Ubuntu / Node 22 only
+**Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24. Routine PRs
+and dispatches with `full=false` run the full job workload on Ubuntu / Node 22 only
 (the lowest supported Node version);
 the other five jobs succeed with a no-op, retaining their required check names. PRs from
 `release/*` and dispatches with `full=true` exercise all six cells. The independent

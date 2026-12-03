@@ -1,10 +1,10 @@
 name: CI
 
 on:
-  push:
-    branches: [ main, develop ]
-  # Every pull request, whatever its base: a stacked PR into a feature branch
-  # gets the same jobs (the rulesets require them by name).
+  # No push trigger: a pull request's run already tests the PR merged into its
+  # base (refs/pull/N/merge), so a push of that merge to main would test the
+  # same tree a second time. Every pull request, whatever its base: a stacked PR
+  # into a feature branch gets the same jobs (the rulesets require them by name).
   pull_request:
   workflow_dispatch:
     inputs:
@@ -14,7 +14,7 @@ on:
         default: true
 
 # A newer push to a pull request cancels that PR's older, now obsolete run;
-# each push has a group of its own, so no push run is ever cancelled.
+# a manual dispatch has a group of its own, so it is never cancelled.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

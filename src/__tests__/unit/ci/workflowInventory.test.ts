@@ -166,6 +166,15 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
     lines.indexOf('  meaning-vectors:'),
   );
 
+  it('runs on pull requests and dispatch only, never on a push', () => {
+    // A PR's run tests the PR merged into its base; a push of that merge would
+    // test the same tree again.
+    const on = lines.slice(lines.indexOf('on:'), lines.indexOf('concurrency:'));
+    assert.ok(on.includes('  pull_request:'));
+    assert.ok(on.includes('  workflow_dispatch:'));
+    assert.equal(on.includes('  push:'), false);
+  });
+
   it('selects the primary cell, release PRs and full manual dispatches', () => {
     assert.ok(lines.includes('  workflow_dispatch:'));
     assert.ok(lines.includes('        type: boolean'));

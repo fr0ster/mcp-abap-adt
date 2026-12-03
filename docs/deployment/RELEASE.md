@@ -197,7 +197,7 @@ so that no package goes out on top of a dependency that is missing.
 
 ## What the workflows check
 
-- `ci.yml` (push to `main` / `develop`, any PR, manual dispatch): Ubuntu / Node 22 for routine
+- `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`): Ubuntu / Node 22 for routine
   runs; Ubuntu, macOS and Windows × Node 22 and 24 for `release/*` PRs and manual dispatches
   with `full=true` (default). Inactive cells report success without work; `meaning-vectors`
   always runs. Active cells install with `npm ci --ignore-scripts`, Biome lint (root and each package's `lint:check`),

@@ -9,6 +9,10 @@ permissions:
   contents: write  # Required for creating releases
 
 jobs:
+  # The release tests nothing again: the change was tested once, on the full
+  # matrix, before it was merged. This finds that run by the tree it tested
+  # (scripts/ci/release-gate.ts: ci.yml's merge-ready names an artifact
+  # after the tree its cells checked out).
   full-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -16,62 +20,44 @@ jobs:
       actions: read
       contents: read
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Node 24 runs the TypeScript script as it is (type stripping); it
+      # needs no dependency, so nothing is installed.
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Require full CI on the tagged tree
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          # The release tests nothing again: the change was tested once, on the
-          # full matrix, before it was merged. This finds that run by tree.
-          # Any successful ci.yml run counts — a pull request's (any head
-          # branch) or a dispatch — whose head commit has the tagged commit's
-          # git TREE. A pull request's run has the PR head as its head_sha, so
-          # its tree is the merge commit's only when the PR was up to date with
-          # its base when merged; when main moved before the merge, dispatch
-          # CI with full=true on the merge commit (or the tag).
-          # Job names alone are insufficient: a one-cell run also reports
-          # success. Each of the six jobs in one run must have run the tests.
-          tag_tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.commit.tree.sha // empty')
-          if [ -z "$tag_tree" ]; then
-            echo "::error::Could not resolve the tree of tagged commit $GITHUB_SHA."
-            exit 1
-          fi
-          # A dispatch on the tagged commit first, then every pull request run
-          # and every dispatch on another commit with the same tree.
-          for query in "event=workflow_dispatch&head_sha=$GITHUB_SHA" "event=pull_request" "event=workflow_dispatch"; do
-            candidates=$(gh api --paginate \
-              "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?$query&status=success&per_page=100" \
-              --jq '.workflow_runs[] | select(.event == "workflow_dispatch" or .event == "pull_request") | [.id, .head_sha] | @tsv')
-            while IFS=$'\t' read -r run_id head_sha; do
-              [ -n "$run_id" ] && [ -n "$head_sha" ] || continue
-              # Old run heads may no longer be available through the API.
-              if ! run_tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head_sha" --jq '.commit.tree.sha // empty'); then
-                echo "::warning::Could not resolve the tree of CI run $run_id ($head_sha); skipping it."
-                continue
-              fi
-              [ "$run_tree" = "$tag_tree" ] || continue
-              tested=$(gh api --paginate \
-                "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100" \
-                --jq '.jobs[] | select(.conclusion == "success" and any(.steps[]?; .name == "Run tests" and .conclusion == "success")) | .name')
-              missing=0
-              for os in ubuntu-latest macos-latest windows-latest; do
-                for node in 22 24; do
-                  if ! grep -Fxq "build-and-test ($os, $node)" <<< "$tested"; then
-                    missing=1
-                  fi
-                done
-              done
-              if [ "$missing" -eq 0 ]; then
-                echo "Full CI passed for tree $tag_tree in run $run_id ($head_sha), matching tagged commit $GITHUB_SHA."
-                exit 0
-              fi
-            done <<< "$candidates"
-          done
-          echo "::error::No successful full CI run matches the tree of tagged commit $GITHUB_SHA. Run: gh workflow run ci.yml --ref $GITHUB_REF_NAME -f full=true — wait for all six cells to pass, then rerun Release."
-          exit 1
+        run: node -e "import('./scripts/ci/release-gate.ts').then((gate) => gate.main())"
+
+  # Not a retest: an advisory published after the pull request's run stops
+  # the release. The lockfile alone is audited (`--package-lock-only`, no
+  # install): any known advisory of moderate severity or above in the whole
+  # tree, dev dependencies included.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Security audit (moderate+)
+        run: npm audit --package-lock-only --audit-level=moderate
 
   release:
-    needs: full-ci
+    needs: [full-ci, audit]
     timeout-minutes: 10
     runs-on: ubuntu-latest
 

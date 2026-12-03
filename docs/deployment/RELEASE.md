@@ -113,12 +113,13 @@ branches.
    git tag v<version> <merge-sha>
    git push origin v<version>
    ```
-   `release.yml` finds the pull request's run by tree: its head commit must have the merge
-   commit's git tree (`git rev-parse <sha>^{tree}`), which holds when the PR was up to date with
+   `release.yml` finds the pull request's run by the tree its cells tested (the artifact
+   `merge-ready` names `tested-tree-<tree>`): GitHub's merge commit of the PR, whose tree
+   (`git rev-parse <sha>^{tree}`) is the merge commit's on `main` when the PR was up to date with
    `main` when merged. If `main` moved before the merge, the trees differ: dispatch CI with
    `full=true` on the merge commit (for an existing tag,
    `gh workflow run ci.yml --ref v<version> -f full=true`), wait for all six cells, then rerun
-   Release. It runs no tests of its own.
+   Release. It runs no tests of its own; it audits the lockfile again.
 7. **Publish to npm**:
    ```bash
    npm run release:publish
@@ -211,8 +212,9 @@ branches.
   the twelve Docker images built from those tarballs and checked (`scripts/ci/check-images.mjs`),
   and the Glama reference images (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) once their pinned `core` is on npm.
 - `release.yml` (tag `v*.*.*`): requires a successful full CI run — any pull request's or a
-  dispatch — whose head tree matches the tagged commit's tree, then a GitHub Release
-  (`softprops/action-gh-release`, generated notes). It tests nothing again.
+  dispatch — that tested the tagged commit's tree (`scripts/ci/release-gate.ts`, by the
+  `tested-tree-<tree>` artifact), and `npm audit --package-lock-only --audit-level=moderate`,
+  then a GitHub Release (`softprops/action-gh-release`, generated notes). It runs no tests.
 
 Every job is capped by `timeout-minutes` (45 for a test job, 10 for the release job), and every
 step gates the run.

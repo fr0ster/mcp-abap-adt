@@ -181,7 +181,14 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
     );
   });
 
-  it('cancels a pull request run superseded by a newer one, never a dispatch', () => {
+  it('cancels a pull request run superseded by a newer one of the same mode, never a dispatch', () => {
+    // Draft runs supersede draft runs, ready runs ready runs: a late draft
+    // run never cancels a ready full run.
+    assert.ok(
+      lines.includes(
+        `  group: ci-${expression('github.workflow')}-${expression("github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.draft && 'draft' || 'ready') || github.run_id")}`,
+      ),
+    );
     assert.ok(
       lines.includes(
         `  cancel-in-progress: ${expression("github.event_name == 'pull_request'")}`,
@@ -309,63 +316,96 @@ describe('merge-ready passes only a full run in which every job passed', () => {
   });
 });
 
-it('Release tests nothing again: it requires a successful full CI run of the tagged tree', () => {
+describe('Release tests nothing again', () => {
   const lines = read('release.yml');
-  const gate = lines
-    .slice(lines.indexOf('  full-ci:'), lines.indexOf('  release:'))
-    .join('\n');
-  assert.ok(gate.includes('actions: read'));
-  assert.ok(gate.includes('contents: read'));
-  assert.ok(
-    gate.includes(
-      'for query in "event=workflow_dispatch&head_sha=$GITHUB_SHA" "event=pull_request" "event=workflow_dispatch"',
-    ),
-  );
-  assert.ok(gate.includes('runs?$query&status=success&per_page=100'));
-  // Any pull request run, whatever its head branch, and any dispatch.
-  assert.ok(
-    gate.includes(
-      'select(.event == "workflow_dispatch" or .event == "pull_request") | [.id, .head_sha] | @tsv',
-    ),
-  );
-  assert.ok(!gate.includes('head_branch'));
-  assert.ok(!lines.some((line) => line.includes('release/')));
-  assert.ok(gate.includes('[.id, .head_sha] | @tsv'));
-  assert.ok(
-    gate.includes("commits/$GITHUB_SHA\" --jq '.commit.tree.sha // empty'"),
-  );
-  assert.ok(
-    gate.includes("commits/$head_sha\" --jq '.commit.tree.sha // empty'"),
-  );
-  assert.ok(gate.includes('[ "$run_tree" = "$tag_tree" ] || continue'));
-  assert.ok(
-    gate.includes('actions/runs/$run_id/jobs?filter=latest&per_page=100'),
-  );
-  assert.ok(
-    gate.includes(
-      '.conclusion == "success" and any(.steps[]?; .name == "Run tests" and .conclusion == "success")',
-    ),
-  );
-  assert.ok(
-    gate.includes('for os in ubuntu-latest macos-latest windows-latest'),
-  );
-  assert.ok(gate.includes('for node in 22 24'));
-  assert.ok(gate.includes('build-and-test ($os, $node)'));
-  assert.ok(
-    gate.includes(
-      'Run: gh workflow run ci.yml --ref $GITHUB_REF_NAME -f full=true — wait for all six cells to pass, then rerun Release.',
-    ),
-  );
-  // No test job: the jobs are the gate and the release, which needs it.
-  const jobs = lines
-    .slice(lines.indexOf('jobs:') + 1)
-    .filter((line) => /^ {2}[a-z-]+:$/.test(line));
-  assert.deepStrictEqual(jobs, ['  full-ci:', '  release:']);
-  assert.equal(lines[lines.indexOf('  release:') + 1], '    needs: full-ci');
-  assert.deepStrictEqual(
-    lines.filter((line) => line.trim().startsWith('run: npm')),
-    [],
-  );
+  const jobOf = (name: string): string[] => {
+    const start = lines.indexOf(`  ${name}:`);
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((line) => /^ {2}[a-z-]+:$/.test(line));
+    return [lines[start] ?? '', ...(end === -1 ? rest : rest.slice(0, end))];
+  };
+
+  it('has the gate, the audit and the release, which needs both; no test job', () => {
+    const jobs = lines
+      .slice(lines.indexOf('jobs:') + 1)
+      .filter((line) => /^ {2}[a-z-]+:$/.test(line));
+    assert.deepStrictEqual(jobs, ['  full-ci:', '  audit:', '  release:']);
+    assert.equal(
+      lines[lines.indexOf('  release:') + 1],
+      '    needs: [full-ci, audit]',
+    );
+    assert.ok(!lines.some((line) => line.includes('release/')));
+  });
+
+  it('the gate runs scripts/ci/release-gate.ts with the job token, reading only actions and contents', () => {
+    const gate = jobOf('full-ci').map((line) => line.trim());
+    assert.ok(gate.includes('actions: read'));
+    assert.ok(gate.includes('contents: read'));
+    assert.ok(gate.includes('node-version: 24'));
+    assert.ok(gate.includes(`GH_TOKEN: ${expression('github.token')}`));
+    assert.deepStrictEqual(
+      gate.filter((line) => line.startsWith('run: ')),
+      [
+        `run: node -e "import('./scripts/ci/release-gate.ts').then((gate) => gate.main())"`,
+      ],
+    );
+  });
+
+  it('audits the lockfile at release time and runs nothing else of npm', () => {
+    const audit = jobOf('audit').map((line) => line.trim());
+    assert.deepStrictEqual(
+      audit.filter((line) => line.startsWith('run: ')),
+      ['run: npm audit --package-lock-only --audit-level=moderate'],
+    );
+    assert.deepStrictEqual(
+      lines
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith('run: npm')),
+      ['run: npm audit --package-lock-only --audit-level=moderate'],
+    );
+  });
+});
+
+describe('merge-ready records the tested tree, only on success', () => {
+  const lines = read('ci.yml');
+  const job = lines.slice(lines.indexOf('  merge-ready:'));
+  const steps = job
+    .filter((line) => line.startsWith('      - name: '))
+    .map((line) => line.trim().slice('- name: '.length));
+
+  it('checks first, then reads the tree of the checked-out commit and uploads it, with no if of their own', () => {
+    assert.deepStrictEqual(steps, [
+      'Require the full matrix, every job successful',
+      'Checkout the tested commit',
+      'Read the tested tree',
+      'Record the tested tree',
+    ]);
+    // A step without `if:` runs only when every step before it succeeded.
+    for (const name of steps)
+      assert.ok(
+        !step(job, name).some((line) => line.trim().startsWith('if:')),
+        name,
+      );
+    assert.ok(
+      step(job, 'Read the tested tree').some(
+        (line) => line.trim() === 'tree=$(git rev-parse "$GITHUB_SHA^{tree}")',
+      ),
+    );
+  });
+
+  it('names the artifact after the tree, kept 90 days', () => {
+    const upload = step(job, 'Record the tested tree').map((line) =>
+      line.trim(),
+    );
+    assert.ok(upload.includes('uses: actions/upload-artifact@v4'));
+    assert.ok(
+      upload.includes(
+        `name: tested-tree-${expression('steps.tested.outputs.tree')}`,
+      ),
+    );
+    assert.ok(upload.includes('retention-days: 90'));
+    assert.ok(upload.includes('overwrite: true'));
+  });
 });
 
 for (const file of TESTING) {

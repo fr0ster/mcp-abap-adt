@@ -17,11 +17,12 @@ on:
         type: boolean
         default: true
 
-# A newer push to a pull request (or a draft transition) cancels that PR's
-# older, now obsolete run; a manual dispatch has a group of its own, so it is
-# never cancelled.
+# A newer run of a pull request in the same mode cancels its older, now
+# obsolete one: draft runs supersede draft runs, ready runs ready runs, so a
+# late draft run never cancels a ready full run. A manual dispatch has a group
+# of its own, so it is never cancelled.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.draft && 'draft' || 'ready') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -507,7 +508,8 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
       - name: Require the full matrix, every job successful
         env:
@@ -535,3 +537,29 @@ jobs:
             exit 1
           fi
           echo "The full matrix and meaning-vectors passed."
+
+      # The evidence the release gate reads (scripts/ci/release-gate.ts):
+      # the tree the cells TESTED — the commit they checked out, github.sha,
+      # which for a pull request is GitHub's merge commit, not the PR head.
+      # Only on success: a failed check above skips these steps.
+      - name: Checkout the tested commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Read the tested tree
+        id: tested
+        run: |
+          tree=$(git rev-parse "$GITHUB_SHA^{tree}")
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          printf 'run %s\ncommit %s\ntree %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$tree" > "$RUNNER_TEMP/tested-tree.txt"
+
+      - name: Record the tested tree
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-tree-${{ steps.tested.outputs.tree }}
+          path: ${{ runner.temp }}/tested-tree.txt
+          retention-days: 90
+          if-no-files-found: error
+          # A rerun of this job in the same run uploads the same name again.
+          overwrite: true

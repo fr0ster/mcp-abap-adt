@@ -5,13 +5,16 @@ the MCP Registry, and neither needs a secret beyond the built-in `GITHUB_TOKEN`.
 
 ## CI (`ci.yml`)
 
-**Goal:** every change is tested once on the full matrix, right before it is merged, and the
-same tree is never tested twice; the release tests nothing again.
+**Goal:** every change is tested on the full matrix right before it is merged — once per tree
+in the normal flow — and the release tests nothing again. A rerun, or a base that moved before
+the merge (then CI is dispatched with `full=true` on the merge commit), tests again.
 
 **Trigger:** every pull request (`opened`, `synchronize`, `reopened`, `ready_for_review`,
 `converted_to_draft`); manual dispatch with boolean `full` (default: `true`). A push to `main`
 or `develop` runs no CI: the pull request's run already tested the PR merged into its base,
-the tree the merge lands. A newer push to a pull request cancels its superseded run.
+the tree the merge lands. A newer run of a pull request cancels its superseded run of the same
+mode: draft runs supersede draft runs, ready runs ready runs, so a late draft run never cancels a
+ready full run (group `ci-<workflow>-pr-<number>-<draft|ready>`; a dispatch has its own).
 
 **Matrix:** `ubuntu-latest`, `macos-latest`, `windows-latest` × Node 22 and 24.
 - **Draft pull request:** each push runs the full job workload on Ubuntu / Node 22 only (the
@@ -28,8 +31,11 @@ skipped — a skipped required check counts as passing) succeeds only on a non-d
 or a dispatch with `full=true` in which every needed job succeeded; otherwise it fails with a
 fixed message (a draft: "draft pull request: the full matrix has not run — mark the pull request
 ready for review to run it"). The branch ruleset requires `merge-ready`, so a pull request merges
-only after the full matrix passed on its head. Keep the pull request up to date with its base
-before merging: the release finds the run by its tree (below).
+only after the full matrix passed on its head. When it succeeds it records the tree the cells
+tested — that of `github.sha`, the commit they checked out (for a pull request GitHub's merge
+commit, not the PR head) — as an artifact named `tested-tree-<tree sha>`, kept 90 days. Keep the
+pull request up to date with its base before merging: the release finds the run by that tree
+(below).
 
 **Every job is capped by `timeout-minutes`** (45 for a test job, 10 for the release job), so a
 hung test ends the run instead of GitHub's 6-hour default.
@@ -82,19 +88,23 @@ Every step gates the run; none is `continue-on-error`.
 **Trigger:** a pushed tag matching `v*.*.*`.
 
 **Permissions:** `contents: write` (to create the release); the `full-ci` gate uses only
-`actions: read` and `contents: read` (to inspect CI runs and commit trees).
+`actions: read` and `contents: read` (to inspect CI runs, artifacts and commit trees), the
+`audit` job `contents: read`.
 
-**Jobs:** the release tests nothing again — the change was tested once, on the full matrix,
-before it was merged.
-1. `full-ci` — finds that run: any successful `ci.yml` run — a pull request's (any head branch)
-   or a dispatch — whose head commit has the same git tree SHA as the tagged commit, with all six
-   `build-and-test (os, node)` jobs successful and their `Run tests` steps successful in that same
-   run. The commit SHAs need not match. A pull request's run has the PR head as its head commit,
-   so its tree is the merge commit's only when the PR was up to date with its base when merged —
-   the intended rule. A one-cell run cannot satisfy the gate. A run whose head commit the API no
-   longer resolves is skipped. None found: it fails, naming
-   `gh workflow run ci.yml --ref v<version> -f full=true`.
-2. `release` — after `full-ci` passes: creates a GitHub Release for the tag with
+**Jobs:** the release runs no tests — the change was tested on the full matrix before it was
+merged.
+1. `full-ci` — `scripts/ci/release-gate.ts` (run by Node 24 as it is; unit-tested in
+   `src/__tests__/unit/ci/releaseGate.test.ts` against a mocked GitHub) finds that run: it reads
+   the tagged commit's tree and looks up the artifact `tested-tree-<tree>` directly (no scan of
+   runs). Each hit counts only when its run is a `ci.yml` run whose head is in this repository
+   (a fork's run uses its own copy of the workflow), concluded `success`, and in its latest attempt
+   all six `build-and-test (os, node)` jobs succeeded with their `Run tests` step successful. Any
+   pull request's run or dispatch qualifies. The tree is the one tested: a pull request's merge
+   commit has the tag's tree when the PR was up to date with its base when merged — the intended
+   rule. None found: it fails, naming `gh workflow run ci.yml --ref v<version> -f full=true`.
+2. `audit` — `npm audit --package-lock-only --audit-level=moderate` (the lockfile, no install):
+   not a retest — an advisory published after the pull request's run stops the release.
+3. `release` — after `full-ci` and `audit` pass: creates a GitHub Release for the tag with
    `softprops/action-gh-release` and generated release notes. No package or other file is
    attached.
 
@@ -114,8 +124,9 @@ holds the workflows, the package scripts and the git hook to this.
 
 - **Release workflow did not trigger**: the tag must start with `v` and match `v*.*.*`, and it
   must be pushed (`git push origin v<version>`).
-- **Release failed**: `full-ci` found no full run of the tagged tree (main moved before the
-  merge, or the PR was merged out of date). Run
+- **Release failed**: if `audit` failed, an advisory appeared since the PR's run: fix it in a new
+  pull request. If `full-ci` found no full run of the tagged tree (main moved before the merge,
+  the PR was merged out of date, or the artifact is older than its 90 days), run
   `gh workflow run ci.yml --ref v<version> -f full=true`, wait for all six cells to pass, then
   rerun Release.
 

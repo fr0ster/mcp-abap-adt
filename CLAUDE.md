@@ -234,11 +234,13 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 CI runs on pull requests and manual dispatch only, never on a push to `main`. A draft PR
 runs the Ubuntu / Node 22 workload (audit, install and image gates included) and
 `meaning-vectors`; the other five matrix cells are no-ops. A PR ready for review, or a
-dispatch with `full=true`, runs all six cells once. `merge-ready` — the required check —
-fails unless the full matrix ran and every job passed. The version bump goes into the
-change's PR; keep it up to date with main, merge, tag the merge commit. Release tests
-nothing again: it accepts a successful full CI run whose head has the tagged commit's git
-tree; if main moved before the merge, dispatch full CI on the merge commit first.
+dispatch with `full=true`, runs all six cells — once per tree in the normal flow (a rerun,
+or a base that moved, tests again). `merge-ready` — the required check — fails unless the
+full matrix ran and every job passed, and then records the tested tree as the artifact
+`tested-tree-<tree>`. The version bump goes into the change's PR; keep it up to date with
+main, merge, tag the merge commit. Release runs no tests: `scripts/ci/release-gate.ts`
+finds the run by that artifact, and the lockfile is audited again; if main moved before
+the merge, dispatch full CI on the merge commit first.
 
 `release:dry` reporting `Published: 18  Skipped: 0` says the tarballs build. It
 says nothing about whether anything inside them runs: paths that resolve in a

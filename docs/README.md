@@ -13,6 +13,7 @@ This directory contains all documentation for the `mcp-abap-adt` project, organi
 - **Access restrictions**: deny tools, allow only listed packages, requests or tables; draft detection — [Access restrictions](user-guide/ACCESS_RESTRICTIONS.md)
 - **Read-only and compact binaries**: the twelve binaries and the tools each serves; the read-only ones serve every read (new in 25.0.0) — [Handler sets](user-guide/HANDLERS_MANAGEMENT.md), [Compact tools](../compact/docs/AVAILABLE_TOOLS.md)
 - **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](user-guide/PROMPTS.md)
+- **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle — [Script runs](user-guide/SCRIPT_RUNS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](user-guide/BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](user-guide/SOURCE_PARTS.md)
 - **Background long reads**: a handle at once, the result read or cancelled later — [Background runs](user-guide/README.md#background-runs-of-the-long-reads)
@@ -42,6 +43,7 @@ Documentation for end users: configuration, usage, and available tools.
 - Configurator (auto-config): `@mcp-abap-adt/configurator` (repo: `mcp-abap-adt-conf`)
 - `AVAILABLE_TOOLS.md` - Complete list of available MCP tools and their descriptions
 - `CLI_OPTIONS.md` - Complete command-line options reference
+- `SCRIPT_RUNS.md` - Script runs (`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScript*`): the script, what it may call, the JSON rule, whose run it is, how it ends, the requirements, a worked example
 - `BATCH_MODE.md` - Batch mode (the compact binaries' `HandlerBatch`) and the read envelopes (the core binaries' `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
 - `SOURCE_PARTS.md` - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
 - `PROMPTS.md` - The MCP prompts (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport`) per binary and kind, their `object_type` values, how a client shows them, the refusal (generated)
@@ -102,6 +104,7 @@ Documentation for developers: testing, development guides, and internal document
 - **Terminology**: [Project Terms](user-guide/TERMINOLOGY.md)
 - **Handlers Management**: [Handler Groups](user-guide/HANDLERS_MANAGEMENT.md)
 - **Batch mode**: [Batch Mode](user-guide/BATCH_MODE.md)
+- **Script runs**: [Script Runs](user-guide/SCRIPT_RUNS.md)
 - **Tool search**: [Tool Search](user-guide/TOOL_SEARCH.md)
 - **Debugger**: [Debug Sessions](user-guide/DEBUGGER.md)
 - **Server Configuration**: [YAML Config](configuration/YAML_CONFIG.md) | [CLI Options](user-guide/CLI_OPTIONS.md)

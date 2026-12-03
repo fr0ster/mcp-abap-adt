@@ -4,7 +4,7 @@ Technical documentation about the system architecture, design decisions, and int
 
 ## Packages
 
-The repository holds eighteen npm packages (not npm workspaces; each is built and published by path):
+The repository holds nineteen npm packages (not npm workspaces; each is built and published by path):
 
 | Directory | Package | Role |
 |---|---|---|
@@ -12,6 +12,7 @@ The repository holds eighteen npm packages (not npm workspaces; each is built an
 | `server-runtime/` | `@mcp-abap-adt/server-runtime` | The launch code of every server, no command of its own: the stdio launcher, `StdioServer` and the destination layer (`/stdio`, `/stdio/server`, `/auth`), the Streamable HTTP launcher and server (`/http`, `/http/server`), the HTTP+SSE launcher and server (`/sse`, `/sse/server`); installed with every server package |
 | `server/` | `@mcp-abap-adt/core` | The `mcp-abap-adt` command: its bin and its version; its exports re-export server-runtime's stdio paths |
 | `background-runs-memory/` | `@mcp-abap-adt/background-runs-memory` | The in-memory store of background runs (`IBackgroundRuns` of lib); every server package depends on it, and server-runtime's launchers create it |
+| `script-runs/` | `@mcp-abap-adt/script-runs` | Script runs (26.2.0): the runner — a model's JavaScript program over QuickJS in a child process under Node's permission model —, its launch, the in-memory store (`IScriptRuns` of lib) and `scriptRunOwner`; every server package depends on it, and server-runtime's launchers create the owner (Node 22.13 or later) |
 | `responsible-rules/` | `@mcp-abap-adt/responsible-rules` | The rules that make a connection's responsible, user and system from its `systeminformation` (`SystemContextRules` of lib), and the system type the binaries require; every server package depends on it, and server-runtime's launchers pass them; lib applies none |
 | `compact-readonly-entries/`, `compact-modify/` | `@mcp-abap-adt/compact-readonly-entries`, `@mcp-abap-adt/compact-modify` | The two halves of the compact tool set |
 | `http/`, `sse/` | `@mcp-abap-adt/http`, `@mcp-abap-adt/sse` | The `mcp-abap-adt-http` and `mcp-abap-adt-sse` commands: their bins and versions; their exports re-export server-runtime's http and sse paths |
@@ -39,12 +40,12 @@ What made the second copy was **a binary package depending on another binary pac
 - the launch code of all three transports lives in `@mcp-abap-adt/server-runtime`, which
   has no `bin`;
 - every one of the twelve binary packages depends on `server-runtime`, `lib`,
-  `background-runs-memory`, `responsible-rules` and its own tool-set halves — **never on
+  `background-runs-memory`, `script-runs` (26.2.0), `responsible-rules` and its own tool-set halves — **never on
   another binary package**;
 - `lib` is in `dependencies` of the binary packages only; `server-runtime`,
-  `compact-readonly-entries`, `compact-modify`, `background-runs-memory` and
+  `compact-readonly-entries`, `compact-modify`, `background-runs-memory`, `script-runs` and
   `responsible-rules` take it as a **peer** (and `server-runtime` takes
-  `background-runs-memory` and `responsible-rules` the same way), so the copy they use is
+  `background-runs-memory`, `script-runs` and `responsible-rules` the same way), so the copy they use is
   the binary's.
 
 Measured with the packed release (the install matrix, `src/__tests__/unit/installMatrix.test.ts`):
@@ -121,7 +122,8 @@ the call's answer (a failure the server's reader knows — a chain failure of th
 `ServerRefusal`, a `401` — as it came; anything else `connection_provider_failed`), and the
 handler does not run. The listing is the plain registration's below. The exporter keeps no
 background-run store and no debugger, so it hands out neither (no background-run tool, no
-`background` parameter, no debugger tool; its options have no `includeDebug`). An
+`background` parameter, no debugger tool; its options have no `includeDebug`), and no script-run
+tool: an `EmbeddableMcpServer` given its registry adds them with its `scriptRuns` option. An
 `EmbeddableMcpServer` (`@mcp-abap-adt/lib/embeddable`, `connection` and
 `handlersRegistry: exporter.createRegistry()`) serves the same registry as a server instance. See
 [the Handler Exporter guide](HANDLER_EXPORTER.md).

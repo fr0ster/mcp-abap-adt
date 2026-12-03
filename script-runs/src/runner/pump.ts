@@ -10,7 +10,8 @@
  * nothing queued and no call in flight waits: nothing detects it.
  *
  * `mcp.call(name, args)` converts `args` by the one JSON rule (a refusal
- * rejects with a TypeError naming the path, nothing sent) and queues the
+ * rejects with a TypeError naming the path, nothing sent; args omitted or
+ * `undefined` at the top are `{}`) and queues the
  * call; calls go to the parent one at a time, in the order made, and only
  * while the script runs on — a call not yet sent when it ends is never
  * sent. `console.log` lines are buffered and travel with the next call and
@@ -168,13 +169,12 @@ export class ScriptPump {
         ? ({ ok: true, value: undefined } as const)
         : toJsonValue(this.realm, args);
     if (!converted.ok) return this.rejectType(converted.error);
-    if (converted.value === undefined) {
-      return this.rejectType('$ is undefined, which JSON cannot represent');
-    }
     const deferred = context.newPromise();
     this.queue.push({
       name: context.getString(name),
-      args: converted.value,
+      // Args omitted, or `undefined` at the top: a tool called with no
+      // arguments (the owner's ruling). A nested `undefined` stays refused.
+      args: converted.value ?? {},
       deferred,
     });
     // The library disposes what a host function returns; the deferred keeps its own.

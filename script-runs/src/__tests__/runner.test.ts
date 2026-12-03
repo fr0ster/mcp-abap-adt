@@ -303,6 +303,20 @@ describe('the script runner', () => {
     });
   });
 
+  it('mcp.call(name) with args omitted or undefined sends args {}', async () => {
+    const outcome = await runScript(
+      "await mcp.call('A');\nawait mcp.call('B', undefined);\nreturn 1;",
+    );
+    assert.deepEqual(
+      outcome.calls.map((call) => [call.name, call.args]),
+      [
+        ['A', {}],
+        ['B', {}],
+      ],
+    );
+    assert.deepEqual(outcome.end, { type: 'done', result: 1, log: [] });
+  });
+
   it('a call not yet started at the end is not sent', async () => {
     const outcome = await runScript("mcp.call('Late', {}); return 'over';");
     assert.deepEqual(outcome.calls, []);

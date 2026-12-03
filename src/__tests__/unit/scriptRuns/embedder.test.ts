@@ -18,11 +18,11 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
+import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { ReadOnlyHandlersGroup } from '../../../lib/handlers/groups/ReadOnlyHandlersGroup';
+import { noopLogger } from '../../../lib/handlerLogger';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
-import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
@@ -96,80 +96,94 @@ async function listed(server: EmbeddableMcpServer) {
 
 const namesOf = (tools: { name: string }[]) => tools.map((tool) => tool.name);
 
+/** The full set's or the compact set's registry without its script-run groups: an embedder's own. */
+function ownRegistry(tools: 'full' | 'compact') {
+  return new CompositeHandlersRegistry(
+    registryOf(tools === 'full' ? fullToolSet : COMPACT_SET, 'stdio', {
+      dataTools: false,
+    })
+      .getHandlerGroups()
+      .filter(
+        (group) =>
+          !group
+            .getHandlers()
+            .some((entry) => isScriptRunTool(entry.toolDefinition.name)),
+      ),
+  );
+}
+
 describe('an embedder’s script-run tools', () => {
-  it('without an owner of script runs: none is listed', async () => {
+  it('without scriptRuns: none is listed', async () => {
     const names = namesOf(await listed(embedded()));
     for (const name of [...FULL, ...COMPACT]) {
       assert.equal(names.includes(name), false, name);
     }
   });
 
-  it('with one: the full tools beside the default registry, RunScript changing the system where the registry does', async () => {
-    const { owner } = ownerStand();
-    const tools = await listed(embedded({ scriptRuns: owner }));
-    for (const name of FULL) assert.ok(namesOf(tools).includes(name), name);
-    const run = tools.find((tool) => tool.name === 'RunScript');
-    assert.equal(run?.description?.startsWith('[read-only] '), false);
-  });
-
-  it('with one beside a registry of read tools only: RunScript [read-only]', async () => {
-    const { owner } = ownerStand();
-    const tools = await listed(
-      embedded({ scriptRuns: owner, exposition: ['readonly'] }),
-    );
-    const run = tools.find((tool) => tool.name === 'RunScript');
-    assert.equal(run?.description?.startsWith('[read-only] '), true);
-  });
-
-  for (const [kind, set, names, others] of [
-    ['full', fullToolSet, FULL, COMPACT],
-    ['compact', COMPACT_SET, COMPACT, FULL],
-  ] as const) {
-    it(`with one beside the embedder’s own ${kind} registry, which carries none: the ${kind} ones added`, async () => {
-      const { owner } = ownerStand();
-      const own = new CompositeHandlersRegistry(
-        registryOf(set, 'stdio', { dataTools: false })
-          .getHandlerGroups()
-          .filter(
-            (group) =>
-              !group
-                .getHandlers()
-                .some((entry) => isScriptRunTool(entry.toolDefinition.name)),
-          ),
-      );
-      const tools = await listed(
-        embedded({ scriptRuns: owner, handlersRegistry: own }),
-      );
-      for (const name of names) assert.ok(namesOf(tools).includes(name), name);
-      for (const name of others)
-        assert.equal(namesOf(tools).includes(name), false);
-      // The registry changes the system: its run does too.
-      const run = tools.find((tool) => tool.name === names[0]);
-      assert.equal(run?.description?.startsWith('[read-only] '), false);
-    });
+  // Every statement on every registry kind: the stated tools and scope,
+  // whatever the registry's own names are — nothing is inferred from them.
+  for (const tools of ['full', 'compact'] as const) {
+    for (const scope of ['all', 'reads'] as const) {
+      for (const registry of ['full', 'compact', 'default'] as const) {
+        it(`tools ${tools}, scope ${scope}, beside the ${registry} registry: exactly the stated ones`, async () => {
+          const { owner } = ownerStand();
+          const listedTools = await listed(
+            embedded({
+              scriptRuns: { owner, tools, scope },
+              ...(registry === 'default'
+                ? { exposition: ['readonly', 'high'] }
+                : { handlersRegistry: ownRegistry(registry) }),
+            }),
+          );
+          const names = namesOf(listedTools);
+          const [stated, other] =
+            tools === 'full' ? [FULL, COMPACT] : [COMPACT, FULL];
+          for (const name of stated) assert.ok(names.includes(name), name);
+          for (const name of other) assert.equal(names.includes(name), false);
+          const run = listedTools.find((tool) => tool.name === stated[0]);
+          assert.equal(
+            run?.description?.startsWith('[read-only] '),
+            scope === 'reads',
+          );
+        });
+      }
+    }
   }
 
-  it('with one beside an own registry of read tools only: added, the run [read-only]', async () => {
+  it('a host with an owner that states no tools: none added beside a registry that carries none', async () => {
     const { owner } = ownerStand();
-    const tools = await listed(
-      embedded({
-        scriptRuns: owner,
-        handlersRegistry: new CompositeHandlersRegistry([
-          new ReadOnlyHandlersGroup(noConnectionContext()),
-        ]),
-      }),
-    );
-    for (const name of FULL) assert.ok(namesOf(tools).includes(name), name);
-    const run = tools.find((tool) => tool.name === 'RunScript');
-    assert.equal(run?.description?.startsWith('[read-only] '), true);
+    class Unstated extends BaseMcpServer {
+      constructor() {
+        super({
+          name: 'unstated',
+          logger: noopLogger,
+          systemType: 'onprem',
+          scriptRunOwner: owner,
+        });
+        this.setConnectionContext({
+          kind: 'injected',
+          connection: sapConnection('c', 'U'),
+        });
+        this.registerHandlers(ownRegistry('compact'));
+      }
+    }
+    const client = await clientOf(new Unstated());
+    try {
+      const names = namesOf((await client.list()).tools);
+      for (const name of [...FULL, ...COMPACT]) {
+        assert.equal(names.includes(name), false, name);
+      }
+    } finally {
+      await client.close();
+    }
   });
 
-  it('with one beside a registry that carries them: each listed once', async () => {
+  it('beside a registry that carries them (a shipped set): each listed once, as the set says', async () => {
     const { owner } = ownerStand();
     const names = namesOf(
       await listed(
         embedded({
-          scriptRuns: owner,
+          scriptRuns: { owner, tools: 'compact', scope: 'reads' },
           handlersRegistry: registryOf(fullToolSet, 'stdio', {
             dataTools: false,
           }),
@@ -179,6 +193,7 @@ describe('an embedder’s script-run tools', () => {
     for (const name of FULL) {
       assert.equal(names.filter((each) => each === name).length, 1, name);
     }
+    for (const name of COMPACT) assert.equal(names.includes(name), false);
   });
 });
 
@@ -186,7 +201,10 @@ describe('an embedder’s principal', () => {
   it('is the owner’s user: client "", the system the connection’s', async () => {
     const { owner, listed: asked } = ownerStand();
     const client = await clientOf(
-      embedded({ scriptRuns: owner, scriptRunPrincipal: 'ALICE' }),
+      embedded({
+        scriptRuns: { owner, tools: 'full', scope: 'all' },
+        scriptRunPrincipal: 'ALICE',
+      }),
     );
     try {
       const answer = await client.call('GetScriptRun', {});
@@ -202,7 +220,9 @@ describe('an embedder’s principal', () => {
 
   it('absent: the start is refused script_owner_unknown, nothing reserved', async () => {
     const { owner, events } = ownerStand();
-    const client = await clientOf(embedded({ scriptRuns: owner }));
+    const client = await clientOf(
+      embedded({ scriptRuns: { owner, tools: 'full', scope: 'all' } }),
+    );
     try {
       const answer = await client.call('RunScript', { script: 'return 1' });
       assert.equal(answer.isError, true);
@@ -216,13 +236,22 @@ describe('an embedder’s principal', () => {
   it('a run started on one instance is read on another of the same principal, not on another principal’s', async () => {
     const stand = ownerStand();
     const starting = await clientOf(
-      embedded({ scriptRuns: stand.owner, scriptRunPrincipal: 'ALICE' }),
+      embedded({
+        scriptRuns: { owner: stand.owner, tools: 'full', scope: 'all' },
+        scriptRunPrincipal: 'ALICE',
+      }),
     );
     const same = await clientOf(
-      embedded({ scriptRuns: stand.owner, scriptRunPrincipal: 'ALICE' }),
+      embedded({
+        scriptRuns: { owner: stand.owner, tools: 'full', scope: 'all' },
+        scriptRunPrincipal: 'ALICE',
+      }),
     );
     const other = await clientOf(
-      embedded({ scriptRuns: stand.owner, scriptRunPrincipal: 'BOB' }),
+      embedded({
+        scriptRuns: { owner: stand.owner, tools: 'full', scope: 'all' },
+        scriptRunPrincipal: 'BOB',
+      }),
     );
     try {
       const answer = starting.call('RunScript', { script: 'return 1' });

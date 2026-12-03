@@ -46,6 +46,15 @@ const DEFAULT_VERSION = process.env.npm_package_version ?? '1.0.0';
 /**
  * Options for EmbeddableMcpServer
  */
+/** An embedder's script runs: its owner and the script-run tools it states. */
+export interface EmbedderScriptRuns {
+  readonly owner: ScriptRunOwner;
+  /** The full names (`RunScript`, …) or the compact ones (`HandlerScriptRun`, …). */
+  readonly tools: 'full' | 'compact';
+  /** `reads`: the run tagged `[read-only]`, as in the `-ro` sets; `all` otherwise. */
+  readonly scope: 'all' | 'reads';
+}
+
 /** The options of {@link EmbeddableMcpServer} whichever registry it serves. */
 export interface EmbeddableMcpServerBaseOptions {
   /**
@@ -87,18 +96,25 @@ export interface EmbeddableMcpServerBaseOptions {
    */
   backgroundRuns?: IBackgroundRuns;
   /**
-   * The process's script runs (`RunScript`, `StopScript`, `GetScriptRun`):
-   * one `ScriptRunOwner` you create from a store (`IScriptRuns` —
-   * `@mcp-abap-adt/script-runs`'s `InMemoryScriptRuns`, or your own) and
-   * that package's runner, and hand to every instance you make, so a run
-   * started on one is read and stopped on another. Each run works on a
-   * connection of its own, from `freshConnection`. The instance's
-   * session-ending close stops the runs it started; your process's shutdown
-   * calls the owner's `killAll()`, which ends every run's child at once.
-   * The script-run tools are added beside your registry's tools when it
-   * carries none of them. Without it, no script-run tool is listed.
+   * The process's script runs (`RunScript`, `StopScript`, `GetScriptRun`, or
+   * compact's `HandlerScriptRun`, `HandlerScriptStop`, `HandlerScriptGet`):
+   * `owner` is one `ScriptRunOwner` you create from a store (`IScriptRuns` —
+   * `@mcp-abap-adt/script-runs`' `scriptRunOwner()` builds it over
+   * `InMemoryScriptRuns` and that package's runner) and hand to every
+   * instance you make, so a run started on one is read and stopped on
+   * another. Each run works on a connection of its own, from
+   * `freshConnection`. The instance's session-ending close stops the runs it
+   * started; your process's shutdown calls `owner.killAll()`, which ends
+   * every run's child at once.
+   *
+   * `tools` and `scope` state which script-run tools are added beside a
+   * registry that carries none (yours, or the default one): the full names
+   * or the compact ones, and `scope` `reads` tagging the run `[read-only]`
+   * where your tools change nothing. The server infers neither from the
+   * registry's names; a registry that already carries them (a shipped set)
+   * is served as it is. Without `scriptRuns`, no script-run tool is listed.
    */
-  scriptRuns?: ScriptRunOwner;
+  scriptRuns?: EmbedderScriptRuns;
   /**
    * The principal you state for this instance's session: a script run's
    * owner's user (with the system — the connection's URL, else `system` —
@@ -414,7 +430,11 @@ export class EmbeddableMcpServer extends BaseMcpServer {
         backgroundRuns: options.backgroundRuns,
       }),
       ...(options.scriptRuns !== undefined && {
-        scriptRunOwner: options.scriptRuns,
+        scriptRunOwner: options.scriptRuns.owner,
+        scriptRunTools: {
+          tools: options.scriptRuns.tools,
+          scope: options.scriptRuns.scope,
+        },
       }),
       ...(options.scriptRunPrincipal !== undefined && {
         scriptRunPrincipal: options.scriptRunPrincipal,

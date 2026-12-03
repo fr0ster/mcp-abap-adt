@@ -199,7 +199,10 @@ async function main() {
     );
     const outside = grants
       .map((flag) => flag.slice('--allow-fs-read='.length))
-      .filter((dir) => dir !== '.' && !dir.startsWith(modules));
+      .filter(
+        (dir) =>
+          dir !== '.' && dir !== modules && !dir.startsWith(modules + path.sep),
+      );
     const expected = {
       flags: ['--permission', '--allow-worker'],
       call: { name: 'Echo', args: { text: 'hello' } },

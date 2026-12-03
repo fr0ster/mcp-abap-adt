@@ -179,16 +179,16 @@ describe('CI keeps all required checks but defers non-primary cells', () => {
     assert.ok(on.includes('  pull_request:'));
     assert.ok(on.includes('  workflow_dispatch:'));
     assert.equal(on.includes('  push:'), false);
-    // The draft transitions too: ready_for_review starts the full matrix,
-    // converted_to_draft the one cell again.
+    // ready_for_review starts the full matrix; marking a PR draft starts no
+    // run at all (pr:matrix marks a ready PR draft first).
     assert.equal(
       on[on.indexOf('  pull_request:') + 1],
-      '    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]',
+      '    types: [opened, synchronize, reopened, ready_for_review]',
     );
   });
 
   it('cancels a pull request run superseded by a newer one, never a dispatch', () => {
-    // The group per mode is evaluated below ("the full matrix runs only
+    // The group per pull request is evaluated below ("the full matrix runs only
     // when asked").
     assert.ok(
       lines.includes(
@@ -357,9 +357,10 @@ describe('the full matrix runs only when asked: ready_for_review or a full dispa
     },
   });
   const scenarios: Scenario[] = [
-    ...['opened', 'synchronize', 'reopened', 'converted_to_draft'].flatMap(
-      (action) => [pr(action, true), pr(action, false)],
-    ),
+    ...['opened', 'synchronize', 'reopened'].flatMap((action) => [
+      pr(action, true),
+      pr(action, false),
+    ]),
     pr('ready_for_review', false),
     dispatch(true),
     dispatch(false),
@@ -430,7 +431,7 @@ describe('the full matrix runs only when asked: ready_for_review or a full dispa
         );
       });
 
-      it('its concurrency group is per pull request and per mode; a dispatch its own', () => {
+      it('its concurrency group is one per pull request; a dispatch its own', () => {
         const raw = rawOf(undefined, 'group');
         const prefix = `ci-${expression('github.workflow')}-`;
         assert.ok(raw.startsWith(prefix), raw);
@@ -439,10 +440,7 @@ describe('the full matrix runs only when asked: ready_for_review or a full dispa
           scenario.context,
         );
         const isPr = scenario.label.startsWith('pull_request');
-        assert.equal(
-          group,
-          isPr ? `pr-7-${scenario.full ? 'full' : 'light'}` : '99',
-        );
+        assert.equal(group, isPr ? 'pr-7' : '99');
       });
     });
   }

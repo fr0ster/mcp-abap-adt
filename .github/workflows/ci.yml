@@ -8,12 +8,12 @@ on:
   # The full matrix runs only on an explicit action, never on a push:
   # `ready_for_review` (marking the PR ready — `npm run pr:matrix -- <n>` does
   # it in a fixed order) or a dispatch with full=true. Every other event —
-  # opened, synchronize, reopened, converted_to_draft, draft or not — is a
+  # opened, synchronize, reopened, draft or not — is a
   # light run: ubuntu/22 alone, every check named `light · …`, no
   # merge-ready. A push after the full run leaves the new head without
   # merge-ready, so the merge waits for the next explicit action.
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       full:
@@ -21,12 +21,14 @@ on:
         type: boolean
         default: true
 
-# A newer run of a pull request in the same mode cancels its older, now
-# obsolete one: light runs supersede light runs, full runs full runs, so a
-# light run never cancels a full run. A manual dispatch has a group of its
-# own, so it is never cancelled.
+# One group per pull request: its newest run cancels every older one, so two
+# runs of one PR never test side by side. A full run (pr:matrix) cancels a
+# light run, whose work it repeats; a push (a new head) cancels a full run of
+# the old head, which could no longer gate the merge. Marking a PR draft
+# starts no run (converted_to_draft is not a trigger). A manual dispatch has a
+# group of its own, so it is never cancelled.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.action == 'ready_for_review' && 'full' || 'light') || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

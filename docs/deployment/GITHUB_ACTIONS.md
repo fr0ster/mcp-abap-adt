@@ -9,14 +9,14 @@ the MCP Registry, and neither needs a secret beyond the built-in `GITHUB_TOKEN`.
 in the normal flow — and the release tests nothing again. A rerun, or a base that moved before
 the merge (then CI is dispatched with `full=true` on the merge commit), tests again.
 
-**Trigger:** every pull request (`opened`, `synchronize`, `reopened`, `ready_for_review`,
-`converted_to_draft`); manual dispatch with boolean `full` (default: `true`). A push to `main`
+**Trigger:** every pull request (`opened`, `synchronize`, `reopened`, `ready_for_review`;
+marking a PR draft starts no run); manual dispatch with boolean `full` (default: `true`). A push to `main`
 or `develop` runs no CI: the pull request's run already tested the PR merged into its base,
 the tree the merge lands.
 
 **The full matrix runs only when asked — pushes never run it; `npm run pr:matrix -- <n>`
 does.** A run is **full** on `ready_for_review` and on a dispatch with `full=true`; every other
-pull request event — `opened` (draft or not), `synchronize`, `reopened`, `converted_to_draft` —
+pull request event — `opened` (draft or not), `synchronize`, `reopened` —
 and a dispatch with `full=false` is **light**. `npm run pr:matrix -- <PR number>`
 (`scripts/ci/pr-matrix.sh`) is the explicit action, in one fixed order: it refuses unless the PR
 is open, marks a non-draft PR draft (`gh pr ready --undo`), marks it ready (`gh pr ready`, the
@@ -40,11 +40,11 @@ full run's check name, so the order of a push and of the explicit action does no
 run cannot shadow the full run's checks on the same commit. **The ruleset requires `merge-ready`
 only.**
 
-**Concurrency:** a newer run of a pull request cancels its superseded run of the same mode —
-light runs supersede light runs, full runs full runs, so a light run never cancels a full run
-(group `ci-<workflow>-pr-<number>-<full|light>`; a dispatch has its own). Two runs of one mode
-are not ordered against each other: if a stale run reports last and wins, run `pr:matrix` again
-or re-run the latest run.
+**Concurrency:** one group per pull request (`ci-<workflow>-pr-<number>`; a dispatch has its
+own): the newest run cancels every older one, so two runs of one PR never test side by side.
+`pr:matrix` (a full run) cancels a light run, whose work it repeats; a push (a new head) cancels
+a full run of the old head, which could no longer gate the merge. Runs are not ordered by
+GitHub: if a stale run reports last and wins, run `pr:matrix` again or re-run the latest run.
 
 **`merge-ready`** exists only in a full run (`needs: [build-and-test, meaning-vectors]`,
 `if: always()`, so it is never skipped — a skipped required check counts as passing). It

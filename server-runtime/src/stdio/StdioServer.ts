@@ -1,4 +1,4 @@
-import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtError, SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { IAuthProviderError } from '@mcp-abap-adt/interfaces-auth';
 import type { IAccessChecks } from '@mcp-abap-adt/lib';
@@ -119,6 +119,12 @@ export interface StdioServerOptions {
    */
   requestsInFlight?: number | undefined;
   /**
+   * How the data tools send an SQL statement's line breaks
+   * (`--sql-line-break`), handed to every instance. Absent: nothing is
+   * passed, and adt-clients sends CRLF.
+   */
+  sqlLineBreak?: SqlLineBreak | undefined;
+  /**
    * The owner of this instance's batch state (the launcher's, one for the
    * process's one instance). Absent: the batch tools answer
    * `batch_mode_unavailable`.
@@ -233,6 +239,9 @@ export class StdioServer extends BaseMcpServer {
       }),
       ...(opts?.requestsInFlight !== undefined && {
         requestsInFlight: opts.requestsInFlight,
+      }),
+      ...(opts?.sqlLineBreak !== undefined && {
+        sqlLineBreak: opts.sqlLineBreak,
       }),
       ...(opts?.batch !== undefined && { batch: opts.batch }),
       ...(opts?.envelopes !== undefined && { envelopes: opts.envelopes }),

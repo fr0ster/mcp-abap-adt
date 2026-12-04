@@ -491,6 +491,7 @@ describe('the YAML template and validation come from the table', () => {
         'restrictions',
         'session-keep-alive-minutes',
         'shutdown-timeout',
+        'sql-line-break',
         'state-idle-minutes',
         'system-type',
       ].sort(),

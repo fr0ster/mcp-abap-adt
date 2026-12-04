@@ -243,7 +243,7 @@ It takes no destination and no `.env`: each request carries its credential in `x
 
 ### Environment Variables
 
-The connection lives in a `.env` file the server is told about (`--env-path`, `--env` or `--mcp`). Of that file only `SAP_CONNECTION_TYPE` and `SAP_SYSTEM_TYPE` reach the process environment; the client, the language and the RFC address (`SAP_CLIENT`, `SAP_LANGUAGE`, `SAP_ASHOST`, `SAP_SYSNR`, `SAP_MSHOST`, `SAP_MSSERV`, `SAP_SYSID`, `SAP_GROUP`, `SAP_SAPROUTER`) are the destination's own, read from the file and ranked after the CLI and the process's own environment and before YAML. Process-level settings (`NODE_EXTRA_CA_CERTS`, `PATH` for the RFC SDK on Windows) belong in the shell or the MCP client's `env` block.
+The connection lives in a `.env` file the server is told about (`--env-path`, `--env` or `--mcp`). The start reads three settings from that file — `SAP_CONNECTION_TYPE`, `SAP_SYSTEM_TYPE` and `SAP_SQL_LINE_BREAK` — each after its CLI flag and the process environment and before YAML, without copying anything into the process environment; the client, the language and the RFC address are the destination's own. See [What the start reads from the destination's `.env`](CLI_OPTIONS.md#what-the-start-reads-from-the-destinations-env). Process-level settings (`NODE_EXTRA_CA_CERTS`, `PATH` for the RFC SDK on Windows) belong in the shell or the MCP client's `env` block.
 
 **A JWT you hold** is not served over stdio (19.0.0): send it in the `x-sap-jwt-token` header to
 `mcp-abap-adt-http` or `mcp-abap-adt-sse`, or create the session with `mcp-auth`. A `.env` stating

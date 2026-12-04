@@ -1,3 +1,4 @@
+import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AbapGitAdmission } from '../lib/abapGit/admission';
@@ -121,6 +122,14 @@ export interface HandlerContext {
    * this says (`readsInFlight`). Kept in every context derived from this one.
    */
   requestsInFlight?: number;
+  /**
+   * @internal Set by the server from its options; not part of the context a
+   * consumer builds. How the data tools send every line break of an SQL
+   * statement (`--sql-line-break`, the destination's): passed to
+   * `getSqlQuery` as `lineBreak`. Absent: nothing is passed, and adt-clients
+   * sends CRLF. Kept in every context derived from this one.
+   */
+  sqlLineBreak?: SqlLineBreak;
   /**
    * The request header pairs of the call's system (`AdtHeaderPairs`): the
    * pair a header-taking member is called with (`withAdtHeaders`), and

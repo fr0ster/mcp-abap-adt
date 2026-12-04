@@ -4,7 +4,9 @@ import * as dotenv from 'dotenv';
 /**
  * The keys of a destination's own `.env` the start reads: the connection
  * type and the system type, which decide the start before any destination
- * is read. They are read from the file, never copied into `process.env`.
+ * is read, and how the data tools send an SQL statement's line breaks
+ * (`SAP_SQL_LINE_BREAK`, the destination's). They are read from the file,
+ * never copied into `process.env`.
  *
  * Nothing else of the file joins the environment (24.0.0): the client, the
  * language and the RFC address (`SAP_CLIENT`, `SAP_LANGUAGE`, `SAP_ASHOST`,
@@ -19,6 +21,7 @@ import * as dotenv from 'dotenv';
 export const ENV_FILE_CONTEXT_KEYS = [
   'SAP_CONNECTION_TYPE',
   'SAP_SYSTEM_TYPE',
+  'SAP_SQL_LINE_BREAK',
 ] as const;
 
 /** What a destination's env file states of {@link ENV_FILE_CONTEXT_KEYS}. */

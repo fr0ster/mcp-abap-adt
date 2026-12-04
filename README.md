@@ -948,6 +948,22 @@ ABAP environment, 2026-11-27). When fewer records come back than the selection h
 says so in its head — `# rows 50 of 899, cut at row_number 50` — and at `medium` / `full` in
 `rows_listed` against `total_rows`, with `cut_by`.
 
+**How the statement's lines are sent.** SAP's data preview reads a statement line by line, each
+line at most 255 characters, so the server breaks a longer line (at blanks or after a comma, never
+inside a literal) and sends every line break — those and the caller's own — as **CRLF** by
+default. Every release reads CRLF; SAP_BASIS 751 reads only CRLF as the end of a line, while newer
+releases read CR, LF and CRLF alike. Whoever configures the destination can change it — never the
+model, it is no tool argument:
+
+- `--sql-line-break=lf` (or `crlf`),
+- `SAP_SQL_LINE_BREAK=lf` — the environment, or (stdio) the destination's `.env`,
+- `sql-line-break: lf` in the `--conf` YAML file,
+- an embedder's `sqlLineBreak: 'lf'` (`EmbeddableMcpServer`, `HandlerExporter`).
+
+Not given, nothing is passed and CRLF is sent. There is no need to set it on a system that treats
+CR, LF and CRLF alike; set `lf` only for a system that needs it. A value other than `crlf` or `lf`
+stops the start.
+
 On Streamable HTTP and SSE it is a start parameter of the server; no request header turns it on.
 Without it the tools are not listed, and a call of one is answered that the tool is not found.
 An embedder states it too: `exposition: [..., 'data']` (`EmbeddableMcpServer`),

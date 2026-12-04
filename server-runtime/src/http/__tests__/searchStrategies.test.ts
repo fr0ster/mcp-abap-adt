@@ -43,6 +43,9 @@ const savedEnv = { ...process.env };
 let standIn: AdtStandIn;
 beforeEach(async () => {
   standIn = await adtStandIn();
+  // The cases state the SQL line break by the CLI or not at all: the
+  // caller's own environment decides nothing (restored in afterEach).
+  delete process.env.SAP_SQL_LINE_BREAK;
 });
 afterEach(async () => {
   await standIn.close();
@@ -63,13 +66,16 @@ async function freePort(): Promise<number> {
 const BOUND_CASES: ReadonlyArray<{
   readonly argv: readonly string[];
   readonly bound: number | undefined;
+  /** The SQL line break the instance's context carries (#363). */
+  readonly lineBreak?: 'crlf' | 'lf';
 }> = [
   { argv: [], bound: undefined },
   { argv: ['--batch-parts-per-envelope=300'], bound: 300 },
+  { argv: ['--sql-line-break=lf'], bound: undefined, lineBreak: 'lf' },
 ];
 
-for (const { argv: boundArgv, bound } of BOUND_CASES) {
-  it(`the HTTP launcher passes the shipped strategies to its per-request server, the envelope bound ${bound ?? 'none'} included`, async () => {
+for (const { argv: boundArgv, bound, lineBreak } of BOUND_CASES) {
+  it(`the HTTP launcher passes the shipped strategies to its per-request server, the envelope bound ${bound ?? 'none'} and the SQL line break ${lineBreak ?? 'none'} included`, async () => {
     seen.length = 0;
     const port = await freePort();
     const server = await main(
@@ -122,6 +128,7 @@ for (const { argv: boundArgv, bound } of BOUND_CASES) {
       assert.equal(seen[0]?.sapAnswerStrategy, skipSapAnswers);
       assert.equal(seen[0]?.lineMatchStrategy, substringLineMatch);
       assert.equal(seen[0]?.partsPerEnvelope, bound);
+      assert.equal(seen[0]?.sqlLineBreak, lineBreak);
     } finally {
       await client.close();
       await server.stop();

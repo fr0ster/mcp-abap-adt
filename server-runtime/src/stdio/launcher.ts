@@ -24,6 +24,8 @@ import {
   processEdges,
   readApprovedEndpointsFile,
   readStartupConfig,
+  SQL_LINE_BREAK_ENV,
+  SQL_LINE_BREAKS,
 } from '@mcp-abap-adt/lib/config';
 import {
   InstanceBatch,
@@ -158,7 +160,7 @@ SAP CONNECTION (.env file; secrets and the session live here, never in YAML):
     SAP_AUTH_TYPE                  Authentication type: basic|snc|jwt (required)
     SAP_CONNECTION_TYPE            Connection type: http|rfc (required for a destination)
                                    Precedence: --connection-type, then the environment
-                                   (this file joins it, never over a value set), then YAML
+                                   or, where it has none, this file, then YAML
     SAP_SYSTEM_TYPE                SAP system type: cloud | onprem | legacy (same as --system-type)
                                    Required for a destination and for the inspection mode (no
                                    destination): no default, never guessed (not from the auth
@@ -169,6 +171,9 @@ SAP CONNECTION (.env file; secrets and the session live here, never in YAML):
     SAP_PASSWORD                   SAP password (required for basic auth)
     SAP_LANGUAGE                   Logon language (required over RFC) and master language
                                    of created objects (e.g., EN, DE)
+    SAP_SQL_LINE_BREAK             How the data tools send an SQL statement's line
+                                   breaks: crlf | lf (same as --sql-line-break; not set:
+                                   crlf). Precedence as SAP_CONNECTION_TYPE
 
   SNC (passwordless logon over RFC; no SAP_USERNAME, no SAP_PASSWORD):
     SAP_AUTH_TYPE=snc with SAP_CONNECTION_TYPE=rfc (or --connection-type=rfc)
@@ -516,6 +521,25 @@ export function effectiveSystemType(
 }
 
 /**
+ * How the data tools send an SQL statement's line breaks: see
+ * {@link effectiveFromEnvironment} — `--sql-line-break` first, then
+ * `SAP_SQL_LINE_BREAK` from the environment or the destination's `.env`,
+ * then YAML. Absent: nothing is passed (adt-clients sends CRLF).
+ */
+export function effectiveSqlLineBreak(
+  config: CoreConfig,
+  env: Readonly<Record<string, string | undefined>>,
+): CoreConfig['sqlLineBreak'] {
+  return effectiveFromEnvironment(
+    config.sqlLineBreak,
+    config.sqlLineBreakSource,
+    SQL_LINE_BREAK_ENV,
+    SQL_LINE_BREAKS,
+    env,
+  );
+}
+
+/**
  * The factory's configuration, read from the parameters and the browser the
  * launcher mapped (`browserFor`). The callback port is left to the strategy
  * (61001) when none is given; the env file carries the parameter it came
@@ -832,20 +856,22 @@ async function launchStdio(
   );
   let connectionType: CoreConfig['connectionType'];
   let systemType: CoreConfig['systemType'];
+  let sqlLineBreak: CoreConfig['sqlLineBreak'];
   try {
     connectionType = effectiveConnectionType(config, stated);
     systemType = effectiveSystemType(config, stated);
+    sqlLineBreak = effectiveSqlLineBreak(config, stated);
   } catch (error) {
     const refusal = thrownAs(error, LauncherRefusal);
     deps.stderr(
-      `[MCP] ${refusal !== undefined ? refusal.words : 'SAP_CONNECTION_TYPE or SAP_SYSTEM_TYPE: refused'}`,
+      `[MCP] ${refusal !== undefined ? refusal.words : 'SAP_CONNECTION_TYPE, SAP_SYSTEM_TYPE or SAP_SQL_LINE_BREAK: refused'}`,
     );
     deps.exit(1);
     return;
   }
   // Passed explicitly from here on: to the factory with the config, and
-  // the system type to the server.
-  config = { ...config, connectionType, systemType };
+  // the system type and the SQL line break to the server.
+  config = { ...config, connectionType, systemType, sqlLineBreak };
 
   // The destination's approved git endpoints (spec §5.2): its endpoints
   // file beside its .env, read once here; a file that cannot be served
@@ -1037,6 +1063,11 @@ async function launchStdio(
       // --requests-in-flight: the consumer's bound; absent, one at a time.
       ...(config.requestsInFlight !== undefined && {
         requestsInFlight: config.requestsInFlight,
+      }),
+      // --sql-line-break / SAP_SQL_LINE_BREAK (the destination's .env too):
+      // absent, nothing is passed and adt-clients sends CRLF.
+      ...(config.sqlLineBreak !== undefined && {
+        sqlLineBreak: config.sqlLineBreak,
       }),
       ...(restricted.accessChecks !== undefined && {
         accessChecks: restricted.accessChecks,

@@ -404,6 +404,15 @@ batch, the package walks with descriptions). Absent: one at a time; over RFC
 always one. It applies as `partsPerEnvelope` does (`EmbeddableMcpServer`'s
 `requestsInFlight` on `createRegistry()`).
 
+## SQL line break
+
+`sqlLineBreak` (`'crlf'` or `'lf'`) is how the data tools send every line
+break of an SQL statement — passed to `getSqlQuery` as `lineBreak`. The
+consumer's, for the destination: a context's own value is not read. Absent:
+nothing is passed, and adt-clients sends CRLF, which every release reads
+(SAP_BASIS 751 reads only CRLF). It applies as `partsPerEnvelope` does
+(`EmbeddableMcpServer`'s `sqlLineBreak` on `createRegistry()`).
+
 ## Read envelopes
 
 An embedder that serves the core sets gives each instance its own owner of

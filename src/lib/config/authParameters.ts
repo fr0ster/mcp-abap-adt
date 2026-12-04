@@ -20,6 +20,7 @@
  * Plain code over the arguments, no regular expression.
  */
 
+import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import { isJsonObject, type JsonValue, jsonAt } from '../json';
 import {
   DEFAULT_SESSION_KEEP_ALIVE_MINUTES,
@@ -1271,6 +1272,38 @@ export const ENABLE_DATA_TOOLS_ROW: Parameter = {
   default: false,
   section: 'DATA TOOLS',
   help: "Serves the tools that read business data: GetSqlQuery and GetTableContents (compact: HandlerGetData). true or false; off by default (an empty value counts as not given). SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems. Whether to turn this on is the customer's decision.",
+};
+
+export const SQL_LINE_BREAK_CLI = '--sql-line-break';
+export const SQL_LINE_BREAK_ENV = 'SAP_SQL_LINE_BREAK';
+export const SQL_LINE_BREAK_YAML = 'sql-line-break';
+
+/** The line breaks a data read may send its statement with (`SqlLineBreak`). */
+export const SQL_LINE_BREAKS = [
+  'crlf',
+  'lf',
+] as const satisfies readonly SqlLineBreak[];
+
+/**
+ * `--sql-line-break` / `SAP_SQL_LINE_BREAK` / YAML `sql-line-break`: how
+ * every line break of a data read's statement is sent (`GetSqlQuery`,
+ * `GetTableContents`, compact `HandlerGetData`) — the caller's and the
+ * 255-column wrap's alike. The destination's, decided by the consumer, never
+ * by a tool argument; stdio also reads it from the destination's `.env`, as
+ * `SAP_SYSTEM_TYPE`. No default of the server's: not given, nothing is
+ * passed and adt-clients sends CRLF; a value other than `crlf` or `lf` is
+ * refused at startup. SAP_BASIS 751 ends a freestyle-preview line only at
+ * CRLF (#363); newer releases take CR, LF and CRLF alike.
+ */
+export const SQL_LINE_BREAK_ROW: Parameter = {
+  key: 'sqlLineBreak',
+  cli: SQL_LINE_BREAK_CLI,
+  env: SQL_LINE_BREAK_ENV,
+  yaml: SQL_LINE_BREAK_YAML,
+  kind: 'enum',
+  values: SQL_LINE_BREAKS,
+  section: 'DATA TOOLS',
+  help: "How the data tools send every line break of an SQL statement: crlf or lf. Default (not given): crlf, which every release reads; lf only for a system that needs it — SAP_BASIS 751 ends a statement's line only at CRLF.",
 };
 
 export const SESSION_KEEP_ALIVE_CLI = '--session-keep-alive-minutes';

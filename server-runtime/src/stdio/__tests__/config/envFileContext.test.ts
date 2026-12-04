@@ -41,7 +41,7 @@ describe('readEnvFileContext', () => {
     assert.deepStrictEqual({ ...process.env }, before);
     assert.deepStrictEqual(
       [...ENV_FILE_CONTEXT_KEYS],
-      ['SAP_CONNECTION_TYPE', 'SAP_SYSTEM_TYPE'],
+      ['SAP_CONNECTION_TYPE', 'SAP_SYSTEM_TYPE', 'SAP_SQL_LINE_BREAK'],
     );
   });
 
@@ -69,6 +69,13 @@ describe('readEnvFileContext', () => {
     );
   }
 
+  it("reads the destination's SQL line break as stated", () => {
+    assert.deepStrictEqual(
+      readEnvFileContext(envFile('SAP_SQL_LINE_BREAK=lf\n')),
+      { SAP_SQL_LINE_BREAK: 'lf' },
+    );
+  });
+
   it('states nothing without a file', () => {
     assert.deepStrictEqual(readEnvFileContext(undefined), {});
     assert.deepStrictEqual(readEnvFileContext('/nonexistent/session.env'), {});
@@ -83,7 +90,11 @@ describe('withEnvFileContext', () => {
         SAP_SYSTEM_TYPE: 'onprem',
         SAP_CONNECTION_TYPE: 'http',
       }),
-      { SAP_SYSTEM_TYPE: 'cloud', SAP_CONNECTION_TYPE: 'http' },
+      {
+        SAP_SYSTEM_TYPE: 'cloud',
+        SAP_CONNECTION_TYPE: 'http',
+        SAP_SQL_LINE_BREAK: undefined,
+      },
     );
     assert.deepStrictEqual(env, {
       SAP_SYSTEM_TYPE: 'cloud',

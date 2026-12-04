@@ -22,7 +22,9 @@ and a dispatch with `full=false` is **light**. `npm run pr:matrix -- <PR number>
 (`scripts/ci/pr-matrix.sh`) is the explicit action, in one fixed order: it refuses unless the PR
 is open, marks a non-draft PR draft (`gh pr ready --undo`), marks it ready (`gh pr ready`, the
 `ready_for_review` event), and prints the full run's URL once it appears (up to 30 checks, 10 s
-apart — a bounded wait of this CLI helper). It never pushes. A push after the full run leaves the
+apart — a bounded wait of this CLI helper). Once the full run is found it deletes every cancelled
+`ci.yml` run of the PR's branch — the runs its own draft/ready toggle and earlier pushes cancelled —
+so the PR lists only the runs that count. It never pushes. A push after the full run leaves the
 new head without `merge-ready`: the merge waits for the next `pr:matrix`.
 
 **Cells:** four — `ubuntu-latest` on Node 22 and 24, `macos-latest` and `windows-latest` on

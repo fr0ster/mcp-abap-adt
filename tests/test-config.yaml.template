@@ -2226,6 +2226,9 @@ get_sql_query:
         # read.
         test_sql_query: "SELECT MANDT, MTEXT FROM T000"
         test_row_number: 10
+        # false on a system that ends an SQL line only at CRLF (SAP_BASIS 751,
+        # #363): the long statement's lf case is skipped there.
+        lf_line_breaks_read: true
 
 # ============================================================================
 # Check Handlers (High-Level) — syntax/semantic validation

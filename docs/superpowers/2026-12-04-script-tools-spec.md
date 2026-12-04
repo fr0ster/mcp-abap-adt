@@ -6,7 +6,7 @@ Release: mcp-abap-adt **26.3.0** (§12).
 Everything 26.2.0 states for a run holds unchanged unless a section below says otherwise: the
 runner, the wire, the JSON rule, the state machine, one call in flight, the stop winning before
 cleanup, the run's own connections and locks, the record, the per-owner limit (16), no timeout, no
-step limit, no memory limit. Nothing below adds a clock.
+step limit, no memory limit. Nothing below adds a clock, and the runner wire does not change.
 
 ## 1. Approach
 
@@ -15,28 +15,48 @@ A run is the same `ScriptRun` under the same process owner (`ScriptRunOwner`, bu
 **context** — the `RunContext` a run is built with (`connect`, `sameUser`, `dispatch`,
 `dispose`, `src/lib/scriptRuns/run.ts`):
 
-- **the server's context** (`detachedContext`, 26.2.0): a `BaseMcpServer` snapshot, every call
-  through `admitAndExecute`;
+- **the server's context** (`detachedContext`, 26.2.0): a `BaseMcpServer` snapshot, every library
+  call through `admitAndExecute`;
 - **the exporter's context** (new): built by `HandlerExporter` without a server, every library
   call through the exporter's own wrapped entry (`wrapEntry`), on a connection the run owns.
 
 Both contexts put the same two steps in front of execution: **the library's exclusions**
 (`scriptEligible`, the `state_handle` / `background` refusals — 26.2.0 §6.2, unchanged) and then
-**the embedder's strategy** (§2). And both route a name the strategy's embedder part lists to the
-embedder (§5). The start takes the run's context builder in place of the server's snapshot; the
-server path passes today's `detachedContext`, so its behaviour does not change.
+**the embedder's strategy** (§2). Both route a name the strategy's embedder part listed to the
+embedder (§5).
+
+**The start's input forms** (`src/lib/scriptRuns/start.ts`, `port.ts`), both kept:
+
+- `ScriptRunStartInput` keeps `{ instance, owner, script, snapshot }` (26.2.0; the start builds
+  `detachedContext(snapshot, run)` as today) and gains the form `{ instance, owner, script,
+  context, scripted? }`, `context: (run: object) => RunContext` a builder called once the run is
+  held. `scripted` is the run's strategy part (§2.3): the strategy's `admit` and the embedder's
+  executor and names as captured at the start, and the caller. Absent on the 26.2.0 form.
+- `ScriptRunToolsSource.source()` answers either `{ owner, snapshot }` (26.2.0) or `{ owner,
+  context, scripted? }`; `scriptRunTools().start()` forwards whichever form it got.
+- **A builder that throws** is a failed start after the reservation, recorded with its step
+  (`script_context_unavailable: the run's context could not be built; no script code ran`), its
+  connections swept as for any failed start; no reserved run is left behind.
 
 ## 2. The contract
 
 In `@mcp-abap-adt/lib` (`src/lib/scriptRuns/scriptTools.ts`), exported from
-`@mcp-abap-adt/lib/embeddable` and `@mcp-abap-adt/core` beside `IScriptRuns`:
+`@mcp-abap-adt/lib/embeddable` and `@mcp-abap-adt/core` beside `IScriptRuns`.
+
+### 2.1 Types
 
 ```ts
-/** Who runs the script: the SAP user the run's connection authenticates as. */
+/** Who runs the script: the SAP identity of the starting call's connection (§6). */
 interface ScriptCaller { readonly system: string; readonly client: string; readonly user: string }
 
+/** A tool's answer to a script: what every library tool gives a script (`CallAnswer`). */
+type ScriptToolAnswer = {
+  content: { type: 'text'; text: string }[];
+  isError?: true;
+};
+
 interface ScriptToolCall {
-  readonly name: string;          // a library tool of this channel, script-eligible
+  readonly name: string;          // a library tool of this path's map (§4.0), script-eligible
   readonly args: JsonValue;       // as the script sent them, after the JSON rule
   readonly readOnly: boolean;     // the tool changes nothing (`readOnlyToolNames`)
   readonly caller: ScriptCaller;
@@ -58,30 +78,49 @@ interface EmbedderScriptTool { readonly name: string; readonly inputSchema: Json
 interface IEmbedderScriptTools {
   /** The embedder's tools this caller's script may call; asked once, at the run's start. */
   list(caller: ScriptCaller, options: { signal: AbortSignal }): Awaitable<readonly EmbedderScriptTool[]>;
-  /** Runs one call; the answer is an MCP tool result. */
+  /** Runs one call: checks it, executes it, answers it — a refusal or failure as `isError`. */
   call(
     name: string,
     args: JsonValue,
     options: { signal: AbortSignal; caller: ScriptCaller },
-  ): Awaitable<CallToolResult>;
+  ): Awaitable<ScriptToolAnswer>;
 }
 ```
 
-- **A strategy only narrows.** `admit` is asked only for a library tool the channel serves and
-  the library's exclusions already let through; an `allowed` verdict never lifts an exclusion, a
-  denied action, an access check or a schema — those run as §4 states whatever the strategy says.
-- `admit` is asked for every call, in the call (no caching by the library); `signal` aborts when
-  the run is stopped. A throw or rejection refuses the call (fail closed, §8).
-- `words` are the embedder's own; the library passes them to the script as they are (§8).
-- The caller is fixed at the run's start and is the run's own connection's SAP user (§6), so a
-  strategy decides per SAP user without trusting anything stated.
+`ScriptToolAnswer` is the existing `CallAnswer` (`src/embeddable/admission/admitAndExecute.ts`)
+exported under the contract's name — the same type a library tool's answer has once normalized,
+the type `RunContext.dispatch` returns and the wire carries. An embedder whose tool produces richer
+MCP content (images, resources, structured content) renders it to text entries itself; the
+library carries only text. The answer is typed, so the library checks nothing of it at run time.
 
-**The default**, `defaultScriptTools()`: admits every call that reaches it and offers no embedder
-tools. It is "the exporter's own rules" because those rules are already applied by the library on
-every path before and after `admit` — the entries of the channel (an unknown name is not
-offered), the denied actions (a denied tool is not in the set), the eligibility table, the
-`state_handle` / `background` refusals, and the access checks at execution — so the default adds
-no rule of its own and an embedder composes its own over it:
+### 2.2 Rules
+
+- **A strategy only narrows.** `admit` is asked only for a name in the path's library-tool map
+  (§4.0) that the library's exclusions let through: **for an excluded tool the strategy is never
+  consulted**. An `allowed` verdict lifts no denied action, access check, schema or kind check —
+  those run at execution (§4) whatever the strategy says.
+- `admit` is asked for every call, in the call (no caching); its `signal` is the call's (§4.4),
+  aborted when the run is stopped. A throw or rejection refuses the call (fail closed, §8.3).
+- `words` are the embedder's; the library puts them verbatim inside its fixed sentence (§8.3).
+- The caller is fixed at the run's start, and every connection the run uses is checked against
+  it (§6.2), so a strategy decides per SAP identity without trusting anything stated.
+
+### 2.3 What a run captures at its start
+
+The strategy object is read **once**, at the start: its `admit` and its `embedderTools` (and that
+part's `call`) are captured with their receivers and used for the run's whole life; a later change
+to the strategy object changes no running run. Of `list()`'s answer the run keeps each tool's
+`name` (for routing) and `inputSchema` (metadata only: the library neither validates arguments
+against it nor shows it to the script). No script API is added: a script calls an embedder tool
+with `mcp.call(name, args)` like any other.
+
+### 2.4 The default
+
+`defaultScriptTools()`: admits every call that reaches it and offers no embedder tools. It is
+"the exporter's own rules" because those rules are applied by the library on every path before and
+after `admit` — the path's map (an unknown name is not offered; a denied or unlisted tool is not in
+it), the eligibility table, the `state_handle` / `background` refusals, and the access checks at
+execution — so the default adds no rule of its own, and an embedder composes over it:
 `{ admit: (call, o) => mine(call) ?? defaultScriptTools().admit(call, o), embedderTools }`.
 
 ## 3. Configuration: one place
@@ -97,28 +136,51 @@ scriptRuns?: {
 ```
 
 - Absent: no path of the exporter offers a script tool, as today.
-- Given: `getHandlerEntries()`, `registerOnServer()` and `createRegistry()` each carry
-  **`RunScript`, `StopScript`, `GetScriptRun`** — the full names, because the exporter serves the
-  full set only (it has no compact groups; the compact names stay with the compact sets).
-  `RunScript` is `[read-only]` (scope `reads`) when every other tool of the exporter's set is
-  read-only **and** the strategy has no `embedderTools`; otherwise scope `all`. `GetScriptRun` and
-  `StopScript` are `[read-only]` as everywhere.
+- Given: `getHandlerEntries()` hands out **`RunScript`, `StopScript`, `GetScriptRun`**;
+  `registerOnServer()` registers them on its opt-in (§4.2); `createRegistry()` carries them with
+  the configuration (§4.3). Full names, because the exporter serves the full set only (it has no
+  compact groups; the compact names stay with the compact sets).
+- `RunScript` is `[read-only]` (scope `reads`) when every tool of the path's map (§4.0) is
+  read-only **and** the strategy has no `embedderTools`; otherwise scope `all`. On
+  `createRegistry()` the scope is decided from the registry's entries before a server lists them
+  (a server's listing only removes tools, so `reads` there is never wrong; `all` may be
+  conservative). `GetScriptRun` and `StopScript` are `[read-only]` everywhere.
 - `deniedActions` apply to the three as to any tool: a denied `RunScript` removes only it, and
   `GetScriptRun` / `StopScript` stay to read and end the caller's runs started elsewhere.
-- `freshConnection` is the exporter paths' way to open a run's own connection (§6.2); on a server
+- `freshConnection` is the exporter paths' way to open a run's own connections (§6.3); on a server
   given `createRegistry()` the server's own `freshConnection` applies, as every other exporter
   option yields to the hosting server's on that path.
 
 ## 4. The three paths
 
 What a script's call meets on a channel is **what a model's call meets on that channel**, plus
-the library's exclusions and the strategy. Order on every path, for a name the script calls:
+the library's exclusions and the strategy.
 
-1. the embedder's tools listed at the start (§5) → the embedder's `call`; nothing below;
-2. not a library tool of the channel → refused `not offered` (§8);
-3. the exclusions (`scriptEligible`, `state_handle` / `background`) → refused, 26.2.0 words;
-4. `tools.admit(...)` → refused with the strategy's words;
-5. execution as the channel executes a model's call.
+### 4.0 One library-tool map per path
+
+Each path has **one authoritative map** of its library tools, by name — exactly the tools that
+path hands out or lists, after the denied actions, the variant's availability and the
+registration's exclusions:
+
+| Path | The map |
+|---|---|
+| `getHandlerEntries()` | exactly the entries it hands out (denied removed, long tools in the call), as handed out — no further filtering; a tool the exporter's kind does not serve is refused by its own entry (`argumentsRefusalOf`, `system_type_required`), as it is to a model |
+| `registerOnServer()` | exactly the tools that registration listed on the server (`listedTool` for the exporter's kind), recorded at registration |
+| a server (`createRegistry()` or the 26.2.0 option) | the session's `siteTools` as registered (26.2.0) |
+
+Dispatch, the name-conflict check (§5), the `[read-only]` scope (§3) and `admit` all use that
+map. The three script tools are in it (and excluded from scripts by their metadata).
+
+**Order** on every path, for a name the script calls:
+
+1. a name the run captured from `list()` (§2.3) → the embedder's `call`; nothing below;
+2. not in the map → refused `not offered` (§8.3);
+3. the exclusions (`scriptEligible`, `state_handle` / `background`) → refused, 26.2.0 words; the
+   strategy is not consulted;
+4. the captured `admit(...)` → refused with the strategy's words;
+5. an abort check (`throwIfRequestAborted` on the call's signal) — a stop that came during
+   `admit` ends here, nothing sent;
+6. execution as the path executes a model's call.
 
 ### 4.1 `getHandlerEntries()`
 
@@ -128,53 +190,86 @@ calls execute through **the same wrapped entry** the exporter hands out (`wrapEn
 on the exporter's kind, `system_type_required` / `system_type_conflict`, the stated scope with the
 resolver and rules, the exporter's access checks before the handler, the exporter's strategies
 and logger), with a `HandlerContext` the run builds: its main connection (taken as 26.2.0 §5.6
-takes it — the kind checked on every take, replaced when SAP ended its session, the held locks
-then gone), an `InstanceState` with `NO_IDLE_BOUND`, the run's `HeldLocks`
-(`routedByStateHandle: false`), every call under `runAsOwner(run)` and registered with the
-run's active-tool key. The failure of a throw is read as the exporter path reads it today; no
-`readFailure` of a server exists there.
+takes it — the kind checked on every take; replaced when SAP ended its session, the held locks then
+gone, the replacement checked as §6.2 states), an `InstanceState` with `NO_IDLE_BOUND`, the run's
+`HeldLocks` (`routedByStateHandle: false`), every call under `runAsOwner(run)`, registered with the
+run's active-tool key, and run in the call's signal scope (§4.4).
 
-### 4.2 `registerOnServer(server, connectionProvider)`
+**Failure conversion** (M5): the exporter's run context answers with the plain registration's
+conversion — extracted from `BaseHandlerGroup.registerOneTool` into one function,
+`plainToolAnswer` (`src/lib/toolResult.ts`): a result through `normalizeToolContent`, `isError`
+kept; a rejection through `return_error` — so a schema refusal, `system_type_required` or an
+access refusal reaches the script in the words a model on `registerOnServer` gets, never
+`DISPATCH_FAILED_WORDS`. `registerOnServer` uses the same function, so the two paths cannot drift.
 
-The three tools are registered with the others. Each call of one asks the provider as any call
-does and resolves the caller on what it returned (§6.1). A run's calls execute as in 4.1 — the
-same wrapped entries, the run's own context; the provider is asked only at the call that starts,
-reads or stops a run, never for a script's call.
+### 4.2 `registerOnServer(server, connectionProvider, options?)`
+
+- **Opt-in:** `options.scriptTools: true` registers the three. Without it the registration is
+  exactly today's, `scriptRuns` or not. `scriptTools: true` on an exporter without `scriptRuns`
+  throws at registration (`script tools need the exporter's scriptRuns option`), nothing
+  registered.
+- **A dedicated registration** (`registerScriptTools`), after the other tools: the three are not
+  registered through `BaseHandlerGroup.registerOneTool`, which keeps skipping script tools, so
+  `createRegistry().registerAllTools(mcpServer)` keeps omitting them.
+- **Listing:** each with its full name and its definition (RunScript's scope from the map, §3);
+  a denied one is not registered.
+- **Duplicates:** a name the server already has makes the SDK's `registerTool` throw;
+  `registerOnServer` then removes the script tools it registered in that step (`RegisteredTool.remove()`)
+  and throws `a script tool could not be registered: the server already has a tool of its name`.
+  The other tools stay registered, as a duplicate among them behaves today.
+- Each call of one of the three asks the provider as any call does and resolves the caller on what
+  it returned (§6.1). A run's calls execute as in 4.1 — the same wrapped entries, the run's own
+  context; the provider is asked only at the call that starts, reads or stops a run, never for a
+  script's call.
 
 ### 4.3 `createRegistry()` handed to a server
 
-The registry carries the three tools and the exporter's `scriptRuns` (owner and strategy); a
-`BaseMcpServer` given it serves the tools with that owner and that strategy. Execution is the
-server's (`admitAndExecute` in the run's detached context, 26.2.0 §6) with steps 1–4 in front;
-the server's tool set, access checks, abapGit admission and failure reader apply as for its model.
-`registerAllTools` of that registry on a plain `McpServer` keeps no runs (no connection provider):
-it registers no script tool.
+- **The capability:** `IHandlersRegistry` gains an optional member
+  `scriptRunConfiguration?(): { owner: ScriptRunOwner; tools: IScriptTools } | undefined`;
+  `ExportedRegistry` implements it from the exporter's `scriptRuns` (`undefined` without them).
+- **Read once, in the `BaseMcpServer` constructor**, before any registration: a configuration
+  present decides the instance's owner and strategy (§9 for the server's own options). The
+  instance's script-tool decision rests on **the configuration's presence, not on the tools'**: a
+  registry with a configuration whose three tools were all denied lists none, and
+  `withScriptRunTools` adds nothing — no legacy statement restores a denied tool.
+- Execution is the server's (`admitAndExecute` in the run's detached context, 26.2.0 §6) with
+  steps 1–5 of §4.0 in front; the server's tool set, access checks, abapGit admission and failure
+  reader apply as for its model.
+- `registerAllTools` of that registry on a plain `McpServer` keeps no runs (no connection
+  provider): it registers no script tool.
+
+### 4.4 The call's signal (H5)
+
+The signal `ScriptRun` aborts at a stop (its in-flight controller) is the call's request signal:
+
+- the exporter's context runs steps 4–6 inside `runWithRequestSignal(signal, …)`, so `admit`, the
+  access checks and the handler all see it;
+- `wrapEntry`'s package reader takes the request signal in scope (`currentRequestSignal()`)
+  instead of a fresh `AbortController`'s; outside a request scope (a model's direct call on
+  `getHandlerEntries()`) it stays a signal that never aborts, as today;
+- the abort checks: after `admit` settles (step 5) and after the connection is taken, before the
+  entry's call. A stop during a pending `admit` runs no handler; a SAP request already sent
+  completes or fails in SAP and its late answer is ignored (26.2.0).
 
 ## 5. The embedder's tools
 
 - **At the start**, after the caller is resolved and before anything is reserved, `list(caller)`
-  is asked once (with the starting call's signal). Its names are the run's for its whole life:
-  routing never asks again.
-- **A name that is also a library tool's** on the channel — any tool the channel serves, the
-  three script tools and the excluded ones included — **refuses the start**
-  (`script_tool_name_conflict`, nothing reserved). So does an empty or repeated name, or a `list`
-  that throws (`script_tools_unavailable`). The words name no tool and carry nothing of the
-  embedder's error.
-- **A call**: `call(name, args, { signal, caller })`, `args` after the JSON rule; one call in
-  flight per run, as for every call; `StopScript` (and every other stop) aborts `signal`, and a
-  late answer is ignored. The library neither validates `args` against `inputSchema` nor reads
-  the embedder's tool for policy: admission of an embedder tool is the embedder's own, in `call`.
-  `admit` is not asked for it.
-- **The embedder checks its own calls.** The one who runs a call checks it: the embedder validates
-  `args` against its tool's schema and decides; the library does not validate them. **Errors must
-  be understandable to the script:** a refusal or a failure of the embedder's is answered as an
-  MCP result with `isError: true` and the embedder's own words (the contract says so, the docs
-  show it), and reaches the script as it is.
-- **The answer** goes to the script as the MCP result it is, after the JSON rule (a value it
-  refuses: the call's answer is `isError` naming the path, §8). A `call` that throws or rejects
-  instead of answering is answered `isError` in fixed words naming the tool
-  (`the embedder's tool <name> failed without an answer`); the thrown text reaches neither the
-  script nor a log line — an embedder that wants its words to reach the script answers them.
+  is asked **once** (with the starting call's signal); §2.3 states what is kept.
+- **A name that is also in the path's map** (§4.0) — the three script tools and the excluded
+  tools included — **refuses the start** (`script_tool_name_conflict`, nothing reserved). So do an
+  empty or repeated name and a `list` that throws (`script_tools_unavailable`). The words name no
+  tool and carry nothing of the embedder's error.
+- **A call**: the captured `call(name, args, { signal, caller })`, `args` after the JSON rule; one
+  call in flight per run; every stop aborts `signal`, and a late answer is ignored. `admit` is not
+  asked for it.
+- **The embedder checks its own calls.** The one who runs a call checks it: the embedder
+  validates `args` against its tool's schema and decides; the library does not. **Errors must be
+  understandable to the script:** a refusal or a failure of the embedder's is answered with
+  `isError: true` and the embedder's own words (the contract says so, the docs show it), and
+  reaches the script as it is; the run goes on.
+- A `call` that throws or rejects instead of answering is answered `isError` in fixed words naming
+  the tool (§8.3); the thrown text reaches neither the script nor a log line — an embedder that
+  wants its words to reach the script answers them.
 - **Other systems.** An embedder tool may reach other systems on connections and authority of its
   own: that is the embedder's matter; the library hands it only the caller and the signal.
 - **The server channel** (4.3): this is how a script reaches a tool a registry registers itself
@@ -184,113 +279,163 @@ it registers no script tool.
 - Out of scope, as the goal says: a tool of another MCP server is reached only by an embedder
   that implements `embedderTools` over its own client.
 
-## 6. Caller, owner and the run's connection
+## 6. Caller, owner and the run's connections
 
-### 6.1 The caller
+### 6.1 The caller and the owner key, per path
 
-On every path the caller handed to the strategy is `{ system, client, user }` of the **starting
-call's connection**, `user` the SAP user it authenticates as (`sapUserOf`, `systeminformation`):
+The **caller** is read from the starting call's connection; the **owner key** names whose handle
+a run is. Normalisation everywhere: a URL trimmed and its trailing slashes removed
+(`withoutTrailingSlashes`), the key `["http", <URL>, ""]`; a client trimmed; the user as SAP names
+it (`sapUserOf`, upper case).
 
-- a connection lib built (`createAbapConnection`, a sibling record exists): `system` its
-  destination's key (`adtSystemKey`), `client` its client;
-- any other: `system` `["http", <base URL>, ""]` (`getBaseUrl`), `client` `''`; no URL →
-  `script_runs_unavailable`;
-- no SAP user → `script_owner_unknown`.
+| Path, connection | Caller `system` | `client` | `user` | Owner key |
+|---|---|---|---|---|
+| exporter paths, a connection lib built (a sibling record) | its destination key (`adtSystemKey`) | its settings' client | SAP's (`sapUserOf`) | the caller |
+| exporter paths, any other | `["http", URL, ""]` from `getBaseUrl()` | `''` | SAP's | the caller |
+| server, a connection it built (`connectionContext.kind` built) | the destination target | its client | SAP's | the caller (26.2.0) |
+| server, an injected connection — lib-built or not, classified by `kind`, as 26.2.0 | `systemKeyOf`: its URL, else the stated `system` | `''` | SAP's | system, `''`, `scriptRunPrincipal` (26.2.0) |
 
-Both refusals come before anything is reserved, as in 26.2.0.
+Failures, all before anything is reserved: no system (`getBaseUrl()` throws or answers none, and
+no stated system — the exporter paths have none) → `script_runs_unavailable`; SAP names no user
+or does not serve `systeminformation` (`404`) → `script_owner_unknown`; any other failure of the
+read (a credential failure) is the call's answer as the path answers a thrown failure, nothing
+reserved; on the server, no `scriptRunPrincipal` on an injected connection →
+`script_owner_unknown` (26.2.0).
 
-### 6.2 The run's own connection (exporter paths)
-
-Opened from the starting call's connection, under `runAsOwner(run)`:
-
-- a connection lib built: `openFreshConnection`, as the server's runs do — nothing to give;
-- any other: the exporter's `scriptRuns.freshConnection(from)`, which must return a connection of
-  the same SAP user; the returned one becomes the run's and is registered as its own source of
-  fresh connections (bound to it), so a lock session or long read the script opens comes from the
-  same factory and is the run's.
-- **The minimum the embedder gives** is therefore: a lib-built connection, or `freshConnection`.
-  With neither, `RunScript` is refused **before the reservation** (`fresh_connection_unavailable`,
-  decidable without sending anything); a factory that throws after the reservation is the failed
-  run 26.2.0 states, with the same words.
-- Once the run's connection logged on, its SAP user is compared with the caller's
-  (`script_owner_mismatch`, 26.2.0); an embedder's factory that hands another user's connection
-  fails the start there.
-
-### 6.3 The owner key
-
-- **Exporter paths:** the owner key is the caller (§6.1). No stated principal: none is asked.
-  Embedder users who share one SAP user share its runs: an embedder that reaches the ABAP system
-  as one technical user has one owner of runs per system and client (documented, as 26.2.0 says
-  for sessions).
-- **`EmbeddableMcpServer`**: the owner key stays 26.2.0's — on an injected connection the system,
-  client `''` and `scriptRunPrincipal` (required there, else `script_owner_unknown`); a built
-  connection's SAP user. The strategy's caller is still the SAP identity of §6.1 (on an injected
-  connection, the SAP user read at the start, the one the run's connection is compared with). Two
-  things, kept apart: the principal decides **whose handle** a run is; the SAP user decides **what
-  the strategy admits**.
+- **Exporter paths:** no stated principal is asked. An embedder that reaches the ABAP system as
+  one technical user has one owner of runs per system and client: its users share them
+  (documented, as 26.2.0 says for sessions).
+- **The server:** the principal decides **whose handle** a run is; the SAP identity decides **what
+  the strategy admits**. Kept apart.
 - **Possession of a handle is not authorization** on every path: `GetScriptRun` and `StopScript`
-  resolve the caller on the call's connection first and compare it with the run's owner; an
-  unknown handle and another caller's answer `script_run_not_available`. On the exporter paths
-  this costs one `systeminformation` read per call of the two tools.
+  resolve the owner key on the call's connection first and compare it with the run's; an unknown
+  handle and another caller's answer `script_run_not_available`. On the exporter paths this costs
+  one `systeminformation` read per call of the two tools.
+
+### 6.2 Identity on every connection the run uses
+
+**The embedder's guarantee:** every connection its factory returns authenticates as the caller's
+SAP user on the caller's system and client. **What the library verifies**, on the run's first
+connection **and on every replacement** of its main connection (the take / replace path, both run
+contexts — the server's `detachedContext.take` gains the same check):
+
+- the SAP user (`sapUserOf`), always;
+- the system key, where it is determinable for the new connection by the rule the caller's was
+  made by (a lib-built connection's destination key; a URL key when both answer a URL);
+- the client, only for a lib-built connection (its settings).
+
+Where only the user is determinable — an injected server connection keyed by a stated system, a
+connection whose URL cannot be read — the check is **username-only**, and the docs say so.
+Connections the run opens beside its main one (lock sessions, long reads) come from the same
+source (§6.3) and are **not** checked: they are the embedder's guarantee (or the sibling record's,
+for a lib-built connection, which carries the same settings and credential).
+
+- **First connection:** a different user fails the start `script_owner_mismatch` (26.2.0 words); a
+  different system or client fails it with
+  `script_owner_mismatch: the run's own connection reaches another system or client than the one it was started on`;
+  an unreadable user fails it as 26.2.0 does (fail closed).
+- **A replacement** that differs or cannot be read: the connection is logged off and not kept, the
+  call is answered `isError` (`the run's connection could not be renewed as the run's user on its system; nothing was sent`),
+  and the run goes on — its next call takes a connection again.
+
+### 6.3 The run's own connections on the exporter paths
+
+- **A connection lib built:** `openFreshConnection` from the starting connection, as the server's
+  runs do — nothing to give.
+- **Any other:** the exporter's `freshConnection(from)`, **bound to the run** — a run-scoped
+  source, never registered on `from` or on any connection the run does not own; `from` is the
+  starting call's connection, an identity reference only, never sent on by the run after the
+  start. The run's own connections (its main one and its replacements) carry this source, so a
+  lock session or a long read the script opens comes from the same factory; it is dropped at the
+  run's cleanup.
+- **One acquisition** for what the factory returns — the steps `openFreshConnection` applies to a
+  host factory's connection, shared, not copied: the shutdown latch (`refuseIfClosed`) and the
+  run's connection latch checked before the factory is called; the kind of `from` propagated to
+  the new connection; `own()` under the run; initialization (`bornOrEnded`); connect, closed when
+  that fails (`connectedOrClosed`). A connection that arrives after a stop (the run latched while
+  the factory was pending) is closed at once and never used.
+- **A new object:** the factory must return a connection of its own. The starting connection
+  itself (`from`), or any connection already owned, is refused — the start fails
+  `fresh_connection_unavailable: the connection factory returned a connection that is not a new one`,
+  and the returned object is left untouched (it is not the run's to close).
+- **The minimum the embedder gives:** a lib-built connection, or `freshConnection`. With neither,
+  `RunScript` is refused **before the reservation** (`fresh_connection_unavailable`, decidable
+  without sending anything). A factory that throws after the reservation is the failed start
+  26.2.0 states, with its words.
 
 ## 7. Lifecycle
 
-| End | `EmbeddableMcpServer` | `getHandlerEntries()` / `registerOnServer()` |
+| End of a run | `EmbeddableMcpServer` | `getHandlerEntries()` / `registerOnServer()` |
 |---|---|---|
-| result, `StopScript` | as 26.2.0 | as 26.2.0 |
+| its result, `StopScript` | as 26.2.0 | as 26.2.0 |
 | session-ending close | `cutScriptRuns`, `session_closed` | **none**: the runs are bound to no session |
 | HTTP eviction | does not end a run | n/a |
 | host shutdown | `owner.killAll()` / `installShutdownSequence({ scriptRuns: owner })` | the same — the host's |
-| SAP ends the run's session | answered per call (26.2.0 §5.6) | the same |
 
+- **A SAP session ending is not an end of the run.** The run's main connection is replaced on its
+  next call (checked, §6.2), the locks held in the ended session are gone, and SAP's answer reaches
+  the script as it reaches a model (26.2.0 §5.6). No new terminal reason exists.
 - On the exporter paths there is no MCP session the library sees (a provider and a context per
-  call), and the owner rules make the handle, not a session, the state's name: a run started there
-  is found again by `GetScriptRun` from any channel of the same owner and ends by its result,
-  `StopScript`, the backend, or the host's shutdown. Its start key (`instance`) is the exporter;
-  no close latches it, so `session_closed` never occurs there.
+  call); the handle, not a session, names the state. A run started there is found again by
+  `GetScriptRun` from any channel of the same owner and ends by its result, `StopScript` or the
+  host's shutdown. Its start key (`instance`) is the exporter; no close latches it, so
+  `session_closed` never occurs there.
 - `killAll()` is idempotent and reaches every run of the owner, whichever path started it. The
   docs say an embedder serving the exporter paths must call it (or hand the owner to lib's
   shutdown sequence) at its process's end.
-- A list tool (`GetScriptRun` without a handle) and the per-owner limit apply unchanged.
+- The list (`GetScriptRun` without a handle) and the per-owner limit apply unchanged.
 
-## 8. Refusals and failures, in fixed words
+## 8. Refusals and failures
 
-Before anything is reserved (`RunScript` refused):
+### 8.1 Representation
+
+- **Refused before the reservation** (`RunScript` answered as a refusal, nothing kept): the source
+  answers `{ refused: code }` — `ScriptOwnerRefusal` widens to the new codes — and the port throws
+  `ServerRefusal(code)`, as 26.2.0 does; each new code joins `ServerRefusalCode` with its fixed
+  words, rendered as every `ServerRefusal` is on that path (the server's refusal answer; on the
+  exporter paths `plainToolAnswer`). `StartRefusal` (`script_run_limit`, shutdown) is unchanged.
+- **A failed start** (after the reservation): a words constant beside 26.2.0's (`run.ts`), the run
+  recorded `failed` and answered `{ handle, state: 'failed', started_at, error }`.
+- **A script call refused or failed:** an `isError` `ScriptToolAnswer` with text only, no code —
+  as `scriptExcludedWords` is today; the run goes on.
+
+### 8.2 Before the reservation (`ServerRefusal`)
 
 | Code | Words |
 |---|---|
-| `script_runs_unavailable` | 26.2.0's (no system can be named for the connection) |
+| `script_runs_unavailable` | 26.2.0's |
 | `script_owner_unknown` | 26.2.0's |
-| `fresh_connection_unavailable` | `the run cannot open a connection of its own: the connection is not one the library built and no freshConnection was given; nothing was started` |
-| `script_tool_name_conflict` | `the embedder's tools name a tool this channel serves; the run did not start` |
-| `script_tools_unavailable` | `the embedder's tools could not be listed, or a name is empty or repeated; the run did not start` |
-| (a call's answer, no code) | `the embedder's tool <name> failed without an answer` — its `call` threw or rejected |
-| `script_run_limit`, shutdown | 26.2.0's |
+| `fresh_connection_unavailable` (existing code, new words on the exporter paths) | `the run cannot open a connection of its own: the connection is not one the library built and no freshConnection was given; nothing was started` |
+| `script_tool_name_conflict` (new) | `the embedder's tools name a tool this channel serves; the run did not start` |
+| `script_tools_unavailable` (new) | `the embedder's tools could not be listed, or a name is empty or repeated; the run did not start` |
 
-A script's call, answered `isError` (the run goes on):
+### 8.3 In a script's call (`isError`, the run goes on)
 
 | Case | Words |
 |---|---|
-| not offered | `<tool> is not a tool of this channel; nothing was sent` |
+| not in the map — **only on the paths configured by an exporter's `scriptRuns`**; the 26.2.0 server path answers an unknown name as it does today | `<tool> is not a tool of this channel; nothing was sent` |
 | excluded / `state_handle` / `background` | 26.2.0's (`scriptExcludedWords`, `scriptArgumentWords`) |
-| strategy refused | `<tool> cannot be called from this script: <words>; nothing was sent` |
-| strategy threw | `the admission of <tool> could not decide; nothing was sent` |
-| embedder tool threw | `the embedder's tool <tool> ended without an answer` |
-| embedder answer not JSON | `the embedder's tool <tool> answered a value JSON cannot represent at <path>` |
+| the strategy refused | `<tool> cannot be called from this script: <words>; nothing was sent` |
+| the strategy threw | `the admission of <tool> could not decide; nothing was sent` |
+| the embedder's tool threw | `the embedder's tool <tool> failed without an answer` |
+| a replacement connection failed its check | §6.2's words |
 
-`<tool>` is the name the script called (its own text); `<words>` the strategy's. No error's
-message, cause or stack reaches a word or a log line.
+`<tool>` is the name the script called (its own text); `<words>` the strategy's, verbatim inside
+the sentence. No error's message, cause or stack reaches a word or a log line. Failed starts add
+`script_context_unavailable` (§1) and the system/client form of `script_owner_mismatch` and the
+not-a-new-connection form of `fresh_connection_unavailable` (§6).
 
-## 9. Deprecation
+## 9. Deprecation and precedence
 
 - `EmbeddableMcpServerBaseOptions.scriptRuns` (and `EmbedderScriptRuns`) are `@deprecated`: they
   keep working exactly as in 26.2.0 (no strategy is asked, no embedder tools); the JSDoc and the
   docs point to `HandlerExporterOptions.scriptRuns`. `scriptRunPrincipal` is not deprecated.
-- **Precedence when both are given:** a registry from an exporter with `scriptRuns` decides — its
-  owner and its strategy are used, and the server's `scriptRuns` is not read (its `tools` /
-  `scope` were already ignored beside a registry that carries the script tools). One `warn` line
-  at construction, fixed words: `scriptRuns is deprecated and not read: the registry carries the
-  script runs of its HandlerExporter`. `scriptRunPrincipal` applies on both.
+- **Precedence**, decided in the `BaseMcpServer` constructor (§4.3): a registry whose
+  `scriptRunConfiguration()` answers a configuration decides — its owner and strategy are used;
+  the server's own `scriptRunOwner` / `scriptRunTools` (the deprecated option's, or a host's) are
+  not read. When the deprecated option was also given, one `warn` line at construction, fixed
+  words: `scriptRuns is deprecated and not read: the registry carries the script runs of its HandlerExporter`.
+  `scriptRunPrincipal` applies on both.
 - `BaseMcpServer`'s `scriptRunOwner` / `scriptRunTools` (the launchers') are unchanged and not
   deprecated; the launchers keep serving the shipped sets as in 26.2.0, with no strategy.
 
@@ -298,31 +443,52 @@ message, cause or stack reaches a word or a log line.
 
 **Unit** (node mocks, no SAP):
 
-- the contract: an `allowed: false` verdict reaches the script as its words and sends nothing (the
-  mock connection records no request); a throwing `admit` refuses; `admit` sees the caller, the
-  converted args and `readOnly`; an `allowed` verdict on an excluded tool, `RunScript`,
-  `state_handle` or `background` is still refused; the access checks still refuse an admitted call;
-- `defaultScriptTools()`: the eligibility table's verdicts hold on all three paths;
-- the embedder's tools: routed by name, never `admit`; one call in flight; `StopScript` aborts the
-  signal and a late answer is ignored; the JSON rule on the answer (path named); a throw answers
+- **contract:** an `allowed: false` verdict reaches the script inside the fixed sentence and sends
+  nothing (the mock connection records no request); a throwing `admit` refuses, and neither a
+  refusal nor a throw reaches execution, the thrown text absent from answers and logs; `admit`
+  sees the caller, the converted args and `readOnly`; **for an excluded tool, `RunScript`,
+  `state_handle` or `background` the strategy is never consulted**; the access checks still
+  refuse an admitted call; the strategy object changed after the start changes nothing;
+- **`defaultScriptTools()`:** the eligibility table's verdicts hold on all three paths;
+- **embedder tools:** routed by name, `admit` never asked; `list()` invoked exactly once however
+  many embedder calls the script makes; one call in flight; a stop aborts the signal and a late
+  answer is ignored; an `isError: true` answer keeps its words and the run goes on; a throw answers
   the fixed words and its text is nowhere (logger and answer scanned); a name conflict, an empty or
-  repeated name and a throwing `list` refuse the start with nothing reserved (the store records no
-  reservation);
-- configuration: without `scriptRuns` no path carries a script tool; with it each path carries
-  exactly the three full names; the `[read-only]` rule of §3; a denied `RunScript`;
-- caller and owner: the caller is the SAP user, not a stated responsible or header; another
-  caller's handle answers `script_run_not_available` on each path; `fresh_connection_unavailable`
-  before the reservation; a lib-built connection needs no factory; a factory returning another
-  user's connection fails `script_owner_mismatch`; a lock session the script opens comes from the
-  bound factory and is logged off at the run's end;
-- lifecycle: no `session_closed` on the exporter paths; `killAll()` ends their runs
-  (`host_shutdown`); a run started via `getHandlerEntries()` is read and stopped via
-  `registerOnServer()` of the same owner;
-- `EmbeddableMcpServer`: an exporter registry's strategy is applied; the deprecated option alone
-  behaves as 26.2.0 (existing tests unchanged); both given → the registry's owner is used and the
-  warn line is written once; the principal still keys the owner;
-- **parity**: one table of script calls (allowed, unknown, excluded, refused by the strategy,
-  refused by an access check, an embedder tool) answers the same on the three paths.
+  repeated name and a throwing `list` refuse with nothing reserved (the store records no
+  reservation); an answer flows through the runner wire to the script unchanged (`ScriptToolAnswer`
+  end to end through a real child);
+- **maps and registration:** a tool the exporter's kind does not list is not dispatched on
+  `registerOnServer`; `registerOnServer(…, { scriptTools: true })` exposes the three while
+  `createRegistry().registerAllTools()` does not; without the opt-in nothing changes;
+  `scriptTools: true` without `scriptRuns` throws; a duplicate name removes the three and throws;
+  without `scriptRuns` no path carries a script tool; the `[read-only]` rule of §3; a denied
+  `RunScript`;
+- **signal:** a stop during a pending asynchronous `admit` runs no handler; the access-check
+  package reader and the handler see the call's signal;
+- **conversion:** a schema refusal and `system_type_required` reach the script in
+  `plainToolAnswer`'s words, never `DISPATCH_FAILED_WORDS`;
+- **caller and owner:** the caller is the SAP identity, not a stated responsible or header; an
+  injected server connection with no URL and a stated system keeps its owner and gets a caller
+  (username-only checks); another caller's handle answers `script_run_not_available` on each
+  path; `fresh_connection_unavailable` before the reservation; a lib-built connection needs no
+  factory;
+- **connections:** a factory returning the starting connection is refused and that connection
+  untouched, never owned by the run; a factory returning another user's — or, where determinable,
+  another system's or client's — connection fails `script_owner_mismatch`; a replacement of the
+  main connection that differs is logged off and the call refused, the run going on; a stop while
+  the factory is pending closes the late connection; a lock session the script opens comes from
+  the run-scoped factory (never registered on `from`) and is logged off at the run's end; a
+  context builder that throws records a failed start, nothing left reserved;
+- **lifecycle:** no `session_closed` on the exporter paths; a SAP session ending does not end the
+  run; `killAll()` ends their runs (`host_shutdown`); a run started via `getHandlerEntries()` is
+  read and stopped via `registerOnServer()` of the same owner;
+- **server:** an exporter registry's strategy is applied; the deprecated option alone behaves as
+  26.2.0 (existing tests unchanged); both given → the registry's owner is used and the warn line is
+  written once; both given and the three script tools denied → none listed, no legacy fallback;
+  the principal still keys the owner;
+- **parity:** one table of script calls (allowed, unknown, excluded, refused by the strategy,
+  refused by an access check, an embedder tool) answers the same on the three paths, except the
+  unknown name on the 26.2.0 server path (§8.3).
 
 **Live**, on the on-premise and the cloud test systems, each path (`getHandlerEntries()` called
 directly, `registerOnServer()` behind an in-process MCP client, `EmbeddableMcpServer` with
@@ -334,13 +500,16 @@ its title where its system is not configured.
 ## 11. Docs
 
 - `docs/user-guide/SCRIPT_RUNS.md`: the channels; the strategy's refusals as a script sees them;
-  the embedder's tools; the refusals of §8; runs on the exporter paths end by result, stop or the
-  host's shutdown, never by a session's close.
+  the embedder's tools and their `isError` answers; the words of §8; runs on the exporter paths end
+  by result, stop or the host's shutdown, never by a session's close; a SAP session ending is not
+  the run's end.
 - `src/embeddable/docs/ARCHITECTURE.md`: `HandlerExporterOptions.scriptRuns` with an example;
-  `IScriptTools`, `defaultScriptTools()`, `IEmbedderScriptTools`; caller vs owner key (§6.3); the
-  minimum to give (§6.2); the shutdown is the host's; the deprecated server option, the precedence
-  and a migration note (what an embedder on the 26.2.0 option writes now); the lifted limit of the
-  registry's own tools.
+  `IScriptTools`, `defaultScriptTools()`, `IEmbedderScriptTools`, `ScriptToolAnswer` (richer
+  content rendered to text); the `registerOnServer` opt-in; caller vs owner key per path (§6.1);
+  the factory's identity guarantee and what the library verifies (§6.2), username-only where
+  nothing more is determinable; the minimum to give (§6.3); the shutdown is the host's; the
+  deprecated server option, the precedence and a migration note (what an embedder on the 26.2.0
+  option writes now); the lifted limit of the registry's own tools.
 - `docs/architecture/HANDLER_EXPORTER.md`, `docs/architecture/ARCHITECTURE.md` (script runs: two
   run contexts, one owner), `docs/user-guide/ACCESS_RESTRICTIONS.md` (a strategy only narrows),
   `docs/user-guide/HANDLERS_MANAGEMENT.md` where it lists the exporter's options, README's
@@ -348,14 +517,17 @@ its title where its system is not configured.
 
 ## 12. Compatibility and release
 
-- **Unchanged for existing embedders:** an exporter without `scriptRuns` hands out exactly what
-  it does today; `EmbeddableMcpServer` with the 26.2.0 option behaves as before (deprecated only);
-  the launchers and every shipped set are untouched; no tool, argument, answer or refusal code of
-  26.2.0 changes; exported types keep their fields (the start's context builder is an added form
-  beside the snapshot).
+- **Unchanged for existing embedders:** an exporter without `scriptRuns` hands out and registers
+  exactly what it does today; `registerOnServer` without the opt-in is today's;
+  `EmbeddableMcpServer` with the 26.2.0 option behaves as before (deprecated only); the launchers
+  and every shipped set are untouched; no tool, argument, answer or refusal code of 26.2.0
+  changes; exported types keep their fields (the start's context form and the source's are added
+  beside the snapshot form; `ScriptOwnerRefusal` and `ServerRefusalCode` only widen). Two
+  hardenings reach the 26.2.0 server path: a replacement main connection is checked (§6.2), and
+  `wrapEntry`'s package reader follows a request signal in scope (§4.4) — neither changes an
+  answer where the connection keeps its identity and nothing is aborted.
 - **Release: 26.3.0.** New public API — an exporter option, a contract and its default, the
-  exporter paths' script tools — and a deprecation are semver-minor; 26.2.1 would announce a fix
-  where there is none. One release of the repository's packages in dependency order
-  (`@mcp-abap-adt/lib`, then `@mcp-abap-adt/script-runs`, then the launchers), every range
-  resolving on the registry before tagging; `@mcp-abap-adt/script-runs` changes only its
-  dependency on lib.
+  exporter paths' script tools, a registration opt-in — and a deprecation are semver-minor. One
+  release of the repository's packages in dependency order (`@mcp-abap-adt/lib`, then
+  `@mcp-abap-adt/script-runs`, then the launchers), every range resolving on the registry before
+  tagging; `@mcp-abap-adt/script-runs` changes only its dependency on lib.

@@ -733,6 +733,21 @@ mcp-abap-adt-http --system-type=<onprem|cloud> --read-buffer=false
 
 These are typically set in the destination's `.env` file:
 
+#### What the start reads from the destination's `.env`
+
+Of the destination's `.env` (the `--env` / `--env-path` file, or `<auth-broker-path>/sessions/<name>.env`
+for `--mcp=<name>`), the start itself reads three settings: `SAP_CONNECTION_TYPE`,
+`SAP_SYSTEM_TYPE` and `SAP_SQL_LINE_BREAK`. Each is resolved as the CLI flag first
+(`--connection-type`, `--system-type`, `--sql-line-break`), then the process environment or, where
+the environment has none, the `.env`, then YAML. The file is read as a file: nothing of it is
+copied into the process environment, and the resolved values are passed to the server. The client,
+the language and the RFC address (`SAP_CLIENT`, `SAP_LANGUAGE`, `SAP_ASHOST`, `SAP_SYSNR`,
+`SAP_MSHOST`, `SAP_MSSERV`, `SAP_SYSID`, `SAP_GROUP`, `SAP_SAPROUTER`) are the destination's own,
+read from the file by its store and ranked after the CLI and the process's own environment and
+before YAML; everything else in the file is the destination's credential and session.
+
+The variables:
+
 **Basic Authentication:**
 - `SAP_URL` - SAP system URL (required over HTTP; an RFC destination states none, and one that does is refused)
 - `SAP_CLIENT` - SAP client number (required over RFC)

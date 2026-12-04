@@ -160,7 +160,7 @@ SAP CONNECTION (.env file; secrets and the session live here, never in YAML):
     SAP_AUTH_TYPE                  Authentication type: basic|snc|jwt (required)
     SAP_CONNECTION_TYPE            Connection type: http|rfc (required for a destination)
                                    Precedence: --connection-type, then the environment
-                                   (this file joins it, never over a value set), then YAML
+                                   or, where it has none, this file, then YAML
     SAP_SYSTEM_TYPE                SAP system type: cloud | onprem | legacy (same as --system-type)
                                    Required for a destination and for the inspection mode (no
                                    destination): no default, never guessed (not from the auth
@@ -171,6 +171,9 @@ SAP CONNECTION (.env file; secrets and the session live here, never in YAML):
     SAP_PASSWORD                   SAP password (required for basic auth)
     SAP_LANGUAGE                   Logon language (required over RFC) and master language
                                    of created objects (e.g., EN, DE)
+    SAP_SQL_LINE_BREAK             How the data tools send an SQL statement's line
+                                   breaks: crlf | lf (same as --sql-line-break; not set:
+                                   crlf). Precedence as SAP_CONNECTION_TYPE
 
   SNC (passwordless logon over RFC; no SAP_USERNAME, no SAP_PASSWORD):
     SAP_AUTH_TYPE=snc with SAP_CONNECTION_TYPE=rfc (or --connection-type=rfc)

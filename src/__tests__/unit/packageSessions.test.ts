@@ -14,8 +14,12 @@ import {
 } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
+import { latch } from '../../lib/activeTools';
+import { ClosedInstanceRefusal } from '../../lib/auth/failures';
 import * as connectionFactory from '../../lib/connectionFactory';
+import { isOwnedBy, runAsOwner } from '../../lib/ownedConnections';
 import {
+  acquireFreshConnection,
   connectionForPackageLock,
   connectionHoldingPackageLock,
   inOwnSessionOverRfc,
@@ -294,5 +298,64 @@ describe('openFreshConnection', () => {
       serverRefusal: 'fresh_connection_unavailable',
     });
     assert.equal(factory.mock.callCount(), 0);
+  });
+});
+
+/**
+ * The one acquisition of a connection a factory outside the server returns
+ * (spec §6.3), shared by the host's `freshConnection` and a script run's
+ * source.
+ */
+describe('acquireFreshConnection', () => {
+  const handedConnection = () => ({
+    connect: mock.fn(async () => {}),
+    disconnect: mock.fn(async () => {}),
+  });
+
+  it('calls no factory once the owner whose call runs is latched', async () => {
+    const owner = { name: 'latched owner' };
+    latch(owner);
+    const factory = mock.fn(async () => handedConnection() as any);
+    await assertRejects(
+      runAsOwner(owner, () =>
+        acquireFreshConnection({} as any, undefined, factory),
+      ),
+      ClosedInstanceRefusal,
+    );
+    assert.equal(factory.mock.callCount(), 0);
+  });
+
+  it('ends a connection that arrives after its owner was latched, never connected', async () => {
+    const owner = { name: 'owner' };
+    const late = handedConnection();
+    let arrive: (connection: unknown) => void = () => {};
+    const acquired = runAsOwner(owner, () =>
+      acquireFreshConnection(
+        {} as any,
+        undefined,
+        () =>
+          new Promise<any>((resolve) => {
+            arrive = resolve;
+          }),
+      ),
+    );
+    const refused = assertRejects(acquired, ClosedInstanceRefusal);
+    await Promise.resolve();
+    latch(owner);
+    arrive(late);
+    await refused;
+    assert.equal(late.disconnect.mock.callCount(), 1);
+    assert.equal(late.connect.mock.callCount(), 0);
+  });
+
+  it('owns what the factory returned under the owner whose call runs, and connects it', async () => {
+    const owner = { name: 'owner' };
+    const handed = handedConnection();
+    const fresh = await runAsOwner(owner, () =>
+      acquireFreshConnection({} as any, undefined, async () => handed as any),
+    );
+    assert.equal(fresh, handed);
+    assert.equal(handed.connect.mock.callCount(), 1);
+    assert.equal(isOwnedBy(handed, owner), true);
   });
 });

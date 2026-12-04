@@ -12,7 +12,10 @@
  *   (`script_run_not_available`).
  */
 
-import { ServerRefusal } from '../auth/serverRefusal';
+import {
+  type NO_RUN_CONNECTION_SOURCE_WORDS,
+  ServerRefusal,
+} from '../auth/serverRefusal';
 import type {
   ScriptRunAnswer,
   ScriptRunListing,
@@ -21,7 +24,8 @@ import type {
 import type { ScriptRunSnapshot } from './dispatcher';
 import type { ScriptOwnerRefusal } from './identity';
 import type { ScriptRunOwner } from './owner';
-import type { StartAnswer, StartRefusal } from './start';
+import type { RunContext } from './run';
+import type { ScriptedRun, StartAnswer, StartRefusal } from './start';
 
 /** A stop's answer once the run was the caller's (spec §2.3). */
 export interface StoppedScriptRun {
@@ -48,10 +52,19 @@ export interface ScriptRunToolsSource {
   readonly instance: object;
   /** The caller's owner and the run's snapshot (`scriptRunSource`). */
   source(): Promise<
-    | { readonly refused: ScriptOwnerRefusal }
+    | {
+        readonly refused: ScriptOwnerRefusal;
+        /** `fresh_connection_unavailable` on the exporter paths (spec §8.1). */
+        readonly words?: typeof NO_RUN_CONNECTION_SOURCE_WORDS;
+      }
     | {
         readonly owner: ScriptRunOwnerKey;
         readonly snapshot: ScriptRunSnapshot;
+      }
+    | {
+        readonly owner: ScriptRunOwnerKey;
+        readonly context: (run: object) => RunContext;
+        readonly scripted?: ScriptedRun;
       }
   >;
   /** The caller's owner alone (`scriptRunCaller`). */
@@ -71,7 +84,26 @@ export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
   return {
     start: async (script) => {
       const source = await from.source();
-      if ('refused' in source) throw new ServerRefusal(source.refused);
+      if ('refused' in source) {
+        if (
+          source.refused === 'fresh_connection_unavailable' &&
+          source.words !== undefined
+        ) {
+          throw new ServerRefusal(source.refused, source.words);
+        }
+        throw new ServerRefusal(source.refused);
+      }
+      if ('context' in source) {
+        return from.owner.start({
+          instance: from.instance,
+          owner: source.owner,
+          script,
+          context: source.context,
+          ...(source.scripted !== undefined
+            ? { scripted: source.scripted }
+            : {}),
+        });
+      }
       return from.owner.start({
         instance: from.instance,
         owner: source.owner,

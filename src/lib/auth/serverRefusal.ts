@@ -25,6 +25,8 @@ export type ServerRefusalCode =
   | 'background_run_limit'
   | 'script_runs_unavailable'
   | 'script_owner_unknown'
+  | 'script_tool_name_conflict'
+  | 'script_tools_unavailable'
   | 'script_run_limit'
   | 'script_run_not_available'
   | 'script_run_discard_failed'
@@ -216,6 +218,22 @@ export const BACKGROUND_RUN_RUNNING_WORDS =
  */
 export const SCRIPT_RUNS_UNAVAILABLE_WORDS =
   'script runs are not available here: the system a run would be kept for is not known (the connection the host gave answers no URL and the host stated no system, or there is no connection); nothing was reserved';
+
+/**
+ * `fresh_connection_unavailable` on the exporter paths (spec §8.1): the
+ * connection is not one the library built and the embedder gave no
+ * `freshConnection`. The code's canonical words stay as they are elsewhere.
+ */
+export const NO_RUN_CONNECTION_SOURCE_WORDS =
+  'the run cannot open a connection of its own: the connection is not one the library built and no freshConnection was given; nothing was started';
+
+/** A script run refused because the embedder's tools name a tool this channel serves (spec §8.2). */
+export const SCRIPT_TOOL_NAME_CONFLICT_WORDS =
+  "the embedder's tools name a tool this channel serves; the run did not start";
+
+/** A script run refused because the embedder's tools could not be listed, or a name is empty or repeated (spec §8.2). */
+export const SCRIPT_TOOLS_UNAVAILABLE_WORDS =
+  "the embedder's tools could not be listed, or a name is empty or repeated; the run did not start";
 
 /**
  * A script run whose owner has no user (spec §5.1): the SAP user the session
@@ -540,6 +558,8 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   background_run_running: BACKGROUND_RUN_RUNNING_WORDS,
   script_runs_unavailable: SCRIPT_RUNS_UNAVAILABLE_WORDS,
   script_owner_unknown: SCRIPT_OWNER_UNKNOWN_WORDS,
+  script_tool_name_conflict: SCRIPT_TOOL_NAME_CONFLICT_WORDS,
+  script_tools_unavailable: SCRIPT_TOOLS_UNAVAILABLE_WORDS,
   script_run_not_available: SCRIPT_RUN_NOT_AVAILABLE_WORDS,
   script_run_discard_failed: SCRIPT_RUN_DISCARD_FAILED_WORDS,
   system_lookup_failed: SYSTEM_LOOKUP_FAILED_WORDS,
@@ -608,13 +628,20 @@ export class ServerRefusal extends Error {
     code: 'background_runs_unavailable',
     words: typeof BACKGROUND_RUNS_NO_SYSTEM_WORDS,
   );
+  /** `fresh_connection_unavailable` on the exporter paths, in their own words. */
+  constructor(
+    code: 'fresh_connection_unavailable',
+    words: typeof NO_RUN_CONNECTION_SOURCE_WORDS,
+  );
   /** `no_connection`, its words built from the listed `cause` (`noConnectionWords`). */
   constructor(code: 'no_connection', cause: ConnectionCauseCode);
   constructor(code: ServerRefusalCode, words?: string) {
     const text =
       code === 'no_connection'
         ? noConnectionText(words ?? '')
-        : (code === 'background_runs_unavailable' && words !== undefined) ||
+        : ((code === 'background_runs_unavailable' ||
+              code === 'fresh_connection_unavailable') &&
+              words !== undefined) ||
             code === 'destination_refused' ||
             code === 'system_type_conflict' ||
             code === 'background_run_limit' ||

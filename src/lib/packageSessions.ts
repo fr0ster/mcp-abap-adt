@@ -83,6 +83,35 @@ export function registerFreshConnectionFactory(
 }
 
 /**
+ * A script run's connection source, as a connection it owns carries it
+ * (`runConnectionSource`): opens a fresh connection for that run.
+ */
+export type RunConnectionOpener = (
+  born?: (connection: IAbapConnection) => void,
+) => Promise<IAbapConnection>;
+
+/**
+ * The run sources, by the run's own connections (its main one and its
+ * replacements) — never by a starting connection or any other the run
+ * does not own (spec §6.3). Keyed weakly; unbound at the run's cleanup.
+ */
+const runSources = new WeakMap<object, RunConnectionOpener>();
+
+/**
+ * Binds `opener` to `connection` — a connection a script run owns — so a
+ * fresh connection opened from it (`openFreshConnection`) comes from the
+ * run's source; `undefined` unbinds it. Called by `runConnectionSource`
+ * alone.
+ */
+export function bindRunConnectionSource(
+  connection: object,
+  opener: RunConnectionOpener | undefined,
+): void {
+  if (opener) runSources.set(connection, opener);
+  else runSources.delete(connection);
+}
+
+/**
  * Makes `fresh` — a connection `openFreshConnection` opened from `from` — a
  * source of fresh connections as `from` is: a connection the host's
  * `freshConnection` returned gets the same factory (a sibling the factory
@@ -118,6 +147,9 @@ export function inheritFreshConnectionFactory(
  * `ClosedInstanceRefusal`, nothing sent. A latch that closes while the
  * factory or the connect runs ends the connection and refuses the same way.
  *
+ * A connection a script run's source is bound to (`bindRunConnectionSource`)
+ * opens from that source before anything else.
+ *
  * `born`, when given, is handed the connection as soon as it exists — once
  * owned, before its `connect()`: a background run hands it to the instance
  * that started it, whose close then reaches it while it still connects. A
@@ -130,6 +162,11 @@ export async function openFreshConnection(
   born?: (connection: IAbapConnection) => void,
 ): Promise<IAbapConnection> {
   refuseIfClosed();
+  // A script run's own connection opens from its run's source first
+  // (spec §6.3): a lock session or a long read comes from the same factory
+  // as the run's main connection, whatever else it carries.
+  const runSource = runSources.get(connection);
+  if (runSource !== undefined) return runSource(born);
   const record = siblingRecordOf(connection);
   if (record) {
     // Built for the kind recorded for the connection it is a sibling of,
@@ -148,6 +185,32 @@ export async function openFreshConnection(
   }
   const factory = hostFactories.get(connection);
   if (!factory) throw new ServerRefusal('fresh_connection_unavailable');
+  return acquireFreshConnection(connection, logger, factory, born);
+}
+
+/**
+ * The one acquisition of a connection a factory outside the server returns
+ * — the host's `freshConnection`, or a script run's connection source
+ * (`runConnectionSource`, spec §6.3) — as a fresh connection for `from`:
+ *
+ * - the latch of the owner whose call runs (its instance's, a run's, the
+ *   process's) asked before `factory` is called: once latched, the factory
+ *   is not called (`ClosedInstanceRefusal`, nothing sent);
+ * - the kind of `from` carried to it — one built or declared for another
+ *   kind is refused before its connect, nothing sent;
+ * - recorded as the server's (`own()`, role `fresh`): one that arrives
+ *   after its owner was latched (a stop while the factory was pending) is
+ *   ended at once and refused, never used;
+ * - handed to `born` (`bornOrEnded`), then connected — closed when the
+ *   connect fails (`connectedOrClosed`).
+ */
+export async function acquireFreshConnection(
+  from: IAbapConnection,
+  logger: Logger,
+  factory: () => Promise<IAbapConnection>,
+  born?: (connection: IAbapConnection) => void,
+): Promise<IAbapConnection> {
+  refuseIfClosed();
   // Once handed over it is the server's, treated exactly like a
   // connection the server built.
   // It runs on the kind of the connection it is fresh for (the server
@@ -156,9 +219,9 @@ export async function openFreshConnection(
   // The one kind: a connection the host's factory built or declared for
   // another kind than the one it is fresh for is refused before its
   // connect — nothing sent.
-  const conflict = admitOnKind(returned, systemKindOf(connection));
+  const conflict = admitOnKind(returned, systemKindOf(from));
   if (conflict !== undefined) throw conflict;
-  const given = withSystemKindOf(returned, connection);
+  const given = withSystemKindOf(returned, from);
   own(given, { role: 'fresh' });
   await bornOrEnded(given, born, logger);
   return connectedOrClosed(given, logger);
@@ -184,12 +247,15 @@ async function bornOrEnded(
 
 /**
  * Whether `openFreshConnection` has a fresh connection to open for
- * `connection` — the factory's record or the host's `freshConnection` — so a
- * caller can refuse before it sends anything else. Nothing is opened.
+ * `connection` — a run's source, the factory's record or the host's
+ * `freshConnection` — so a caller can refuse before it sends anything
+ * else. Nothing is opened.
  */
 export function freshConnectionAvailable(connection: IAbapConnection): boolean {
   return (
-    siblingRecordOf(connection) !== undefined || hostFactories.has(connection)
+    runSources.has(connection) ||
+    siblingRecordOf(connection) !== undefined ||
+    hostFactories.has(connection)
   );
 }
 

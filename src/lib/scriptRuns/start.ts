@@ -28,25 +28,53 @@ import type { ScriptRunAnswer, ScriptRunOwnerKey } from './contract';
 import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
 import {
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
+  type RunContext,
   type RunOwnerPort,
   registerRun,
+  SCRIPT_CONTEXT_UNAVAILABLE_WORDS,
   SCRIPT_OWNER_MISMATCH_WORDS,
   SCRIPT_OWNER_UNREADABLE_WORDS,
   SCRIPT_RUNNER_UNAVAILABLE_WORDS,
   ScriptRun,
+  ScriptStartFailure,
 } from './run';
+import type {
+  EmbedderScriptTool,
+  IEmbedderScriptTools,
+  IScriptTools,
+  ScriptCaller,
+} from './scriptTools';
 
 /** The fixed words of a store that could not record the run as running. */
 export const BEGIN_NOT_RECORDED_WORDS =
   'the store could not record the run as running: no script code ran';
 
 /** What a start is given: the caller's owner (resolved), its script, its instance's snapshot. */
-export interface ScriptRunStartInput {
-  /** The instance whose call starts the run: its session-ending close cuts it. */
-  readonly instance: object;
-  readonly owner: ScriptRunOwnerKey;
-  readonly script: string;
-  readonly snapshot: ScriptRunSnapshot;
+export type ScriptRunStartInput =
+  | {
+      /** The instance whose call starts the run: its session-ending close cuts it. */
+      readonly instance: object;
+      readonly owner: ScriptRunOwnerKey;
+      readonly script: string;
+      readonly snapshot: ScriptRunSnapshot;
+    }
+  | {
+      readonly instance: object;
+      readonly owner: ScriptRunOwnerKey;
+      readonly script: string;
+      /** Builds the run's context once the run is held (spec §1). */
+      readonly context: (run: object) => RunContext;
+      readonly scripted?: ScriptedRun;
+    };
+
+/** The run's strategy part (spec §1, §2.3): captured at the start. */
+export interface ScriptedRun {
+  readonly caller: ScriptCaller;
+  readonly admit: IScriptTools['admit'];
+  readonly embedder?: {
+    readonly names: ReadonlyMap<string, EmbedderScriptTool>;
+    readonly call: IEmbedderScriptTools['call'];
+  };
 }
 
 /** A start's answer once a place was reserved (spec §2.1). */
@@ -157,14 +185,27 @@ export async function startScriptRun(
   }
 
   // 3. The detached context and the run's own connection.
-  const { context } = detachedContext(input.snapshot, started);
+  let context: RunContext;
+  if ('context' in input) {
+    try {
+      context = input.context(started);
+    } catch {
+      return fail(SCRIPT_CONTEXT_UNAVAILABLE_WORDS);
+    }
+  } else {
+    context = detachedContext(input.snapshot, started).context;
+  }
   started.attach(context);
   let connection: Awaited<ReturnType<typeof context.connect>>;
   try {
     connection = await started.step(context.connect());
-  } catch {
+  } catch (error) {
     if (started.stopping) return ended();
-    return fail(FRESH_CONNECTION_UNAVAILABLE_WORDS);
+    return fail(
+      error instanceof ScriptStartFailure
+        ? error.words
+        : FRESH_CONNECTION_UNAVAILABLE_WORDS,
+    );
   }
   if (started.stopping) return ended();
   let same: boolean;

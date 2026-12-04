@@ -108,10 +108,14 @@ export {
  */
 export type {
   Awaitable,
+  EmbedderScriptTool,
+  IEmbedderScriptTools,
   IScriptRuns,
+  IScriptTools,
   RunnerChild,
   RunnerChildMessage,
   RunnerParentMessage,
+  ScriptCaller,
   ScriptRunAnswer,
   ScriptRunDiscarded,
   ScriptRunListing,
@@ -120,8 +124,11 @@ export type {
   ScriptRunOwnerOptions,
   ScriptRunReserved,
   ScriptRunState,
+  ScriptToolAnswer,
+  ScriptToolCall,
+  ScriptToolVerdict,
 } from '../lib/scriptRuns/index.js';
-export { ScriptRunOwner } from '../lib/scriptRuns/index.js';
+export { defaultScriptTools, ScriptRunOwner } from '../lib/scriptRuns/index.js';
 /**
  * `SearchSource`'s strategies, the consumer's: passed as
  * `EmbeddableMcpServer`'s (or `HandlerExporter`'s) `sapAnswerStrategy` and

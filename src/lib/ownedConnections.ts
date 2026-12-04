@@ -222,6 +222,19 @@ export function refuseWhenClosed(connection: OwnedConnection): void {
   throw new ClosedInstanceRefusal(isLatched());
 }
 
+/**
+ * Whether `connection` was ever recorded as the server's own (`own()`) —
+ * its end begun or not: a connection already owned, by any owner.
+ */
+export function isRecorded(connection: OwnedConnection): boolean {
+  return owners.has(connection);
+}
+
+/** Whether `connection` is recorded as `owner`'s own. */
+export function isOwnedBy(connection: OwnedConnection, owner: object): boolean {
+  return owners.has(connection) && owners.get(connection) === owner;
+}
+
 /** Whether `connection` was ended here (its `disconnect()` was asked for). */
 export function isEnded(connection: OwnedConnection): boolean {
   return ending.has(connection);

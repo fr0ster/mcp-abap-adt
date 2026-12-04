@@ -123,8 +123,8 @@ the call's answer (a failure the server's reader knows — a chain failure of th
 handler does not run. The listing is the plain registration's below. The exporter keeps no
 background-run store and no debugger, so it hands out neither (no background-run tool, no
 `background` parameter, no debugger tool; its options have no `includeDebug`), and no script-run
-tool: an `EmbeddableMcpServer` given its registry adds them with its `scriptRuns` option. An
-`EmbeddableMcpServer` (`@mcp-abap-adt/lib/embeddable`, `connection` and
+tool unless it is given the `scriptRuns` option (26.3.0), which serves them on every path
+([Script runs](HANDLER_EXPORTER.md#script-runs)). An `EmbeddableMcpServer` (`@mcp-abap-adt/lib/embeddable`, `connection` and
 `handlersRegistry: exporter.createRegistry()`) serves the same registry as a server instance. See
 [the Handler Exporter guide](HANDLER_EXPORTER.md).
 

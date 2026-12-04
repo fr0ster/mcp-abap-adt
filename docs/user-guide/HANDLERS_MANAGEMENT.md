@@ -347,7 +347,10 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
   compact tool's values; `parseDeniedEntry(text, row)` parses an entry. A group that is not a
   `BaseHandlerGroup` is the embedder's and is returned as it is.
 - `HandlerExporter` takes `deniedActions` (applied once, in its constructor, to every entry,
-  registration and registry it hands out) and `accessChecks`.
+  registration and registry it hands out) and `accessChecks`. It also takes `scriptRuns` (26.3.0),
+  which adds `RunScript`, `StopScript` and `GetScriptRun` to every path it serves, the deny lists
+  applying to them as to any tool ([Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
+  without it no path carries a script tool.
 - `BaseMcpServer` / `EmbeddableMcpServer` take `accessChecks` (`IAccessChecks`): checked once per
   call before the call's connection is taken, on the server's own path (`registerHandlers`),
   on a group registered on a plain `McpServer` (from `HandlerContext.accessChecks`), and on the

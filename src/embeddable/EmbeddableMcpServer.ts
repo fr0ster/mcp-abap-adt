@@ -46,7 +46,13 @@ const DEFAULT_VERSION = process.env.npm_package_version ?? '1.0.0';
 /**
  * Options for EmbeddableMcpServer
  */
-/** An embedder's script runs: its owner and the script-run tools it states. */
+/**
+ * An embedder's script runs: its owner and the script-run tools it states.
+ *
+ * @deprecated Give the script runs to `HandlerExporterOptions.scriptRuns`
+ * (an owner and a strategy) and hand the server `createRegistry()`: the
+ * registry carries them, on every channel the exporter serves.
+ */
 export interface EmbedderScriptRuns {
   readonly owner: ScriptRunOwner;
   /** The full names (`RunScript`, …) or the compact ones (`HandlerScriptRun`, …). */
@@ -113,6 +119,15 @@ export interface EmbeddableMcpServerBaseOptions {
    * where your tools change nothing. The server infers neither from the
    * registry's names; a registry that already carries them (a shipped set)
    * is served as it is. Without `scriptRuns`, no script-run tool is listed.
+   *
+   * A registry that carries script runs (`HandlerExporter.createRegistry()`
+   * of an exporter given `scriptRuns`) decides instead: this option is then
+   * not read, and one `warn` line says so at construction.
+   *
+   * @deprecated Give the script runs to `HandlerExporterOptions.scriptRuns`
+   * (an owner and a strategy, `IScriptTools`) and hand this server that
+   * exporter's `createRegistry()`. It keeps working as in 26.2.0 (no
+   * strategy asked, no embedder tools) where the registry carries none.
    */
   scriptRuns?: EmbedderScriptRuns;
   /**
@@ -402,6 +417,16 @@ export type EmbeddableMcpServerOptions =
  */
 export class EmbeddableMcpServer extends BaseMcpServer {
   constructor(options: EmbeddableMcpServerOptions) {
+    // The registry first — the given one, else the default — so its script
+    // runs are read once, before the base constructor (spec §4.3).
+    const registry =
+      options.handlersRegistry ??
+      createDefaultRegistry(
+        options.exposition ?? ['readonly', 'high'],
+        options.logger,
+        options.readOnlyDedupStrategy,
+      );
+    const carried = registry.scriptRunConfiguration?.();
     super({
       name: 'mcp-abap-adt',
       version: options.version ?? DEFAULT_VERSION,
@@ -429,13 +454,20 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       ...(options.backgroundRuns !== undefined && {
         backgroundRuns: options.backgroundRuns,
       }),
-      ...(options.scriptRuns !== undefined && {
-        scriptRunOwner: options.scriptRuns.owner,
-        scriptRunTools: {
-          tools: options.scriptRuns.tools,
-          scope: options.scriptRuns.scope,
-        },
-      }),
+      // A registry that carries script runs decides (spec §9); else the
+      // deprecated option, as in 26.2.0.
+      ...(carried !== undefined
+        ? {
+            scriptRunOwner: carried.owner,
+            scriptRunStrategy: carried.tools,
+          }
+        : options.scriptRuns !== undefined && {
+            scriptRunOwner: options.scriptRuns.owner,
+            scriptRunTools: {
+              tools: options.scriptRuns.tools,
+              scope: options.scriptRuns.scope,
+            },
+          }),
       ...(options.scriptRunPrincipal !== undefined && {
         scriptRunPrincipal: options.scriptRunPrincipal,
       }),
@@ -475,76 +507,79 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       ...(options.system !== undefined && { system: options.system }),
     });
 
+    if (carried !== undefined && options.scriptRuns !== undefined) {
+      this.logger.warn(SCRIPT_RUNS_NOT_READ_WORDS);
+    }
+
     // The latest injection of this connection decides.
     registerFreshConnectionFactory(options.connection, options.freshConnection);
 
-    // Use provided registry or create default based on exposition
-    const registry =
-      options.handlersRegistry ??
-      this.createDefaultRegistry(
-        options.exposition ?? ['readonly', 'high'],
-        options.logger,
-        options.readOnlyDedupStrategy,
-      );
-
     this.registerHandlers(registry);
   }
+}
 
-  /**
-   * Creates default handlers registry based on exposition levels
-   */
-  private createDefaultRegistry(
-    exposition: NonNullable<EmbeddableMcpServerOptions['exposition']>,
-    logger?: Logger | undefined,
-    readOnlyDedupStrategy: IReadOnlyDedupStrategy = new NoDedupStrategy(),
-  ): IHandlersRegistry {
-    // A registration-only context: BaseMcpServer.registerHandlers() gives
-    // every call a context of its own (getConnection()); this connection
-    // refuses any use in words.
-    const dummyContext: HandlerContext = {
-      connection: noConnection,
-      logger: logger ?? noopLogger,
-    };
+/**
+ * The `warn` line of an instance given both the deprecated `scriptRuns` and
+ * a registry that carries script runs (spec §9).
+ */
+const SCRIPT_RUNS_NOT_READ_WORDS =
+  'scriptRuns is deprecated and not read: the registry carries the script runs of its HandlerExporter';
 
-    // Build non-readonly groups first so their tool names can feed the
-    // readonly dedup.
-    const overridingGroups: IHandlerGroup[] = [];
-    if (exposition.includes('high')) {
-      overridingGroups.push(new HighLevelHandlersGroup(dummyContext));
-    }
+/**
+ * Creates default handlers registry based on exposition levels: before the
+ * server's base constructor, which is why it reads nothing of an instance.
+ */
+function createDefaultRegistry(
+  exposition: NonNullable<EmbeddableMcpServerOptions['exposition']>,
+  logger?: Logger | undefined,
+  readOnlyDedupStrategy: IReadOnlyDedupStrategy = new NoDedupStrategy(),
+): IHandlersRegistry {
+  // A registration-only context: BaseMcpServer.registerHandlers() gives
+  // every call a context of its own (getConnection()); this connection
+  // refuses any use in words.
+  const dummyContext: HandlerContext = {
+    connection: noConnection,
+    logger: logger ?? noopLogger,
+  };
 
-    const overridingToolNames = new Set<string>();
-    for (const g of overridingGroups) {
-      for (const e of g.getHandlers()) {
-        overridingToolNames.add(e.toolDefinition.name);
-      }
-    }
-
-    const groups: IHandlerGroup[] = [];
-    if (exposition.includes('readonly')) {
-      groups.push(
-        new ReadOnlyHandlersGroup(
-          dummyContext,
-          overridingToolNames,
-          readOnlyDedupStrategy,
-        ),
-      );
-    }
-    groups.push(...overridingGroups);
-    if (exposition.includes('system')) {
-      groups.push(new SystemHandlersGroup(dummyContext));
-      groups.push(new RuntimeRunHandlersGroup(dummyContext));
-      // Beside the run tools: their background runs (`backgroundRuns`).
-      groups.push(new BackgroundRunHandlersGroup(dummyContext));
-    }
-    if (exposition.includes('search')) {
-      groups.push(new SearchHandlersGroup(dummyContext));
-    }
-    // The data tools, opt-in: only when the exposition names `data`.
-    if (exposition.includes('data')) {
-      groups.push(new DataHandlersGroup(dummyContext));
-    }
-
-    return new CompositeHandlersRegistry(groups);
+  // Build non-readonly groups first so their tool names can feed the
+  // readonly dedup.
+  const overridingGroups: IHandlerGroup[] = [];
+  if (exposition.includes('high')) {
+    overridingGroups.push(new HighLevelHandlersGroup(dummyContext));
   }
+
+  const overridingToolNames = new Set<string>();
+  for (const g of overridingGroups) {
+    for (const e of g.getHandlers()) {
+      overridingToolNames.add(e.toolDefinition.name);
+    }
+  }
+
+  const groups: IHandlerGroup[] = [];
+  if (exposition.includes('readonly')) {
+    groups.push(
+      new ReadOnlyHandlersGroup(
+        dummyContext,
+        overridingToolNames,
+        readOnlyDedupStrategy,
+      ),
+    );
+  }
+  groups.push(...overridingGroups);
+  if (exposition.includes('system')) {
+    groups.push(new SystemHandlersGroup(dummyContext));
+    groups.push(new RuntimeRunHandlersGroup(dummyContext));
+    // Beside the run tools: their background runs (`backgroundRuns`).
+    groups.push(new BackgroundRunHandlersGroup(dummyContext));
+  }
+  if (exposition.includes('search')) {
+    groups.push(new SearchHandlersGroup(dummyContext));
+  }
+  // The data tools, opt-in: only when the exposition names `data`.
+  if (exposition.includes('data')) {
+    groups.push(new DataHandlersGroup(dummyContext));
+  }
+
+  return new CompositeHandlersRegistry(groups);
 }

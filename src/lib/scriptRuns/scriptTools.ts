@@ -1,0 +1,110 @@
+/**
+ * What a script may call: the strategy's contract (`IScriptTools`), its
+ * default, and the check of an embedder tool's answer (spec §2).
+ */
+import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
+import type { JsonObject, JsonValue } from '../json';
+import { readSafely } from '../readSafely';
+import type { Awaitable } from './contract';
+
+/** Who runs the script: the SAP identity of the starting call's connection. */
+export interface ScriptCaller {
+  readonly system: string;
+  readonly client: string;
+  readonly user: string;
+}
+
+/** A tool's answer to a script: what every library tool gives a script. */
+export type ScriptToolAnswer = CallAnswer;
+
+export interface ScriptToolCall {
+  /** A library tool of this path's map, script-eligible. */
+  readonly name: string;
+  /** As the script sent them, after the JSON rule. */
+  readonly args: JsonValue;
+  /** The tool changes nothing. */
+  readonly readOnly: boolean;
+  readonly caller: ScriptCaller;
+}
+
+export type ScriptToolVerdict =
+  | { readonly allowed: true }
+  | { readonly allowed: false; readonly words: string };
+
+export interface EmbedderScriptTool {
+  readonly name: string;
+  readonly inputSchema: JsonObject;
+}
+
+export interface IEmbedderScriptTools {
+  /** The embedder's tools this caller's script may call; asked once, at the run's start. */
+  list(
+    caller: ScriptCaller,
+    options: { signal: AbortSignal },
+  ): Awaitable<readonly EmbedderScriptTool[]>;
+  /**
+   * Runs one call: checks it, executes it, answers it — a refusal or failure
+   * as `isError`. No timeout is applied: the script waits for as long as it
+   * takes. A stop or the host's `killAll()` aborts `signal` and ends the run
+   * without waiting for this call, its late answer ignored — honour `signal`.
+   */
+  call(
+    name: string,
+    args: JsonValue,
+    options: { signal: AbortSignal; caller: ScriptCaller },
+  ): Awaitable<ScriptToolAnswer>;
+}
+
+export interface IScriptTools {
+  /** Whether a script may call this library tool. */
+  admit(
+    call: ScriptToolCall,
+    options: { signal: AbortSignal },
+  ): Awaitable<ScriptToolVerdict>;
+  /** The embedder's own tools, reachable from a script; absent: none. */
+  readonly embedderTools?: IEmbedderScriptTools | undefined;
+}
+
+/** The default: admits every call that reaches it and offers no embedder tools. */
+export function defaultScriptTools(): IScriptTools {
+  return { admit: () => ({ allowed: true }) };
+}
+
+/** Words of a call whose embedder tool threw or rejected. */
+export const EMBEDDER_TOOL_FAILED_WORDS = (tool: string): string =>
+  `the embedder's tool ${tool} failed without an answer`;
+
+const NOT_AN_ANSWER_WORDS = (tool: string): string =>
+  `the embedder's tool ${tool} answered something that is not a tool answer`;
+
+function refusal(tool: string): ScriptToolAnswer {
+  return {
+    content: [{ type: 'text', text: NOT_AN_ANSWER_WORDS(tool) }],
+    isError: true,
+  };
+}
+
+/**
+ * The embedder's answer, checked (spec §2.1): it comes from outside the type
+ * system. A fresh answer is built from the recognised fields only; a malformed
+ * one is refused as `isError` naming the tool; every other field is dropped.
+ */
+export function embedderAnswer(tool: string, raw: unknown): ScriptToolAnswer {
+  const content = readSafely(raw, 'content');
+  if (!Array.isArray(content)) return refusal(tool);
+  const length = readSafely(content, 'length');
+  if (typeof length !== 'number') return refusal(tool);
+  const entries: { type: 'text'; text: string }[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const entry = readSafely(content, String(index));
+    if (typeof entry !== 'object' || entry === null) return refusal(tool);
+    const type = readSafely(entry, 'type');
+    const text = readSafely(entry, 'text');
+    if (type !== 'text' || typeof text !== 'string') return refusal(tool);
+    entries.push({ type: 'text', text });
+  }
+  const isError = readSafely(raw, 'isError');
+  if (isError === true) return { content: entries, isError: true };
+  if (isError !== undefined) return refusal(tool);
+  return { content: entries };
+}

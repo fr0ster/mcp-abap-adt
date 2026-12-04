@@ -13,10 +13,9 @@ export {
   detachedContext,
   dispatchScriptCall,
   type ScriptRunSnapshot,
-  scriptArgumentWords,
-  scriptExcludedWords,
 } from './dispatcher';
 export { scriptEligible } from './eligibility';
+export { scriptArgumentWords, scriptExcludedWords } from './exclusions';
 export {
   resolveScriptOwner,
   type ScriptOwnerRefusal,
@@ -42,6 +41,18 @@ export type {
   ScriptRunner,
   ScriptRunStoppedBy,
 } from './run';
+export {
+  defaultScriptTools,
+  EMBEDDER_TOOL_FAILED_WORDS,
+  type EmbedderScriptTool,
+  embedderAnswer,
+  type IEmbedderScriptTools,
+  type IScriptTools,
+  type ScriptCaller,
+  type ScriptToolAnswer,
+  type ScriptToolCall,
+  type ScriptToolVerdict,
+} from './scriptTools';
 export type {
   ScriptRunStartInput,
   StartAnswer,

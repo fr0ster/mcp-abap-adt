@@ -5,6 +5,64 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.3.0] - 2026-12-04
+
+A minor: script runs on every channel an embedder serves, and the embedder's own tools reachable
+from a script. An application embedding the library gets `RunScript`, `GetScriptRun` and
+`StopScript` from the exporter on `getHandlerEntries()`, `registerOnServer()` and a server given
+`createRegistry()`, by one option, with a strategy that decides what a script may call. No tool,
+argument or refusal code of 26.2.0 changes, and no existing refusal's words; the launchers and every
+shipped set are untouched. The portable build still serves no script run.
+
+### Added
+
+- **`HandlerExporterOptions.scriptRuns`** — `{ owner, tools, freshConnection? }`. Given,
+  `getHandlerEntries()` hands out `RunScript`, `StopScript` and `GetScriptRun`, `registerOnServer()`
+  registers them and `createRegistry()` carries the configuration, so a server given that registry
+  serves them with this owner and strategy; absent, no path carries a script tool, as before.
+  `RunScript` is `[read-only]` when every tool of the path is read-only and the strategy offers no
+  embedder tools. `deniedActions` apply to the three as to any tool. Runs on these paths are bound to
+  no session (no `session_closed`): they end by their result, `StopScript` or the host's
+  `owner.killAll()`, which the host calls at shutdown. A SAP session ending is not a run's end.
+- **The contract `IScriptTools` and `defaultScriptTools()`** (`@mcp-abap-adt/lib/embeddable`) — `admit(call, { signal })` per call of a library tool, `embedderTools`
+  optional; `ScriptCaller`, `ScriptToolCall`, `ScriptToolVerdict`, `IEmbedderScriptTools`,
+  `EmbedderScriptTool`, `ScriptToolAnswer`. A strategy only narrows: it is never asked for a tool the
+  library excludes, and `allowed` lifts no schema, access or kind check. `defaultScriptTools()`
+  admits every call that reaches it.
+- **The embedder's own tools on every path.** A script calls a tool the embedder lists
+  (`list(caller)` once at the run's start) with `mcp.call(name, args)`; the embedder runs it, checks
+  its arguments and answers its errors as `isError`; a throw is answered in fixed words. This also
+  lifts 26.2.0's limit that no script reaches a registry's own tools on a server, for a strategy that
+  lists them. Its answer is checked at run time and only recognised text fields are kept.
+- New refusals before a run is reserved: `script_tool_name_conflict`, `script_tools_unavailable`; on
+  the exporter paths `fresh_connection_unavailable` has its own words; a new failed-start step,
+  `script_context_unavailable`. A script's call refused by the strategy or not in the channel's map
+  is an `isError` result with fixed words.
+- On the exporter paths the caller and owner are read from the starting call's connection, with no
+  stated-system fallback; one technical SAP user is one owner of runs per system and client; the
+  library checks only 26.2.0's first-connection SAP user, and the factory's connections authenticating
+  as the caller is the embedder's documented obligation.
+
+### Changed
+
+Two intended changes on 26.2.0 paths, which hold for every wrapped entry of the exporter; where
+nothing is aborted no answer changes:
+
+- **A wrapped entry's package reader follows the request signal in scope** instead of one that never
+  aborts.
+- **A wrapped entry checks the request signal right before its handler.** An entry called inside an
+  aborted request scope now ends `The request was cancelled.` before its handler, where 26.2.0 ran it.
+
+### Deprecated
+
+- **`EmbeddableMcpServer`'s `scriptRuns` option (`EmbedderScriptRuns`)** keeps working as in 26.2.0
+  (no strategy asked, no embedder tools). Migration: give `{ owner, tools: defaultScriptTools() }`
+  (or your strategy) to `HandlerExporter({ …, scriptRuns })`, hand the server
+  `exporter.createRegistry()`, and drop `scriptRuns` from the server's options; `tools: 'full' |
+  'compact'` and `scope` are no longer stated. `scriptRunPrincipal` is not deprecated. An embedder
+  passing both gets the registry's owner and strategy, the option is not read, and one `warn` line
+  says so at construction.
+
 ## [26.2.0] - 2026-12-04
 
 A minor: script runs. A model writes a JavaScript program and hands it to one tool; the server

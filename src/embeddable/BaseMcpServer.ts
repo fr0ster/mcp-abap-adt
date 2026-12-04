@@ -211,7 +211,14 @@ import {
   withKnownSystemContext,
 } from '../lib/requestSystemResolution.js';
 import type { ScriptRunOwnerKey } from '../lib/scriptRuns/contract.js';
-import type { ScriptRunSnapshot } from '../lib/scriptRuns/dispatcher.js';
+import {
+  detachedContext,
+  type ScriptRunSnapshot,
+} from '../lib/scriptRuns/dispatcher.js';
+import {
+  captureScriptTools,
+  type MappedTool,
+} from '../lib/scriptRuns/front.js';
 import {
   resolveScriptOwner,
   type ScriptOwnerRefusal,
@@ -220,6 +227,9 @@ import {
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import { scriptRunTools } from '../lib/scriptRuns/port.js';
+import type { RunContext } from '../lib/scriptRuns/run.js';
+import type { IScriptTools } from '../lib/scriptRuns/scriptTools.js';
+import type { ScriptedRun } from '../lib/scriptRuns/start.js';
 import { isScriptRunTool } from '../lib/scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
@@ -514,6 +524,8 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly scriptRunPrincipal: string | undefined;
   /** The script-run tools the host stated (`scriptRunTools`). */
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
+  /** The strategy a script's calls meet (`scriptRunStrategy`); absent: 26.2.0's runs. */
+  private readonly scriptRunStrategy: IScriptTools | undefined;
 
   /**
    * The listed long tools this instance lists without `background`: it
@@ -723,6 +735,20 @@ export abstract class BaseMcpServer extends McpServer {
      */
     scriptRunTools?: ScriptRunToolsStatement | undefined;
     /**
+     * The strategy a script's calls meet (spec §4.3) — an exporter's
+     * registry's (`scriptRunConfiguration()`), handed with its owner as
+     * `scriptRunOwner`, fixed before `registerHandlers` runs. Given, every
+     * call of a run meets the embedder's tools, the session's tools as a map
+     * (an unknown name `not a tool of this channel`), the exclusions and
+     * the strategy's `admit` before the server executes it; and no
+     * script-run tool is added beside the registry (`scriptRunTools` is not
+     * read): the registry's own decide, a denied one stays denied. Absent:
+     * runs as in 26.2.0, no strategy asked. Read only beside
+     * `scriptRunOwner`: without an owner the instance starts no run, and
+     * the strategy is ignored.
+     */
+    scriptRunStrategy?: IScriptTools | undefined;
+    /**
      * The owner of this instance's batch state, created by the host for this
      * instance alone (never shared between instances): the open batch and
      * the last batch's answers, held state under the idle bound. Absent:
@@ -895,6 +921,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.scriptRunOwner = options.scriptRunOwner;
     this.scriptRunPrincipal = options.scriptRunPrincipal;
     this.scriptRunTools = options.scriptRunTools;
+    this.scriptRunStrategy = options.scriptRunStrategy;
     this.state = new InstanceState({
       idleMinutes: options.stateIdleMinutes,
       ...(options.isStateHandleTaken !== undefined && {
@@ -2505,11 +2532,17 @@ export abstract class BaseMcpServer extends McpServer {
    * runs whose registry carries none: the full or the compact ones, in the
    * stated scope. Nothing is inferred from the registry's names: without a
    * statement nothing is added; a registry that carries them (every shipped
-   * set) is served as it is.
+   * set) is served as it is. With a strategy (`scriptRunStrategy`, an
+   * exporter's registry's configuration) nothing is added: the registry's
+   * own decide — three denied there list none, no statement restores one.
    */
   private withScriptRunTools(groups: IHandlerGroup[]): IHandlerGroup[] {
     const stated = this.scriptRunTools;
-    if (this.scriptRunOwner === undefined || stated === undefined) {
+    if (
+      this.scriptRunOwner === undefined ||
+      this.scriptRunStrategy !== undefined ||
+      stated === undefined
+    ) {
       return groups;
     }
     const carried = groups.some((group) =>
@@ -2999,7 +3032,7 @@ export abstract class BaseMcpServer extends McpServer {
               scriptRuns: scriptRunTools({
                 owner: this.scriptRunOwner,
                 instance: this,
-                source: () => this.scriptRunSource(signal),
+                source: () => this.scriptRunStart(signal),
                 caller: () => this.scriptRunCaller(signal),
               }),
             }
@@ -3260,6 +3293,59 @@ export abstract class BaseMcpServer extends McpServer {
       };
       return { owner, snapshot };
     });
+  }
+
+  /**
+   * What a run's start takes (the port's `source`): `scriptRunSource`'s
+   * answer as it is without a strategy (26.2.0). With one
+   * (`scriptRunStrategy`, spec §4.3), the run's context is built from the
+   * same snapshot with the shared front before the server's execution, and
+   * the strategy is captured here (`captureScriptTools`: the embedder's
+   * tools listed once with the call's `signal`, a name of the session's
+   * tools refusing the start) for the caller (spec §6.1): the system and
+   * client the owner names, and the SAP user the starting connection
+   * authenticates as — on an injected connection that user, never the
+   * principal: the principal decides whose handle the run is, the SAP
+   * identity what the strategy admits.
+   */
+  private async scriptRunStart(signal: AbortSignal): Promise<
+    | { readonly refused: ScriptOwnerRefusal }
+    | {
+        readonly owner: ScriptRunOwnerKey;
+        readonly snapshot: ScriptRunSnapshot;
+      }
+    | {
+        readonly owner: ScriptRunOwnerKey;
+        readonly context: (run: object) => RunContext;
+        readonly scripted: ScriptedRun;
+      }
+  > {
+    const source = await this.scriptRunSource(signal);
+    const strategy = this.scriptRunStrategy;
+    if (strategy === undefined || 'refused' in source) return source;
+    const { owner, snapshot } = source;
+    const readOnly = readOnlyToolNames();
+    const map = new Map<string, MappedTool>();
+    for (const [name, tool] of snapshot.tools) {
+      map.set(name, { entry: tool.entry, readOnly: readOnly.has(name) });
+    }
+    const scripted = await captureScriptTools(
+      strategy,
+      {
+        system: owner.system,
+        client: owner.client,
+        user: snapshot.expectedUser,
+      },
+      map,
+      signal,
+    );
+    if ('refused' in scripted) return scripted;
+    return {
+      owner,
+      scripted,
+      context: (run: object) =>
+        detachedContext(snapshot, run, { scripted, map }).context,
+    };
   }
 
   /**

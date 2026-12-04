@@ -27,9 +27,11 @@ import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import {
   detachedContext,
   dispatchScriptCall,
+} from '../../../lib/scriptRuns/dispatcher';
+import {
   scriptArgumentWords,
   scriptExcludedWords,
-} from '../../../lib/scriptRuns/dispatcher';
+} from '../../../lib/scriptRuns/exclusions';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { HeldLocks } from '../../../lib/state/heldLocks';
 import { NO_IDLE_BOUND } from '../../../lib/state/idleBound';

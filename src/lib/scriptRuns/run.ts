@@ -155,6 +155,32 @@ export const SCRIPT_RUNNER_UNAVAILABLE_WORDS =
 export const FRESH_CONNECTION_UNAVAILABLE_WORDS =
   'fresh_connection_unavailable: the run could not open a connection of its own to the system';
 
+/** The fixed words of a run whose connection source returned a connection that is not a new one (spec §6.3). */
+export const FRESH_CONNECTION_NOT_NEW_WORDS =
+  'fresh_connection_unavailable: the connection factory returned a connection that is not a new one';
+
+/** The fixed words of a run whose context could not be built (spec §1). */
+export const SCRIPT_CONTEXT_UNAVAILABLE_WORDS =
+  "script_context_unavailable: the run's context could not be built; no script code ran";
+
+/** The words a `ScriptStartFailure` may carry: the start-failure constants of this file. */
+export type ScriptStartWords = typeof FRESH_CONNECTION_NOT_NEW_WORDS;
+
+/**
+ * What a context's `connect()` rejects with to name its start failure
+ * (spec §1): the start records its words. Built only with one of the
+ * constants above.
+ */
+export class ScriptStartFailure extends Error {
+  readonly words: ScriptStartWords;
+
+  constructor(words: ScriptStartWords) {
+    super(words);
+    this.name = 'ScriptStartFailure';
+    this.words = words;
+  }
+}
+
 /** The fixed words of a run whose own connection authenticates as another user. */
 export const SCRIPT_OWNER_MISMATCH_WORDS =
   "script_owner_mismatch: the run's own connection does not authenticate as the user who started it";

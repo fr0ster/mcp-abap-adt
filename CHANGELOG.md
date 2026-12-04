@@ -24,8 +24,7 @@ shipped set are untouched. The portable build still serves no script run.
   embedder tools. `deniedActions` apply to the three as to any tool. Runs on these paths are bound to
   no session (no `session_closed`): they end by their result, `StopScript` or the host's
   `owner.killAll()`, which the host calls at shutdown. A SAP session ending is not a run's end.
-- **The contract `IScriptTools` and `defaultScriptTools()`** (`@mcp-abap-adt/lib/embeddable`,
-  `@mcp-abap-adt/core`) — `admit(call, { signal })` per call of a library tool, `embedderTools`
+- **The contract `IScriptTools` and `defaultScriptTools()`** (`@mcp-abap-adt/lib/embeddable`) — `admit(call, { signal })` per call of a library tool, `embedderTools`
   optional; `ScriptCaller`, `ScriptToolCall`, `ScriptToolVerdict`, `IEmbedderScriptTools`,
   `EmbedderScriptTool`, `ScriptToolAnswer`. A strategy only narrows: it is never asked for a tool the
   library excludes, and `allowed` lifts no schema, access or kind check. `defaultScriptTools()`

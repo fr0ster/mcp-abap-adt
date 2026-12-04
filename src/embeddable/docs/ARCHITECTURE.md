@@ -580,7 +580,7 @@ read-only and the strategy has no `embedderTools`, else scope `all`; the other t
 server already has a tool of its name` when the server has a tool of one of the three names, after
 removing the script tools it had registered in that step.
 
-- **The strategy** (`IScriptTools`, `@mcp-abap-adt/lib/embeddable`, `@mcp-abap-adt/core`). `admit(call,
+- **The strategy** (`IScriptTools`, `@mcp-abap-adt/lib/embeddable`). `admit(call,
   { signal })` answers `{ allowed: true }` or `{ allowed: false, words }` for **a library tool the
   channel serves** — the call carries `name`, `args` (as the script sent them, after the JSON rule),
   `readOnly` and the `caller` (`{ system, client, user }`, the SAP identity read from the starting
@@ -598,7 +598,7 @@ removing the script tools it had registered in that step.
   running run. What those methods read is yours and may change; `admit` is asked per call for that.
   The exporter takes `embedderTools` once, at its construction (the `RunScript` scope depends on it),
   and `admit` at each run's start; `defaultScriptTools` is exported from
-  `@mcp-abap-adt/lib/embeddable` and `@mcp-abap-adt/core`.
+  `@mcp-abap-adt/lib/embeddable`.
 - **The embedder's tools** (`IEmbedderScriptTools`). `list(caller, { signal })` is asked once, at the
   run's start; each tool is `{ name, inputSchema }` (the schema is metadata: the library neither
   validates against it nor shows it to the script). A listed name is reached with `mcp.call(name,

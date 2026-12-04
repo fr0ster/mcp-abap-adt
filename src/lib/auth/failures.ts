@@ -44,6 +44,8 @@ export type FailureCode =
   | 'background_run_limit'
   | 'script_runs_unavailable'
   | 'script_owner_unknown'
+  | 'script_tool_name_conflict'
+  | 'script_tools_unavailable'
   | 'script_run_limit'
   | 'script_run_not_available'
   | 'script_run_discard_failed'

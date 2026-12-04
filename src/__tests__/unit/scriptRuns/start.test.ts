@@ -18,12 +18,17 @@ import {
 } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { closeInstance } from '../../../lib/instanceClose';
+import { detachedContext } from '../../../lib/scriptRuns/dispatcher';
 import { scriptRunTools } from '../../../lib/scriptRuns/port';
 import {
+  FRESH_CONNECTION_NOT_NEW_WORDS,
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
+  type RunContext,
+  SCRIPT_CONTEXT_UNAVAILABLE_WORDS,
   SCRIPT_OWNER_MISMATCH_WORDS,
   SCRIPT_OWNER_UNREADABLE_WORDS,
   SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+  ScriptStartFailure,
   START_NOT_SENT_WORDS,
 } from '../../../lib/scriptRuns/run';
 import { deferred, OWNER, type Stand, stand, turns, until } from './runHarness';
@@ -506,5 +511,109 @@ describe('a script run starts', () => {
     await answer;
     // The first stop decided: no second stop.
     assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
+  });
+});
+
+describe('a run built from a context, and its start failures', () => {
+  /** The stand's own context, handed over as a builder. */
+  const contextOf =
+    (s: Stand, change: (base: RunContext) => RunContext = (c) => c) =>
+    (run: object): RunContext =>
+      change(detachedContext(s.snapshot, run as never).context);
+
+  it('starts from a context builder', async () => {
+    const s = stand();
+    const answer = s.owner.start({
+      instance: s.instance,
+      owner: OWNER,
+      script: 'return 1',
+      context: contextOf(s),
+    });
+    await until(() => s.runner.children.length === 1);
+    s.runner.children[0]?.ready();
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'running');
+    assert.deepEqual(s.runner.children[0]?.sent, [
+      { type: 'start', script: 'return 1' },
+    ]);
+  });
+
+  it('a builder that throws: failed, recorded, nothing left starting', async () => {
+    const s = stand();
+    const started = await s.owner.start({
+      instance: s.instance,
+      owner: OWNER,
+      script: 'return 1',
+      context: () => {
+        throw new Error('secret detail');
+      },
+    });
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'failed');
+    assert.deepEqual(started.error, {
+      message: SCRIPT_CONTEXT_UNAVAILABLE_WORDS,
+    });
+    assert.equal(s.events.includes('fork'), false);
+    const kept = await s.owner.get(started.handle, OWNER);
+    assert.equal(kept?.state, 'failed');
+    assert.deepEqual(
+      (await s.owner.list(OWNER)).filter((r) => r.state === 'starting'),
+      [],
+    );
+  });
+
+  it('connect() rejecting with ScriptStartFailure records its words', async () => {
+    const s = stand();
+    const started = await s.owner.start({
+      instance: s.instance,
+      owner: OWNER,
+      script: 'return 1',
+      context: contextOf(s, (base) => ({
+        ...base,
+        connect: async () => {
+          throw new ScriptStartFailure(FRESH_CONNECTION_NOT_NEW_WORDS);
+        },
+      })),
+    });
+    assert.ok('handle' in started);
+    assert.deepEqual(started.error, {
+      message: FRESH_CONNECTION_NOT_NEW_WORDS,
+    });
+    assert.equal((await s.owner.get(started.handle, OWNER))?.state, 'failed');
+  });
+
+  it('any other rejection of connect() records the fresh-connection words', async () => {
+    const s = stand();
+    const started = await s.owner.start({
+      instance: s.instance,
+      owner: OWNER,
+      script: 'return 1',
+      context: contextOf(s, (base) => ({
+        ...base,
+        connect: async () => {
+          throw new Error('no connection');
+        },
+      })),
+    });
+    assert.ok('handle' in started);
+    assert.deepEqual(started.error, {
+      message: FRESH_CONNECTION_UNAVAILABLE_WORDS,
+    });
+  });
+
+  it('sameUser false keeps the 26.2.0 words on the context form', async () => {
+    const s = stand();
+    const started = await s.owner.start({
+      instance: s.instance,
+      owner: OWNER,
+      script: 'return 1',
+      context: contextOf(s, (base) => ({
+        ...base,
+        sameUser: async () => false,
+      })),
+    });
+    assert.ok('handle' in started);
+    assert.deepEqual(started.error, { message: SCRIPT_OWNER_MISMATCH_WORDS });
   });
 });

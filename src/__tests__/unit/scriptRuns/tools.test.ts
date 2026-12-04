@@ -24,11 +24,16 @@ import {
   shutdownRefusalAnswer,
 } from '../../../lib/activeTools';
 import {
+  FRESH_CONNECTION_UNAVAILABLE_WORDS,
+  NO_RUN_CONNECTION_SOURCE_WORDS,
   SCRIPT_OWNER_UNKNOWN_WORDS,
   SCRIPT_RUN_DISCARD_FAILED_WORDS,
   SCRIPT_RUN_NOT_AVAILABLE_WORDS,
   SCRIPT_RUNS_UNAVAILABLE_WORDS,
+  SCRIPT_TOOL_NAME_CONFLICT_WORDS,
+  SCRIPT_TOOLS_UNAVAILABLE_WORDS,
   scriptRunLimitWords,
+  serverRefusalOf,
 } from '../../../lib/auth/serverRefusal';
 import { partsOfDescription } from '../../../lib/description';
 import { noopLogger } from '../../../lib/handlerLogger';
@@ -38,6 +43,10 @@ import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import {
+  type ScriptRunToolsSource,
+  scriptRunTools,
+} from '../../../lib/scriptRuns/port';
 import { SCRIPT_RUNNER_UNAVAILABLE_WORDS } from '../../../lib/scriptRuns/run';
 import {
   compactReadOnlyToolSetOf,
@@ -676,5 +685,62 @@ describe('the descriptions (spec §8)', () => {
     }
     // A JavaScript program is no ABAP program: no type code beside it.
     assert.equal(text.includes('(PROG)'), false);
+  });
+});
+
+describe('the port forwards a source refusal with its words', () => {
+  const sourceAnswering = (
+    answer: Awaited<ReturnType<ScriptRunToolsSource['source']>>,
+  ): ScriptRunToolsSource => ({
+    owner: new ScriptRunOwner({
+      store: new RecordingStore([]),
+      runner: fakeRunner([]),
+    }),
+    instance: {},
+    source: async () => answer,
+    caller: async () => ({ refused: 'script_runs_unavailable' }),
+  });
+
+  it('fresh_connection_unavailable with words: the exporter words', async () => {
+    const port = scriptRunTools(
+      sourceAnswering({
+        refused: 'fresh_connection_unavailable',
+        words: NO_RUN_CONNECTION_SOURCE_WORDS,
+      }),
+    );
+    await assert.rejects(port.start('return 1'), (error: unknown) => {
+      const refusal = serverRefusalOf(error);
+      assert.equal(refusal?.code, 'fresh_connection_unavailable');
+      assert.equal(refusal?.words, NO_RUN_CONNECTION_SOURCE_WORDS);
+      return true;
+    });
+  });
+
+  it('fresh_connection_unavailable without words: the canonical words', async () => {
+    const port = scriptRunTools(
+      sourceAnswering({ refused: 'fresh_connection_unavailable' }),
+    );
+    await assert.rejects(port.start('return 1'), (error: unknown) => {
+      assert.equal(
+        serverRefusalOf(error)?.words,
+        FRESH_CONNECTION_UNAVAILABLE_WORDS,
+      );
+      return true;
+    });
+  });
+
+  it('the two new codes carry their fixed words', async () => {
+    for (const [code, words] of [
+      ['script_tool_name_conflict', SCRIPT_TOOL_NAME_CONFLICT_WORDS],
+      ['script_tools_unavailable', SCRIPT_TOOLS_UNAVAILABLE_WORDS],
+    ] as const) {
+      const port = scriptRunTools(sourceAnswering({ refused: code }));
+      await assert.rejects(port.start('return 1'), (error: unknown) => {
+        const refusal = serverRefusalOf(error);
+        assert.equal(refusal?.code, code);
+        assert.equal(refusal?.words, words);
+        return true;
+      });
+    }
   });
 });

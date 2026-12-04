@@ -25,7 +25,10 @@ import type { ScriptRunOwnerKey } from './contract';
 /** Why a caller's owner cannot be established: nothing is reserved. */
 export type ScriptOwnerRefusal =
   | 'script_runs_unavailable'
-  | 'script_owner_unknown';
+  | 'script_owner_unknown'
+  | 'fresh_connection_unavailable'
+  | 'script_tool_name_conflict'
+  | 'script_tools_unavailable';
 
 /**
  * What the owner is resolved from, the starting session's: its system

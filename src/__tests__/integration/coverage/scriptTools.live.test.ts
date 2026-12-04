@@ -292,7 +292,7 @@ function current(): Served {
 async function pathRunner(
   path: PathName,
   system: SystemKind,
-): Promise<LiveRunner> {
+): Promise<PathRunner> {
   const destination = await getTestDestination();
   if (destination === null) {
     throw new Error('the test config names no destination');
@@ -396,27 +396,40 @@ async function pathRunner(
     };
   }
 
+  // The host's shutdown: no child outlives the suite. Every run reserved
+  // ends — its cleanup logs its sessions off, its locks with them —; then a
+  // run's connection its cleanup did not log off (none, when every run
+  // ended its cleanup) is logged off here. Idempotent.
+  const endRuns = async (): Promise<void> => {
+    owner.killAll();
+    await store.endedAll();
+    for (const opened of own) {
+      if (opened.isConnected()) await endTestConnection(opened);
+    }
+  };
+
   served = { store, record, user };
   return {
     system,
     user: destination.settings.username ?? '',
     connection: () => connection,
     call,
+    endRuns,
     close: async () => {
       served = undefined;
       await closeChannel();
-      // The host's shutdown: no child outlives the suite. Every run reserved
-      // ends — its cleanup logs its sessions off, its locks with them —
-      // before any connection is logged off here.
-      owner.killAll();
-      await store.endedAll();
-      // A run's connection its cleanup did not log off (none, when every
-      // run ended its cleanup) is logged off here.
-      for (const opened of own) {
-        if (opened.isConnected()) await endTestConnection(opened);
-      }
+      await endRuns();
     },
   };
+}
+
+/**
+ * A path's runner: the live runner, and the end of every run the path's
+ * owner holds (`endRuns`), which the suite's cleanup awaits before it
+ * deletes anything a run may still hold a lock on.
+ */
+interface PathRunner extends LiveRunner {
+  endRuns(): Promise<void>;
 }
 
 /** The configured system, inside a `liveSuite` that runs on it. */
@@ -430,13 +443,15 @@ function configuredSystem(): SystemKind {
 
 /**
  * The cases of the enclosing suite go to `path`: its runner is the suite's
- * from before them until after them, when the path's own class is deleted
- * on it and read absent, then it is closed and its connection logged off.
+ * from before them until after them, when every run of the path's owner is
+ * ended first (its sessions and locks gone), then the path's own class is
+ * deleted on it and read absent, then it is closed and its connection
+ * logged off — the logoffs whatever failed before them.
  * On a Node that cannot launch the runner nothing is started; each case
  * skips.
  */
 function servedOn(path: PathName): void {
-  let runner: LiveRunner | undefined;
+  let runner: PathRunner | undefined;
   before(async () => {
     if (!scriptRunsSupported()) return;
     runner = await pathRunner(path, configuredSystem());
@@ -447,11 +462,18 @@ function servedOn(path: PathName): void {
     runner = undefined;
     if (ending === undefined) return;
     try {
-      await deleteRecorded();
-      await expectAbsent({
-        tool: 'GetClass',
-        args: { class_name: classOf(path) },
-      });
+      try {
+        // Every run ended first, its lock sessions logged off: a case that
+        // failed mid-run leaves no lock in the way of the delete.
+        await ending.endRuns();
+      } finally {
+        // Through the path, its channel still open.
+        await deleteRecorded();
+        await expectAbsent({
+          tool: 'GetClass',
+          args: { class_name: classOf(path) },
+        });
+      }
     } finally {
       useLiveRunner(undefined);
       await ending.close();

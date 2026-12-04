@@ -12,7 +12,7 @@ Nine prompts: `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_te
 
 A client that supports MCP completion (`completion/complete`) completes a prompt's closed arguments with exactly what this binary serves, matching what the user typed without regard to case:
 
-- `object_type` (every object prompt, `unit_test`, `where_used`): the values this binary's tools serve on the system kind, after `--deny-actions`, in lower case.
+- `object_type` (every object prompt, `unit_test`, `where_used`): the values this binary's tools serve on the system kind, after applying the tool policy, in lower case.
 - `transport` `action`: the actions this binary serves.
 - `transport` `object_type`: the transport object types, when the action given takes one (or no action is given yet).
 - `where_used` `container`: the values the where-used tool lists, while the `object_type` given so far is `text_elements` or none is given yet.
@@ -28,7 +28,7 @@ The lists per binary and kind below are these completions.
 
 Every other refusal is the protocol's invalid-params error, with no instruction. A required argument that is absent (`name` included, so `get` with `{}` or with only an unserved `object_type`) is refused by the MCP SDK's argument check before the prompt runs; one that is blank: `<prompt>: <argument> is required.` A `transport` `object_type` the transport object types do not hold: `transport: object_type "<value>" is not served by this server; it serves <list>.` A `function_group` given for an `object_type` whose steps read none: `<prompt>: function_group is read with object_type function_module only.`.
 
-A prompt whose tools are denied (`--deny-actions`, [ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)) loses those `object_type` values; a prompt with none left is not listed.
+A prompt lists only the `object_type` values supported by tools available under the [tool policy](ACCESS_RESTRICTIONS.md). A prompt with no supported values is omitted.
 
 `prompts: false` on `BaseMcpServer` or `EmbeddableMcpServer` lists none; `registerAbapPrompts(server, registry)` adds them to a plain registration ([HANDLER_EXPORTER.md](../architecture/HANDLER_EXPORTER.md)).
 

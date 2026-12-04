@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.4.1] - 2026-12-04
+
+### Fixed
+
+- **Tool access restrictions can keep a small set of tools or actions open.** An exact
+  `--allow-actions` rule takes precedence over `--deny-actions`, which also accepts `*` to deny
+  the whole catalog. An allowlist denies unmatched actions unless `--default-action=allow`
+  is set. Apply the same settings through environment variables or the YAML `restrictions`
+  block. A deny-only configuration retains its default of allowing unmatched actions.
+- Apply the effective policy to direct calls, script calls and generated background tools.
+  Compact tools expose the arguments and forms left available by the policy. The lock action
+  and prompts that acquire a lock require permission to release it on the same type.
+  Read-only binaries, SAP authorization and the package, request and table restrictions still apply.
+
+See [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md) for full and compact examples.
+
 ## [26.4.0] - 2026-12-04
 
 A minor: the data tools send an SQL statement's line breaks as CRLF by default, and the consumer

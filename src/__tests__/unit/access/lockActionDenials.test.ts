@@ -1,11 +1,7 @@
 /**
- * The deny list on HandlerLock's two actions (24.0.0: HandlerUnlock is
- * HandlerLock's action unlock): `HandlerLock.unlock` and `HandlerLock.lock`
- * each close their action — gone from the schema and refused before
- * anything is sent — and both together leave the tool out. The 23.x
- * spelling of the unlock never fails open: an entry that named the
- * HandlerUnlock tool (`HandlerUnlock`, a prefix of it) closes the unlock
- * action, and a value entry on it (`HandlerUnlock.CLASS`) stops the start.
+ * An edit lock needs a way to release it. Denying unlock, including with
+ * the older HandlerUnlock spelling, leaves neither action available.
+ * An explicit denial of lock still allows releasing a held lock.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -71,15 +67,8 @@ const LOCK = { object_type: 'CLASS', object_name: 'ZCL_A' };
 
 describe('the deny list on HandlerLock’s actions', () => {
   for (const entry of ['HandlerLock.unlock', 'HandlerUnlock', 'HandlerUn*']) {
-    it(`${entry}: the unlock refused before anything is sent, the lock kept`, async () => {
-      const lock = lockOf(compact(entry));
-      assert.ok(lock !== undefined);
-      assert.deepEqual(actionsOf(lock), ['lock']);
-      await refuses(lock, UNLOCK);
-      assert.equal(
-        lock.toolDefinition.inputSchema.safeParse(LOCK).success,
-        true,
-      );
+    it(`${entry}: without unlock, no lock action is offered`, () => {
+      assert.equal(lockOf(compact(entry)), undefined);
       assert.deepEqual(unmatchedEntries(groups(), denied(entry)), []);
     });
   }

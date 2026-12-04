@@ -1,7 +1,7 @@
 /**
  * The object prompts `create`, `get`, `delete`, `activate` and `check`: each
- * serves the types its rows' tools are listed for, on the server's kind and
- * after its deny list, and answers the calls of the row it serves the type by.
+ * serves the types its rows' tools are listed for, on the server's kind after
+ * its tool policy is applied, and answers the calls of the corresponding row.
  */
 import * as z from 'zod';
 import { EMPTIED_INCLUDE_TYPES } from '../compact/compactSchemas.js';
@@ -298,9 +298,16 @@ export function lockToolsFor(
 ): LockTools | undefined {
   const target = lockTargetOf(type);
   const lock = listed(source, 'HandlerLock');
-  return offers(source, lock, target)
-    ? { target, lock, unlock: lock }
-    : undefined;
+  if (!offers(source, lock, target)) return undefined;
+  const allowsAction =
+    lock.definition.variants?.[source.kind ?? 'onprem'].allowsMemberAction;
+  if (
+    allowsAction !== undefined &&
+    (!allowsAction(target, 'lock') || !allowsAction(target, 'unlock'))
+  ) {
+    return undefined;
+  }
+  return { target, lock, unlock: lock };
 }
 
 /** The words of a lock step: the object itself, or the one it is written under. */

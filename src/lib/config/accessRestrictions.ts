@@ -1,5 +1,5 @@
 /**
- * The five access-restriction rows (spec §2), in every binary's table:
+ * The access-restriction rows (spec §2), in every binary's table:
  * `--deny-actions`, `--allowed-packages`, `--allowed-requests`,
  * `--denied-tables`, `--allowed-tables`, each with its environment and YAML
  * form (`restrictions.*`). None has a default: a row given in no form
@@ -20,7 +20,11 @@ import {
   parseRequestEntry,
   parseTableEntry,
 } from '../access/accessLists.js';
-import { type DeniedEntry, parseDeniedEntry } from '../access/deniedActions.js';
+import {
+  type DeniedEntry,
+  parseAllowedEntry,
+  parseDeniedEntry,
+} from '../access/deniedActions.js';
 import type { JsonValue } from '../json.js';
 import {
   type Parameter,
@@ -106,8 +110,28 @@ export const DENY_ACTIONS_ROW: Parameter = row(
   'MCP_DENY_ACTIONS',
   'deny-actions',
   parseDeniedEntry,
-  'Tools or tool actions this server does not register: Tool (DeleteClass), Prefix* (Delete*), Tool.value (HandlerDelete.CLASS, HandlerActivate.CLAS/OC, HandlerGetData.sql) or Tool.prefix* (HandlerDebugSession.get*). Matched exactly, case included; an entry that matches nothing in this binary is ignored and named at start. Default: none.',
+  'Tools or tool actions this server does not register: Tool (DeleteClass), Prefix* (Delete*), * (all), Tool.value (HandlerDelete.CLASS, HandlerActivate.CLAS/OC, HandlerGetData.sql) or Tool.prefix* (HandlerDebugSession.get*). Matched exactly, case included; an entry that matches nothing in this binary is ignored and named at start. Default: none.',
 );
+
+export const ALLOW_ACTIONS_ROW: Parameter = row(
+  'allowedActions',
+  '--allow-actions',
+  'MCP_ALLOW_ACTIONS',
+  'allow-actions',
+  parseAllowedEntry,
+  'Exact tools or tool actions to allow, even when denied. With an allowlist, the default for other actions is deny unless --default-action=allow is stated.',
+);
+
+export const DEFAULT_ACTION_ROW: Parameter = {
+  key: 'defaultAction',
+  cli: '--default-action',
+  env: 'MCP_DEFAULT_ACTION',
+  yaml: 'restrictions.default-action',
+  kind: 'enum',
+  values: ['allow', 'deny'],
+  section: SECTION,
+  help: 'Decision for tools or actions that match neither list: allow or deny.',
+};
 
 export const ALLOWED_PACKAGES_ROW: Parameter = row(
   'allowedPackages',
@@ -145,9 +169,11 @@ export const ALLOWED_TABLES_ROW: Parameter = row(
   'The only tables and views whose data is read through this server (GetTableContents, HandlerGetData by object_name, when the data tools are served): a name or a prefix (ZT*). Not with --denied-tables. Default: none.',
 );
 
-/** The five rows, in every binary's table after the shared rows. */
+/** The rows, in every binary's table after the shared rows. */
 export const ACCESS_RESTRICTION_ROWS: readonly Parameter[] = [
   DENY_ACTIONS_ROW,
+  ALLOW_ACTIONS_ROW,
+  DEFAULT_ACTION_ROW,
   ALLOWED_PACKAGES_ROW,
   ALLOWED_REQUESTS_ROW,
   DENIED_TABLES_ROW,
@@ -232,5 +258,20 @@ export function readAccessRestrictions(
     ...(deniedTables !== undefined ? { deniedTables } : {}),
     ...(allowedTables !== undefined ? { allowedTables } : {}),
   };
-  return { deniedActions, lists };
+  // An explicitly empty YAML sequence is a deny-by-default allowlist.
+  const allowValue = values.allowedActions;
+  const allowedActions = Array.isArray(allowValue)
+    ? allowValue.map((entry: string) =>
+        parseAllowedEntry(entry, formOf('allowedActions')),
+      )
+    : undefined;
+  const defaultAction = values.defaultAction;
+  return {
+    deniedActions,
+    lists,
+    ...(allowedActions === undefined ? {} : { allowedActions }),
+    ...(defaultAction === 'allow' || defaultAction === 'deny'
+      ? { defaultAction }
+      : {}),
+  };
 }

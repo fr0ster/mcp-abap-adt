@@ -24,6 +24,7 @@ import {
   type DeniedActions,
   type DeniedEntry,
   namesText,
+  type ToolActionPolicy,
   UNLOCK_TOOL,
 } from './deniedActions.js';
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
@@ -169,39 +170,66 @@ interface LeftOn {
   readonly actions: readonly string[] | undefined;
   /** Whether nothing callable is left on the variant. */
   readonly empty: boolean;
+  readonly allowsPair?: (type: string, action: string) => boolean;
+}
+
+interface Selection {
+  readonly fallback: boolean;
+  readonly denied: DeniedActions;
+  readonly allowed: DeniedActions;
+}
+
+function selects(entries: DeniedActions, values: readonly string[]): boolean {
+  return entries.some((entry) => {
+    const value = entry.value;
+    return (
+      value !== undefined &&
+      values.some((name) => namesText(value, entry.valueIsPrefix, name))
+    );
+  });
+}
+
+function allows(selection: Selection, ...values: string[]): boolean {
+  return (
+    selects(selection.allowed, values) ||
+    (selection.fallback && !selects(selection.denied, values))
+  );
 }
 
 function leftOn(
   narrowing: Narrowing,
   variant: ProjectionVariant,
-  entries: readonly DeniedEntry[],
+  selection: Selection,
 ): LeftOn {
   const all = narrowing.values(variant);
-  const values = leftOf(all, entries);
-  const actions =
-    narrowing.actions === undefined
-      ? undefined
-      : leftOf(narrowing.actions, entries);
+  const allActions = narrowing.actions;
+  const allowsPair = (type: string, action: string) =>
+    allows(selection, type, action) &&
+    (narrowing.tool !== 'HandlerLock' ||
+      action !== 'lock' ||
+      allows(selection, type, 'unlock'));
+  const values = all.filter((value) =>
+    allActions === undefined
+      ? allows(selection, value)
+      : allActions.some((action) => allowsPair(value, action)),
+  );
+  const actions = allActions?.filter((action) =>
+    all.some((value) => allowsPair(value, action)),
+  );
   const allCodes = narrowing.codes?.(variant);
-  const codes = allCodes === undefined ? undefined : leftOf(allCodes, entries);
-  const codesDenied =
-    allCodes !== undefined &&
-    codes !== undefined &&
-    codes.length < allCodes.length;
-  // HandlerGet and HandlerGetData keep forms no value names (the address and
-  // run parts; the table read): only a `Tool` entry removes them.
+  const codes = allCodes?.filter((code) => allows(selection, code));
   const keepsUnnamed =
-    narrowing.tool === 'HandlerGet' || narrowing.tool === 'HandlerGetData';
-  const empty =
-    (actions !== undefined && actions.length === 0) ||
-    (!keepsUnnamed &&
-      values.length === 0 &&
-      (codes === undefined || codes.length === 0));
+    selection.fallback &&
+    (narrowing.tool === 'HandlerGet' || narrowing.tool === 'HandlerGetData');
   return {
     values,
-    codes: codesDenied ? codes : undefined,
+    codes:
+      selection.fallback && codes?.length === allCodes?.length
+        ? undefined
+        : codes,
     actions,
-    empty,
+    empty: !keepsUnnamed && values.length === 0 && (codes?.length ?? 0) === 0,
+    ...(allActions === undefined ? {} : { allowsPair }),
   };
 }
 
@@ -225,10 +253,10 @@ function availableOn(
 function narrowed(
   entry: HandlerEntry,
   narrowing: Narrowing,
-  entries: readonly DeniedEntry[],
+  selection: Selection,
 ): HandlerEntry | undefined {
-  const onprem = leftOn(narrowing, 'onprem', entries);
-  const cloud = leftOn(narrowing, 'cloud', entries);
+  const onprem = leftOn(narrowing, 'onprem', selection);
+  const cloud = leftOn(narrowing, 'cloud', selection);
   if (onprem.empty && cloud.empty) return undefined;
   // The narrowed listing keeps the tool's own rules on that variant (its
   // routes' checks, `HandlerGet`'s), where its builder states none.
@@ -238,13 +266,34 @@ function narrowed(
       left.values,
       left.codes,
       left.actions,
+      selection.fallback,
     );
+    let inputSchema = withRulesOf(
+      schemaOn(entry.toolDefinition, variant),
+      narrowed.inputSchema,
+    );
+    const allowsPair = left.allowsPair;
+    if (allowsPair !== undefined && selection.allowed.length > 0) {
+      inputSchema = inputSchema.superRefine((value, ctx) => {
+        if (
+          typeof value.object_type === 'string' &&
+          !allowsPair(
+            value.object_type,
+            typeof value.action === 'string' ? value.action : 'lock',
+          )
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['action'],
+            message: 'The action is not allowed for this object type',
+          });
+        }
+      });
+    }
     return {
       ...narrowed,
-      inputSchema: withRulesOf(
-        schemaOn(entry.toolDefinition, variant),
-        narrowed.inputSchema,
-      ),
+      inputSchema,
+      ...(allowsPair === undefined ? {} : { allowsMemberAction: allowsPair }),
     };
   };
   const variants: { readonly [V in ProjectionVariant]: VariantToolDefinition } =
@@ -293,6 +342,7 @@ function narrowed(
 function narrowedEntries(
   entries: readonly HandlerEntry[],
   deniedActions: DeniedActions,
+  policy: ToolActionPolicy,
 ): HandlerEntry[] | undefined {
   const denied = [
     ...withUnlockAction(deniedActions),
@@ -301,11 +351,25 @@ function narrowedEntries(
   ];
   // The full set's Update<Type> denials close UpdateSourcePart's rows.
   const closed = closedRows(deniedActions);
+  const allowedActions = (policy.allowedActions ?? []).filter(
+    (entry) => !entry.toolIsPrefix && !entry.valueIsPrefix,
+  );
+  const defaultAllowed =
+    (policy.defaultAction ??
+      (policy.allowedActions === undefined ? 'allow' : 'deny')) === 'allow';
   let changed = false;
   const out: HandlerEntry[] = [];
   for (const entry of entries) {
     const name = entry.toolDefinition.name;
-    if (denied.some((each) => deniesTool(each, name))) {
+    if (allowedActions.some((each) => deniesTool(each, name))) {
+      out.push(entry);
+      continue;
+    }
+    const fallback =
+      defaultAllowed && !denied.some((each) => deniesTool(each, name));
+    const narrowing = NARROWINGS.get(name);
+    const allowedValues = valueEntries(allowedActions, name);
+    if (!fallback && (narrowing === undefined || allowedValues.length === 0)) {
       changed = true;
       continue;
     }
@@ -315,13 +379,16 @@ function narrowedEntries(
       if (kept !== undefined) out.push(kept);
       continue;
     }
-    const narrowing = NARROWINGS.get(name);
-    const values = valueEntries(denied, name);
-    if (narrowing === undefined || values.length === 0) {
+    const deniedValues = valueEntries(denied, name);
+    if (narrowing === undefined || (fallback && deniedValues.length === 0)) {
       out.push(entry);
       continue;
     }
-    const kept = narrowed(entry, narrowing, values);
+    const kept = narrowed(entry, narrowing, {
+      fallback,
+      denied: deniedValues,
+      allowed: allowedValues,
+    });
     changed = true;
     if (kept !== undefined) out.push(kept);
   }
@@ -332,21 +399,29 @@ function narrowedEntries(
 export function withoutDenied(
   groups: readonly BaseHandlerGroup[],
   denied: DeniedActions,
+  policy?: ToolActionPolicy,
 ): BaseHandlerGroup[];
 export function withoutDenied(
   groups: readonly IHandlerGroup[],
   denied: DeniedActions,
+  policy?: ToolActionPolicy,
 ): IHandlerGroup[];
 export function withoutDenied(
   groups: readonly IHandlerGroup[],
   denied: DeniedActions,
+  policy: ToolActionPolicy = {},
 ): IHandlerGroup[] {
-  if (denied.length === 0) return [...groups];
+  if (
+    denied.length === 0 &&
+    policy.allowedActions === undefined &&
+    policy.defaultAction !== 'deny'
+  )
+    return [...groups];
   return groups.map((group) => {
     // A group that is not a BaseHandlerGroup is an embedder's own: its
     // tools are its own.
     if (!(group instanceof BaseHandlerGroup)) return group;
-    const entries = narrowedEntries(group.getHandlers(), denied);
+    const entries = narrowedEntries(group.getHandlers(), denied, policy);
     return entries === undefined
       ? group
       : new NarrowedHandlerGroup(group, entries);

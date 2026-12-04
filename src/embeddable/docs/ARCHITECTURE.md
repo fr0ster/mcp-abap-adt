@@ -119,8 +119,7 @@ same way.
    `IPackageReader` whose first read takes the call's connection and its turn in the main flow,
    exactly as the wrapper would next; the call then goes on with what it took. A refusal is the
    server's own (`package_not_allowed`, `package_tree_unreadable`, `request_not_allowed`,
-   `table_not_allowed`). Denied actions are not checked per call: `registryOf` /
-   `withoutDenied` leave them out at registration.
+   `table_not_allowed`). `registryOf` and `withoutDenied` apply the tool policy at registration.
 4. **The answer.** A failure is read by `readFailure(thrown)`, which is lib's `failureOf`; core
    reads the destination layer's failures first. A failure it knows is answered as JSON `{ error,
    kind?, message, hint?, … }`: `authentication_failed`, `destination_refused`, or one of the
@@ -572,7 +571,7 @@ the exporter has no compact groups), `registerOnServer(server, connectionProvide
 and `createRegistry()` carries the configuration (`scriptRunConfiguration()`), so an
 `EmbeddableMcpServer` given that registry serves them with this owner and strategy.
 `createRegistry().registerAllTools(mcpServer)` on a plain `McpServer` registers none: it has no
-connection provider, so it keeps no runs. Absent, no path offers a script tool. `deniedActions`
+connection provider, so it keeps no runs. Absent, no path offers a script tool. `deniedActions`, `allowedActions` and `defaultAction`
 apply to the three as to any tool; a denied `RunScript` leaves `GetScriptRun` and `StopScript` to
 read and end runs started elsewhere. `RunScript` is `[read-only]` when every tool of the path is
 read-only and the strategy has no `embedderTools`, else scope `all`; the other two are
@@ -588,7 +587,7 @@ removing the script tools it had registered in that step.
   aborted when the run is stopped; a throw or rejection refuses the call. **A strategy only
   narrows.** It is never asked for a tool the library excludes (session-bound, batch, debugger,
   background-run, script tools, `state_handle`, `background`), and `allowed` lifts nothing: the
-  schema, the exporter's access checks, the denied actions and the kind check run at execution
+  schema, the exporter's access checks, the tool policy and the kind check run at execution
   whatever it says. `words` are yours; the library puts them verbatim inside a fixed sentence.
   `defaultScriptTools()` admits every call that reaches it and offers no embedder tools — "the
   exporter's own rules", which the library applies on every path around `admit`. Compose over it:

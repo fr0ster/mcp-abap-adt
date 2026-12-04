@@ -39,7 +39,7 @@ const ROWS: readonly Row[] = [
     env: 'MCP_DENY_ACTIONS',
     yaml: 'deny-actions',
     valid: ['DeleteClass', 'HandlerBatch.end'],
-    malformed: ['.CLASS', 'Handler-Get', 'Del*ete', '*', '*.CLASS', 'A.B.C'],
+    malformed: ['.CLASS', 'Handler-Get', 'Del*ete', '*.CLASS', 'A.B.C'],
     readOf: (read) =>
       read.deniedActions.length === 0 ? undefined : read.deniedActions,
     expected: (entries, name) =>

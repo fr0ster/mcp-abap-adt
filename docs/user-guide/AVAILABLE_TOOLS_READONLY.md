@@ -2432,4 +2432,4 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
-*Last updated: 2026-12-03*
+*Last updated: 2026-12-04*

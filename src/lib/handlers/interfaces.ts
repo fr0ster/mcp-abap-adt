@@ -61,6 +61,8 @@ export interface VariantToolDefinition<S extends z.ZodObject = z.ZodObject> {
    * only these.
    */
   readonly members?: readonly string[];
+  /** Whether a narrowed dispatching tool still offers an action on a member. */
+  readonly allowsMemberAction?: (member: string, action: string) => boolean;
 }
 
 /** A tool call's arguments as they reach the server, before its own schema reads them. */

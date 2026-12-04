@@ -11,7 +11,10 @@ import {
   accessCallOf,
   checkedArgumentsOf,
 } from '../access/checkedArguments.js';
-import type { DeniedActions } from '../access/deniedActions.js';
+import type {
+  DeniedActions,
+  ToolActionPolicy,
+} from '../access/deniedActions.js';
 import { refusalOf } from '../access/listedAccessChecks.js';
 import { lazyPackageReader } from '../access/packageReader.js';
 import { withoutDenied } from '../access/withoutDenied.js';
@@ -70,6 +73,7 @@ import { SystemHandlersGroup } from './groups/SystemHandlersGroup.js';
 import { NoDedupStrategy } from './groups/strategies/index.js';
 import type {
   HandlerEntry,
+  IHandlerGroup,
   IHandlersRegistry,
   SapEnvironment,
   ToolArgs,
@@ -105,8 +109,9 @@ class ExportedRegistry extends CompositeHandlersRegistry {
     private readonly servedGroups: BaseHandlerGroup[],
     plainGroups: BaseHandlerGroup[],
     private readonly scriptRuns: ScriptRunConfiguration | undefined,
+    filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[],
   ) {
-    super(plainGroups);
+    super(plainGroups, true, filterImplicitGroups);
   }
 
   override getHandlerGroups(): BaseHandlerGroup[] {
@@ -193,7 +198,7 @@ interface ExporterScriptRuns {
 /**
  * Options for creating handler exporter
  */
-export interface HandlerExporterOptions {
+export interface HandlerExporterOptions extends ToolActionPolicy {
   /**
    * The logger of the handlers' context: the handlers `getHandlerEntries()`
    * hands out run with it, over the embedder's context logger, and a plain
@@ -389,6 +394,9 @@ export interface HandlerExporterOptions {
  */
 export class HandlerExporter {
   private readonly logger: Logger;
+  private readonly filterImplicitGroups: (
+    groups: IHandlerGroup[],
+  ) => IHandlerGroup[];
   /** The `logger` option as given: a handed-out handler's logger when stated. */
   private readonly statedLogger: Logger | undefined;
   private readonly handlerGroups: BaseHandlerGroup[];
@@ -502,14 +510,19 @@ export class HandlerExporter {
         ? new RuntimeRunHandlersGroup(dummyContext)
         : group,
     );
+    // The tool policy also applies to groups a server adds to an exported registry.
+    this.filterImplicitGroups = (groups) =>
+      withoutDenied(groups, options?.deniedActions ?? [], options);
     // The denied actions, applied once: every path starts from these groups.
     this.handlerGroups = withoutDenied(
       this.handlerGroups,
       options?.deniedActions ?? [],
+      options,
     );
     this.registryGroups = withoutDenied(
       registryGroups,
       options?.deniedActions ?? [],
+      options,
     );
 
     // The script-run tools, in a group of their own: `getHandlerEntries()`
@@ -533,6 +546,7 @@ export class HandlerExporter {
           withoutDenied(
             [new ScriptRunHandlersGroup(dummyContext, scope)],
             denied,
+            options,
           ),
         embedderTools,
         readOnly,
@@ -1028,6 +1042,7 @@ export class HandlerExporter {
         this.registryGroups,
         this.handlerGroups,
         undefined,
+        this.filterImplicitGroups,
       );
     }
     // RunScript's scope decided from the registry's tools before a server
@@ -1053,6 +1068,7 @@ export class HandlerExporter {
           embedderTools: scriptRuns.embedderTools,
         },
       },
+      this.filterImplicitGroups,
     );
   }
 }

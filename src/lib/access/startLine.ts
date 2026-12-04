@@ -11,8 +11,12 @@ export function accessStartLine(
   unmatched: readonly string[],
   tree: boolean,
 ): string {
-  const { deniedActions, lists } = restrictions;
+  const { allowedActions, defaultAction, deniedActions, lists } = restrictions;
   const clauses = [
+    ...(allowedActions === undefined
+      ? []
+      : [`allow-actions ${allowedActions.length}`]),
+    ...(defaultAction === undefined ? [] : [`default-action ${defaultAction}`]),
     ...(deniedActions.length > 0
       ? [
           `deny-actions ${deniedActions.length}${unmatched.length > 0 ? ` (matching nothing here: ${unmatched.join(', ')})` : ''}`,

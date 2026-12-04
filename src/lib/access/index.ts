@@ -18,9 +18,12 @@ export type {
   PackageEntry,
 } from './accessLists.js';
 export {
+  type AllowedEntry,
   type DeniedActions,
   type DeniedEntry,
+  parseAllowedEntry,
   parseDeniedEntry,
+  type ToolActionPolicy,
 } from './deniedActions.js';
 export { listedAccessChecks } from './listedAccessChecks.js';
 export {

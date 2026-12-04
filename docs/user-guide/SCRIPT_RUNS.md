@@ -153,7 +153,7 @@ sent, and the script goes on:
 - `<tool> is not a tool of this channel; nothing was sent` — on an exporter's channels, a name the
   channel does not serve. On a server, an unknown name is answered as it is today.
 
-A tool the deny lists removed is not in the session, so a script cannot reach it either; a call
+A tool must be available under the session's tool policy for a script to call it; a call
 is checked by the same admission as a model's call — the schema, the allowed packages, requests
 and tables, the abapGit restrictions — and is refused exactly as it would be to the model
 ([Access restrictions](ACCESS_RESTRICTIONS.md#script-runs)). A write the script makes is the same
@@ -260,7 +260,7 @@ is waiting or computing. On Windows this is best effort: a waiting process ends,
 one checks whether its parent's process id still exists, and a recycled id can keep it alive
 until it is killed from outside. A dead server's SAP sessions end at SAP's own session timeout.
 
-**The authority is fixed at start.** The tool set, the deny lists and the access lists are fixed
+**The authority is fixed at start.** The tool set, tool policy and access lists are fixed
 when the server starts and hold for the run's life (changing them takes a restart, which ends the
 runs). SAP decides on every call, as for the model: an expired or revoked credential is SAP's
 answer, handed to the script as it is.

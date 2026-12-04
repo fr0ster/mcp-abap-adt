@@ -4,7 +4,7 @@
  * regular expression.
  */
 import { ParameterRefusal } from '../config/authParameters.js';
-import type { DeniedActions } from './deniedActions.js';
+import type { DeniedActions, ToolActionPolicy } from './deniedActions.js';
 
 /** An allowed-packages entry: a name, a prefix (`Z*`) or a subtree (`ZFOO/**`). */
 export type PackageEntry = {
@@ -27,7 +27,7 @@ export interface AccessLists {
 }
 
 /** Every restriction a start configured. */
-export interface AccessRestrictions {
+export interface AccessRestrictions extends ToolActionPolicy {
   readonly deniedActions: DeniedActions;
   readonly lists: AccessLists;
 }

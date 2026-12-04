@@ -111,8 +111,12 @@ both use — and builds a fresh answer from **the recognised fields only**: `con
 
 - **A recognised field that is malformed refuses** the answer: no `content` array, an entry that
   is not an object, a `type` other than `'text'`, a `text` that is not a string, an `isError` that
-  is neither absent nor `true`, a recognised value that cannot be read. The call answers `isError`
-  in fixed words naming the tool (§8.3), and the run goes on.
+  is neither absent nor `true`. A recognised field that cannot be read (a throwing getter, a
+  Proxy) reads as **absent**, as `readSafely` reads everywhere in the repository: an unreadable
+  `content` or entry field therefore refuses (a required field absent), an unreadable `isError`
+  reads as absent (no error). A constructed hostile object is not in scope; the check is about
+  what an embedder's code returns, not about defending against it. The call answers `isError` in
+  fixed words naming the tool (§8.3), and the run goes on.
 - **Every other field is dropped** — top-level keys and an entry's keys alike — unread beyond
   their names, so **it takes no part in the JSON check**: an answer that is valid in its recognised
   fields and carries an extra key holding a function, a `bigint` or a cycle is accepted, without
@@ -559,9 +563,9 @@ not-a-new-connection form of `fresh_connection_unavailable` (§6).
   three and throws; without `scriptRuns` no path carries a script tool; the `[read-only]` rule of
   §3; a denied `RunScript`;
 - **embedder answers:** each malformed recognised field — no `content` array, a non-object entry,
-  a non-text `type`, a non-string `text`, `isError: false`, a throwing getter or a Proxy on a
-  recognised field — answers the fixed words naming the tool, the run going on, nothing raw
-  forwarded; an otherwise valid answer with extra keys (top level and in an entry) holding a
+  a non-text `type`, a non-string `text`, `isError: false`, a throwing getter on `content` or on
+  an entry's field — answers the fixed words naming the tool, the run going on, nothing raw
+  forwarded; a throwing getter on `isError` reads as absent (the answer accepted, no error); an otherwise valid answer with extra keys (top level and in an entry) holding a
   function, a `bigint` and a cycle is accepted, the keys absent from what the script receives;
   `readSafely` is the one shared helper (the ADT-header path's tests unchanged);
 - **signal:** a stop during a pending asynchronous `admit`, during the system-context resolution

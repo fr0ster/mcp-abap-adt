@@ -17,7 +17,10 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
-import { parseDeniedEntry } from '../../../lib/access/deniedActions';
+import {
+  parseAllowedEntry,
+  parseDeniedEntry,
+} from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { EMPTIED_INCLUDE_TYPES } from '../../../lib/compact/compactSchemas';
 import { LOCKED_AS } from '../../../lib/prompts/objectRows';
@@ -32,6 +35,7 @@ import { repositoryRoot } from '../../helpers/repoRoot';
 async function clientOf(
   set: ToolSet,
   denied: readonly string[],
+  allowed?: readonly string[],
 ): Promise<Client> {
   const { registry } = restrictedStart(
     set,
@@ -39,6 +43,13 @@ async function clientOf(
     { dataTools: false },
     {
       deniedActions: denied.map((entry) => parseDeniedEntry(entry, 'test')),
+      ...(allowed === undefined
+        ? {}
+        : {
+            allowedActions: allowed.map((entry) =>
+              parseAllowedEntry(entry, 'test'),
+            ),
+          }),
       lists: {},
     },
   );
@@ -89,8 +100,12 @@ const names = async (client: Client): Promise<string[]> =>
 describe('test 4: the deny list, through the listed tools', () => {
   const saved = process.env.SAP_SYSTEM_TYPE;
   const opened: Client[] = [];
-  const open = async (set: ToolSet, denied: readonly string[]) => {
-    const client = await clientOf(set, denied);
+  const open = async (
+    set: ToolSet,
+    denied: readonly string[],
+    allowed?: readonly string[],
+  ) => {
+    const client = await clientOf(set, denied, allowed);
     opened.push(client);
     return client;
   };
@@ -170,6 +185,29 @@ describe('test 4: the deny list, through the listed tools', () => {
       { object_type: 'local_types', name: 'SOME_CLASS' },
       deletesLeft,
     );
+  });
+
+  it('omits compact update when its lock cannot be released', async () => {
+    const client = await open(compactToolSet, ['HandlerLock.unlock']);
+    const prompts = await names(client);
+    assert.ok(prompts.includes('get'));
+    assert.ok(!prompts.includes('update'));
+  });
+
+  it('lists compact updates only for targets with both lock actions granted', async () => {
+    const client = await open(
+      compactToolSet,
+      ['*'],
+      [
+        'HandlerGet.CLASS',
+        'HandlerGet.PROGRAM',
+        'HandlerUpdate.CLASS',
+        'HandlerUpdate.PROGRAM',
+        'HandlerLock.CLASS',
+        'HandlerLock.lock',
+      ],
+    );
+    assert.deepEqual(await served(client, 'update'), ['class']);
   });
 
   for (const [set, family, entry] of [

@@ -226,9 +226,7 @@ function leftOn(
         : codes,
     actions,
     empty: !keepsUnnamed && values.length === 0 && (codes?.length ?? 0) === 0,
-    ...(allActions === undefined || selection.allowed.length === 0
-      ? {}
-      : { allowsPair }),
+    ...(allActions === undefined ? {} : { allowsPair }),
   };
 }
 
@@ -272,7 +270,7 @@ function narrowed(
       narrowed.inputSchema,
     );
     const allowsPair = left.allowsPair;
-    if (allowsPair !== undefined) {
+    if (allowsPair !== undefined && selection.allowed.length > 0) {
       inputSchema = inputSchema.superRefine((value, ctx) => {
         if (
           typeof value.object_type === 'string' &&
@@ -289,7 +287,11 @@ function narrowed(
         }
       });
     }
-    return { ...narrowed, inputSchema };
+    return {
+      ...narrowed,
+      inputSchema,
+      ...(allowsPair === undefined ? {} : { allowsMemberAction: allowsPair }),
+    };
   };
   const variants: { readonly [V in ProjectionVariant]: VariantToolDefinition } =
     { onprem: stated('onprem', onprem), cloud: stated('cloud', cloud) };
@@ -346,7 +348,9 @@ function narrowedEntries(
   ];
   // The full set's Update<Type> denials close UpdateSourcePart's rows.
   const closed = closedRows(deniedActions);
-  const allowedActions = policy.allowedActions ?? [];
+  const allowedActions = (policy.allowedActions ?? []).filter(
+    (entry) => !entry.toolIsPrefix && !entry.valueIsPrefix,
+  );
   const defaultAllowed =
     (policy.defaultAction ??
       (policy.allowedActions === undefined ? 'allow' : 'deny')) === 'allow';

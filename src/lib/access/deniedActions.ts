@@ -29,9 +29,15 @@ export const UNLOCK_TOOL = 'HandlerUnlock';
 /** The denied actions of a start: none when nothing is configured. */
 export type DeniedActions = readonly DeniedEntry[];
 
+/** One parsed grant, always an exact tool or action name. */
+export interface AllowedEntry extends DeniedEntry {
+  readonly toolIsPrefix: false;
+  readonly valueIsPrefix: false;
+}
+
 /** Explicit grants and the decision for actions that match no rule. */
 export interface ToolActionPolicy {
-  readonly allowedActions?: readonly DeniedEntry[];
+  readonly allowedActions?: readonly AllowedEntry[];
   readonly defaultAction?: 'allow' | 'deny';
 }
 
@@ -140,7 +146,7 @@ export function parseDeniedEntry(text: string, name: string): DeniedEntry {
 }
 
 /** An allow entry names exactly one tool or one of its actions. */
-export function parseAllowedEntry(text: string, name: string): DeniedEntry {
+export function parseAllowedEntry(text: string, name: string): AllowedEntry {
   const entry = parseDeniedEntry(text, name);
   if (entry.toolIsPrefix || entry.valueIsPrefix) {
     throw refused(
@@ -149,7 +155,7 @@ export function parseAllowedEntry(text: string, name: string): DeniedEntry {
       'allow entries require an exact tool or action name',
     );
   }
-  return entry;
+  return { ...entry, toolIsPrefix: false, valueIsPrefix: false };
 }
 
 /** Whether `pattern` (a prefix when `isPrefix`) names `candidate`, exactly, case included. */

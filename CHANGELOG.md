@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is set. Apply the same settings through environment variables or the YAML `restrictions`
   block. A deny-only configuration retains its default of allowing unmatched actions.
 - Apply the effective policy to direct calls, script calls and generated background tools.
-  Compact tools expose the arguments and forms left available by the policy. Read-only
+  Compact tools expose the arguments and forms left available by the policy. Compact prompts
+  that acquire a lock require permission to release it. Read-only
   binaries, SAP authorization and the package, request and table restrictions still apply.
 
 See [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md) for full and compact examples.

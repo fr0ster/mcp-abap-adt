@@ -164,7 +164,8 @@ does not see it and cannot call it. No call checks a deny list.
 - A batch can record only registered tools and values: a denied one cannot be recorded.
 - A script can call only registered tools and values: a denied one is refused to it as to the
   model ([Script runs](#script-runs)).
-- **The prompts follow the tool policy.** A prompt lists the `object_type` values whose tools are
+- **The prompts follow the tool policy.** Compact prompts that acquire a lock require both
+  `lock` and `unlock` for that target. A prompt lists the `object_type` values whose tools are
   registered: `CreateClass` or `HandlerCreate.CLASS` removes `class` from `create`;
   `HandlerLock.CLASS` removes `class` (and every class include) from compact `update`;
   `HandlerSystem.where_used` removes compact `where_used`; `HandlerSystem.transports` removes

@@ -204,7 +204,10 @@ function leftOn(
   const all = narrowing.values(variant);
   const allActions = narrowing.actions;
   const allowsPair = (type: string, action: string) =>
-    allows(selection, type, action);
+    allows(selection, type, action) &&
+    (narrowing.tool !== 'HandlerLock' ||
+      action !== 'lock' ||
+      allows(selection, type, 'unlock'));
   const values = all.filter((value) =>
     allActions === undefined
       ? allows(selection, value)

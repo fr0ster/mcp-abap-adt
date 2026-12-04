@@ -145,14 +145,15 @@ does not see it and cannot call it. No call checks a deny list.
   tool is left out.
 - **`HandlerLock.FUNCTION_INCLUDE` is new in 26.1.0.** No `HandlerLock.<TYPE>` denial written
   before it closes it: a list that denies lock types one by one adds `HandlerLock.FUNCTION_INCLUDE`.
-- **HandlerLock is narrowed by `action` too.** `HandlerLock.unlock` removes the unlock from the
-  `action` enum, the description and the schema (`lock_handle` goes with it); `HandlerLock.lock`
-  leaves `action: unlock` required. Both together leave HandlerLock out. `HandlerLock.<TYPE>`
-  removes the type from both actions.
+- **Acquiring a lock requires permission to release it on the same type.** Denying
+  `HandlerLock.unlock` also removes `lock` wherever no exact grant restores the unlock.
+  A policy that allows only `HandlerLock.lock` exposes no lock actions. Denying `HandlerLock.lock`
+  alone leaves `action: unlock` available to release a held lock. `HandlerLock.<TYPE>`
+  applies to both actions on that type.
 - **The 23.x `HandlerUnlock` entries never fail open.** `HandlerUnlock` and a prefix naming it
-  (`HandlerUn*`) deny HandlerLock's action unlock; a value entry on it (`HandlerUnlock.CLASS`)
-  stops the start, naming `HandlerLock.unlock` and `HandlerLock.<TYPE>`: an unlock of one type
-  alone is not a setting.
+  (`HandlerUn*`) deny HandlerLock's action unlock and therefore remove unpaired locks.
+  A value entry such as `HandlerUnlock.CLASS` stops the start and points to `HandlerLock.unlock`
+  and `HandlerLock.<TYPE>`.
 - **Denying `Activate*` closes only the activation tools**, not the `activate` argument of a
   write (`UpdateClass` with `activate: true`).
 - An entry that matches nothing in this binary is ignored and named in the start line.

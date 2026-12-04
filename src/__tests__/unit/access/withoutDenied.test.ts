@@ -913,19 +913,38 @@ describe('tool access policy at registration', () => {
     await refuses(entry, { object_name: 'T100', max_rows: 10 });
   });
 
-  it('opens the permitted lock action without reopening a denied pair on another type', async () => {
+  it('omits HandlerLock when the only grant is lock', () => {
+    assert.deepEqual(
+      namesOf(configured(compactToolSet, '--allow-actions=HandlerLock.lock')),
+      [],
+    );
+  });
+
+  it('keeps both actions only for the type granted together with lock', () => {
     const groups = configured(
       compactToolSet,
       '--allow-actions=HandlerLock.CLASS,HandlerLock.lock',
     );
+    const definition = entryOf(groups, 'HandlerLock').toolDefinition;
+    assert.deepEqual(enumOf(definition, 'object_type'), ['CLASS']);
+    assert.deepEqual(enumOf(definition, 'action'), ['lock', 'unlock']);
+  });
+
+  it('permits unlock on another type without permitting a new lock on it', async () => {
+    const groups = configured(
+      compactToolSet,
+      '--allow-actions=HandlerLock.CLASS,HandlerLock.unlock',
+    );
     const entry = entryOf(groups, 'HandlerLock');
-    assert.ok(enumOf(entry.toolDefinition, 'object_type').includes('PROGRAM'));
-    assert.ok(enumOf(entry.toolDefinition, 'action').includes('unlock'));
-    await refuses(entry, {
-      action: 'unlock',
-      object_type: 'PROGRAM',
-      object_name: 'ZP',
-      lock_handle: 'L',
-    });
+    const program = { object_type: 'PROGRAM', object_name: 'ZP' };
+    assert.equal(
+      entry.toolDefinition.inputSchema.safeParse({
+        ...program,
+        action: 'unlock',
+        lock_handle: 'L',
+      }).success,
+      true,
+    );
+    await refuses(entry, program);
   });
 });

@@ -138,6 +138,11 @@ export interface HandlerExporterScriptRuns {
 /** The script runs as an exporter keeps them. */
 interface ExporterScriptRuns {
   readonly config: HandlerExporterScriptRuns;
+  /**
+   * The strategy's `embedderTools` as they were at construction: RunScript's
+   * scope and every run's reach read the same (spec §3).
+   */
+  readonly embedderTools: IScriptTools['embedderTools'];
   /** The tools that change nothing (`readOnlyToolNames`): `readOnly` of a script's call. */
   readonly readOnly: ReadonlySet<string>;
 }
@@ -294,8 +299,9 @@ export interface HandlerExporterOptions {
    * exactly the entries it hands out, each through the same wrapping, after
    * the library's exclusions and the strategy (`tools`). `RunScript` is
    * `[read-only]` when every handed-out tool is read-only and the strategy
-   * offers no `embedderTools` (read at construction). `deniedActions`
-   * apply to the three as to any tool. Runs are bound to no session: they
+   * offers no `embedderTools`. The strategy's `embedderTools` are taken at
+   * construction (ones set later are not); its `admit` is read at each
+   * run's start. `deniedActions` apply to the three as to any tool. Runs are bound to no session: they
    * end by their result, `StopScript`, or the host's `owner.killAll()`.
    * Absent: no script tool.
    */
@@ -461,17 +467,17 @@ export class HandlerExporter {
       this.scriptRunGroups = [];
     } else {
       const readOnly = this.access?.readOnly ?? readOnlyToolNames();
-      // The strategy as it is now: its `admit` with its receiver and its
-      // `embedderTools`, so RunScript's scope and every run's start read the
-      // same strategy — one given `embedderTools` later is not taken.
-      const strategy = scriptRuns.tools;
-      const tools: IScriptTools = {
-        admit: strategy.admit.bind(strategy),
-        embedderTools: strategy.embedderTools,
+      // The strategy's `embedderTools` as they are now, so RunScript's scope
+      // and every run's reach agree — ones given later are not taken. Its
+      // `admit` is read at each run's start (spec §2.3).
+      const embedderTools = scriptRuns.tools.embedderTools;
+      this.scriptRuns = {
+        config: { ...scriptRuns },
+        embedderTools,
+        readOnly,
       };
-      this.scriptRuns = { config: { ...scriptRuns, tools }, readOnly };
       const reads =
-        tools.embedderTools === undefined &&
+        embedderTools === undefined &&
         this.handlerGroups.every((group) =>
           group
             .getHandlers()
@@ -562,7 +568,7 @@ export class HandlerExporter {
    * signal is the request's in scope, else one that never aborts.
    */
   private scriptRunPort(
-    { config, readOnly }: ExporterScriptRuns,
+    { config, embedderTools, readOnly }: ExporterScriptRuns,
     context: HandlerContext,
   ): ScriptRunTools {
     const connection = context.connection;
@@ -590,8 +596,11 @@ export class HandlerExporter {
         );
         if ('refused' in resolved) return resolved;
         const entries = this.scriptRunMap(readOnly);
+        // The strategy read once, at the start: its `admit` with its
+        // receiver, beside the embedder tools taken at construction.
+        const strategy = config.tools;
         const scripted = await captureScriptTools(
-          config.tools,
+          { admit: strategy.admit.bind(strategy), embedderTools },
           resolved.caller,
           entries,
           signal,

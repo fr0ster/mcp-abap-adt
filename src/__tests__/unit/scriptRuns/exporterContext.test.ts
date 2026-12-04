@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -32,8 +32,9 @@ import {
 import { endConnection, isOwnedBy } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
+import * as exporterContextModule from '../../../lib/scriptRuns/exporterContext';
 import {
-  type EntryInvoke,
+  type ExporterRunInput,
   exporterCaller,
   exporterRunContext,
   type RunEntry,
@@ -183,9 +184,42 @@ describe('exporterCaller', () => {
   });
 });
 
-type Wrapping = {
-  wrapEntry(entry: HandlerEntry, invoke?: EntryInvoke): HandlerEntry;
-};
+/**
+ * The wrapping `exporter` hands a run's context, taken where it hands it:
+ * its `RunScript` entry builds the run's context input, read here before
+ * anything is reserved (the builder answers a throw, so no run starts).
+ */
+async function exporterWrap(
+  exporter: HandlerExporter,
+): Promise<ExporterRunInput['wrap']> {
+  let wrap: ExporterRunInput['wrap'] | undefined;
+  const taken = new Error('the wrapping was taken');
+  const spy = mock.method(
+    exporterContextModule,
+    'exporterRunContext',
+    (input: ExporterRunInput) => {
+      wrap = input.wrap;
+      throw taken;
+    },
+  );
+  try {
+    const runScript = exporter
+      .getHandlerEntries()
+      .find((entry) => entry.toolDefinition.name === 'RunScript');
+    assert.ok(runScript !== undefined);
+    await assert.rejects(
+      runScript.call(
+        { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
+        { script: 'return 1' } as never,
+      ),
+      (thrown) => thrown === taken,
+    );
+  } finally {
+    spy.mock.restore();
+  }
+  assert.ok(wrap !== undefined);
+  return wrap;
+}
 
 /** The variant tool: stated per kind, so it has none without the exporter's. */
 const variantTool: HandlerEntry = (() => {
@@ -237,6 +271,13 @@ function exporterRun(
     includeSystem: false,
     includeSearch: false,
     ...(systemType !== undefined ? { systemType } : {}),
+    // Given so its RunScript hands out the wrapping (`exporterWrap`); no
+    // run of this exporter's own starts.
+    scriptRuns: {
+      owner: s.owner,
+      tools: { admit: () => ({ allowed: true }) },
+      freshConnection: async () => sapConnection('unused', 'RUN_USER'),
+    },
     ...(options.accessVerdict !== undefined
       ? {
           accessChecks: {
@@ -246,7 +287,6 @@ function exporterRun(
         }
       : {}),
   });
-  const wrap = (exporter as unknown as Wrapping).wrapEntry.bind(exporter);
   const created: string[] = [];
   const createPackage = defineTool(
     {
@@ -311,13 +351,14 @@ function exporterRun(
       made.push(connection);
       return connection;
     });
-  const build = exporterRunContext({
-    entries,
-    wrap,
-    scripted: { caller: CALLER, admit: () => ({ allowed: true }) },
-    runConnections: { from, factory },
-    exporter: { logger: noopLogger, strategies: {}, systemType },
-  });
+  const built = (wrap: ExporterRunInput['wrap']) =>
+    exporterRunContext({
+      entries,
+      wrap,
+      scripted: { caller: CALLER, admit: () => ({ allowed: true }) },
+      runConnections: { from, factory },
+      exporter: { logger: noopLogger, strategies: {}, systemType },
+    });
   return {
     from,
     made,
@@ -328,6 +369,7 @@ function exporterRun(
       return run;
     },
     start: async () => {
+      const build = built(await exporterWrap(exporter));
       const answer = s.owner.start({
         instance: s.instance,
         owner: OWNER,

@@ -14,7 +14,9 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { READ_ONLY_TOOL_DEFINITION as RunScriptReadOnly } from '../../handlers/script_run/handleRunScript';
+import type { AccessVerdict } from '../../lib/access/accessChecks';
 import { parseDeniedEntry } from '../../lib/access/deniedActions';
+import { refusalOf } from '../../lib/access/listedAccessChecks';
 import {
   NO_RUN_CONNECTION_SOURCE_WORDS,
   ServerRefusal,
@@ -26,7 +28,10 @@ import {
 } from '../../lib/handlers/HandlerExporter';
 import type { HandlerEntry } from '../../lib/handlers/interfaces';
 import { runWithRequestSignal } from '../../lib/requestSignal';
+import { DISPATCH_FAILED_WORDS } from '../../lib/scriptRuns/run';
 import type { IScriptTools } from '../../lib/scriptRuns/scriptTools';
+import { plainToolAnswer } from '../../lib/toolResult';
+import { return_error } from '../../lib/utils';
 import { LOCK_SUCCESS_XML } from '../helpers/recordingConnection';
 import { repositoryRoot } from '../helpers/repoRoot';
 import {
@@ -88,12 +93,14 @@ function served(
   options: Partial<HandlerExporterOptions> & {
     tools?: IScriptTools;
     factory?: (made: FakeConnection[]) => () => Promise<IAbapConnection>;
+    /** The exporter states no `systemType`. */
+    kindless?: true;
   } = {},
 ): Served {
   const made: FakeConnection[] = [];
-  const { tools, factory, ...rest } = options;
+  const { tools, factory, kindless, ...rest } = options;
   const exporter = new HandlerExporter({
-    systemType: 'onprem',
+    ...(kindless === undefined ? { systemType: 'onprem' as const } : {}),
     ...rest,
     scriptRuns: {
       owner: s.owner,
@@ -239,6 +246,116 @@ describe("RunScript's [read-only] tag", () => {
     });
     assert.equal(listed, 0);
   });
+
+  it("admit is read at each run's start: replaced after construction, the next run asks the new one; replaced during a run, that run keeps its own", async () => {
+    const s = stand();
+    const asked: string[] = [];
+    const strategy: { -readonly [K in keyof IScriptTools]: IScriptTools[K] } = {
+      admit: () => {
+        asked.push('first');
+        return { allowed: true };
+      },
+    };
+    const r = served(s, { ...readsOnly, tools: strategy });
+    strategy.admit = () => {
+      asked.push('second');
+      return { allowed: true };
+    };
+    const from = sapConnection('from', 'RUN_USER');
+    const { child } = await r.start(from);
+    child.call(1, 'GetClass', { class_name: 'ZCL_ONE' });
+    await answerTo(child, 1);
+    strategy.admit = () => {
+      asked.push('third');
+      return { allowed: false, words: 'not now' };
+    };
+    child.call(2, 'GetClass', { class_name: 'ZCL_ONE' });
+    await answerTo(child, 2);
+    assert.deepEqual(asked, ['second', 'second']);
+    const next = await r.start(from);
+    next.child.call(1, 'GetClass', { class_name: 'ZCL_ONE' });
+    assert.deepEqual(await answerTo(next.child, 1), {
+      content: [
+        {
+          type: 'text',
+          text: 'GetClass cannot be called from this script: not now; nothing was sent',
+        },
+      ],
+      isError: true,
+    });
+    assert.deepEqual(asked, ['second', 'second', 'third']);
+  });
+});
+
+describe("a script's call meets the exporter's wrapping", () => {
+  it("a schema refusal reaches the script in plainToolAnswer's words, never DISPATCH_FAILED_WORDS", async () => {
+    const s = stand();
+    const r = served(s);
+    const { child } = await r.start(sapConnection('from', 'RUN_USER'));
+    child.call(1, 'GetClass', { class_name: 5 });
+    const answer = await answerTo(child, 1);
+    assert.equal(answer.isError, true);
+    const words = answer.content[0]?.text ?? '';
+    assert.ok(
+      words.startsWith(
+        'Input validation error: Invalid arguments for tool GetClass',
+      ),
+      words,
+    );
+    assert.notEqual(words, DISPATCH_FAILED_WORDS);
+  });
+
+  it("a tool stated per variant on an exporter stating no kind: system_type_required, in plainToolAnswer's words", async (t) => {
+    // The failure answers' stderr line (answerRead), not this case's subject.
+    t.mock.method(process.stderr, 'write', () => true);
+    const s = stand();
+    const r = served(s, { kindless: true });
+    const { child } = await r.start(sapConnection('from', 'RUN_USER'));
+    child.call(1, 'GetObjectVersions', {});
+    assert.deepEqual(
+      await answerTo(child, 1),
+      plainToolAnswer({ thrown: new ServerRefusal('system_type_required') }),
+    );
+  });
+
+  it("the exporter's accessChecks refuse a call the strategy admitted, in plainToolAnswer's words; nothing sent", async (t) => {
+    // The failure answers' stderr line (answerRead), not this case's subject.
+    t.mock.method(process.stderr, 'write', () => true);
+    const s = stand();
+    const verdict: AccessVerdict = {
+      allowed: false,
+      code: 'package_not_allowed',
+      argument: 'package_name',
+      value: 'ZPKG',
+    };
+    let checked = 0;
+    const r = served(s, {
+      accessChecks: {
+        check: async () => {
+          checked += 1;
+          return verdict;
+        },
+      },
+    });
+    const { child } = await r.start(sapConnection('from', 'RUN_USER'));
+    child.call(1, 'CreateClass', {
+      class_name: 'ZCL_NEW',
+      package_name: 'ZPKG',
+    });
+    const answer = await answerTo(child, 1);
+    assert.deepEqual(
+      answer,
+      plainToolAnswer({ result: return_error(refusalOf(verdict)) }),
+    );
+    assert.notEqual(answer.content[0]?.text, DISPATCH_FAILED_WORDS);
+    assert.equal(checked, 1);
+    const sent = (r.made[0] as unknown as { requests: { method: string }[] })
+      .requests;
+    assert.deepEqual(
+      sent.filter((request) => request.method !== 'GET'),
+      [],
+    );
+  });
 });
 
 describe('a run started on getHandlerEntries', () => {
@@ -259,8 +376,8 @@ describe('a run started on getHandlerEntries', () => {
     assert.equal(document.state, 'finished');
     assert.deepEqual(document.result, { searched: true, read: true });
     // The search read long on a connection of its own; the read ran on the
-    // run's main connection; nothing was sent on the starting connection
-    // but the caller's systeminformation reads.
+    // run's main connection; the starting connection recorded nothing (its
+    // systeminformation reads, the caller's, are answered before recording).
     assert.equal(r.made.length, 2);
     const sent = (connection: FakeConnection) =>
       (connection as unknown as { requests: { url: string }[] }).requests.map(

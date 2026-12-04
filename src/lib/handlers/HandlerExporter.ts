@@ -650,7 +650,12 @@ export class HandlerExporter {
       owner: config.owner,
       // No session: the exporter is the start key, and no close latches it.
       instance: this,
-      caller: () => exporterCaller(connection),
+      // Raced with the call's signal as the start's resolution is: a
+      // cancelled read, list or stop answers at once, a late read ignored.
+      caller: async () => {
+        throwIfRequestAborted(signal);
+        return raceRequestSignal(exporterCaller(connection), signal);
+      },
       source: async () => {
         if (
           siblingRecordOf(connection) === undefined &&

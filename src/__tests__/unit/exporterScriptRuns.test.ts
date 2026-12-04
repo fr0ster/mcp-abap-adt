@@ -550,3 +550,36 @@ describe('a start refused before anything is reserved', () => {
     assert.equal(s.events.includes('reserve'), false);
   });
 });
+
+describe("GetScriptRun and StopScript follow the call's signal", () => {
+  for (const [tool, args] of [
+    ['GetScriptRun', { handle: 'T-any' }],
+    ['GetScriptRun', {}],
+    ['StopScript', { handle: 'T-any' }],
+  ] as const) {
+    it(`${tool} ${JSON.stringify(args)}: an abort while the caller's systeminformation read hangs answers The request was cancelled. at once`, async () => {
+      const s = stand();
+      const r = served(s);
+      const { handle } = await r.start(sapConnection('from', 'RUN_USER'));
+      const other = sapConnection('other', 'RUN_USER');
+      const asked = deferred();
+      const held = deferred<never>();
+      other.makeAdtRequest = (async () => {
+        asked.resolve();
+        return held.promise;
+      }) as IAbapConnection['makeAdtRequest'];
+      const controller = new AbortController();
+      const answered = runWithRequestSignal(controller.signal, () =>
+        r.call(tool, 'handle' in args ? { handle } : args, other),
+      );
+      const rejected = assert.rejects(answered, {
+        message: 'The request was cancelled.',
+      });
+      await asked.promise;
+      controller.abort();
+      // The hanging read never settles: the answer does not wait for it.
+      await rejected;
+      assert.equal(s.store.finished.length, 0);
+    });
+  }
+});

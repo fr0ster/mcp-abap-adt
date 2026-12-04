@@ -33,7 +33,8 @@ tools, including the ones its own registry registers, are out of a script's reac
   embedder's that is also a library tool's refuses the run's start, in words.
 - **One place to configure.** The exporter takes the strategy and the process's owner of script
   runs; `getHandlerEntries()`, `registerOnServer()` and `createRegistry()` then hand out the
-  script tools, and a server given that registry serves them with the same strategy.
+  script tools, and a server given that registry serves them with the same strategy. The server's
+  own option of 26.2.0 is deprecated.
 
 ## Holds throughout
 
@@ -58,7 +59,8 @@ tools, including the ones its own registry registers, are out of a script's reac
 - A tool from another MCP server reached by the library itself: an embedder that wants it
   implements its own tools' part of the strategy over its own MCP client.
 
-## Open questions
+## Decided
 
-- Whether the server option `EmbeddableMcpServer.scriptRuns` (26.2.0) stays beside the
-  exporter's, or is deprecated in its favour.
+- The server option `EmbeddableMcpServer.scriptRuns` (26.2.0) is deprecated in favour of the
+  exporter's: it keeps working for an embedder that states it, and the docs and its JSDoc point
+  to the exporter's option.

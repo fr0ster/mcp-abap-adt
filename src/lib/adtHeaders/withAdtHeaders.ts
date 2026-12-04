@@ -30,6 +30,7 @@ import type {
   IAdtFailure,
   IAdtHeaders,
 } from '@mcp-abap-adt/interfaces-adt';
+import { readSafely } from '../readSafely';
 import type { AdtHeaderPort } from './AdtHeaderPairs';
 import { type AdtOperation, DEFAULT_ADT_HEADERS } from './defaultPairs';
 import { adtCallScope, type HeaderInvocation } from './scope';
@@ -40,22 +41,6 @@ const UNSUPPORTED_MEDIA_TYPE = 415;
 /** What `withAdtHeaders` reads of a call's context. */
 export interface AdtHeadersContext {
   adtHeaders?: AdtHeaderPort;
-}
-
-/** `value[key]`, a throwing getter read as absent. */
-function readSafely(value: unknown, key: string): unknown {
-  if (
-    value === null ||
-    (typeof value !== 'object' && typeof value !== 'function')
-  ) {
-    return undefined;
-  }
-  try {
-    const read: unknown = Reflect.get(value, key);
-    return read;
-  } catch {
-    return undefined;
-  }
 }
 
 /**

@@ -42,6 +42,18 @@ export type {
   ScriptRunner,
   ScriptRunStoppedBy,
 } from './run';
+export {
+  defaultScriptTools,
+  EMBEDDER_TOOL_FAILED_WORDS,
+  type EmbedderScriptTool,
+  embedderAnswer,
+  type IEmbedderScriptTools,
+  type IScriptTools,
+  type ScriptCaller,
+  type ScriptToolAnswer,
+  type ScriptToolCall,
+  type ScriptToolVerdict,
+} from './scriptTools';
 export type {
   ScriptRunStartInput,
   StartAnswer,

@@ -93,6 +93,7 @@ export interface ScriptRunSnapshot {
     | 'codeAnalyzer'
     | 'partsPerEnvelope'
     | 'requestsInFlight'
+    | 'sqlLineBreak'
   >;
   /** The starting call's system parameters (responsible, master system). */
   readonly system: ResolvedSystemContext | undefined;

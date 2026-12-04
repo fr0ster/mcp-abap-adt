@@ -1,5 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import type { Server as HttpsServer } from 'node:https';
+import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAccessChecks } from '@mcp-abap-adt/lib';
 import { errorClassOf } from '@mcp-abap-adt/lib/auth';
 import type {
@@ -208,6 +209,12 @@ export interface StreamableHttpServerOptions {
    * time.
    */
   requestsInFlight?: number | undefined;
+  /**
+   * How the data tools send an SQL statement's line breaks
+   * (`--sql-line-break`), handed to every instance. Absent: nothing is
+   * passed, and adt-clients sends CRLF.
+   */
+  sqlLineBreak?: SqlLineBreak | undefined;
 }
 
 /** What the pool keeps of a per-request server, and what the request handler drives on it. */
@@ -308,6 +315,7 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
   private readonly partsPerEnvelope: number | undefined;
   private readonly requestsInFlight: number | undefined;
+  private readonly sqlLineBreak: SqlLineBreak | undefined;
   private readonly batchSettings:
     | { keepRawParts: boolean; openEnvelopes?: number | undefined }
     | undefined;
@@ -352,6 +360,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.codeAnalyzer = opts?.codeAnalyzer;
     this.partsPerEnvelope = opts?.partsPerEnvelope;
     this.requestsInFlight = opts?.requestsInFlight;
+    this.sqlLineBreak = opts?.sqlLineBreak;
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
@@ -706,6 +715,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           codeAnalyzer?: CodeAnalyzerFactory;
           partsPerEnvelope?: number;
           requestsInFlight?: number;
+          sqlLineBreak?: SqlLineBreak;
           batch?: InstanceBatch;
           envelopes?: InstanceEnvelopes;
           heldLocks?: HeldLocks;
@@ -788,6 +798,9 @@ export class StreamableHttpServer extends BaseMcpServer {
         }),
         ...(this.requestsInFlight !== undefined && {
           requestsInFlight: this.requestsInFlight,
+        }),
+        ...(this.sqlLineBreak !== undefined && {
+          sqlLineBreak: this.sqlLineBreak,
         }),
         ...(this.instanceAccessChecks !== undefined && {
           accessChecks: this.instanceAccessChecks,

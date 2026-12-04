@@ -1,5 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import type { Server as HttpsServer } from 'node:https';
+import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAccessChecks } from '@mcp-abap-adt/lib';
 import { errorClassOf } from '@mcp-abap-adt/lib/auth';
 import type {
@@ -197,6 +198,12 @@ export interface SseServerOptions {
    * time.
    */
   requestsInFlight?: number | undefined;
+  /**
+   * How the data tools send an SQL statement's line breaks
+   * (`--sql-line-break`), handed to every instance. Absent: nothing is
+   * passed, and adt-clients sends CRLF.
+   */
+  sqlLineBreak?: SqlLineBreak | undefined;
 }
 
 type SessionEntry = {
@@ -260,6 +267,7 @@ export class SseServer {
   private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
   private readonly partsPerEnvelope: number | undefined;
   private readonly requestsInFlight: number | undefined;
+  private readonly sqlLineBreak: SqlLineBreak | undefined;
   /** The SAP system type every stream's instance builds for. */
   private readonly systemType: SapEnvironment | undefined;
   /** The running background runs' owner: this server's, shared by every stream's instance. */
@@ -316,6 +324,7 @@ export class SseServer {
     this.codeAnalyzer = opts?.codeAnalyzer;
     this.partsPerEnvelope = opts?.partsPerEnvelope;
     this.requestsInFlight = opts?.requestsInFlight;
+    this.sqlLineBreak = opts?.sqlLineBreak;
     this.batchSettings =
       opts?.batch === undefined
         ? undefined
@@ -512,6 +521,7 @@ export class SseServer {
           codeAnalyzer?: CodeAnalyzerFactory;
           partsPerEnvelope?: number;
           requestsInFlight?: number;
+          sqlLineBreak?: SqlLineBreak;
           batch?: InstanceBatch;
           envelopes?: InstanceEnvelopes;
           heldLocks: HeldLocks;
@@ -560,6 +570,9 @@ export class SseServer {
       }),
       ...(this.requestsInFlight !== undefined && {
         requestsInFlight: this.requestsInFlight,
+      }),
+      ...(this.sqlLineBreak !== undefined && {
+        sqlLineBreak: this.sqlLineBreak,
       }),
       ...(this.accessChecks !== undefined && {
         accessChecks: this.accessChecks,

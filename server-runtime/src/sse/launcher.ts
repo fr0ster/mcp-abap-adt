@@ -234,6 +234,11 @@ export async function launch(
     ...(config.requestsInFlight !== undefined && {
       requestsInFlight: config.requestsInFlight,
     }),
+    // --sql-line-break / SAP_SQL_LINE_BREAK / sql-line-break: absent,
+    // nothing is passed and adt-clients sends CRLF.
+    ...(config.sqlLineBreak !== undefined && {
+      sqlLineBreak: config.sqlLineBreak,
+    }),
   });
   installTransportShutdown({
     scriptRuns,

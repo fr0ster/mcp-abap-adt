@@ -1,3 +1,4 @@
+import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { Logger } from '@mcp-abap-adt/logger';
 import type { HandlerContext } from '../handlers/interfaces.js';
@@ -195,6 +196,12 @@ export interface EmbeddableMcpServerBaseOptions {
    * number, else the constructor throws. Absent: one at a time.
    */
   requestsInFlight?: number;
+  /**
+   * How the data tools send every line break of an SQL statement: `'crlf'`
+   * or `'lf'`, the consumer's for the destination. Absent: nothing is
+   * passed, and adt-clients sends CRLF (SAP_BASIS 751 needs it).
+   */
+  sqlLineBreak?: SqlLineBreak;
 
   /**
    * The corrected request header pairs of the systems this instance talks
@@ -485,6 +492,9 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       }),
       ...(options.requestsInFlight !== undefined && {
         requestsInFlight: options.requestsInFlight,
+      }),
+      ...(options.sqlLineBreak !== undefined && {
+        sqlLineBreak: options.sqlLineBreak,
       }),
       ...(options.batch !== undefined && { batch: options.batch }),
       ...(options.envelopes !== undefined && { envelopes: options.envelopes }),

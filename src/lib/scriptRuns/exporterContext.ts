@@ -185,6 +185,7 @@ export interface ExporterRunInput {
       | 'codeAnalyzer'
       | 'partsPerEnvelope'
       | 'requestsInFlight'
+      | 'sqlLineBreak'
     >;
     readonly systemType: SapEnvironment | undefined;
   };

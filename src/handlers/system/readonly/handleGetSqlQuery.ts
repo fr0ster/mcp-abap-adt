@@ -115,13 +115,23 @@ export async function handleGetSqlQuery(
     { tool: 'GetSqlQuery', detail },
     () =>
       withAdtHeaders(context, 'utils.getSqlQuery', (headers) =>
-        createAdtClient(connection, logger).getUtils(ourUtils).getSqlQuery(
-          { sql_query: sqlQuery, row_number: rowNumber },
-          {
-            headers,
-            analyse: analyseException,
-          },
-        ),
+        createAdtClient(connection, logger)
+          .getUtils(ourUtils)
+          .getSqlQuery(
+            {
+              sql_query: sqlQuery,
+              row_number: rowNumber,
+              // The destination's line break (`--sql-line-break`); absent,
+              // none is passed and adt-clients sends CRLF.
+              ...(context.sqlLineBreak !== undefined && {
+                lineBreak: context.sqlLineBreak,
+              }),
+            },
+            {
+              headers,
+              analyse: analyseException,
+            },
+          ),
       ),
     (reading) => {
       logger?.debug(

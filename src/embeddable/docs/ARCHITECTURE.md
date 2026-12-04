@@ -611,12 +611,15 @@ removing the script tools it had registered in that step.
   the script waiting for as long as it takes. `StopScript` and the host's `owner.killAll()` end the
   run regardless: they abort `signal`, the run ends at once (its connections logged off, its
   reservation released) without waiting for your call, and a late answer or rejection is ignored.
-  Honour `signal` in your tool, so your own work stops with the run. Your call runs outside the
-  run's scope: a connection it opens is yours, not the run's. A name that is also a library tool of the
+  Honour `signal` in your tool, so your own work stops with the run. Your call is never run in the
+  run's scope, so a connection it opens is never the run's; on a server it runs in the scope of the
+  session that started the run, so such a connection ends with that session. A name that is also a library tool of the
   channel (the three script tools and the excluded tools included), an empty or repeated name, or a
   `list` that throws refuses the start with nothing reserved (`script_tool_name_conflict`,
-  `script_tools_unavailable`). An abort while `list` is pending ends the start `The request was
-  cancelled.`. Reaching other systems is your tools' matter, on your own authority.
+  `script_tools_unavailable`). While `list` is pending, on the exporter paths the starting request's
+  cancellation ends the start `The request was cancelled.`; on a server (`EmbeddableMcpServer`) a tool call
+  is not cancelled by the client (as for every tool there), so a pending `list` ends with the session's
+  close or the process's shutdown. Nothing is reserved either way. Reaching other systems is your tools' matter, on your own authority.
 - **`ScriptToolAnswer`** is what every library tool gives a script: `{ content: { type: 'text'; text
   }[], isError?: true }`. Richer MCP content (images, resources, structured content) is yours to
   render to text; the library carries only text. The answer comes from outside the library's type

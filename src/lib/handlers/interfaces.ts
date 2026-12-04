@@ -2,6 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type * as z from 'zod';
 import type { HandlerContext } from '../../handlers/interfaces.js';
 import { systemKindOf } from '../connectionFactory.js';
+import type { ScriptRunOwner } from '../scriptRuns/owner.js';
+import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import type { AbapSystemKind } from '../systemKind.js';
 import type { ToolResultLike } from '../toolResult';
 
@@ -254,4 +256,16 @@ export interface IHandlersRegistry {
    * Gets list of registered tools
    */
   getRegisteredTools(): string[];
+
+  /**
+   * The script runs the registry carries (spec §4.3): the process's owner
+   * and the strategy a script's calls meet. A server given the registry
+   * reads it once, at construction, and serves the script-run tools the
+   * registry carries with that owner and strategy. `HandlerExporter`'s
+   * `createRegistry()` answers its `scriptRuns`; absent or `undefined`:
+   * none.
+   */
+  scriptRunConfiguration?():
+    | { readonly owner: ScriptRunOwner; readonly tools: IScriptTools }
+    | undefined;
 }

@@ -62,8 +62,10 @@ import { NO_IDLE_BOUND } from '../state/idleBound';
 import { statedSystemKind } from '../systemKind';
 import { return_error } from '../utils';
 import { scriptEligible } from './eligibility';
+import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
 import type { RunContext } from './run';
+import type { ScriptedRun } from './start';
 
 /**
  * What a script run takes of the instance whose call starts it, at that
@@ -315,12 +317,27 @@ export interface DetachedRun {
 }
 
 /**
+ * The strategy part of a run on a server given an exporter's registry
+ * (spec §4.3): the run's capture and the session's tools as a map (§4.0).
+ */
+export interface DetachedFront {
+  readonly scripted: ScriptedRun;
+  readonly map: ReadonlyMap<string, MappedTool>;
+}
+
+/**
  * Builds the run's detached context (see the file header) from `snapshot`,
  * for `run` — the run's key: its connections' owner, its calls' instance.
+ * With `front` (a server given an exporter's registry, spec §4.3), every
+ * call meets the shared front first (`scriptedDispatch`: the embedder's
+ * tools, the map — an unknown name `not a tool of this channel` —, the
+ * exclusions, the strategy, the abort check); without it, 26.2.0's
+ * dispatch.
  */
 export function detachedContext(
   snapshot: ScriptRunSnapshot,
   run: object,
+  front?: DetachedFront | undefined,
 ): DetachedRun {
   const { heldLocks, state, dispose } = runState();
   /** The signal of the script's call in flight: a stop aborts it. */
@@ -426,7 +443,18 @@ export function detachedContext(
     dispatch: async (name, args, signal) => {
       callSignal = signal;
       try {
-        return await dispatchScriptCall(site, name, args);
+        if (front === undefined) {
+          return await dispatchScriptCall(site, name, args);
+        }
+        return await scriptedDispatch(
+          front.scripted,
+          front.map,
+          name,
+          args,
+          signal,
+          () => dispatchScriptCall(site, name, args),
+          { notOfferedWords: true },
+        ).catch((thrown: unknown) => refusalAnswer(thrown));
       } finally {
         callSignal = undefined;
       }

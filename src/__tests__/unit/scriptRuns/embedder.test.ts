@@ -20,8 +20,11 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
+import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
+import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
@@ -178,6 +181,36 @@ describe('an embedder’s script-run tools', () => {
     }
   });
 
+  it('a host given a strategy (scriptRunStrategy): no stated tool is added beside a registry that carries none', async () => {
+    const { owner } = ownerStand();
+    class Strategic extends BaseMcpServer {
+      constructor() {
+        super({
+          name: 'strategic',
+          logger: noopLogger,
+          systemType: 'onprem',
+          scriptRunOwner: owner,
+          scriptRunStrategy: { admit: () => ({ allowed: true }) },
+          scriptRunTools: { tools: 'full', scope: 'all' },
+        });
+        this.setConnectionContext({
+          kind: 'injected',
+          connection: sapConnection('c', 'U'),
+        });
+        this.registerHandlers(ownRegistry('full'));
+      }
+    }
+    const client = await clientOf(new Strategic());
+    try {
+      const names = namesOf((await client.list()).tools);
+      for (const name of [...FULL, ...COMPACT]) {
+        assert.equal(names.includes(name), false, name);
+      }
+    } finally {
+      await client.close();
+    }
+  });
+
   it('beside a registry that carries them (a shipped set): each listed once, as the set says', async () => {
     const { owner } = ownerStand();
     const names = namesOf(
@@ -272,5 +305,160 @@ describe('an embedder’s principal', () => {
     } finally {
       await Promise.all([starting.close(), same.close(), other.close()]);
     }
+  });
+});
+
+describe('the deprecated scriptRuns beside a registry that carries script runs', () => {
+  const WARN =
+    'scriptRuns is deprecated and not read: the registry carries the script runs of its HandlerExporter';
+
+  /** A logger that keeps its `warn` lines. */
+  function warnings() {
+    const lines: string[] = [];
+    return {
+      lines,
+      logger: {
+        ...noopLogger,
+        warn: (message: string) => {
+          lines.push(message);
+        },
+      },
+    };
+  }
+
+  function exporterRegistry(
+    owner: ScriptRunOwner,
+    deniedActions: ReturnType<typeof parseDeniedEntry>[] = [],
+  ) {
+    return new HandlerExporter({
+      systemType: 'onprem',
+      deniedActions,
+      scriptRuns: { owner, tools: { admit: () => ({ allowed: true }) } },
+    }).createRegistry();
+  }
+
+  it('alone: as 26.2.0, no warn line', async () => {
+    const { owner } = ownerStand();
+    const { lines, logger } = warnings();
+    const names = namesOf(
+      await listed(
+        embedded({
+          scriptRuns: { owner, tools: 'full', scope: 'all' },
+          logger,
+        }),
+      ),
+    );
+    for (const name of FULL) assert.ok(names.includes(name), name);
+    assert.deepEqual(lines, []);
+  });
+
+  it("both given: the registry's owner is used, the warn line written once", async () => {
+    const registryStand = ownerStand();
+    const legacyStand = ownerStand();
+    const { lines, logger } = warnings();
+    const client = await clientOf(
+      embedded({
+        handlersRegistry: exporterRegistry(registryStand.owner),
+        scriptRuns: {
+          owner: legacyStand.owner,
+          tools: 'compact',
+          scope: 'reads',
+        },
+        scriptRunPrincipal: 'ALICE',
+        logger,
+      }),
+    );
+    try {
+      const names = namesOf((await client.list()).tools);
+      for (const name of FULL) {
+        assert.equal(names.filter((each) => each === name).length, 1, name);
+      }
+      for (const name of COMPACT) assert.equal(names.includes(name), false);
+      const answer = await client.call('GetScriptRun', {});
+      assert.equal(answer.isError, false);
+      assert.equal(registryStand.listed.length, 1);
+      assert.equal(registryStand.listed[0]?.user, 'ALICE');
+      assert.deepEqual(legacyStand.listed, []);
+      assert.deepEqual(lines, [WARN]);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('both given and the three denied in the exporter: none listed, no fallback to the deprecated option', async () => {
+    const registryStand = ownerStand();
+    const legacyStand = ownerStand();
+    const { lines, logger } = warnings();
+    const names = namesOf(
+      await listed(
+        embedded({
+          handlersRegistry: exporterRegistry(registryStand.owner, [
+            parseDeniedEntry('RunScript', 'test'),
+            parseDeniedEntry('StopScript', 'test'),
+            parseDeniedEntry('GetScriptRun', 'test'),
+          ]),
+          scriptRuns: { owner: legacyStand.owner, tools: 'full', scope: 'all' },
+          logger,
+        }),
+      ),
+    );
+    for (const name of [...FULL, ...COMPACT]) {
+      assert.equal(names.includes(name), false, name);
+    }
+    assert.ok(names.includes('GetClass'));
+    assert.deepEqual(lines, [WARN]);
+  });
+});
+
+describe('the default registry', () => {
+  it('without handlersRegistry: built before the base constructor, read once, and the one registered', async () => {
+    const { owner } = ownerStand();
+    const prototype = CompositeHandlersRegistry.prototype as unknown as {
+      scriptRunConfiguration?: IHandlersRegistry['scriptRunConfiguration'];
+    };
+    const read: unknown[] = [];
+    prototype.scriptRunConfiguration = function (this: unknown) {
+      read.push(this);
+      return { owner, tools: { admit: () => ({ allowed: true }) } };
+    };
+    try {
+      const registered: IHandlersRegistry[] = [];
+      class Recording extends EmbeddableMcpServer {
+        /** The owner the base constructor was given. */
+        get owner() {
+          return this.scriptRunOwner;
+        }
+        protected override registerHandlers(registry: IHandlersRegistry) {
+          registered.push(registry);
+          super.registerHandlers(registry);
+        }
+      }
+      const server = new Recording({
+        connection: sapConnection('starting', 'EMBEDDED_SAP'),
+        systemType: 'onprem',
+      });
+      assert.equal(read.length, 1);
+      assert.equal(registered.length, 1);
+      assert.equal(read[0], registered[0]);
+      // The configuration reached the base constructor: read before it.
+      assert.equal(server.owner, owner);
+    } finally {
+      delete prototype.scriptRunConfiguration;
+    }
+  });
+
+  it('carries no script runs: the deprecated option decides', async () => {
+    const { owner } = ownerStand();
+    class Owned extends EmbeddableMcpServer {
+      get owner() {
+        return this.scriptRunOwner;
+      }
+    }
+    const server = new Owned({
+      connection: sapConnection('starting', 'EMBEDDED_SAP'),
+      systemType: 'onprem',
+      scriptRuns: { owner, tools: 'full', scope: 'all' },
+    });
+    assert.equal(server.owner, owner);
   });
 });

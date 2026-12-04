@@ -67,7 +67,12 @@ import {
 import { SearchHandlersGroup } from './groups/SearchHandlersGroup.js';
 import { SystemHandlersGroup } from './groups/SystemHandlersGroup.js';
 import { NoDedupStrategy } from './groups/strategies/index.js';
-import type { HandlerEntry, SapEnvironment, ToolArgs } from './interfaces.js';
+import type {
+  HandlerEntry,
+  IHandlersRegistry,
+  SapEnvironment,
+  ToolArgs,
+} from './interfaces.js';
 import { argumentsRefusalOf } from './interfaces.js';
 import { noConnection } from './noConnection.js';
 import { CompositeHandlersRegistry } from './registry/CompositeHandlersRegistry.js';
@@ -98,6 +103,7 @@ class ExportedRegistry extends CompositeHandlersRegistry {
   constructor(
     private readonly servedGroups: BaseHandlerGroup[],
     plainGroups: BaseHandlerGroup[],
+    private readonly scriptRuns: ScriptRunConfiguration | undefined,
   ) {
     super(plainGroups);
   }
@@ -105,7 +111,21 @@ class ExportedRegistry extends CompositeHandlersRegistry {
   override getHandlerGroups(): BaseHandlerGroup[] {
     return [...this.servedGroups];
   }
+
+  /**
+   * The exporter's `scriptRuns` (spec §4.3): a server given this registry
+   * serves the script-run tools its groups carry with this owner and
+   * strategy; `undefined` without them.
+   */
+  scriptRunConfiguration(): ScriptRunConfiguration | undefined {
+    return this.scriptRuns;
+  }
 }
+
+/** What `IHandlersRegistry.scriptRunConfiguration()` answers. */
+type ScriptRunConfiguration = NonNullable<
+  ReturnType<NonNullable<IHandlersRegistry['scriptRunConfiguration']>>
+>;
 
 /**
  * The connection one call of a tool registered with
@@ -317,8 +337,9 @@ export interface HandlerExporterOptions {
 
   /**
    * The script runs (spec §3): given, `getHandlerEntries()` hands out
-   * `RunScript`, `StopScript` and `GetScriptRun` and `registerOnServer()`
-   * registers them — a script's calls reach exactly the tools that path
+   * `RunScript`, `StopScript` and `GetScriptRun`, `registerOnServer()`
+   * registers them and a server given `createRegistry()` serves them with
+   * this owner and strategy (`scriptRunConfiguration()`) — a script's calls reach exactly the tools that path
    * hands out or lists, each through the same wrapping, after the library's
    * exclusions and the strategy (`tools`). `RunScript` is `[read-only]` when
    * every tool of the path is read-only and the strategy offers no
@@ -981,7 +1002,38 @@ export class HandlerExporter {
    * is the opt-in, and takes this registry as it is returned.
    */
   createRegistry(): CompositeHandlersRegistry {
-    return new ExportedRegistry(this.registryGroups, this.handlerGroups);
+    const scriptRuns = this.scriptRuns;
+    if (scriptRuns === undefined) {
+      return new ExportedRegistry(
+        this.registryGroups,
+        this.handlerGroups,
+        undefined,
+      );
+    }
+    // RunScript's scope decided from the registry's tools before a server
+    // lists them (spec §3): a server's listing only removes tools.
+    const library = this.registryGroups.flatMap((group) => group.getHandlers());
+    const strategy = scriptRuns.config.tools;
+    return new ExportedRegistry(
+      [
+        ...this.registryGroups,
+        ...scriptRuns.groupsOf(this.scriptRunScope(library, scriptRuns)),
+      ],
+      this.handlerGroups,
+      {
+        owner: scriptRuns.config.owner,
+        tools: {
+          // Read at each run's start (spec §2.3), as on the other paths:
+          // the strategy's `admit` as it is then, with its receiver.
+          get admit() {
+            return strategy.admit.bind(strategy);
+          },
+          // As taken at construction: RunScript's scope and every run's
+          // reach agree.
+          embedderTools: scriptRuns.embedderTools,
+        },
+      },
+    );
   }
 }
 

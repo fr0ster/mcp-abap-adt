@@ -119,6 +119,11 @@ const PINNED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   // A script run's call site (spec §5.3): its `get` checks the kind on every
   // take, as `getConnection` does (pinned below).
   'src/lib/scriptRuns/dispatcher.ts': { 'connections: {': 1 },
+  // A script run's own connections on the exporter paths (spec §6.3):
+  // without the exporter's factory, `openFreshConnection` from the starting
+  // connection; with it, `acquireFreshConnection` — the kind of the starting
+  // connection checked there (pinned below).
+  'src/lib/scriptRuns/runConnections.ts': { 'openFreshConnection(': 3 },
   'src/lib/packageSessions.ts': {
     'openFreshConnection(': 3,
     // The open, and `inheritFreshConnectionFactory`: a script run's main
@@ -218,11 +223,27 @@ describe('the paths that hand a connection to work', () => {
       path.join(ROOT, 'src/lib/packageSessions.ts'),
       'utf8',
     );
-    const start = text.indexOf('export async function openFreshConnection(');
-    const body = text.slice(start, text.indexOf('\n}\n', start));
-    const factory = body.indexOf('hostFactories.get(');
-    const check = body.indexOf('admitOnKind(', factory);
-    assert.ok(check > factory);
-    assert.ok(check < body.indexOf('connectedOrClosed(given'));
+    const bodyOf = (declaration: string) => {
+      const start = text.indexOf(declaration);
+      assert.ok(start > 0);
+      return text.slice(start, text.indexOf('\n}\n', start));
+    };
+    // The host's factory goes to the one acquisition…
+    const open = bodyOf('export async function openFreshConnection(');
+    const factory = open.indexOf('hostFactories.get(');
+    assert.ok(factory > 0);
+    assert.ok(
+      open.indexOf(
+        'acquireFreshConnection(connection, logger, factory',
+        factory,
+      ) > factory,
+    );
+    // …which checks the kind of what it returned before its connect.
+    const acquire = bodyOf('export async function acquireFreshConnection(');
+    const returned = acquire.indexOf('await factory()');
+    const check = acquire.indexOf('admitOnKind(', returned);
+    assert.ok(returned > 0);
+    assert.ok(check > returned);
+    assert.ok(check < acquire.indexOf('connectedOrClosed(given'));
   });
 });

@@ -218,10 +218,10 @@
   },
   {
     "file": "src/lib/packageSessions.ts",
-    "function": "openFreshConnection",
+    "function": "acquireFreshConnection",
     "site": "freshConnection",
     "end": "the same as a sibling: the caller's end, connectedOrClosed on a failed connect, the instance's terminal close; once its instance is latched closed (the instance close, the process shutdown) nothing is built or sent (refuseIfClosed: ClosedInstanceRefusal), and one whose connect() was under way at the latch is swept with the rest and refused once the connect settles (refuseWhenClosed)",
-    "why": "a consumer's freshConnection result is the server's once returned"
+    "why": "a consumer's freshConnection result \u2014 the host's, or a script run's source's (spec \u00a76.3) \u2014 is the server's once returned"
   },
   {
     "file": "src/lib/packageSessions.ts",
@@ -278,5 +278,26 @@
     "site": "getManagedConnection",
     "end": "utils' ends of the managed connection",
     "why": "reads the managed connection; creates through getManagedConnection only"
+  },
+  {
+    "file": "src/lib/packageSessions.ts",
+    "function": "runSources",
+    "site": "WeakMap<object, RunConnectionOpener>",
+    "end": "none needed: keyed weakly, holds a run's source, not connections; unbound when the attached connection ends (whenEnded) or at the run's cleanup (drop)",
+    "why": "a script run's connection source, by the connections the run owns (spec \u00a76.3)"
+  },
+  {
+    "file": "src/lib/scriptRuns/runConnections.ts",
+    "function": "runConnectionSource",
+    "site": "openFreshConnection",
+    "end": "owned by the run (runAsOwner): its caller's end \u2014 the run's main connection replaced or ended at the run's cleanup, a lock session or long read by its own site; the run's latch refuses and ends one that arrives after a stop (own(): ClosedInstanceRefusal)",
+    "why": "a script run's own connection without the exporter's factory: a sibling of a connection lib built"
+  },
+  {
+    "file": "src/lib/scriptRuns/runConnections.ts",
+    "function": "runConnectionSource",
+    "site": "Set<IAbapConnection>",
+    "end": "drop() at the run's cleanup clears it; each entry leaves it when its connection ends (whenEnded); holds no end of its own \u2014 the connections are the run's, ended by its cleanup",
+    "why": "the run's connections its source is bound to (attach)"
   }
 ]

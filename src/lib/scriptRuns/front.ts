@@ -91,6 +91,11 @@ export async function captureScriptTools(
   return { caller, admit, embedder: { names, call } };
 }
 
+/** The words of a name not in the path's map (spec §8.3). */
+export function notOfferedWords(tool: string): string {
+  return `${tool} is not a tool of this channel; nothing was sent`;
+}
+
 /**
  * One call of a script (spec §4.0, steps 1–5, then `execute` as the path
  * executes a model's call). `notOfferedWords`: an unknown name is answered
@@ -124,7 +129,7 @@ export async function scriptedDispatch(
   const mapped = map.get(name);
   if (mapped === undefined) {
     return options.notOfferedWords
-      ? refused(`${name} is not a tool of this channel; nothing was sent`)
+      ? refused(notOfferedWords(name))
       : execute(signal);
   }
   // 3. The exclusions: the strategy is not consulted.

@@ -131,7 +131,7 @@ export const REFUSED_ARGUMENTS = ['state_handle', 'background'] as const;
  * The run's held locks: once the run let them go, a handler still running
  * holds nothing new (spec §11, state cleanup).
  */
-class RunHeldLocks extends HeldLocks {
+export class RunHeldLocks extends HeldLocks {
   private closed = false;
 
   close(): void {
@@ -145,7 +145,7 @@ class RunHeldLocks extends HeldLocks {
 }
 
 /** Whether SAP already ended `connection`'s session (as the instance reads it). */
-function spent(connection: IAbapConnection): boolean {
+export function spent(connection: IAbapConnection): boolean {
   if (isEnded(connection)) return true;
   try {
     return connection.isConnected?.() === false;

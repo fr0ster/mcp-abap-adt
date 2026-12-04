@@ -1,0 +1,655 @@
+/**
+ * A script run's context on the exporter paths (spec §4.1, §4.4, §6.1–6.3):
+ * the caller and owner key read on the starting connection, and a run whose
+ * every call goes through the exporter's own wrapped entry on a connection
+ * the run owns — answered in the plain registration's words, long reads on
+ * a connection of their own, a SAP session's end replaced on the next call.
+ *
+ * Runs in the unit suite on a fake runner child (`runHarness.ts`) and fake
+ * connections; nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { describe, it } from 'node:test';
+import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
+import type { SapConfig } from '@mcp-abap-adt/connection';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import * as z from 'zod';
+import type { CallAnswer } from '../../../embeddable/admission/admitAndExecute';
+import type { AccessVerdict } from '../../../lib/access/accessChecks';
+import { refusalOf } from '../../../lib/access/listedAccessChecks';
+import { adtSystemKey } from '../../../lib/adtHeaders/systemKey';
+import { ServerRefusal } from '../../../lib/auth/serverRefusal';
+import { createAbapConnection } from '../../../lib/connectionFactory';
+import { noopLogger } from '../../../lib/handlerLogger';
+import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import {
+  defineTool,
+  type HandlerEntry,
+  type SapEnvironment,
+} from '../../../lib/handlers/interfaces';
+import { endConnection, isOwnedBy } from '../../../lib/ownedConnections';
+import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import { runWithRequestSignal } from '../../../lib/requestSignal';
+import {
+  type EntryInvoke,
+  exporterCaller,
+  exporterRunContext,
+  type RunEntry,
+  scriptRunInvoke,
+} from '../../../lib/scriptRuns/exporterContext';
+import {
+  DISPATCH_FAILED_WORDS,
+  FRESH_CONNECTION_NOT_NEW_WORDS,
+} from '../../../lib/scriptRuns/run';
+import type { RunConnectionFactory } from '../../../lib/scriptRuns/runConnections';
+import type { ScriptCaller } from '../../../lib/scriptRuns/scriptTools';
+import { plainToolAnswer } from '../../../lib/toolResult';
+import { return_error } from '../../../lib/utils';
+import { repositoryRoot } from '../../helpers/repoRoot';
+import {
+  deferred,
+  type FakeChild,
+  type FakeConnection,
+  fakeConnection,
+  OWNER,
+  type Stand,
+  sapConnection,
+  stand,
+  testEntries,
+  until,
+} from './runHarness';
+
+const CALLER: ScriptCaller = {
+  system: OWNER.system,
+  client: OWNER.client,
+  user: OWNER.user,
+};
+
+const text = (value: string) => ({
+  content: [{ type: 'text' as const, text: value }],
+});
+
+/** A connection whose `systeminformation` answers `status` / throws `error`. */
+function answering(
+  connection: FakeConnection,
+  answer: { status: number; user?: string } | { error: Error },
+): FakeConnection {
+  return Object.assign(connection, {
+    makeAdtRequest: (async () => {
+      if ('error' in answer) throw answer.error;
+      return {
+        data: JSON.stringify({ userName: answer.user ?? '' }),
+        status: answer.status,
+        statusText: '',
+        headers: {},
+      };
+    }) as IAbapConnection['makeAdtRequest'],
+  });
+}
+
+describe('exporterCaller', () => {
+  it('a connection the library built: its destination key and its client', async () => {
+    const settings: SapConfig = {
+      url: 'https://sap.example.invalid//',
+      client: ' 100 ',
+      authType: 'basic',
+    };
+    const built = createAbapConnection(
+      settings,
+      new BasicAuthProvider('user', 'secret'),
+      null,
+      undefined,
+      undefined,
+      'onprem',
+    );
+    Object.assign(built, {
+      makeAdtRequest: async () => ({
+        data: JSON.stringify({ userName: 'run_user' }),
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+      }),
+    });
+    const resolved = await exporterCaller(built);
+    const system = adtSystemKey(settings);
+    assert.deepEqual(resolved, {
+      owner: { system, client: '100', user: 'RUN_USER' },
+      caller: { system, client: '100', user: 'RUN_USER' },
+    });
+    assert.equal(
+      system,
+      JSON.stringify(['http', 'https://sap.example.invalid', '100']),
+    );
+  });
+
+  it('any other connection: ["http", <URL>, ""], client empty', async () => {
+    const connection = Object.assign(sapConnection('injected', 'run_user'), {
+      getBaseUrl: async () => ' https://h.example.invalid/// ',
+    });
+    const system = JSON.stringify(['http', 'https://h.example.invalid', '']);
+    assert.deepEqual(await exporterCaller(connection), {
+      owner: { system, client: '', user: 'RUN_USER' },
+      caller: { system, client: '', user: 'RUN_USER' },
+    });
+  });
+
+  it('no URL — none, empty or a throw — is script_runs_unavailable, no stated-system fallback, no user read', async () => {
+    for (const getBaseUrl of [
+      async () => undefined,
+      async () => '  ',
+      async () => {
+        throw new Error('no url');
+      },
+    ]) {
+      let reads = 0;
+      const connection = Object.assign(fakeConnection('rfc'), {
+        getBaseUrl,
+        makeAdtRequest: (async () => {
+          reads += 1;
+          throw new Error('not asked');
+        }) as IAbapConnection['makeAdtRequest'],
+      });
+      assert.deepEqual(await exporterCaller(connection), {
+        refused: 'script_runs_unavailable',
+      });
+      assert.equal(reads, 0);
+    }
+  });
+
+  it('SAP naming no user, or no systeminformation (404), is script_owner_unknown', async () => {
+    for (const answer of [{ status: 200, user: '' }, { status: 404 }]) {
+      const connection = answering(fakeConnection('c'), answer);
+      Object.assign(connection, {
+        getBaseUrl: async () => 'https://h.example.invalid',
+      });
+      assert.deepEqual(await exporterCaller(connection), {
+        refused: 'script_owner_unknown',
+      });
+    }
+  });
+
+  it('another failure of the read is thrown as it came', async () => {
+    const failure = new Error('credential refused');
+    const connection = answering(fakeConnection('c'), { error: failure });
+    Object.assign(connection, {
+      getBaseUrl: async () => 'https://h.example.invalid',
+    });
+    await assert.rejects(
+      exporterCaller(connection),
+      (thrown) => thrown === failure,
+    );
+  });
+});
+
+type Wrapping = {
+  wrapEntry(entry: HandlerEntry, invoke?: EntryInvoke): HandlerEntry;
+};
+
+/** The variant tool: stated per kind, so it has none without the exporter's. */
+const variantTool: HandlerEntry = (() => {
+  const schema = z.object({});
+  const entry = defineTool(
+    { name: 'Variant', description: 'per kind', inputSchema: schema },
+    async () => text('variant ran'),
+  );
+  const variant = { description: 'per kind', inputSchema: schema };
+  return {
+    ...entry,
+    toolDefinition: {
+      ...entry.toolDefinition,
+      variants: { cloud: variant, onprem: variant, legacy: variant },
+    },
+  };
+})();
+
+interface ExporterRun {
+  from: FakeConnection;
+  /** The factory's connections, in order: the main one first. */
+  made: FakeConnection[];
+  /** The run, once its context was built. */
+  run: () => object;
+  /** The packages `CreatePackage` created. */
+  created: string[];
+  /** What `SearchSource` saw of its connection. */
+  longReads: { connection: IAbapConnection; ownedByRun: boolean }[];
+  start(): Promise<{ handle: string; child: FakeChild }>;
+}
+
+/**
+ * A run on the stand whose context is the exporter's: the stand's tools and
+ * two of this file's, each wrapped by a real `HandlerExporter` with the
+ * run's invocation, the run's connections from `factory`.
+ */
+function exporterRun(
+  s: Stand,
+  options: {
+    systemType?: SapEnvironment | undefined;
+    accessVerdict?: AccessVerdict;
+    factory?: (made: FakeConnection[]) => RunConnectionFactory;
+  } = {},
+): ExporterRun {
+  const systemType = 'systemType' in options ? options.systemType : 'onprem';
+  const exporter = new HandlerExporter({
+    includeReadOnly: false,
+    includeHighLevel: false,
+    includeSystem: false,
+    includeSearch: false,
+    ...(systemType !== undefined ? { systemType } : {}),
+    ...(options.accessVerdict !== undefined
+      ? {
+          accessChecks: {
+            check: async () =>
+              options.accessVerdict ?? ({ allowed: true } as const),
+          },
+        }
+      : {}),
+  });
+  const wrap = (exporter as unknown as Wrapping).wrapEntry.bind(exporter);
+  const created: string[] = [];
+  const createPackage = defineTool(
+    {
+      name: 'CreatePackage',
+      description: 'creates a package',
+      inputSchema: z.object({ package_name: z.string() }),
+    },
+    async (_context, args) => {
+      created.push(args.package_name);
+      return text('created');
+    },
+  );
+  const lockMain = defineTool(
+    {
+      name: 'LockMain',
+      description: 'holds a lock in the main session',
+      inputSchema: z.object({}),
+    },
+    async (context, args) => {
+      context.heldLocks?.hold('LOCK2', 'main');
+      s.seen.push({ context, args, signal: undefined });
+      return text('locked');
+    },
+  );
+  const longReads: { connection: IAbapConnection; ownedByRun: boolean }[] = [];
+  const searchSource = defineTool(
+    {
+      name: 'SearchSource',
+      description: 'a listed long read',
+      inputSchema: z.object({ query: z.string() }),
+    },
+    async (context, args) => {
+      longReads.push({
+        connection: context.connection,
+        ownedByRun: run !== undefined && isOwnedBy(context.connection, run),
+      });
+      return text(`searched ${args.query}`);
+    },
+  );
+  const raw = [
+    searchSource,
+    ...testEntries({ seen: s.seen, gate: s.gate.promise, events: s.events }),
+    createPackage,
+    variantTool,
+    lockMain,
+  ];
+  const entries = new Map<string, RunEntry>(
+    raw.map((entry) => {
+      const name = entry.toolDefinition.name;
+      return [
+        name,
+        {
+          entry: wrap(entry, scriptRunInvoke(name, noopLogger)),
+          readOnly: false,
+        },
+      ];
+    }),
+  );
+  const from = sapConnection('from', 'RUN_USER');
+  const made: FakeConnection[] = [];
+  let run: object | undefined;
+  const factory =
+    options.factory?.(made) ??
+    (async () => {
+      const connection = sapConnection(
+        `c${made.length + 1}`,
+        'RUN_USER',
+        s.events,
+      );
+      made.push(connection);
+      return connection;
+    });
+  const build = exporterRunContext({
+    entries,
+    scripted: { caller: CALLER, admit: () => ({ allowed: true }) },
+    runConnections: { from, factory },
+    exporter: { logger: noopLogger, strategies: {}, systemType },
+  });
+  return {
+    from,
+    made,
+    created,
+    longReads,
+    run: () => {
+      if (run === undefined) throw new Error('no run yet');
+      return run;
+    },
+    start: async () => {
+      const answer = s.owner.start({
+        instance: s.instance,
+        owner: OWNER,
+        script: 'return 1',
+        context: (held) => {
+          run = held;
+          return build(held);
+        },
+      });
+      await until(() => s.runner.children.length === 1);
+      const child = s.runner.children[0];
+      assert.ok(child !== undefined);
+      child.ready();
+      const started = await answer;
+      assert.ok('handle' in started && started.state === 'running');
+      return { handle: started.handle, child };
+    },
+  };
+}
+
+/** The answer the child got to its call `id`. */
+async function answerTo(child: FakeChild, id: number): Promise<CallAnswer> {
+  let found: CallAnswer | undefined;
+  await until(() => {
+    for (const message of child.sent) {
+      if (message.type === 'answer' && message.id === id) {
+        found = message.result;
+        return true;
+      }
+    }
+    return false;
+  });
+  assert.ok(found !== undefined);
+  return found;
+}
+
+describe("the exporter's run context: answers", () => {
+  it("a schema refusal reaches the script in plainToolAnswer's words, never DISPATCH_FAILED_WORDS", async () => {
+    const s = stand();
+    const r = exporterRun(s);
+    const { child } = await r.start();
+    child.call(1, 'Echo', { text: 5 });
+    const answer = await answerTo(child, 1);
+    assert.equal(answer.isError, true);
+    const words = answer.content[0]?.text ?? '';
+    assert.ok(
+      words.startsWith(
+        'Input validation error: Invalid arguments for tool Echo',
+      ),
+      words,
+    );
+    assert.notEqual(words, DISPATCH_FAILED_WORDS);
+    assert.equal(s.seen.length, 0);
+  });
+
+  it('arguments that are no object are refused by the schema, in its words, nothing taken', async () => {
+    const s = stand();
+    const r = exporterRun(s);
+    const { child } = await r.start();
+    child.call(1, 'Echo', 5);
+    const answer = await answerTo(child, 1);
+    assert.equal(answer.isError, true);
+    const words = answer.content[0]?.text ?? '';
+    assert.ok(
+      words.startsWith(
+        'Input validation error: Invalid arguments for tool Echo: ',
+      ),
+      words,
+    );
+    assert.equal(s.seen.length, 0);
+  });
+
+  it("system_type_required reaches the script in plainToolAnswer's words", async (t) => {
+    // The failure answers' stderr line (answerRead), not this case's subject.
+    t.mock.method(process.stderr, 'write', () => true);
+    const s = stand();
+    const r = exporterRun(s, { systemType: undefined });
+    const { child } = await r.start();
+    child.call(1, 'Variant', {});
+    assert.deepEqual(
+      await answerTo(child, 1),
+      plainToolAnswer({ thrown: new ServerRefusal('system_type_required') }),
+    );
+  });
+
+  it('the access checks still refuse a call the strategy admitted', async (t) => {
+    // The failure answers' stderr line (answerRead), not this case's subject.
+    t.mock.method(process.stderr, 'write', () => true);
+    const s = stand();
+    const verdict: AccessVerdict = {
+      allowed: false,
+      code: 'package_not_allowed',
+      argument: 'package_name',
+      value: 'ZPKG',
+    };
+    const r = exporterRun(s, { accessVerdict: verdict });
+    const { child } = await r.start();
+    child.call(1, 'CreatePackage', { package_name: 'ZPKG' });
+    assert.deepEqual(
+      await answerTo(child, 1),
+      plainToolAnswer({ result: return_error(refusalOf(verdict)) }),
+    );
+    assert.deepEqual(r.created, []);
+  });
+
+  it('a name not in the map: not a tool of this channel', async () => {
+    const s = stand();
+    const r = exporterRun(s);
+    const { child } = await r.start();
+    child.call(1, 'Nowhere', {});
+    const answer = await answerTo(child, 1);
+    assert.equal(answer.isError, true);
+    assert.equal(
+      answer.content[0]?.text,
+      'Nowhere is not a tool of this channel; nothing was sent',
+    );
+  });
+
+  it('runs on the main connection, as the run, in the call signal scope', async () => {
+    const s = stand();
+    const r = exporterRun(s);
+    const { child } = await r.start();
+    child.call(1, 'Echo', { text: 'a' });
+    assert.deepEqual(await answerTo(child, 1), text('a'));
+    const seen = s.seen[0];
+    assert.equal(seen?.context.connection, r.made[0]);
+    assert.ok(isOwnedBy(r.made[0] as object, r.run()));
+    assert.ok(seen?.signal !== undefined);
+    assert.equal(r.from.logoffs, 0);
+  });
+});
+
+describe("the exporter's run context: long reads", () => {
+  it('a long read opens its own run-owned connection and logs it off', async () => {
+    const s = stand();
+    const r = exporterRun(s);
+    const { child } = await r.start();
+    child.call(1, 'SearchSource', { query: 'Z*' });
+    assert.deepEqual(await answerTo(child, 1), text('searched Z*'));
+    assert.equal(r.made.length, 2);
+    assert.equal(r.longReads[0]?.connection, r.made[1]);
+    assert.equal(r.longReads[0]?.ownedByRun, true);
+    await until(() => r.made[1]?.logoffs === 1);
+    assert.equal(r.made[0]?.logoffs, 0);
+  });
+
+  it('HandlerGet UNIT_TEST and ACTIVATION_STATUS run on the main connection, without a connection of their own', async () => {
+    const s = stand();
+    const r = exporterRun(s);
+    const { child } = await r.start();
+    child.call(1, 'HandlerGet', {
+      object_type: 'UNIT_TEST',
+      object_name: 'R1',
+    });
+    await answerTo(child, 1);
+    child.call(2, 'HandlerGet', {
+      object_type: 'CLASS',
+      object_name: 'ZCL',
+      part: 'ACTIVATION_STATUS',
+    });
+    await answerTo(child, 2);
+    assert.equal(s.seen.length, 2);
+    for (const seen of s.seen) assert.equal(seen.context.connection, r.made[0]);
+    assert.equal(r.made.length, 1);
+  });
+
+  it('a stop while the long read acquires its connection: the handler never runs, the connection is logged off on arrival', async (t) => {
+    // The failure answers' stderr line (answerRead), not this case's subject.
+    t.mock.method(process.stderr, 'write', () => true);
+    const s = stand();
+    const held = deferred<IAbapConnection>();
+    const late = sapConnection('late', 'RUN_USER');
+    let lateConnects = 0;
+    late.connect = async () => {
+      lateConnects += 1;
+    };
+    const r = exporterRun(s, {
+      factory: (made) => async () => {
+        if (made.length === 0) {
+          const main = sapConnection('c1', 'RUN_USER');
+          made.push(main);
+          return main;
+        }
+        made.push(late);
+        return held.promise;
+      },
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'SearchObject', { query: 'Z*' });
+    await until(() => r.made.length === 2);
+    // The stop ends the run — its cleanup and the source's drop included —
+    // while the factory is still pending.
+    await s.owner.stop(handle, OWNER, 'stop');
+    held.resolve(late);
+    await until(() => late.logoffs === 1);
+    assert.equal(lateConnects, 0);
+    assert.equal(s.seen.length, 0);
+    assert.equal(r.made[0]?.logoffs, 1);
+  });
+
+  it('an abort during the acquisition: the check inside runLongCall runs no handler, the connection is logged off', async () => {
+    const main = fakeConnection('main');
+    const acquired = fakeConnection('own');
+    const connected = deferred();
+    let connecting = false;
+    acquired.connect = () => {
+      connecting = true;
+      return connected.promise;
+    };
+    registerFreshConnectionFactory(main, async () => acquired);
+    let ran = 0;
+    const call: HandlerEntry['call'] = async () => {
+      ran += 1;
+      return text('ran');
+    };
+    const controller = new AbortController();
+    const invoked = runWithRequestSignal(controller.signal, () =>
+      scriptRunInvoke('SearchObject', noopLogger)(
+        call,
+        { connection: main, logger: noopLogger },
+        { query: 'Z*' },
+      ),
+    );
+    const rejected = assert.rejects(invoked, {
+      message: 'The request was cancelled.',
+    });
+    await until(() => connecting);
+    controller.abort();
+    connected.resolve();
+    await rejected;
+    assert.equal(ran, 0);
+    await until(() => acquired.logoffs === 1);
+    assert.equal(main.logoffs, 0);
+  });
+});
+
+describe("the exporter's run context: connections", () => {
+  it('a SAP session ending replaces the main connection on the next call; its locks are gone; the run goes on', async () => {
+    const s = stand();
+    const r = exporterRun(s);
+    const { child } = await r.start();
+    child.call(1, 'LockMain', {});
+    await answerTo(child, 1);
+    assert.equal(s.seen[0]?.context.heldLocks?.holds('LOCK2'), true);
+    const first = r.made[0];
+    assert.ok(first !== undefined);
+    await endConnection(first);
+    child.call(2, 'Echo', { text: 'after' });
+    assert.deepEqual(await answerTo(child, 2), text('after'));
+    const seen = s.seen.at(-1);
+    assert.equal(seen?.context.connection, r.made[1]);
+    assert.equal(seen?.context.heldLocks?.holds('LOCK2'), false);
+    child.call(3, 'Echo', { text: 'again' });
+    assert.deepEqual(await answerTo(child, 3), text('again'));
+    assert.equal(r.made.length, 2);
+  });
+
+  it('a mid-run connection from the factory that is not a new one answers that call in FRESH_CONNECTION_NOT_NEW_WORDS; the run goes on', async () => {
+    const s = stand();
+    const r = exporterRun(s, {
+      factory: (made) => async (given) => {
+        if (made.length > 0) return given;
+        const main = sapConnection('c1', 'RUN_USER');
+        made.push(main);
+        return main;
+      },
+    });
+    const { child } = await r.start();
+    child.call(1, 'SearchObject', { query: 'Z*' });
+    assert.deepEqual(await answerTo(child, 1), {
+      content: [{ type: 'text', text: FRESH_CONNECTION_NOT_NEW_WORDS }],
+      isError: true,
+    });
+    assert.equal(r.from.logoffs, 0);
+    child.call(2, 'Echo', { text: 'on' });
+    assert.deepEqual(await answerTo(child, 2), text('on'));
+  });
+
+  it("the run's cleanup ends what it owns; the starting connection is never touched", async () => {
+    const s = stand();
+    const r = exporterRun(s);
+    const { handle, child } = await r.start();
+    child.call(1, 'Echo', { text: 'a' });
+    await answerTo(child, 1);
+    await s.owner.stop(handle, OWNER, 'stop');
+    assert.equal(r.made[0]?.logoffs, 1);
+    assert.equal(r.from.logoffs, 0);
+  });
+});
+
+describe('26.2.0 paths bind no run source', () => {
+  it('only the exporter context builds a run source, and only the source binds one', () => {
+    const src = path.resolve(repositoryRoot(__dirname), 'src');
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === '__tests__') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.ts')) files.push(full);
+      }
+    };
+    walk(src);
+    const using = (word: string) =>
+      files
+        .filter((file) => fs.readFileSync(file, 'utf8').includes(word))
+        .map((file) => path.relative(src, file).split(path.sep).join('/'))
+        .sort();
+    assert.deepEqual(using('runConnectionSource('), [
+      'lib/scriptRuns/exporterContext.ts',
+      'lib/scriptRuns/runConnections.ts',
+    ]);
+    assert.deepEqual(using('bindRunConnectionSource('), [
+      'lib/packageSessions.ts',
+      'lib/scriptRuns/runConnections.ts',
+    ]);
+  });
+});

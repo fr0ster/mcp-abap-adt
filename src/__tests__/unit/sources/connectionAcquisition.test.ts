@@ -192,6 +192,23 @@ describe('the paths that hand a connection to work', () => {
         take.indexOf('return current'),
     );
   });
+  it("an exporter run's take checks the kind on every take, after a replacement too", () => {
+    // Its connections come from the run's source (`runConnections.ts`,
+    // pinned above); the exporter's kind is checked on each one taken.
+    const text = fs.readFileSync(
+      path.join(ROOT, 'src/lib/scriptRuns/exporterContext.ts'),
+      'utf8',
+    );
+    const take = text.slice(
+      text.indexOf('const take = async'),
+      text.indexOf('const contextOn'),
+    );
+    const opened = take.indexOf('current = await open()');
+    const checked = take.indexOf('admitOnKind(');
+    assert.ok(opened > 0);
+    assert.ok(checked > opened);
+    assert.ok(checked < take.indexOf('return current'));
+  });
   it('getConnection checks the one kind before it resolves, builds or hands on', () => {
     const text = fs.readFileSync(
       path.join(ROOT, 'src/embeddable/BaseMcpServer.ts'),

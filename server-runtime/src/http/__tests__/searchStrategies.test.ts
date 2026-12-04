@@ -43,6 +43,9 @@ const savedEnv = { ...process.env };
 let standIn: AdtStandIn;
 beforeEach(async () => {
   standIn = await adtStandIn();
+  // The cases state the SQL line break by the CLI or not at all: the
+  // caller's own environment decides nothing (restored in afterEach).
+  delete process.env.SAP_SQL_LINE_BREAK;
 });
 afterEach(async () => {
   await standIn.close();

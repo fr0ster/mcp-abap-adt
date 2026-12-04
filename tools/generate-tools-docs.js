@@ -143,7 +143,8 @@ function requireFreshBuild(distEntry) {
 
 /**
  * The level a tool is listed under when the folder of its module names none
- * (a `low` module served by the high group): its handler group's.
+ * (a `low` module served by the high group) and its tool carries no
+ * `[read-only]` tag (a tagged one is a read): its handler group's.
  */
 const GROUP_LEVELS = {
   ReadOnlyHandlersGroup: 'readonly',
@@ -151,6 +152,9 @@ const GROUP_LEVELS = {
   SystemHandlersGroup: 'readonly',
   DataHandlersGroup: 'readonly',
   BackgroundRunHandlersGroup: 'readonly',
+  // A script run's tools: RunScript, whose program writes in the full set,
+  // is high; its stop and its read carry [read-only] and are placed by it.
+  ScriptRunHandlersGroup: 'high',
   HighLevelHandlersGroup: 'high',
   RuntimeRunHandlersGroup: 'high',
   // abapGit's reads sit under readonly/, its writes under high/: the folder decides.
@@ -277,9 +281,13 @@ function documentedTool(definition, groupName, moduleOf) {
   const [objectFolder, folderLevel] = path
     .relative(DIST_HANDLERS, file)
     .split(path.sep);
+  // The folder decides; where it names no level, the tool's own tag does
+  // (a `[read-only]` tool is a read), else its group's level.
   const level = LEVELS.includes(folderLevel)
     ? folderLevel
-    : GROUP_LEVELS[groupName];
+    : String(definition.description).startsWith('[read-only] ')
+      ? 'readonly'
+      : GROUP_LEVELS[groupName];
   if (level === undefined) {
     throw new Error(`${groupName} has no level on the page`);
   }

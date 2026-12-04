@@ -446,6 +446,81 @@ their answers are kept is the host's: a strategy.
   and read the instance's port (`HandlerContext.backgroundRuns`: the strategy and the call's
   caller). A handle that is not a non-empty string of at most 512 characters names no run.
 
+### Script runs: the owner (26.2.0)
+
+A script run ([Script runs](../../../docs/user-guide/SCRIPT_RUNS.md)) is a model's JavaScript
+program run in a child process of its own (QuickJS) that calls the session's tools. lib holds the
+contracts and the run's machinery; the store and the runner are `@mcp-abap-adt/script-runs`,
+which an embedder installs only to offer scripts (it installs on Node 22; scripts run on Node
+22.13 or later, for `--permission`).
+
+- **The owner of a process's runs** is one `ScriptRunOwner` (`@mcp-abap-adt/lib/embeddable`),
+  built from a store (`IScriptRuns`: `reserve`, `begin`, `finish`, `get`, `list`, `discard`;
+  `reserve` takes the run's owner, and `get`, `list` and `discard` are checked against the caller
+  as owner; `begin` and `finish` take only a handle — the owner's own steps for a run it holds,
+  never a caller's; every method may answer a promise) and a runner
+  (`ScriptRunner`: how a child is launched and its messages read). Build it **once per process**
+  and hand the same one to every instance, so a run started on one instance is read and stopped
+  on another. `@mcp-abap-adt/script-runs`' `scriptRunOwner({ prefix? })` builds it over its
+  `InMemoryScriptRuns` (16 runs per owner, the handle the `prefix` and 128 random bits) and its
+  runner, the launch configuration resolved once, there; it answers `undefined` on a Node that
+  cannot launch the runner (`scriptRunsSupported()`), and an instance without an owner lists no
+  script tool. An owner over a store of your own: `new ScriptRunOwner({ store, runner:
+  scriptRunner(launchConfiguration()) })`.
+- **The options of `EmbeddableMcpServer`:**
+
+  ```typescript
+  import { scriptRunOwner } from '@mcp-abap-adt/script-runs';
+
+  const scriptRuns = scriptRunOwner(); // once per process; undefined before Node 22.13
+
+  const server = new EmbeddableMcpServer({
+    connection,
+    freshConnection: async () => buildMyConnection(), // each run opens its own connection
+    ...(scriptRuns !== undefined && {
+      scriptRuns: { owner: scriptRuns, tools: 'full', scope: 'all' },
+    }),
+    scriptRunPrincipal: 'user-42', // your binding to your own authentication
+  });
+  ```
+
+  `tools` states which script-run tools are added beside a registry that carries none: `'full'`
+  (`RunScript`, `StopScript`, `GetScriptRun`) or `'compact'` (`HandlerScriptRun`,
+  `HandlerScriptStop`, `HandlerScriptGet`); `scope: 'reads'` tags `RunScript` `[read-only]`, for
+  a registry whose tools change nothing. The server infers neither from the registry's names. **A
+  statement beside a registry that already carries the script tools** (every shipped set does) is
+  ignored: that registry is served as it is.
+- **The owner of a run** is the system (the injected connection's URL, else the `system` option),
+  client `''` and `scriptRunPrincipal` — the principal you state for the session. Runs are kept,
+  read and stopped per principal, so give each of your users a different one; without it
+  `RunScript` is refused `script_owner_unknown`. Beside it, the SAP user the injected connection
+  authenticates as (`systeminformation`) is read at the start, and the run's own connection,
+  from `freshConnection`, must authenticate as the same SAP user — else the run fails
+  `script_owner_mismatch`; a SAP user that cannot be read refuses the start
+  (`script_owner_unknown`). Without `freshConnection` a run fails `fresh_connection_unavailable`.
+- **What a script may call** is the session's tools as the instance registered them from its
+  registry's entries, less the exclusions (session-bound, batch, envelope, debugger,
+  background-run and script tools; `state_handle` and `background` refused). **A registry's own
+  tools** — ones it registers itself in `registerAllTools`, with no `HandlerEntry` — are not in
+  that map, so no script reaches them.
+- **Failures read your way.** A script's calls read failures with the instance's
+  `failureReader()`, taken at the run's start: a server that overrode `readFailure` overrides
+  `failureReader()` now, which `readFailure` calls too, so both paths read them its way.
+- **Ends.** The instance's session-ending close (`closeInstance`: its transport's close, or yours)
+  stops the runs that instance started (`stopped_by: 'session_closed'`); a run's own connections
+  are not the instance's, so nothing else of the instance ends them. **The process's shutdown is
+  yours**: call `owner.killAll()` — every run stopped (`host_shutdown`) and every child killed,
+  synchronously, idempotent — or hand the owner to lib's shutdown, `installShutdownSequence({
+  scriptRuns: owner, … })` or `logOffAtOnce(owner)` (`@mcp-abap-adt/lib/state`), which kill the
+  children at the shutdown's start and again at the forced close.
+- **A connection without `flushGoodbye()`.** A run tracks each of its connections' logoff to its
+  completion, and keeps one whose logoff did not complete owned; a logoff that failed is recorded
+  in `cleanup_failures`, the run's SAP session then ends by SAP's own timeout, and its locks with
+  it — the server does not send it again. A
+  connection you give without `flushGoodbye()` cannot show its completion: it is released from
+  the run's ownership once its logoff is written and answered, with no `cleanup_failures` entry,
+  while that logoff may still be in flight.
+
 ### Batch mode: the owner
 
 Batch mode records each single-request tool call instead of sending it, and sends the recorded calls

@@ -15,6 +15,7 @@ import {
   defineTool,
   type HandlerEntry,
 } from '../../handlers/index';
+import { excludedFromScripts } from '../../scriptRuns/eligibility';
 import {
   TOOL_DEFINITION as HandlerDebugBatch_Tool,
   handleHandlerDebugBatch,
@@ -42,12 +43,12 @@ import {
  * hands a `(context, args)` handler the call's context.
  */
 export function compactDebugEntries(): HandlerEntry[] {
-  return [
+  return excludedFromScripts('debugger', [
     defineTool(HandlerDebugBreakpoints_Tool, handleHandlerDebugBreakpoints),
     defineTool(HandlerDebugSession_Tool, handleHandlerDebugSession),
     defineTool(HandlerDebugStep_Tool, handleHandlerDebugStep),
     defineTool(HandlerDebugMaintain_Tool, handleHandlerDebugMaintain),
-  ];
+  ]);
 }
 
 export class CompactDebugHandlersGroup extends BaseHandlerGroup {
@@ -64,7 +65,9 @@ export class CompactDebugHandlersGroup extends BaseHandlerGroup {
  * stop's connection and is listed in `DEBUGGER_OWN_CONNECTION_TOOLS`.
  */
 export function compactDebugBatchEntries(): HandlerEntry[] {
-  return [defineTool(HandlerDebugBatch_Tool, handleHandlerDebugBatch)];
+  return excludedFromScripts('debugger', [
+    defineTool(HandlerDebugBatch_Tool, handleHandlerDebugBatch),
+  ]);
 }
 
 export class CompactDebugBatchHandlersGroup extends BaseHandlerGroup {

@@ -11,18 +11,19 @@ import {
   type HandlerContext,
   type HandlerEntry,
 } from '../../handlers/index';
+import { excludedFromScripts } from '../../scriptRuns/eligibility';
 import {
   TOOL_DEFINITION as HandlerSession_Tool,
   handleHandlerSession,
 } from './handleHandlerSession';
 
 export function compactLongSessionEntries(): HandlerEntry[] {
-  return [
+  return excludedFromScripts('session', [
     {
       ...defineTool(HandlerSession_Tool, handleHandlerSession),
       connectionless: true as const,
     },
-  ];
+  ]);
 }
 
 export class CompactLongSessionHandlersGroup extends BaseHandlerGroup {

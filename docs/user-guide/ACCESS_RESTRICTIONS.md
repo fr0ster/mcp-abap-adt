@@ -128,6 +128,8 @@ does not see it and cannot call it. No call checks a deny list.
   `where_used` takes no deniable object type: the 23.x entries `HandlerWhereUsed.<TYPE>` match
   nothing and are named in the start line, and nothing replaces them.
 - A batch can record only registered tools and values: a denied one cannot be recorded.
+- A script can call only registered tools and values: a denied one is refused to it as to the
+  model ([Script runs](#script-runs)).
 - **The prompts follow the deny list.** A prompt lists the `object_type` values whose tools are
   registered: `CreateClass` or `HandlerCreate.CLASS` removes `class` from `create`;
   `HandlerLock.CLASS` removes `class` (and every class include) from compact `update`;
@@ -303,6 +305,30 @@ Each server writes one line on stderr at start (a pooled http server once):
 
 It names counts, the package-tree read when a subtree entry is configured, and the deny
 entries that match nothing in this binary.
+
+## Script runs
+
+A script ([Script runs](SCRIPT_RUNS.md), new in 26.2.0) reaches nothing the model could not. Its
+calls go through **the same admission** as a model's call — one function on both paths: the
+session's tool set (the deny lists already applied, so a denied tool or value is not there), the
+raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit
+admission — and a refusal reaches the script as the same answer the model would get. The script
+side only adds refusals: the session-bound, batch, envelope, debugger, background-run and script
+tools are not callable from a script, and `state_handle` and `background` are refused on every
+call.
+
+The restrictions a run checks are the ones the server started with. They are fixed for the
+process, so a run keeps them for its life; changing them takes a restart, which ends every run.
+
+**The script tools are names a deny list takes like any other**: `RunScript`, `GetScriptRun`,
+`StopScript`, and in the compact binaries `HandlerScriptRun`, `HandlerScriptGet`,
+`HandlerScriptStop`. Denying `RunScript` (`HandlerScriptRun`) keeps scripts out of that server;
+the other two then have nothing to read or stop. The names are new in 26.2.0, so no deny list
+written before names them, except through a prefix (`Run*` denies `RunScript`, `Get*`
+`GetScriptRun`). A list that denies the write tools one by one does not deny a script calling the
+ones it leaves; it needs no new entry for that, since a script reaches only what the list left.
+A list meant to keep programs the model writes off the server adds `RunScript`
+(`HandlerScriptRun`).
 
 ## Embedding
 

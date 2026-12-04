@@ -18,6 +18,7 @@ export const ROOT = repositoryRoot(__dirname);
 export const RELEASE_DIRS: readonly string[] = [
   '.',
   'background-runs-memory',
+  'script-runs',
   'responsible-rules',
   'compact-readonly-entries',
   'compact-modify',

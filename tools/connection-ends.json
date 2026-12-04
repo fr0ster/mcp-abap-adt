@@ -22,6 +22,13 @@
   },
   {
     "file": "src/embeddable/BaseMcpServer.ts",
+    "function": "scriptRunSource",
+    "site": "openFreshConnection",
+    "end": "at the script run's cleanup: closeOwnedConnections(run) logs it off, with every connection the run owns (runAsOwner(run): owned by the run, not the instance, so no instance's terminal close or eviction cuts it); kept owned until its logoff completed (retainUntilLogoffCompleted), so the process's logoffs (forceClose: logOffAtOnce at shutdown, the forced close) still reach it; none is opened once the run is latched (latch(run) at a stop, else on entering cleanup) \u2014 openFreshConnection refuses (ClosedInstanceRefusal), and own() ends and refuses any connection recorded for a latched owner",
+    "why": "a script run's main connection (spec \u00a75.3, \u00a75.6), opened from the starting session's settings at the run's start; the run's calls work on it"
+  },
+  {
+    "file": "src/embeddable/BaseMcpServer.ts",
     "function": "BaseMcpServer.entries",
     "site": "WeakMap<IAbapConnection, BuiltConnection>",
     "end": "none needed: keyed weakly; the entry it names counts the calls handed its connection, and a replaced entry ends its connection when the count reaches zero",

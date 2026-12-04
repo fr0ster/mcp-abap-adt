@@ -239,7 +239,7 @@ Each step accumulates results in `TState`, providing full audit trail of the ope
 |:---|:---|
 | **Responsibility** | MCP protocol adapter -- translates MCP tool calls into ADT client operations |
 | **Runtime role** | Primary application entry point; one composition root per binary |
-| **Packages** | `@mcp-abap-adt/server-runtime` (`server-runtime/`, no command): the launch code of the three transports; `@mcp-abap-adt/core` (`server/`, `mcp-abap-adt`: stdio), `@mcp-abap-adt/http` (`http/`, `mcp-abap-adt-http`: Streamable HTTP), `@mcp-abap-adt/sse` (`sse/`, `mcp-abap-adt-sse`: HTTP+SSE), each its bin and version over the runtime, on `@mcp-abap-adt/lib`, `@mcp-abap-adt/background-runs-memory` and `@mcp-abap-adt/responsible-rules`; the compact and `-ro` packages are one call each of the runtime's `main` of their transport with another tool set (Composition Roots below) — twelve binaries in all, none depending on another |
+| **Packages** | `@mcp-abap-adt/server-runtime` (`server-runtime/`, no command): the launch code of the three transports; `@mcp-abap-adt/core` (`server/`, `mcp-abap-adt`: stdio), `@mcp-abap-adt/http` (`http/`, `mcp-abap-adt-http`: Streamable HTTP), `@mcp-abap-adt/sse` (`sse/`, `mcp-abap-adt-sse`: HTTP+SSE), each its bin and version over the runtime, on `@mcp-abap-adt/lib`, `@mcp-abap-adt/background-runs-memory`, `@mcp-abap-adt/script-runs` and `@mcp-abap-adt/responsible-rules`; the compact and `-ro` packages are one call each of the runtime's `main` of their transport with another tool set (Composition Roots below) — twelve binaries in all, none depending on another |
 | **Dependencies** | All packages above + `@modelcontextprotocol/sdk`, `zod`; `@mcp-abap-adt/auth-broker` and `@mcp-abap-adt/auth-stores` are `server-runtime`'s dependencies, so every server installs them, and only its stdio paths (`/stdio`, `/stdio/server`, `/auth`) load them |
 
 #### The three packages and their connection sources
@@ -546,6 +546,56 @@ the lock SAP's text is the authority its hash is compared with.
 > Where the identity behind a call comes from is a separate question, and since 10.1.0 it has one answer. `masterLanguage`, `responsible` and `masterSystem` are read from the request scope when a scope carries them, and from the process-wide system context otherwise. A host that serves several SAP users side by side wraps each run in `runWithRequestContext`; a stdio session carries no scope and keeps the process context, unchanged. The singleton cache remains the fallback, not the source: a concurrent host that relied on it saw every create attributed to whichever user wrote it last.
 >
 > Since 10.2.0 there is a third source, and it is last. When a call still has no `responsible` or `masterSystem` and its connection is to ABAP Cloud, the library asks the system once per connection and fills only what is absent. A key the scope carries wins even when its value is `undefined`, because carrying it is how a host says this request has none. On-premise nothing is asked and nothing is filled. A host can pass its own resolver, or `null` to switch the whole thing off.
+
+
+#### Script runs (26.2.0)
+
+A model's JavaScript program runs outside the server's event loop and calls the session's tools
+through the same admission as the model's own calls
+([Script runs](../user-guide/SCRIPT_RUNS.md)). Three parts:
+
+| Part | Where | What it does |
+|:---|:---|:---|
+| The tools and the run | lib, `src/lib/scriptRuns/` (`RunScript` / `GetScriptRun` / `StopScript` in `src/handlers/script_run/`, compact `HandlerScript*` in `src/lib/compact/scriptRuns/`) | `ScriptRunOwner` holds every run of the process from its reservation until the store kept its final record, its children, and the per-owner limit through the store (`IScriptRuns`); one state machine per run (`starting` → `running` → `finishing` → cleanup → `finished` / `failed` / `stopped`, a stop winning at every phase before cleanup) |
+| The store and the runner | `@mcp-abap-adt/script-runs` (`script-runs/`) | `InMemoryScriptRuns` (16 per owner, no TTL); the launch (`launchConfiguration`, resolved once at start); the runner module that runs in the child |
+| The hosts | server-runtime's launchers, `EmbeddableMcpServer` | one owner per process (`scriptRunOwner()`), handed to every instance and to the shutdown, which kills every child at its start and again when forced |
+
+- **The child process.** `child_process.fork` of the runner with `execArgv` set explicitly to
+  `--permission`, `--allow-worker` and a read grant of the runner package and its QuickJS
+  packages where `require.resolve` finds them (never the parent's flags), `env: {}`, `cwd` the
+  runner package, `stdio` the IPC channel alone (a stdio server owns stdout), JSON
+  serialisation. Node 22.13 or later; on an older Node the launchers create no owner and list no
+  script tool. Node's permission model is a second line; the trust boundary is QuickJS and the
+  runner's two host bindings, `mcp.call` and `console.log`.
+- **The worker.** Inside the child, QuickJS runs in one `worker_threads` Worker with a native
+  stack large enough (`resourceLimits.stackSizeMb`) that the guest's own 1 MB limit
+  (`setMaxStackSize`) is reached first: a deep recursion is the guest's catchable
+  `InternalError`, never a crash of the runner. The runner pumps QuickJS's jobs one at a time
+  and ends the run the moment the top-level promise settles. No timer, no instruction or memory
+  limit.
+- **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
+  `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log }`. JSON
+  data only, validated on arrival in both directions; one message in flight per run in each
+  direction — a tool call and its answer, then the next — which is the run's flow control. A
+  malformed message ends the run `failed`.
+- **The admission path.** A script's call goes through `admitAndExecute`
+  (`src/embeddable/admission/admitAndExecute.ts`), the one function a model's call runs through
+  too — the session's tool set, the raw abapGit refusals, the argument parse, the access checks,
+  the abapGit admission, the failure reader — bound to a **call site** the run builds at its start
+  from a snapshot of the starting instance and owns: the session's tools as registered, the access
+  checks, the abapGit restrictions, the system type, the starting call's request context, an
+  `InstanceState` with no idle bound and the run's own `HeldLocks`. The script dispatcher adds
+  only its exclusions: an entry marked `connectionless` or `scriptExcluded` (session, batch,
+  envelope, debugger, background runs, script), and the `state_handle` / `background`
+  arguments; a listed long tool runs in the call with its schema untouched. A new `HandlerEntry`
+  is callable from a script unless its metadata excludes it; a test classifies every registered
+  tool of every set.
+- **Connections.** From its reservation the run is a connection owner (`runAsOwner(run, …)`):
+  its main connection, opened from the starting session's settings (`openFreshConnection`), and
+  every connection a handler opens for it. An HTTP instance's eviction does not reach them; the
+  session-ending close (`closeInstance` → `cutScriptRuns`) and the shutdown do. At its end the run
+  latches new connections, logs every owned one off and tracks each logoff to its completion; one
+  that did not complete stays owned, for `forceClose` to reach.
 
 ---
 

@@ -25,6 +25,7 @@
         "../background-runs-memory/src/index.ts"
       ],
       "@mcp-abap-adt/responsible-rules": ["../responsible-rules/src/index.ts"],
+      "@mcp-abap-adt/script-runs": ["../script-runs/src/index.ts"],
       "@mcp-abap-adt/lib": ["../src/index.ts"],
       "@mcp-abap-adt/lib/handlers": ["../src/lib/handlers/index.ts"],
       "@mcp-abap-adt/lib/http-transport": ["../src/lib/httpTransport/index.ts"],

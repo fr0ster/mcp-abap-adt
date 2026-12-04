@@ -33,6 +33,11 @@ export {
 } from './LeftoverSessionHandlersGroup.js';
 export { ReadOnlyHandlersGroup } from './ReadOnlyHandlersGroup.js';
 export { RuntimeRunHandlersGroup } from './RuntimeRunHandlersGroup.js';
+export {
+  ScriptRunHandlersGroup,
+  type ScriptRunScope,
+  scriptRunEntries,
+} from './ScriptRunHandlersGroup.js';
 export { SearchHandlersGroup } from './SearchHandlersGroup.js';
 export { SystemHandlersGroup } from './SystemHandlersGroup.js';
 export {

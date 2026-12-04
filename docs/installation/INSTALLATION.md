@@ -20,7 +20,7 @@ Streamable HTTP and SSE siblings are packages of their own (`@mcp-abap-adt/http`
 | [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro) | **The read-only full server**: the `readonly` tools (with system and search), the background runs of the long reads, the leftover-session list — no high, debugger, run or resume tool. Configuration is the full server's. | `mcp-abap-adt-ro` |
 | [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact) | **The compact server**: one tool per operation, the object type in the arguments (`HandlerCreate` with `object_type`) — a short tool list for a host that cannot select tools per request — with the four debugger tools. Configuration is the full server's. | `mcp-abap-adt-compact` |
 | [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro) | **The read-only compact server**: the 17 compact tools that change nothing (`HandlerGetData` only with `--enable-data-tools`), the leftover-session list (stdio). | `mcp-abap-adt-compact-ro` |
-| [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib), [`compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify), [`background-runs-memory`](https://www.npmjs.com/package/@mcp-abap-adt/background-runs-memory), [`responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Libraries, not servers: the tool handlers, an embeddable server for your own application, the in-memory store of background runs, and the rules that name a call's responsible, user and system. | — |
+| [`@mcp-abap-adt/lib`](https://www.npmjs.com/package/@mcp-abap-adt/lib), [`compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify), [`background-runs-memory`](https://www.npmjs.com/package/@mcp-abap-adt/background-runs-memory), [`script-runs`](https://www.npmjs.com/package/@mcp-abap-adt/script-runs), [`responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Libraries, not servers: the tool handlers, an embeddable server for your own application, the in-memory store of background runs, the script runner and its store, and the rules that name a call's responsible, user and system. | — |
 
 ### How it connects
 
@@ -92,7 +92,7 @@ read for either. See [Migrating to 17.0.0](../MIGRATION-17.0.md).
 
 ## Prerequisites
 
-- **Node.js** 22 or 24, with **npm** 9 or later
+- **Node.js** 22 or 24, with **npm** 9 or later; the script runs ([Script runs](../user-guide/SCRIPT_RUNS.md)) need 22.13 or later, and on an older Node 22 the server runs without them
 - Access to an SAP ABAP system (on-premise or BTP)
 - For RFC and SNC: see the table above
 - Git only to build from source

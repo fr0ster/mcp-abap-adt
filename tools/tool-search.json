@@ -2519,6 +2519,17 @@
     ],
     "semantic": "List the version history of an ABAP program (report): who changed it, when, and in which transport request."
   },
+  "GetScriptRun": {
+    "keywords": [
+      "script run",
+      "script result",
+      "script state",
+      "run handle",
+      "my scripts",
+      "log"
+    ],
+    "semantic": "Check one of my script runs and read its result, or list my script runs."
+  },
   "GetServiceBinding": {
     "keywords": [
       "read",
@@ -3557,6 +3568,24 @@
     ],
     "semantic": "Read or analyze an ABAP profiler trace: the hit list, the statements, the database accesses."
   },
+  "HandlerScriptGet": {
+    "keywords": ["script run", "script result", "script state", "run handle"],
+    "semantic": "Check one of my script runs and read its result, or list my script runs."
+  },
+  "HandlerScriptRun": {
+    "keywords": [
+      "script",
+      "run script",
+      "JavaScript",
+      "automate",
+      "loop over tools"
+    ],
+    "semantic": "Run a JavaScript program that calls this session's tools in a loop and computes over their answers, so a long analysis is one run."
+  },
+  "HandlerScriptStop": {
+    "keywords": ["stop script", "cancel script", "discard script run"],
+    "semantic": "Stop a running script, or discard the record of a script run that has ended."
+  },
   "HandlerServiceBindingListTypes": {
     "keywords": [
       "service binding types",
@@ -4005,6 +4034,19 @@
       "test results"
     ],
     "semantic": "Run the ABAP Unit tests of a report (program) and see which pass or fail."
+  },
+  "RunScript": {
+    "keywords": [
+      "script",
+      "run script",
+      "JavaScript",
+      "program",
+      "automate",
+      "loop over tools",
+      "many tool calls",
+      "analysis"
+    ],
+    "semantic": "Run a JavaScript program that calls this session's tools in a loop and computes over their answers, so a long analysis is one run."
   },
   "RunUnitTest": {
     "keywords": [
@@ -5051,6 +5093,16 @@
       "XML"
     ],
     "semantic": "Read one file of a linked repository, as the system serializes it or as the remote holds it."
+  },
+  "StopScript": {
+    "keywords": [
+      "stop script",
+      "cancel script",
+      "kill script",
+      "discard script run",
+      "clean up"
+    ],
+    "semantic": "Stop a running script, or discard the record of a script run that has ended."
   },
   "SwitchAbapGitBranch": {
     "keywords": [

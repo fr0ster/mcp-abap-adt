@@ -13,6 +13,7 @@ import {
   handleSessionOpen,
   TOOL_DEFINITION as SessionOpen_Tool,
 } from '../../../handlers/long_session/session/handleSessionOpen';
+import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
   defineTool,
@@ -21,7 +22,7 @@ import {
 } from '../interfaces.js';
 
 export function longSessionEntries(): HandlerEntry[] {
-  return [
+  return excludedFromScripts('session', [
     {
       ...defineTool(SessionOpen_Tool, handleSessionOpen),
       connectionless: true as const,
@@ -30,7 +31,7 @@ export function longSessionEntries(): HandlerEntry[] {
       ...defineTool(SessionClose_Tool, handleSessionClose),
       connectionless: true as const,
     },
-  ];
+  ]);
 }
 
 export class LongSessionHandlersGroup extends BaseHandlerGroup {

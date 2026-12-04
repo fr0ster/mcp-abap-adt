@@ -180,12 +180,13 @@ the obligations of a server that service never runs.
 | [`@mcp-abap-adt/compact-sse`](https://www.npmjs.com/package/@mcp-abap-adt/compact-sse) | AGPL-3.0-only | The compact server over HTTP+SSE, `mcp-abap-adt-compact-sse`: `sse`'s launcher and configuration (from `server-runtime`) with the compact tool set. |
 | [`@mcp-abap-adt/server-runtime`](https://www.npmjs.com/package/@mcp-abap-adt/server-runtime) | AGPL-3.0-only | The launch code of every server: the stdio, Streamable HTTP and SSE launchers and servers, and the destination layer. **No command of its own**: every server package depends on it, so it is installed with each server; you never install it yourself. |
 | [`@mcp-abap-adt/background-runs-memory`](https://www.npmjs.com/package/@mcp-abap-adt/background-runs-memory) | Apache-2.0 | The in-memory store of background runs (`IBackgroundRuns` of the library): the servers' store, for an embedder that keeps runs in its process. Every server package depends on it. |
+| [`@mcp-abap-adt/script-runs`](https://www.npmjs.com/package/@mcp-abap-adt/script-runs) | Apache-2.0 | Script runs (new in 26.2.0): the runner of a model's JavaScript program over QuickJS in a child process, and the in-memory store of runs (`IScriptRuns` of the library). Every server package depends on it; an embedder installs it only to offer scripts. Installs on Node 22 like the servers; scripts run on Node 22.13 or later. |
 | [`@mcp-abap-adt/responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Apache-2.0 | The rules that name a call's responsible, user and system from `systeminformation` (`SystemContextRules` of the library), and the system type the binaries require. Every server package passes them; the library applies none, so an embedder opts in. |
 | [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro), [`http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro), [`sse-ro`](https://www.npmjs.com/package/@mcp-abap-adt/sse-ro) | AGPL-3.0-only | The read-only servers, `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-sse-ro`: `core`'s, `http`'s and `sse`'s launcher with the readonly tools (with system and search), the background runs of the long reads, batch mode and, on stdio, the leftover-session list — nothing that changes the system: no high, run, trace-schedule, debugger, leftover-session logoff or resume tool. |
 | [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro), [`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro), [`compact-sse-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-sse-ro) | AGPL-3.0-only | The read-only compact servers, `mcp-abap-adt-compact-ro`, `-compact-http-ro`, `-compact-sse-ro`: the 17 compact tools that change nothing, the background runs of the long reads, `HandlerBatch` and, on stdio, the leftover-session list. |
 | [`@mcp-abap-adt/compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify) | Apache-2.0 | The compact tools as libraries, split into the half that changes nothing and the half that writes (`compact-readonly-entries` was `compact-readonly` before 19.0.0). |
 
-Eighteen packages, twelve binaries: four kinds of binary — core, core-ro, compact, compact-ro — on
+Nineteen packages, twelve binaries: four kinds of binary — core, core-ro, compact, compact-ro — on
 each transport. **The binary fixes the tool set** (19.0.0; there is no `--exposition`): install the
 one for your transport and the tools you want to run a server — `@mcp-abap-adt/core`, `http` or
 `sse` (readonly, high, the debugger), their `-ro` packages (the readonly tools alone), `compact`,
@@ -287,6 +288,22 @@ running read cancels it: its session is logged off, and nothing was changed. No 
 alone). A server without background runs (an embedder without a store) lists a long tool without
 `background` and answers its read in the call.
 See [MIGRATION-24.0](docs/MIGRATION-24.0.md#callers-of-the-long-tools-background-by-default-no-timeout).
+
+### Script runs
+
+New in 26.2.0: the model writes a JavaScript program and hands it to `RunScript` (compact
+`HandlerScriptRun`); the server runs it in a process of its own, and the program calls the
+session's tools by name — `await mcp.call('GetWhereUsed', { object_type: 'CLAS', object_name:
+'ZCL_X' })` resolves to the tool's result — and returns what it found. Loops and the processing of
+answers move out of the conversation: walking a transport and collecting every object's
+where-used edges is one script. The call answers a handle at once; `GetScriptRun`
+(`HandlerScriptGet`) reads the run's state, result and `console.log` lines, `StopScript`
+(`HandlerScriptStop`) stops it or discards it once ended. A script calls only what the model
+could — the same admission, deny lists and access lists — and never the session-bound, batch,
+debugger, background-run or script tools. Runs are their SAP user's, 16 per user, with no
+timeout. The installed servers serve the tools on Node 22.13 or later; a portable
+(single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
+See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 
 ### Answers
 
@@ -678,6 +695,7 @@ operation is offered where that system's abapGit serves it:
 - **[RFC Setup](docs/installation/RFC_SETUP.md)** - RFC and SNC: the SAP NW RFC library at run time, the prebuilt RFC module and where to build one
 - **[User Guide](docs/user-guide/README.md)** - End-user docs (auth, config, tools)
 - **[Authentication & Destinations](docs/user-guide/AUTHENTICATION.md)** - Destination-based auth and service keys
+- **[Script Runs](docs/user-guide/SCRIPT_RUNS.md)** - A model's JavaScript program calling the session's tools (`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScript*`): what a script may call, the JSON rule, whose run it is, how it ends, Node 22.13 or later (not in a portable build), a worked example
 - **[Batch Mode](docs/user-guide/BATCH_MODE.md)** - The compact binaries' `HandlerBatch`: record independent calls, send them together in batch envelopes at the batch's end, read their answers by number; which calls are recorded
 - **[MCP Prompts](docs/user-guide/PROMPTS.md)** - The nine prompts (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport`) per binary and kind, their `object_type` values, how a client shows them, the refusal
 - **[Tool Search](docs/user-guide/TOOL_SEARCH.md)** - The three texts each listed tool carries — `description` for the model, `keywords` for BM25, `semantic` for vector search — and where a client reads them
@@ -1010,10 +1028,10 @@ package you install.
 
 | Packages | Licence | |
 |---|---|---|
-| `@mcp-abap-adt/lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | Apache-2.0 | [`LICENSE`](LICENSE), [`NOTICE`](NOTICE); each package's own `LICENSE` |
+| `@mcp-abap-adt/lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | Apache-2.0 | [`LICENSE`](LICENSE), [`NOTICE`](NOTICE); each package's own `LICENSE` |
 | `@mcp-abap-adt/server-runtime`, `core`, `http`, `sse`, `compact`, `compact-http`, `compact-sse` and the six `-ro` packages | AGPL-3.0-only | [`server/LICENSE`](server/LICENSE); each package's own `LICENSE` |
 
-All eighteen are published from this repository with one command, in dependency
+All nineteen are published from this repository with one command, in dependency
 order ([Release](docs/deployment/RELEASE.md)):
 
 ```bash

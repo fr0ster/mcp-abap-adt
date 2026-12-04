@@ -11,6 +11,7 @@ import {
   type HandlerContext,
   type HandlerEntry,
 } from '../../handlers/index';
+import { excludedFromScripts } from '../../scriptRuns/eligibility';
 import {
   batchActionIsConnectionless,
   TOOL_DEFINITION as HandlerBatch_Tool,
@@ -18,13 +19,13 @@ import {
 } from './handleHandlerBatch';
 
 export function compactBatchEntries(): HandlerEntry[] {
-  return [
+  return excludedFromScripts('batch', [
     {
       ...defineTool(HandlerBatch_Tool, handleHandlerBatch),
       connectionless: batchActionIsConnectionless,
       communicationBatch: true as const,
     },
-  ];
+  ]);
 }
 
 export class CompactBatchHandlersGroup extends BaseHandlerGroup {

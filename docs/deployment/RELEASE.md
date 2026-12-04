@@ -8,7 +8,7 @@ How a release of this repository is made. Two things happen, and only one of the
   which finds the full CI run of the tagged tree (it tests nothing again) and creates a GitHub
   Release with generated notes. It attaches no files.
 
-## The eighteen packages
+## The nineteen packages
 
 In publish order (`scripts/publish-all.sh`), which is dependency order. "Peers" are
 `peerDependencies` (each also in `devDependencies`, for its own build and tests):
@@ -17,22 +17,23 @@ In publish order (`scripts/publish-all.sh`), which is dependency order. "Peers" 
 |---|---|---|---|
 | `.` | `@mcp-abap-adt/lib` | — | — |
 | `background-runs-memory/` | `@mcp-abap-adt/background-runs-memory` | — | `lib` |
+| `script-runs/` | `@mcp-abap-adt/script-runs` (26.2.0; `engines` `>=22.0.0`, like the servers; scripts run on 22.13 or later) | — (`quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync`, both exactly `0.32.0`) | `lib` |
 | `responsible-rules/` | `@mcp-abap-adt/responsible-rules` | — | `lib` |
 | `compact-readonly-entries/` | `@mcp-abap-adt/compact-readonly-entries` | — | `lib` |
 | `compact-modify/` | `@mcp-abap-adt/compact-modify` | — | `lib` |
-| `server-runtime/` | `@mcp-abap-adt/server-runtime` (no bin) | — (the auth chain, `connection`, `logger`, `@modelcontextprotocol/sdk`, `express`, `dotenv`) | `lib`, `background-runs-memory`, `responsible-rules` |
-| `server/` | `@mcp-abap-adt/core` (bin `mcp-abap-adt`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules` | — |
-| `http/` | `@mcp-abap-adt/http` (bin `mcp-abap-adt-http`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules` | — |
-| `sse/` | `@mcp-abap-adt/sse` (bin `mcp-abap-adt-sse`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules` | — |
-| `compact/` | `@mcp-abap-adt/compact` (bin `mcp-abap-adt-compact`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | — |
-| `compact-http/` | `@mcp-abap-adt/compact-http` (bin `mcp-abap-adt-compact-http`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | — |
-| `compact-sse/` | `@mcp-abap-adt/compact-sse` (bin `mcp-abap-adt-compact-sse`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | — |
-| `core-ro/` | `@mcp-abap-adt/core-ro` (bin `mcp-abap-adt-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules` | — |
-| `http-ro/` | `@mcp-abap-adt/http-ro` (bin `mcp-abap-adt-http-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules` | — |
-| `sse-ro/` | `@mcp-abap-adt/sse-ro` (bin `mcp-abap-adt-sse-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules` | — |
-| `compact-ro/` | `@mcp-abap-adt/compact-ro` (bin `mcp-abap-adt-compact-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries` | — |
-| `compact-http-ro/` | `@mcp-abap-adt/compact-http-ro` (bin `mcp-abap-adt-compact-http-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries` | — |
-| `compact-sse-ro/` | `@mcp-abap-adt/compact-sse-ro` (bin `mcp-abap-adt-compact-sse-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries` | — |
+| `server-runtime/` | `@mcp-abap-adt/server-runtime` (no bin) | — (the auth chain, `connection`, `logger`, `@modelcontextprotocol/sdk`, `express`, `dotenv`) | `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` |
+| `server/` | `@mcp-abap-adt/core` (bin `mcp-abap-adt`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
+| `http/` | `@mcp-abap-adt/http` (bin `mcp-abap-adt-http`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
+| `sse/` | `@mcp-abap-adt/sse` (bin `mcp-abap-adt-sse`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
+| `compact/` | `@mcp-abap-adt/compact` (bin `mcp-abap-adt-compact`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | — |
+| `compact-http/` | `@mcp-abap-adt/compact-http` (bin `mcp-abap-adt-compact-http`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | — |
+| `compact-sse/` | `@mcp-abap-adt/compact-sse` (bin `mcp-abap-adt-compact-sse`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | — |
+| `core-ro/` | `@mcp-abap-adt/core-ro` (bin `mcp-abap-adt-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
+| `http-ro/` | `@mcp-abap-adt/http-ro` (bin `mcp-abap-adt-http-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
+| `sse-ro/` | `@mcp-abap-adt/sse-ro` (bin `mcp-abap-adt-sse-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules` | — |
+| `compact-ro/` | `@mcp-abap-adt/compact-ro` (bin `mcp-abap-adt-compact-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries` | — |
+| `compact-http-ro/` | `@mcp-abap-adt/compact-http-ro` (bin `mcp-abap-adt-compact-http-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries` | — |
+| `compact-sse-ro/` | `@mcp-abap-adt/compact-sse-ro` (bin `mcp-abap-adt-compact-sse-ro`) | `server-runtime`, `lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries` | — |
 
 **No binary package depends on another binary package**, and `lib` is in `dependencies` of the
 twelve binary packages only: every package below them takes it as a peer, so one install tree
@@ -53,8 +54,8 @@ so that no package goes out on top of a dependency that is missing.
 The version bump goes into the pull request that carries the change — there are no release
 branches.
 
-1. **Bump every manifest** — the eighteen above — and in each, the ranges on sibling packages
-   (`@mcp-abap-adt/lib`, `background-runs-memory`, `responsible-rules`, `server-runtime`,
+1. **Bump every manifest** — the nineteen above — and in each, the ranges on sibling packages
+   (`@mcp-abap-adt/lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `server-runtime`,
    `compact-readonly-entries`, `compact-modify`), in `dependencies`, `peerDependencies` and
    `devDependencies` alike, so they accept the new versions. A manifest left at an old version is silently skipped by the
    publish script ("already on npm"). Then refresh the lockfile:
@@ -86,16 +87,17 @@ branches.
    npm ci --ignore-scripts   # as the workflows do: no dependency's install script runs
    npm run prepare           # only to install this checkout's git hook (husky): it runs
                              # `biome check --staged` on the staged files, then the build
-   npm run build          # all eighteen packages
+   npm run build          # all nineteen packages
    npm run test:check
    npm test               # every package's suites, once
-   npm run test:install   # binSmoke (packs all eighteen, installs them, runs the twelve bins)
+   npm run test:install   # binSmoke (packs all nineteen, installs them, runs the twelve bins)
                           # and the install matrix (one lib per process in every layout)
    npm --prefix server-runtime run test:check
    npm --prefix server run test:check
    npm --prefix http run test:check
    npm --prefix sse run test:check
    npm --prefix background-runs-memory run test:check
+   npm --prefix script-runs run test:check
    npm --prefix responsible-rules run test:check
    ```
    With Docker, the images as CI builds them — every package packed into one directory, then:
@@ -104,7 +106,7 @@ branches.
    ```
 5. **Rehearse the publish**:
    ```bash
-   npm run release:dry    # must end with "Published: 18  Skipped: 0"
+   npm run release:dry    # must end with "Published: 19  Skipped: 0"
    ```
 6. **Merge and tag**: keep the change's pull request up to date with `main`, then run the full
    matrix — pushes never run it; `npm run pr:matrix -- <PR number>` does (it marks the PR
@@ -146,10 +148,10 @@ branches.
    npm run release:verify               # the root package.json's version
    npm run release:verify -- <version>  # another one
    ```
-   `scripts/verify-registry.mjs` takes the eighteen packages from `scripts/publish-all.sh` and
+   `scripts/verify-registry.mjs` takes the nineteen packages from `scripts/publish-all.sh` and
    checks each `<name>@<version>` with `npm view`. While any is not visible yet it says
    `not visible yet` with the count and exits `2`: the registry can lag a few minutes behind a
-   publish, so run it again (it does not wait itself). Then it installs all eighteen together
+   publish, so run it again (it does not wait itself). Then it installs all nineteen together
    into a fresh temporary directory outside the repository (`npm install --ignore-scripts`),
    fails on any `"link": true` in the lockfile and on any package not resolved from
    `https://registry.npmjs.org/`, reports the installed `adt-clients`, `adt-strategies` and
@@ -224,7 +226,7 @@ branches.
   what differs between operating systems, Linux for what differs between Node versions — each
   the light run's steps plus `npm run test:install`; once, in `release-checks` (Ubuntu / Node 22),
   `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of
-  all eighteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
+  all nineteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
   twelve bins' `--version` and `--help`, and the twelve Docker images built from those tarballs
   and checked (`scripts/ci/check-images.mjs`); `meaning-vectors`; and `merge-ready` — the one
   check the ruleset requires —, which fails unless every job passed. The Glama reference images

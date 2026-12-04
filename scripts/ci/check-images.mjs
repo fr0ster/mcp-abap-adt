@@ -2,7 +2,7 @@
 // Builds the Docker image of each server variant from the checkout's `npm pack`
 // tarballs and checks it — in CI (ci.yml, release.yml) and by hand:
 //
-//   npm pack --pack-destination <dir> . ./background-runs-memory ./responsible-rules … (every package)
+//   npm pack --pack-destination <dir> . ./background-runs-memory ./script-runs ./responsible-rules … (every package)
 //   node scripts/ci/check-images.mjs --tarballs <dir> [--tag <tag>] [--keep-images] [variant …]
 //
 // Every image: each package of the release in it was installed from its

@@ -23,6 +23,11 @@ export type ServerRefusalCode =
   | 'background_run_not_available'
   | 'background_run_running'
   | 'background_run_limit'
+  | 'script_runs_unavailable'
+  | 'script_owner_unknown'
+  | 'script_run_limit'
+  | 'script_run_not_available'
+  | 'script_run_discard_failed'
   | 'system_lookup_failed'
   | 'cloud_without_systeminformation'
   | 'system_user_unknown'
@@ -203,6 +208,41 @@ export const BACKGROUND_RUN_NOT_AVAILABLE_WORDS =
 /** A discard of a run still running: it cannot be stopped. */
 export const BACKGROUND_RUN_RUNNING_WORDS =
   'this background run is still running and cannot be discarded here: a started code run runs to its end; discard it once it has finished';
+
+/**
+ * A script run whose owner has no system (spec §5.1): an injected connection
+ * that answers no URL while the host stated no `system`, or no connection at
+ * all — a run is kept only for a known system. Nothing was reserved.
+ */
+export const SCRIPT_RUNS_UNAVAILABLE_WORDS =
+  'script runs are not available here: the system a run would be kept for is not known (the connection the host gave answers no URL and the host stated no system, or there is no connection); nothing was reserved';
+
+/**
+ * A script run whose owner has no user (spec §5.1): the SAP user the session
+ * authenticates as could not be established, or the embedder stated no
+ * principal for the session. Nothing was reserved.
+ */
+export const SCRIPT_OWNER_UNKNOWN_WORDS =
+  'script runs are kept only for a known user: the SAP user this session authenticates as could not be established (or the host stated no principal for this session); nothing was reserved';
+
+/**
+ * A handle that names no script run of the caller's: unknown, someone
+ * else's or no handle at all — the same words for each.
+ */
+export const SCRIPT_RUN_NOT_AVAILABLE_WORDS =
+  'no script run of yours with this handle is available';
+
+/** A discard of an ended script run the store refused: nothing changed. */
+export const SCRIPT_RUN_DISCARD_FAILED_WORDS =
+  'the store refused to discard this script run: it stays readable and can be discarded again';
+
+/**
+ * A script run beyond the caller's limit (reserved, starting, running and
+ * kept): the limit, and the tool that discards an ended run.
+ */
+export function scriptRunLimitWords(limit: number, stopTool: string): string {
+  return `script run refused: you hold ${limit} script runs (starting, running and kept), the limit; discard an ended one with ${stopTool} first; nothing was reserved`;
+}
 
 /**
  * A call whose system gave no information where it must (ABAP Cloud, which
@@ -442,6 +482,7 @@ type WordedCode =
   | 'system_type_conflict'
   | 'destination_refused'
   | 'background_run_limit'
+  | 'script_run_limit'
   | 'batch_not_recordable'
   | 'batch_other_kind'
   | 'batch_parts_mismatch'
@@ -497,6 +538,10 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   background_runs_unavailable: BACKGROUND_RUNS_UNAVAILABLE_WORDS,
   background_run_not_available: BACKGROUND_RUN_NOT_AVAILABLE_WORDS,
   background_run_running: BACKGROUND_RUN_RUNNING_WORDS,
+  script_runs_unavailable: SCRIPT_RUNS_UNAVAILABLE_WORDS,
+  script_owner_unknown: SCRIPT_OWNER_UNKNOWN_WORDS,
+  script_run_not_available: SCRIPT_RUN_NOT_AVAILABLE_WORDS,
+  script_run_discard_failed: SCRIPT_RUN_DISCARD_FAILED_WORDS,
   system_lookup_failed: SYSTEM_LOOKUP_FAILED_WORDS,
   cloud_without_systeminformation: CLOUD_WITHOUT_SYSTEMINFORMATION_WORDS,
   system_user_unknown: SYSTEM_USER_UNKNOWN_WORDS,
@@ -547,7 +592,8 @@ export class ServerRefusal extends Error {
   /**
    * `destination_refused` in vetted words: a parameter's label and the
    * user's own input (a path they gave) — never a file's content.
-   * `background_run_limit` in `backgroundRunLimitWords`.
+   * `background_run_limit` in `backgroundRunLimitWords`;
+   * `script_run_limit` in `scriptRunLimitWords`.
    * `batch_not_recordable` in `batchNotRecordableWords` or
    * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
@@ -572,6 +618,7 @@ export class ServerRefusal extends Error {
             code === 'destination_refused' ||
             code === 'system_type_conflict' ||
             code === 'background_run_limit' ||
+            code === 'script_run_limit' ||
             code === 'batch_not_recordable' ||
             code === 'batch_other_kind' ||
             code === 'batch_parts_mismatch' ||

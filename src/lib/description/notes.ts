@@ -73,6 +73,16 @@ export const sourcePartUpdate: Note = new Note(
   "Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.",
 );
 
+/**
+ * RunScript: how the program calls a tool, and which tools of the session
+ * it cannot call (spec §8, §6.2): the session-bound ones, the background-run
+ * tools and the script tools.
+ */
+export const scriptCallableTools: Note = new Note(
+  minted,
+  'In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.',
+);
+
 /** Whether and how `tool` runs in batch mode. */
 export function batchable(tool: string): Note {
   return new Note(minted, batchSentence(tool));

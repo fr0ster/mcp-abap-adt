@@ -170,9 +170,12 @@ export interface PinCase {
    *   once that logoff has arrived, so it is among them;
    * - `background-runs`: before the case's own call, every
    *   background run its `before` steps started has ended (its answer kept)
-   *   and its session's logoff has arrived, outside the case's window.
+   *   and its session's logoff has arrived, outside the case's window;
+   * - `script-runs`: likewise for the script runs its `before` steps
+   *   started: each has its terminal record asked of the store and its own
+   *   connection's logoff has arrived, before the case's own call.
    */
-  settle?: 'own-session' | 'background-runs';
+  settle?: 'own-session' | 'background-runs' | 'script-runs';
   expected: readonly PinnedRequest[] | 'none' | 'nothing-sent';
   ran?: (answer: McpResult) => void;
 }
@@ -687,6 +690,14 @@ export async function recordCase(
         const runLogoff = arrivalOf(stand, (request) => isLogoff(request.url));
         between = async () => {
           await server.runsEnded();
+          await runLogoff;
+        };
+      }
+      if (c.settle === 'script-runs') {
+        // Armed before the steps: the logoff of the script run they start.
+        const runLogoff = arrivalOf(stand, (request) => isLogoff(request.url));
+        between = async () => {
+          await server.scriptRunsEnded();
           await runLogoff;
         };
       }

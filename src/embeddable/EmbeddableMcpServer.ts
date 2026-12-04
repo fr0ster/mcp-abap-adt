@@ -31,6 +31,7 @@ import type {
   SystemContextResolver,
   SystemContextRules,
 } from '../lib/requestSystemResolution.js';
+import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
 import type { ReadBufferScope } from '../lib/sourceParts/readBuffer.js';
@@ -45,6 +46,15 @@ const DEFAULT_VERSION = process.env.npm_package_version ?? '1.0.0';
 /**
  * Options for EmbeddableMcpServer
  */
+/** An embedder's script runs: its owner and the script-run tools it states. */
+export interface EmbedderScriptRuns {
+  readonly owner: ScriptRunOwner;
+  /** The full names (`RunScript`, …) or the compact ones (`HandlerScriptRun`, …). */
+  readonly tools: 'full' | 'compact';
+  /** `reads`: the run tagged `[read-only]`, as in the `-ro` sets; `all` otherwise. */
+  readonly scope: 'all' | 'reads';
+}
+
 /** The options of {@link EmbeddableMcpServer} whichever registry it serves. */
 export interface EmbeddableMcpServerBaseOptions {
   /**
@@ -85,6 +95,35 @@ export interface EmbeddableMcpServerBaseOptions {
    * long tool answers in the call.
    */
   backgroundRuns?: IBackgroundRuns;
+  /**
+   * The process's script runs (`RunScript`, `StopScript`, `GetScriptRun`, or
+   * compact's `HandlerScriptRun`, `HandlerScriptStop`, `HandlerScriptGet`):
+   * `owner` is one `ScriptRunOwner` you create from a store (`IScriptRuns` —
+   * `@mcp-abap-adt/script-runs`' `scriptRunOwner()` builds it over
+   * `InMemoryScriptRuns` and that package's runner) and hand to every
+   * instance you make, so a run started on one is read and stopped on
+   * another. Each run works on a connection of its own, from
+   * `freshConnection`. The instance's session-ending close stops the runs it
+   * started; your process's shutdown calls `owner.killAll()`, which ends
+   * every run's child at once.
+   *
+   * `tools` and `scope` state which script-run tools are added beside a
+   * registry that carries none (yours, or the default one): the full names
+   * or the compact ones, and `scope` `reads` tagging the run `[read-only]`
+   * where your tools change nothing. The server infers neither from the
+   * registry's names; a registry that already carries them (a shipped set)
+   * is served as it is. Without `scriptRuns`, no script-run tool is listed.
+   */
+  scriptRuns?: EmbedderScriptRuns;
+  /**
+   * The principal you state for this instance's session: a script run's
+   * owner's user (with the system — the connection's URL, else `system` —
+   * and client `''`). It is your binding to your own authentication: runs
+   * are kept, read and stopped per principal, so give each user of yours a
+   * different one. Without it, `RunScript` is refused
+   * (`script_owner_unknown`).
+   */
+  scriptRunPrincipal?: string;
   /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
@@ -389,6 +428,16 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       }),
       ...(options.backgroundRuns !== undefined && {
         backgroundRuns: options.backgroundRuns,
+      }),
+      ...(options.scriptRuns !== undefined && {
+        scriptRunOwner: options.scriptRuns.owner,
+        scriptRunTools: {
+          tools: options.scriptRuns.tools,
+          scope: options.scriptRuns.scope,
+        },
+      }),
+      ...(options.scriptRunPrincipal !== undefined && {
+        scriptRunPrincipal: options.scriptRunPrincipal,
       }),
       ...(options.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: options.sapAnswerStrategy,

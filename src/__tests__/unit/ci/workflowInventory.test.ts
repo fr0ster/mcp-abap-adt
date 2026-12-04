@@ -207,6 +207,7 @@ const LIGHT_STEPS = [
   'Run Biome lint (compact-readonly-entries)',
   'Run Biome lint (compact-modify)',
   'Run Biome lint (background-runs-memory)',
+  'Run Biome lint (script-runs)',
   'Run Biome lint (responsible-rules)',
   'Run Biome lint (server-runtime)',
   'Run Biome lint (compact-http)',
@@ -225,6 +226,7 @@ const LIGHT_STEPS = [
   'Type-check http tests',
   'Type-check sse tests',
   'Type-check background-runs-memory tests',
+  'Type-check script-runs tests',
   'Type-check responsible-rules tests',
 ];
 
@@ -233,6 +235,7 @@ const ONCE_STEPS = [
   'Security audit (moderate+)',
   'Verify the packages can be created',
   'Test package installation (Unix)',
+  'Run a script from a packed install',
   'Build and check the Docker images',
 ];
 
@@ -735,6 +738,48 @@ for (const file of TESTING) {
     });
   });
 }
+
+/**
+ * Script runs (spec §3.6, §9): the runner's suites (`script-runs/src`) run
+ * in the `npm test` of every active cell — the light run's ubuntu/22, and in
+ * a full run Linux on Node 22 and 24, macOS and Windows on Node 22 — and a
+ * full run runs a script from a clean install of packed tarballs
+ * (`scripts/ci/script-runs-install.mjs`) once, in release-checks.
+ */
+describe('ci.yml runs the script runner in every cell and from a packed install', () => {
+  const lines = read('ci.yml');
+
+  it('npm test runs under the plain cell gate, so in every active cell', () => {
+    const body = step(jobLines(lines, 'build-and-test'), 'Run tests').map(
+      (line) => line.trim(),
+    );
+    assert.deepStrictEqual(
+      body.filter((line) => line.startsWith('if:')),
+      ["if: env.RUN_CELL == 'true'"],
+    );
+  });
+
+  it('the packed-install step runs in release-checks, ungated, and only there', () => {
+    const body = step(
+      jobLines(lines, 'release-checks'),
+      'Run a script from a packed install',
+    ).map((line) => line.trim());
+    assert.deepStrictEqual(
+      body.filter((line) => line.startsWith('if:')),
+      [],
+    );
+    assert.ok(body.includes('run: node scripts/ci/script-runs-install.mjs'));
+    assert.equal(
+      lines.filter((line) => line.includes('script-runs-install.mjs')).length,
+      1,
+    );
+  });
+});
+
+it("the runner's suites are a test root of npm test", () => {
+  const list = readFileSync(join(ROOT, 'tools', 'node-test-list.mjs'), 'utf8');
+  assert.ok(list.includes("  'script-runs/src',\n"));
+});
 
 it('the install matrix suite skips only on SKIP_INSTALL_MATRIX=true', () => {
   const source = readFileSync(

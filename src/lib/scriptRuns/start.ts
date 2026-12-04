@@ -1,0 +1,200 @@
+/**
+ * A script run's start and its commit boundary (spec §5.2):
+ *
+ * 1. registered among the live tools — a shutdown already begun refuses
+ *    here, nothing reserved (the caller resolved the owner before);
+ * 2. `reserve(owner, started_at)` — a place taken atomically, or refused at
+ *    the owner's limit; the run exists from here, `starting`, listed and
+ *    stoppable — a shutdown begun meanwhile stops it `host_shutdown`, a
+ *    session-ending close of its instance begun before it was held stops
+ *    it `session_closed`, nothing opened;
+ * 3. the run's detached context built, its main connection opened (owned by
+ *    the run), its authenticated user compared with the starting session's;
+ * 4. the child forked; its `ready` awaited — no timer;
+ * 5. `begin(handle)`: the commit boundary — no script code ran before it;
+ * 6. `start` sent: `{ handle, state: 'running', started_at }`; a send the
+ *    IPC channel refused at once fails the run, answered `failed`.
+ *
+ * **One winner between the startup and a stop (D2):** every step, once its
+ * await settled, first reads whether a stop was chosen; then the startup
+ * never resumes — no further step, no `start`, no script code — and a step
+ * still pending is awaited only by the cleanup. The run then answers
+ * `stopped`. A failure of steps 3–5 is a failed run, recorded with its
+ * step named, and answered `failed`.
+ */
+
+import { isLatched } from '../activeTools';
+import type { ScriptRunAnswer, ScriptRunOwnerKey } from './contract';
+import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
+import {
+  FRESH_CONNECTION_UNAVAILABLE_WORDS,
+  type RunOwnerPort,
+  registerRun,
+  SCRIPT_OWNER_MISMATCH_WORDS,
+  SCRIPT_OWNER_UNREADABLE_WORDS,
+  SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+  ScriptRun,
+} from './run';
+
+/** The fixed words of a store that could not record the run as running. */
+export const BEGIN_NOT_RECORDED_WORDS =
+  'the store could not record the run as running: no script code ran';
+
+/** What a start is given: the caller's owner (resolved), its script, its instance's snapshot. */
+export interface ScriptRunStartInput {
+  /** The instance whose call starts the run: its session-ending close cuts it. */
+  readonly instance: object;
+  readonly owner: ScriptRunOwnerKey;
+  readonly script: string;
+  readonly snapshot: ScriptRunSnapshot;
+}
+
+/** A start's answer once a place was reserved (spec §2.1). */
+export interface StartAnswer {
+  readonly handle: string;
+  readonly state: 'running' | 'stopped' | 'failed';
+  readonly started_at: string;
+  readonly error?: ScriptRunAnswer['error'];
+}
+
+/** A start refused with nothing reserved. */
+export type StartRefusal =
+  | { readonly refused: 'script_run_limit'; readonly limit: number }
+  | { readonly refused: 'shutdown' };
+
+/** What the start needs of the owner beside the run's port. */
+export interface StartPort extends RunOwnerPort {
+  /** The run exists from its reservation: the owner holds it. */
+  hold(run: ScriptRun): void;
+  /**
+   * A reservation begins: until the returned settle is called — right after
+   * `hold`, or once the reservation was refused or threw — a stop of a
+   * handle the owner does not hold awaits it, so a stop of a run whose
+   * reservation an asynchronous store already shows reaches the held run.
+   */
+  reserving(): () => void;
+}
+
+/** Runs the start (see the file header). */
+export async function startScriptRun(
+  port: StartPort,
+  input: ScriptRunStartInput,
+): Promise<StartAnswer | StartRefusal> {
+  // 1. Registered first: a shutdown already begun refuses here.
+  let run: ScriptRun | undefined;
+  const key = {};
+  const registered = registerRun(key, () => {
+    void run?.stop('host_shutdown');
+  });
+  if (registered === undefined) return { refused: 'shutdown' };
+  const { unregister, interrupted } = registered;
+
+  // 2. The reservation.
+  const startedAt = port.now().toISOString();
+  const settled = port.reserving();
+  let reserved: Awaited<ReturnType<StartPort['store']['reserve']>>;
+  try {
+    reserved = await port.store.reserve(input.owner, startedAt);
+  } catch (error) {
+    settled();
+    unregister();
+    throw error;
+  }
+  if ('refused' in reserved) {
+    settled();
+    unregister();
+    return { refused: 'script_run_limit', limit: reserved.limit };
+  }
+  const started = new ScriptRun(
+    reserved.handle,
+    input.owner,
+    input.instance,
+    startedAt,
+    port,
+    unregister,
+  );
+  run = started;
+  port.hold(started);
+  settled();
+
+  const ended = async (): Promise<StartAnswer> => {
+    await started.ended;
+    const answer = started.answer();
+    const state = answer.state === 'stopped' ? 'stopped' : 'failed';
+    return {
+      handle: started.handle,
+      state,
+      started_at: startedAt,
+      ...(state === 'failed' && answer.error !== undefined
+        ? { error: answer.error }
+        : {}),
+    };
+  };
+  const fail = (words: string): Promise<StartAnswer> => {
+    started.failStartup(words);
+    return ended();
+  };
+
+  // A stop that came while the reservation was handed over (an
+  // asynchronous store showed it first): `hold` stopped the run.
+  if (started.stopping) return ended();
+  // The shutdown began while the reservation was pending: its stop is this
+  // run's too.
+  if (isLatched() || interrupted()) {
+    void started.stop('host_shutdown');
+    return ended();
+  }
+  // The instance's session-ending close began before the run was held —
+  // during the caller's source read (systeminformation) or a pending
+  // reservation —, so its cut (`cutBy`) did not reach this run: it is
+  // stopped here, `session_closed`, nothing opened. Only `closeInstance`
+  // latches an instance; an HTTP instance's eviction (its undo and its
+  // terminal close) does not, and the run lives on (spec §5.3). From here
+  // on the run is held, and the close's cut reaches it.
+  if (isLatched(input.instance)) {
+    void started.stop('session_closed');
+    return ended();
+  }
+
+  // 3. The detached context and the run's own connection.
+  const { context } = detachedContext(input.snapshot, started);
+  started.attach(context);
+  let connection: Awaited<ReturnType<typeof context.connect>>;
+  try {
+    connection = await started.step(context.connect());
+  } catch {
+    if (started.stopping) return ended();
+    return fail(FRESH_CONNECTION_UNAVAILABLE_WORDS);
+  }
+  if (started.stopping) return ended();
+  let same: boolean;
+  try {
+    same = await started.step(context.sameUser(connection));
+  } catch {
+    // Fail closed: the user could not be read.
+    if (started.stopping) return ended();
+    return fail(SCRIPT_OWNER_UNREADABLE_WORDS);
+  }
+  if (started.stopping) return ended();
+  if (!same) return fail(SCRIPT_OWNER_MISMATCH_WORDS);
+
+  // 4. The child, and its `ready`.
+  const ready = await started.step(started.fork());
+  if (!started.stoppable) return ended();
+  if (ready !== 'ready') return fail(SCRIPT_RUNNER_UNAVAILABLE_WORDS);
+
+  // 5. The commit boundary.
+  try {
+    await started.step(Promise.resolve(port.store.begin(started.handle)));
+  } catch {
+    if (!started.stoppable) return ended();
+    return fail(BEGIN_NOT_RECORDED_WORDS);
+  }
+  if (!started.stoppable) return ended();
+  started.commit();
+
+  // 6. The script handed over: a submission the channel refused at once
+  // failed the run, and the start answers so.
+  if (!started.sendStart(input.script)) return ended();
+  return { handle: started.handle, state: 'running', started_at: startedAt };
+}

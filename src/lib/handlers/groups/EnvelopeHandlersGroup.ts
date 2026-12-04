@@ -14,6 +14,7 @@ import {
   handleListReadEnvelopes,
   LIST_TOOL,
 } from '../../../handlers/read_envelope/readonly/readEnvelopeTools';
+import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
   defineTool,
@@ -23,7 +24,7 @@ import {
 
 /** The four tools; each handler takes `(context, args)`. */
 export function envelopeToolEntries(): HandlerEntry[] {
-  return [
+  return excludedFromScripts('envelope', [
     {
       ...defineTool(CREATE_TOOL, handleCreateReadEnvelope),
       connectionless: true as const,
@@ -37,7 +38,7 @@ export function envelopeToolEntries(): HandlerEntry[] {
       ...defineTool(LIST_TOOL, handleListReadEnvelopes),
       connectionless: true as const,
     },
-  ];
+  ]);
 }
 
 export class EnvelopeHandlersGroup extends BaseHandlerGroup {

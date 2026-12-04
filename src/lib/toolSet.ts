@@ -65,6 +65,7 @@ import {
   CompactHandlersGroup,
 } from './compact/group';
 import { CompactLongSessionHandlersGroup } from './compact/longSession/group';
+import { CompactScriptRunHandlersGroup } from './compact/scriptRuns/group';
 import {
   CompactLeftoverSessionHandlersGroup,
   CompactLeftoverSessionListHandlersGroup,
@@ -87,6 +88,7 @@ import {
 } from './handlers/groups/LeftoverSessionHandlersGroup.js';
 import { LongSessionHandlersGroup } from './handlers/groups/LongSessionHandlersGroup.js';
 import { ReadOnlyHandlersGroup } from './handlers/groups/ReadOnlyHandlersGroup.js';
+import { ScriptRunHandlersGroup } from './handlers/groups/ScriptRunHandlersGroup.js';
 import { SearchHandlersGroup } from './handlers/groups/SearchHandlersGroup.js';
 import { SystemHandlersGroup } from './handlers/groups/SystemHandlersGroup.js';
 import type {
@@ -126,6 +128,13 @@ export interface ToolSet {
    * tool's `background: true` is refused (`background_runs_unavailable`).
    */
   readonly backgroundRuns: boolean;
+  /**
+   * Whether the set's groups carry the script-run tools (`RunScript`,
+   * `StopScript`, `GetScriptRun`; compact `HandlerScript*`). A server
+   * instance lists them only when it was given an owner of script runs
+   * (`scriptRunOwner`).
+   */
+  readonly scriptRuns: boolean;
   /** The TOOLS section of the `--help` of a binary serving `transport`. */
   toolsHelp(transport: ServedTransport): string;
   /**
@@ -310,6 +319,10 @@ const DEBUG_LINE =
   'debug: the debugger tools; a breakpoint or a listener catches every request of the connected SAP user';
 const DEBUG_BATCH_LINE =
   'the debugger batch: DebugBatchBegin, DebugBatchEnd — calls at the stopped ABAP debuggee or the AMDP break recorded, sent together in one envelope, answered by number';
+const SCRIPT_RUNS_LINE =
+  'script runs: RunScript, StopScript, GetScriptRun — a JavaScript program calling the tools of this binary, started, stopped and read by its handle';
+const COMPACT_SCRIPT_RUNS_LINE =
+  'script runs: HandlerScriptRun, HandlerScriptStop, HandlerScriptGet — a JavaScript program calling the tools of this binary, started, stopped and read by its handle';
 const COMPACT_DEBUG_BATCH_LINE =
   "the debugger batch: HandlerDebugBatch (action 'begin', 'end', 'answers') — calls at the stopped ABAP debuggee or the AMDP break recorded, sent together in one envelope, answered by number";
 
@@ -321,6 +334,7 @@ const COMPACT_DEBUG_BATCH_LINE =
 export const fullToolSet: ToolSet = {
   kind: 'core',
   backgroundRuns: true,
+  scriptRuns: true,
   toolsHelp: (transport) =>
     toolsSection(
       transport,
@@ -335,6 +349,7 @@ export const fullToolSet: ToolSet = {
           'the leftover SAP sessions of an ended process: list, log off',
         ),
         'background runs of the long reads, RuntimeRunClass and RuntimeRunProgram: read, list, cancel or discard',
+        SCRIPT_RUNS_LINE,
         DATA_LINE,
         ...longSessionLine(transport, LONG_SESSION_LINE),
       ],
@@ -366,6 +381,8 @@ export const fullToolSet: ToolSet = {
     new EnvelopeHandlersGroup(context),
     // abapGit, always listed; served where the system's discovery lists it, decided at call time.
     new AbapGitHandlersGroup(context),
+    // The script runs, listed where the host gave an owner of them.
+    new ScriptRunHandlersGroup(context),
     // The long session, on Streamable HTTP alone.
     ...(servesLongSession(transport)
       ? [new LongSessionHandlersGroup(context)]
@@ -384,6 +401,7 @@ export const fullToolSet: ToolSet = {
 export const fullReadOnlyToolSet: ToolSet = {
   kind: 'core-ro',
   backgroundRuns: true,
+  scriptRuns: true,
   toolsHelp: (transport) =>
     toolsSection(
       transport,
@@ -395,6 +413,7 @@ export const fullReadOnlyToolSet: ToolSet = {
           'the leftover SAP sessions of an ended process: list',
         ),
         'background runs of the long reads: read, list, cancel',
+        SCRIPT_RUNS_LINE,
         DATA_LINE,
         ...longSessionLine(transport, LONG_SESSION_LINE),
       ],
@@ -419,6 +438,8 @@ export const fullReadOnlyToolSet: ToolSet = {
     new BackgroundRunHandlersGroup(context),
     // The read envelopes (#392): reads recorded by envelope_handle, sent together.
     new EnvelopeHandlersGroup(context),
+    // The script runs, read-only: their programs reach only this set's reads.
+    new ScriptRunHandlersGroup(context, 'reads'),
     ...(servesLeftoverSessions(transport)
       ? [new LeftoverSessionListHandlersGroup(context)]
       : []),
@@ -462,6 +483,7 @@ export function compactToolSetOf(halves: CompactHalves): ToolSet {
   return {
     kind: 'compact',
     backgroundRuns: true,
+    scriptRuns: true,
     toolsHelp: (transport) =>
       toolsSection(
         transport,
@@ -475,6 +497,7 @@ export function compactToolSetOf(halves: CompactHalves): ToolSet {
             'the leftover SAP sessions of an ended process: list, log off',
           ),
           'background runs of the long reads and HandlerProfileRun: read, list, cancel or discard',
+          COMPACT_SCRIPT_RUNS_LINE,
           COMPACT_BATCH_LINE,
           COMPACT_DATA_LINE,
           ...longSessionLine(transport, COMPACT_LONG_SESSION_LINE),
@@ -499,6 +522,8 @@ export function compactToolSetOf(halves: CompactHalves): ToolSet {
       // Beside the run tool (HandlerProfileRun): its background runs, read,
       // listed and discarded.
       new CompactBackgroundRunHandlersGroup(context),
+      // The script runs, listed where the host gave an owner of them.
+      new CompactScriptRunHandlersGroup(context),
       ...(servesLeftoverSessions(transport)
         ? [new CompactLeftoverSessionHandlersGroup(context)]
         : []),
@@ -521,6 +546,7 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
   return {
     kind: 'compact-ro',
     backgroundRuns: true,
+    scriptRuns: true,
     toolsHelp: (transport) =>
       toolsSection(
         transport,
@@ -532,6 +558,7 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
             'the leftover SAP sessions of an ended process: list',
           ),
           'background runs of the long reads: read, list, cancel',
+          COMPACT_SCRIPT_RUNS_LINE,
           COMPACT_BATCH_LINE,
           COMPACT_DATA_LINE,
           ...longSessionLine(transport, COMPACT_LONG_SESSION_LINE),
@@ -553,6 +580,8 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
       new CompactAbapGitHandlersGroup(context, 'reads'),
       // The background runs of the long reads: read, listed and cancelled.
       new CompactBackgroundRunHandlersGroup(context),
+      // The script runs, read-only: their programs reach only this set's reads.
+      new CompactScriptRunHandlersGroup(context, 'reads'),
       ...(servesLeftoverSessions(transport)
         ? [new CompactLeftoverSessionListHandlersGroup(context)]
         : []),

@@ -82,7 +82,7 @@ describe('mcp-abap-adt-compact-sse-ro', () => {
     assert.ok(!stderr.join('\n').includes('--exposition=<'));
   });
 
-  it('serves the read-only set without the data tool: 21 tools (HandlerAbapGitGet, HandlerBatch among them), the background-run tools, none of a leftover session', () => {
+  it('serves the read-only set without the data tool: 24 tools (HandlerAbapGitGet, HandlerBatch among them), the background-run tools, the script-run tools, none of a leftover session', () => {
     assert.deepStrictEqual(
       shape(readOnlyToolSet),
       shape(
@@ -93,9 +93,10 @@ describe('mcp-abap-adt-compact-sse-ro', () => {
       ),
     );
     const toolNames = shape(readOnlyToolSet).flatMap((g) => g.tools);
-    assert.equal(toolNames.length, 21);
+    assert.equal(toolNames.length, 24);
     assert.ok(toolNames.includes('HandlerGetPartial'));
     assert.equal(readOnlyToolSet.backgroundRuns, true);
+    assert.equal(readOnlyToolSet.scriptRuns, true);
     // The leftover-session tools are stdio's.
     assert.deepStrictEqual(
       shape(readOnlyToolSet)

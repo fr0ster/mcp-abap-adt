@@ -25,6 +25,7 @@ export {
   longRunning,
   type Note,
   outlineViews,
+  scriptCallableTools,
   sourcePartTargets,
   sourcePartUpdate,
   stateHandleAnswered,

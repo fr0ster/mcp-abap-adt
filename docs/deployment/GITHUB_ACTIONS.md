@@ -70,15 +70,16 @@ hung test ends the run instead of GitHub's 6-hour default.
 1. `npm ci --ignore-scripts` — no dependency's install script runs (see "Install scripts" below)
 2. Biome lint: `npm run lint:check -- --diagnostic-level=error`, then each package's `lint:check`
    (`server`, `http`, `sse`, `compact`, `compact-readonly-entries`, `compact-modify`, `background-runs-memory`,
-   `responsible-rules`, `server-runtime`, `compact-http`, `compact-sse` and the six `-ro` packages)
+   `script-runs`, `responsible-rules`, `server-runtime`, `compact-http`, `compact-sse` and the six `-ro` packages)
 3. `npm run build`
 4. Test type-check: `npm run test:check`
 5. `npm test` — every package's suites, once: the test build, then the node:test runner
    (`tools/run-tests.mjs`), whose walk finds every `….test.ts` under a `__tests__` directory of the root
-   `src` and every package's `src`
+   `src` and every package's `src` — `script-runs/src` among them, so the script runner's launch
+   tests run on Linux, macOS and Windows in a full run
 6. `npm run test:install` — full run only: bin smoke tests on all four cells; the install-layout
    matrix on Ubuntu / Node 22 only
-7. The server-runtime, server, http, sse, background-runs-memory and responsible-rules test type-check:
+7. The server-runtime, server, http, sse, background-runs-memory, script-runs and responsible-rules test type-check:
    `npm --prefix <dir> run test:check` (since 19.2.0 the transports' launch code and its suites live in `server-runtime`;
    `server`, `http` and `sse` keep the test of their own entry points)
 
@@ -87,14 +88,17 @@ Every step gates the run; none is `continue-on-error`.
 **Once per full run, in `release-checks`** (Ubuntu / Node 22: install, build, then):
 - `npm audit --audit-level=moderate` — every known advisory of moderate severity or above in the
   whole tree, dev dependencies included, fails the run
-- `npm pack` of all eighteen packages (`lib`, `background-runs-memory`, `responsible-rules`, `compact-readonly-entries`,
+- `npm pack` of all nineteen packages (`lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`,
   `compact-modify`, `server-runtime`, `http`, `sse`, `core`, `compact`, `compact-http`, `compact-sse`, `core-ro`,
   `http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`, `compact-sse-ro`)
-- an install of the eighteen tarballs into an empty directory (`--ignore-scripts`: it is outside the
+- an install of the nineteen tarballs into an empty directory (`--ignore-scripts`: it is outside the
   checkout and its `.npmrc`), a check that no package resolved a
   sibling — a dependency or a peer — other than the one built in that run (a nested copy is one the
   registry supplied), and
   `--version` and `--help` of each of the twelve bins
+- the script runner from a clean install (`node scripts/ci/script-runs-install.mjs`, Node 22.13 or
+  later): lib, script-runs and `core` packed and installed outside the checkout, then a script run
+  under the permission flags, ending `done`
 - the twelve Docker images, built from those tarballs and checked
   (`node scripts/ci/check-images.mjs --tarballs <dir>`): `docker/Dockerfile` with `VARIANT=<variant>`
   and `PACKAGE_SOURCE=tarballs`, so each image is this run's code: every package of the release in the

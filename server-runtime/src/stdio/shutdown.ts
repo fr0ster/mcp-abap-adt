@@ -13,10 +13,12 @@
  *    interactive login starts any more;
  * 2. **the logoffs at once** (lib's `logOffAtOnce`): every connection the
  *    process owns — the instance's connector, held state's (the debugger's),
- *    long reads' and lock sessions' fresh ones, background runs' — gets its
- *    logoff, which releases the locks, and every running call is
- *    interrupted; nothing waits for a running tool, and a queued call never
- *    sends. Held state ends with its connections: no state undo is sent;
+ *    long reads' and lock sessions' fresh ones, background runs', script
+ *    runs' — gets its logoff, which releases the locks, and every running
+ *    call is interrupted; nothing waits for a running tool, and a queued
+ *    call never sends. Held state ends with its connections: no state undo
+ *    is sent. Every script run's child is killed (`SIGKILL`) in the
+ *    trigger's tick, before the logoffs;
  * 3. the MCP server closed;
  * 4. `settle({ signal })`: the gate closes, the composed logins are
  *    disposed, the counted calls drain, every broker is flushed — no
@@ -41,6 +43,7 @@ import { errorClassOf } from '@mcp-abap-adt/lib/auth';
 import {
   installShutdownSequence,
   logOffAtOnce,
+  type ScriptRunChildren,
   type ShutdownProcess,
 } from '@mcp-abap-adt/lib/state';
 import type { SettleReport } from './auth/IAuthBrokerFactory.js';
@@ -68,6 +71,11 @@ export interface ShutdownOptions {
    * start and exits `1` (`startBirth`); absent: the transport is open.
    */
   birth?: StartBirth | undefined;
+  /**
+   * The process's script runs: every child killed in the trigger's tick,
+   * with each logoffs at once, and again at the forced close. Absent: none.
+   */
+  scriptRuns?: ScriptRunChildren | undefined;
 }
 
 /** The line of a shutdown that came before the transport opened. */
@@ -166,7 +174,7 @@ export function installShutdown(options: ShutdownOptions): () => Promise<void> {
       // that connect until the login ends — so the logins end now, beside
       // the logoffs, not at the session writes.
       await Promise.all([
-        logOffAtOnce(),
+        logOffAtOnce(options.scriptRuns),
         beforeStart ? factory.endLogins() : undefined,
       ]);
       if (beforeStart) {
@@ -189,7 +197,7 @@ export function installShutdown(options: ShutdownOptions): () => Promise<void> {
         lines.push(`[MCP] Shutdown did not settle: ${errorClassOf(error)}`);
       }
       // A connection opened while the writes settled is logged off too.
-      await logOffAtOnce();
+      await logOffAtOnce(options.scriptRuns);
       return { lines };
     },
     onStdinEnd: options.onStdinEnd,
@@ -197,5 +205,6 @@ export function installShutdown(options: ShutdownOptions): () => Promise<void> {
     stderr: options.stderr,
     processLike: options.processLike,
     shutdownTimeoutMs: options.shutdownTimeoutMs,
+    scriptRuns: options.scriptRuns,
   });
 }

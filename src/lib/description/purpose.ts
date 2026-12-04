@@ -81,6 +81,8 @@ const NOT_THE_OBJECT: readonly string[] = [
   'data ',
   'amdp ',
   'through their ',
+  // A JavaScript program is a script's, not an ABAP program.
+  'javascript ',
 ];
 
 function isWordCharacter(character: string): boolean {

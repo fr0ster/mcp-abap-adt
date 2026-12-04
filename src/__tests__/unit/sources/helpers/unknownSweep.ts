@@ -57,7 +57,6 @@ export const THROWN_READERS: ReadonlySet<string> = new Set<string>([
   'server-runtime/src/sse/SseServer.ts#answerFailure(error)',
   'server-runtime/src/sse/SseServer.ts#failureWords(error)',
   'server-runtime/src/stdio/StdioServer.ts#noConnectionOf(thrown)',
-  'server-runtime/src/stdio/StdioServer.ts#readFailure(thrown)',
   'server-runtime/src/stdio/auth/brokerFactory.ts#ownValue(ownValue)',
   'server-runtime/src/stdio/auth/brokerFactory.ts#ownValue(value)',
   'server-runtime/src/stdio/auth/brokerFactory.ts#unstoredLines(error)',

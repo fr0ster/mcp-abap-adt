@@ -30,6 +30,7 @@ import {
   InstanceEnvelopes,
   LeftoverSessions,
   runtimeDirectory,
+  type ScriptRunOwner,
   sapAnswerOf,
   shippedCodeAnalyzer,
   skipSapAnswers,
@@ -51,6 +52,7 @@ import {
   thrownAs,
 } from '@mcp-abap-adt/lib/utils';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
 import {
   AuthBrokerFactory,
@@ -771,8 +773,9 @@ async function checkAndSummarise(
  *
  * No exit and no rejection comes before the logoffs are answered: a start
  * that fails after its logon exits `1` only once SAP answered the logoff
- * (`logOffAtOnce`: every connection the process owns logged off, each
- * logoff followed to its answer, no timer), and a launch that rejects — the
+ * (`logOffAtOnce`: every script run's child killed, every connection the
+ * process owns logged off, each logoff followed to its answer, no timer),
+ * and a launch that rejects — the
  * bin's exit follows — rejects only then. SAP ends a security session only
  * once it received the logoff whole.
  */
@@ -781,10 +784,13 @@ export async function launch(
   options: LauncherOptions,
   deps: LauncherDeps,
 ): Promise<void> {
+  // The process's script runs: one owner for the instance and the
+  // shutdown, which kills every run's child (spec §5.5).
+  const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr);
   try {
-    await launchStdio(config, options, deps);
+    await launchStdio(config, options, deps, scriptRuns);
   } catch (error) {
-    await logOffAtOnce();
+    await logOffAtOnce(scriptRuns);
     throw error;
   }
 }
@@ -814,6 +820,7 @@ async function launchStdio(
   config: CoreConfig,
   options: LauncherOptions,
   deps: LauncherDeps,
+  scriptRuns: ScriptRunOwner | undefined,
 ): Promise<void> {
   // The destination's own file states SAP_CONNECTION_TYPE and
   // SAP_SYSTEM_TYPE below the process environment (as in 15.x): the --env
@@ -932,6 +939,7 @@ async function launchStdio(
         ? undefined
         : config.shutdownTimeout * 1000,
     birth,
+    scriptRuns,
   });
 
   // --mcp=X → X; an --env file → default; neither → none (one destination either way).
@@ -1015,6 +1023,7 @@ async function launchStdio(
       ...(options.toolSet.backgroundRuns && {
         backgroundRuns: new InMemoryBackgroundRuns(),
       }),
+      ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
       // SearchSource's strategies: the shipped ones (DO22, DO24).
       sapAnswerStrategy: skipSapAnswers,
       lineMatchStrategy: substringLineMatch,
@@ -1083,7 +1092,7 @@ async function launchStdio(
       );
       // The birth logged off what it logged on; the exit waits for SAP's
       // answer to that logoff, so the session ends with the process.
-      if (!birth.shutdownBegan()) await logOffAtOnce();
+      if (!birth.shutdownBegan()) await logOffAtOnce(scriptRuns);
       if (!birth.shutdownBegan()) deps.exit(1);
       return;
     }

@@ -10,6 +10,7 @@ import {
   handleListBackgroundRuns,
   TOOL_DEFINITION as ListBackgroundRuns_Tool,
 } from '../../../handlers/background_run/readonly/handleListBackgroundRuns';
+import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import { defineTool, type HandlerEntry } from '../interfaces.js';
 
@@ -21,11 +22,14 @@ import { defineTool, type HandlerEntry } from '../interfaces.js';
  * resolved from the request.
  */
 export function backgroundRunEntries(): HandlerEntry[] {
-  return [
-    defineTool(GetBackgroundRun_Tool, handleGetBackgroundRun),
-    defineTool(ListBackgroundRuns_Tool, handleListBackgroundRuns),
-    defineTool(DiscardBackgroundRun_Tool, handleDiscardBackgroundRun),
-  ].map((entry) => ({ ...entry, connectionless: true as const }));
+  return excludedFromScripts(
+    'background_runs',
+    [
+      defineTool(GetBackgroundRun_Tool, handleGetBackgroundRun),
+      defineTool(ListBackgroundRuns_Tool, handleListBackgroundRuns),
+      defineTool(DiscardBackgroundRun_Tool, handleDiscardBackgroundRun),
+    ].map((entry) => ({ ...entry, connectionless: true as const })),
+  );
 }
 
 export class BackgroundRunHandlersGroup extends BaseHandlerGroup {

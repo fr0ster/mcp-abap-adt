@@ -35,6 +35,7 @@ import {
   type ToolSetKind,
 } from '../../lib/toolSet';
 import type { AdtStandIn } from './adtStandIn';
+import { scriptRunsOf } from './listingScriptRuns';
 import { argumentSchema, PROJECTED_ARGUMENTS } from './projectedArguments';
 import type { ListedTool, Listing, PromptListing } from './servedTools';
 
@@ -247,6 +248,7 @@ async function surfaceOf(
     undefined,
     {
       backgroundRuns: new InMemoryBackgroundRuns(),
+      ...scriptRunsOf(VARIANT_SETS[kind]),
     },
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -451,7 +453,10 @@ async function stdioSurface(
   const server = new StdioServer(
     registryOf(toolSets.stdio[kind], 'stdio', { dataTools: true }),
     undefined,
-    { backgroundRuns: new InMemoryBackgroundRuns() },
+    {
+      backgroundRuns: new InMemoryBackgroundRuns(),
+      ...scriptRunsOf(toolSets.stdio[kind]),
+    },
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.start(undefined, serverSide);
@@ -468,6 +473,7 @@ async function sseSurface(
       host: '127.0.0.1',
       port: 0,
       backgroundRuns: new InMemoryBackgroundRuns(),
+      ...scriptRunsOf(toolSets.sse[kind]),
     },
   );
   await sse.start();
@@ -507,6 +513,7 @@ async function httpSurface(
       // background runs kept.
       batch: { keepRawParts: false },
       backgroundRuns: new InMemoryBackgroundRuns(),
+      ...scriptRunsOf(toolSets.http[kind]),
     },
   );
   await mcp.start();

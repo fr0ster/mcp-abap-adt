@@ -11,12 +11,18 @@
  * variant declared (`systemType`), a batch owner, a background-run store
  * (`@mcp-abap-adt/background-runs-memory`) and a long session. A setup
  * (`leftover-session`) gives it the runtime files of a leftover session
- * before it starts.
+ * before it starts. `pinServer` also gives it an owner of script runs, as
+ * the launchers give theirs — the in-memory store of
+ * `@mcp-abap-adt/script-runs` under the lib's `ScriptRunOwner` — whose
+ * runner forks nothing: its child (`PinRunnerChild`) speaks the runner's
+ * wire, is ready once launched and ends `done` once started, so the
+ * script-run tools are listed and a run's requests are the server's alone.
  *
  * Build it after the pin's clock and random fakes are installed:
  * `InstanceState` captures its random source at construction.
  */
 
+import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -27,6 +33,8 @@ import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { InMemoryBackgroundRuns } from '../../../background-runs-memory/src/InMemoryBackgroundRuns';
 import { compactToolSet } from '../../../compact/src/launcher';
+import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
+import { readChildMessage } from '../../../script-runs/src/runner/wire';
 import { BaseMcpServer } from '../../embeddable/BaseMcpServer';
 import type { AbapGitRestrictionSignal } from '../../lib/abapGit/admission';
 import type { ApprovedEndpoint } from '../../lib/abapGit/approvedEndpoints';
@@ -48,6 +56,17 @@ import { CompositeHandlersRegistry } from '../../lib/handlers/registry/Composite
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { LeftoverSessions } from '../../lib/leftoverSessions/LeftoverSessions';
 import { defaultSystemContextResolver } from '../../lib/requestSystemResolution';
+import type {
+  IScriptRuns,
+  ScriptRunAnswer,
+  ScriptRunOwnerKey,
+} from '../../lib/scriptRuns/contract';
+import { ScriptRunOwner } from '../../lib/scriptRuns/owner';
+import type {
+  RunnerChild,
+  RunnerParentMessage,
+  ScriptRunner,
+} from '../../lib/scriptRuns/run';
 import { LongSession } from '../../lib/state/longSession';
 import { fullToolSet, type ToolSet } from '../../lib/toolSet';
 import { McpSession } from '../integration/helpers/testers/hardMode';
@@ -89,6 +108,12 @@ export interface ServerRestriction {
   readonly abapGitRestrictions?: AbapGitRestrictionSignal | undefined;
   /** The tool sets the server serves; absent: the full and the compact set. */
   readonly toolSets?: readonly ToolSet[] | undefined;
+  /**
+   * The runner of the server's owner of script runs (over a counted
+   * in-memory store); absent: the server is given no owner, and lists no
+   * script-run tool.
+   */
+  readonly scriptRunner?: ScriptRunner | undefined;
 }
 
 export interface PinServer {
@@ -101,6 +126,12 @@ export interface PinServer {
    * the store, never polled.
    */
   runsEnded(): Promise<void>;
+  /**
+   * Settles once every script run the server started has its terminal
+   * record asked of the store (`finish`) — after its cleanup logged its
+   * connections off. Waited for on the store, never polled.
+   */
+  scriptRunsEnded(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -158,6 +189,108 @@ class PinBackgroundRuns implements IBackgroundRuns {
     return this.kept.discard(handle, caller);
   }
 }
+
+/**
+ * The launchers' store of script runs (`InMemoryScriptRuns`), its runs
+ * counted: how many it reserved and was not yet asked the terminal record
+ * of, and who waits for none to be left.
+ */
+class PinScriptRuns implements IScriptRuns {
+  private readonly kept = new InMemoryScriptRuns();
+  private running = 0;
+  private waiting: Array<() => void> = [];
+
+  /** Settles once no run the store reserved is without its terminal record. */
+  ended(): Promise<void> {
+    if (this.running === 0) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      this.waiting.push(resolve);
+    });
+  }
+
+  reserve(owner: ScriptRunOwnerKey, startedAt: string) {
+    const reserved = this.kept.reserve(owner, startedAt);
+    if ('handle' in reserved) this.running += 1;
+    return reserved;
+  }
+
+  begin(handle: string) {
+    return this.kept.begin(handle);
+  }
+
+  finish(handle: string, answer: ScriptRunAnswer) {
+    const kept = this.kept.finish(handle, answer);
+    this.running -= 1;
+    if (this.running === 0) {
+      const waiting = this.waiting;
+      this.waiting = [];
+      for (const resolve of waiting) resolve();
+    }
+    return kept;
+  }
+
+  get(handle: string, owner: ScriptRunOwnerKey) {
+    return this.kept.get(handle, owner);
+  }
+
+  list(owner: ScriptRunOwnerKey) {
+    return this.kept.list(owner);
+  }
+
+  discard(handle: string, owner: ScriptRunOwnerKey) {
+    return this.kept.discard(handle, owner);
+  }
+}
+
+/**
+ * A runner child that forks nothing and speaks the runner's wire: `ready`
+ * once launched; once started, `done` with the length of the script it was
+ * handed (`{ script_length }`), then it exits `0`. A kill ends it.
+ */
+class PinRunnerChild extends EventEmitter implements RunnerChild {
+  readonly pid = 4242;
+  exitCode: number | null = null;
+  signalCode: NodeJS.Signals | null = null;
+
+  constructor() {
+    super();
+    // The run listens once `launch` returned.
+    setImmediate(() => this.emit('message', { type: 'ready' }));
+  }
+
+  send(
+    message: RunnerParentMessage,
+    callback: (error: Error | null) => void,
+  ): boolean {
+    queueMicrotask(() => callback(null));
+    if (message.type === 'start') {
+      const result = { script_length: message.script.length };
+      setImmediate(() => {
+        this.emit('message', { type: 'done', result, log: [] });
+        this.end(0, null);
+      });
+    }
+    return true;
+  }
+
+  kill(signal: NodeJS.Signals): boolean {
+    setImmediate(() => this.end(null, signal));
+    return true;
+  }
+
+  private end(code: number | null, signal: NodeJS.Signals | null): void {
+    if (this.exitCode !== null || this.signalCode !== null) return;
+    this.exitCode = code;
+    this.signalCode = signal;
+    this.emit('exit', code, signal);
+  }
+}
+
+/** The pin server's runner: each launch a `PinRunnerChild`, read by the runner's own reader. */
+export const pinScriptRunner: ScriptRunner = {
+  launch: () => new PinRunnerChild(),
+  readMessage: (raw) => readChildMessage(raw),
+};
 
 class PinMcpServer extends BaseMcpServer {
   use(source: ServerSource): void {
@@ -233,6 +366,7 @@ export function pinServer(
       credential: new BasicAuthProvider(PIN_USER, 'pin-password'),
     },
     setup,
+    { scriptRunner: pinScriptRunner },
   );
 }
 
@@ -266,6 +400,14 @@ export async function inProcessServer(
     });
   }
   const runs = new PinBackgroundRuns();
+  const scriptRuns = new PinScriptRuns();
+  const scriptRunOwner =
+    restriction.scriptRunner === undefined
+      ? undefined
+      : new ScriptRunOwner({
+          store: scriptRuns,
+          runner: restriction.scriptRunner,
+        });
   const server = new PinMcpServer({
     name: 'pin-server',
     logger: silent,
@@ -276,6 +418,7 @@ export async function inProcessServer(
     backgroundRuns: runs,
     leftoverSessions,
     longSession: new LongSession(),
+    ...(scriptRunOwner !== undefined ? { scriptRunOwner } : {}),
     ...(restriction.accessChecks !== undefined
       ? { accessChecks: restriction.accessChecks }
       : {}),
@@ -307,9 +450,12 @@ export async function inProcessServer(
     call: (tool, args) => client.callTool(tool, args),
     listed: async () => (await client.listTools()).map((tool) => tool.name),
     runsEnded: () => runs.ended(),
+    scriptRunsEnded: () => scriptRuns.ended(),
     close: async () => {
       await client.close();
       await server.terminalClose();
+      // The host's shutdown: no run's child outlives the server.
+      scriptRunOwner?.killAll();
       fs.rmSync(dir, { recursive: true, force: true });
     },
   };

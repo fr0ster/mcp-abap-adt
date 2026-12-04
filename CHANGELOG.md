@@ -5,6 +5,97 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.2.0] - 2026-12-04
+
+A minor: script runs. A model writes a JavaScript program and hands it to one tool; the server
+runs it in a process of its own, and the program calls the session's tools by name, so loops,
+conditions and the processing of answers leave the conversation. Every set lists three tools
+more; no existing tool, argument or answer changes. One package is new,
+`@mcp-abap-adt/script-runs` — nineteen packages now.
+
+**Upgrade note (deny lists).** The new tool names are not in any deny list written before this
+release, except through a prefix (`Run*` denies `RunScript`, `Get*` `GetScriptRun`). A script
+reaches only what the deny lists left, so no entry is needed to keep a denied tool denied; a list
+meant to keep programs the model writes off a server adds `RunScript` (compact
+`HandlerScriptRun`).
+
+### Added
+
+- **Script runs** — `RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScriptRun`,
+  `HandlerScriptGet`, `HandlerScriptStop`. In every set — full, compact and their `-ro` sets —
+  on every transport, on premise and cloud. `GetScriptRun` and `StopScript` are `[read-only]`
+  everywhere, `RunScript` in the `-ro` sets, where its program reaches only their read tools.
+  - `RunScript { script }` runs the text as the body of an async function and answers
+    `{ handle, state, started_at, error? }` once the run has its own SAP connection and its
+    process is ready: `running`, `stopped` (a stop came during the start), or `failed` with the
+    step (`fresh_connection_unavailable`, `script_runner_unavailable`, `script_owner_mismatch`).
+    Refused with nothing kept: `script_owner_unknown`, `script_runs_unavailable`,
+    `script_run_limit`, the shutdown.
+  - In the program, `mcp.call(name, args)` calls a tool of the session and resolves to its MCP
+    result as it is (`isError` included; it never rejects for one); calls run one at a time, in
+    order. `console.log` writes the run's `log`; `return` gives its `result`. Nothing else:
+    no `require` / `import`, timers, files, network, processes or environment.
+  - Not callable from a script: the long-session and leftover-session tools, batch mode, the
+    read envelopes, the debugger and its batch, the background-run tools and the script tools;
+    `state_handle` and `background` are refused on every call. A listed long tool
+    (`GetWhereUsed`, `SearchSource`, …) runs in the call and answers its result, its schema the
+    one the session registered — an object-level rule of it included. Every other call goes
+    through the admission a model's call goes through: the same deny lists, access lists,
+    abapGit restrictions and refusals.
+  - One JSON rule for the arguments and the result: what JSON cannot represent as it is
+    (`undefined` in an object or array, a function, a symbol, a `bigint`, `NaN`, `±Infinity`, a
+    cycle) is an error naming its path, never dropped. The guest's stack is about 1 MB, a too
+    deep recursion its own catchable `InternalError`.
+  - `GetScriptRun { handle }` answers `state` (`starting`, `running`, `finished`, `failed`,
+    `stopped`), `stopped_by`, `started_at`, `ended_at`, `result`, `error`, `calls`, `log`, and
+    `cleanup_failures` / `store_failure` when those happened; without a handle, the caller's
+    runs. `StopScript { handle }` kills a running run's process and logs its sessions off, or
+    discards an ended run.
+  - **Whose run:** the system, the client and the SAP user the connection authenticates as
+    (SAP's `systeminformation` user), never a stated responsible; another user's handle reads as
+    an unknown one; 16 runs per user, starting, running and kept. Sessions of one technical SAP
+    user share its runs.
+  - **No timeout, step or memory limit.** A run ends when its script ends, when it is stopped,
+    when the session that started it closes (SSE, an embedder's transport close; a Streamable
+    HTTP eviction does not end it), or at the shutdown, which kills every script process — on
+    stdio the client's close is the end of stdin, which starts the shutdown (`host_shutdown`). A server that dies unexpectedly leaves no script process behind on Linux and macOS;
+    on Windows that is best effort.
+  - **Node 22.13 or later** runs scripts (the child runs under `--permission`). The servers still
+    run on Node 22; on 22.0–22.12 they list no script tool and say so once on stderr.
+  - **No script runs in a portable build**: one executable carries no runner file and no QuickJS
+    module on disk, so it lists no script tool and says so once on stderr at start.
+  - The user guide: [Script runs](docs/user-guide/SCRIPT_RUNS.md).
+- **`@mcp-abap-adt/script-runs`** (new package, Apache-2.0): the runner — QuickJS in one worker
+  thread of a child process forked with `--permission`, `--allow-worker`, a read grant of its own
+  packages, an empty environment and only the IPC channel —, its launch, `InMemoryScriptRuns`
+  and `scriptRunOwner()`. Every server package depends on it; `engines` `>=22.0.0`, like the
+  servers: the package installs on Node 22, and scripts run on Node 22.13 or later
+  (`scriptRunsSupported()`). Published
+  after `@mcp-abap-adt/lib` and `background-runs-memory`, before `server-runtime`.
+- **Embedding.** `EmbeddableMcpServer` takes `scriptRuns: { owner, tools: 'full' | 'compact',
+  scope: 'all' | 'reads' }` — one `ScriptRunOwner` per process (script-runs' `scriptRunOwner()`),
+  shared by every instance — and `scriptRunPrincipal`, the principal a run's owner is for that
+  session (without it, `RunScript` is refused `script_owner_unknown`). `tools` and `scope` state
+  which script-run tools are added beside a registry that carries none; a registry that carries
+  them is served as it is. A run opens its own connection from `freshConnection`, which must
+  authenticate as the injected connection's SAP user. The process's shutdown is the host's:
+  `owner.killAll()`, or `installShutdownSequence({ scriptRuns })` / `logOffAtOnce(owner)` of
+  `@mcp-abap-adt/lib/state`. A registry's own tools (registered without a `HandlerEntry`) are not
+  callable from a script. lib exports `IScriptRuns`, `ScriptRunOwner` and the runner's contract
+  from `@mcp-abap-adt/lib/embeddable`; `HandlerEntry` takes `scriptExcluded`, the reason a tool
+  is not callable from a script. See
+  [Script runs: the owner](src/embeddable/docs/ARCHITECTURE.md#script-runs-the-owner-2620).
+- **Embedder migration:** a server that overrode `readFailure` overrides `failureReader()` now, so
+  a script's calls read failures its way too; an override of `readFailure` alone does not reach
+  them.
+
+### Dependencies
+
+- `@mcp-abap-adt/script-runs` (new) depends on `quickjs-emscripten-core` and
+  `@jitl/quickjs-wasmfile-release-sync`, both pinned exactly at `0.32.0`.
+- The launchers and `server-runtime` take `@mcp-abap-adt/script-runs` `^26.2.0` beside their other
+  siblings. No other third-party dependency is added or changed.
+
 ## [26.1.2] - 2026-12-03
 
 A patch: a check that never ran is answered as a failure. Reported in #351.

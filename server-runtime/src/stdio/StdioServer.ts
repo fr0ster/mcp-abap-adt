@@ -25,6 +25,7 @@ import {
   type ResolvedConnection,
   readBufferMaker,
   type SapAnswerStrategy,
+  type ScriptRunOwner,
   type StartedConnection,
   sapAnswerOf,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -79,6 +80,13 @@ export interface StdioServerOptions {
    * `@mcp-abap-adt/background-runs-memory`). Absent: `background: true` is refused.
    */
   backgroundRuns?: IBackgroundRuns;
+  /**
+   * The owner of the process's script runs (the launcher's: lib's
+   * `ScriptRunOwner` over `@mcp-abap-adt/script-runs`). The client's close
+   * stops the runs this server started; the process's shutdown kills every
+   * child (`killAll`). Absent: no script-run tool is listed.
+   */
+  scriptRunOwner?: ScriptRunOwner;
   /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
@@ -208,6 +216,9 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.backgroundRuns !== undefined && {
         backgroundRuns: opts.backgroundRuns,
       }),
+      ...(opts?.scriptRunOwner !== undefined && {
+        scriptRunOwner: opts.scriptRunOwner,
+      }),
       ...(opts?.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: opts.sapAnswerStrategy,
       }),
@@ -251,12 +262,20 @@ export class StdioServer extends BaseMcpServer {
     this.stdioMessageLimit = opts?.stdioMessageLimit ?? STDIO_MESSAGE_LIMIT;
   }
 
-  /** The destination layer's failures first, then lib's reader. */
-  protected override readFailure(thrown: unknown): ReadFailure | undefined {
-    return destinationFailureOf(thrown, {
-      sentenceFor: this.sentenceFor,
-      ...(this.destination !== undefined && { destination: this.destination }),
-    });
+  /**
+   * The destination layer's failures first, then lib's reader: bound to
+   * the sentence and the destination served now, not to this instance.
+   */
+  protected override failureReader(): (
+    thrown: unknown,
+  ) => ReadFailure | undefined {
+    const sentenceFor = this.sentenceFor;
+    const destination = this.destination;
+    return (thrown) =>
+      destinationFailureOf(thrown, {
+        sentenceFor,
+        ...(destination !== undefined && { destination }),
+      });
   }
 
   /**

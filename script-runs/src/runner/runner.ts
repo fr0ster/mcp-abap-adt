@@ -1,0 +1,194 @@
+/**
+ * The script runner: the child process a script run forks (spec §3).
+ *
+ * The main thread keeps the IPC with the server: it says `ready` once the
+ * guest's worker has loaded QuickJS, takes one `start { script }`, relays
+ * each `call` the guest makes and its `answer`, one in flight, and ends
+ * with the guest's `done` or `failed` and exits. The guest runs in the
+ * runner's one worker (`guest.ts`), whose native stack outlasts the guest's
+ * own stack limit (spec §3.3).
+ *
+ * Every message from the server is read as data from outside the type
+ * system; a malformed or unexpected one, a message the channel cannot carry,
+ * or a fault of the runner itself sends `failed` with fixed words and exits.
+ *
+ * The parent's death ends the child in whichever state it is in: the IPC
+ * channel's `disconnect` reaches this thread, which is never the one
+ * computing; the worker's interrupt handler checks the parent too. No timer.
+ */
+
+import * as path from 'node:path';
+import { Worker } from 'node:worker_threads';
+import { jsonText } from './json';
+import {
+  GUEST_NATIVE_STACK_MB,
+  type GuestToMain,
+  type MainToGuest,
+} from './threads';
+import {
+  type ChildToParent,
+  MALFORMED_MESSAGE,
+  MESSAGE_NOT_SENT,
+  QUICKJS_NOT_STARTED,
+  RUNNER_FAULT,
+  readChildMessage,
+  readParentMessage,
+} from './wire';
+
+/** The parent this runner was forked by, as recorded at start. */
+const recordedPpid = process.ppid;
+
+/**
+ * Sends `message`; `then` runs once it is handed over or the channel is
+ * gone. `false` when the message cannot be written at all — Node's JSON
+ * serialisation of the IPC channel refuses it (on Node 22 and 24, a value
+ * nested more than about four thousand levels deep).
+ */
+function send(message: ChildToParent, then?: () => void): boolean {
+  const done = then ?? (() => undefined);
+  if (process.send === undefined || !process.connected) {
+    done();
+    return true;
+  }
+  try {
+    process.send(message, undefined, {}, () => done());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sends the last message and exits with `code` once it is handed over; a
+ * message that cannot be written ends the run `failed` with fixed words.
+ */
+function finish(message: ChildToParent, code: number, log: string[]): void {
+  if (send(message, () => process.exit(code))) return;
+  const failed: ChildToParent = {
+    type: 'failed',
+    error: { message: MESSAGE_NOT_SENT },
+    log,
+  };
+  if (!send(failed, () => process.exit(1))) process.exit(1);
+}
+
+/** One run's lifetime in this process: the server's side of the worker. */
+class Runner {
+  private ready = false;
+  private started = false;
+  /** The id of the call the server is answering, if one is in flight. */
+  private inFlight: number | undefined;
+  private over = false;
+
+  constructor(private readonly guest: Worker) {
+    guest.on('message', (message: GuestToMain) => this.fromGuest(message));
+    guest.on('error', () =>
+      this.fault(this.ready ? RUNNER_FAULT : QUICKJS_NOT_STARTED),
+    );
+    guest.on('exit', () =>
+      this.fault(this.ready ? RUNNER_FAULT : QUICKJS_NOT_STARTED),
+    );
+  }
+
+  private toGuest(message: MainToGuest): void {
+    this.guest.postMessage(message);
+  }
+
+  /** A message of the server's. */
+  receive(raw: unknown): void {
+    if (this.over || !this.ready) return;
+    const message = readParentMessage(raw);
+    if (message === undefined) {
+      this.fault(MALFORMED_MESSAGE);
+    } else if (message.type === 'start') {
+      if (this.started) {
+        this.fault(MALFORMED_MESSAGE);
+        return;
+      }
+      this.started = true;
+      this.toGuest({
+        kind: 'start',
+        script: message.script,
+        recordedPpid,
+      });
+    } else if (this.inFlight === undefined || this.inFlight !== message.id) {
+      this.fault(MALFORMED_MESSAGE);
+    } else {
+      this.inFlight = undefined;
+      this.toGuest({
+        kind: 'answer',
+        id: message.id,
+        resultText: jsonText(message.result),
+      });
+    }
+  }
+
+  private fromGuest(message: GuestToMain): void {
+    if (this.over) return;
+    switch (message.kind) {
+      case 'ready':
+        this.ready = true;
+        send({ type: 'ready' });
+        return;
+      case 'parent-gone':
+        process.exit(0);
+        return;
+      case 'fault':
+        this.fault(message.words, message.log);
+        return;
+      case 'call':
+      case 'end': {
+        // The worker's JSON text, read as any message from outside the
+        // type system is read.
+        const parsed: unknown = JSON.parse(message.text);
+        const read = readChildMessage(parsed);
+        if (read?.type === 'call' && message.kind === 'call') {
+          this.inFlight = read.id;
+          if (!send(read)) this.fault(MESSAGE_NOT_SENT, read.log);
+        } else if (
+          (read?.type === 'done' || read?.type === 'failed') &&
+          message.kind === 'end'
+        ) {
+          this.over = true;
+          finish(read, 0, read.log);
+        } else {
+          this.fault(RUNNER_FAULT);
+        }
+        return;
+      }
+    }
+  }
+
+  /**
+   * Ends the run `failed` with fixed `words`. The worker is not asked to
+   * free QuickJS first: it may be computing, and the process exit ends it.
+   */
+  private fault(words: string, log: string[] = []): void {
+    if (this.over) return;
+    this.over = true;
+    finish({ type: 'failed', error: { message: words }, log }, 1, log);
+  }
+}
+
+function main(): void {
+  process.on('disconnect', () => process.exit(0));
+  let guest: Worker;
+  try {
+    guest = new Worker(path.join(__dirname, 'guest.js'), {
+      resourceLimits: { stackSizeMb: GUEST_NATIVE_STACK_MB },
+    });
+  } catch {
+    // Refused at creation — under `--permission` without `--allow-worker`,
+    // say: the run ends `failed` in fixed words, never Node's stack trace.
+    finish(
+      { type: 'failed', error: { message: QUICKJS_NOT_STARTED }, log: [] },
+      1,
+      [],
+    );
+    return;
+  }
+  const runner = new Runner(guest);
+  process.on('message', (raw: unknown) => runner.receive(raw));
+}
+
+main();

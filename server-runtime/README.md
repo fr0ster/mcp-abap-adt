@@ -57,8 +57,8 @@ gets there; if you see the line, reinstall the package it names.
 
 ## Dependencies
 
-`@mcp-abap-adt/lib`, `@mcp-abap-adt/background-runs-memory` and `@mcp-abap-adt/responsible-rules`
-are **peer dependencies**: the server package installs them, so the runtime uses the server's
+`@mcp-abap-adt/lib`, `@mcp-abap-adt/background-runs-memory`, `@mcp-abap-adt/script-runs` and
+`@mcp-abap-adt/responsible-rules` are **peer dependencies**: the server package installs them, so the runtime uses the server's
 copy. The auth chain (`@mcp-abap-adt/auth-broker`, `auth-stores`, `auth-providers`, …),
 `@mcp-abap-adt/connection`, `@mcp-abap-adt/logger`, `@modelcontextprotocol/sdk`, `express` and
 `dotenv` are its own dependencies. Every server installs the auth broker and the stores with it;

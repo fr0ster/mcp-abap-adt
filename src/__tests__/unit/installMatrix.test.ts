@@ -42,7 +42,7 @@
  * connection) to the public one. The test asserts it was never asked for a
  * package of the release it does not serve.
  *
- * **Cost.** One `npm pack` of the eighteen packages, then about twenty
+ * **Cost.** One `npm pack` of the nineteen packages, then about twenty
  * installs, four at a time (third-party packages from npm's cache when it has
  * them). `SKIP_INSTALL_MATRIX=true` skips it, and says so.
  */
@@ -96,7 +96,12 @@ const binary = (
   dir,
   bin,
   transport,
-  tools: [...tools, 'background-runs-memory', 'responsible-rules'],
+  tools: [
+    ...tools,
+    'background-runs-memory',
+    'script-runs',
+    'responsible-rules',
+  ],
 });
 
 const BOTH_HALVES = ['compact-readonly-entries', 'compact-modify'];

@@ -1,5 +1,5 @@
 /**
- * The package set: eighteen packages, twelve of them a binary each.
+ * The package set: nineteen packages, twelve of them a binary each.
  *
  * Every package of this repository builds (every file its `exports` map —
  * or, without one, its `main` — names in `dist` is there after
@@ -25,6 +25,7 @@ const ROOT = repositoryRoot(__dirname);
 const PACKAGES: ReadonlyArray<readonly [string, string, string | null]> = [
   ['.', '@mcp-abap-adt/lib', null],
   ['background-runs-memory', '@mcp-abap-adt/background-runs-memory', null],
+  ['script-runs', '@mcp-abap-adt/script-runs', null],
   ['responsible-rules', '@mcp-abap-adt/responsible-rules', null],
   ['compact-readonly-entries', '@mcp-abap-adt/compact-readonly-entries', null],
   ['compact-modify', '@mcp-abap-adt/compact-modify', null],
@@ -153,7 +154,7 @@ function accepts(range: string, version: string): boolean {
 }
 
 describe('the package set', () => {
-  it('the install tests (RELEASE_DIRS), publish-all.sh and this list name the same eighteen packages', () => {
+  it('the install tests (RELEASE_DIRS), publish-all.sh and this list name the same nineteen packages', () => {
     const script = fs
       .readFileSync(path.join(ROOT, 'scripts', 'publish-all.sh'), 'utf8')
       .split(/\r?\n/);
@@ -171,17 +172,17 @@ describe('the package set', () => {
     const listed = PACKAGES.map(([dir]) => dir);
     const sorted = (dirs: readonly string[]) => [...dirs].sort();
     for (const dirs of [published, RELEASE_DIRS, listed]) {
-      assert.equal(dirs.length, 18);
-      assert.equal(new Set(dirs).size, 18);
+      assert.equal(dirs.length, 19);
+      assert.equal(new Set(dirs).size, 19);
     }
     // The order is publish-all's own concern (dependency order).
     assert.deepStrictEqual(sorted(published), sorted(listed));
     assert.deepStrictEqual(sorted(RELEASE_DIRS), sorted(listed));
   });
 
-  it('is eighteen packages, every manifest kept by .gitignore’s exceptions', () => {
+  it('is nineteen packages, every manifest kept by .gitignore’s exceptions', () => {
     const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
-    assert.equal(PACKAGES.length, 18);
+    assert.equal(PACKAGES.length, 19);
     for (const [dir, name] of PACKAGES) {
       assert.equal(manifestOf(dir).name, name);
       assert.equal(manifestOf(dir).workspaces, undefined);
@@ -326,12 +327,13 @@ describe('the package set', () => {
 
   // Spec §2a: one `dependencies` entry for lib per install tree — the
   // binary package's. Everything below the binaries takes lib (and the
-  // runtime its two state packages) as a peer, so npm resolves it to the
+  // runtime its three state packages) as a peer, so npm resolves it to the
   // binary's one copy in every layout.
   const BINARIES = PACKAGES.filter(([, , bin]) => bin !== null);
   const BINARY_NAMES = BINARIES.map(([, name]) => name);
   const STATE = [
     '@mcp-abap-adt/background-runs-memory',
+    '@mcp-abap-adt/script-runs',
     '@mcp-abap-adt/responsible-rules',
   ];
   const BELOW: ReadonlyArray<readonly [string, readonly string[]]> = [
@@ -339,6 +341,7 @@ describe('the package set', () => {
     ['compact-readonly-entries', ['@mcp-abap-adt/lib']],
     ['compact-modify', ['@mcp-abap-adt/lib']],
     ['background-runs-memory', ['@mcp-abap-adt/lib']],
+    ['script-runs', ['@mcp-abap-adt/lib']],
     ['responsible-rules', ['@mcp-abap-adt/lib']],
   ];
 
@@ -360,7 +363,7 @@ describe('the package set', () => {
   for (const [dir] of BINARIES) {
     it(
       format(
-        '%s: lists the runtime, lib and the two state packages in dependencies',
+        '%s: lists the runtime, lib and the three state packages in dependencies',
         dir,
       ),
       () => {

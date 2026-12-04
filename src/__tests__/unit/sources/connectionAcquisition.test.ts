@@ -74,6 +74,12 @@ const PRIMITIVES = [
   'birthEntry(',
   'buildConnection(',
   'connectedLogon(',
+  // A call site's connection source (spec §6.1): `admitAndExecute` takes a
+  // call's connection through it, and every site that is built declares
+  // one. A new site (a script run's) is pinned here, and reviewed for the
+  // kind check, before it passes.
+  'connections.get(',
+  'connections: {',
 ] as const;
 
 /** The reviewed acquisitions: file → primitive → count (declarations and comments included). */
@@ -83,13 +89,24 @@ const PINNED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
     'bornAtStart(': 1,
   },
   'src/embeddable/BaseMcpServer.ts': {
-    '.getConnection(': 5,
+    // A tool call's two takes (the first, and the stale one taken again)
+    // are `admitAndExecute`'s, through its call site's `connections.get`;
+    // the instance's site (`callSite`) answers it with `getConnection`.
+    '.getConnection(': 4,
+    'connections: {': 1,
+    // A script run's main connection (`scriptRunSource`), opened from the
+    // starting call's connection: `openFreshConnection` checks its kind.
+    'openFreshConnection(': 1,
     '.source.resolve(': 3,
     'birthEntry(': 3,
     'bornAtStart(': 1,
     'buildConnection(': 4,
     'connectedLogon(': 3,
     'createAbapConnection(': 3,
+  },
+  'src/embeddable/admission/admitAndExecute.ts': {
+    'connections.get(': 2,
+    'connections: {': 1,
   },
   'src/handlers/package/high/handleDeletePackage.ts': {
     'openFreshConnection(': 1,
@@ -99,9 +116,14 @@ const PINNED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   'src/lib/connectionFactory.ts': { 'createAbapConnection(': 2 },
   'src/lib/debugger/ports.ts': { 'openFreshConnection(': 1 },
   'src/lib/longCall.ts': { 'openFreshConnection(': 1 },
+  // A script run's call site (spec §5.3): its `get` checks the kind on every
+  // take, as `getConnection` does (pinned below).
+  'src/lib/scriptRuns/dispatcher.ts': { 'connections: {': 1 },
   'src/lib/packageSessions.ts': {
     'openFreshConnection(': 3,
-    'hostFactories.get(': 1,
+    // The open, and `inheritFreshConnectionFactory`: a script run's main
+    // connection opens fresh ones as the instance's does.
+    'hostFactories.get(': 2,
     'createAbapConnection(': 1,
   },
   'src/lib/utils.ts': {
@@ -125,6 +147,46 @@ describe('the paths that hand a connection to work', () => {
     assert.deepStrictEqual(found, PINNED);
   });
 
+  it("the instance's call site takes a call's connection with getConnection", () => {
+    const text = fs.readFileSync(
+      path.join(ROOT, 'src/embeddable/BaseMcpServer.ts'),
+      'utf8',
+    );
+    const start = text.indexOf('protected callSite(): CallSite {');
+    assert.ok(start > 0);
+    const site = text.slice(start, text.indexOf('\n  }\n', start));
+    const block = site.slice(site.indexOf('connections: {'));
+    const get = block.indexOf('get: (signal) => this.getConnection(signal),');
+    assert.ok(get > 0);
+    assert.ok(get < block.indexOf('\n      },'));
+  });
+
+  it("a script run's call site takes a call's connection through the kind check", () => {
+    const text = fs.readFileSync(
+      path.join(ROOT, 'src/lib/scriptRuns/dispatcher.ts'),
+      'utf8',
+    );
+    const block = text.slice(text.indexOf('connections: {'));
+    assert.ok(block.includes('get: (signal) => take(signal),'));
+    const take = text.slice(
+      text.indexOf('const take = async'),
+      text.indexOf('const refusalAnswer'),
+    );
+    // No kind: refused before anything is opened; another kind: refused
+    // before the connection is handed on.
+    const refusedFirst = take.indexOf(
+      "new ServerRefusal('system_type_required')",
+    );
+    assert.ok(refusedFirst > 0);
+    assert.ok(refusedFirst < take.indexOf('await open()'));
+    assert.ok(
+      take.indexOf('admitOnKind(current, kind)') > take.indexOf('await open()'),
+    );
+    assert.ok(
+      take.indexOf('admitOnKind(current, kind)') <
+        take.indexOf('return current'),
+    );
+  });
   it('getConnection checks the one kind before it resolves, builds or hands on', () => {
     const text = fs.readFileSync(
       path.join(ROOT, 'src/embeddable/BaseMcpServer.ts'),

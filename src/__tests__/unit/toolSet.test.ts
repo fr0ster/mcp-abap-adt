@@ -55,6 +55,7 @@ import {
   LeftoverSessionListHandlersGroup,
   ReadOnlyHandlersGroup,
   RuntimeRunHandlersGroup,
+  ScriptRunHandlersGroup,
   SearchHandlersGroup,
   SystemHandlersGroup,
 } from '../../lib/handlers';
@@ -115,7 +116,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
 ];
 
 describe('the four tool sets', () => {
-  it('core: readonly (with system), background runs, high, debug, search, the leftover-session list and logoff, the debugger batch, the read envelopes; no batch mode', () => {
+  it('core: readonly (with system), background runs, high, debug, search, the leftover-session list and logoff, the debugger batch, the read envelopes, the script runs; no batch mode', () => {
     const overriding = [
       new HighLevelHandlersGroup(context),
       new DebugHandlersGroup(context),
@@ -133,11 +134,12 @@ describe('the four tool sets', () => {
         new DebugBatchHandlersGroup(context),
         new EnvelopeHandlersGroup(context),
         new AbapGitHandlersGroup(context),
+        new ScriptRunHandlersGroup(context),
       ]),
     );
   });
 
-  it('core-ro: readonly (with system), search, background runs, the read envelopes, the leftover-session list; no batch mode', () => {
+  it('core-ro: readonly (with system), search, background runs, the read envelopes, the read-only script runs, the leftover-session list; no batch mode', () => {
     assert.deepStrictEqual(
       shape(fullReadOnlyToolSet.groups(context, 'stdio', { dataTools: false })),
       shape([
@@ -147,12 +149,13 @@ describe('the four tool sets', () => {
         new AbapGitHandlersGroup(context, 'reads'),
         new BackgroundRunHandlersGroup(context),
         new EnvelopeHandlersGroup(context),
+        new ScriptRunHandlersGroup(context, 'reads'),
         new LeftoverSessionListHandlersGroup(context),
       ]),
     );
   });
 
-  it('compact: both halves in one group, the debugger, the debugger batch, background runs, the leftover-session list and logoff, HandlerBatch', () => {
+  it('compact: both halves in one group, the debugger, the debugger batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
     const both = namesOf([
       new CompactReadOnlyHandlersGroup(context),
       new CompactModifyHandlersGroup(context),
@@ -186,6 +189,10 @@ describe('the four tool sets', () => {
           ],
         },
         {
+          group: 'CompactScriptRunHandlers',
+          tools: ['HandlerScriptRun', 'HandlerScriptStop', 'HandlerScriptGet'],
+        },
+        {
           group: 'CompactLeftoverSessionHandlers',
           tools: ['HandlerLeftoverSessionList', 'HandlerLeftoverSessionLogoff'],
         },
@@ -194,7 +201,7 @@ describe('the four tool sets', () => {
     );
   });
 
-  it('compact-ro: the 17 that change nothing, background runs, the leftover-session list, HandlerBatch', () => {
+  it('compact-ro: the 17 that change nothing, background runs, the read-only script runs, the leftover-session list, HandlerBatch', () => {
     const half = namesOf([new CompactReadOnlyHandlersGroup(context)]);
     // The 17 that change nothing but the data tool (HandlerGetData, opt-in).
     assert.equal(half.length, 16);
@@ -210,6 +217,10 @@ describe('the four tool sets', () => {
             'HandlerBackgroundRunList',
             'HandlerBackgroundRunDiscard',
           ],
+        },
+        {
+          group: 'CompactScriptRunHandlers',
+          tools: ['HandlerScriptRun', 'HandlerScriptStop', 'HandlerScriptGet'],
         },
         {
           group: 'CompactLeftoverSessionListHandlers',
@@ -241,6 +252,18 @@ describe('the four tool sets', () => {
         ['core-ro', 'core-ro', true],
         ['compact', 'compact', true],
         ['compact-ro', 'compact-ro', true],
+      ],
+    );
+  });
+
+  it('every set serves script runs, so every launcher creates an owner of them where the Node runs scripts', () => {
+    assert.deepStrictEqual(
+      SETS.map(([kind, set]) => [kind, set.scriptRuns]),
+      [
+        ['core', true],
+        ['core-ro', true],
+        ['compact', true],
+        ['compact-ro', true],
       ],
     );
   });

@@ -16,7 +16,9 @@
  *    instance owns (its connector, held state's — the debugger's —, long
  *    reads' and lock sessions' fresh ones) gets its logoff, which releases
  *    the locks — the background runs it started included
- *    (`cutBackgroundRuns`) — and **every call of the instance is interrupted**: its
+ *    (`cutBackgroundRuns`), and the script runs it started are stopped
+ *    (`cutScriptRuns`: each child killed, `stopped_by: 'session_closed'`) —
+ *    and **every call of the instance is interrupted**: its
  *    signal aborts, a call queued in its main flow leaves without sending.
  *    A running tool's later requests fail against the ended session, and
  *    nobody reads their answer. In the same tick **the open batch is
@@ -57,6 +59,13 @@ export interface ClosableInstance {
    */
   cutBackgroundRuns?(): Promise<void>;
   /**
+   * Stops every script run this instance started (`ScriptRunOwner.cutBy`,
+   * `stopped_by: 'session_closed'`): in this tick each child is killed and
+   * each run's connections latched; resolves once each run's cleanup
+   * completed and its record was kept. Absent: none to cut.
+   */
+  cutScriptRuns?(): Promise<void>;
+  /**
    * Drops the instance's open batch with nothing sent — its signal aborted,
    * the batch connection and the answers let go — synchronously. Absent:
    * no batch to drop.
@@ -79,6 +88,12 @@ export function closeInstance(instance: ClosableInstance): Promise<void> {
   } catch {
     // Nothing to cut: the instance's own logoffs are written either way.
   }
+  let scripts: Promise<void> = Promise.resolve();
+  try {
+    scripts = instance.cutScriptRuns?.() ?? scripts;
+  } catch {
+    // Nothing to cut: the instance's own logoffs are written either way.
+  }
   try {
     instance.dropBatch?.();
   } catch {
@@ -86,7 +101,11 @@ export function closeInstance(instance: ClosableInstance): Promise<void> {
   }
   interrupt(instance);
   const closing = (async () => {
-    await Promise.all([written, cut.catch(() => undefined)]);
+    await Promise.all([
+      written,
+      cut.catch(() => undefined),
+      scripts.catch(() => undefined),
+    ]);
     try {
       instance.letGoOfState();
     } catch {

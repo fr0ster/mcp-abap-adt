@@ -1,0 +1,730 @@
+/**
+ * One script run's state machine (spec §5.4): `starting` (reserved,
+ * initialising) → `running` (committed) → `finishing` (the script settled,
+ * the call in flight still settling) → cleanup → recorded `finished`,
+ * `failed` or `stopped`.
+ *
+ * - **A stop wins at every phase before cleanup**: in `starting`, `running`
+ *   or `finishing` it moves the run to `stopping` — the connection latch
+ *   (`latch(run)`) first, in the same tick, then the call latch, the child's
+ *   `SIGKILL` and the in-flight call's abort — and the run ends `stopped`
+ *   with the first stop's `stopped_by`; later stops join. A result or an
+ *   error the script already reported (`finishing`) is kept beside it.
+ * - **Otherwise the script's end decides**: `done` or `failed` closes the
+ *   call latch; the run enters cleanup once the in-flight call settled (its
+ *   SAP effect is real, spec §7). The child's unexpected exit, a malformed
+ *   message or an answer that could not be sent enters cleanup at once,
+ *   `failed`. A startup failure (spec §5.2) does too, its step named.
+ * - **Entering cleanup is the single winner's**: the terminal state is fixed
+ *   there; every later event joins.
+ * - **Cleanup**, in order: (a) the child confirmed exited — its `exit`
+ *   event, after a `SIGKILL` if it is still alive; a kill that fails leaves
+ *   it owned (`liveChildren`, killed again at shutdown) and is a cleanup
+ *   failure; (b) every connection the run owns logged off
+ *   (`closeOwnedConnections(run)`); one whose logoff did not complete stays
+ *   owned (`retainUntilLogoffCompleted`) and is a cleanup failure — a logoff
+ *   that failed is not sent again: the run's SAP session ends by SAP's own
+ *   timeout, and its locks with it; (c) the
+ *   run's state and held locks disposed, closed to a late handler. A
+ *   startup step still pending (the connect, the user check) is awaited
+ *   first, and the run's connections' logoffs start before that wait, so
+ *   the step settles by its connection's end.
+ * - **Record**: the owner holds the run until the store kept its terminal
+ *   record (`finish`, asked once); a refusal keeps it with `store_failure`,
+ *   and no second record is made.
+ *
+ * No timer anywhere: every wait ends by an event — a message, the child's
+ * exit, a settled promise, a stop.
+ */
+
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
+import { latch, registerActiveTool } from '../activeTools';
+import type { JsonValue } from '../json';
+import {
+  closeOwnedConnections,
+  ownedConnections,
+  retainUntilLogoffCompleted,
+} from '../ownedConnections';
+import type {
+  IScriptRuns,
+  ScriptRunAnswer,
+  ScriptRunListing,
+  ScriptRunOwnerKey,
+} from './contract';
+
+/** Who stopped a run. */
+export type ScriptRunStoppedBy = NonNullable<ScriptRunAnswer['stopped_by']>;
+
+/** What the server sends the runner (the runner's wire, spec §3.4). */
+export type RunnerParentMessage =
+  | { readonly type: 'start'; readonly script: string }
+  | {
+      readonly type: 'answer';
+      readonly id: number;
+      readonly result: CallAnswer;
+    };
+
+/** What the runner sends the server, as the host's reader read it (spec §3.4). */
+export type RunnerChildMessage =
+  | { readonly type: 'ready' }
+  | {
+      readonly type: 'call';
+      readonly id: number;
+      readonly name: string;
+      readonly args: JsonValue;
+      readonly log: string[];
+    }
+  | {
+      readonly type: 'done';
+      readonly result?: JsonValue;
+      readonly log: string[];
+    }
+  | {
+      readonly type: 'failed';
+      readonly error: { readonly message: string; readonly stack?: string };
+      readonly log: string[];
+    };
+
+/**
+ * A run's child process, as the run uses it: the members of Node's
+ * `ChildProcess` it calls (a forked runner is one).
+ */
+export interface RunnerChild {
+  /** `undefined` when the process was never spawned. */
+  readonly pid?: number | undefined;
+  readonly exitCode: number | null;
+  readonly signalCode: NodeJS.Signals | null;
+  send(
+    message: RunnerParentMessage,
+    callback: (error: Error | null) => void,
+  ): boolean;
+  kill(signal: NodeJS.Signals): boolean;
+  /** `message` is data from outside the type system: read by `readMessage`. */
+  on(event: 'message', listener: (message: unknown) => void): unknown;
+  on(
+    event: 'exit',
+    listener: (code: number | null, signal: NodeJS.Signals | null) => void,
+  ): unknown;
+  on(event: 'error', listener: (error: Error) => void): unknown;
+}
+
+/**
+ * The host's runner (`@mcp-abap-adt/script-runs`): forks a child running
+ * the runner module, and reads a child's message strictly (its
+ * `readChildMessage`): `undefined` for a malformed one.
+ */
+export interface ScriptRunner {
+  /** A new child; may throw (the runner missing). */
+  launch(): RunnerChild;
+  readMessage(raw: unknown): RunnerChildMessage | undefined;
+}
+
+/** What the run's detached context does for it (`detachedContext`). */
+export interface RunContext {
+  /** Opens the run's main connection, owned by the run (spec §5.2 step 3). */
+  connect(): Promise<IAbapConnection>;
+  /** Whether the run's connection authenticates as the starting session's user (spec §5.1). */
+  sameUser(connection: IAbapConnection): Promise<boolean>;
+  /** One tool call of the script, admitted and executed (spec §6). */
+  dispatch(
+    name: string,
+    args: JsonValue,
+    signal: AbortSignal,
+  ): Promise<CallAnswer>;
+  /** The run's state and held locks let go; a late handler repopulates nothing. */
+  dispose(): Promise<void>;
+}
+
+/** What a run needs of its owner. */
+export interface RunOwnerPort {
+  readonly store: IScriptRuns;
+  readonly runner: ScriptRunner;
+  /** The children whose end is not confirmed: killed again at shutdown. */
+  readonly liveChildren: Set<RunnerChild>;
+  now(): Date;
+  /** The store kept the run's terminal record: the owner lets it go. */
+  kept(run: ScriptRun): void;
+}
+
+/** The fixed words of a child that did not start, or ended before `ready`. */
+export const SCRIPT_RUNNER_UNAVAILABLE_WORDS =
+  'script_runner_unavailable: the script process did not start, or ended before it was ready';
+
+/** The fixed words of a run whose own connection could not be opened. */
+export const FRESH_CONNECTION_UNAVAILABLE_WORDS =
+  'fresh_connection_unavailable: the run could not open a connection of its own to the system';
+
+/** The fixed words of a run whose own connection authenticates as another user. */
+export const SCRIPT_OWNER_MISMATCH_WORDS =
+  "script_owner_mismatch: the run's own connection does not authenticate as the user who started it";
+
+/** The fixed words of a run whose own connection's user could not be read. */
+export const SCRIPT_OWNER_UNREADABLE_WORDS =
+  "script_owner_mismatch: the user the run's own connection authenticates as could not be read, so the run did not start";
+
+/** The fixed words of a malformed message from the child. */
+export const MALFORMED_CHILD_MESSAGE_WORDS =
+  'the script process sent a malformed message';
+
+/** The fixed words of an answer the server could not send to the child. */
+export const ANSWER_NOT_SENT_WORDS =
+  'the server could not send a tool answer to the script process';
+
+/** The fixed words of a script the server could not hand to the child. */
+export const START_NOT_SENT_WORDS =
+  'the server could not send the script to the script process: no script code ran';
+
+/** The fixed words of a dispatch that threw instead of answering. */
+export const DISPATCH_FAILED_WORDS =
+  "the server could not run the script's tool call";
+
+/** Cleanup (a): the child's end could not be confirmed. */
+export const CHILD_NOT_ENDED_WORDS =
+  'the script process could not be confirmed ended: it stays owned by the server and is killed at its shutdown';
+
+/** Cleanup (b): a logoff that did not complete. */
+export const LOGOFF_NOT_COMPLETED_WORDS =
+  "a connection of the run was not logged off completely: the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send the logoff again";
+
+/** Cleanup (c): the run's state could not be let go. */
+export const STATE_NOT_DISPOSED_WORDS =
+  "the run's state and held locks could not be let go";
+
+/** The store refused the run's terminal record. */
+export const STORE_FAILURE_WORDS =
+  "the store refused the run's terminal record: the server keeps it until it is discarded";
+
+/** The fixed words of a child that ended without `done` / `failed`. */
+export function childEndedWords(
+  code: number | null,
+  signal: NodeJS.Signals | null,
+): string {
+  return signal !== null
+    ? `the script process ended without an answer (signal ${signal})`
+    : `the script process ended without an answer (exit code ${code ?? 'unknown'})`;
+}
+
+type Phase =
+  | 'starting'
+  | 'running'
+  | 'finishing'
+  | 'stopping'
+  | 'cleanup'
+  | 'ended';
+
+/** What the script reported at its end (`done` / `failed`). */
+type ScriptEnd =
+  | { readonly kind: 'done'; readonly result?: JsonValue }
+  | {
+      readonly kind: 'failed';
+      readonly error: { readonly message: string; readonly stack?: string };
+    };
+
+/** The end decided by entering cleanup without a stop. */
+type Decided =
+  | { readonly state: 'finished'; readonly end: ScriptEnd }
+  | {
+      readonly state: 'failed';
+      readonly error: { readonly message: string; readonly stack?: string };
+    };
+
+/** A run, from its reservation until the store kept its record (or its discard). */
+export class ScriptRun {
+  private phase: Phase = 'starting';
+  /** `begin` was recorded: the run is listed `running`. */
+  private committed = false;
+  private calls = 0;
+  private readonly log: string[] = [];
+  private scriptEnd: ScriptEnd | undefined;
+  private decided: Decided | undefined;
+  private stoppedBy: ScriptRunStoppedBy | undefined;
+  /** No new call is admitted (the script ended, or a stop). */
+  private callLatched = false;
+  private inFlight:
+    | { readonly controller: AbortController; readonly id: number }
+    | undefined;
+  /** A startup step still pending when a stop came: awaited before cleanup. */
+  private pendingStep: Promise<unknown> | undefined;
+  /** Whether `pendingStep` has not settled yet. */
+  private stepPending = false;
+  private child: RunnerChild | undefined;
+  private exitSeen = false;
+  /** A kill was sent and taken: the child's end is awaited, not killed again. */
+  private killSent = false;
+  private exited: Promise<void> = Promise.resolve();
+  private onReady:
+    | ((outcome: 'ready' | 'gone' | 'malformed') => void)
+    | undefined;
+  private context: RunContext | undefined;
+  private terminal: ScriptRunAnswer | undefined;
+  private storeFailure: string | undefined;
+  private readonly unregister: () => void;
+  private resolveEnded: () => void = () => {};
+  /** Settles once cleanup completed and `finish` was asked. */
+  readonly ended: Promise<void>;
+
+  constructor(
+    readonly handle: string,
+    readonly owner: ScriptRunOwnerKey,
+    /** The instance whose call started the run: its session-ending close cuts it. */
+    readonly instance: object,
+    readonly startedAt: string,
+    private readonly port: RunOwnerPort,
+    /** The run's registration among the live tools: the shutdown names it. */
+    unregister: () => void,
+  ) {
+    this.unregister = unregister;
+    this.ended = new Promise<void>((resolve) => {
+      this.resolveEnded = resolve;
+    });
+    // Its connections stay owned until their logoff completed (D4).
+    retainUntilLogoffCompleted(this);
+  }
+
+  /** Whether a stop still changes this run (`starting`, `running`, `finishing`). */
+  get stoppable(): boolean {
+    return (
+      this.phase === 'starting' ||
+      this.phase === 'running' ||
+      this.phase === 'finishing'
+    );
+  }
+
+  /** Whether a stop was chosen (the startup never resumes). */
+  get stopping(): boolean {
+    return this.stoppedBy !== undefined;
+  }
+
+  /** Whether the run ended and its record was asked (the owner keeps it after a refusal). */
+  get recorded(): boolean {
+    return this.phase === 'ended';
+  }
+
+  /** The terminal state once decided (`undefined` before cleanup). */
+  terminalState(): 'finished' | 'failed' | 'stopped' | undefined {
+    if (this.stoppedBy !== undefined) return 'stopped';
+    return this.decided?.state;
+  }
+
+  /** The run as its owner answers it (spec §4). */
+  answer(): ScriptRunAnswer {
+    if (this.terminal !== undefined) {
+      return this.storeFailure === undefined
+        ? this.terminal
+        : { ...this.terminal, store_failure: this.storeFailure };
+    }
+    return {
+      state: this.committed ? 'running' : 'starting',
+      started_at: this.startedAt,
+      calls: this.calls,
+      log: [...this.log],
+    };
+  }
+
+  /** The run as listed. */
+  listing(): ScriptRunListing {
+    const answer = this.answer();
+    return {
+      handle: this.handle,
+      state: answer.state,
+      started_at: answer.started_at,
+      ...(answer.ended_at !== undefined ? { ended_at: answer.ended_at } : {}),
+    };
+  }
+
+  // ---- startup (driven by `start.ts`) ----
+
+  /** A startup step pending: awaited by a stop's cleanup, never resumed. */
+  step<T>(pending: Promise<T>): Promise<T> {
+    this.stepPending = true;
+    const settled = () => {
+      this.stepPending = false;
+    };
+    this.pendingStep = pending.then(settled, settled);
+    return pending;
+  }
+
+  /** The run's detached context, built at step 3. */
+  attach(context: RunContext): void {
+    this.context = context;
+  }
+
+  /**
+   * Step 4: forks the child and resolves once it reported `ready`
+   * (`'ready'`), or `'gone'` when it did not start, ended or sent anything
+   * else first. No timer: a child that never reports ready keeps this
+   * pending until a stop kills it.
+   */
+  fork(): Promise<'ready' | 'gone'> {
+    let child: RunnerChild;
+    try {
+      child = this.port.runner.launch();
+    } catch {
+      return Promise.resolve('gone');
+    }
+    this.child = child;
+    this.port.liveChildren.add(child);
+    let exited: () => void = () => {};
+    this.exited = new Promise<void>((resolve) => {
+      exited = resolve;
+    });
+    const ready = new Promise<'ready' | 'gone'>((resolve) => {
+      this.onReady = (outcome) => {
+        this.onReady = undefined;
+        resolve(outcome === 'ready' ? 'ready' : 'gone');
+      };
+    });
+    child.on('exit', (code, signal) => {
+      this.exitSeen = true;
+      this.port.liveChildren.delete(child);
+      exited();
+      this.childExited(code, signal);
+    });
+    child.on('error', () => {
+      // A spawn that failed: the process never existed, and no exit follows.
+      if (child.pid === undefined && !this.exitSeen) {
+        this.exitSeen = true;
+        this.port.liveChildren.delete(child);
+        exited();
+        this.childExited(null, null);
+      }
+    });
+    child.on('message', (raw) => this.received(raw));
+    return ready;
+  }
+
+  /** Step 5 done: the run is committed. */
+  commit(): void {
+    this.committed = true;
+  }
+
+  /**
+   * Step 6: the script handed to the child; the run is `running`. `false`
+   * when the submission failed at once (the IPC channel refused it): the run
+   * then entered cleanup, `failed` (`START_NOT_SENT_WORDS`), and the start
+   * answers that. A failure the channel reports later fails the run as any
+   * message that could not be sent.
+   */
+  sendStart(script: string): boolean {
+    this.phase = 'running';
+    return this.sendToChild({ type: 'start', script }, START_NOT_SENT_WORDS);
+  }
+
+  /** A startup failure after the reservation: recorded `failed`, its step named. */
+  failStartup(words: string): void {
+    this.decide({ state: 'failed', error: { message: words } });
+  }
+
+  // ---- stop ----
+
+  /**
+   * A stop (spec §5.4): wins in `starting`, `running` and `finishing`.
+   * Synchronous, in this tick: the connection latch first, then the call
+   * latch, the child's `SIGKILL`, the in-flight call's abort; cleanup then
+   * runs once a startup step still pending settled. Resolves when the run
+   * ended (its record asked). A later stop joins.
+   */
+  stop(by: ScriptRunStoppedBy): Promise<void> {
+    if (!this.stoppable) return this.ended;
+    this.stoppedBy = by;
+    this.phase = 'stopping';
+    latch(this);
+    this.callLatched = true;
+    this.killChild();
+    this.inFlight?.controller.abort();
+    this.onReady?.('gone');
+    void this.cleanup();
+    return this.ended;
+  }
+
+  // ---- the child's messages ----
+
+  private received(raw: unknown): void {
+    if (!this.stoppable) return;
+    const message = this.port.runner.readMessage(raw);
+    if (this.phase === 'starting') {
+      // Before `start` only `ready`, once.
+      if (this.onReady !== undefined) {
+        this.onReady(message?.type === 'ready' ? 'ready' : 'malformed');
+      } else {
+        this.failStartup(SCRIPT_RUNNER_UNAVAILABLE_WORDS);
+      }
+      return;
+    }
+    if (message === undefined) {
+      this.decide({
+        state: 'failed',
+        error: { message: MALFORMED_CHILD_MESSAGE_WORDS },
+      });
+      return;
+    }
+    switch (message.type) {
+      case 'call':
+        this.called(message);
+        return;
+      case 'done':
+        this.log.push(...message.log);
+        this.scriptEnded(
+          message.result === undefined
+            ? { kind: 'done' }
+            : { kind: 'done', result: message.result },
+        );
+        return;
+      case 'failed':
+        this.log.push(...message.log);
+        this.scriptEnded({ kind: 'failed', error: message.error });
+        return;
+      default:
+        // `ready` again: not what the run expects now.
+        this.decide({
+          state: 'failed',
+          error: { message: MALFORMED_CHILD_MESSAGE_WORDS },
+        });
+    }
+  }
+
+  /** A `call`: one in flight, ids in order; dropped after the call latch. */
+  private called(message: Extract<RunnerChildMessage, { type: 'call' }>): void {
+    if (this.callLatched) return;
+    if (this.inFlight !== undefined || message.id !== this.calls + 1) {
+      this.decide({
+        state: 'failed',
+        error: { message: MALFORMED_CHILD_MESSAGE_WORDS },
+      });
+      return;
+    }
+    this.log.push(...message.log);
+    this.calls = message.id;
+    const context = this.context;
+    if (context === undefined) {
+      // A call before the run has a context cannot be answered: the run
+      // ends, never leaving the child waiting.
+      this.decide({
+        state: 'failed',
+        error: { message: DISPATCH_FAILED_WORDS },
+      });
+      return;
+    }
+    const controller = new AbortController();
+    const id = message.id;
+    this.inFlight = { controller, id };
+    void (async () => {
+      let answer: CallAnswer;
+      try {
+        answer = await context.dispatch(
+          message.name,
+          message.args,
+          controller.signal,
+        );
+      } catch {
+        answer = {
+          content: [{ type: 'text', text: DISPATCH_FAILED_WORDS }],
+          isError: true,
+        };
+      }
+      if (this.inFlight?.id !== id) return;
+      this.inFlight = undefined;
+      if (this.phase === 'running') {
+        this.sendToChild({ type: 'answer', id, result: answer });
+      } else if (this.phase === 'finishing') {
+        this.afterScriptEnd();
+      }
+      // Stopping or in cleanup: the late answer is ignored.
+    })();
+  }
+
+  /** `done` / `failed`: the call latch; cleanup once no call is in flight. */
+  private scriptEnded(end: ScriptEnd): void {
+    if (this.phase !== 'running') {
+      this.decide({
+        state: 'failed',
+        error: { message: MALFORMED_CHILD_MESSAGE_WORDS },
+      });
+      return;
+    }
+    this.scriptEnd = end;
+    this.callLatched = true;
+    this.phase = 'finishing';
+    if (this.inFlight === undefined) this.afterScriptEnd();
+  }
+
+  /** The script ended and nothing is in flight: its end decides. */
+  private afterScriptEnd(): void {
+    const end = this.scriptEnd;
+    if (end === undefined) return;
+    this.decide(
+      end.kind === 'done'
+        ? { state: 'finished', end }
+        : { state: 'failed', error: end.error },
+    );
+  }
+
+  /** The child's exit: before its end message it is a crash. */
+  private childExited(
+    code: number | null,
+    signal: NodeJS.Signals | null,
+  ): void {
+    if (this.phase === 'starting') {
+      // Before `ready`, the wait answers it; after, the start fails here.
+      if (this.onReady !== undefined) this.onReady('gone');
+      else this.failStartup(SCRIPT_RUNNER_UNAVAILABLE_WORDS);
+      return;
+    }
+    if (this.phase === 'running') {
+      this.decide({
+        state: 'failed',
+        error: { message: childEndedWords(code, signal) },
+      });
+    }
+  }
+
+  /**
+   * Sends `message` to the child; a failure fails the run in `words`.
+   * `false` when the send threw at once (the run then failed here).
+   */
+  private sendToChild(
+    message: RunnerParentMessage,
+    words: string = ANSWER_NOT_SENT_WORDS,
+  ): boolean {
+    const child = this.child;
+    const failed = () => {
+      this.decide({ state: 'failed', error: { message: words } });
+    };
+    if (child === undefined) {
+      failed();
+      return false;
+    }
+    try {
+      child.send(message, (error) => {
+        if (error !== null) failed();
+      });
+    } catch {
+      failed();
+      return false;
+    }
+    return true;
+  }
+
+  // ---- cleanup ----
+
+  /** Enters cleanup without a stop: the first decision only. */
+  private decide(decided: Decided): void {
+    if (!this.stoppable) return;
+    this.decided = decided;
+    this.phase = 'cleanup';
+    latch(this);
+    this.callLatched = true;
+    this.onReady?.('gone');
+    void this.cleanup();
+  }
+
+  private killChild(): boolean {
+    const child = this.child;
+    if (child === undefined || this.exitSeen || this.killSent) return true;
+    try {
+      // On Windows a second kill of a process already terminated answers
+      // false before its exit is reported (measured on CI): once a kill was
+      // taken, the end is awaited, never judged by another kill.
+      this.killSent = child.kill('SIGKILL');
+      return this.killSent;
+    } catch {
+      return false;
+    }
+  }
+
+  /** (a): the child's exit, after a kill if it is still alive. */
+  private async childEnded(): Promise<boolean> {
+    const child = this.child;
+    if (child === undefined || this.exitSeen) return true;
+    const killed = this.killChild();
+    const gone = child.exitCode !== null || child.signalCode !== null;
+    if (!killed && !gone) return false;
+    await this.exited;
+    return true;
+  }
+
+  private async cleanup(): Promise<void> {
+    // A startup step pending when the stop came (the connect, the user
+    // check): the run's connections end first, so a step waiting on one
+    // settles by that connection's end — no timer —; then it is awaited,
+    // its outcome changing nothing (spec §5.2).
+    const ending = this.stepPending ? closeOwnedConnections(this) : undefined;
+    await this.pendingStep;
+    this.phase = 'cleanup';
+    const failures: string[] = [];
+    if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
+    await ending;
+    await closeOwnedConnections(this);
+    if (ownedConnections(this).length > 0) {
+      failures.push(LOGOFF_NOT_COMPLETED_WORDS);
+    }
+    try {
+      await this.context?.dispose();
+    } catch {
+      failures.push(STATE_NOT_DISPOSED_WORDS);
+    }
+    this.terminal = this.record(failures);
+    let kept = false;
+    try {
+      kept =
+        (await this.port.store.finish(this.handle, this.terminal)) === 'kept';
+    } catch {
+      kept = false;
+    }
+    this.phase = 'ended';
+    if (kept) this.port.kept(this);
+    else this.storeFailure = STORE_FAILURE_WORDS;
+    this.unregister();
+    this.resolveEnded();
+  }
+
+  /** The terminal record (spec §4). */
+  private record(failures: readonly string[]): ScriptRunAnswer {
+    const end =
+      this.decided?.state === 'finished' ? this.decided.end : this.scriptEnd;
+    const error =
+      this.decided?.state === 'failed'
+        ? this.decided.error
+        : end?.kind === 'failed'
+          ? end.error
+          : undefined;
+    const result =
+      end?.kind === 'done' && end.result !== undefined ? end.result : undefined;
+    return {
+      state:
+        this.stoppedBy !== undefined
+          ? 'stopped'
+          : (this.decided?.state ?? 'failed'),
+      started_at: this.startedAt,
+      ended_at: this.port.now().toISOString(),
+      ...(this.stoppedBy !== undefined ? { stopped_by: this.stoppedBy } : {}),
+      ...(result !== undefined ? { result } : {}),
+      ...(error !== undefined ? { error } : {}),
+      calls: this.calls,
+      log: [...this.log],
+      ...(failures.length > 0 ? { cleanup_failures: [...failures] } : {}),
+    };
+  }
+}
+
+/**
+ * Registers a run among the live tools (spec §5.2 step 1): refused —
+ * `undefined` — once the process's shutdown began. The registration's
+ * signal is the process's interruption (`interrupt()`): it stops the run,
+ * `host_shutdown`; `interrupted()` tells a start whose run did not exist
+ * yet when it came.
+ */
+export function registerRun(
+  key: object,
+  stop: () => void,
+): { unregister: () => void; interrupted: () => boolean } | undefined {
+  const controller = new AbortController();
+  const unregister = registerActiveTool(controller, {
+    instance: key,
+    name: 'RunScript (script run)',
+  });
+  if (unregister === undefined) return undefined;
+  controller.signal.addEventListener('abort', stop, { once: true });
+  return { unregister, interrupted: () => controller.signal.aborted };
+}

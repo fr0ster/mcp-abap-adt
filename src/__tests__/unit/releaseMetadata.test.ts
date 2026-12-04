@@ -28,6 +28,7 @@ const manifests = {
   'compact-http': json('compact-http/package.json'),
   'compact-sse': json('compact-sse/package.json'),
   'background-runs-memory': json('background-runs-memory/package.json'),
+  'script-runs': json('script-runs/package.json'),
   'responsible-rules': json('responsible-rules/package.json'),
   'compact-readonly-entries': json('compact-readonly-entries/package.json'),
   'compact-modify': json('compact-modify/package.json'),
@@ -43,7 +44,7 @@ const version: string = manifests.lib.version;
 const major = version.split('.')[0];
 
 describe('release metadata names the version npm will carry', () => {
-  it('the eighteen packages are released together', () => {
+  it('the nineteen packages are released together', () => {
     for (const [name, manifest] of Object.entries(manifests)) {
       assert.equal(`${name} ${manifest.version}`, `${name} ${version}`);
     }
@@ -53,7 +54,8 @@ describe('release metadata names the version npm will carry', () => {
   // release that ships what the dependant needs (17.2.0: `lib/debugger` and
   // `lib/state`), never above the version released here. A peer range too
   // (19.2.0: the packages below the binaries take lib, and server-runtime
-  // also background-runs-memory and responsible-rules, as peers): a peer the
+  // also background-runs-memory, script-runs and responsible-rules, as
+  // peers): a peer the
   // release cannot satisfy is a conflict at every install.
   it('every sibling range, dependency or peer, is a caret on this major, its floor at most this version', () => {
     const siblings = Object.values(manifests).map((m) => m.name);
@@ -90,9 +92,9 @@ describe('release metadata names the version npm will carry', () => {
         );
       }
     }
-    // The peers were read at all: lib in the five packages below the binaries,
-    // and the runtime's two state packages.
-    assert.equal(peers, 7);
+    // The peers were read at all: lib in the six packages below the binaries,
+    // and the runtime's three state packages.
+    assert.equal(peers, 9);
   });
 
   // The runtime is a library of the twelve servers, not a server: it carries

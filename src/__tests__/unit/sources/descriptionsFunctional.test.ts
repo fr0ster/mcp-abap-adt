@@ -122,7 +122,10 @@ const CHANGING_BY_NAME: ReadonlySet<string> = new Set([
  * snapshot), schedule a profiler trace, or log a SAP session off, releasing
  * its locks. A read-only set guarantees that nothing in the system changes
  * (the owner's decision), so none carries `[read-only]` and no read-only set
- * serves one. The tools that read a run's status or result keep the marker.
+ * serves one — but a script run's tools, which change the system only
+ * through their set's tools and so change nothing in a read-only set
+ * (`READ_ONLY_IN_READ_ONLY_SETS`). The tools that read a run's status or
+ * result keep the marker.
  */
 const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   // An ABAP Unit run.
@@ -177,6 +180,20 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   'SwitchAbapGitBranch',
   'GetAbapGitBranchInfo',
   'HandlerAbapGit',
+  // A script run, in the sets that change the system: its program calls
+  // their writes.
+  'RunScript',
+  'HandlerScriptRun',
+]);
+
+/**
+ * The tools that change the system only through the tools of their set (a
+ * script run): in a read-only set, whose tools change nothing, they change
+ * nothing either and carry `[read-only]`.
+ */
+const READ_ONLY_IN_READ_ONLY_SETS: ReadonlySet<string> = new Set([
+  'RunScript',
+  'HandlerScriptRun',
 ]);
 
 /** Whether `name` begins with the word `word`: the next letter, if any, starts a new word. */
@@ -207,8 +224,14 @@ function readOnlyByName(name: string): boolean {
 }
 
 /** Whether `tool` changes nothing in the system, and so must carry `[read-only]` (beside its `[runtime]`, `[debug]` or `[session]` marker). */
-function mustBeMarkedReadOnly(tool: ServedTool): boolean {
-  return readOnlyByName(tool.name);
+function mustBeMarkedReadOnly(
+  tool: ServedTool,
+  kind: ToolSetKind = 'core',
+): boolean {
+  return (
+    readOnlyByName(tool.name) ||
+    (kind.endsWith('-ro') && READ_ONLY_IN_READ_ONLY_SETS.has(tool.name))
+  );
 }
 
 /** The identifiers of `text`: runs of letters, digits and underscores. */
@@ -393,7 +416,7 @@ describe('tool descriptions are purely functional', () => {
           }
         }
         if (
-          mustBeMarkedReadOnly(tool) !==
+          mustBeMarkedReadOnly(tool, kind) !==
           tool.description.startsWith('[read-only]')
         ) {
           add(unmarked, tool.name);
@@ -523,7 +546,7 @@ describe('a read-only set serves only tools that change nothing in the system', 
       const changing = tools
         .filter(
           (tool) =>
-            !readOnlyByName(tool.name) ||
+            !mustBeMarkedReadOnly(tool, kind) ||
             !tool.description.startsWith('[read-only]'),
         )
         .map((tool) => tool.name);

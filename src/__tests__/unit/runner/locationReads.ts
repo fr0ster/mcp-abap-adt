@@ -16,7 +16,10 @@
  *   is, since `resolve` restarts at an absolute one;
  * - an argument of a `node:fs` function (`fs`, `fs/promises`): read whole,
  *   its target; the source's own file or directory is refused (the test build
- *   holds the compiled one);
+ *   holds the compiled one); `existsSync` of the `.js` of a production
+ *   source of the same package (a check that a module the code starts is
+ *   installed) is no target — the test build compiles it beside the others;
+ *   any other fs use of that `.js` is a read, its target;
  * - the value of a `const`: every reference to its symbol, in every
  *   production source, is followed in turn — by name, or as a namespace's
  *   member (`m.NAME`, `m['NAME']`, the checker's property of the namespace
@@ -25,10 +28,22 @@
  *   not see; a module exporting one, used other than for a literal member
  *   (a computed key, passed whole, destructured) or loaded by `require` /
  *   `import()`, is refused;
- * - the operand of `typeof`: nothing is read.
+ * - the operand of `typeof`, and the value of a `cwd` property of an object
+ *   literal the checker types as a child's or a worker's options
+ *   (`ForkOptions`, `SpawnOptions`, `SpawnOptionsWithoutStdio`,
+ *   `WorkerOptions`): nothing is read;
+ * - the module of `new Worker(…)` (`node:worker_threads`) or `fork(…)`
+ *   (`node:child_process`): a code load, accepted when the target is the
+ *   `.js` of a production source of the same package — the test build compiles that module
+ *   beside the others (`tsconfig.node-test.json`), nothing is placed for it,
+ *   and the suite that starts it proves it there; any other target is
+ *   refused.
  * Every other use of a location value is refused, and so is every other way
  * to the module's own location: `module`, `import.meta`, `createRequire`, a
- * `require` not called with one literal, an `import()` not called with one,
+ * `require` not called with one literal (`require.resolve` is taken only
+ * with the literal name of an installed third-party package — one that
+ * resolves under `node_modules` — a load like `require`'s; a package of this
+ * repository, its own or a sibling, is refused), an `import()` not called with one,
  * a `require` / `import()` of `module`, `node:module`, `process` or
  * `node:process`, and the members of `process` that name the program, by
  * symbol however they are reached (the global, a default, namespace or named
@@ -209,6 +224,8 @@ interface Known {
   join: ts.Symbol | undefined;
   resolve: ts.Symbol | undefined;
   fs: ReadonlySet<ts.Symbol>;
+  /** `existsSync` of `node:fs`: an existence check, which reads nothing. */
+  existsSync: ReadonlySet<ts.Symbol>;
   createRequire: ReadonlySet<ts.Symbol>;
   dirname: ts.Symbol | undefined;
   filename: ts.Symbol | undefined;
@@ -219,6 +236,14 @@ interface Known {
   /** `process.argv` and `process.mainModule`, the members naming the program. */
   argv: ts.Symbol | undefined;
   mainModule: ts.Symbol | undefined;
+  /** `Worker` of `node:worker_threads` and `fork` of `node:child_process`. */
+  entries: ReadonlySet<ts.Symbol>;
+  /**
+   * The options a child or a worker is started with (`ForkOptions`,
+   * `SpawnOptions`, `SpawnOptionsWithoutStdio`, `WorkerOptions`): the types
+   * whose `cwd` is a child's working directory.
+   */
+  childOptions: ReadonlySet<ts.Symbol>;
 }
 
 function knownSymbols(checker: ts.TypeChecker): Known {
@@ -263,6 +288,11 @@ function knownSymbols(checker: ts.TypeChecker): Known {
     fs: new Set(
       exportsOf(['fs', 'node:fs', 'fs/promises', 'node:fs/promises']),
     ),
+    existsSync: new Set(
+      exportsOf(['fs', 'node:fs']).filter(
+        (symbol) => symbol.name === 'existsSync',
+      ),
+    ),
     createRequire,
     dirname: global('__dirname'),
     filename: global('__filename'),
@@ -277,6 +307,24 @@ function knownSymbols(checker: ts.TypeChecker): Known {
     ),
     argv: processType?.getProperty('argv'),
     mainModule: processType?.getProperty('mainModule'),
+    entries: new Set([
+      ...exportsOf(['worker_threads', 'node:worker_threads']).filter(
+        (symbol) => symbol.name === 'Worker',
+      ),
+      ...exportsOf(['child_process', 'node:child_process']).filter(
+        (symbol) => symbol.name === 'fork',
+      ),
+    ]),
+    childOptions: new Set([
+      ...exportsOf(['child_process', 'node:child_process']).filter((symbol) =>
+        ['ForkOptions', 'SpawnOptions', 'SpawnOptionsWithoutStdio'].includes(
+          symbol.name,
+        ),
+      ),
+      ...exportsOf(['worker_threads', 'node:worker_threads']).filter(
+        (symbol) => symbol.name === 'WorkerOptions',
+      ),
+    ]),
   };
 }
 
@@ -293,6 +341,10 @@ export const WHY = {
   importMeta: 'import.meta, a location the scan does not resolve',
   createRequire: 'createRequire, a location the scan does not resolve',
   require: 'require not called with one literal',
+  entry:
+    'a module started by location that is not the .js of a production source of the same package',
+  repoResolve:
+    'require.resolve of a name that is not an installed third-party package',
   importCall: 'import() not called with one literal',
   argv: 'process.argv read where it can name the program',
   mainModule: 'process.mainModule, a location the scan does not resolve',
@@ -438,6 +490,44 @@ export function locationReads(
     return values;
   };
 
+  /**
+   * The module a worker or a child is started from by location: a code load
+   * when `target` is the `.js` of a production source, else refused.
+   */
+  const productionFiles: ReadonlySet<string> = new Set(
+    sources.map((file) => path.resolve(file)),
+  );
+  /** The package a repository file belongs to: its first directory, or the root's. */
+  const packageOf = (file: string): string => {
+    const parts = slashed(root, file).split('/');
+    return parts.length > 1 && parts[0] !== 'src' ? (parts[0] ?? '') : '';
+  };
+  /** Whether `target` is the `.js` of a production source of `node`'s package. */
+  const compiledBeside = (node: ts.Node, target: string): boolean =>
+    target.endsWith('.js') &&
+    productionFiles.has(`${target.slice(0, -'.js'.length)}.ts`) &&
+    packageOf(target) ===
+      packageOf(path.resolve(node.getSourceFile().fileName));
+  const started = (node: ts.Node, target: string): void => {
+    if (!compiledBeside(node, target)) refuse(node, WHY.entry);
+  };
+
+  /**
+   * Whether `literal` is, by the checker's contextual type, the options a
+   * child or a worker is started with — wherever it is written (a `fork`
+   * argument, or a `ForkOptions` field of a configuration).
+   */
+  const childOptionsLiteral = (literal: ts.Node): boolean => {
+    if (!ts.isObjectLiteralExpression(literal)) return false;
+    const type = checker.getContextualType(literal);
+    if (type === undefined) return false;
+    const members = type.isUnion() ? type.types : [type];
+    return members.some((member) => {
+      const symbol = resolved(member.aliasSymbol ?? member.getSymbol());
+      return symbol !== undefined && symbols.childOptions.has(symbol);
+    });
+  };
+
   /** `use` holds the location `target`: follow it to what is read. */
   const follow = (
     use: ts.Node,
@@ -487,10 +577,48 @@ export function locationReads(
         symbols.fs.has(callee) &&
         parent.arguments.some((argument) => argument === node)
       ) {
-        read(parent, target);
+        // `existsSync` of a module of the same package (a check that it is
+        // installed): the test build compiles it beside the others, nothing
+        // is placed. Every other fs use of it is a read.
+        if (!(symbols.existsSync.has(callee) && compiledBeside(node, target))) {
+          read(parent, target);
+        }
+        return;
+      }
+      if (
+        callee !== undefined &&
+        symbols.entries.has(callee) &&
+        parent.arguments[0] === node
+      ) {
+        started(node, target);
         return;
       }
       refuse(node, WHY.call);
+      return;
+    }
+    if (ts.isNewExpression(parent) && parent.arguments?.[0] === node) {
+      const constructed = parent.expression;
+      const symbol = ts.isIdentifier(constructed)
+        ? symbolOf(constructed)
+        : ts.isPropertyAccessExpression(constructed) &&
+            ts.isIdentifier(constructed.name)
+          ? symbolOf(constructed.name)
+          : undefined;
+      if (symbol !== undefined && symbols.entries.has(symbol)) {
+        started(node, target);
+        return;
+      }
+      refuse(node, WHY.unfollowed);
+      return;
+    }
+    if (
+      ts.isPropertyAssignment(parent) &&
+      parent.initializer === node &&
+      ts.isIdentifier(parent.name) &&
+      parent.name.text === 'cwd' &&
+      childOptionsLiteral(parent.parent)
+    ) {
+      // A child's working directory: nothing is read from it here.
       return;
     }
     if (ts.isVariableDeclaration(parent) && parent.initializer === node) {
@@ -587,6 +715,22 @@ export function locationReads(
       ? undefined
       : checker.getSymbolAtLocation(source);
   };
+  /** Whether `specifier` resolves from `from` to a file under `node_modules`. */
+  const installedPackage = (
+    specifier: string,
+    from: ts.SourceFile,
+  ): boolean => {
+    const file = ts.resolveModuleName(
+      specifier,
+      from.fileName,
+      program.getCompilerOptions(),
+      ts.sys,
+    ).resolvedModule?.resolvedFileName;
+    return (
+      file !== undefined &&
+      path.resolve(file).split(path.sep).includes('node_modules')
+    );
+  };
   /** `require` / `import()` of a builtin that reaches the program's location. */
   const BUILTINS: ReadonlySet<string> = new Set([
     'module',
@@ -669,6 +813,36 @@ export function locationReads(
     }
   }
   for (const reference of referencesTo(symbols.require)) {
+    const access = reference.parent;
+    const resolveCall = access.parent;
+    const named =
+      ts.isPropertyAccessExpression(access) &&
+      access.expression === reference &&
+      access.name.text === 'resolve' &&
+      ts.isCallExpression(resolveCall) &&
+      resolveCall.expression === access
+        ? resolveCall.arguments[0]
+        : undefined;
+    if (named !== undefined) {
+      // `require.resolve` of a literal name: taken only when it names an
+      // installed third-party package (resolved under `node_modules`), whose
+      // location is not this repository's; a relative or computed name, and
+      // a package of this repository (its own or a sibling, which the test
+      // build holds elsewhere), stay refused.
+      if (
+        !ts.isStringLiteralLike(named) ||
+        named.text.startsWith('.') ||
+        path.posix.isAbsolute(named.text) ||
+        path.win32.isAbsolute(named.text)
+      ) {
+        refuse(reference, WHY.require);
+      } else if (!installedPackage(named.text, resolveCall.getSourceFile())) {
+        refuse(reference, WHY.repoResolve);
+      } else {
+        loads.push({ node: resolveCall, specifier: named.text });
+      }
+      continue;
+    }
     const call = reference.parent;
     const first = ts.isCallExpression(call) ? call.arguments[0] : undefined;
     if (

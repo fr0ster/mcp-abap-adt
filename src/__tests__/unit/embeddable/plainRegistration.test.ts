@@ -54,6 +54,7 @@ import {
 } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { isLongTool } from '../../../lib/longTools';
+import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
 
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { type Counting, countingConnection } from '../../helpers/batchHarness';
@@ -205,12 +206,15 @@ for (const [label, registeredFor] of Object.entries(REGISTRIES)) {
         plain,
         await servedListing(new StatedServer(registryFor()), exported),
       );
-      // A plain registration keeps no background runs: no background-run tool.
+      // A plain registration keeps no background runs and no script runs:
+      // no background-run tool, no script-run tool.
       assert.deepStrictEqual(
         plain.map((tool) => tool.name),
         definitions
           .map((definition) => definition.name)
-          .filter((name) => !isBackgroundRunTool(name))
+          .filter(
+            (name) => !isBackgroundRunTool(name) && !isScriptRunTool(name),
+          )
           .sort((a, b) => a.localeCompare(b)),
       );
       // A listed long tool as a plain registration hands it out: without

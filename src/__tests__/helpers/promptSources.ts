@@ -17,6 +17,7 @@ import { noConnectionContext } from '../../lib/handlers/registry/expositionRegis
 import { isLongTool } from '../../lib/longTools';
 import { listedPromptTool, promptSourceOf } from '../../lib/prompts/source';
 import type { ListedPromptTool, PromptSource } from '../../lib/prompts/types';
+import { isScriptRunTool } from '../../lib/scriptRuns/tools';
 import type { AbapSystemKind } from '../../lib/systemKind';
 import type { ToolSet } from '../../lib/toolSet';
 
@@ -27,6 +28,8 @@ export interface PromptSourceOptions {
   readonly denied?: readonly string[];
   /** Whether the server holds a background-run strategy. */
   readonly backgroundRuns: boolean;
+  /** Whether the server holds an owner of script runs; absent: none. */
+  readonly scriptRuns?: boolean;
 }
 
 /** The prompt source of `set` served on `kind` under `options`. */
@@ -45,6 +48,9 @@ export function promptSourceFor(
     for (const entry of group.getHandlers()) {
       const definition = entry.toolDefinition;
       if (!options.backgroundRuns && isBackgroundRunTool(definition.name)) {
+        continue;
+      }
+      if (options.scriptRuns !== true && isScriptRunTool(definition.name)) {
         continue;
       }
       // With a strategy the server serves the tool that reads each long

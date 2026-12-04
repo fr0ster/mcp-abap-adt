@@ -11,17 +11,22 @@ import type { DeniedActions } from '../access/deniedActions.js';
 import { refusalOf } from '../access/listedAccessChecks.js';
 import { lazyPackageReader } from '../access/packageReader.js';
 import { withoutDenied } from '../access/withoutDenied.js';
-import { ServerRefusal } from '../auth/serverRefusal.js';
+import {
+  NO_RUN_CONNECTION_SOURCE_WORDS,
+  ServerRefusal,
+} from '../auth/serverRefusal.js';
 import {
   longToolInTheCall,
   withoutBackgroundParameter,
 } from '../backgroundRuns/tools.js';
 import { partsPerEnvelopeOf } from '../batch/phases.js';
+import { siblingRecordOf } from '../connectionFactory.js';
 import { requestsInFlightOf } from '../connectionKind.js';
 import { noopLogger } from '../handlerLogger.js';
 import { isLongTool } from '../longTools.js';
 import {
   currentRequestSignal,
+  raceRequestSignal,
   throwIfRequestAborted,
 } from '../requestSignal.js';
 import {
@@ -29,6 +34,15 @@ import {
   type SystemContextResolver,
   type SystemContextRules,
 } from '../requestSystemResolution.js';
+import {
+  exporterCaller,
+  exporterRunContext,
+  type RunEntry,
+} from '../scriptRuns/exporterContext.js';
+import { captureScriptTools } from '../scriptRuns/front.js';
+import type { ScriptRunOwner } from '../scriptRuns/owner.js';
+import { type ScriptRunTools, scriptRunTools } from '../scriptRuns/port.js';
+import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
 import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
@@ -40,6 +54,10 @@ import { DataHandlersGroup } from './groups/DataHandlersGroup.js';
 import { HighLevelHandlersGroup } from './groups/HighLevelHandlersGroup.js';
 import { ReadOnlyHandlersGroup } from './groups/ReadOnlyHandlersGroup.js';
 import { RuntimeRunHandlersGroup } from './groups/RuntimeRunHandlersGroup.js';
+import {
+  ScriptRunHandlersGroup,
+  type ScriptRunScope,
+} from './groups/ScriptRunHandlersGroup.js';
 import { SearchHandlersGroup } from './groups/SearchHandlersGroup.js';
 import { SystemHandlersGroup } from './groups/SystemHandlersGroup.js';
 import { NoDedupStrategy } from './groups/strategies/index.js';
@@ -91,6 +109,38 @@ class ExportedRegistry extends CompositeHandlersRegistry {
 export type ConnectionProvider = () =>
   | IAbapConnection
   | Promise<IAbapConnection>;
+
+/**
+ * The script runs an exporter serves (spec §3): the process's owner of
+ * script runs, the strategy a script's calls meet, and how a run opens
+ * connections of its own when the call's connection is not one the library
+ * built.
+ */
+export interface HandlerExporterScriptRuns {
+  /** The process's, from `scriptRunOwner()`; its shutdown (`killAll()`) is the host's. */
+  readonly owner: ScriptRunOwner;
+  /** The strategy; required — no strategy, no script tools. */
+  readonly tools: IScriptTools;
+  /**
+   * Opens a run's own connection (its main one, its replacements, its lock
+   * sessions and long reads) beside `from`, the starting call's connection:
+   * a new connection, authenticated as the same SAP user on the same system
+   * and client (a documented expectation, not checked beyond the first
+   * connection's user). Absent: only a connection the library built
+   * (`createAbapConnection`) can start a run; any other is refused
+   * `fresh_connection_unavailable` before anything is reserved.
+   */
+  readonly freshConnection?:
+    | ((from: IAbapConnection) => Promise<IAbapConnection>)
+    | undefined;
+}
+
+/** The script runs as an exporter keeps them. */
+interface ExporterScriptRuns {
+  readonly config: HandlerExporterScriptRuns;
+  /** The tools that change nothing (`readOnlyToolNames`): `readOnly` of a script's call. */
+  readonly readOnly: ReadonlySet<string>;
+}
 
 /**
  * Options for creating handler exporter
@@ -237,6 +287,19 @@ export interface HandlerExporterOptions {
    * information is applied, no information leaves the configured values.
    */
   systemContextRules?: SystemContextRules | null;
+
+  /**
+   * The script runs (spec §3): given, `getHandlerEntries()` hands out
+   * `RunScript`, `StopScript` and `GetScriptRun` — a script's calls reach
+   * exactly the entries it hands out, each through the same wrapping, after
+   * the library's exclusions and the strategy (`tools`). `RunScript` is
+   * `[read-only]` when every handed-out tool is read-only and the strategy
+   * offers no `embedderTools` (read at construction). `deniedActions`
+   * apply to the three as to any tool. Runs are bound to no session: they
+   * end by their result, `StopScript`, or the host's `owner.killAll()`.
+   * Absent: no script tool.
+   */
+  scriptRuns?: HandlerExporterScriptRuns | undefined;
 }
 
 /**
@@ -279,7 +342,7 @@ export class HandlerExporter {
   private readonly registryGroups: BaseHandlerGroup[];
   private readonly systemContextResolver: SystemContextResolver | null;
   private readonly systemContextRules: SystemContextRules | null;
-  private readonly systemType: string | undefined;
+  private readonly systemType: SapEnvironment | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
   private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
@@ -288,6 +351,10 @@ export class HandlerExporter {
   private readonly access:
     | { readonly checks: IAccessChecks; readonly readOnly: ReadonlySet<string> }
     | undefined;
+  /** The script runs given, with the read-only tool names their map reads. */
+  private readonly scriptRuns: ExporterScriptRuns | undefined;
+  /** The script-run tools handed out: none without `scriptRuns`, the denied removed. */
+  private readonly scriptRunGroups: BaseHandlerGroup[];
 
   constructor(options?: HandlerExporterOptions) {
     this.logger = options?.logger ?? noopLogger;
@@ -384,6 +451,38 @@ export class HandlerExporter {
       registryGroups,
       options?.deniedActions ?? [],
     );
+
+    // The script-run tools, in a group of their own: only
+    // `getHandlerEntries()` hands them out. RunScript's scope is decided
+    // here, once, from the tools handed out and the strategy as it is now.
+    const scriptRuns = options?.scriptRuns;
+    if (scriptRuns === undefined) {
+      this.scriptRuns = undefined;
+      this.scriptRunGroups = [];
+    } else {
+      const readOnly = this.access?.readOnly ?? readOnlyToolNames();
+      // The strategy as it is now: its `admit` with its receiver and its
+      // `embedderTools`, so RunScript's scope and every run's start read the
+      // same strategy — one given `embedderTools` later is not taken.
+      const strategy = scriptRuns.tools;
+      const tools: IScriptTools = {
+        admit: strategy.admit.bind(strategy),
+        embedderTools: strategy.embedderTools,
+      };
+      this.scriptRuns = { config: { ...scriptRuns, tools }, readOnly };
+      const reads =
+        tools.embedderTools === undefined &&
+        this.handlerGroups.every((group) =>
+          group
+            .getHandlers()
+            .every((entry) => readOnly.has(entry.toolDefinition.name)),
+        );
+      const scope: ScriptRunScope = reads ? 'reads' : 'all';
+      this.scriptRunGroups = withoutDenied(
+        [new ScriptRunHandlersGroup(dummyContext, scope)],
+        options?.deniedActions ?? [],
+      );
+    }
   }
 
   /**
@@ -400,24 +499,136 @@ export class HandlerExporter {
    * embedder calls an entry as `entry.call(context, args)`.
    */
   getHandlerEntries(): HandlerEntry[] {
+    return this.handedOut().map((entry) => this.wrapEntry(entry));
+  }
+
+  /**
+   * The entries `getHandlerEntries()` hands out, before the wrapping: the
+   * script runs' map on that path (spec §4.0).
+   */
+  private handedOut(): HandlerEntry[] {
     const entries: HandlerEntry[] = [];
     for (const group of this.handlerGroups) {
       for (const entry of group.getHandlers()) {
         // The exporter keeps no background runs: a listed long tool is
         // handed out without `background`, as the run tools are.
         entries.push(
-          this.wrapEntry(
-            isLongTool(entry.toolDefinition.name)
-              ? {
-                  ...entry,
-                  toolDefinition: longToolInTheCall(entry.toolDefinition),
-                }
-              : entry,
-          ),
+          isLongTool(entry.toolDefinition.name)
+            ? {
+                ...entry,
+                toolDefinition: longToolInTheCall(entry.toolDefinition),
+              }
+            : entry,
         );
       }
     }
+    const scriptRuns = this.scriptRuns;
+    if (scriptRuns !== undefined) {
+      for (const group of this.scriptRunGroups) {
+        for (const entry of group.getHandlers()) {
+          entries.push(this.withScriptRunPort(entry, scriptRuns));
+        }
+      }
+    }
     return entries;
+  }
+
+  /**
+   * A script-run tool whose call works on the exporter's owner through a
+   * port built for that call, from the call's connection (spec §4.1, §6.1).
+   */
+  private withScriptRunPort(
+    entry: HandlerEntry,
+    scriptRuns: ExporterScriptRuns,
+  ): HandlerEntry {
+    const original = entry.call;
+    return {
+      ...entry,
+      call: (context, args) =>
+        original(
+          { ...context, scriptRuns: this.scriptRunPort(scriptRuns, context) },
+          args,
+        ),
+    };
+  }
+
+  /**
+   * The port of one call of a script-run tool (spec §4.1, §4.4, §6): the
+   * caller and owner key read on the call's connection — no stated
+   * principal —; a start refused before anything is reserved when the run
+   * could open no connection of its own (neither a connection the library
+   * built nor `freshConnection`), when the caller cannot be named, or when
+   * the strategy's embedder tools cannot be taken. The starting call's
+   * signal is the request's in scope, else one that never aborts.
+   */
+  private scriptRunPort(
+    { config, readOnly }: ExporterScriptRuns,
+    context: HandlerContext,
+  ): ScriptRunTools {
+    const connection = context.connection;
+    const logger = context.logger;
+    const signal = currentRequestSignal() ?? new AbortController().signal;
+    return scriptRunTools({
+      owner: config.owner,
+      // No session: the exporter is the start key, and no close latches it.
+      instance: this,
+      caller: () => exporterCaller(connection),
+      source: async () => {
+        if (
+          siblingRecordOf(connection) === undefined &&
+          config.freshConnection === undefined
+        ) {
+          return {
+            refused: 'fresh_connection_unavailable',
+            words: NO_RUN_CONNECTION_SOURCE_WORDS,
+          } as const;
+        }
+        throwIfRequestAborted(signal);
+        const resolved = await raceRequestSignal(
+          exporterCaller(connection),
+          signal,
+        );
+        if ('refused' in resolved) return resolved;
+        const entries = this.scriptRunMap(readOnly);
+        const scripted = await captureScriptTools(
+          config.tools,
+          resolved.caller,
+          entries,
+          signal,
+        );
+        if ('refused' in scripted) return scripted;
+        return {
+          owner: resolved.owner,
+          scripted,
+          context: exporterRunContext({
+            entries,
+            wrap: (entry, invoke) => this.wrapEntry(entry, invoke),
+            scripted,
+            runConnections: {
+              from: connection,
+              factory: config.freshConnection,
+            },
+            exporter: {
+              logger,
+              strategies: this.strategies(),
+              systemType: this.systemType,
+            },
+          }),
+        };
+      },
+    });
+  }
+
+  /** The run's map on this path (spec §4.0): the handed-out entries, by name. */
+  private scriptRunMap(
+    readOnly: ReadonlySet<string>,
+  ): ReadonlyMap<string, RunEntry> {
+    return new Map(
+      this.handedOut().map((entry) => [
+        entry.toolDefinition.name,
+        { entry, readOnly: readOnly.has(entry.toolDefinition.name) },
+      ]),
+    );
   }
 
   /**

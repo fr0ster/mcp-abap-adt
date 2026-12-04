@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.4.0] - 2026-12-04
+
+A minor: the data tools send an SQL statement's line breaks as CRLF by default, and the consumer
+can choose LF for a destination. No tool, argument or refusal code of 26.3.0 changes; a
+configuration without the new setting behaves as before except for the line break (see Fixed).
+
+### Added
+
+- **`--sql-line-break=crlf|lf`** (`SAP_SQL_LINE_BREAK`, YAML `sql-line-break`; an embedder's
+  `sqlLineBreak` on `EmbeddableMcpServer`, `BaseMcpServer` and `HandlerExporter`): how
+  `GetSqlQuery`, `GetTableContents` and compact `HandlerGetData` send every line break of an SQL
+  statement — the caller's and the 255-column wrap's — passed to adt-clients' `getSqlQuery` as
+  `lineBreak`. The destination's setting, decided by whoever configures the server, never a tool
+  argument; stdio also reads `SAP_SQL_LINE_BREAK` from the destination's `.env`, below the process
+  environment, as `SAP_SYSTEM_TYPE`. Not given: nothing is passed and adt-clients sends CRLF. A value
+  other than `crlf` or `lf` stops the start. `lf` is never needed on a system that treats CR, LF and
+  CRLF alike.
+
+### Fixed
+
+- **#363: SAP_BASIS 751 ended a multi-line statement's line only at CRLF.** A statement broken with
+  LF — the caller's line breaks, or the ones the server inserts to keep each line within 255
+  characters — was one line there, refused as longer than 255 characters. Every line break now goes
+  out as CRLF by default (adt-clients 49.1.0), which every release reads; measured on a newer
+  on-premise release, which takes both.
+
+### Changed
+
+- `@mcp-abap-adt/adt-clients` ^49.1.0, `@mcp-abap-adt/adt-strategies` ^0.30.3 and
+  `@mcp-abap-adt/interfaces-adt` ^34.3.0 (`SqlLineBreak`, `IGetSqlQueryParams.lineBreak`).
+
 ## [26.3.0] - 2026-12-04
 
 A minor: script runs on every channel an embedder serves, and the embedder's own tools reachable

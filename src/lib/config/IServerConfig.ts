@@ -11,6 +11,7 @@
  */
 
 /** TLS configuration for HTTPS server */
+import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { AccessRestrictions } from '../access/accessLists.js';
 
 export interface TlsConfig {
@@ -116,6 +117,19 @@ export interface IServerConfig {
    * `MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`). Default `false`.
    */
   enableDataTools?: boolean | undefined;
+
+  /**
+   * How the data tools send every line break of an SQL statement
+   * (`--sql-line-break`, `SAP_SQL_LINE_BREAK`, `sql-line-break`). Absent:
+   * nothing is passed, and adt-clients sends CRLF.
+   */
+  sqlLineBreak?: SqlLineBreak | undefined;
+
+  /**
+   * The form `sqlLineBreak` came from: `--sql-line-break`,
+   * `SAP_SQL_LINE_BREAK`, or `sql-line-break (config file)`.
+   */
+  sqlLineBreakSource?: string | undefined;
 
   /**
    * The access restrictions (`--deny-actions`, `--allowed-packages`,

@@ -586,6 +586,7 @@ describe('the YAML template and validation come from the table', () => {
         'saprouter',
         'session-keep-alive-minutes',
         'shutdown-timeout',
+        'sql-line-break',
         'stdio-message-limit',
         'sysid',
         'sysnr',

@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { SapConfig } from '@mcp-abap-adt/connection';
-import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtError, SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import type { Logger } from '@mcp-abap-adt/logger';
@@ -509,6 +509,7 @@ export abstract class BaseMcpServer extends McpServer {
   /** The consumer's bound on the parts of one envelope, from the options; absent, none. */
   private readonly envelopeBound: number | undefined;
   private readonly inFlightBound: number | undefined;
+  private readonly statementLineBreak: SqlLineBreak | undefined;
 
   /**
    * The running runs, by `run_handle`: each one's control over its one
@@ -703,6 +704,12 @@ export abstract class BaseMcpServer extends McpServer {
      * constructor throws. Absent: one at a time.
      */
     requestsInFlight?: number | undefined;
+    /**
+     * How the data tools send every line break of an SQL statement
+     * (`--sql-line-break`): the consumer's, for the destination. Absent:
+     * nothing is passed, and adt-clients sends CRLF.
+     */
+    sqlLineBreak?: SqlLineBreak | undefined;
     /**
      * The owner of the running background runs (their controls, by
      * `run_handle`): handed by a host that serves one client through several
@@ -917,6 +924,7 @@ export abstract class BaseMcpServer extends McpServer {
       options.requestsInFlight === undefined
         ? undefined
         : requestsInFlightOf(options.requestsInFlight, 'requestsInFlight');
+    this.statementLineBreak = options.sqlLineBreak;
     this.runOwner = options.backgroundRunOwner ?? new BackgroundRunOwner();
     this.scriptRunOwner = options.scriptRunOwner;
     this.scriptRunPrincipal = options.scriptRunPrincipal;
@@ -1561,6 +1569,7 @@ export abstract class BaseMcpServer extends McpServer {
     | 'codeAnalyzer'
     | 'partsPerEnvelope'
     | 'requestsInFlight'
+    | 'sqlLineBreak'
   > {
     return {
       ...(this.sourcePartsAnalyzer !== undefined && {
@@ -1571,6 +1580,9 @@ export abstract class BaseMcpServer extends McpServer {
       }),
       ...(this.inFlightBound !== undefined && {
         requestsInFlight: this.inFlightBound,
+      }),
+      ...(this.statementLineBreak !== undefined && {
+        sqlLineBreak: this.statementLineBreak,
       }),
       ...(this.searchSapAnswers !== undefined && {
         sapAnswerStrategy: this.searchSapAnswers,

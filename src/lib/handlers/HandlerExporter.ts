@@ -1,3 +1,4 @@
+import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { Logger } from '@mcp-abap-adt/logger';
 import type {
@@ -248,6 +249,13 @@ export interface HandlerExporterOptions {
   requestsInFlight?: number;
 
   /**
+   * How the data tools send every line break of an SQL statement: `'crlf'`
+   * or `'lf'`, the consumer's for the destination. As `partsPerEnvelope`.
+   * Absent: nothing is passed, and adt-clients sends CRLF.
+   */
+  sqlLineBreak?: SqlLineBreak;
+
+  /**
    * The denied actions (`readAccessRestrictions`, `parseDeniedEntry`):
    * applied once to the exporter's groups (`withoutDenied`), so a denied
    * tool is in none of `getHandlerEntries()`, `registerOnServer()` and
@@ -398,6 +406,7 @@ export class HandlerExporter {
   private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
   private readonly partsPerEnvelope: number | undefined;
   private readonly requestsInFlight: number | undefined;
+  private readonly sqlLineBreak: SqlLineBreak | undefined;
   private readonly access:
     | { readonly checks: IAccessChecks; readonly readOnly: ReadonlySet<string> }
     | undefined;
@@ -420,6 +429,7 @@ export class HandlerExporter {
       options?.requestsInFlight === undefined
         ? undefined
         : requestsInFlightOf(options.requestsInFlight, 'requestsInFlight');
+    this.sqlLineBreak = options?.sqlLineBreak;
     this.systemType = options?.systemType;
     this.systemContextResolver = options?.systemContextResolver ?? null;
     this.systemContextRules = options?.systemContextRules ?? null;
@@ -811,6 +821,7 @@ export class HandlerExporter {
       codeAnalyzer: _analyzer,
       partsPerEnvelope: _bound,
       requestsInFlight: _inFlight,
+      sqlLineBreak: _lineBreak,
       ...rest
     } = context;
     return {
@@ -828,6 +839,7 @@ export class HandlerExporter {
     | 'codeAnalyzer'
     | 'partsPerEnvelope'
     | 'requestsInFlight'
+    | 'sqlLineBreak'
   > {
     return {
       ...(this.codeAnalyzer !== undefined && {
@@ -838,6 +850,9 @@ export class HandlerExporter {
       }),
       ...(this.requestsInFlight !== undefined && {
         requestsInFlight: this.requestsInFlight,
+      }),
+      ...(this.sqlLineBreak !== undefined && {
+        sqlLineBreak: this.sqlLineBreak,
       }),
       ...(this.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: this.sapAnswerStrategy,

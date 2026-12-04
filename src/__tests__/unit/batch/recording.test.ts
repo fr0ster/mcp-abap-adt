@@ -162,6 +162,8 @@ async function stand(
     /** The system lookup; it may act on the stand (`onLookup`). */
     onLookup?: (s: Stand) => void;
     backgroundRuns?: boolean;
+    /** The server's SQL line break (#363). */
+    sqlLineBreak?: 'crlf' | 'lf';
   } = {},
 ): Promise<Stand> {
   const instance = fakeConnection();
@@ -194,6 +196,9 @@ async function stand(
       : {}),
     // Never reached: a background run is refused before its strategy.
     ...(options.backgroundRuns === true ? { backgroundRuns: {} as never } : {}),
+    ...(options.sqlLineBreak !== undefined
+      ? { sqlLineBreak: options.sqlLineBreak }
+      : {}),
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'recording', version: '1.0.0' });
@@ -231,6 +236,26 @@ afterEach(() => {
 });
 
 describe('recording in batch mode', () => {
+  it("a recorded call's context carries the server's SQL line break (#363)", async () => {
+    const seen: HandlerContext[] = [];
+    const s = await stand(
+      [
+        groupOf([
+          tool('HandlerServiceBindingListTypes', async (context, args) => {
+            seen.push(context);
+            return oneGet('/program')(context, args);
+          }),
+        ]),
+      ],
+      { sqlLineBreak: 'lf' },
+    );
+    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    assert.deepStrictEqual(s.recorded, ['/program']);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0]?.sqlLineBreak, 'lf');
+    await s.close();
+  });
+
   it('an eligible call in batch mode answers { content: [] } before execute runs', async () => {
     const s = await stand([
       groupOf([tool('HandlerServiceBindingListTypes', oneGet('/program'))]),

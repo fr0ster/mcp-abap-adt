@@ -253,6 +253,7 @@ export interface CallSite {
       | 'codeAnalyzer'
       | 'partsPerEnvelope'
       | 'requestsInFlight'
+      | 'sqlLineBreak'
     >;
     readBuffer(): Pick<HandlerContext, 'readBuffer'>;
     readonly longSession: LongSessionPort | undefined;

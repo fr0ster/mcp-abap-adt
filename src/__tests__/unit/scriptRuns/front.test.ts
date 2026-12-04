@@ -1,0 +1,351 @@
+/**
+ * The shared front of a script's call (spec §2.2–2.3, §4.0, §5, §8.3). Runs in
+ * the unit suite, no connection.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { RequestAbortedError } from '../../../lib/requestSignal';
+import {
+  scriptArgumentWords,
+  scriptExcludedWords,
+} from '../../../lib/scriptRuns/dispatcher';
+import {
+  captureScriptTools,
+  type MappedTool,
+  scriptedDispatch,
+} from '../../../lib/scriptRuns/front';
+import {
+  EMBEDDER_TOOL_FAILED_WORDS,
+  type IScriptTools,
+  type ScriptToolAnswer,
+  type ScriptToolVerdict,
+} from '../../../lib/scriptRuns/scriptTools';
+
+const CALLER = { system: 'S', client: '100', user: 'U' };
+const OK = { content: [{ type: 'text' as const, text: 'ran' }] };
+const map = new Map<string, MappedTool>([
+  ['GetClass', { entry: {}, readOnly: true }],
+  ['UpdateClass', { entry: {}, readOnly: false }],
+  ['RunScript', { entry: { scriptExcluded: 'script' }, readOnly: false }],
+]);
+const live = () => new AbortController().signal;
+const text = (answer: ScriptToolAnswer) => answer.content[0]?.text;
+
+function embedding(
+  list: () => unknown,
+  call: () => unknown = () => OK,
+): IScriptTools {
+  return {
+    admit: () => ({ allowed: true }),
+    embedderTools: { list: list as never, call: call as never },
+  };
+}
+
+describe('captureScriptTools', () => {
+  it('asks list() exactly once and keeps names', async () => {
+    let asked = 0;
+    const tools = embedding(() => {
+      asked += 1;
+      return [{ name: 'Mine', inputSchema: {} }];
+    });
+    const got = await captureScriptTools(tools, CALLER, map, live());
+    assert.equal(asked, 1);
+    assert.ok('embedder' in got && got.embedder?.names.has('Mine'));
+  });
+
+  it('a strategy without embedder tools lists nothing', async () => {
+    const got = await captureScriptTools(
+      { admit: () => ({ allowed: true }) },
+      CALLER,
+      map,
+      live(),
+    );
+    assert.ok(!('refused' in got) && got.embedder === undefined);
+  });
+
+  for (const name of ['GetClass', 'RunScript']) {
+    it(`a name of the map (${name}) refuses the start`, async () => {
+      const got = await captureScriptTools(
+        embedding(() => [{ name, inputSchema: {} }]),
+        CALLER,
+        map,
+        live(),
+      );
+      assert.deepEqual(got, { refused: 'script_tool_name_conflict' });
+    });
+  }
+
+  it('empty, repeated names and a throwing list are unavailable', async () => {
+    const bad: unknown[] = [
+      () => [{ name: '', inputSchema: {} }],
+      () => [
+        { name: 'A', inputSchema: {} },
+        { name: 'A', inputSchema: {} },
+      ],
+      () => {
+        throw new Error('secret');
+      },
+      () => Promise.reject(new Error('secret')),
+    ];
+    for (const list of bad) {
+      const got = await captureScriptTools(
+        embedding(list as () => unknown),
+        CALLER,
+        map,
+        live(),
+      );
+      assert.deepEqual(got, { refused: 'script_tools_unavailable' });
+    }
+  });
+
+  it('an abort during list ends the start; a late answer is ignored', async () => {
+    const controller = new AbortController();
+    let late: (v: unknown) => void = () => undefined;
+    const pending = captureScriptTools(
+      embedding(() => new Promise((resolve) => (late = resolve))),
+      CALLER,
+      map,
+      controller.signal,
+    );
+    controller.abort();
+    await assert.rejects(pending, RequestAbortedError);
+    late([{ name: 'X', inputSchema: {} }]);
+  });
+
+  it('the captured admit and call keep their receivers; replacing them later changes nothing', async () => {
+    const strategy = {
+      mark: 'mine',
+      admit(this: { mark: string }) {
+        return this.mark === 'mine'
+          ? { allowed: true as const }
+          : { allowed: false as const, words: 'lost receiver' };
+      },
+      embedderTools: {
+        list: () => [{ name: 'Mine', inputSchema: {} }],
+        call(this: { tag: string }) {
+          return { content: [{ type: 'text' as const, text: this.tag }] };
+        },
+        tag: 'receiver',
+      },
+    };
+    const got = await captureScriptTools(strategy, CALLER, map, live());
+    assert.ok(!('refused' in got));
+    strategy.admit = () => ({ allowed: false, words: 'replaced' });
+    strategy.embedderTools.call = () => OK;
+    const answer = await scriptedDispatch(
+      got,
+      map,
+      'GetClass',
+      {},
+      live(),
+      async () => OK,
+      { notOfferedWords: true },
+    );
+    assert.equal(text(answer), 'ran');
+    const mine = await scriptedDispatch(
+      got,
+      map,
+      'Mine',
+      {},
+      live(),
+      async () => OK,
+      { notOfferedWords: true },
+    );
+    assert.equal(text(mine), 'receiver');
+  });
+});
+
+describe('scriptedDispatch', () => {
+  const run = (
+    tools: IScriptTools,
+    name: string,
+    args: object = {},
+    options = { notOfferedWords: true },
+    signal = live(),
+  ) => {
+    const executed: string[] = [];
+    return captureScriptTools(tools, CALLER, map, signal).then(
+      async (scripted) => {
+        assert.ok(!('refused' in scripted));
+        const answer = await scriptedDispatch(
+          scripted,
+          map,
+          name,
+          args as never,
+          signal,
+          async () => {
+            executed.push(name);
+            return OK;
+          },
+          options,
+        );
+        return { answer, executed };
+      },
+    );
+  };
+
+  it('an embedder name goes to its call with signal and caller; admit never asked', async () => {
+    let seen: unknown;
+    let admitted = 0;
+    const tools: IScriptTools = {
+      admit: () => {
+        admitted += 1;
+        return { allowed: true };
+      },
+      embedderTools: {
+        list: () => [{ name: 'Mine', inputSchema: {} }],
+        call: (_n, _a, options) => {
+          seen = options;
+          return { content: [{ type: 'text', text: 'x' }], extra: 1 } as never;
+        },
+      },
+    };
+    const signal = live();
+    const { answer, executed } = await run(
+      tools,
+      'Mine',
+      {},
+      undefined,
+      signal,
+    );
+    assert.deepEqual(answer, { content: [{ type: 'text', text: 'x' }] });
+    assert.deepEqual(seen, { signal, caller: CALLER });
+    assert.equal(admitted, 0);
+    assert.deepEqual(executed, []);
+  });
+
+  it('an embedder throw is the fixed words, its text nowhere', async () => {
+    const { answer } = await run(
+      embedding(
+        () => [{ name: 'Mine', inputSchema: {} }],
+        () => {
+          throw new Error('SECRET-TEXT');
+        },
+      ),
+      'Mine',
+    );
+    assert.equal(answer.isError, true);
+    assert.equal(text(answer), EMBEDDER_TOOL_FAILED_WORDS('Mine'));
+  });
+
+  it('unknown name: words on the exporter paths, delegated on the server path', async () => {
+    const allow: IScriptTools = { admit: () => ({ allowed: true }) };
+    const a = await run(allow, 'Nope');
+    assert.equal(
+      text(a.answer),
+      'Nope is not a tool of this channel; nothing was sent',
+    );
+    assert.deepEqual(a.executed, []);
+    const b = await run(allow, 'Nope', {}, { notOfferedWords: false });
+    assert.deepEqual(b.executed, ['Nope']);
+  });
+
+  it('exclusions never consult the strategy', async () => {
+    let admitted = 0;
+    const tools: IScriptTools = {
+      admit: () => {
+        admitted += 1;
+        return { allowed: true };
+      },
+    };
+    const excluded = await run(tools, 'RunScript');
+    assert.equal(text(excluded.answer), scriptExcludedWords('RunScript'));
+    for (const argument of ['state_handle', 'background']) {
+      const r = await run(tools, 'GetClass', { [argument]: 1 });
+      assert.equal(text(r.answer), scriptArgumentWords(argument));
+      assert.deepEqual(r.executed, []);
+    }
+    assert.equal(admitted, 0);
+  });
+
+  it('a refusal and a throwing admit are answered in the spec words', async () => {
+    const refusing = await run(
+      { admit: () => ({ allowed: false, words: 'not on Fridays' }) },
+      'GetClass',
+    );
+    assert.equal(
+      text(refusing.answer),
+      'GetClass cannot be called from this script: not on Fridays; nothing was sent',
+    );
+    assert.deepEqual(refusing.executed, []);
+    const throwing = await run(
+      {
+        admit: () => {
+          throw new Error('SECRET');
+        },
+      },
+      'GetClass',
+    );
+    assert.equal(
+      text(throwing.answer),
+      'the admission of GetClass could not decide; nothing was sent',
+    );
+    assert.deepEqual(throwing.executed, []);
+  });
+
+  it('a stop during a pending admit: execute is not called', async () => {
+    const controller = new AbortController();
+    let release: (v: ScriptToolVerdict) => void = () => undefined;
+    const tools: IScriptTools = {
+      admit: () => new Promise((resolve) => (release = resolve)),
+    };
+    const executed: string[] = [];
+    const scripted = await captureScriptTools(
+      tools,
+      CALLER,
+      map,
+      controller.signal,
+    );
+    assert.ok(!('refused' in scripted));
+    const pending = scriptedDispatch(
+      scripted,
+      map,
+      'GetClass',
+      {},
+      controller.signal,
+      async () => {
+        executed.push('GetClass');
+        return OK;
+      },
+      { notOfferedWords: true },
+    );
+    const rejected = assert.rejects(pending, RequestAbortedError);
+    controller.abort();
+    release({ allowed: true });
+    await rejected;
+    assert.deepEqual(executed, []);
+  });
+
+  it('admit sees caller, args and readOnly, per call; state it reads is seen', async () => {
+    const seen: unknown[] = [];
+    let open = false;
+    const tools: IScriptTools = {
+      admit: (call) => {
+        seen.push(call);
+        return open ? { allowed: true } : { allowed: false, words: 'closed' };
+      },
+    };
+    const scripted = await captureScriptTools(tools, CALLER, map, live());
+    assert.ok(!('refused' in scripted));
+    const call = () =>
+      scriptedDispatch(
+        scripted,
+        map,
+        'UpdateClass',
+        { a: 1 },
+        live(),
+        async () => OK,
+        { notOfferedWords: true },
+      );
+    assert.equal((await call()).isError, true);
+    open = true;
+    assert.equal(text(await call()), 'ran');
+    assert.deepEqual(seen[0], {
+      name: 'UpdateClass',
+      args: { a: 1 },
+      readOnly: false,
+      caller: CALLER,
+    });
+    assert.equal(seen.length, 2);
+  });
+});

@@ -125,7 +125,7 @@ export const DEBUGGER_NOT_IN_SCRIPT_WORDS =
   "a script's call does not reach the debugger";
 
 /** The arguments a script's call may not give: routed or deferred by the session. */
-const REFUSED_ARGUMENTS = ['state_handle', 'background'] as const;
+export const REFUSED_ARGUMENTS = ['state_handle', 'background'] as const;
 
 /**
  * The run's held locks: once the run let them go, a handler still running
@@ -155,7 +155,7 @@ function spent(connection: IAbapConnection): boolean {
 }
 
 /** A script's call refused by the dispatcher, answered as a tool's failure. */
-function refused(words: string): FailureAnswer {
+export function refused(words: string): FailureAnswer {
   return return_error(new Error(words));
 }
 

@@ -165,9 +165,18 @@ it registers no script tool.
   late answer is ignored. The library neither validates `args` against `inputSchema` nor reads
   the embedder's tool for policy: admission of an embedder tool is the embedder's own, in `call`.
   `admit` is not asked for it.
+- **The embedder checks its own calls.** The one who runs a call checks it: the embedder validates
+  `args` against its tool's schema and decides; the library does not validate them. **Errors must
+  be understandable to the script:** a refusal or a failure of the embedder's is answered as an
+  MCP result with `isError: true` and the embedder's own words (the contract says so, the docs
+  show it), and reaches the script as it is.
 - **The answer** goes to the script as the MCP result it is, after the JSON rule (a value it
-  refuses: the call's answer is `isError` naming the path, §8). A throw or rejection answers
-  `isError` in fixed words; its text reaches neither the script nor a log line.
+  refuses: the call's answer is `isError` naming the path, §8). A `call` that throws or rejects
+  instead of answering is answered `isError` in fixed words naming the tool
+  (`the embedder's tool <name> failed without an answer`); the thrown text reaches neither the
+  script nor a log line — an embedder that wants its words to reach the script answers them.
+- **Other systems.** An embedder tool may reach other systems on connections and authority of its
+  own: that is the embedder's matter; the library hands it only the caller and the signal.
 - **The server channel** (4.3): this is how a script reaches a tool a registry registers itself
   in `registerAllTools` or one the embedder registered on the server — the limit 26.2.0 states
   ("a registry's own tools … no script reaches them") is lifted for an embedder whose strategy
@@ -210,7 +219,9 @@ Opened from the starting call's connection, under `runAsOwner(run)`:
 ### 6.3 The owner key
 
 - **Exporter paths:** the owner key is the caller (§6.1). No stated principal: none is asked.
-  Embedder users who share one SAP user share its runs (documented, as 26.2.0 says for sessions).
+  Embedder users who share one SAP user share its runs: an embedder that reaches the ABAP system
+  as one technical user has one owner of runs per system and client (documented, as 26.2.0 says
+  for sessions).
 - **`EmbeddableMcpServer`**: the owner key stays 26.2.0's — on an injected connection the system,
   client `''` and `scriptRunPrincipal` (required there, else `script_owner_unknown`); a built
   connection's SAP user. The strategy's caller is still the SAP identity of §6.1 (on an injected
@@ -253,6 +264,7 @@ Before anything is reserved (`RunScript` refused):
 | `fresh_connection_unavailable` | `the run cannot open a connection of its own: the connection is not one the library built and no freshConnection was given; nothing was started` |
 | `script_tool_name_conflict` | `the embedder's tools name a tool this channel serves; the run did not start` |
 | `script_tools_unavailable` | `the embedder's tools could not be listed, or a name is empty or repeated; the run did not start` |
+| (a call's answer, no code) | `the embedder's tool <name> failed without an answer` — its `call` threw or rejected |
 | `script_run_limit`, shutdown | 26.2.0's |
 
 A script's call, answered `isError` (the run goes on):

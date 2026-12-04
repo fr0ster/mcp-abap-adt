@@ -32,6 +32,7 @@ import { createAbapConnection } from '../../../lib/connectionFactory';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { JsonObject } from '../../../lib/json';
+import { ownedConnections } from '../../../lib/ownedConnections';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
 import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import {
@@ -752,6 +753,96 @@ describe('lifecycle on the three channels', () => {
       for (const on of channels) await on.close();
     }
   });
+});
+
+describe("a throw in the embedder's code leaves the run's end intact", () => {
+  /**
+   * `admit` throws on its first call, answers a verdict whose `allowed`
+   * getter throws on its second, admits from then on; `Boom` throws.
+   */
+  function throwing(): Setup {
+    let admits = 0;
+    return {
+      tools: {
+        admit: () => {
+          admits += 1;
+          if (admits === 1) throw new Error('admit threw');
+          if (admits === 2) {
+            return {
+              get allowed(): true {
+                throw new Error('verdict read threw');
+              },
+            };
+          }
+          return { allowed: true };
+        },
+        embedderTools: {
+          list: () => [{ name: 'Boom', inputSchema: {} }],
+          call: () => {
+            throw new Error('embedder tool threw');
+          },
+        },
+      },
+    };
+  }
+
+  const ENDS = ['StopScript', "the run's end", 'killAll()'] as const;
+  for (const path of PATHS) {
+    for (const end of ENDS) {
+      it(`${path}: after the strategy, its verdict and an embedder tool threw, ${end} logs off every connection the run owns and releases it`, async (t: TestContext) => {
+        // The failure answers' stderr line (answerRead), not this case's subject.
+        t.mock.method(process.stderr, 'write', () => true);
+        const s = stand();
+        const on = await channel(path, s, throwing());
+        try {
+          const { handle, child } = await startOn(s, on);
+          for (const [id, name] of [
+            [1, 'GetClass'],
+            [2, 'GetClass'],
+            [3, 'Boom'],
+          ] as const) {
+            const answer = await scriptCall(child, id, name, {
+              class_name: 'ZCL_ONE',
+            });
+            assert.equal(answer.isError, true, `${path} ${name} #${id}`);
+          }
+          // The run goes on: a call the strategy admits runs.
+          const ran = await scriptCall(child, 4, 'GetClass', {
+            class_name: 'ZCL_ONE',
+          });
+          assert.notEqual(ran.isError, true, path);
+          assert.ok(on.made.length > 0, path);
+
+          if (end === 'StopScript') {
+            const stopped = await on.tool('StopScript', { handle });
+            assert.deepEqual(stopped, {
+              document: { handle, state: 'stopped' },
+            });
+          } else if (end === "the run's end") {
+            child.done(1);
+          } else {
+            s.owner.killAll();
+          }
+          await until(() => s.store.finished.length === 1);
+          const run = await runOf(on, handle);
+          assert.equal(
+            run.state,
+            end === "the run's end" ? 'finished' : 'stopped',
+            path,
+          );
+          // Every connection the run owned logged off once; none left owned.
+          await until(() => on.made.every((made) => made.logoffs === 1));
+          for (const made of on.made) {
+            assert.equal(made.logoffs, 1, path);
+            assert.equal(ownedConnections().includes(made), false, path);
+          }
+          await until(() => s.owner.liveChildren() === 0);
+        } finally {
+          await on.close();
+        }
+      });
+    }
+  }
 });
 
 describe('an embedder tool that never settles: no timeout, and the run never depends on it', () => {

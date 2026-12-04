@@ -14,6 +14,8 @@ authorization, which remains the boundary (see [SECURITY.md](../../SECURITY.md))
 
 | Setting | CLI | Environment | YAML (`--conf`) |
 |---|---|---|---|
+| Allowed actions | `--allow-actions` | `MCP_ALLOW_ACTIONS` | `restrictions.allow-actions` |
+| Default action | `--default-action` | `MCP_DEFAULT_ACTION` | `restrictions.default-action` |
 | Denied actions | `--deny-actions` | `MCP_DENY_ACTIONS` | `restrictions.deny-actions` |
 | Allowed packages | `--allowed-packages` | `MCP_ALLOWED_PACKAGES` | `restrictions.allowed-packages` |
 | Allowed requests | `--allowed-requests` | `MCP_ALLOWED_REQUESTS` | `restrictions.allowed-requests` |
@@ -22,7 +24,8 @@ authorization, which remains the boundary (see [SECURITY.md](../../SECURITY.md))
 
 - CLI and environment: entries separated by `,`, each trimmed. YAML: a sequence of strings, or
   one string. CLI beats environment beats YAML.
-- A form given with nothing (`MCP_DENY_ACTIONS=`, an empty YAML sequence) is absent.
+- A blank string is absent. An empty YAML sequence is absent except for `allow-actions: []`,
+  which gives an empty allowlist.
 - **A malformed entry stops the start** (`[MCP] <words>`, exit `1`), as do denied tables and
   allowed tables configured together. An empty entry or a stray separator is malformed.
 - Every binary accepts every setting: an entry that touches nothing in that binary changes
@@ -43,6 +46,36 @@ restrictions:
     - A4HK9*
 ```
 
+## Select tools and actions
+
+An exact `allow-actions` entry wins over a matching `deny-actions` entry. A matching denial
+otherwise closes the tool or action. The default governs every remaining action. With no
+allowlist the default is `allow`. An allowlist changes it to `deny`, unless an explicit
+`default-action` says otherwise.
+
+```yaml
+restrictions:
+  allow-actions: [GetProgram, RunScript, GetScriptRun, StopScript]
+```
+
+This exposes the four named tools on a full binary that serves them. A `-ro` binary stays within
+its read-only set. SAP authorization and the package, request and table checks still apply.
+Use `allow-actions: [HandlerGet.PROGRAM]` on a compact binary to expose only program reads
+through `HandlerGet`. A whole-tool grant includes all of the actions the binary serves for it.
+The allowlist takes exact `Tool` or `Tool.value` entries, including exact supported ADT codes.
+
+To keep the base catalog and exempt a tool from a prefix denial, set the default explicitly:
+
+```yaml
+restrictions:
+  default-action: allow
+  deny-actions: [Get*]
+  allow-actions: [GetProgram]
+```
+
+`default-action: deny` or a YAML `deny-actions: ['*']` closes the catalog until actions are
+explicitly allowed. A present empty allowlist also closes the catalog under its implicit deny default.
+
 ## Denied actions
 
 Applied once, when the server registers its tools. A denied tool is not registered: the model
@@ -50,13 +83,14 @@ does not see it and cannot call it. No call checks a deny list.
 
 | Entry | Denies |
 |---|---|
+| `*` | every tool and action in the binary |
 | `Tool` | the tool (`DeleteClass`) |
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
 | `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerAbapGitGet, HandlerBatch, HandlerDebugBatch, HandlerSession, HandlerSystem), `operation` (HandlerDebugSession, HandlerDebugStep, HandlerDebugBreakpoints, HandlerDebugMaintain); and `HandlerGetData.sql`, the `sql_query` mode |
 | `Tool.CODE` | on HandlerActivate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerActivate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
 | `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebugSession.get*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
-- Names match exactly, case included. Malformed: `*` alone, `*` other than at the end, `*.value`,
+- Names match exactly, case included. Malformed: `*` other than at the end, `*.value`,
   more than one `.`, an empty part, a tool part with anything but ASCII letters and digits, a
   value with anything but ASCII letters, digits, `_` and `/`.
 - **Each entry denies exactly what it names.** A denied value is removed from the tool's
@@ -130,7 +164,7 @@ does not see it and cannot call it. No call checks a deny list.
 - A batch can record only registered tools and values: a denied one cannot be recorded.
 - A script can call only registered tools and values: a denied one is refused to it as to the
   model ([Script runs](#script-runs)).
-- **The prompts follow the deny list.** A prompt lists the `object_type` values whose tools are
+- **The prompts follow the tool policy.** A prompt lists the `object_type` values whose tools are
   registered: `CreateClass` or `HandlerCreate.CLASS` removes `class` from `create`;
   `HandlerLock.CLASS` removes `class` (and every class include) from compact `update`;
   `HandlerSystem.where_used` removes compact `where_used`; `HandlerSystem.transports` removes
@@ -303,14 +337,14 @@ Each server writes one line on stderr at start (a pooled http server once):
 [MCP] Access restrictions: deny-actions 4 (matching nothing here: DebugStep), allowed-packages 3 (package tree read), allowed-requests 2
 ```
 
-It names counts, the package-tree read when a subtree entry is configured, and the deny
-entries that match nothing in this binary.
+It names list counts, any explicit default action, the package-tree read when a subtree entry
+is configured, and the deny entries that match nothing in this binary.
 
 ## Script runs
 
 A script ([Script runs](SCRIPT_RUNS.md), new in 26.2.0) reaches nothing the model could not. Its
 calls go through **the same admission** as a model's call — one function on both paths: the
-session's tool set (the deny lists already applied, so a denied tool or value is not there), the
+session's effective tool set (with the tool policy already applied), the
 raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit
 admission — and a refusal reaches the script as the same answer the model would get. The script
 side only adds refusals: the session-bound, batch, envelope, debugger, background-run and script
@@ -320,7 +354,7 @@ call.
 **A strategy only narrows** (26.3.0). An application embedding the library may give the exporter a
 strategy that decides which library tools a script may call. It is asked only for a tool the
 library's own rules let through — never for a tool a script may not call at all — and an `allowed`
-verdict lifts none of the checks above: the schema, the denied actions, the allowed packages,
+verdict leaves the checks above in place: the schema, the tool policy, the allowed packages,
 requests and tables, and the abapGit restrictions run at execution whatever the strategy says. It
 can only refuse more
 ([Script runs](SCRIPT_RUNS.md#which-tools-a-script-may-call),
@@ -329,7 +363,7 @@ can only refuse more
 The restrictions a run checks are the ones the server started with. They are fixed for the
 process, so a run keeps them for its life; changing them takes a restart, which ends every run.
 
-**The script tools are names a deny list takes like any other**: `RunScript`, `GetScriptRun`,
+**Both action lists accept the script tool names**: `RunScript`, `GetScriptRun`,
 `StopScript`, and in the compact binaries `HandlerScriptRun`, `HandlerScriptGet`,
 `HandlerScriptStop`. Denying `RunScript` (`HandlerScriptRun`) keeps scripts out of that server;
 the other two then have nothing to read or stop. The names are new in 26.2.0, so no deny list
@@ -350,8 +384,9 @@ package read. A reader an embedder gives must throw for a missing, empty or mism
 document: a resolved `undefined` reads as a top-level package — a create's parent counts as
 read, and a subtree walk ends there, refused `package_not_allowed` when no allowed root was
 reached. An embedder may
-give its own strategy. `HandlerExporter` takes `deniedActions` (parsed with
-`parseDeniedEntry`); `withoutDenied(groups, denied)` and `registryOf(…, denied)` narrow groups.
+give its own strategy. `HandlerExporter` takes `deniedActions`, `allowedActions` and `defaultAction`.
+Parse list entries with `parseDeniedEntry` and `parseAllowedEntry`. `withoutDenied(groups, denied, policy)`
+and `registryOf(…, denied, policy)` narrow groups.
 Handlers an embedder takes into its own hands (a registry of its own, its own parsing of the
 exported entries' arguments) are its own. See
 [HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md).

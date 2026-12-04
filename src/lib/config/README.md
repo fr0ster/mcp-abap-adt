@@ -38,9 +38,9 @@ default: the consumer's bound on the requests a call keeps in flight, handed to 
 (`--enable-data-tools` / `MCP_ENABLE_DATA_TOOLS` / `enable-data-tools`, a flag, default `false`: the data tools,
 handed to the tool set as `ServedTools`), `SQL_LINE_BREAK_ROW` (`--sql-line-break` / `SAP_SQL_LINE_BREAK` / `sql-line-break`, `crlf` or `lf`, no default: how the data tools send an SQL statement's line breaks, handed to the servers as `sqlLineBreak` and to `getSqlQuery` as `lineBreak`; absent, nothing is passed and adt-clients sends CRLF; stdio also reads it from the destination's `.env`), and `SYSTEM_TYPE_ROW` (`--system-type` / `SAP_SYSTEM_TYPE`, required), which is
 `@mcp-abap-adt/responsible-rules`' with the rules that read it. `ACCESS_RESTRICTION_ROWS`
-(`--deny-actions`, `--allowed-packages`, `--allowed-requests`, `--denied-tables`, `--allowed-tables`, their
-`MCP_*` variables and `restrictions.*` keys, lists with no default), read by `readAccessRestrictions(argv, env, yaml)`
-into `{ deniedActions, lists }`; a malformed entry, or both table lists, is a `ParameterRefusal`. In http's and sse's: `STATE_IDLE_ROW`
+(`--allow-actions`, `--deny-actions`, `--default-action`, `--allowed-packages`, `--allowed-requests`, `--denied-tables`, `--allowed-tables`, their
+`MCP_*` variables and `restrictions.*` keys), read by `readAccessRestrictions(argv, env, yaml)`
+into `{ deniedActions, lists, allowedActions?, defaultAction? }`; a malformed entry, or both table lists, is a `ParameterRefusal`. In http's and sse's: `STATE_IDLE_ROW`
 (`--state-idle-minutes` / `MCP_STATE_IDLE_MINUTES` / `state-idle-minutes`, the idle bound on held
 state; stdio has none: it refuses the flag and the YAML key and does not read the variable, 20.1.1) and `tlsRows('http' | 'sse')` (`--tls-cert` / `--tls-key` / `--tls-ca`,
 `MCP_TLS_*`), read with `tlsConfigOf(values)`.

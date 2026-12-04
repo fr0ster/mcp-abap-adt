@@ -7,7 +7,11 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
+import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   type DeniedActions,
   parseDeniedEntry,
@@ -18,6 +22,7 @@ import {
 } from '../../../lib/access/withoutDenied';
 import { COMPACT_ACTIVATE } from '../../../lib/adtProjections';
 import { SYSTEM_ACTIONS, type SystemAction } from '../../../lib/compact';
+import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import type {
   HandlerEntry,
@@ -28,7 +33,11 @@ import { noConnectionContext } from '../../../lib/handlers/registry/expositionRe
 import { listedTool, searchMeta } from '../../../lib/listedTool';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { TOOL_SEARCH_META_KEY } from '../../../lib/toolSearch';
-import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
+import {
+  fullToolSet,
+  restrictedStart,
+  type ToolSet,
+} from '../../../lib/toolSet';
 import { holding } from '../../helpers/heldLocks';
 import { listedJson } from '../../helpers/listedJson';
 import { parityConnection, silentLogger } from '../../helpers/lowToCompact';
@@ -765,5 +774,158 @@ describe('HandlerSystem: a denied action leaves its search texts', () => {
     assert.ok(semantic.includes('read ATC findings and results'), semantic);
     assert.equal(keywords.includes('ATC findings'), false);
     assert.ok(keywords.includes('ATC results'));
+  });
+});
+
+describe('tool access policy at registration', () => {
+  function configured(set: ToolSet, ...args: string[]) {
+    return restrictedStart(
+      set,
+      'stdio',
+      { dataTools: true },
+      readAccessRestrictions(args, {}),
+    ).registry.getHandlerGroups();
+  }
+
+  it('keeps only named tools when an allowlist is present', () => {
+    assert.deepEqual(
+      namesOf(
+        configured(fullToolSet, '--allow-actions=GetProgram,RunScript'),
+      ).sort(),
+      ['GetProgram', 'RunScript'],
+    );
+  });
+
+  it('allows a named tool over a catch-all deny', () => {
+    assert.deepEqual(
+      namesOf(
+        configured(
+          fullToolSet,
+          '--deny-actions=*',
+          '--allow-actions=GetProgram',
+        ),
+      ),
+      ['GetProgram'],
+    );
+  });
+
+  it('keeps the default-allow tools and reopens one denied by a prefix', () => {
+    const names = namesOf(
+      configured(
+        fullToolSet,
+        '--default-action=allow',
+        '--deny-actions=Get*',
+        '--allow-actions=GetProgram',
+      ),
+    );
+    assert.ok(names.includes('GetProgram'));
+    assert.ok(names.includes('RunScript'));
+    assert.ok(!names.includes('GetClass'));
+  });
+
+  it('keeps nothing for an explicitly empty YAML allowlist', () => {
+    const restrictions = readAccessRestrictions(
+      [],
+      {},
+      { restrictions: { 'allow-actions': [] } },
+    );
+    const { registry } = restrictedStart(
+      fullToolSet,
+      'stdio',
+      { dataTools: true },
+      restrictions,
+    );
+    assert.deepEqual(namesOf(registry.getHandlerGroups()), []);
+  });
+
+  it('refuses wildcard allow rules', () => {
+    assert.throws(
+      () => configured(fullToolSet, '--allow-actions=Get*'),
+      /allow-actions/,
+    );
+  });
+
+  it('does not restore background tools removed by the policy', async () => {
+    const restrictions = readAccessRestrictions(
+      ['--allow-actions=HandlerGet.PROGRAM'],
+      {},
+    );
+    const { registry } = restrictedStart(
+      compactToolSet,
+      'stdio',
+      { dataTools: true },
+      restrictions,
+    );
+    const server = new EmbeddableMcpServer({
+      connection: parityConnection(),
+      systemType: 'onprem',
+      handlersRegistry: registry,
+      backgroundRuns: new InMemoryBackgroundRuns(),
+      logger: silentLogger,
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'restricted-tools', version: '1' });
+    await server.connect(serverSide);
+    await client.connect(clientSide);
+    try {
+      const { tools } = await client.listTools();
+      assert.deepEqual(
+        tools.map((tool) => tool.name),
+        ['HandlerGet'],
+      );
+      assert.equal(tools[0]?.inputSchema.properties?.background, undefined);
+    } finally {
+      await client.close();
+      await server.terminalClose();
+    }
+  });
+
+  it('keeps only the explicitly allowed compact type behind a denied tool', async () => {
+    const groups = configured(
+      compactToolSet,
+      '--deny-actions=*',
+      '--allow-actions=HandlerGet.PROGRAM',
+    );
+    assert.deepEqual(namesOf(groups), ['HandlerGet']);
+    const entry = entryOf(groups, 'HandlerGet');
+    assert.deepEqual(enumOf(entry.toolDefinition, 'object_type'), ['PROGRAM']);
+    await refuses(entry, { object_type: 'CLASS', class_name: 'ZC' });
+    await refuses(entry, {
+      object_type: 'PROGRAM',
+      program_name: 'ZP',
+      part: 'activation_status',
+      run_id: 'A',
+    });
+  });
+
+  it('lists only the SQL mode when only HandlerGetData.sql is granted', async () => {
+    const groups = configured(
+      compactToolSet,
+      '--allow-actions=HandlerGetData.sql',
+    );
+    assert.deepEqual(namesOf(groups), ['HandlerGetData']);
+    const entry = entryOf(groups, 'HandlerGetData');
+    assert.ok(
+      listedJson(entry.toolDefinition.inputSchema).required?.includes(
+        'sql_query',
+      ),
+    );
+    await refuses(entry, { object_name: 'T100', max_rows: 10 });
+  });
+
+  it('opens the permitted lock action without reopening a denied pair on another type', async () => {
+    const groups = configured(
+      compactToolSet,
+      '--allow-actions=HandlerLock.CLASS,HandlerLock.lock',
+    );
+    const entry = entryOf(groups, 'HandlerLock');
+    assert.ok(enumOf(entry.toolDefinition, 'object_type').includes('PROGRAM'));
+    assert.ok(enumOf(entry.toolDefinition, 'action').includes('unlock'));
+    await refuses(entry, {
+      action: 'unlock',
+      object_type: 'PROGRAM',
+      object_name: 'ZP',
+      lock_handle: 'L',
+    });
   });
 });

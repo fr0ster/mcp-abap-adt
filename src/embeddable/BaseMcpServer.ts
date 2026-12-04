@@ -2293,9 +2293,14 @@ export abstract class BaseMcpServer extends McpServer {
   protected registerHandlers(handlersRegistry: IHandlersRegistry): void {
     // Get handler groups from registry
     if (isCompositeRegistry(handlersRegistry)) {
-      const groups = this.withScriptRunTools(
-        this.withBackgroundRunTools(handlersRegistry.getHandlerGroups()),
-      );
+      const registered = handlersRegistry.getHandlerGroups();
+      const inferred = this.withScriptRunTools(
+        this.withBackgroundRunTools(registered),
+      ).slice(registered.length);
+      const groups = [
+        ...registered,
+        ...(handlersRegistry.filterImplicitGroups?.(inferred) ?? inferred),
+      ];
       // Where the instance has a batch owner and its set serves the
       // communication batch, every tool's description but a batch tool's
       // ends with its batch sentence (spec §3); a set without batch mode
@@ -2535,7 +2540,12 @@ export abstract class BaseMcpServer extends McpServer {
     ) {
       added.push(new CompactBackgroundRunHandlersGroup(noConnectionContext()));
     }
-    return [...groups, ...added];
+    // An existing group may have been narrowed, even to no tools.
+    const present = new Set(groups.map((group) => group.getName()));
+    return [
+      ...groups,
+      ...added.filter((group) => !present.has(group.getName())),
+    ];
   }
 
   /**

@@ -39,8 +39,15 @@ export class CompositeHandlersRegistry<
    * Creates a composite registry with the specified handler groups
    * @param handlerGroups - Array of handler groups to register
    * @param failOnDuplicate - When true, throws on duplicate tool names (useful in dev)
+   * @param filterImplicitGroups - The same tool policy for groups the server adds later
    */
-  constructor(handlerGroups: Group[] = [], failOnDuplicate: boolean = true) {
+  constructor(
+    handlerGroups: Group[] = [],
+    failOnDuplicate: boolean = true,
+    readonly filterImplicitGroups?: (
+      groups: IHandlerGroup[],
+    ) => IHandlerGroup[],
+  ) {
     this.handlerGroups = handlerGroups;
     this.failOnDuplicate = failOnDuplicate;
   }

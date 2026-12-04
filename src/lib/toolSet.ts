@@ -48,7 +48,7 @@ import './instance.js';
 import type { IAccessChecks } from './access/accessChecks';
 import type { AccessRestrictions } from './access/accessLists';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from './access/compactReadOnlyTools';
-import type { DeniedActions } from './access/deniedActions';
+import type { DeniedActions, ToolActionPolicy } from './access/deniedActions';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
 import { accessStartLine } from './access/startLine';
 import { unmatchedEntries, withoutDenied } from './access/withoutDenied';
@@ -175,12 +175,14 @@ export function registryOf(
   transport: ServedTransport,
   served: ServedTools,
   denied: DeniedActions = [],
+  policy?: ToolActionPolicy,
 ): CompositeHandlersRegistry {
+  const filter = (groups: IHandlerGroup[]) =>
+    withoutDenied(groups, denied, policy);
   return new CompositeHandlersRegistry(
-    withoutDenied(
-      toolSet.groups(noConnectionContext(), transport, served),
-      denied,
-    ),
+    filter(toolSet.groups(noConnectionContext(), transport, served)),
+    true,
+    filter,
   );
 }
 
@@ -664,6 +666,7 @@ export function restrictedStart(
       transport,
       served,
       restrictions.deniedActions,
+      restrictions,
     ),
     accessChecks: accessChecksFor(restrictions.lists),
     startLine: accessStartLine(restrictions, unmatched, tree),

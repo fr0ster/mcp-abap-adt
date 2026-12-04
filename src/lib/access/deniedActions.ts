@@ -29,6 +29,12 @@ export const UNLOCK_TOOL = 'HandlerUnlock';
 /** The denied actions of a start: none when nothing is configured. */
 export type DeniedActions = readonly DeniedEntry[];
 
+/** Explicit grants and the decision for actions that match no rule. */
+export interface ToolActionPolicy {
+  readonly allowedActions?: readonly DeniedEntry[];
+  readonly defaultAction?: 'allow' | 'deny';
+}
+
 function isLetterOrDigit(code: number): boolean {
   return (
     (code >= 48 && code <= 57) ||
@@ -77,7 +83,7 @@ export function parseDeniedEntry(text: string, name: string): DeniedEntry {
   const dot = text.indexOf('.');
   const toolPart = dot === -1 ? text : text.slice(0, dot);
   const tool = withoutStar(toolPart);
-  if (tool.body.length === 0) {
+  if (tool.body.length === 0 && text !== '*') {
     throw refused(name, text, 'the tool part names no tool');
   }
   if (!lettersAndDigits(tool.body)) {
@@ -131,6 +137,19 @@ export function parseDeniedEntry(text: string, name: string): DeniedEntry {
     value: value.body,
     valueIsPrefix: value.prefix,
   };
+}
+
+/** An allow entry names exactly one tool or one of its actions. */
+export function parseAllowedEntry(text: string, name: string): DeniedEntry {
+  const entry = parseDeniedEntry(text, name);
+  if (entry.toolIsPrefix || entry.valueIsPrefix) {
+    throw refused(
+      name,
+      text,
+      'allow entries require an exact tool or action name',
+    );
+  }
+  return entry;
 }
 
 /** Whether `pattern` (a prefix when `isPrefix`) names `candidate`, exactly, case included. */

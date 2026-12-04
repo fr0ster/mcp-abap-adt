@@ -27,9 +27,11 @@ export {
 } from '../packageManifest.js';
 export {
   ACCESS_RESTRICTION_ROWS,
+  ALLOW_ACTIONS_ROW,
   ALLOWED_PACKAGES_ROW,
   ALLOWED_REQUESTS_ROW,
   ALLOWED_TABLES_ROW,
+  DEFAULT_ACTION_ROW,
   DENIED_TABLES_ROW,
   DENY_ACTIONS_ROW,
   readAccessRestrictions,

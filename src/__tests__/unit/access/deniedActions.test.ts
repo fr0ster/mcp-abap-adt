@@ -45,6 +45,12 @@ describe('parseDeniedEntry', () => {
     assert.equal(entry.valueIsPrefix, true);
   });
 
+  it('reads a catch-all deny rule', () => {
+    const entry = parseDeniedEntry('*', ROW);
+    assert.equal(entry.tool, '');
+    assert.equal(entry.toolIsPrefix, true);
+  });
+
   it('reads a tool prefix', () => {
     const entry = parseDeniedEntry('Delete*', ROW);
     assert.equal(entry.tool, 'Delete');
@@ -58,7 +64,6 @@ describe('parseDeniedEntry', () => {
     'Handler-Get',
     'HandlerGet.CL ASS',
     'Del*ete',
-    '*',
     '*.CLASS',
     'Delete*.CLASS',
     'A.B.C',

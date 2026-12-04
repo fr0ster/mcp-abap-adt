@@ -250,6 +250,10 @@ function left(variant: ProjectionVariant, members: readonly ReadMember[]) {
 export function compactGetParts(
   variant: ProjectionVariant,
   members: readonly ReadMember[] = COMPACT_READ[variant],
+  parts: { readonly coded: boolean; readonly unnamed: boolean } = {
+    coded: true,
+    unnamed: true,
+  },
 ): DescriptionParts {
   return {
     tag: 'read-only',
@@ -266,11 +270,19 @@ export function compactGetParts(
             'reads whether a repository object holds an unactivated change, and whose',
           ]
         : []),
-      "reads a repository object's structure",
-      'reads a repository browser node',
-      'reads virtual folders',
-      "reads an activation run's status",
-      "reads an activation run's results",
+      ...(parts.coded
+        ? [
+            "reads a repository object's structure",
+            'reads a repository browser node',
+          ]
+        : []),
+      ...(parts.unnamed
+        ? [
+            'reads virtual folders',
+            "reads an activation run's status",
+            "reads an activation run's results",
+          ]
+        : []),
     ]),
     notes: [longRunning],
   };
@@ -280,8 +292,12 @@ export function compactGetParts(
 export function compactGetDescription(
   variant: ProjectionVariant,
   members: readonly ReadMember[] = COMPACT_READ[variant],
+  parts: { readonly coded: boolean; readonly unnamed: boolean } = {
+    coded: true,
+    unnamed: true,
+  },
 ): string {
-  return toolDescription(compactGetParts(variant, members));
+  return toolDescription(compactGetParts(variant, members, parts));
 }
 
 type UpdateMember = (typeof COMPACT_UPDATE.onprem)[number];

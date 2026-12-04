@@ -89,7 +89,7 @@ exporter hands out no abapGit tool (`ListAbapGitRepos` … `GetAbapGitErrorLog`,
 
 The prompt module is `@mcp-abap-adt/lib/prompts` (`src/lib/prompts/`): the nine MCP prompts
 (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`,
-`transport`), built from the entries the registry lists on its kind, after the deny list.
+`transport`), built from the entries the registry lists on its kind, after applying the tool policy.
 
 - **A server instance** (`BaseMcpServer`, `EmbeddableMcpServer`, and so every binary) registers
   the prompts after its tools, from the same listing; a `createRegistry()` registry handed to

@@ -11,7 +11,7 @@ the deployment can provide.
 
 ## Access restrictions narrow; SAP's authorization decides
 
-The start-time access restrictions (denied actions, allowed packages and requests, denied or
+The start-time access restrictions (tool and action rules, allowed packages and requests, denied or
 allowed tables; [Access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md)) are **formal**:
 they read a call's own arguments — the tool, its value, the package, request and table it
 names — and nothing else. They do not analyse code or document text: a class written to read

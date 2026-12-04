@@ -651,11 +651,36 @@ export const COMPACT_MAIN_PROGRAMS = {
 function readPartFor(
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
+  scoped?: { readonly names: boolean; readonly codes: boolean },
 ) {
   const extra: ('main_programs' | 'draft')[] = [
     ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
+  const choices = [...READ_PARTS, ...extra];
+  if (scoped !== undefined) {
+    const parts = z.enum(
+      choices.filter((part) => {
+        switch (part) {
+          case 'object_structure':
+          case 'node_structure':
+            return scoped.codes;
+          case 'virtual_folders':
+          case 'activation_status':
+          case 'activation_results':
+            return false;
+          default:
+            return scoped.names;
+        }
+      }),
+    );
+    const optional = scoped.names
+      ? parts.default('source').optional()
+      : parts.optional();
+    return optional.describe(
+      'The part served for an explicitly allowed object type or ADT code.',
+    );
+  }
   const words = [
     ...(mainPrograms.length > 0
       ? [
@@ -669,7 +694,7 @@ function readPartFor(
       : []),
   ];
   return z
-    .enum([...READ_PARTS, ...extra])
+    .enum(choices)
     .default('source')
     .optional()
     .describe(
@@ -801,6 +826,7 @@ export function compactGetSchemaWithNamesFor<
   codes?: readonly string[],
   full: readonly ReadMember[] = members,
   draftTypes: readonly ReadMember[] = [],
+  allowUnnamed = true,
 ) {
   const { properties, codeArgument, offeredProperties } = getParts(
     members,
@@ -811,7 +837,13 @@ export function compactGetSchemaWithNamesFor<
     ...offeredProperties,
     background: properties.background,
     object_type: properties.object_type,
-    part: readPartFor(mainPrograms, draftTypes),
+    part: readPartFor(
+      mainPrograms,
+      draftTypes,
+      allowUnnamed
+        ? undefined
+        : { names: members.length > 0, codes: codes?.length !== 0 },
+    ),
     ...codeArgument,
   });
 }
@@ -825,6 +857,7 @@ export function compactGetSchemaWithoutNamesFor(
   codes?: readonly string[],
   full: readonly ReadMember[] = [],
   draftTypes: readonly ReadMember[] = [],
+  allowUnnamed = true,
 ) {
   const { properties, codeArgument, offeredProperties } = getParts(
     [],
@@ -835,7 +868,11 @@ export function compactGetSchemaWithoutNamesFor(
   return z.object({
     ...rest,
     background: properties.background,
-    part: readPartFor(mainPrograms, draftTypes),
+    part: readPartFor(
+      mainPrograms,
+      draftTypes,
+      allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
+    ),
     ...codeArgument,
   });
 }
@@ -847,6 +884,7 @@ export function compactGetSchemaFor<const M extends readonly ReadMember[]>(
   codes?: readonly string[],
   full: readonly ReadMember[] = members,
   draftTypes: readonly ReadMember[] = [],
+  allowUnnamed = true,
 ) {
   return members.length > 0
     ? compactGetSchemaWithNamesFor(
@@ -855,8 +893,15 @@ export function compactGetSchemaFor<const M extends readonly ReadMember[]>(
         codes,
         full,
         draftTypes,
+        allowUnnamed,
       )
-    : compactGetSchemaWithoutNamesFor(mainPrograms, codes, full, draftTypes);
+    : compactGetSchemaWithoutNamesFor(
+        mainPrograms,
+        codes,
+        full,
+        draftTypes,
+        allowUnnamed,
+      );
 }
 
 export const compactGetSchema = compactGetSchemaWithNamesFor(
@@ -2934,6 +2979,28 @@ export function handlerGetDataWithSqlDefinition() {
       notes: [longRunning],
     }),
     inputSchema: compactGetDataSchema,
+  };
+}
+
+/** Only the explicit `HandlerGetData.sql` action was granted. */
+export function handlerGetDataSqlOnlyDefinition() {
+  const schema = z.object({
+    sql_query: requiredText('sql_query is required').describe(
+      'ABAP SQL SELECT to read.',
+    ),
+    ...MAX_ROWS,
+    ...DATA_DETAIL,
+  });
+  return {
+    description: toolDescription({
+      tag: 'read-only',
+      purpose: purpose('Reads rows selected by an ABAP SQL SELECT.'),
+      notes: [longRunning],
+    }),
+    inputSchema: withInCallSchema(
+      schema.extend({ background: COMPACT_LONG_BACKGROUND_FIELD }),
+      schema,
+    ),
   };
 }
 

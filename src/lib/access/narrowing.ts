@@ -59,6 +59,7 @@ import {
   compactUpdateSchemaFor,
   compactValidateSchemaFor,
   handlerGetDataDefinition,
+  handlerGetDataSqlOnlyDefinition,
   handlerSystemDefinitionFor,
   LOCK_ACTIONS,
   SYSTEM_ACTIONS,
@@ -119,6 +120,7 @@ export interface Narrowing {
     values: readonly string[],
     codes: readonly string[] | undefined,
     actions?: readonly string[] | undefined,
+    allowUnnamed?: boolean,
   ): VariantToolDefinition;
 }
 
@@ -212,16 +214,20 @@ const NARROWING_LIST: readonly Narrowing[] = [
     tool: 'HandlerGet',
     values: (variant) => COMPACT_READ[variant],
     codes: (variant) => TABLE_CODES[variant],
-    definition(variant, values, codes) {
+    definition(variant, values, codes, _actions, allowUnnamed) {
       const members = keptOf(COMPACT_READ[variant], values);
       return {
-        description: compactGetDescription(variant, members),
+        description: compactGetDescription(variant, members, {
+          coded: codes?.length !== 0,
+          unnamed: allowUnnamed !== false,
+        }),
         inputSchema: compactGetSchemaFor(
           members,
           keptOf(COMPACT_MAIN_PROGRAMS[variant], values),
           codes,
           COMPACT_READ[variant],
           keptOf(HANDLER_GET_DRAFT_TYPES[variant], values),
+          allowUnnamed,
         ),
         members,
       };
@@ -340,9 +346,14 @@ const NARROWING_LIST: readonly Narrowing[] = [
         keptOf(ABAPGIT_WRITE_ON[variant], values),
       ),
   },
-  fixed('HandlerGetData', ['sql'], (values) =>
-    handlerGetDataDefinition(values.includes('sql')),
-  ),
+  {
+    tool: 'HandlerGetData',
+    values: () => ['sql'],
+    definition: (_variant, values, _codes, _actions, allowUnnamed) =>
+      allowUnnamed === false
+        ? handlerGetDataSqlOnlyDefinition()
+        : handlerGetDataDefinition(values.includes('sql')),
+  },
 ];
 
 /** The narrowings, by tool name. */

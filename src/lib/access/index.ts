@@ -20,7 +20,9 @@ export type {
 export {
   type DeniedActions,
   type DeniedEntry,
+  parseAllowedEntry,
   parseDeniedEntry,
+  type ToolActionPolicy,
 } from './deniedActions.js';
 export { listedAccessChecks } from './listedAccessChecks.js';
 export {

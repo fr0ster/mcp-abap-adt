@@ -17,6 +17,13 @@
 # waiting on `needs` may not be listed yet); a light run has neither. GitHub needs a few
 # seconds to create it, so the script asks up to 30 times, 10 s apart
 # (about five minutes) — a bounded wait of this CLI helper, nothing more.
+#
+# Cancelled runs are deleted: marking the PR draft and ready again cancels the
+# run in progress (ci.yml's concurrency group), and a push supersedes one too.
+# Once the full run is found, the cancelled ci.yml runs of the PR's branch (up
+# to 1000, the full run itself never) are deleted, so the PR's checks list only
+# the runs that count. A failed listing stops the script (set -e); a delete
+# that fails is reported on stderr and the others go on.
 set -euo pipefail
 
 pr="${1:-}"
@@ -49,6 +56,17 @@ for _ in $(seq 1 30); do
   for id in $ids; do
     if gh run view "$id" --json jobs --jq '.jobs[].name' | grep -Eq '^(merge-ready$|build-and-test \()'; then
       gh run view "$id" --json url --jq .url
+      branch=$(gh pr view "$pr" --json headRefName --jq .headRefName)
+      cancelled=$(gh run list --workflow ci.yml --branch "$branch" \
+        --status cancelled --limit 1000 --json databaseId --jq '.[].databaseId')
+      for run in $cancelled; do
+        [ "$run" = "$id" ] && continue
+        if gh run delete "$run" >/dev/null; then
+          echo "deleted cancelled run $run"
+        else
+          echo "could not delete cancelled run $run" >&2
+        fi
+      done
       exit 0
     fi
   done

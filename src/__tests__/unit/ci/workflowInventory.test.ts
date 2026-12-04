@@ -1002,6 +1002,26 @@ describe('pr:matrix asks for the full matrix in one fixed order and never pushes
     assert.equal(script[at('gh pr ready "$pr" --undo') + 1], 'fi');
   });
 
+  it("deletes only the cancelled ci.yml runs of the PR's branch, never the full run, after it is found", () => {
+    const list = at(
+      'cancelled=$(gh run list --workflow ci.yml --branch "$branch" \\',
+    );
+    assert.ok(list > at('gh run view "$id" --json url --jq .url'));
+    assert.equal(
+      script[list + 1],
+      "--status cancelled --limit 1000 --json databaseId --jq '.[].databaseId')",
+    );
+    assert.ok(at('[ "$run" = "$id" ] && continue') > list);
+    assert.ok(
+      at('[ "$run" = "$id" ] && continue') <
+        at('if gh run delete "$run" >/dev/null; then'),
+    );
+    assert.deepStrictEqual(
+      script.filter((line) => line.includes('gh run delete')),
+      ['if gh run delete "$run" >/dev/null; then'],
+    );
+  });
+
   it('pushes nothing and runs no git', () => {
     assert.deepStrictEqual(
       script.filter((line) => line.includes('push') || /\bgit\b/.test(line)),

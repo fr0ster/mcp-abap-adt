@@ -1,4 +1,6 @@
+import type { CallAnswer } from '../embeddable/admission/admitAndExecute';
 import type { AnswerValue } from './json';
+import { return_error } from './utils';
 
 /**
  * Shape a handler returns. `content` items may carry a custom `json` type that
@@ -40,4 +42,18 @@ export function normalizeToolContent(
 /** Whether a handler's answer says it failed: its `isError`. */
 export function isErrorResult(result: ToolResultLike): boolean {
   return result.isError === true;
+}
+
+/**
+ * The plain registration's conversion of a settled handler call: a result
+ * through `normalizeToolContent` with its `isError` kept; a rejection
+ * through `return_error`. One function for `registerOnServer` and the
+ * exporter's run context, so the two cannot drift.
+ */
+export function plainToolAnswer(
+  settled: { result: ToolResultLike } | { thrown: unknown },
+): CallAnswer {
+  if ('thrown' in settled) return return_error(settled.thrown);
+  const content = normalizeToolContent(settled.result);
+  return settled.result.isError ? { content, isError: true } : { content };
 }

@@ -21,6 +21,10 @@ import { requestsInFlightOf } from '../connectionKind.js';
 import { noopLogger } from '../handlerLogger.js';
 import { isLongTool } from '../longTools.js';
 import {
+  currentRequestSignal,
+  throwIfRequestAborted,
+} from '../requestSignal.js';
+import {
   isCredentialFailure,
   type SystemContextResolver,
   type SystemContextRules,
@@ -426,7 +430,14 @@ export class HandlerExporter {
    * failure renderer's transport hint), and with the system lookup when a
    * resolver is given.
    */
-  private wrapEntry(entry: HandlerEntry): HandlerEntry {
+  private wrapEntry(
+    entry: HandlerEntry,
+    invoke?: (
+      call: HandlerEntry['call'],
+      context: HandlerContext,
+      args: Parameters<HandlerEntry['call']>[1],
+    ) => ReturnType<HandlerEntry['call']>,
+  ): HandlerEntry {
     const original = entry.call;
     const access = this.access;
     const checked =
@@ -436,6 +447,10 @@ export class HandlerExporter {
     return {
       ...entry,
       call: (context, args) => {
+        // The request this call runs for: its signal, none in scope for a
+        // model's direct call (a signal that never aborts).
+        const requestSignal =
+          currentRequestSignal() ?? new AbortController().signal;
         // The tool's schema first — the one check of a call, the SDK's parse
         // on the other paths: a refused call reaches no scope, no resolver,
         // no access check and no handler. Read on the kind this exporter
@@ -466,12 +481,18 @@ export class HandlerExporter {
                 lazyPackageReader(
                   async () => context.connection,
                   this.logger,
-                  new AbortController().signal,
+                  requestSignal,
                 ),
               );
               if (!verdict.allowed) return return_error(refusalOf(verdict));
             }
-            return original(this.withStrategies(context), args);
+            // The last step before the handler: a stop during the
+            // resolution or an access check never invokes it.
+            throwIfRequestAborted(requestSignal);
+            const own = this.withStrategies(context);
+            return invoke === undefined
+              ? original(own, args)
+              : invoke(original, own, args);
           },
         );
       },

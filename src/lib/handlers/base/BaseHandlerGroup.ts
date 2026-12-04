@@ -30,7 +30,7 @@ import { runLongCall } from '../../longCall.js';
 import { isLongRead, isLongTool } from '../../longTools.js';
 import { isScriptRunTool } from '../../scriptRuns/tools.js';
 import { statedSystemKind, stateSystemKind } from '../../systemKind.js';
-import { normalizeToolContent, type ToolResultLike } from '../../toolResult.js';
+import { plainToolAnswer, type ToolResultLike } from '../../toolResult.js';
 import { return_error } from '../../utils.js';
 import type {
   HandlerEntry,
@@ -274,18 +274,7 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
             result = await withParameters(() => call(context, args));
           }
 
-          // Same normalizer as BaseMcpServer — see src/lib/toolResult.ts.
-          // Note this also fixes a pre-existing divergence: the old inline copy
-          // used `item?.text || …`, so an item with `text: ''` normalized to a
-          // stringified object here but to an empty string on the other path.
-          const content = normalizeToolContent(result);
-
-          // A failed tool returns an isError result — it does not throw.
-          if (result.isError) {
-            return { content, isError: true };
-          }
-
-          return { content };
+          return plainToolAnswer({ result });
         } catch (error) {
           return return_error(error);
         }

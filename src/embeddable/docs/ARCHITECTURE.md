@@ -668,9 +668,12 @@ removing the script tools it had registered in that step.
   record, as on the server. Any other needs the exporter's `freshConnection(from)`, bound to the run
   and never registered on `from`, which is the starting connection, an identity reference only; the
   run's main connection, its replacements, a lock session and a long read all come from it, and it is
-  dropped at the run's cleanup. It must return **a new connection**: `from` itself, or one already
-  owned, fails the start `fresh_connection_unavailable: the connection factory returned a connection
-  that is not a new one`, the returned object untouched. With neither a library-built connection nor
+  dropped at the run's cleanup. It must return **a new connection object of its own for every
+  call** — never one shared with another run or session. The library refuses only what it sees: `from`
+  itself, or one already owned when it is handed over, fails the start `fresh_connection_unavailable:
+  the connection factory returned a connection that is not a new one`. A connection the library
+  refuses (not a new one, or of another system kind) is left to you — the library neither uses nor
+  closes it. With neither a library-built connection nor
   `freshConnection`, `RunScript` is refused before anything is reserved (`fresh_connection_unavailable`:
   `the run cannot open a connection of its own: the connection is not one the library built and no
   freshConnection was given; nothing was started`). On a server given `createRegistry()` the server's

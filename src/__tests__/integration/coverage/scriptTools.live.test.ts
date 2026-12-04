@@ -15,10 +15,13 @@
  *   registry, behind an in-process MCP client, the runs keyed by its
  *   `scriptRunPrincipal` (the connection's SAP user).
  *
- * Every path runs on a connection the library built (`createAbapConnection`)
- * — so a run opens its own connections from it (`openFreshConnection`, the
- * sibling record) and no `freshConnection` is given — logged on as the
- * configured destination's user. Each path has its own owner of script runs
+ * Every path runs on the configured destination's guarded connection
+ * (`guardedTestConnection`, as `liveSuite`'s runner opens one), logged on and
+ * primed. A run's own connections — its main one, its lock sessions, its
+ * long reads — are the connection's guarded siblings: the exporter's
+ * `scriptRuns.freshConnection` (the server's `freshConnection` on
+ * `createRegistry()`) opens them, and the suite collects them to log off
+ * whatever a run left connected. Each path has its own owner of script runs
  * (the in-memory store, the runner of `@mcp-abap-adt/script-runs`) and its
  * own strategy: it admits every library tool but `DeleteClass`, which it
  * refuses in its own words, and offers one embedder tool (`EchoForScript`)
@@ -36,10 +39,14 @@
  *   tool was given (its arguments, the caller's SAP user);
  * - a script calls `DeleteClass` on the path's own class: the strategy's
  *   refusal reaches it in the §8.3 sentence, and the class still reads;
- * - on premise only, a script writes the path's own class twice with
- *   `UpdateClass`, each write under the lock the call takes in a session
- *   of the run and releases: the second write goes through only because the
- *   first released its lock; the second source is the class's inactive one.
+ * - a script writes the path's own class twice with `UpdateClass`, each
+ *   write under the lock its call takes in a session of the run and
+ *   releases. No path serves a lock tool (the exporter serves the full set,
+ *   which has none), so the script cannot take the lock itself; the case
+ *   expects the second write to go through, which it can only once the
+ *   first released its lock. The second source is the class's inactive one,
+ *   and after the run a write of the same source through the path goes
+ *   through: the run left no lock on the class.
  *
  * The path's own class — its name read free before its create, recorded
  * for cleanup before it, deleted after and read absent — is created in
@@ -52,7 +59,10 @@
  *
  * **What is waited on.** A run's end is waited for on the store — its
  * terminal record kept (`finish`), after the run's cleanup logged its
- * connections off — never polled and never timed; then it is read once.
+ * connections off — never polled and never timed; then it is read once. At
+ * a suite's close, after `killAll()`, the end of every run the store
+ * reserved is awaited (`endedAll`) before any connection is logged off, so
+ * a case that failed mid-run leaves no run session — and no lock — behind.
  *
  * **What is covered.** Each script-run tool is called with `liveCall` in
  * the case's body; the calls that prepare or check a case go through
@@ -72,7 +82,6 @@ import {
   scriptRunsSupported,
 } from '../../../../script-runs/src/launch';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
-import { createAbapConnection } from '../../../lib/connectionFactory';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { JsonValue } from '../../../lib/json';
@@ -108,16 +117,13 @@ import {
 import { assertEquals } from '../helpers/liveAssert';
 import { endTestConnection, trackConnection } from '../helpers/openConnections';
 import { primeSystemContext } from '../helpers/primeSystemContext';
-import { refuseAfterMarker } from '../helpers/refusalGuard';
+import {
+  type GuardedConnection,
+  guardedTestConnection,
+} from '../helpers/refusalGuard';
 import { skipRunningTest } from '../helpers/runningTest';
 import { McpSession } from '../helpers/testers/hardMode';
-import {
-  member,
-  onPremise,
-  onRequest,
-  ownPackage,
-  succeeded,
-} from './ownObjects';
+import { member, onRequest, ownPackage, succeeded } from './ownObjects';
 
 // ---------------------------------------------------------------------------
 // The store: the launchers' in-memory store, each run's end awaitable
@@ -158,8 +164,17 @@ class ObservedScriptRuns implements IScriptRuns {
     return this.endOf(handle).promise;
   }
 
+  /** Settles once every run reserved so far has had its terminal record asked for. */
+  async endedAll(): Promise<void> {
+    await Promise.all([...this.ends.values()].map((end) => end.promise));
+  }
+
   reserve(owner: ScriptRunOwnerKey, startedAt: string) {
-    return this.kept.reserve(owner, startedAt);
+    const reserved = this.kept.reserve(owner, startedAt);
+    // Every reserved run reaches `finish` (a failed start included): its
+    // end is awaited from the reservation on.
+    if ('handle' in reserved) this.endOf(reserved.handle);
+    return reserved;
   }
 
   begin(handle: string) {
@@ -268,9 +283,10 @@ function current(): Served {
 }
 
 /**
- * The runner of a path: a connection the library built on the configured
- * destination, logged on and primed; an exporter given `scriptRuns` (the
- * path's owner and strategy) and the system-context resolver; every call
+ * The runner of a path: the configured destination's guarded connection
+ * (as `liveSuite`'s runner opens it), logged on and primed; an exporter
+ * given `scriptRuns` (the path's owner, its strategy, and guarded siblings
+ * as a run's own connections) and the system-context resolver; every call
  * goes through the path.
  */
 async function pathRunner(
@@ -281,23 +297,26 @@ async function pathRunner(
   if (destination === null) {
     throw new Error('the test config names no destination');
   }
-  refuseAfterMarker('a connection');
-  const connection = trackConnection(
-    createAbapConnection(
-      destination.settings,
-      destination.credential,
-      null,
-      undefined,
-      undefined,
-      system,
-    ),
-  );
+  const open = () =>
+    guardedTestConnection(destination.settings, destination.credential, {
+      kind: system,
+    });
+  const connection = trackConnection(open());
   await connection.connect();
   await primeSystemContext(connection);
   const user = await sapUserOf(connection);
   if (user === undefined) {
     throw new Error('SAP names no user for the configured destination');
   }
+
+  // A run's own connections: guarded siblings, collected so the suite's
+  // close logs off any a run left connected.
+  const own: GuardedConnection[] = [];
+  const fresh = async (): Promise<GuardedConnection> => {
+    const opened = open();
+    own.push(opened);
+    return opened;
+  };
 
   const store = new ObservedScriptRuns();
   const owner = new ScriptRunOwner({
@@ -309,7 +328,7 @@ async function pathRunner(
     systemType: system,
     logger: noopLogger,
     systemContextResolver: defaultSystemContextResolver,
-    scriptRuns: { owner, tools: strategyOf(record) },
+    scriptRuns: { owner, tools: strategyOf(record), freshConnection: fresh },
   });
 
   let call: LiveRunner['call'];
@@ -356,6 +375,8 @@ async function pathRunner(
         logger: noopLogger,
         systemContextResolver: defaultSystemContextResolver,
         scriptRunPrincipal: user,
+        // On this path the server's own factory opens a run's connections.
+        freshConnection: fresh,
         handlersRegistry: exporter.createRegistry(),
       });
       connect = (transport) => server.connect(transport);
@@ -384,8 +405,16 @@ async function pathRunner(
     close: async () => {
       served = undefined;
       await closeChannel();
-      // The host's shutdown: no child outlives the suite.
+      // The host's shutdown: no child outlives the suite. Every run reserved
+      // ends — its cleanup logs its sessions off, its locks with them —
+      // before any connection is logged off here.
       owner.killAll();
+      await store.endedAll();
+      // A run's connection its cleanup did not log off (none, when every
+      // run ended its cleanup) is logged off here.
+      for (const opened of own) {
+        if (opened.isConnected()) await endTestConnection(opened);
+      }
     },
   };
 }
@@ -460,12 +489,16 @@ function startedHandle(answer: LiveAnswer): string {
   return handle;
 }
 
-/** Clears the strategy's record before a run starts. */
-function freshRecord(): StrategyRecord {
+/**
+ * A case about to start its run: the strategy's record cleared, so what it
+ * shows after the run is that run's. `undefined` (the case skips) as given.
+ */
+function prepared<T>(run: T | undefined): T | undefined {
+  if (run === undefined) return undefined;
   const { record } = current();
   record.admitted.length = 0;
   record.embedderCalls.length = 0;
-  return record;
+  return run;
 }
 
 /**
@@ -723,9 +756,9 @@ const SECOND_MARKER = 'lv_script_second';
 
 /**
  * The write script: the class written twice, each `UpdateClass` taking the
- * class's lock in a session of the run and releasing it on its way out —
- * the second write is refused while the first's lock is held — what each
- * answered returned.
+ * class's lock in a session of the run and releasing it on its way out;
+ * what each answered returned. The case expects both to go through: the
+ * second can only once the first released its lock.
  */
 function writeScript(className: string): string {
   return `
@@ -740,7 +773,13 @@ return { first: 'written', second: 'written' };
 `;
 }
 
-/** Both writes went through; the second is the class's inactive source. */
+/**
+ * Both writes went through; the second is the class's inactive source; and
+ * the run left no lock on the class: a write of the same source through the
+ * path, in a session of its own, goes through (SAP refuses it while another
+ * session holds the class's lock). No tool the path serves reads a lock's
+ * state, and no read is refused by a held lock.
+ */
 async function expectWritten(
   result: unknown,
   className: string,
@@ -756,84 +795,146 @@ async function expectWritten(
   );
   assert.ok(read.text.includes(`DATA ${SECOND_MARKER} TYPE i.`), read.text);
   assert.equal(read.text.includes(FIRST_MARKER), false, read.text);
-}
-
-/** Whether the write case runs here: on premise only; else it skips. */
-function writesHere(): boolean {
-  if (!scriptRunsHere()) return false;
-  if (onPremise()) return true;
-  skipRunningTest('the write under a lock runs on premise only');
-  return false;
+  succeeded(
+    'UpdateClass after the run: the class is not locked',
+    await livePrepare('UpdateClass', {
+      class_name: className,
+      source_code: sourceDeclaring(className, SECOND_MARKER),
+      ...onRequest(),
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------
 // The cases, one suite per path
 
+/** A case's run: the script it starts, and what its ended run must show. */
+interface RunCase {
+  readonly script: string;
+  /** The run as `GetScriptRun` answered it for `handle`, and the system after it. */
+  check(read: LiveAnswer, handle: string): Promise<void>;
+}
+
+/** The read case, or `undefined` when it skips (its reason given). */
+function outlineRun(): RunCase | undefined {
+  if (!scriptRunsHere()) return undefined;
+  const named = outlineCase();
+  if (named === undefined) return undefined;
+  return {
+    script: outlineScript(named),
+    check: (read, handle) =>
+      expectCounts(finishedResult(read, handle, 3), named),
+  };
+}
+
+/** The library-and-embedder case, or `undefined` when it skips. */
+function bothRun(): RunCase | undefined {
+  if (!scriptRunsHere()) return undefined;
+  const named = outlineCase();
+  if (named === undefined) return undefined;
+  const [className] = named.classNames;
+  return {
+    script: bothScript(className),
+    check: (read, handle) =>
+      expectBoth(finishedResult(read, handle, 2), className),
+  };
+}
+
+/** The refused-write case on `path`'s class, or `undefined` when it skips. */
+function refusedRun(path: PathName): RunCase | undefined {
+  if (!scriptRunsHere()) return undefined;
+  const className = classOf(path);
+  return {
+    script: deleteScript(className),
+    check: (read, handle) =>
+      expectRefused(finishedResult(read, handle, 1), className),
+  };
+}
+
+/** The write case on `path`'s class, or `undefined` when it skips. */
+function writeRun(path: PathName): RunCase | undefined {
+  if (!scriptRunsHere()) return undefined;
+  const className = classOf(path);
+  return {
+    script: writeScript(className),
+    check: (read, handle) =>
+      expectWritten(finishedResult(read, handle, 2), className),
+  };
+}
+
+/**
+ * The handle the start answered, its run `running`, once the run ended on
+ * the store; the strategy's record was cleared before the start.
+ */
+async function ended(started: LiveAnswer): Promise<string> {
+  const handle = startedHandle(started);
+  await current().store.ended(handle);
+  return handle;
+}
+
+/**
+ * The case titles. Each path's `liveSuite` holds the same four cases, each
+ * body the same eight lines over its `RunCase`: the coverage guard reads a
+ * `liveCall` only in an `it` written inside its `liveSuite`
+ * (`ledgerScan.ts`, `collected`), so the cases cannot be declared by a
+ * shared helper.
+ */
+const OUTLINE_CASE =
+  "a script searches the shared package, reads two classes' outlines and returns their method counts";
+const BOTH_CASE =
+  'a script calls a library tool and an embedder tool and returns both answers';
+const OWN_CLASS = "the path's own class";
+const REFUSED_CASE =
+  'a strategy refusing DeleteClass: the script gets its words in the fixed sentence, the class stays';
+const WRITE_CASE =
+  'a script writes its class twice, each write under the lock its call takes and releases; no lock is left';
+
 liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
   servedOn('getHandlerEntries()');
 
-  it("a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {
-    if (!scriptRunsHere()) return;
-    const named = outlineCase();
-    if (named === undefined) return;
-    freshRecord();
-    const started = await liveCall('RunScript', {
-      script: outlineScript(named),
-    });
-    const handle = startedHandle(started);
-    await current().store.ended(handle);
+  it(OUTLINE_CASE, async () => {
+    const run = prepared(outlineRun());
+    if (run === undefined) return;
+    const started = await liveCall('RunScript', { script: run.script });
+    const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
-    await expectCounts(finishedResult(read, handle, 3), named);
+    await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
     await discarded(stopped, handle);
   });
 
-  it('a script calls a library tool and an embedder tool and returns both answers', async () => {
-    if (!scriptRunsHere()) return;
-    const named = outlineCase();
-    if (named === undefined) return;
-    const [className] = named.classNames;
-    freshRecord();
-    const started = await liveCall('RunScript', {
-      script: bothScript(className),
-    });
-    const handle = startedHandle(started);
-    await current().store.ended(handle);
+  it(BOTH_CASE, async () => {
+    const run = prepared(bothRun());
+    if (run === undefined) return;
+    const started = await liveCall('RunScript', { script: run.script });
+    const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
-    await expectBoth(finishedResult(read, handle, 2), className);
+    await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
     await discarded(stopped, handle);
   });
 
-  describe("the path's own class", () => {
+  describe(OWN_CLASS, () => {
     ownClass('getHandlerEntries()');
 
-    it('a strategy refusing DeleteClass: the script gets its words in the fixed sentence, the class stays', async () => {
-      if (!scriptRunsHere()) return;
-      const className = classOf('getHandlerEntries()');
-      freshRecord();
-      const started = await liveCall('RunScript', {
-        script: deleteScript(className),
-      });
-      const handle = startedHandle(started);
-      await current().store.ended(handle);
+    it(REFUSED_CASE, async () => {
+      const run = prepared(refusedRun('getHandlerEntries()'));
+      if (run === undefined) return;
+      const started = await liveCall('RunScript', { script: run.script });
+      const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
-      await expectRefused(finishedResult(read, handle, 1), className);
+      await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
       await discarded(stopped, handle);
     });
 
-    it('a script writes its class twice, each write under the lock its call takes and releases', async () => {
-      if (!writesHere()) return;
-      const className = classOf('getHandlerEntries()');
-      freshRecord();
-      const started = await liveCall('RunScript', {
-        script: writeScript(className),
-      });
-      const handle = startedHandle(started);
-      await current().store.ended(handle);
+    it(WRITE_CASE, async () => {
+      const run = prepared(writeRun('getHandlerEntries()'));
+      if (run === undefined) return;
+      const started = await liveCall('RunScript', { script: run.script });
+      const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
-      await expectWritten(finishedResult(read, handle, 2), className);
+      await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
       await discarded(stopped, handle);
     });
@@ -843,68 +944,49 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
 liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
   servedOn('registerOnServer()');
 
-  it("a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {
-    if (!scriptRunsHere()) return;
-    const named = outlineCase();
-    if (named === undefined) return;
-    freshRecord();
-    const started = await liveCall('RunScript', {
-      script: outlineScript(named),
-    });
-    const handle = startedHandle(started);
-    await current().store.ended(handle);
+  it(OUTLINE_CASE, async () => {
+    const run = prepared(outlineRun());
+    if (run === undefined) return;
+    const started = await liveCall('RunScript', { script: run.script });
+    const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
-    await expectCounts(finishedResult(read, handle, 3), named);
+    await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
     await discarded(stopped, handle);
   });
 
-  it('a script calls a library tool and an embedder tool and returns both answers', async () => {
-    if (!scriptRunsHere()) return;
-    const named = outlineCase();
-    if (named === undefined) return;
-    const [className] = named.classNames;
-    freshRecord();
-    const started = await liveCall('RunScript', {
-      script: bothScript(className),
-    });
-    const handle = startedHandle(started);
-    await current().store.ended(handle);
+  it(BOTH_CASE, async () => {
+    const run = prepared(bothRun());
+    if (run === undefined) return;
+    const started = await liveCall('RunScript', { script: run.script });
+    const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
-    await expectBoth(finishedResult(read, handle, 2), className);
+    await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
     await discarded(stopped, handle);
   });
 
-  describe("the path's own class", () => {
+  describe(OWN_CLASS, () => {
     ownClass('registerOnServer()');
 
-    it('a strategy refusing DeleteClass: the script gets its words in the fixed sentence, the class stays', async () => {
-      if (!scriptRunsHere()) return;
-      const className = classOf('registerOnServer()');
-      freshRecord();
-      const started = await liveCall('RunScript', {
-        script: deleteScript(className),
-      });
-      const handle = startedHandle(started);
-      await current().store.ended(handle);
+    it(REFUSED_CASE, async () => {
+      const run = prepared(refusedRun('registerOnServer()'));
+      if (run === undefined) return;
+      const started = await liveCall('RunScript', { script: run.script });
+      const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
-      await expectRefused(finishedResult(read, handle, 1), className);
+      await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
       await discarded(stopped, handle);
     });
 
-    it('a script writes its class twice, each write under the lock its call takes and releases', async () => {
-      if (!writesHere()) return;
-      const className = classOf('registerOnServer()');
-      freshRecord();
-      const started = await liveCall('RunScript', {
-        script: writeScript(className),
-      });
-      const handle = startedHandle(started);
-      await current().store.ended(handle);
+    it(WRITE_CASE, async () => {
+      const run = prepared(writeRun('registerOnServer()'));
+      if (run === undefined) return;
+      const started = await liveCall('RunScript', { script: run.script });
+      const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
-      await expectWritten(finishedResult(read, handle, 2), className);
+      await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
       await discarded(stopped, handle);
     });
@@ -914,68 +996,49 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
 liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
   servedOn('createRegistry()');
 
-  it("a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {
-    if (!scriptRunsHere()) return;
-    const named = outlineCase();
-    if (named === undefined) return;
-    freshRecord();
-    const started = await liveCall('RunScript', {
-      script: outlineScript(named),
-    });
-    const handle = startedHandle(started);
-    await current().store.ended(handle);
+  it(OUTLINE_CASE, async () => {
+    const run = prepared(outlineRun());
+    if (run === undefined) return;
+    const started = await liveCall('RunScript', { script: run.script });
+    const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
-    await expectCounts(finishedResult(read, handle, 3), named);
+    await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
     await discarded(stopped, handle);
   });
 
-  it('a script calls a library tool and an embedder tool and returns both answers', async () => {
-    if (!scriptRunsHere()) return;
-    const named = outlineCase();
-    if (named === undefined) return;
-    const [className] = named.classNames;
-    freshRecord();
-    const started = await liveCall('RunScript', {
-      script: bothScript(className),
-    });
-    const handle = startedHandle(started);
-    await current().store.ended(handle);
+  it(BOTH_CASE, async () => {
+    const run = prepared(bothRun());
+    if (run === undefined) return;
+    const started = await liveCall('RunScript', { script: run.script });
+    const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
-    await expectBoth(finishedResult(read, handle, 2), className);
+    await run.check(read, handle);
     const stopped = await liveCall('StopScript', { handle });
     await discarded(stopped, handle);
   });
 
-  describe("the path's own class", () => {
+  describe(OWN_CLASS, () => {
     ownClass('createRegistry()');
 
-    it('a strategy refusing DeleteClass: the script gets its words in the fixed sentence, the class stays', async () => {
-      if (!scriptRunsHere()) return;
-      const className = classOf('createRegistry()');
-      freshRecord();
-      const started = await liveCall('RunScript', {
-        script: deleteScript(className),
-      });
-      const handle = startedHandle(started);
-      await current().store.ended(handle);
+    it(REFUSED_CASE, async () => {
+      const run = prepared(refusedRun('createRegistry()'));
+      if (run === undefined) return;
+      const started = await liveCall('RunScript', { script: run.script });
+      const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
-      await expectRefused(finishedResult(read, handle, 1), className);
+      await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
       await discarded(stopped, handle);
     });
 
-    it('a script writes its class twice, each write under the lock its call takes and releases', async () => {
-      if (!writesHere()) return;
-      const className = classOf('createRegistry()');
-      freshRecord();
-      const started = await liveCall('RunScript', {
-        script: writeScript(className),
-      });
-      const handle = startedHandle(started);
-      await current().store.ended(handle);
+    it(WRITE_CASE, async () => {
+      const run = prepared(writeRun('createRegistry()'));
+      if (run === undefined) return;
+      const started = await liveCall('RunScript', { script: run.script });
+      const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
-      await expectWritten(finishedResult(read, handle, 2), className);
+      await run.check(read, handle);
       const stopped = await liveCall('StopScript', { handle });
       await discarded(stopped, handle);
     });

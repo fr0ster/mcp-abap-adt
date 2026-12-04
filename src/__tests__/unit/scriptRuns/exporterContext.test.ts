@@ -293,17 +293,9 @@ function exporterRun(
     variantTool,
     lockMain,
   ];
+  // Not wrapped: the context wraps each with the run's invocation.
   const entries = new Map<string, RunEntry>(
-    raw.map((entry) => {
-      const name = entry.toolDefinition.name;
-      return [
-        name,
-        {
-          entry: wrap(entry, scriptRunInvoke(name, noopLogger)),
-          readOnly: false,
-        },
-      ];
-    }),
+    raw.map((entry) => [entry.toolDefinition.name, { entry, readOnly: false }]),
   );
   const from = sapConnection('from', 'RUN_USER');
   const made: FakeConnection[] = [];
@@ -321,6 +313,7 @@ function exporterRun(
     });
   const build = exporterRunContext({
     entries,
+    wrap,
     scripted: { caller: CALLER, admit: () => ({ allowed: true }) },
     runConnections: { from, factory },
     exporter: { logger: noopLogger, strategies: {}, systemType },

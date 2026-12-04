@@ -193,6 +193,121 @@ export function dispatchScriptCall(
   return admitAndExecute(site, name, args);
 }
 
+/** A run's state: its own held locks and an `InstanceState` with no idle bound. */
+export interface RunState {
+  readonly heldLocks: RunHeldLocks;
+  readonly state: InstanceState;
+  /** The held locks closed to a late handler, the state let go. */
+  dispose(): Promise<void>;
+}
+
+/** Builds a run's state (spec §5.3, §4.1): one for every run context. */
+export function runState(): RunState {
+  const heldLocks = new RunHeldLocks({ routedByStateHandle: false });
+  const state = new InstanceState({ idleMinutes: NO_IDLE_BOUND });
+  state.attach(heldLocks);
+  return {
+    heldLocks,
+    state,
+    dispose: async () => {
+      heldLocks.close();
+      try {
+        await state.dispose();
+      } finally {
+        state.letGo();
+      }
+    },
+  };
+}
+
+/** A run's main connection: opened at its start, taken for every call. */
+export interface RunMainConnection {
+  /** Opens the run's main connection (spec §5.2 step 3). */
+  connect(): Promise<IAbapConnection>;
+  /**
+   * The main connection for a call: replaced when SAP ended its session
+   * (the locks held in it gone), the system kind checked on every take.
+   */
+  take(signal: AbortSignal): Promise<IAbapConnection>;
+}
+
+/**
+ * The run's main connection, taken as an instance's is (`getConnection`,
+ * spec §5.6) — one implementation for every run context. `kindRequired`
+ * (the server's) refuses `system_type_required` before anything is opened
+ * when no kind is stated; without it (the exporter's) no kind stated is no
+ * check here — the wrapped entry decides, as for a model's call.
+ */
+export function runMainConnection(options: {
+  readonly open: () => Promise<IAbapConnection>;
+  readonly heldLocks: HeldLocks;
+  readonly systemType: SapEnvironment | undefined;
+  readonly kindRequired: boolean;
+}): RunMainConnection {
+  const { open, heldLocks } = options;
+  let main: IAbapConnection | undefined;
+  return {
+    connect: async () => {
+      main = await open();
+      return main;
+    },
+    take: async (signal) => {
+      const kind = statedSystemKind(options.systemType);
+      if (options.kindRequired && kind === undefined) {
+        throw new ServerRefusal('system_type_required');
+      }
+      throwIfRequestAborted(signal);
+      let current = main;
+      if (current === undefined || spent(current)) {
+        if (current !== undefined) {
+          // Its session ended in SAP: the locks held in it went with it.
+          heldLocks.mainSessionEnded();
+          void endConnection(current);
+        }
+        current = await open();
+        main = current;
+      }
+      const conflict = admitOnKind(current, kind);
+      if (conflict !== undefined) throw conflict;
+      return current;
+    },
+  };
+}
+
+/**
+ * One call of a run, registered with the run (`registerActiveTool`, the run
+ * its key) — not with an instance: an instance's close or eviction does not
+ * reach it; the run's latch and the process's do, and `outer` (the script
+ * call's signal: a stop) aborts it. Runs as the run's (`runAsOwner`),
+ * inside `scope`. Answered in the shutdown's words once the run or the
+ * process is latched.
+ */
+export function trackRunCall<T>(
+  run: object,
+  name: string,
+  outer: AbortSignal | undefined,
+  scope: <R>(fn: () => R) => R,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T | FailureAnswer> {
+  const controller = new AbortController();
+  const unregister = registerActiveTool(controller, { instance: run, name });
+  if (unregister === undefined) {
+    return Promise.resolve(shutdownRefusalAnswer());
+  }
+  const abort = () => controller.abort();
+  if (outer?.aborted === true) abort();
+  outer?.addEventListener('abort', abort, { once: true });
+  const call = runAsOwner(run, () => scope(() => work(controller.signal)));
+  void call
+    .finally(() => {
+      outer?.removeEventListener('abort', abort);
+      controller.abort();
+      unregister();
+    })
+    .catch(() => undefined);
+  return call;
+}
+
 /** A run's detached context: its call site and what its run does with it. */
 export interface DetachedRun {
   readonly site: CallSite;
@@ -207,36 +322,16 @@ export function detachedContext(
   snapshot: ScriptRunSnapshot,
   run: object,
 ): DetachedRun {
-  const heldLocks = new RunHeldLocks({ routedByStateHandle: false });
-  const state = new InstanceState({ idleMinutes: NO_IDLE_BOUND });
-  state.attach(heldLocks);
-  let main: IAbapConnection | undefined;
+  const { heldLocks, state, dispose } = runState();
   /** The signal of the script's call in flight: a stop aborts it. */
   let callSignal: AbortSignal | undefined;
-  const open = (): Promise<IAbapConnection> =>
-    runAsOwner(run, () => snapshot.openConnection());
-  /**
-   * The run's main connection for a call: the system kind checked as an
-   * instance's (`getConnection`), replaced when SAP ended its session.
-   */
-  const take = async (signal: AbortSignal): Promise<IAbapConnection> => {
-    const kind = statedSystemKind(snapshot.systemType);
-    if (kind === undefined) throw new ServerRefusal('system_type_required');
-    throwIfRequestAborted(signal);
-    let current = main;
-    if (current === undefined || spent(current)) {
-      if (current !== undefined) {
-        // Its session ended in SAP: the locks held in it went with it.
-        heldLocks.mainSessionEnded();
-        void endConnection(current);
-      }
-      current = await open();
-      main = current;
-    }
-    const conflict = admitOnKind(current, kind);
-    if (conflict !== undefined) throw conflict;
-    return current;
-  };
+  const main = runMainConnection({
+    open: () => runAsOwner(run, () => snapshot.openConnection()),
+    heldLocks,
+    systemType: snapshot.systemType,
+    kindRequired: true,
+  });
+  const take = main.take;
   const refusalAnswer = (error: unknown): FailureAnswer => {
     const read = readGuarded((thrown) => snapshot.readFailure(thrown), error);
     return read !== undefined ? answerRead(read) : return_error(error);
@@ -244,35 +339,17 @@ export function detachedContext(
   const site: CallSite = {
     tools: snapshot.tools,
     track: <T>(name: string, work: (signal: AbortSignal) => Promise<T>) => {
-      // Registered with the run, not the instance: the instance's close or
-      // eviction does not reach it; the run's latch and the process's do.
-      const controller = new AbortController();
-      const unregister = registerActiveTool(controller, {
-        instance: run,
-        name,
-      });
-      if (unregister === undefined) {
-        return Promise.resolve(shutdownRefusalAnswer());
-      }
-      const outer = callSignal;
-      const abort = () => controller.abort();
-      if (outer?.aborted === true) abort();
-      outer?.addEventListener('abort', abort, { once: true });
-      const inContext = () => work(controller.signal);
       const requestContext = snapshot.requestContext;
-      const call = runAsOwner(run, () =>
-        requestContext === undefined
-          ? inContext()
-          : runWithRequestContext(requestContext, inContext),
+      return trackRunCall(
+        run,
+        name,
+        callSignal,
+        (fn) =>
+          requestContext === undefined
+            ? fn()
+            : runWithRequestContext(requestContext, fn),
+        work,
       );
-      void call
-        .finally(() => {
-          outer?.removeEventListener('abort', abort);
-          controller.abort();
-          unregister();
-        })
-        .catch(() => undefined);
-      return call;
     },
     refusalAnswer,
     logger: snapshot.logger,
@@ -343,10 +420,7 @@ export function detachedContext(
     },
   };
   const context: RunContext = {
-    connect: async () => {
-      main = await open();
-      return main;
-    },
+    connect: () => main.connect(),
     sameUser: async (connection) =>
       sameSapUser(snapshot.expectedUser, await snapshot.sapUserOf(connection)),
     dispatch: async (name, args, signal) => {
@@ -357,14 +431,7 @@ export function detachedContext(
         callSignal = undefined;
       }
     },
-    dispose: async () => {
-      heldLocks.close();
-      try {
-        await state.dispose();
-      } finally {
-        state.letGo();
-      }
-    },
+    dispose,
   };
   return { site, context };
 }

@@ -17,16 +17,17 @@
  *   lock session or a long read opened from them comes from it; dropped at
  *   the run's cleanup, after the run was latched, so an `open()` still in
  *   flight ends its connection on arrival.
- * - **every call**: registered with the run (`registerActiveTool`, the run
- *   its key), run as the run's (`runAsOwner`), in the call's signal scope
+ * - **every call**: registered with the run (`trackRunCall`, shared with
+ *   the server's run), run as the run's, in the call's signal scope
  *   (`runWithRequestSignal`) — so `admit`, the access checks and the
  *   handler all see the stop —; the shared front (`scriptedDispatch`,
- *   `notOfferedWords`), then the run's main connection taken (the kind
- *   checked on every take, replaced when SAP ended its session, the held
- *   locks then gone), an abort check, and the exporter's wrapped entry on
+ *   `notOfferedWords`), then the run's main connection taken
+ *   (`runMainConnection`, the server's run's: the kind checked on every
+ *   take, replaced when SAP ended its session, the held locks then gone),
+ *   an abort check, and the exporter's wrapped entry on
  *   it; the answer is the plain registration's conversion (`plainToolAnswer`).
- * - **long reads** (`scriptRunInvoke`, the invocation the run's entries are
- *   wrapped with): `isLongTool(name) && isLongRead(name, args)` runs through
+ * - **long reads** (`scriptRunInvoke`, the invocation the context wraps
+ *   every entry with, through the exporter's `wrap`): `isLongTool(name) && isLongRead(name, args)` runs through
  *   `runLongCall` on a connection of its own, opened from the run's main
  *   connection, the request signal checked inside its callback — after the
  *   acquisition, immediately before the handler. A run mode (HandlerGet's
@@ -37,9 +38,8 @@
  */
 
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { registerActiveTool, shutdownRefusalAnswer } from '../activeTools';
 import { adtSystemKey, withoutTrailingSlashes } from '../adtHeaders/systemKey';
-import { admitOnKind, siblingRecordOf } from '../connectionFactory';
+import { siblingRecordOf } from '../connectionFactory';
 import {
   type HandlerContext,
   type HandlerEntry,
@@ -51,18 +51,20 @@ import {
 import { isJsonObject, type JsonValue } from '../json';
 import { runLongCall } from '../longCall';
 import { isLongRead, isLongTool } from '../longTools';
-import { endConnection, runAsOwner } from '../ownedConnections';
 import {
   currentRequestSignal,
   runWithRequestSignal,
   throwIfRequestAborted,
 } from '../requestSignal';
-import { InstanceState } from '../state/InstanceState';
-import { NO_IDLE_BOUND } from '../state/idleBound';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
 import type { ScriptRunOwnerKey } from './contract';
-import { RunHeldLocks, refused, spent } from './dispatcher';
+import {
+  refused,
+  runMainConnection,
+  runState,
+  trackRunCall,
+} from './dispatcher';
 import { type MappedTool, notOfferedWords, scriptedDispatch } from './front';
 import { type ScriptOwnerRefusal, sameSapUser, sapUserOf } from './identity';
 import type { RunContext } from './run';
@@ -144,16 +146,22 @@ export function scriptRunInvoke(name: string, logger: Logger): EntryInvoke {
   };
 }
 
-/** One library tool of a run on an exporter path: its wrapped entry. */
+/** One library tool of a run on an exporter path, as the exporter hands it out. */
 export interface RunEntry extends MappedTool {
-  /** Wrapped by the exporter with `scriptRunInvoke`. */
+  /** The entry before the exporter wraps it: the context wraps it for the run. */
   readonly entry: HandlerEntry;
 }
 
 /** What the exporter gives a run's context. */
 export interface ExporterRunInput {
-  /** The path's map (spec §4.0), each entry as a run calls it. */
+  /** The path's map (spec §4.0): each tool's entry, not yet wrapped. */
   readonly entries: ReadonlyMap<string, RunEntry>;
+  /**
+   * The exporter's wrapping (`wrapEntry`): the schema on its kind, the
+   * stated scope, the access checks, its strategies and logger, `invoke`
+   * where the handler runs. The context hands every entry `scriptRunInvoke`.
+   */
+  readonly wrap: (entry: HandlerEntry, invoke: EntryInvoke) => HandlerEntry;
   /** The strategy as captured at the start, and the caller. */
   readonly scripted: ScriptedRun;
   /** Where the run's connections come from (spec §6.3). */
@@ -179,12 +187,20 @@ export interface ExporterRunInput {
 
 /**
  * The builder of a run's context on an exporter path (see the file header),
- * for the start's context form.
+ * for the start's context form. Every entry is wrapped here, once, with the
+ * run's invocation (`scriptRunInvoke`).
  */
 export function exporterRunContext(
   input: ExporterRunInput,
 ): (run: object) => RunContext {
-  const { entries, scripted, exporter } = input;
+  const { scripted, exporter } = input;
+  const entries = new Map<string, RunEntry>();
+  for (const [name, tool] of input.entries) {
+    entries.set(name, {
+      entry: input.wrap(tool.entry, scriptRunInvoke(name, exporter.logger)),
+      readOnly: tool.readOnly,
+    });
+  }
   return (run) => {
     const source = runConnectionSource(
       run,
@@ -192,39 +208,17 @@ export function exporterRunContext(
       input.runConnections.factory,
       exporter.logger,
     );
-    const heldLocks = new RunHeldLocks({ routedByStateHandle: false });
-    const state = new InstanceState({ idleMinutes: NO_IDLE_BOUND });
-    state.attach(heldLocks);
-    let main: IAbapConnection | undefined;
-
-    const open = async (): Promise<IAbapConnection> => {
-      const opened = await source.open();
-      source.attach(opened);
-      return opened;
-    };
-    /**
-     * The run's main connection for a call: replaced when SAP ended its
-     * session (the locks held in it gone), the exporter's kind checked on
-     * every take.
-     */
-    const take = async (signal: AbortSignal): Promise<IAbapConnection> => {
-      throwIfRequestAborted(signal);
-      let current = main;
-      if (current === undefined || spent(current)) {
-        if (current !== undefined) {
-          heldLocks.mainSessionEnded();
-          void endConnection(current);
-        }
-        current = await open();
-        main = current;
-      }
-      const conflict = admitOnKind(
-        current,
-        statedSystemKind(exporter.systemType),
-      );
-      if (conflict !== undefined) throw conflict;
-      return current;
-    };
+    const { heldLocks, state, dispose } = runState();
+    const main = runMainConnection({
+      open: async () => {
+        const opened = await source.open();
+        source.attach(opened);
+        return opened;
+      },
+      heldLocks,
+      systemType: exporter.systemType,
+      kindRequired: false,
+    });
     const contextOn = (
       connection: IAbapConnection,
       signal: AbortSignal,
@@ -233,7 +227,7 @@ export function exporterRunContext(
       logger: exporter.logger,
       state,
       heldLocks,
-      onMainConnection: async (send) => send(await take(signal)),
+      onMainConnection: async (send) => send(await main.take(signal)),
       ...exporter.strategies,
       ...(exporter.systemType !== undefined
         ? { systemType: exporter.systemType }
@@ -270,7 +264,7 @@ export function exporterRunContext(
         });
       }
       try {
-        const connection = await take(signal);
+        const connection = await main.take(signal);
         throwIfRequestAborted(signal);
         const result = await tool.entry.call(
           contextOn(connection, signal),
@@ -282,58 +276,42 @@ export function exporterRunContext(
       }
     };
 
+    /**
+     * The shared front, then `execute`. Its own throw (a stop during
+     * `admit`, step 5) is answered as the plain registration answers a
+     * rejection.
+     */
+    const front = (
+      name: string,
+      args: JsonValue,
+      signal: AbortSignal,
+    ): Promise<ScriptToolAnswer> =>
+      scriptedDispatch(
+        scripted,
+        entries,
+        name,
+        args,
+        signal,
+        (scope) => execute(name, args, scope),
+        { notOfferedWords: true },
+      ).catch((thrown: unknown) => plainToolAnswer({ thrown }));
+
     return {
-      connect: async () => {
-        main = await open();
-        return main;
-      },
+      connect: () => main.connect(),
       sameUser: async (connection) =>
         sameSapUser(scripted.caller.user, await sapUserOf(connection)),
-      dispatch: (name, args, signal) => {
-        // Registered with the run: the run's latch and the process's reach
-        // it; the call's signal (a stop) aborts it.
-        const controller = new AbortController();
-        const unregister = registerActiveTool(controller, {
-          instance: run,
+      dispatch: (name, args, signal) =>
+        trackRunCall(
+          run,
           name,
-        });
-        if (unregister === undefined) {
-          return Promise.resolve(shutdownRefusalAnswer());
-        }
-        const abort = () => controller.abort();
-        if (signal.aborted) abort();
-        signal.addEventListener('abort', abort, { once: true });
-        const own = controller.signal;
-        const front = runAsOwner(run, () =>
-          runWithRequestSignal(own, () =>
-            scriptedDispatch(
-              scripted,
-              entries,
-              name,
-              args,
-              own,
-              (scope) => execute(name, args, scope),
-              { notOfferedWords: true },
-            ),
-          ),
-        );
-        // The front's own throw (a stop during `admit`, step 5): answered as
-        // the plain registration answers a rejection.
-        const call = front.catch((thrown: unknown) =>
-          plainToolAnswer({ thrown }),
-        );
-        return call.finally(() => {
-          signal.removeEventListener('abort', abort);
-          controller.abort();
-          unregister();
-        });
-      },
+          signal,
+          (fn) => fn(),
+          (own) => runWithRequestSignal(own, () => front(name, args, own)),
+        ),
       dispose: async () => {
-        heldLocks.close();
         try {
-          await state.dispose();
+          await dispose();
         } finally {
-          state.letGo();
           // The run is latched by now (its stop or its decision): an
           // `open()` still in flight ends its connection on arrival.
           source.drop();

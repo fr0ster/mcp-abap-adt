@@ -92,11 +92,10 @@ export function notOfferedWords(tool: string): string {
 
 /**
  * One call of a script (spec §4.0, steps 1–5, then `execute` as the path
- * executes a model's call). `notOfferedWords`: an unknown name is answered
- * `not a tool of this channel` — only on the paths an exporter configured;
- * the 26.2.0 server path leaves it to `execute`.
+ * executes a model's call): the embedder's tool (`embedderDispatch`), else
+ * the library's (`libraryDispatch`).
  */
-export async function scriptedDispatch(
+export function scriptedDispatch(
   scripted: ScriptedRun,
   map: ReadonlyMap<string, MappedTool>,
   name: string,
@@ -105,20 +104,54 @@ export async function scriptedDispatch(
   execute: (signal: AbortSignal) => Promise<ScriptToolAnswer>,
   options: { notOfferedWords: boolean },
 ): Promise<ScriptToolAnswer> {
-  // 1. A name the run captured: the embedder's tool.
-  if (scripted.embedder?.names.has(name) === true) {
+  return (
+    embedderDispatch(scripted, name, args, signal) ??
+    libraryDispatch(scripted, map, name, args, signal, execute, options)
+  );
+}
+
+/**
+ * Step 1 (spec §4.0, §5): a name the run captured is the embedder's tool,
+ * called with the run's call signal and its caller — `undefined` for any
+ * other name. A path calls it outside the run's owner and request scope
+ * (§4.4: only the library's steps run there), so a connection the
+ * embedder's tool opens is never the run's.
+ */
+export function embedderDispatch(
+  scripted: ScriptedRun,
+  name: string,
+  args: JsonValue,
+  signal: AbortSignal,
+): Promise<ScriptToolAnswer> | undefined {
+  const embedder = scripted.embedder;
+  if (embedder?.names.has(name) !== true) return undefined;
+  return (async () => {
     try {
       return embedderAnswer(
         name,
-        await scripted.embedder.call(name, args, {
-          signal,
-          caller: scripted.caller,
-        }),
+        await embedder.call(name, args, { signal, caller: scripted.caller }),
       );
     } catch {
       return refused(EMBEDDER_TOOL_FAILED_WORDS(name));
     }
-  }
+  })();
+}
+
+/**
+ * Steps 2–5, then `execute` (spec §4.0): the library's tool of `name`.
+ * `notOfferedWords`: an unknown name is answered `not a tool of this
+ * channel` — only on the paths an exporter configured; the 26.2.0 server
+ * path leaves it to `execute`.
+ */
+export async function libraryDispatch(
+  scripted: ScriptedRun,
+  map: ReadonlyMap<string, MappedTool>,
+  name: string,
+  args: JsonValue,
+  signal: AbortSignal,
+  execute: (signal: AbortSignal) => Promise<ScriptToolAnswer>,
+  options: { notOfferedWords: boolean },
+): Promise<ScriptToolAnswer> {
   // 2. Not in the map.
   const mapped = map.get(name);
   if (mapped === undefined) {

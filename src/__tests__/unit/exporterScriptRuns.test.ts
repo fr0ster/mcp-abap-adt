@@ -27,6 +27,7 @@ import {
   type HandlerExporterOptions,
 } from '../../lib/handlers/HandlerExporter';
 import type { HandlerEntry } from '../../lib/handlers/interfaces';
+import { currentOwner, endConnection, own } from '../../lib/ownedConnections';
 import { runWithRequestSignal } from '../../lib/requestSignal';
 import { DISPATCH_FAILED_WORDS } from '../../lib/scriptRuns/run';
 import type { IScriptTools } from '../../lib/scriptRuns/scriptTools';
@@ -489,6 +490,43 @@ describe('a run started on getHandlerEntries', () => {
     assert.equal(document.state, 'stopped');
     assert.equal(document.stopped_by, 'host_shutdown');
     assert.equal(r.made[0]?.logoffs, 1);
+  });
+
+  it("an embedder tool's call runs outside the run's owner scope: a connection it opens is not the run's, not logged off at the run's end", async () => {
+    const s = stand();
+    const opened = sapConnection('embedder-own', 'RUN_USER', s.events);
+    let ownerSeen: object | undefined | 'unseen' = 'unseen';
+    let signalSeen: AbortSignal | undefined;
+    const r = served(s, {
+      tools: {
+        admit: () => ({ allowed: true }),
+        embedderTools: {
+          list: () => [{ name: 'MyTool', inputSchema: {} }],
+          call: (_name, _args, { signal }) => {
+            ownerSeen = currentOwner();
+            signalSeen = signal;
+            // As openFreshConnection records one it builds.
+            own(opened, { role: 'fresh' });
+            return { content: [{ type: 'text' as const, text: 'mine' }] };
+          },
+        },
+      },
+    });
+    const from = sapConnection('from', 'RUN_USER');
+    const { handle, child } = await r.start(from);
+    try {
+      child.call(1, 'MyTool', {});
+      const answer = await answerTo(child, 1);
+      assert.deepEqual(answer.content, [{ type: 'text', text: 'mine' }]);
+      assert.equal(ownerSeen, undefined);
+      assert.ok(signalSeen !== undefined);
+      const stopped = documentOf(await r.call('StopScript', { handle }, from));
+      assert.deepEqual(stopped, { handle, state: 'stopped' });
+      await until(() => s.store.finished.length === 1);
+      assert.equal(opened.logoffs, 0);
+    } finally {
+      await endConnection(opened);
+    }
   });
 
   it('no session_closed path: the exporter has no close that cuts its runs', () => {

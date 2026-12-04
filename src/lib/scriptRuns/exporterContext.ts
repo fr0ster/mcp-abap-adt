@@ -17,11 +17,15 @@
  *   lock session or a long read opened from them comes from it; dropped at
  *   the run's cleanup, after the run was latched, so an `open()` still in
  *   flight ends its connection on arrival.
- * - **every call**: registered with the run (`trackRunCall`, shared with
- *   the server's run), run as the run's, in the call's signal scope
+ * - **an embedder tool's call** (`embedderDispatch`): outside the run's
+ *   owner and request scope, as on the server — with the run's call
+ *   signal, which a stop aborts —, so a connection it opens is never the
+ *   run's.
+ * - **every library call**: registered with the run (`trackRunCall`, shared
+ *   with the server's run), run as the run's, in the call's signal scope
  *   (`runWithRequestSignal`) — so `admit`, the access checks and the
- *   handler all see the stop —; the shared front (`scriptedDispatch`,
- *   `notOfferedWords`), then the run's main connection taken
+ *   handler all see the stop —; the shared front's library steps
+ *   (`libraryDispatch`, `notOfferedWords`), then the run's main connection taken
  *   (`runMainConnection`, the server's run's: the kind checked on every
  *   take, replaced when SAP ended its session, the held locks then gone),
  *   an abort check, and the exporter's wrapped entry on
@@ -61,7 +65,12 @@ import { plainToolAnswer } from '../toolResult';
 import type { ScriptRunOwnerKey } from './contract';
 import { runMainConnection, runState, trackRunCall } from './dispatcher';
 import { refused } from './exclusions';
-import { type MappedTool, notOfferedWords, scriptedDispatch } from './front';
+import {
+  embedderDispatch,
+  libraryDispatch,
+  type MappedTool,
+  notOfferedWords,
+} from './front';
 import { type ScriptOwnerRefusal, sameSapUser, sapUserOf } from './identity';
 import type { RunContext } from './run';
 import {
@@ -273,16 +282,16 @@ export function exporterRunContext(
     };
 
     /**
-     * The shared front, then `execute`. Its own throw (a stop during
-     * `admit`, step 5) is answered as the plain registration answers a
-     * rejection.
+     * The shared front's library steps, then `execute`. Its own throw (a
+     * stop during `admit`, step 5) is answered as the plain registration
+     * answers a rejection.
      */
     const front = (
       name: string,
       args: JsonValue,
       signal: AbortSignal,
     ): Promise<ScriptToolAnswer> =>
-      scriptedDispatch(
+      libraryDispatch(
         scripted,
         entries,
         name,
@@ -296,14 +305,20 @@ export function exporterRunContext(
       connect: () => main.connect(),
       sameUser: async (connection) =>
         sameSapUser(scripted.caller.user, await sapUserOf(connection)),
+      // The embedder's tool runs outside the run's owner and request scope,
+      // as on the server (spec §4.4): with the run's call signal, which a
+      // stop aborts; only the library's steps are the run's call.
       dispatch: (name, args, signal) =>
-        trackRunCall(
-          run,
-          name,
-          signal,
-          (fn) => fn(),
-          (own) => runWithRequestSignal(own, () => front(name, args, own)),
-        ),
+        (
+          embedderDispatch(scripted, name, args, signal) ??
+          trackRunCall(
+            run,
+            name,
+            signal,
+            (fn) => fn(),
+            (own) => runWithRequestSignal(own, () => front(name, args, own)),
+          )
+        ).catch((thrown: unknown) => plainToolAnswer({ thrown })),
       dispose: async () => {
         try {
           await dispose();

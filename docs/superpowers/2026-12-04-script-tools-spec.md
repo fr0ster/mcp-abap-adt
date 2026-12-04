@@ -37,14 +37,12 @@ embedder (§5).
 - **A builder that throws** is a failed start after the reservation, recorded with its step
   (`script_context_unavailable: the run's context could not be built; no script code ran`), its
   connections swept as for any failed start; no reserved run is left behind.
-- **Specific start-failure words** (M8): `RunContext` keeps its members; two answers widen, both
-  optional to use, so the 26.2.0 context compiles and behaves as before:
-  - `connect()` may reject with a `ScriptStartFailure` — a lib class, built only with one of the
-    words constants of `run.ts` — and the start records those words; any other rejection is
-    recorded as `FRESH_CONNECTION_UNAVAILABLE_WORDS`, as today;
-  - `sameUser()` answers `boolean | { readonly mismatch: ScriptMismatchWords }`: `true` goes on,
-    `false` is 26.2.0's `SCRIPT_OWNER_MISMATCH_WORDS`, a `mismatch` records its words (the
-    system/client form, §6.2); a rejection stays `SCRIPT_OWNER_UNREADABLE_WORDS`.
+- **Specific start-failure words** (M8): `RunContext` keeps its members and types; one answer
+  widens, optional to use, so the 26.2.0 context compiles and behaves as before: `connect()` may
+  reject with a `ScriptStartFailure` — a lib class, built only with one of the words constants of
+  `run.ts` (the not-a-new-connection form, §6.3) — and the start records those words; any other
+  rejection is recorded as `FRESH_CONNECTION_UNAVAILABLE_WORDS`, as today. `sameUser()` is
+  unchanged.
 
 ## 2. The contract
 
@@ -134,8 +132,8 @@ representable under the JSON rule by construction; nothing else is checked again
 - `admit` is asked for every call, in the call (no caching); its `signal` is the call's (§4.4),
   aborted when the run is stopped. A throw or rejection refuses the call (fail closed, §8.3).
 - `words` are the embedder's; the library puts them verbatim inside its fixed sentence (§8.3).
-- The caller is fixed at the run's start, and every connection the run uses is checked against
-  it (§6.2), so a strategy decides per SAP identity without trusting anything stated.
+- The caller is fixed at the run's start, read from SAP for the starting call's connection
+  (§6.1), so a strategy decides per SAP identity without trusting anything stated.
 
 ### 2.3 What a run captures at its start
 
@@ -226,7 +224,7 @@ on the exporter's kind, `system_type_required` / `system_type_conflict`, the sta
 resolver and rules, the exporter's access checks before the handler, the exporter's strategies
 and logger), with a `HandlerContext` the run builds: its main connection (taken as 26.2.0 §5.6
 takes it — the kind checked on every take; replaced when SAP ended its session, the held locks then
-gone, the replacement checked as §6.2 states), an `InstanceState` with `NO_IDLE_BOUND`, the run's
+gone, as 26.2.0 replaces it), an `InstanceState` with `NO_IDLE_BOUND`, the run's
 `HeldLocks` (`routedByStateHandle: false`), every call under `runAsOwner(run)`, registered with the
 run's active-tool key, and run in the call's signal scope (§4.4).
 
@@ -401,32 +399,21 @@ reserved; on the server, no `scriptRunPrincipal` on an injected connection →
   handle and another caller's answer `script_run_not_available`. On the exporter paths this costs
   one `systeminformation` read per call of the two tools.
 
-### 6.2 Identity on every connection the run uses
+### 6.2 Identity: 26.2.0's check, nothing more
 
-**The embedder's guarantee:** every connection its factory returns authenticates as the caller's
-SAP user on the caller's system and client. **What the library verifies**, on the run's first
-connection **and on every replacement** of its main connection (the take / replace path, both run
-contexts — the server's `detachedContext.take` gains the same check):
+**The library verifies nothing beyond 26.2.0** (the owner's decision: an authorization that does
+not pass is answered with its error, as it comes).
 
-- the SAP user (`sapUserOf`), always;
-- the system key, where it is determinable for the new connection by the rule the caller's was
-  made by (a lib-built connection's destination key; a URL key when both answer a URL);
-- the client, only for a lib-built connection (its settings).
-
-Where only the user is determinable — an injected server connection keyed by a stated system, a
-connection whose URL cannot be read — the check is **username-only**, and the docs say so.
-Connections the run opens beside its main one (lock sessions, long reads) come from the same
-source (§6.3) and are **not** identity-checked (the owner's decision): the factory's contract makes
-them the embedder's guarantee — or the sibling record's, for a lib-built connection, which carries
-the same settings and credential. The docs say so.
-
-- **First connection:** a different user fails the start `script_owner_mismatch` (26.2.0 words); a
-  different system or client fails it with
-  `script_owner_mismatch: the run's own connection reaches another system or client than the one it was started on`;
-  an unreadable user fails it as 26.2.0 does (fail closed).
-- **A replacement** that differs or cannot be read: the connection is logged off and not kept, the
-  call is answered `isError` (`the run's connection could not be renewed as the run's user on its system; nothing was sent`),
-  and the run goes on — its next call takes a connection again.
+- **The first connection** keeps exactly 26.2.0's check: its SAP user compared with the starting
+  user (`sameUser`; a difference or an unreadable user fails the start `script_owner_mismatch` in
+  26.2.0's words). No system or client is compared.
+- **A replacement** of the main connection (SAP ended its session), and every connection the run
+  opens beside it (lock sessions, long reads), is used as 26.2.0 uses it: no identity check.
+- **The factory's contract is a documented expectation, not a verified one:** every connection
+  `freshConnection` returns authenticates as the caller's SAP user on the caller's system and
+  client. A connection that breaks it is the embedder's matter; where the backend refuses it, the
+  backend's or the library's existing error is the call's (or the start's) answer, as today — no
+  new words. The docs say so.
 
 ### 6.3 The run's own connections on the exporter paths
 
@@ -463,7 +450,7 @@ the same settings and credential. The docs say so.
 | host shutdown | `owner.killAll()` / `installShutdownSequence({ scriptRuns: owner })` | the same — the host's |
 
 - **A SAP session ending is not an end of the run.** The run's main connection is replaced on its
-  next call (checked, §6.2), the locks held in the ended session are gone, and SAP's answer reaches
+  next call (as 26.2.0), the locks held in the ended session are gone, and SAP's answer reaches
   the script as it reaches a model (26.2.0 §5.6). No new terminal reason exists.
 - On the exporter paths there is no MCP session the library sees (a provider and a context per
   call); the handle, not a session, names the state. A run started there is found again by
@@ -517,12 +504,11 @@ the same settings and credential. The docs say so.
 | the strategy threw | `the admission of <tool> could not decide; nothing was sent` |
 | the embedder's tool threw | `the embedder's tool <tool> failed without an answer` |
 | the embedder's answer is not a tool answer (§2.1) | `the embedder's tool <tool> answered something that is not a tool answer` |
-| a replacement connection failed its check | §6.2's words |
 
 `<tool>` is the name the script called (its own text); `<words>` the strategy's, verbatim inside
 the sentence. No error's message, cause or stack reaches a word or a log line. Failed starts add
-`script_context_unavailable` (§1) and the system/client form of `script_owner_mismatch` and the
-not-a-new-connection form of `fresh_connection_unavailable` (§6).
+`script_context_unavailable` (§1) and the not-a-new-connection form of
+`fresh_connection_unavailable` (§6.3).
 
 ## 9. Deprecation and precedence
 
@@ -583,20 +569,19 @@ not-a-new-connection form of `fresh_connection_unavailable` (§6).
 - **conversion:** a schema refusal and `system_type_required` reach the script in
   `plainToolAnswer`'s words, never `DISPATCH_FAILED_WORDS`;
 - **caller and owner:** the caller is the SAP identity, not a stated responsible or header; an
-  injected server connection with no URL and a stated system keeps its owner and gets a caller
-  (username-only checks); another caller's handle answers `script_run_not_available` on each
+  injected server connection with no URL and a stated system keeps its owner and gets a caller;
+  another caller's handle answers `script_run_not_available` on each
   path; `fresh_connection_unavailable` before the reservation; a lib-built connection needs no
   factory;
 - **connections:** a factory returning the starting connection is refused and that connection
-  untouched, never owned by the run; a factory returning another user's — or, where determinable,
-  another system's or client's — connection fails `script_owner_mismatch`; a replacement of the
-  main connection that differs is logged off and the call refused, the run going on; a stop while
+  untouched, never owned by the run; a factory returning another user's connection fails
+  `script_owner_mismatch` in 26.2.0's words, and nothing else of identity is checked (a
+  replacement is used as 26.2.0 uses it; another system or client is not compared); a stop while
   the factory is pending closes the late connection; a lock session the script opens comes from
   the run-scoped factory (never registered on `from`) and is logged off at the run's end; a
-  context builder that throws records a failed start, nothing left reserved; the system/client
-  form of `script_owner_mismatch` and the not-a-new-connection form of
-  `fresh_connection_unavailable` reach the failed start's `error` with their own words (through
-  `ScriptStartFailure` / `mismatch`), not the generic ones; the exporter paths' refusal words for
+  context builder that throws records a failed start, nothing left reserved; the
+  not-a-new-connection form of `fresh_connection_unavailable` reaches the failed start's `error`
+  with its own words (through `ScriptStartFailure`), not the generic ones; the exporter paths' refusal words for
   `fresh_connection_unavailable` leave its canonical words unchanged where 26.2.0 throws it;
 - **lifecycle:** no `session_closed` on the exporter paths; a SAP session ending does not end the
   run; `killAll()` ends their runs (`host_shutdown`); a run started via `getHandlerEntries()` is
@@ -627,9 +612,8 @@ its title where its system is not configured.
   content rendered to text, the answer's run-time check); `registerOnServer` serving the three
   when `scriptRuns` is given; caller vs owner key per path (§6.1), no stated-system fallback on the
   exporter paths;
-  the factory's identity guarantee and what the library verifies (§6.2), username-only where
-  nothing more is determinable, the lock-session and long-read connections the embedder's
-  guarantee; the minimum to give (§6.3); the shutdown is the host's; the
+  the factory's contract as a documented expectation — the library checks only 26.2.0's first
+  SAP user, and an authorization failure is answered as it comes (§6.2); the minimum to give (§6.3); the shutdown is the host's; the
   deprecated server option, the precedence and a migration note (what an embedder on the 26.2.0
   option writes now); the lifted limit of the registry's own tools.
 - `docs/architecture/HANDLER_EXPORTER.md`, `docs/architecture/ARCHITECTURE.md` (script runs: two
@@ -647,16 +631,11 @@ its title where its system is not configured.
   snapshot form; `RunContext`'s answers, `ScriptOwnerRefusal` and `ServerRefusalCode` only widen).
 - **Intended changes of 26.3.0 on the 26.2.0 paths** (the owner's decision; in the CHANGELOG as
   such, not as "nothing changes"):
-  1. **a replacement of a run's main connection is identity-checked** (§6.2), on the server path
-     too — a replacement that is another user, or where determinable another system or client, is
-     logged off and the call refused in the §6.2 words, where 26.2.0 used it;
-  2. **a run's first connection is checked for its system and client too** where they are
-     determinable (§6.2) — a start 26.2.0 let through with the same user on another system or
-     client now fails `script_owner_mismatch` in the system/client words;
-  3. **`wrapEntry`'s package reader follows the request signal in scope** (§4.4), and **`wrapEntry`
-     checks it before the handler** (§4.1) — an entry called inside an aborted request scope now
-     ends `The request was cancelled.` before its handler, where 26.2.0 ran it.
-  Where the connection keeps its identity and nothing is aborted, no answer changes.
+  1. **`wrapEntry`'s package reader follows the request signal in scope** (§4.4);
+  2. **`wrapEntry` checks the request signal before the handler** (§4.1) — an entry called inside
+     an aborted request scope now ends `The request was cancelled.` before its handler, where
+     26.2.0 ran it.
+  Where nothing is aborted, no answer changes. Identity checking is exactly 26.2.0's (§6.2).
 - **Release: 26.3.0.** New public API — an exporter option, a contract and its default, the
   exporter paths' script tools — the hardenings above and a deprecation are semver-minor. One
   release of the repository's packages in dependency order (`@mcp-abap-adt/lib`, then

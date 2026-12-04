@@ -104,13 +104,22 @@ library carries only text.
 **The embedder's answer is checked at run time** (H8): it comes from code outside the library's
 type system (an embedder in plain JavaScript included), and it is about to cross the runner wire
 under the JSON rule. The library never forwards it raw: it reads it through `readSafely` (a
-throwing getter or a Proxy reads as absent) and builds a fresh answer — `content` an array whose
-every entry is `{ type: 'text', text: <string> }`, `isError` present only as `true`; any other key
-is dropped. Anything else — no `content` array, an entry of another type or without a string
-`text`, an `isError` that is neither absent nor `true`, a value that cannot be read — answers the
-call `isError` in fixed words naming the tool (§8.3), and the run goes on. The fresh answer holds
-only strings in plain arrays and objects, so it is representable under the JSON rule by
-construction.
+throwing getter or a Proxy reads as absent) — today a private helper of
+`src/lib/adtHeaders/withAdtHeaders.ts`, extracted to a shared module (`src/lib/readSafely.ts`) that
+both use — and builds a fresh answer from **the recognised fields only**: `content` (each entry's
+`type` and `text`) and `isError`.
+
+- **A recognised field that is malformed refuses** the answer: no `content` array, an entry that
+  is not an object, a `type` other than `'text'`, a `text` that is not a string, an `isError` that
+  is neither absent nor `true`, a recognised value that cannot be read. The call answers `isError`
+  in fixed words naming the tool (§8.3), and the run goes on.
+- **Every other field is dropped** — top-level keys and an entry's keys alike — unread beyond
+  their names, so **it takes no part in the JSON check**: an answer that is valid in its recognised
+  fields and carries an extra key holding a function, a `bigint` or a cycle is accepted, without
+  that key.
+
+The fresh answer holds only strings and `true` in plain arrays and objects, so it is
+representable under the JSON rule by construction; nothing else is checked against the rule.
 
 ### 2.2 Rules
 
@@ -224,12 +233,21 @@ handler is invoked, it checks the request signal in scope (`throwIfRequestAborte
 `currentRequestSignal()`; none in scope, nothing to check — a model's direct call as today). A
 stop during the resolution or a pending access check therefore never invokes the handler.
 
-**Long reads** (H10): the exporter's run context routes a listed long tool (`isLongTool`) as the
-server's run site does (`admitAndExecute`, the in-the-call branch): through **`runLongCall`**
+**Long reads** (H10): the exporter's run context routes a call by **the complete predicate the
+server's run site uses** (`admitAndExecute`, and `BaseHandlerGroup.registerToolOnServer`):
+`isLongTool(name) && isLongRead(name, args)` (`src/lib/longTools.ts`). A listed tool's **run
+modes** — the cases `isLongRead` answers `false` for (`NOT_A_READ`: `HandlerGet`'s `UNIT_TEST`,
+`CDS_UNIT_TEST`, `ACTIVATION_STATUS`, `ACTIVATION_RESULTS`, the draft read, and whatever that table
+lists) — are not long reads: they keep the ordinary execution in the call, on the run's main
+connection, as on the server. A long read is routed through **`runLongCall`**
 (`src/lib/longCall.ts`, the one implementation every registration path already uses). At the
 seam above, the run context hands `wrapEntry` the invocation `(call, context, args) =>
-runLongCall({ name, connection: <the run's main connection>, logger, run: (own) => call({ …context,
-connection: own }, args) })`: the read gets a connection of its own, opened from the run's main
+runLongCall({ name, connection: <the run's main connection>, logger, run: (own) => {
+throwIfRequestAborted(signal); return call({ …context, connection: own }, args) } })`. **The
+request signal is checked inside that callback, immediately before the handler** (H11): the
+connection acquisition `runLongCall` awaits first is one more asynchronous step after `wrapEntry`'s
+own check, so a stop during it never invokes the handler; the acquired connection is then logged
+off by `runLongCall`'s `finally`, as on any end. The read gets a connection of its own, opened from the run's main
 connection (`openFreshConnection` — its sibling record, or the run-scoped source of §6.3), opened
 under `runAsOwner(run)` so it is the run's, stateless, and logged off after the answer. This holds
 on both exporter paths; on `getHandlerEntries()` it is a deliberate difference from a model's
@@ -268,7 +286,11 @@ access refusal reaches the script in the words a model on `registerOnServer` get
   `ExportedRegistry` implements it from the exporter's `scriptRuns` (`undefined` without them).
 - **Read once, before the base constructor** (M6): `EmbeddableMcpServer` has its registry in its
   options before it calls `super()` (`options.handlersRegistry`, else the default registry it
-  builds — built first, then used for both). Its constructor reads
+  builds — built first, then used for both). The default is built today by the instance method
+  `createDefaultRegistry`, which cannot run through `this` before `super()` and reads no instance
+  state; it becomes a **module-level helper** (`createDefaultRegistry(exposition, logger,
+  readOnlyDedupStrategy)` in `EmbeddableMcpServer.ts`, not exported), called before `super()`; the
+  registry it returns is the one `registerHandlers` receives. Its constructor reads
   `registry.scriptRunConfiguration?.()` there, once, and hands the base constructor
   `scriptRunOwner` and a new base option `scriptRunStrategy` from it — in place of what the
   deprecated `scriptRuns` would give (§9). `BaseMcpServer` itself reads no registry in its
@@ -536,17 +558,24 @@ not-a-new-connection form of `fresh_connection_unavailable` (§6).
   while `createRegistry().registerAllTools()` still registers none; a duplicate name removes the
   three and throws; without `scriptRuns` no path carries a script tool; the `[read-only]` rule of
   §3; a denied `RunScript`;
-- **embedder answers:** a malformed answer (no `content` array, a non-text entry, a non-string
-  `text`, `isError: false`, a throwing getter, a Proxy) and a value outside the JSON rule each
-  answer the fixed words naming the tool, the run going on, nothing raw forwarded; extra keys are
-  dropped;
+- **embedder answers:** each malformed recognised field — no `content` array, a non-object entry,
+  a non-text `type`, a non-string `text`, `isError: false`, a throwing getter or a Proxy on a
+  recognised field — answers the fixed words naming the tool, the run going on, nothing raw
+  forwarded; an otherwise valid answer with extra keys (top level and in an entry) holding a
+  function, a `bigint` and a cycle is accepted, the keys absent from what the script receives;
+  `readSafely` is the one shared helper (the ADT-header path's tests unchanged);
 - **signal:** a stop during a pending asynchronous `admit`, during the system-context resolution
   and during a pending access check — the original handler is never invoked in any of the three;
   the access-check package reader and the handler see the call's signal; an abort while `list()`
   is pending answers `RequestAbortedError` with nothing reserved, on each path's signal source;
 - **long reads:** a listed long read in a run, on each exporter path, opens its own run-owned
   connection through `runLongCall` (from the lib-built record or the run-scoped factory) and logs it
-  off after the answer;
+  off after the answer; a stop while that connection is being acquired never invokes the handler,
+  and the connection is logged off; `HandlerGet` with `UNIT_TEST` and with `ACTIVATION_STATUS` in
+  a run executes in the call on the run's main connection, no `runLongCall`, as on the server;
+- **construction:** `EmbeddableMcpServer` without `handlersRegistry` builds the default registry
+  before `super()` and registers that same registry; its script-run configuration (none: the
+  default registry carries none) is read once;
 - **conversion:** a schema refusal and `system_type_required` reach the script in
   `plainToolAnswer`'s words, never `DISPATCH_FAILED_WORDS`;
 - **caller and owner:** the caller is the SAP identity, not a stated responsible or header; an

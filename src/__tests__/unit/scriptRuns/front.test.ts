@@ -3,7 +3,7 @@
  * the unit suite, no connection.
  */
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { RequestAbortedError } from '../../../lib/requestSignal';
 import {
   scriptArgumentWords,
@@ -96,6 +96,19 @@ describe('captureScriptTools', () => {
       );
       assert.deepEqual(got, { refused: 'script_tools_unavailable' });
     }
+  });
+
+  it('a list throwing an error named RequestAbortedError is unavailable, not an abort', async () => {
+    const spoof = Object.assign(new Error('SECRET'), {
+      name: 'RequestAbortedError',
+    });
+    const got = await captureScriptTools(
+      embedding(() => Promise.reject(spoof)),
+      CALLER,
+      map,
+      live(),
+    );
+    assert.deepEqual(got, { refused: 'script_tools_unavailable' });
   });
 
   it('an abort during list ends the start; a late answer is ignored', async () => {
@@ -226,6 +239,29 @@ describe('scriptedDispatch', () => {
     );
     assert.equal(answer.isError, true);
     assert.equal(text(answer), EMBEDDER_TOOL_FAILED_WORDS('Mine'));
+  });
+
+  it('an embedder throw reaches no logger call at any level', async () => {
+    const marker = 'MARKER-7f3a';
+    const calls: unknown[][] = [];
+    for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      mock.method(console, level, (...a: unknown[]) => calls.push(a));
+    }
+    try {
+      const { answer } = await run(
+        embedding(
+          () => [{ name: 'Mine', inputSchema: {} }],
+          () => {
+            throw new Error(marker);
+          },
+        ),
+        'Mine',
+      );
+      assert.ok(!JSON.stringify(answer).includes(marker));
+    } finally {
+      mock.restoreAll();
+    }
+    assert.ok(!JSON.stringify(calls).includes(marker));
   });
 
   it('unknown name: words on the exporter paths, delegated on the server path', async () => {

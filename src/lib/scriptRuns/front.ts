@@ -6,7 +6,7 @@
  * execution.
  */
 import type { HandlerEntry } from '../handlers/interfaces';
-import type { JsonValue } from '../json';
+import { isJsonObject, type JsonValue, jsonOf } from '../json';
 import { readSafely } from '../readSafely';
 import { raceRequestSignal, throwIfRequestAborted } from '../requestSignal';
 import {
@@ -63,10 +63,8 @@ export async function captureScriptTools(
       signal,
     );
   } catch (error) {
+    // An abort is decided by the signal alone, never by the error's look.
     throwIfRequestAborted(signal);
-    if (error instanceof Error && error.name === 'RequestAbortedError') {
-      throw error;
-    }
     return { refused: 'script_tools_unavailable' };
   }
   throwIfRequestAborted(signal);
@@ -78,7 +76,11 @@ export async function captureScriptTools(
       if (typeof name !== 'string' || name === '' || names.has(name)) {
         return { refused: 'script_tools_unavailable' };
       }
-      names.set(name, { name, inputSchema: tool.inputSchema });
+      const schema = jsonOf(readSafely(tool, 'inputSchema'));
+      names.set(name, {
+        name,
+        inputSchema: schema !== undefined && isJsonObject(schema) ? schema : {},
+      });
     }
   } catch {
     return { refused: 'script_tools_unavailable' };

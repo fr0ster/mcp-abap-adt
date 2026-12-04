@@ -57,13 +57,18 @@ class BuiltInstance extends StandServer {
 
 /** An embedder's instance serving the test tools, its call site within reach. */
 class Instance extends BaseMcpServer {
-  constructor(connection: IAbapConnection, backgroundRuns?: IBackgroundRuns) {
+  constructor(
+    connection: IAbapConnection,
+    backgroundRuns?: IBackgroundRuns,
+    sqlLineBreak?: 'crlf' | 'lf',
+  ) {
     super({
       name: 'dispatcher',
       logger: noopLogger,
       systemType: 'onprem',
       scriptRunPrincipal: 'principal',
       ...(backgroundRuns !== undefined && { backgroundRuns }),
+      ...(sqlLineBreak !== undefined && { sqlLineBreak }),
     });
     this.setConnectionContext({ kind: 'injected', connection });
   }
@@ -92,7 +97,10 @@ interface World {
  * tools with `background` (as the shipped servers do); without one they are
  * listed in the call, already without it.
  */
-function world(backgroundRuns?: IBackgroundRuns): World {
+function world(
+  backgroundRuns?: IBackgroundRuns,
+  sqlLineBreak?: 'crlf' | 'lf',
+): World {
   const events: string[] = [];
   const seen: Seen[] = [];
   const starting = sapConnection('starting', 'EMB', events);
@@ -102,7 +110,7 @@ function world(backgroundRuns?: IBackgroundRuns): World {
     fresh.push(connection);
     return connection;
   });
-  const instance = new Instance(starting, backgroundRuns);
+  const instance = new Instance(starting, backgroundRuns, sqlLineBreak);
   instance.serve(new TestGroup(testEntries({ seen, events })));
   return { instance, starting, fresh, seen, events };
 }
@@ -275,6 +283,16 @@ describe("a script's call", () => {
     assert.equal(seen?.heldLocks, site.heldLocks);
     assert.equal(seen?.state, site.state);
     assert.equal(seen?.state.idleMinutes, NO_IDLE_BOUND);
+  });
+
+  it("a script's call carries the server's SQL line break (#363)", async () => {
+    const w = world(undefined, 'lf');
+    const { snapshot } = await snapshotOf(w);
+    const { site, context } = detachedContext(snapshot, {});
+    await context.connect();
+    const answer = await dispatchScriptCall(site, 'Echo', { text: 'hi' });
+    assert.equal(textOf(answer), 'hi');
+    assert.equal(w.seen[0]?.context.sqlLineBreak, 'lf');
   });
 
   it('dispatch after eviction', async () => {

@@ -743,7 +743,9 @@ export abstract class BaseMcpServer extends McpServer {
      * the strategy's `admit` before the server executes it; and no
      * script-run tool is added beside the registry (`scriptRunTools` is not
      * read): the registry's own decide, a denied one stays denied. Absent:
-     * runs as in 26.2.0, no strategy asked.
+     * runs as in 26.2.0, no strategy asked. Read only beside
+     * `scriptRunOwner`: without an owner the instance starts no run, and
+     * the strategy is ignored.
      */
     scriptRunStrategy?: IScriptTools | undefined;
     /**

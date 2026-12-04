@@ -305,6 +305,12 @@ timeout. The installed servers serve the tools on Node 22.13 or later; a portabl
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
 See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 
+An application embedding the library (`@mcp-abap-adt/lib`) serves script runs on every channel it
+exposes since 26.3.0 — `getHandlerEntries()`, `registerOnServer()` and a server instance — by one
+`HandlerExporter` option, `scriptRuns`, and may let a script call its own tools; a strategy it gives
+can only narrow what the library allows. `EmbeddableMcpServer`'s own `scriptRuns` option is
+deprecated. See [the embedder's guide](src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
+
 ### Answers
 
 A tool answers what the next call needs. What it answers is the reading the tool hands to its

@@ -6,6 +6,11 @@ processing of answers move out of the conversation into the program: an analysis
 the model dozens of calls — walk a transport, ask where each object is used, collect the edges —
 is one script, and the model reads only what the script returns.
 
+New in 26.3.0: an application embedding the library serves script runs on every channel it
+exposes — a server instance, `registerOnServer()` on its own `McpServer`, or the exporter's
+`getHandlerEntries()` — and its own tools can be called from a script
+([Channels](#channels-an-embedder-serves)).
+
 ## The tools
 
 | Full set | Compact set | Arguments | What it does |
@@ -37,15 +42,20 @@ session that started it is not blocked and goes on serving other calls. `state` 
   `fresh_connection_unavailable` (the run could not open a connection of its own),
   `script_runner_unavailable` (the script process did not start, or ended before it was ready),
   `script_owner_mismatch` (the run's own connection does not authenticate as the user who
-  started it). No script code ran. Such a run is kept and counted like any ended run; discard it
+  started it), `script_context_unavailable` (the run's context could not be built),
+  or, on an exporter's own paths, `fresh_connection_unavailable` with its factory's connection not
+  a new one. No script code ran. Such a run is kept and counted like any ended run; discard it
   with `StopScript`.
 
 Refused, with nothing kept:
 
 | Code | When |
 |---|---|
-| `script_owner_unknown` | the SAP user your connection authenticates as cannot be read (or, in an embedding application, no principal was stated) |
-| `script_runs_unavailable` | the server cannot name the system (an embedding application's connection with no URL and no stated system), or it has no script runs at all |
+| `script_owner_unknown` | the SAP user your connection authenticates as cannot be read (or, in an embedding application's server, no principal was stated) |
+| `script_runs_unavailable` | the server cannot name the system (an embedding application's connection with no URL and no stated system; on an exporter's own paths, no stated system is read at all), or it has no script runs at all |
+| `fresh_connection_unavailable` | on an exporter's own paths: `the run cannot open a connection of its own: the connection is not one the library built and no freshConnection was given; nothing was started` |
+| `script_tool_name_conflict` | an embedding application's own tools name a tool this channel serves: `the embedder's tools name a tool this channel serves; the run did not start` |
+| `script_tools_unavailable` | an embedding application's own tools could not be listed, or a name is empty or repeated: `the embedder's tools could not be listed, or a name is empty or repeated; the run did not start` |
 | `script_run_limit` | you already hold 16 runs — starting, running and kept together; discard an ended one with `StopScript` |
 | the shutdown refusal | the server's shutdown has begun |
 
@@ -133,12 +143,39 @@ run, in the call. The long reads (`GetWhereUsed`, `SearchSource`, package walks,
 a `run_handle` to a model by default, run in the call for a script and answer their result
 directly.
 
+**A strategy can refuse more, never less.** An application embedding the library may give a
+strategy ([Channels](#channels-an-embedder-serves)) that decides, call by call, whether a script may
+call a tool the library lets through. A refused call is a result with `isError: true`, nothing
+sent, and the script goes on:
+
+- `<tool> cannot be called from this script: <the embedder's words>; nothing was sent`
+- `the admission of <tool> could not decide; nothing was sent` — the strategy threw.
+- `<tool> is not a tool of this channel; nothing was sent` — on an exporter's channels, a name the
+  channel does not serve. On a server, an unknown name is answered as it is today.
+
 A tool the deny lists removed is not in the session, so a script cannot reach it either; a call
 is checked by the same admission as a model's call — the schema, the allowed packages, requests
 and tables, the abapGit restrictions — and is refused exactly as it would be to the model
 ([Access restrictions](ACCESS_RESTRICTIONS.md#script-runs)). A write the script makes is the same
 write, with the same lock, transport request and refusals; SAP's answer reaches the script as it
 is.
+
+### The embedder's own tools
+
+An application embedding the library may also let a script call **its own tools** — ones the
+library does not serve — by name, with `mcp.call` like any other. The application lists them at
+the run's start, runs them and checks their arguments; the library does not. Its refusal or failure
+is a result with `isError: true` in its own words, and reaches the script as it is, the run going on:
+
+```js
+const ticket = await mcp.call('MyTicketLookup', { id: 'T-1' });
+if (ticket.isError) return { problem: ticket.content[0].text };
+```
+
+An application tool that throws instead of answering is answered `the embedder's tool <tool> failed
+without an answer`, and one whose answer is not a tool answer `the embedder's tool <tool> answered
+something that is not a tool answer`; the run goes on in both. Only text content reaches a script
+from an application's tool. The strategy is not asked about these calls.
 
 ### Values that cross: the JSON rule
 
@@ -160,6 +197,25 @@ The script's call stack is about 1 MB, as Node's own. A recursion too deep throw
 `InternalError: stack overflow`, which the script can catch; uncaught, it ends the run `failed`
 like any throw.
 
+## Channels an embedder serves
+
+The tools above are what a model sees on every binary. An application embedding the library
+(`@mcp-abap-adt/lib`) gets script runs on every channel it exposes by one option, the exporter's
+`scriptRuns` (an owner, a strategy, optionally a connection factory): `getHandlerEntries()` hands
+out the three tools, `registerOnServer()` registers them on its own `McpServer`, and a server
+instance given the exporter's registry serves them. A script's calls meet what a model's calls meet
+on that channel — the same wrapping, access checks and denied actions — behind the library's
+exclusions and the application's strategy. How to configure them, the strategy's contract, the
+application's tools, whose run it is on each channel and what the application must provide is in
+[the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
+The 26.2.0 option of `EmbeddableMcpServer` is deprecated in favour of it.
+
+On an application's exporter channels no session is the run's: **a run is not ended by a
+session's close**; it ends by its result, `StopScript` or the host's shutdown, and any channel of
+the same owner reads or stops it. **A SAP session ending does not end a run**: its connection is
+replaced on the next call, locks held in the ended session are gone, and SAP's answer reaches the
+script as it reaches a model.
+
 ## Whose run, and how long it lives
 
 **The owner** of a run is the system, the client and **the SAP user your connection authenticates
@@ -171,7 +227,8 @@ principal the application states for the session.
 
 - **The handle is not authorization.** Every read, stop and discard checks that you are the
   run's owner first; another user's handle reads exactly as an unknown one.
-- **Sessions that share one technical SAP user share its runs**: they are one owner. Give users who
+- **Sessions that share one technical SAP user share its runs**: they are one owner — on an
+  application's exporter channels, one owner per system and client. Give users who
   must not see each other's runs SAP users of their own.
 - **16 runs per owner**, starting, running and kept together. A kept run stays until you discard
   it with `StopScript` or the process ends.

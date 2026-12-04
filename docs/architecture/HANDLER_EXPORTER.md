@@ -301,6 +301,19 @@ const server = new EmbeddableMcpServer({
 });
 ```
 
+## Script runs
+
+New in 26.3.0. `scriptRuns` (`{ owner, tools, freshConnection? }`) makes `getHandlerEntries()` hand
+out `RunScript`, `StopScript` and `GetScriptRun`, `registerOnServer()` register them, and a server
+instance given `createRegistry()` serve them; absent, none of these carries a script tool, as before.
+A script's calls go through the same wrapped entries a model's call does, behind the library's
+exclusions and the strategy (`tools`: `admit`, optionally the embedder's own tools). Runs are bound
+to no session: they end by their result, `StopScript` or the host's `owner.killAll()`.
+`createRegistry().registerAllTools()` on a plain `McpServer` registers none. Everything else — the
+strategy's contract, the embedder's tools, the owner, the connection factory, the shutdown, the
+migration from `EmbeddableMcpServer`'s deprecated option — is in
+[the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
+
 ## SearchSource's strategies
 
 `SearchSource` takes two strategies, both the consumer's, both optional, given

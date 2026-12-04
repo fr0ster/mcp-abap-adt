@@ -317,6 +317,15 @@ side only adds refusals: the session-bound, batch, envelope, debugger, backgroun
 tools are not callable from a script, and `state_handle` and `background` are refused on every
 call.
 
+**A strategy only narrows** (26.3.0). An application embedding the library may give the exporter a
+strategy that decides which library tools a script may call. It is asked only for a tool the
+library's own rules let through — never for a tool a script may not call at all — and an `allowed`
+verdict lifts none of the checks above: the schema, the denied actions, the allowed packages,
+requests and tables, and the abapGit restrictions run at execution whatever the strategy says. It
+can only refuse more
+([Script runs](SCRIPT_RUNS.md#which-tools-a-script-may-call),
+[the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630)). The application's own tools, if any, are its to check.
+
 The restrictions a run checks are the ones the server started with. They are fixed for the
 process, so a run keeps them for its life; changing them takes a restart, which ends every run.
 

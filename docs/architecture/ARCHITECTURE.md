@@ -597,6 +597,20 @@ through the same admission as the model's own calls
   latches new connections, logs every owned one off and tracks each logoff to its completion; one
   that did not complete stays owned, for `forceClose` to reach.
 
+**Two run contexts, one owner (26.3.0).** A run is the same `ScriptRun` under the same process owner
+whichever channel started it; only its `RunContext` (`connect`, `sameUser`, `dispatch`, `dispose`)
+differs. The server's context (`detachedContext`) executes every call through `admitAndExecute` in a
+snapshot of the starting instance. The exporter's context (`exporterRunContext`,
+`HandlerExporter({ scriptRuns })`) has no server: it executes every call through the exporter's own
+wrapped entry (`wrapEntry`) with a `HandlerContext` the run builds on a connection it owns, and a
+long read through `runLongCall` on a connection of its own. Both put the same two steps in front of
+execution — the library's exclusions, then the embedder's strategy (`IScriptTools`, which can only
+narrow) — and both route a name the strategy's embedder part listed to the embedder. The request
+signal in scope is the call's: a stop during a pending `admit`, system-context resolution or access
+check invokes no handler (`wrapEntry` checks it right before the handler, and its package reader
+follows it). The exporter paths bind runs to no session, so no close ends them and the host's
+`owner.killAll()` does. See [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
+
 ---
 
 ### 2.10 @mcp-abap-adt/proxy (Auxiliary Utility)

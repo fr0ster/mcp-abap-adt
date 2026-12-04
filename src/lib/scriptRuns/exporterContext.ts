@@ -59,12 +59,8 @@ import {
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
 import type { ScriptRunOwnerKey } from './contract';
-import {
-  refused,
-  runMainConnection,
-  runState,
-  trackRunCall,
-} from './dispatcher';
+import { runMainConnection, runState, trackRunCall } from './dispatcher';
+import { refused } from './exclusions';
 import { type MappedTool, notOfferedWords, scriptedDispatch } from './front';
 import { type ScriptOwnerRefusal, sameSapUser, sapUserOf } from './identity';
 import type { RunContext } from './run';

@@ -61,7 +61,7 @@ import { InstanceState } from '../state/InstanceState';
 import { NO_IDLE_BOUND } from '../state/idleBound';
 import { statedSystemKind } from '../systemKind';
 import { return_error } from '../utils';
-import { scriptEligible } from './eligibility';
+import { refused, scriptExcludedWords, scriptExclusion } from './exclusions';
 import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
 import type { RunContext } from './run';
@@ -112,22 +112,9 @@ export interface ScriptRunSnapshot {
   sapUserOf(connection: IAbapConnection): Promise<string | undefined>;
 }
 
-/** The words of a tool a script may not call (spec §6.2). */
-export function scriptExcludedWords(tool: string): string {
-  return `${tool} cannot be called from a script: it is bound to a session, a batch, an envelope, the debugger, the background runs or the script runs, which a script does not reach; nothing was sent`;
-}
-
-/** The words of an argument a script's call may not give (spec §6.2). */
-export function scriptArgumentWords(argument: string): string {
-  return `${argument} cannot be given in a script's call: the call runs in the script's own run, in the call; nothing was sent`;
-}
-
 /** The words of the debugger asked from a script's call. */
 export const DEBUGGER_NOT_IN_SCRIPT_WORDS =
   "a script's call does not reach the debugger";
-
-/** The arguments a script's call may not give: routed or deferred by the session. */
-export const REFUSED_ARGUMENTS = ['state_handle', 'background'] as const;
 
 /**
  * The run's held locks: once the run let them go, a handler still running
@@ -156,11 +143,6 @@ export function spent(connection: IAbapConnection): boolean {
   }
 }
 
-/** A script's call refused by the dispatcher, answered as a tool's failure. */
-export function refused(words: string): FailureAnswer {
-  return return_error(new Error(words));
-}
-
 /**
  * One tool call of a script (spec §6): the run's exclusions, then the shared
  * admission-and-execution function with the arguments as the child sent
@@ -171,18 +153,8 @@ export function dispatchScriptCall(
   name: string,
   args: JsonValue,
 ): Promise<CallAnswer> {
-  const tool = site.tools.get(name);
-  if (tool !== undefined && !scriptEligible(tool.entry)) {
-    return Promise.resolve(refused(scriptExcludedWords(name)));
-  }
-  // The arguments came from the child: read as data.
-  if (typeof args === 'object' && args !== null && !Array.isArray(args)) {
-    for (const argument of REFUSED_ARGUMENTS) {
-      if (Object.hasOwn(args, argument)) {
-        return Promise.resolve(refused(scriptArgumentWords(argument)));
-      }
-    }
-  }
+  const excluded = scriptExclusion(site.tools.get(name)?.entry, name, args);
+  if (excluded !== undefined) return Promise.resolve(excluded);
   // A listed long tool runs in the call: the run's site answers
   // `longReadInBackground` false, so a long read runs in the call with its
   // arguments as they came, and a run mode (HandlerGet's UNIT_TEST,

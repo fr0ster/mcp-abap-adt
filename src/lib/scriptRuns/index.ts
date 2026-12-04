@@ -13,10 +13,9 @@ export {
   detachedContext,
   dispatchScriptCall,
   type ScriptRunSnapshot,
-  scriptArgumentWords,
-  scriptExcludedWords,
 } from './dispatcher';
 export { scriptEligible } from './eligibility';
+export { scriptArgumentWords, scriptExcludedWords } from './exclusions';
 export {
   resolveScriptOwner,
   type ScriptOwnerRefusal,

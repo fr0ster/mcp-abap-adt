@@ -9,13 +9,7 @@ import type { HandlerEntry } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue, jsonOf } from '../json';
 import { readSafely } from '../readSafely';
 import { raceRequestSignal, throwIfRequestAborted } from '../requestSignal';
-import {
-  REFUSED_ARGUMENTS,
-  refused,
-  scriptArgumentWords,
-  scriptExcludedWords,
-} from './dispatcher';
-import { scriptEligible } from './eligibility';
+import { refused, scriptExclusion } from './exclusions';
 import {
   EMBEDDER_TOOL_FAILED_WORDS,
   type EmbedderScriptTool,
@@ -133,17 +127,8 @@ export async function scriptedDispatch(
       : execute(signal);
   }
   // 3. The exclusions: the strategy is not consulted.
-  if (!scriptEligible(mapped.entry)) {
-    return refused(scriptExcludedWords(name));
-  }
-  // The arguments came from the child: read as data.
-  if (typeof args === 'object' && args !== null && !Array.isArray(args)) {
-    for (const argument of REFUSED_ARGUMENTS) {
-      if (Object.hasOwn(args, argument)) {
-        return refused(scriptArgumentWords(argument));
-      }
-    }
-  }
+  const excluded = scriptExclusion(mapped.entry, name, args);
+  if (excluded !== undefined) return excluded;
   // 4. The strategy.
   let verdict: Awaited<ReturnType<ScriptedRun['admit']>>;
   try {

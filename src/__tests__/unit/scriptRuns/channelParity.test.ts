@@ -35,7 +35,7 @@ import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import {
   scriptArgumentWords,
   scriptExcludedWords,
-} from '../../../lib/scriptRuns/dispatcher';
+} from '../../../lib/scriptRuns/exclusions';
 import {
   defaultScriptTools,
   type IScriptTools,

@@ -8,7 +8,7 @@ import { RequestAbortedError } from '../../../lib/requestSignal';
 import {
   scriptArgumentWords,
   scriptExcludedWords,
-} from '../../../lib/scriptRuns/dispatcher';
+} from '../../../lib/scriptRuns/exclusions';
 import {
   captureScriptTools,
   type MappedTool,

@@ -227,6 +227,46 @@ describe('scriptedDispatch', () => {
     assert.deepEqual(executed, []);
   });
 
+  it('an embedder call that never settles: an abort ends the dispatch at once, RequestAbortedError; a late rejection is ignored', async () => {
+    let late: (error: unknown) => void = () => {};
+    let asked: () => void = () => {};
+    const called = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    const scripted = await captureScriptTools(
+      embedding(
+        () => [{ name: 'Mine', inputSchema: {} }],
+        () =>
+          new Promise((_resolve, reject) => {
+            late = reject;
+            asked();
+          }),
+      ),
+      CALLER,
+      map,
+      live(),
+    );
+    assert.ok(!('refused' in scripted));
+    const controller = new AbortController();
+    const rejected = assert.rejects(
+      scriptedDispatch(
+        scripted,
+        map,
+        'Mine',
+        {},
+        controller.signal,
+        async () => OK,
+        { notOfferedWords: true },
+      ),
+      RequestAbortedError,
+    );
+    await called;
+    controller.abort();
+    await rejected;
+    late(new Error('late'));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  });
+
   it('an embedder throw is the fixed words, its text nowhere', async () => {
     const { answer } = await run(
       embedding(

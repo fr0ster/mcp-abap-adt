@@ -42,7 +42,12 @@ export interface IEmbedderScriptTools {
     caller: ScriptCaller,
     options: { signal: AbortSignal },
   ): Awaitable<readonly EmbedderScriptTool[]>;
-  /** Runs one call: checks it, executes it, answers it — a refusal or failure as `isError`. */
+  /**
+   * Runs one call: checks it, executes it, answers it — a refusal or failure
+   * as `isError`. No timeout is applied: the script waits for as long as it
+   * takes. A stop or the host's `killAll()` aborts `signal` and ends the run
+   * without waiting for this call, its late answer ignored — honour `signal`.
+   */
   call(
     name: string,
     args: JsonValue,

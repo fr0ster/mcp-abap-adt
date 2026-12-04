@@ -113,7 +113,9 @@ export function scriptedDispatch(
 /**
  * Step 1 (spec §4.0, §5): a name the run captured is the embedder's tool,
  * called with the run's call signal and its caller — `undefined` for any
- * other name. A path calls it outside the run's owner and request scope
+ * other name. The call is raced with `signal` (no timeout): once a stop
+ * aborts it, it ends `RequestAbortedError` without waiting for the
+ * embedder. A path calls it outside the run's owner and request scope
  * (§4.4: only the library's steps run there), so a connection the
  * embedder's tool opens is never the run's.
  */
@@ -127,11 +129,23 @@ export function embedderDispatch(
   if (embedder?.names.has(name) !== true) return undefined;
   return (async () => {
     try {
+      // Raced with the run's call signal, no timer: a stop or the host's
+      // shutdown ends the call at once whether the embedder's tool settles
+      // or not; a late answer, or a late rejection, is ignored.
       return embedderAnswer(
         name,
-        await embedder.call(name, args, { signal, caller: scripted.caller }),
+        await raceRequestSignal(
+          new Promise<unknown>((resolve) =>
+            resolve(
+              embedder.call(name, args, { signal, caller: scripted.caller }),
+            ),
+          ),
+          signal,
+        ),
       );
     } catch {
+      // An abort is decided by the signal alone, never by the error's look.
+      throwIfRequestAborted(signal);
       return refused(EMBEDDER_TOOL_FAILED_WORDS(name));
     }
   })();

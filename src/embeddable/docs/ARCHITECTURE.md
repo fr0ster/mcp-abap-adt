@@ -606,8 +606,13 @@ removing the script tools it had registered in that step.
   list, run and check them**: validate `args` yourself, and answer a refusal or a failure as
   `isError: true` with your own words, which reach the script as they are and leave the run going.
   A throw or rejection is answered in fixed words naming the tool, your text reaching neither the
-  script nor a log line — answer your words rather than throw them. One call in flight per run; a
-  stop aborts `signal` and a late answer is ignored. A name that is also a library tool of the
+  script nor a log line — answer your words rather than throw them. One call in flight per run.
+  **No timeout is applied** — your tools are external and their time is yours: a slow tool keeps
+  the script waiting for as long as it takes. `StopScript` and the host's `owner.killAll()` end the
+  run regardless: they abort `signal`, the run ends at once (its connections logged off, its
+  reservation released) without waiting for your call, and a late answer or rejection is ignored.
+  Honour `signal` in your tool, so your own work stops with the run. Your call runs outside the
+  run's scope: a connection it opens is yours, not the run's. A name that is also a library tool of the
   channel (the three script tools and the excluded tools included), an empty or repeated name, or a
   `list` that throws refuses the start with nothing reserved (`script_tool_name_conflict`,
   `script_tools_unavailable`). An abort while `list` is pending ends the start `The request was

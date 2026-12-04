@@ -26,11 +26,13 @@ import type {
   IAccessChecks,
 } from '../../../lib/access/accessChecks';
 import { refusalOf } from '../../../lib/access/listedAccessChecks';
-import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { resetProcessLatchForTests, settled } from '../../../lib/activeTools';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import type { JsonObject } from '../../../lib/json';
+import { runWithRequestSignal } from '../../../lib/requestSignal';
 import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import {
   scriptArgumentWords,
@@ -46,11 +48,13 @@ import { return_error } from '../../../lib/utils';
 import { clientOf } from '../backgroundRuns/harness';
 import { ADMITTED, EXCLUDED } from './eligibilityTable';
 import {
+  deferred,
   type FakeChild,
   type FakeConnection,
   type Stand,
   sapConnection,
   stand,
+  turns,
   until,
 } from './runHarness';
 
@@ -96,6 +100,7 @@ interface Channel {
     name: string,
     args: Record<string, unknown>,
     from?: IAbapConnection,
+    signal?: AbortSignal,
   ): Promise<Outcome>;
   close(): Promise<void>;
 }
@@ -154,18 +159,20 @@ async function channel(
         ? { accessChecks: setup.accessChecks }
         : {}),
     });
-    const client = await clientOf(server);
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'embedder-client', version: '1.0.0' });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
     return {
       path,
       owner: { system: SYSTEM, client: '', user: 'ALICE' },
       made,
-      names: async () => (await client.list()).tools.map((tool) => tool.name),
-      tool: async (name, args, from) => {
+      names: async () =>
+        (await client.listTools()).tools.map((tool) => tool.name),
+      // A server reads no client's cancellation (26.2.0): no signal here.
+      tool: async (name, args, from, signal) => {
         assert.equal(from, undefined, 'the server has one connection');
-        const answer = await client.call(name, args);
-        return answer.isError
-          ? { refused: String(answer.payload.error) }
-          : { document: answer.payload };
+        assert.equal(signal, undefined, 'a server call takes no signal');
+        return outcomeOf(await client.callTool({ name, arguments: args }));
       },
       close: () => client.close(),
     };
@@ -188,15 +195,16 @@ async function channel(
       owner: exporterKey,
       made,
       names: async () => entries.map((entry) => entry.toolDefinition.name),
-      tool: async (name, args, from = startingDefault) => {
+      tool: async (name, args, from = startingDefault, signal) => {
         const entry = entries.find((each) => each.toolDefinition.name === name);
         assert.ok(entry !== undefined, `${name} is handed out`);
+        const called = () =>
+          entry.call({ connection: from, logger: noopLogger }, args as never);
         try {
           return outcomeOf(
-            await entry.call(
-              { connection: from, logger: noopLogger },
-              args as never,
-            ),
+            await (signal !== undefined
+              ? runWithRequestSignal(signal, called)
+              : called()),
           );
         } catch (thrown) {
           if (thrown instanceof ServerRefusal) {
@@ -220,9 +228,15 @@ async function channel(
     made,
     names: async () =>
       (await client.listTools()).tools.map((tool) => tool.name),
-    tool: async (name, args, from = startingDefault) => {
+    tool: async (name, args, from = startingDefault, signal) => {
       current = from;
-      return outcomeOf(await client.callTool({ name, arguments: args }));
+      return outcomeOf(
+        await client.callTool(
+          { name, arguments: args },
+          undefined,
+          signal !== undefined ? { signal } : undefined,
+        ),
+      );
     },
     close: () => client.close(),
   };
@@ -738,4 +752,129 @@ describe('lifecycle on the three channels', () => {
       for (const on of channels) await on.close();
     }
   });
+});
+
+describe('an embedder tool that never settles: no timeout, and the run never depends on it', () => {
+  /** A strategy offering `Slow`, whose `call` (or `list`) answers when the case says. */
+  function slow(options: {
+    signals: AbortSignal[];
+    called?: Promise<ScriptToolAnswer>;
+    listed?: Promise<readonly { name: string; inputSchema: JsonObject }[]>;
+    listing?: () => void;
+  }): Setup {
+    return {
+      tools: {
+        admit: () => ({ allowed: true }),
+        embedderTools: {
+          list: () => {
+            options.listing?.();
+            return options.listed ?? [{ name: 'Slow', inputSchema: {} }];
+          },
+          call: (_name, _args, { signal }) => {
+            options.signals.push(signal);
+            return options.called ?? new Promise<never>(() => {});
+          },
+        },
+      },
+    };
+  }
+
+  for (const path of PATHS) {
+    it(`${path}: StopScript answers stopped at once, the run ends stopped and its cleanup completes; a late rejection is ignored`, async () => {
+      const s = stand();
+      const signals: AbortSignal[] = [];
+      const held = deferred<ScriptToolAnswer>();
+      const on = await channel(
+        path,
+        s,
+        slow({ signals, called: held.promise }),
+      );
+      try {
+        const { handle, child } = await startOn(s, on);
+        child.call(1, 'Slow', {});
+        await until(() => signals.length === 1);
+        const stopped = await on.tool('StopScript', { handle });
+        assert.deepEqual(stopped, { document: { handle, state: 'stopped' } });
+        assert.equal(signals[0]?.aborted, true, path);
+        await until(() => s.store.finished.length === 1);
+        assert.equal(s.store.finished[0]?.state, 'stopped', path);
+        assert.ok(on.made.length > 0, path);
+        for (const made of on.made) assert.equal(made.logoffs, 1, path);
+        // The run's reservation is released: the owner lists it ended.
+        assert.equal((await runOf(on, handle)).state, 'stopped', path);
+        held.reject(new Error('late'));
+        await turns();
+        assert.equal(
+          child.sent.some(
+            (message) => message.type === 'answer' && message.id === 1,
+          ),
+          false,
+          path,
+        );
+      } finally {
+        await on.close();
+      }
+    });
+
+    it(`${path}: killAll() with a run blocked in the call: the run ends host_shutdown and its cleanup completes`, async () => {
+      const s = stand();
+      const signals: AbortSignal[] = [];
+      const on = await channel(path, s, slow({ signals }));
+      try {
+        const { handle, child } = await startOn(s, on);
+        child.call(1, 'Slow', {});
+        await until(() => signals.length === 1);
+        s.owner.killAll();
+        await until(() => s.store.finished.length === 1);
+        const run = await runOf(on, handle);
+        assert.equal(run.state, 'stopped', path);
+        assert.equal(run.stopped_by, 'host_shutdown', path);
+        for (const made of on.made) assert.equal(made.logoffs, 1, path);
+      } finally {
+        await on.close();
+      }
+    });
+
+    // On a server the starting call's signal is 26.2.0's: the session's
+    // end aborts it, a client's cancellation does not (spec §4.4).
+    it(`${path}: the starting call aborted while list() hangs (a server: its session ended): the start ends, nothing reserved`, async () => {
+      const s = stand();
+      const listing = deferred();
+      const listed =
+        deferred<readonly { name: string; inputSchema: JsonObject }[]>();
+      const on = await channel(
+        path,
+        s,
+        slow({ signals: [], listed: listed.promise, listing: listing.resolve }),
+      );
+      try {
+        const server = path === 'createRegistry()';
+        const controller = new AbortController();
+        const cancelled = assert.rejects(
+          on.tool(
+            'RunScript',
+            { script: 'return 1' },
+            undefined,
+            server ? undefined : controller.signal,
+          ),
+          (thrown: unknown) =>
+            path === 'getHandlerEntries()'
+              ? thrown instanceof Error &&
+                thrown.message === 'The request was cancelled.'
+              : thrown instanceof Error,
+        );
+        await listing.promise;
+        if (server) await on.close();
+        else controller.abort();
+        await cancelled;
+        // A late answer of list() is ignored.
+        listed.resolve([{ name: 'Slow', inputSchema: {} }]);
+        await turns();
+        assert.equal(s.events.includes('reserve'), false, path);
+        assert.equal(s.runner.children.length, 0, path);
+      } finally {
+        await on.close();
+      }
+    });
+  }
 });

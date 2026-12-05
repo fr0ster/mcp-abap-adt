@@ -9,9 +9,14 @@ of it; and the server sets no limit of its own on how many resources an owner or
 keeps. Resources kept on disk are read only as what the store wrote, inside the directory the
 operator named.
 
+Resources are of two scopes. **Session resources** live in memory and belong to the long
+session that wrote them. **Global resources** live on disk, in the directory the operator names
+(`MCP_RESOURCE_DIR`): they belong to no session and every caller of the server reads them — an
+operator who names the directory shares what is written there with everyone.
+
 `IResourceStore` is a contract; the shipped stores are one implementation of it. Transfers are
-always kept in memory; scripts and checkpoints are kept in memory, or on disk when the operator
-names `MCP_RESOURCE_DIR`. A consumer that needs another lifetime, a quota or other storage
+always session resources; scripts and checkpoints are session resources, or global when the
+operator names `MCP_RESOURCE_DIR`. A consumer that needs another lifetime, a quota or other storage
 implements the contract itself.
 
 ## Why
@@ -42,9 +47,11 @@ loaded into memory before it is refused.
 - **The size of one resource stays bounded** — the owner's exception, so that one write cannot
   exhaust the server process: 4 MiB by default, which the operator's configuration can raise. A
   larger write is refused naming the bound.
-- **A resource belongs to the long session's handle.** Ownership is the handle that wrote it,
-  not the SAP user: today a resource is keyed by system, client and SAP user, so every session
-  of one technical user shares them.
+- **A session resource belongs to the long session's handle.** Ownership is the handle that
+  wrote it, not the SAP user: today a resource is keyed by system, client and SAP user, so every
+  session of one technical user shares them.
+- **A global resource belongs to no one.** It is stored and read without an owner key; every
+  caller reads it. Today the disk store keys it by system, client and SAP user.
 - **A stored record is checked before it is read.** A record on disk is opened only as a regular
   file inside the store's directory, not through a link, and is read no further than the largest
   record the store can write; anything else is not available.
@@ -67,7 +74,8 @@ loaded into memory before it is refused.
 
 ## Holds throughout
 
-- A resource is isolated by its long session's handle: another handle's URI reads as unknown.
+- A session resource is isolated by its long session's handle: another handle's URI reads as
+  unknown.
 - No timer, TTL or expiry anywhere in the store.
 - The storage directories and the size bound are the operator's configuration, never a tool
   argument.
@@ -92,7 +100,7 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 
 ## Out of scope
 
-- Moving transfers to disk, sharing resources between owners, any count or quota per owner or
+- Moving transfers to disk, any count or quota per owner or
   per process (a consumer's own store).
 - The operator's script catalog's own contents and permissions.
 
@@ -100,4 +108,5 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 
 - The name of the size setting and where it is given (process variable, YAML, embedding API).
 - The handle a script run's own calls write under (a script's calls take no `state_handle`).
-- Whether requiring a long session for state is a breaking change for 26.5.1 or needs a major.
+- Listing and discarding global resources: who discards one, and whether writing one needs a
+  long session.

@@ -55,11 +55,12 @@ interface TransportStand {
   /** A session on an instance of its own. */
   session(): Promise<Session>;
   /**
-   * Settles once what the release of the instance's last lock started has
-   * reached SAP: on Streamable HTTP the instance holds nothing more, leaves
-   * the pool and is logged off; stdio and SSE keep their instance.
+   * After the release of the instance's last lock: every transport keeps
+   * its instance and its SAP session — on Streamable HTTP the long session
+   * keeps it in the pool, nothing logged off; stdio and SSE are their long
+   * session.
    */
-  released(): Promise<void>;
+  afterRelease(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -80,7 +81,7 @@ async function onStdio(): Promise<TransportStand> {
     session: async () => ({
       call: async (name, args) => textOf(await s.callTool(name, args)),
     }),
-    released: async () => {},
+    afterRelease: async () => {},
     close: () => s.close(),
   };
 }
@@ -102,7 +103,7 @@ async function onSse(): Promise<TransportStand> {
         },
       };
     },
-    released: async () => {},
+    afterRelease: async () => {},
     close: () => s.close(),
   };
 }
@@ -135,8 +136,16 @@ async function onHttp(): Promise<TransportStand> {
         },
       };
     },
-    // The UNLOCK ends the lock, not the long session: nothing is logged off.
-    released: async () => {},
+    // The UNLOCK ends the lock, not the long session: nothing is logged off,
+    // and the pool still holds the instance.
+    afterRelease: async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(s.standIn.logoffs(), 0);
+      assert.equal(
+        (s.mcp as unknown as { pool: { size(): number } }).pool.size(),
+        1,
+      );
+    },
     close: () => s.close(),
   };
 }
@@ -332,7 +341,7 @@ for (const [_transport, standOf] of TRANSPORTS) {
       });
       assert.equal(first.isError, false);
       assert.equal(owners[0]?.holds(handle), false);
-      await s.released();
+      await s.afterRelease();
       const before = s.adt.requests.length;
       const second = await session.call('HandlerLock', {
         action: 'unlock',

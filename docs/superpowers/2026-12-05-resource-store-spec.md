@@ -230,6 +230,10 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   of the entry's `lstat`). Any mismatch is `resource_store_unavailable`, nothing read or
   written. Every path is the resolved directory, a fixed subdirectory name and a checked 32-hex
   id — nothing from a caller but the id.
+  *(owner, 2026-12-05)* The residual is accepted: a subdirectory swapped for a link and back
+  between two path lookups inside one operation is not seen — it needs rename rights in the
+  configured directory, which only its owner has, and the files are that user's own. No
+  further mechanism (no `openat`); the docs state the residual.
 - **Write.** The file is created with `O_CREAT | O_EXCL | O_NOFOLLOW` and mode `0600`.
 - **Read**, in this order.
   1. The URI's id must be exactly 32 lowercase hex before any path is built.

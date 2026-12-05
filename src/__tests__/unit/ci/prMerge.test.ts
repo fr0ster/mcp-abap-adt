@@ -35,6 +35,8 @@ interface PrState {
   behind: number;
   autoMerge: boolean;
   runId: string;
+  /** Calls (by the start of their arguments) that fail: gh exits 1, answering nothing. */
+  failing?: string[];
 }
 
 const GH = `#!/usr/bin/env node
@@ -42,6 +44,10 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 const state = JSON.parse(fs.readFileSync(process.env.GH_STATE, 'utf8'));
 fs.appendFileSync(process.env.GH_LOG, JSON.stringify(args) + '\\n');
+if ((state.failing || []).some((start) => args.join(' ').startsWith(start))) {
+  process.stderr.write('gh: HTTP 502\\n');
+  process.exit(1);
+}
 const save = () => fs.writeFileSync(process.env.GH_STATE, JSON.stringify(state));
 const next = (key) => {
   const list = state[key];
@@ -225,6 +231,41 @@ describe('pr:merge against a scripted gh', {
     );
     assert.equal(status, 1);
     assert.match(stderr, /has not reported the updated head/);
+    assert.deepStrictEqual(mutating(calls), ['pr update-branch 7']);
+  });
+
+  for (const [label, failing] of [
+    ['the state lookup', 'pr view 7 --json state'],
+    ['the draft lookup', 'pr view 7 --json isDraft'],
+    ['the auto-merge lookup', 'pr view 7 --json autoMergeRequest'],
+  ] as const) {
+    it(`a failed ${label} stops the script, changing nothing`, () => {
+      const { status, stderr, calls } = prMerge(ready({ failing: [failing] }));
+      assert.equal(status, 1);
+      assert.match(stderr, /gh could not read/);
+      assert.deepStrictEqual(mutating(calls), []);
+    });
+  }
+
+  it('a failed disable stops the script before auto-merge is enabled again', () => {
+    const { status, stderr, calls } = prMerge(
+      ready({ autoMerge: true, failing: ['pr merge 7 --disable-auto'] }),
+    );
+    assert.equal(status, 1);
+    assert.match(stderr, /could not disable the auto-merge/);
+    assert.deepStrictEqual(mutating(calls), ['pr merge 7 --disable-auto']);
+  });
+
+  it('a failed update-branch stops the script before auto-merge is enabled', () => {
+    const { status, stderr, calls } = prMerge(
+      ready({
+        behind: 1,
+        heads: ['old', 'new'],
+        failing: ['pr update-branch'],
+      }),
+    );
+    assert.equal(status, 1);
+    assert.match(stderr, /could not update the branch/);
     assert.deepStrictEqual(mutating(calls), ['pr update-branch 7']);
   });
 

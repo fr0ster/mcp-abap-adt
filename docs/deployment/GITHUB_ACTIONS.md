@@ -9,8 +9,7 @@ approval (below).
 
 **Goal:** main is the release line and changes only through checked merges. CI runs when a pull
 request is put to merge — the merge command itself — and at no other time: never on a push,
-never on `main`. GitHub merges once `merge-ready` is green; the release tests nothing again, it
-checks provenance only.
+never on `main`. GitHub merges once `merge-ready` is green. The release is provenance verification plus a fresh dependency advisory audit; no code retested.
 
 **Who merges:** a PR is merged only on the repository owner's explicit instruction for that PR:
 `npm run pr:merge -- <n>`. Other contributors open pull requests and push branches only.
@@ -29,7 +28,7 @@ the new head without `merge-ready`, so GitHub does not merge it: run `pr:merge` 
 
 **Trigger:** `pull_request` with `types: [auto_merge_enabled]` only. Opening, pushing to,
 reopening or marking a PR ready starts nothing; a push to `main` runs nothing. There is no
-`workflow_dispatch`: the release tests nothing, and a dispatch's checks never count for a pull
+`workflow_dispatch`: the release retests no code, and a dispatch's checks never count for a pull
 request, so a dispatch would be a run nothing reads. Under `pull_request`, `github.sha` is
 GitHub's merge commit of the PR into its base (main + PR), the tree the merge will carry; every
 job checks it out.
@@ -151,8 +150,7 @@ checks the published images.
 `actions: read`, `contents: read` and `pull-requests: read` (to inspect the PR, its CI runs,
 their artifacts and the commit), the `audit` job `contents: read`.
 
-**Jobs:** the release runs no tests — main changes only through checked merges — and checks
-provenance only.
+**Jobs:** provenance verification plus a fresh dependency advisory audit; no code retested — main changes only through checked merges.
 1. `provenance` — `scripts/ci/release-gate.ts` (run by Node 24 as it is, on a full clone for the
    first-parent history; unit-tested in `src/__tests__/unit/ci/releaseGate.test.ts` against a
    mocked GitHub) accepts the tag only when:

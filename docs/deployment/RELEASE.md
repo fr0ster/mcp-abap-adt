@@ -5,8 +5,9 @@ How a release of this repository is made. Two things happen, and only one of the
 - **npm publishing is manual**, from a maintainer's machine: `npm run release:publish`
   (`scripts/publish-all.sh`). No workflow publishes to npm.
 - **The GitHub Release is automated**: pushing a `v*.*.*` tag runs `.github/workflows/release.yml`,
-  which finds the full CI run of the tagged tree (it tests nothing again) and creates a GitHub
-  Release with generated notes. It attaches no files.
+  which is provenance verification plus a fresh dependency advisory audit; no code retested
+  (`provenance` finds the merged PR's CI run on the tagged tree), then creates a GitHub Release
+  with generated notes. It attaches no files.
 
 ## The nineteen packages
 
@@ -127,10 +128,10 @@ branches.
    git tag v<version> <merge-sha>
    git push origin v<version>
    ```
-   `release.yml` runs no tests: main changes only through checked merges, so it checks
-   provenance only. Its one other check is a fresh dependency advisory audit of the lockfile
-   (`npm audit --package-lock-only --audit-level=moderate`), which tests no code: an advisory
-   published since the PR's run stops the release.
+   `release.yml` is provenance verification plus a fresh dependency advisory audit; no code retested (main changes only through checked merges): the
+   `provenance` job below, and an audit of the lockfile
+   (`npm audit --package-lock-only --audit-level=moderate`) — an advisory published since the
+   PR's run stops the release.
 
    **Trust model.** The `provenance` job (`scripts/ci/release-gate.ts`) accepts the tag only when
    the tagged commit is on `main`'s first-parent history; it is the two-parent merge commit of a
@@ -244,11 +245,11 @@ branches.
   check the ruleset requires —, which fails unless every job passed. The Glama reference images
   (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) are not built in CI:
   they install `core` from npm, so they exist only after the publish (Glama builds them).
-- `release.yml` (tag `v*.*.*`): checks provenance only (`scripts/ci/release-gate.ts`) — the tag is
+- `release.yml` (tag `v*.*.*`): provenance verification plus a fresh dependency advisory audit; no code retested. Provenance (`scripts/ci/release-gate.ts`): the tag is
   on `main`'s first-parent history, the merge commit of a PR from this repository into `main`, and
   that PR's head passed `merge-ready` in a `ci.yml` `pull_request` run on the tag's tree (the
   `tested-tree-<tree>` artifact) — and `npm audit --package-lock-only --audit-level=moderate`,
-  then a GitHub Release (`softprops/action-gh-release`, generated notes). It runs no tests.
+  then a GitHub Release (`softprops/action-gh-release`, generated notes).
 
 Every job is capped by `timeout-minutes` (45 for a test job, 10 for the release job), and every
 step gates the run.

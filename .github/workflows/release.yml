@@ -9,8 +9,9 @@ permissions:
   contents: write  # Required for creating releases
 
 jobs:
-  # The release tests nothing: main changes only through checked merges, so
-  # this checks provenance only (scripts/ci/release-gate.ts): the tag is on
+  # Provenance verification plus a fresh dependency advisory audit (below);
+  # no code retested — main changes only through checked merges. This job
+  # (scripts/ci/release-gate.ts) checks the tag is on
   # main's first-parent history, the merge commit of a PR from this
   # repository into main, and that PR's head passed merge-ready in a ci.yml
   # pull_request run on the tag's tree. The full history is fetched for the

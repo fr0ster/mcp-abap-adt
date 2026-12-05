@@ -42,85 +42,113 @@ case "$pr" in
     ;;
 esac
 
+# Every lookup is read into a variable on its own line and checked: a gh
+# call that fails stops the script, in plain words, before anything changes
+# (`set -e` does not stop a failure inside an `if` or a `[ … ]`).
+fail() {
+  echo "$1" >&2
+  exit 1
+}
 field() { gh pr view "$pr" --json "$1" --jq ".$1"; }
+read_field() {
+  local value
+  value=$(field "$1") || fail "gh could not read $1 of PR #$pr: nothing was changed."
+  [ -n "$value" ] || fail "gh answered no $1 for PR #$pr: nothing was changed."
+  printf '%s' "$value"
+}
 
-repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
-state=$(field state)
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner) ||
+  fail "gh could not read the repository: nothing was changed."
+default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name) ||
+  fail "gh could not read the default branch: nothing was changed."
+[ -n "$repo" ] && [ -n "$default" ] ||
+  fail "gh answered no repository or default branch: nothing was changed."
+
+state=$(read_field state)
 if [ "$state" != OPEN ]; then
-  echo "PR #$pr is $state, not open: nothing to merge." >&2
-  exit 1
+  fail "PR #$pr is $state, not open: nothing to merge."
 fi
-if [ "$(field isDraft)" = true ]; then
-  echo "PR #$pr is a draft: mark it ready for review first (gh pr ready $pr)." >&2
-  exit 1
+draft=$(read_field isDraft)
+case "$draft" in
+  false) ;;
+  true) fail "PR #$pr is a draft: mark it ready for review first (gh pr ready $pr)." ;;
+  *) fail "gh answered isDraft=$draft for PR #$pr: nothing was changed." ;;
+esac
+cross=$(read_field isCrossRepository)
+if [ "$cross" != false ]; then
+  fail "PR #$pr comes from another repository: CI runs only this repository's branches. Push the change to a branch of $repo."
 fi
-if [ "$(field isCrossRepository)" != false ]; then
-  echo "PR #$pr comes from another repository: CI runs only this repository's branches. Push the change to a branch of $repo." >&2
-  exit 1
-fi
-base=$(field baseRefName)
+base=$(read_field baseRefName)
 if [ "$base" != "$default" ]; then
-  echo "PR #$pr merges into $base, not $default: only a merge into $default is checked. Retarget it to $default." >&2
-  exit 1
+  fail "PR #$pr merges into $base, not $default: only a merge into $default is checked. Retarget it to $default."
 fi
 
 # GitHub computes mergeability lazily: UNKNOWN until it has.
 mergeable=UNKNOWN
 for _ in $(seq 1 30); do
-  mergeable=$(field mergeable)
+  mergeable=$(read_field mergeable)
   [ "$mergeable" != UNKNOWN ] && break
   sleep 10
 done
 if [ "$mergeable" != MERGEABLE ]; then
-  echo "PR #$pr is not mergeable ($mergeable): resolve the conflict with its base first." >&2
-  exit 1
+  fail "PR #$pr is not mergeable ($mergeable): resolve the conflict with its base first."
 fi
 
-if [ "$(gh pr view "$pr" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
-  gh pr merge "$pr" --disable-auto
-fi
+auto=$(gh pr view "$pr" --json autoMergeRequest --jq '.autoMergeRequest != null') ||
+  fail "gh could not read whether auto-merge is enabled on PR #$pr: nothing was changed."
+case "$auto" in
+  true)
+    gh pr merge "$pr" --disable-auto ||
+      fail "gh could not disable the auto-merge of PR #$pr: auto-merge was not enabled again."
+    ;;
+  false) ;;
+  *) fail "gh answered auto-merge=$auto for PR #$pr: nothing was changed." ;;
+esac
 
-head=$(field headRefOid)
-behind=$(gh api "repos/$repo/compare/$base...$head" --jq .behind_by)
+head=$(read_field headRefOid)
+behind=$(gh api "repos/$repo/compare/$base...$head" --jq .behind_by) ||
+  fail "gh could not compare PR #$pr with $base: auto-merge was not enabled."
+case "$behind" in
+  '' | *[!0-9]*) fail "gh answered behind_by=$behind for PR #$pr: auto-merge was not enabled." ;;
+esac
 if [ "$behind" != 0 ]; then
   echo "PR #$pr is $behind commit(s) behind $base: updating its branch …"
-  gh pr update-branch "$pr"
+  gh pr update-branch "$pr" ||
+    fail "gh could not update the branch of PR #$pr: auto-merge was not enabled."
   old="$head"
   for _ in $(seq 1 30); do
-    head=$(field headRefOid)
+    head=$(read_field headRefOid)
     [ "$head" != "$old" ] && break
     sleep 10
   done
   if [ "$head" = "$old" ]; then
-    echo "GitHub has not reported the updated head of PR #$pr yet: run pr:merge again." >&2
-    exit 1
+    fail "GitHub has not reported the updated head of PR #$pr yet: run pr:merge again."
   fi
 fi
 
-now=$(field headRefOid)
+now=$(read_field headRefOid)
 if [ "$now" != "$head" ]; then
-  echo "The head of PR #$pr changed while pr:merge ran ($head, now $now): run pr:merge again." >&2
-  exit 1
+  fail "The head of PR #$pr changed while pr:merge ran ($head, now $now): run pr:merge again."
 fi
 
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-gh pr merge "$pr" --auto --merge --match-head-commit "$head"
+gh pr merge "$pr" --auto --merge --match-head-commit "$head" ||
+  fail "gh could not enable auto-merge on PR #$pr."
 echo "PR #$pr set to merge at $head; looking for its CI run …"
 
 for _ in $(seq 1 30); do
   id=$(gh run list --workflow ci.yml --event pull_request --commit "$head" \
     --json databaseId,createdAt \
-    --jq "[.[] | select(.createdAt >= \"$since\")][0].databaseId // empty")
+    --jq "[.[] | select(.createdAt >= \"$since\")][0].databaseId // empty") || id=''
   if [ -n "$id" ]; then
     gh run view "$id" --json url --jq .url
     exit 0
   fi
-  if [ "$(field state)" = MERGED ]; then
+  merged=$(field state) || merged=''
+  if [ "$merged" = MERGED ]; then
     echo "PR #$pr is already merged: merge-ready had passed on $head."
     exit 0
   fi
   sleep 10
 done
-echo "No CI run of $head appeared yet; see: gh run list --workflow ci.yml --commit $head" >&2
-exit 1
+fail "No CI run of $head appeared yet; see: gh run list --workflow ci.yml --commit $head"

@@ -1,7 +1,8 @@
 /**
- * The release gate (release.yml, job `provenance`): the release tests
- * nothing — main changes only through checked merges — so this checks the
- * tag's provenance only. A tag is released when all of these hold:
+ * The release gate (release.yml, job `provenance`): the release retests no
+ * code — main changes only through checked merges — so this checks the
+ * tag's provenance (release.yml's other job is a fresh dependency advisory
+ * audit; no code is retested). A tag is released when all of these hold:
  *
  * - the tagged commit is on the default branch's first-parent history (it
  *   is a commit main itself made, not one merely reachable from it);

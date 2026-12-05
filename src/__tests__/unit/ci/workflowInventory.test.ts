@@ -975,8 +975,8 @@ describe('pr:merge puts a PR to merge in one fixed order and never pushes', () =
     assert.deepStrictEqual(
       script.filter((line) => /\bgh pr merge\b/.test(line)),
       [
-        'gh pr merge "$pr" --disable-auto',
-        'gh pr merge "$pr" --auto --merge --match-head-commit "$head"',
+        'gh pr merge "$pr" --disable-auto ||',
+        'gh pr merge "$pr" --auto --merge --match-head-commit "$head" ||',
       ],
     );
   });

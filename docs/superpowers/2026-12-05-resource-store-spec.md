@@ -27,7 +27,8 @@ inside its long session.
   of an open long session to its key, nothing else does.
 - **Invariants.**
   1. A key lives exactly as long as its long session: it is minted when the session begins and
-     retired when it ends; a retired key is never accepted again by any store.
+     retired when it ends; a retired key is never accepted again for an ordinary store operation
+     (only the server's own `endSession` cleanup, §2.3).
   2. Ending one part of the state (a lock released, a debug session stopped, an envelope
      executed, a run ended) does not end the long session. A handle redraw inside
      `InstanceState` (held state emptied after an end request) does not change the key while the
@@ -148,7 +149,7 @@ the key it has just retired.
 
 When a long session begins to end, its key is retired first (§1.1). From that moment:
 
-- Every store operation with that key is refused. A run's own call that would write a
+- Every ordinary store operation with that key is refused (`endSession` excepted, §2.3). A run's own call that would write a
   resource, reserve or finish a run gets `state_unavailable` ("the session this run belonged to
   has ended").
 - A store write already in flight completes, and its record is dropped by `endSession`. The
@@ -214,11 +215,12 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   (whose schema held the same domain), is within it. A 26.5.0 record an embedder wrote directly
   with a value outside that domain (a `mime_type` over 127 code units) is not available; the
   migration note says so.
-- **Start.** At construction the store creates the directory and its `scripts/` and
-  `checkpoints/` subdirectories when missing (`mkdir`, mode `0700`, recursive), then resolves
-  the directory (`realpath`), then checks that it and both subdirectories are directories and
-  not links, and records their device and inode. Any failure stops the start, naming the
-  setting.
+- **Start**, under the same invariant as every operation: the configured directory and its
+  `scripts/` and `checkpoints/` subdirectories are created when missing (mode `0700`); the
+  configured entry itself and both subdirectories must be directories reached without following
+  a link — checked on the entries as configured (`lstat`), not on a resolved path — and their
+  device and inode are recorded. Any failure stops the start, naming the setting. The plan
+  chooses the mechanism.
 - **Confinement is an invariant, on every operation** (read, write, list, discard), for the
   store's whole life: every file the store opens, creates or removes is an entry of one of the
   two subdirectories recorded at start. Path checks alone are not the proof; the plan chooses

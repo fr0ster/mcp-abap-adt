@@ -12,7 +12,8 @@
  *   `406`/`415`, and its `AdtHeadersContext`.
  *
  * The batch-mode scope (`adtCallScope`, `asRecordedCall`) and the
- * correction's own reader (`correctedPair`) stay internal.
+ * correction's own readers (`headerCorrection`, `thrownMethod`) stay
+ * internal.
  */
 
 import '../instance.js';

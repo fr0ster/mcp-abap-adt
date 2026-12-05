@@ -24,7 +24,7 @@ import type {
   AdtStandIn,
   StandInRequest,
 } from '../../../src/__tests__/helpers/adtStandIn';
-import { httpStand, until } from '../http/__tests__/shutdown/harness';
+import { httpStand } from '../http/__tests__/shutdown/harness';
 import { sseStand } from '../sse/__tests__/shutdown/harness';
 import { stand as stdioStand } from '../stdio/__tests__/helpers/loginStand';
 
@@ -135,7 +135,8 @@ async function onHttp(): Promise<TransportStand> {
         },
       };
     },
-    released: () => until(() => s.standIn.logoffs() === 1),
+    // The UNLOCK ends the lock, not the long session: nothing is logged off.
+    released: async () => {},
     close: () => s.close(),
   };
 }

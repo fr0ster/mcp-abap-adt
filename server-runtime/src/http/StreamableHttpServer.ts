@@ -231,6 +231,8 @@ interface PerRequestServerApi extends Poolable {
   idle(): Promise<void>;
   /** The request's own source (its `x-sap-*` headers), set on every request. */
   useConnectionContext(context: ConnectionContext): void;
+  /** Whether the request carried a `state_handle`, set on every request (spec §1.2). */
+  useRequestHandle(carried: boolean): void;
 }
 
 /** Whether a request body is, or holds, a `tools/call`: a JSON-RPC batch counts by its elements. */
@@ -489,6 +491,9 @@ export class StreamableHttpServer extends BaseMcpServer {
               // The request's own credentials, every time — also on a kept
               // instance: its tool calls build their connections from them.
               if (context) server.useConnectionContext(context);
+              // Whether its calls carry a handle: outside a long session a
+              // call that creates state is refused (spec §1.2).
+              server.useRequestHandle(handle !== undefined);
 
               await server.connect(new SdkTransport(transport));
               // Scope what the request states — x-sap-language, x-sap-responsible,
@@ -772,6 +777,10 @@ export class StreamableHttpServer extends BaseMcpServer {
         this.setConnectionContext(context);
       }
 
+      public useRequestHandle(carried: boolean): void {
+        this.setRequestHandle(carried);
+      }
+
       /**
        * A pooled instance ends with its state: after the idle bound's stop,
        * whatever its undo answered, every connection it owns is closed with
@@ -845,14 +854,14 @@ export class StreamableHttpServer extends BaseMcpServer {
           // The read envelopes: this instance's own, never shared.
           envelopes: new InstanceEnvelopes(this.batchSettings),
         }),
-        // An instance lasts one request unless it holds state: a lock taken
-        // here is kept as state, so the write and the unlock under it reach
-        // this instance (and its SAP session) by its state_handle.
-        // routed by the state_handle: the refusal names it.
+        // An instance lasts one request unless its long session is open: a
+        // lock is taken only inside one (spec §1.2), so the write and the
+        // unlock under it reach this instance (and its SAP session) by the
+        // session's state_handle; the refusal names it.
         heldLocks: new HeldLocks({ routedByStateHandle: true }),
-        // The long session the model opens: held state while open, so this
-        // instance and its SAP connection serve every call carrying its
-        // state_handle.
+        // The long session the model opens: while open the pool keeps this
+        // instance, and its SAP connection serves every call carrying its
+        // state_handle; outside it no call creates state.
         longSession: new LongSession(),
         // The live session keys: this server's, shared by every instance.
         liveSessionKeys: this.instanceSessionKeys,

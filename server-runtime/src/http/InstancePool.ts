@@ -37,6 +37,11 @@ export interface Poolable {
   readonly state: InstanceState;
   readonly stateHandle: string;
   holdsState(): boolean;
+  /**
+   * Whether the instance serves an open long session (spec §1.2): only
+   * then is it kept between requests, and only then does a handle reach it.
+   */
+  inLongSession(): boolean;
   /** The state undo: callable again, each call retrying what is left. */
   dispose(): Promise<void>;
   /**
@@ -228,11 +233,13 @@ export class InstancePool<T extends Poolable> {
   }
 
   /**
-   * `refuseUnknown` (a tool call): a handle that names no instance in the
-   * pool — never one, or one whose state ended — is refused here with
-   * `StateUnavailableError`, before any instance is made or anything logs
-   * on; the answer is the same whatever the handle was. Without a handle, a
-   * new instance as ever.
+   * `refuseUnknown` (a tool call): a handle that names no open long session
+   * — never one, one whose state ended, or an instance the pool still
+   * keeps (a disposal to retry) whose long session ended — is refused here
+   * with `StateUnavailableError`, before any instance is made or anything
+   * logs on; the answer is the same whatever the handle was, and the call
+   * never runs as one without a handle (spec §1.2). Without a handle, a new
+   * instance as ever.
    */
   async serve(
     request: { handle?: string | undefined; refuseUnknown?: boolean },
@@ -254,7 +261,10 @@ export class InstancePool<T extends Poolable> {
     create: () => T,
     work: (instance: T) => Promise<void>,
   ): Promise<void> {
-    const entry = request.handle ? this.byHandle(request.handle) : undefined;
+    const found = request.handle ? this.byHandle(request.handle) : undefined;
+    // Only an open long session is reached by its handle: an instance kept
+    // for a disposal's retry is not (spec §1.2).
+    const entry = found?.instance.inLongSession() ? found : undefined;
     // The handle is a bearer secret: it reaches its instance whoever sends it.
     // An unknown handle on a tool call is not available, answered here; on any
     // other request (initialize, a list) it gets a new instance, which logs on
@@ -269,7 +279,8 @@ export class InstancePool<T extends Poolable> {
       // have rotated its handle while this request waited.
       this.held.get(entry.instance) === entry &&
       !this.evicting.has(entry.instance) &&
-      entry.instance.stateHandle === request.handle
+      entry.instance.stateHandle === request.handle &&
+      entry.instance.inLongSession()
         ? this.run(entry.instance, work)
         : request.refuseUnknown
           ? Promise.reject(new StateUnavailableError())
@@ -305,15 +316,16 @@ export class InstancePool<T extends Poolable> {
   }
 
   /**
-   * After a request: an instance whose close was asked is closed; what holds
-   * state is kept; the rest is disposed.
+   * After a request: an instance whose close was asked is closed; one whose
+   * long session is open is kept; the rest is disposed. No call outside a
+   * long session creates state (spec §1.2), so nothing else is kept.
    */
   private async settle(instance: T): Promise<void> {
     if (instance.closeAsked?.() && instance.instanceClose) {
       this.closeOut(instance);
       return;
     }
-    if (instance.holdsState()) {
+    if (instance.inLongSession()) {
       this.keep(instance);
       return;
     }

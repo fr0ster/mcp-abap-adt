@@ -1407,8 +1407,8 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * Whether the request this instance serves now carried a `state_handle`
    * (spec §1.2): set by a host whose instances last one request each
-   * (Streamable HTTP) before the request is dispatched. Read only where the
-   * instance has a `longSession`.
+   * (Streamable HTTP) before the request is dispatched. Read only where
+   * calls are admitted by the long session (`admitsByLongSession`).
    */
   protected setRequestHandle(carried: boolean): void {
     this.requestCarriesHandle = carried;
@@ -1424,13 +1424,23 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * Whether a call runs inside a long session: on stdio and SSE (no
-   * `longSession`: the instance is its long session) always; on Streamable
-   * HTTP when the request carried a handle and the instance's long session
-   * is open.
+   * Whether calls are admitted by the long session (spec §1.2): only on a
+   * host whose instances last one request each and route by the
+   * `state_handle` (`stateHandleArgument`, Streamable HTTP), and that gives
+   * the instance its long session. Everywhere else — stdio, SSE, an
+   * embedder's own transport — the instance is inside its long session.
+   */
+  private admitsByLongSession(): boolean {
+    return this.stateHandleArgument && this.longSession !== undefined;
+  }
+
+  /**
+   * Whether a call runs inside a long session: where calls are not admitted
+   * by it (`admitsByLongSession`) always; on Streamable HTTP when the
+   * request carried a handle and the instance's long session is open.
    */
   private callInLongSession(): boolean {
-    if (this.longSession === undefined) return true;
+    if (!this.admitsByLongSession()) return true;
     return this.requestCarriesHandle && this.inLongSession();
   }
 
@@ -1446,7 +1456,7 @@ export abstract class BaseMcpServer extends McpServer {
     entry: HandlerEntry,
     args: ToolArgs,
   ): CallAnswer | undefined {
-    if (this.longSession === undefined) return undefined;
+    if (!this.admitsByLongSession()) return undefined;
     if (this.requestCarriesHandle) {
       return this.inLongSession()
         ? undefined

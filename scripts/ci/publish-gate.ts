@@ -7,8 +7,13 @@
  * - after `git fetch origin`, HEAD is origin/main;
  * - HEAD carries the tag `v<version of the root package.json>`;
  * - the Release workflow (release.yml) run of that tag, on HEAD, concluded
- *   success — the run whose `full-ci` job found the full CI run of the
- *   tagged tree (scripts/ci/release-gate.ts).
+ *   success — the run whose `provenance` job found the tag to be a checked
+ *   merge on main (scripts/ci/release-gate.ts).
+ *
+ * It guards against an accidental publication — from a branch, a dirty
+ * checkout, an untagged commit or a release that failed its gate — not
+ * against a deliberate `npm publish` by hand, which nothing in this
+ * repository can stop.
  *
  * `--dry-run` (npm run release:dry, a rehearsal that publishes nothing, run
  * on the change's branch before the merge) checks the clean tree only and

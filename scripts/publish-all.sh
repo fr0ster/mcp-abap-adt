@@ -30,7 +30,8 @@ done
 # a clean working tree, HEAD == origin/main after a fetch, HEAD tagged
 # v<version of package.json>, and the Release workflow run of that tag
 # concluded success (scripts/ci/publish-gate.ts; the reasons are printed).
-# --dry-run checks the clean tree only and says what it skipped.
+# --dry-run checks the clean tree only and says what it skipped. This guards
+# against an accidental publication, not a deliberate `npm publish` by hand.
 if ! node -e "import('./scripts/ci/publish-gate.ts').then((gate) => gate.main(process.argv.slice(1)))" -- $DRY; then
   echo "Publish refused: not a verified release (see above)." >&2
   exit 1

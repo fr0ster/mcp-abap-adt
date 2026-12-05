@@ -51,6 +51,9 @@ loaded into memory before it is refused.
 
 ## Scope
 
+Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
+
+
 - `@mcp-abap-adt/server-runtime`: the memory and file stores.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
 - Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/ACCESS_RESTRICTIONS.md`, the
@@ -69,4 +72,3 @@ loaded into memory before it is refused.
   a number the operator sets with no default.
 - The size of one resource (4 MiB today) and the memory store's total: whether they stay the
   server's numbers, or become the operator's.
-- Release: 26.5.1 as a fix of 26.5.0's design (two tools added to restore the rules), or 26.6.0.

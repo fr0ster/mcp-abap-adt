@@ -338,7 +338,7 @@ buffer is unbounded.
   `trace_lookup_uris`, and `newTraceAfter`.
 - **The `profile` answer.**
   - It carries `profiler_id` (the scheduled trace parameters) and `object_name`, the generated
-    name a trace entry carries (`ZCL_X=========CP`).
+    name a trace entry carries (the class name padded with `=` to 30 characters, then `CP`).
   - The description says honestly what correlates. SAP writes the trace after the run, and a
     trace entry carries no profiler id (`ITraceEntry`: `id`, `recordedAt`, `user`,
     `objectName`, `state`). The run's trace is the newest entry for that object name and user

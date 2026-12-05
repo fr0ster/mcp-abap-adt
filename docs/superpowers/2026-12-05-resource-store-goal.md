@@ -51,6 +51,12 @@ loaded into memory before it is refused.
 - **Script runs and background runs belong to the long session's handle,** like resources: today
   they belong to system, client and SAP user, so every session of one technical user sees the
   others' runs and shares their count.
+- **A read envelope belongs to its long session alone.** Over Streamable HTTP it is checked
+  today also against the destination and credential headers (a digest); that check goes — the
+  long session's handle decides, nothing else.
+- **State is created only inside a long session,** on every transport, stdio included: writing
+  a resource, starting a script or background run, creating an envelope without a `state_handle`
+  is refused, naming `SessionOpen`.
 - **16 runs means 16 running at once.** Script runs and background runs count only the runs
   executing now; an ended run whose answer is kept does not count, so unread results never
   stop a new run.
@@ -77,8 +83,10 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
 - `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/background-runs-memory`: ownership by handle and
   what the 16 counts.
-- Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/ACCESS_RESTRICTIONS.md`, the
-  embedder architecture doc, CHANGELOG.
+- `@mcp-abap-adt/lib`: the read envelopes' ownership; the refusal of state outside a long session.
+- Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/BATCH_MODE.md`,
+  `docs/user-guide/ACCESS_RESTRICTIONS.md`, `SECURITY.md`, the architecture and embedder docs,
+  CHANGELOG with a migration note (state needs a long session; ownership by handle).
 - Tests that prove each rule, including the access-policy parity cases the 26.4.1 review found
   missing (direct, script and background calls under one mixed policy).
 
@@ -91,5 +99,5 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 ## Open questions
 
 - The name of the size setting and where it is given (process variable, YAML, embedding API).
-- A resource written without a long session (no handle), and the handle a script run's own
-  calls write under.
+- The handle a script run's own calls write under (a script's calls take no `state_handle`).
+- Whether requiring a long session for state is a breaking change for 26.5.1 or needs a major.

@@ -48,13 +48,17 @@ loaded into memory before it is refused.
 - **A stored record is checked before it is read.** A record on disk is opened only as a regular
   file inside the store's directory, not through a link, and is read no further than the largest
   record the store can write; anything else is not available.
+- **16 runs means 16 running at once.** Script runs and background runs count only the runs
+  executing now; an ended run whose answer is kept does not count, so unread results never
+  stop a new run.
 - **The docs say what holds.** The user guide's resource section states the lifetime, the
-  per-owner bound, listing and discarding, and the disk layout; the access-restriction guide
+  size bound, ownership by handle, listing and discarding, and the disk layout; the script-run
+  and background-run guides state the running-at-once count; the access-restriction guide
   describes how an allowlist narrows a compact tool's forms (left over from 26.4.1).
 
 ## Holds throughout
 
-- Possession of a URI is not authorization: every call checks the owner.
+- A resource is isolated by its long session's handle: another handle's URI reads as unknown.
 - No timer, TTL or expiry anywhere in the store.
 - The storage directories and the size bound are the operator's configuration, never a tool
   argument.
@@ -68,6 +72,7 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 
 - `@mcp-abap-adt/server-runtime`: the memory and file stores.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
+- `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/background-runs-memory`: what the 16 counts.
 - Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/ACCESS_RESTRICTIONS.md`, the
   embedder architecture doc, CHANGELOG.
 - Tests that prove each rule, including the access-policy parity cases the 26.4.1 review found

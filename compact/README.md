@@ -37,22 +37,24 @@ phases, each its own batch — create (`HandlerCreate`), lock (`HandlerLock`),
 write (`HandlerUpdate` with `lock_handle`), unlock (`HandlerLock` `action: unlock`). A batch holds one kind of
 request — LOCK, UNLOCK or stateless, as its first recorded call decides; a call of another kind is
 refused `batch_other_kind`: record it in the next batch. Every tool's description ends with one sentence saying how it behaves
-in batch mode: recordable, recordable for the arguments it names, or run outside batch mode. Over Streamable HTTP send the
-`state_handle` `action: 'begin'` answers as the `state_handle` argument (or in the
+in batch mode: recordable, recordable for the arguments it names, or run outside batch mode. Over Streamable HTTP `action: 'begin'`
+runs inside a long session (`HandlerSession` `open` first); send its `state_handle` as the `state_handle` argument (or in the
 `x-mcp-state-handle` header) on every call of the batch. See
 [Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md).
 
 **The long session: `HandlerSession`, Streamable HTTP only.** `mcp-abap-adt-compact-http` and
 `mcp-abap-adt-compact-http-ro` serve one more tool, and declare an optional `state_handle` argument
 on every tool: over Streamable HTTP each request is served by a new instance unless it carries the
-`state_handle` of one that holds state. `HandlerSession` `action: 'open'` keeps an instance and its
+`state_handle` of an open long session, and state (a lock, a batch, a debug session, a resource, a
+run) is created only inside one — without it such a call is refused `long_session_required`. `HandlerSession` `action: 'open'` keeps an instance and its
 SAP connection for every call that carries the `state_handle` it answers (no new connection, no
 logoff between the calls); `action: 'close'` with that handle answers what the instance held
 (`{ "closed": true, "held": { "locks", "batch", "debug_session" } }`), then logs off every SAP
-session the instance owns — which releases its locks — and drops an open batch unsent; the handle
+session the instance owns — which releases its locks —, drops an open batch unsent, and discards
+its session resources and runs; the handle
 then answers `state is not available`. A session never closed ends at the idle bound
-(`--state-idle-minutes`, default 30). The model keeps its handles: there is no list tool. The stdio
-and SSE binaries keep their instance for the connection's life and serve neither:
+(`--state-idle-minutes`, default 30). The model keeps its handles: there is no list tool. On stdio the
+process and on SSE the SSE session is the long session; those binaries serve neither:
 [compact-http](https://www.npmjs.com/package/@mcp-abap-adt/compact-http).
 
 ## Why two library packages
@@ -108,8 +110,8 @@ many users.
 **Background runs, in `mcp-abap-adt-compact`.** `HandlerProfileRun` takes `background: true` (no default):
 the call answers at once with a `run_handle`, and the run goes on in an ABAP session of its own
 until SAP answers — it cannot be cut. `HandlerBackgroundRunGet`, `HandlerBackgroundRunList` and
-`HandlerBackgroundRunDiscard` read, list and remove the caller's own runs (16 at most, kept in the
-server's memory until discarded or the process ends):
+`HandlerBackgroundRunDiscard` read, list and remove the long session's own runs (16 running at once
+at most; answers kept in the server's memory until discarded or the session ends):
 [Background runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#background-runs-of-a-class-or-a-program).
 
 **The debugger, always in `mcp-abap-adt-compact`, never in `-ro`.** Four tools, each for ABAP

@@ -48,9 +48,12 @@ nowhere else: no destination, no service key, no session file, no login, no auth
 - A `POST` is routed by its `sessionId` alone: its own `x-sap-*` headers are not read, so a
   connection's credential is the one it opened with.
 - Each connection has its own credential, instance and connection to the system; nothing is shared
-  with another connection, and nothing outlives it. Held state (a debug session)
-  lives in the connection's instance until the connection closes, its
-  stop tool runs or the idle bound (`--state-idle-minutes`) ends it.
+  with another connection, and nothing outlives it. The SSE session is the long session (26.5.1):
+  every lock, debug session, read envelope, session resource, script and background run of the
+  connection is its own, and no other connection sees it, whatever its SAP user. Held SAP state
+  (locks, a debug session, read envelopes) lives in the connection's instance until the connection
+  closes, its stop tool runs or the idle bound (`--state-idle-minutes`) ends it; the session's
+  resources and kept run answers last until the connection closes.
 - The system kind follows `--system-type` / `SAP_SYSTEM_TYPE` and is required — no request header
   states it. Without it the binary does not start: exit `1` before anything listens, on stderr
   `[MCP] The SAP system type is required — set --system-type, SAP_SYSTEM_TYPE (the environment)
@@ -90,7 +93,8 @@ call never starts, and no state undo is sent (the logoff ends the held state). A
 whose next step would open an ADT session of its own (a debugger start, a package lock over RFC)
 is refused before it logs on: a closed connection's instance opens no new session. Then its MCP
 server and stream are closed. A background run the connection started is cut with it — its
-session logged off at once with the others; it ends in the store once its request settled. Another
+session logged off at once with the others; its records, and the session's resources, are
+dropped. Another
 connection's tools, instance and background runs are not touched.
 
 ## Shutdown

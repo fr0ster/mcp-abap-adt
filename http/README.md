@@ -77,15 +77,21 @@ new in 19.0.0, `--shutdown-timeout` / `MCP_SHUTDOWN_TIMEOUT` (see [Shutdown](#sh
 
 ## Held state, and the long session
 
-Every request is an MCP session of its own, served by a new instance unless it names an instance
-that holds state. A tool that holds state — a long session, a lock, a batch, a debug session —
-answers a `state_handle`. **Send it as the `state_handle` argument** of every call that must reach
-that state: every tool of this binary declares that optional argument (the debugger tools keep
+Every request is an MCP session of its own, served by a new instance unless it names an open
+long session. **State lives only inside a long session** (26.5.1): open one with `SessionOpen`
+(compact `HandlerSession` `action: 'open'`), and every lock, batch, debug session, read envelope,
+session resource, script run and background run taken with its `state_handle` is that session's.
+A call that would create state without a `state_handle` is refused `long_session_required` —
+"open a long session first (SessionOpen, or HandlerSession with action open) and pass its
+state_handle" —, nothing sent; a long read without one runs in the call (its `background`
+default becomes false), and `background: true` without one is refused. A call that creates no
+state runs without a session, as before. **Send the `state_handle` as the argument** of every call
+that must reach the session: every tool of this binary declares that optional argument (the debugger tools keep
 their own declaration, required where it is required). A client that sets request headers may
 send it in the `x-mcp-state-handle` header instead; when both are sent, the header wins. Such a
 call is routed to the instance that holds the state, one request at a time, and its own headers
-give its credential. A tool call whose handle the pool does
-not know — one that never existed, or whose state ended — is answered `state is not available`
+give its credential. A tool call whose handle names no open long
+session — one that never existed, closed, or ended — is answered `state is not available`
 by the pool itself, the same answer whatever the handle was, and no instance is made and nothing
 logs on for it — a JSON-RPC array holding a tool call too, one such answer per request in it with
 an `id` (an array whose tool call carries a `state_handle` argument is answered `400`); another request carrying such a handle (an `initialize`, a list) gets a new
@@ -98,10 +104,10 @@ stop. See
 **The long session.** `SessionOpen` keeps an instance and its SAP connection for a run of calls
 and answers `{ "state_handle": "…" }`. Every call carrying that `state_handle` runs on that
 instance, on its held SAP session: no new connection, no `systeminformation` lookup, no logoff
-between the calls. A call without it runs on a new instance, as before. Called with the handle of
-an instance that already holds state (a lock, a batch, a debug session), or of an open session,
+between the calls. A call without it runs on a new instance, as before. Called with the handle of an open session,
 `SessionOpen` answers that same handle and keeps what the instance holds; called without a handle
-it opens a new instance with a handle of its own — each long session is its own instance.
+it opens a new instance with a handle of its own — each long session is its own instance, with a
+session key of its own: two sessions of one SAP user see nothing of each other's state.
 `SessionClose` with the handle answers `{ "closed": true, "held": { "locks": …, "batch": …,
 "envelopes": …, "debug_session": … } }` — what the instance held, the open read envelopes
 counted — and once that answer is written the instance
@@ -114,12 +120,15 @@ awaits each logoff's write and its answer with no timer of the server's, and the
 shutdown awaits a close still running. `SessionClose` without a handle, or with an unknown one,
 answers `state is not available`. A session never closed ends at the idle bound — no call on it for
 `--state-idle-minutes`: its state ends, every SAP session of the instance is logged off, and the instance leaves the pool.
+The end of a long session, by `SessionClose` or the idle bound, also discards its session resources
+and stops and discards its script and background runs.
 There is no list tool: the model keeps the handles it opened, and the handle is its only way back
 to its session. Both tools change nothing in the system, so `mcp-abap-adt-http-ro` serves them too;
 in batch mode they run at once and are never recorded — open leaves the batch open, close drops
-it. No stdio or SSE binary serves them: there the instance lives as long as the connection.
+it. No stdio or SSE binary serves them: there the process (stdio) or the SSE session is the long
+session, and the instance lives as long as it.
 
-**Locks (compact).** compact `HandlerLock` holds the lock as the pooled instance's state and answers its `state_handle`;
+**Locks (compact).** compact `HandlerLock`, called inside a long session with its `state_handle`, holds the lock as that session's state and answers the same handle (without one it is refused `long_session_required`);
 `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete` of a class include and `HandlerLock` `action: unlock` under that lock send it as
 the `state_handle` argument (or in the `x-mcp-state-handle` header) and reach the SAP session that
 holds the lock — without it they reach another instance and are refused, sending nothing. A
@@ -129,17 +138,16 @@ force for its next sends; what SAP answers to that credential reaches the caller
 hold ends at the `UNLOCK`, or with the instance (`SessionClose` of a long session, the idle bound,
 the server's stop), whose logoff releases the lock.
 
-**Batch mode** (the compact binaries'). `HandlerBatch` with `action: 'begin'` holds state and
-answers the instance's `state_handle`: send it as the `state_handle` argument (or in
-`x-mcp-state-handle`) on every call of the batch, its `end` and `answers` included. A call
-without it reaches an instance where no batch is open. See
+**Batch mode** (the compact binaries'). `HandlerBatch` with `action: 'begin'` runs inside a long
+session (without its `state_handle` it is refused `long_session_required`) and answers the
+session's `state_handle`: send it as the `state_handle` argument (or in `x-mcp-state-handle`) on
+every call of the batch, its `end` and `answers` included. A call without it reaches no batch. See
 [Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md#over-streamable-http).
 
 ## Every ADT session ends with a logoff
 
 An instance logs off every ADT session it opened when it leaves the pool: a request's instance
-after its request, when it holds nothing; a pooled instance when its state ends (its stop tool,
-the idle bound); a long session's instance at its `SessionClose`, with no undo — the logoff ends
+after its request; a pooled instance when its long session ends (the idle bound); a long session's instance at its `SessionClose`, with no undo — the logoff ends
 what it held. An instance whose state undo fails is kept for a retry — it has not left, and its
 sessions stay open — until a later undo succeeds or the server shuts down, where its sessions are
 logged off at once. (After the idle bound's stop a pooled instance's sessions are logged off even

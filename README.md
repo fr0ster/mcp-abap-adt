@@ -53,7 +53,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **Read envelopes** (**new in 25.0.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries, `-ro` included) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 - **Background long reads**: where-used, search, package walks and other long reads answer a handle at once and are read or cancelled later, in every binary — [Background runs](docs/user-guide/README.md#background-runs-of-the-long-reads).
 - **Tool search texts**: every tool carries keywords for BM25 and a sentence for vector search beside its description — [Tool Search](docs/user-guide/TOOL_SEARCH.md).
-- **Long session by `state_handle`**: keep one SAP session across a run of calls over Streamable HTTP — `SessionOpen` / `SessionClose` (compact `HandlerSession`), the `-http` binaries — [Held state and the long session](http/README.md#held-state-and-the-long-session).
+- **The long session**: every call runs in a long session, and every piece of state a call creates (a lock, a read envelope, a debug session, a session resource, a script or background run) is that session's — on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` (compact `HandlerSession`) opens, named by its `state_handle` — [Held state and the long session](http/README.md#held-state-and-the-long-session).
 - **Full or compact**: the full set has one tool per action and object type; the compact set has one tool per operation with the object type in the arguments — [Compact tools](compact/docs/AVAILABLE_TOOLS.md).
 - **Embeddable**: the tools and an MCP server as a library, `@mcp-abap-adt/lib` (Apache-2.0) — [Embeddable server](#2-embeddable-server-for-integration).
 
@@ -151,6 +151,7 @@ such as `CheckClass` in the same MCP call after SAP returns a CSRF 403 and the
 connector detects session replacement. See
 [Syntax checks after session loss](docs/user-guide/AUTHENTICATION.md#syntax-checks-after-session-loss).
 
+Coming from 26.5.0? See the [26.5 migration note](docs/MIGRATION-26.5.md) — breaking changes delivered in the 26.5.1 patch by the owner's decision: over Streamable HTTP a call that creates state (a lock, an envelope, a debug session, a resource, a run) needs `SessionOpen` and its `state_handle`; runs and session resources belong to the long session, not to the SAP user; resources on disk are global; the resource, script-run and background-run store contracts take a session key; `RuntimeRunClass` loses its trace search; the read buffer has no default bound.
 Coming from 25.x? See the [26.0 migration note](docs/MIGRATION-26.0.md) — compact `HandlerGet` no longer reads an outline or source parts: use `HandlerGetPartial`.
 Coming from 24.x? See the [25.0 migration note](docs/MIGRATION-25.0.md) — the server chooses no limit of its own: `row_number` / `max_rows` of the data tools, `max_objects` of the memory snapshots and `row_number` of the AMDP data preview are required, and a call that relied on a default count or depth (`maxResults`, `max_results`, `max_depth`, `maxDepth`, `max_includes`, `top`, `max_findings`, `max_item_count`) or on 8 requests in flight (`--requests-in-flight`) passes it; the read-only binaries list every read.
 Coming from 23.x? See the [24.0 migration note](docs/MIGRATION-24.0.md) — an RFC destination states its address (`SAP_ASHOST` and `SAP_SYSNR`, or the message-server keys), `SAP_CLIENT` and `SAP_LANGUAGE`, and no `SAP_URL`; over MCP two arguments become required (`CreateDomain`'s `package_name`, compact `HandlerCreate` `BEHAVIOR_IMPLEMENTATION`'s `behavior_definition`) and a few tools declare arguments their handlers already read; compact `HandlerSearch` and `HandlerWhereUsed` became `HandlerSystem`'s `search_object` and `where_used`, beside six reads compact did not have; an embedder writes a tool's `inputSchema` in zod, builds an entry with `defineTool`, calls it as `entry.call(context, args)` and registers it with `registerTool(server, entry)`.
@@ -300,10 +301,11 @@ where-used edges is one script. The call answers a handle at once; `GetScriptRun
 (`HandlerScriptGet`) reads the run's state, result and `console.log` lines, `StopScript`
 (`HandlerScriptStop`) stops it or discards it once ended. A script calls only what the model
 could — the same admission, tool policy and access lists — and never the session-bound, batch,
-debugger, background-run or script tools. Runs are their SAP user's, 16 per user, with no
-timeout. The installed servers serve the tools on Node 22.13 or later; a portable
+debugger, background-run or script tools. Runs are their long session's, 16 executing at once
+per session, with no timeout. The installed servers serve the tools on Node 22.13 or later; a portable
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
-Use `WriteResource` and `ReadResource` to pass data between requests and scripts by URI.
+Use `WriteResource` and `ReadResource` to pass data between requests and scripts by URI, and
+`ListResources` and `DiscardResource` to find and end what is kept.
 To run saved source, pass `script_uri` in place of inline `script`.
 See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 
@@ -431,8 +433,9 @@ per long session and hands its scope to every instance of the session (`readBuff
 it, no buffer — see [The read buffer](docs/architecture/HANDLER_EXPORTER.md#the-read-buffer). Over Streamable HTTP it serves kept instances only (a long session, a call reaching
 one by its `state_handle`); a one-request call reads whole. `--read-buffer=false`
 (`MCP_READ_BUFFER`, YAML `read-buffer.enabled`) turns it off, `--read-buffer-mb=<megabytes>`
-(`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`, default 64) bounds each instance's buffer, so N
-instances hold up to N times it. See [CLI options: Read Buffer](docs/user-guide/CLI_OPTIONS.md#read-buffer).
+(`MCP_READ_BUFFER_MB`, YAML `read-buffer.mb`) bounds each instance's buffer, so N instances hold
+up to N times it; without it the buffer is unbounded and drops nothing (since 26.5.1; 26.5.0 and
+earlier bounded it at 64 MB). See [CLI options: Read Buffer](docs/user-guide/CLI_OPTIONS.md#read-buffer).
 
 ## Prompts
 
@@ -566,7 +569,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 
 **Server and sessions**:
 - **⏳ Background runs**: `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun` — the long reads answer a `run_handle` at once (see [Long reads run in the background](#long-reads-run-in-the-background)); a class or program run may go on in the background too
-- **🔗 Long session over Streamable HTTP** (`mcp-abap-adt-http`, `-compact-http` and their `-ro`): every tool takes an optional `state_handle` argument that routes the call to the instance holding that state (a lock, a batch, a debug session); `SessionOpen` / `SessionClose` (compact: `HandlerSession`) keep one instance and its SAP session for a run of calls and log it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
+- **🔗 Long session**: on stdio the process and on SSE the client's SSE session are the long session; over Streamable HTTP (`mcp-abap-adt-http`, `-compact-http` and their `-ro`) `SessionOpen` / `SessionClose` (compact: `HandlerSession`) open and close one, every tool takes an optional `state_handle` argument that routes the call to it, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) without one is refused `long_session_required`, nothing sent; the session keeps one instance and its SAP session for a run of calls and logs it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
 - **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, and in the write binaries `LogoffLeftoverSession` — the SAP sessions an ended process left
 - **📦 Batch mode** (compact binaries): `HandlerBatch` — see [Batch mode](#batch-mode)
 - **💬 MCP prompts**: nine prompts beside the tools — see [Prompts](#prompts)
@@ -725,6 +728,7 @@ operation is offered where that system's abapGit serves it:
 - **[Architecture Documentation](docs/architecture/README.md)** - System architecture and design decisions
 - **[Development Documentation](docs/development/README.md)** - Testing guides and development resources
 - **[CHANGELOG.md](CHANGELOG.md)** - Version history and changes
+- **[docs/MIGRATION-26.5.md](docs/MIGRATION-26.5.md)** - 26.5.0 to 26.5.1: state only inside a long session (on Streamable HTTP `SessionOpen` first), ownership by the long session instead of the SAP user, global resources on disk, the store contracts keyed by session, `RuntimeRunClass`'s profile answer, the header correction's resend, the read buffer's bound
 - **[docs/MIGRATION-24.0.md](docs/MIGRATION-24.0.md)** - Static types: a tool's schema is zod, an entry carries its typed `call`, `registerTool` takes the entry, the args-only form and its helpers are gone, typed handler arguments; `CreateDomain` requires `package_name`, compact `HandlerCreate` `BEHAVIOR_IMPLEMENTATION` `behavior_definition`; the low-to-compact table as it stands
 - **[docs/MIGRATION-23.0.md](docs/MIGRATION-23.0.md)** - Includes are created by `CreateInclude`, not `CreateProgram`; the include and table-type tools; a plain `./handlers` registration lists and calls on its stated system type; `ToolHandler` is either call form; `HandlerExporter` without background runs and the debugger; compact cloud schemas; the search table's shape
 - **[docs/MIGRATION-22.0.md](docs/MIGRATION-22.0.md)** - The system type decides the tools and the object types each argument accepts (the ADT type tables of interfaces-adt 24, adt-clients 39); inspection needs the system type; friendly names and main types; the search filter's names; RunATC per system type; arguments now required
@@ -916,7 +920,10 @@ Inline comments are not parsed, so keep comments on separate lines.
 When `--mcp=<destination>` is specified, automatic fallback loading of `./.env` is skipped.
 
 For script resource persistence, set the process variable `MCP_RESOURCE_DIR` to a private
-directory. Set `MCP_SCRIPT_DIR` to load existing `.js` files by name.
+directory: its resources are global, read, listed and discarded by every caller who can reach the
+server, so it is recommended for stdio or a single-user container only. `MCP_RESOURCE_MAX_MB`
+(`--resource-max-mb`, YAML `resources.max-mb`, at least 4, default 4) bounds one resource. Set
+`MCP_SCRIPT_DIR` to load existing `.js` files by name.
 See [Resources for scripts](docs/user-guide/SCRIPT_RUNS.md#resources-for-scripts).
 
 #### Access restrictions

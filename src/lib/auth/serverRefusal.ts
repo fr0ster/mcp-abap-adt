@@ -56,6 +56,7 @@ export type ServerRefusalCode =
   | 'envelope_not_recordable'
   | 'envelope_node_structure'
   | 'long_session_unavailable'
+  | 'state_unavailable'
   | 'connection_provider_failed'
   | 'no_connection'
   | 'abapgit_not_served'
@@ -550,6 +551,13 @@ export function noConnectionWords(cause: ConnectionCauseCode): string {
   return noConnectionText(cause);
 }
 
+/**
+ * A store operation under a session key that is not live (spec §2.3, §2.4):
+ * its long session has ended — above all a run's own call after the session
+ * that started it ended.
+ */
+export const STATE_ENDED_WORDS = 'the session this run belonged to has ended';
+
 const WORDS: Readonly<Record<FixedCode, string>> = {
   inspection_only: INSPECTION_ONLY_WORDS,
   fresh_connection_unavailable: FRESH_CONNECTION_UNAVAILABLE_WORDS,
@@ -585,6 +593,7 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   envelopes_unavailable: ENVELOPES_UNAVAILABLE_WORDS,
   envelope_unavailable: ENVELOPE_UNAVAILABLE_WORDS,
   long_session_unavailable: LONG_SESSION_UNAVAILABLE_WORDS,
+  state_unavailable: STATE_ENDED_WORDS,
   connection_provider_failed: CONNECTION_PROVIDER_FAILED_WORDS,
   abapgit_not_served: ABAPGIT_NOT_SERVED_WORDS,
   support_read_not_served: SUPPORT_READ_NOT_SERVED_WORDS,

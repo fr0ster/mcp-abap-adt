@@ -6,6 +6,11 @@
 #
 #   npm run pr:merge -- <PR number>
 #
+# A PR is merged only on the repository owner's explicit instruction for
+# that PR: `npm run pr:merge -- <n>`, run by the owner or by an agent acting
+# on that instruction with the owner's credentials. Other contributors open
+# pull requests and push branches only.
+#
 # In this fixed order: refuse unless the PR is open, not a draft, from this
 # repository and mergeable (no conflict); bring its branch up to date with
 # its base when it is behind (`gh pr update-branch`, which the ruleset's

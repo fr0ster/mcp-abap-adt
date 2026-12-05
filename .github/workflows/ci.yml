@@ -39,10 +39,13 @@ jobs:
   # main's own (the PR did not change it), so the PR cannot remove this job.
   # The decision is scripts/ci/workflow-guard.ts (atMerge), the same as the
   # pre-push hook's: the merge commit (github.sha) against its first parent,
-  # the base.
+  # the base. The implementation that judges is the BASE's copy of the script
+  # (git show HEAD^1:…), so the pull request cannot change the logic that
+  # judges it; only when the base has no such file yet (the pull request that
+  # adds it) does the PR's own copy run, and the log says so.
   workflows-from-main:
     name: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -61,15 +64,30 @@ jobs:
         with:
           node-version: 24
 
+      - name: Take the guard from the base
+        id: guard
+        shell: bash
+        run: |
+          guard="$RUNNER_TEMP/workflow-guard.ts"
+          if git cat-file -e 'HEAD^1:scripts/ci/workflow-guard.ts' 2>/dev/null; then
+            git show 'HEAD^1:scripts/ci/workflow-guard.ts' > "$guard"
+            echo "The guard is the base's scripts/ci/workflow-guard.ts (HEAD^1)."
+          else
+            cp scripts/ci/workflow-guard.ts "$guard"
+            echo "::notice::The base has no scripts/ci/workflow-guard.ts yet (bootstrap): the pull request's own copy judges it."
+          fi
+          echo "path=$guard" >> "$GITHUB_OUTPUT"
+
       - name: Refuse a change to the workflows from a branch not ci/*
         env:
           HEAD_REF: ${{ github.head_ref }}
-        run: node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.atMergeMain())"
+          GUARD: ${{ steps.guard.outputs.path }}
+        run: node -e "import(process.env.GUARD).then((guard) => guard.atMergeMain())"
 
   build-and-test:
     name: build-and-test (${{ matrix.os }}, ${{ matrix.node-version }})
     needs: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
     permissions:
       contents: read
     # A hung test is capped here instead of by GitHub's 6-hour default. The
@@ -302,7 +320,7 @@ jobs:
   release-checks:
     name: release-checks
     needs: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -449,7 +467,7 @@ jobs:
   meaning-vectors:
     name: meaning-vectors
     needs: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -540,8 +558,8 @@ jobs:
   # job passed. `if: always()` keeps it from being skipped — a skipped
   # required check counts as passing — when a job it needs failed, was
   # cancelled or was skipped. For the same reason it is the one job without
-  # the same-repository guard: a pull request from another repository gets a
-  # failed merge-ready (its first step), never a skipped one. It runs no code
+  # the guard (this repository, into the default branch): such a pull request
+  # gets a failed merge-ready (its first step), never a skipped one. It runs no code
   # of the pull request.
   merge-ready:
     name: merge-ready
@@ -552,14 +570,20 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Refuse a pull request from another repository
+      - name: Refuse a pull request from another repository or into another base
         env:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         shell: bash
         run: |
           if [ "$HEAD_REPO" != "$REPO" ]; then
             echo "::error::The pull request's head is in $HEAD_REPO, not $REPO: CI runs no other repository's code. Push the change to a branch of $REPO and open the pull request from there."
+            exit 1
+          fi
+          if [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::The pull request merges into $BASE_REF, not $DEFAULT_BRANCH: only a merge into $DEFAULT_BRANCH is checked. Retarget it to $DEFAULT_BRANCH."
             exit 1
           fi
 

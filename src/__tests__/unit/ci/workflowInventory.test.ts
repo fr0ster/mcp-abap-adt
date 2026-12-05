@@ -228,11 +228,11 @@ const CELL_STEPS = [
 ];
 
 /**
- * The same-repository guard: a pull request whose head is in another
- * repository (a fork) runs nothing.
+ * The job guard: only a pull request from this repository into the default
+ * branch runs; a fork's, or one into another base, runs nothing.
  */
 const SAME_REPOSITORY =
-  'github.event.pull_request.head.repo.full_name == github.repository';
+  'github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch';
 
 /** The step conditions a matrix cell may carry: only the macOS crash report. */
 const MATRIX_STEP_CONDITIONS = ["if: failure() && runner.os == 'macOS'"];
@@ -295,7 +295,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     assert.ok(!lines.some((line) => line.includes('release/')));
   });
 
-  it('guards every job to this repository; merge-ready is never skipped and refuses a fork itself', () => {
+  it('guards every job to this repository and the default branch; merge-ready is never skipped and refuses both itself', () => {
     for (const id of CI_JOBS)
       assert.deepStrictEqual(
         jobLines(lines, id).filter((line) => line.startsWith('    if:')),
@@ -306,24 +306,38 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       );
     const fork = step(
       jobLines(lines, 'merge-ready'),
-      'Refuse a pull request from another repository',
+      'Refuse a pull request from another repository or into another base',
     ).map((line) => line.trim());
     assert.ok(fork.includes('if [ "$HEAD_REPO" != "$REPO" ]; then'));
+    assert.ok(fork.includes('if [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then'));
+    assert.ok(
+      fork.includes(
+        `BASE_REF: ${expression('github.event.pull_request.base.ref')}`,
+      ),
+    );
+    assert.equal(fork.filter((line) => line === 'exit 1').length, 2);
     assert.ok(
       fork.includes(
         `HEAD_REPO: ${expression('github.event.pull_request.head.repo.full_name')}`,
       ),
     );
     assert.ok(fork.includes('exit 1'));
-    const at = (repo: string) =>
+    const at = (repo: string, base = 'main') =>
       evaluate(SAME_REPOSITORY, {
         github: {
           repository: 'owner/repo',
-          event: { pull_request: { head: { repo: { full_name: repo } } } },
+          event: {
+            repository: { default_branch: 'main' },
+            pull_request: {
+              head: { repo: { full_name: repo } },
+              base: { ref: base },
+            },
+          },
         },
       });
     assert.equal(at('owner/repo'), true);
     assert.equal(at('someone/fork'), false);
+    assert.equal(at('owner/repo', 'feature'), false);
   });
 
   it('reads no secret, and gives each job a read-only token', () => {
@@ -346,8 +360,24 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     assert.deepStrictEqual(stepNames(job), [
       'Checkout the merge commit and its base',
       'Setup Node.js 24',
+      'Take the guard from the base',
       'Refuse a change to the workflows from a branch not ci/*',
     ]);
+    // The base's copy judges; the PR's own only when the base has none yet.
+    const take = step(job, 'Take the guard from the base').map((line) =>
+      line.trim(),
+    );
+    for (const line of [
+      "if git cat-file -e 'HEAD^1:scripts/ci/workflow-guard.ts' 2>/dev/null; then",
+      `git show 'HEAD^1:scripts/ci/workflow-guard.ts' > "$guard"`,
+      'cp scripts/ci/workflow-guard.ts "$guard"',
+    ])
+      assert.ok(take.includes(line), line);
+    assert.ok(
+      take.indexOf(
+        `git show 'HEAD^1:scripts/ci/workflow-guard.ts' > "$guard"`,
+      ) < take.indexOf('cp scripts/ci/workflow-guard.ts "$guard"'),
+    );
     // The merge commit and its first parent, the base.
     assert.ok(job.some((line) => line.trim() === 'fetch-depth: 2'));
     const guard = step(
@@ -359,7 +389,8 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     assert.deepStrictEqual(guard, [
       'env:',
       `HEAD_REF: ${expression('github.head_ref')}`,
-      `run: node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.atMergeMain())"`,
+      `GUARD: ${expression('steps.guard.outputs.path')}`,
+      `run: node -e "import(process.env.GUARD).then((guard) => guard.atMergeMain())"`,
     ]);
     for (const id of ['build-and-test', 'release-checks', 'meaning-vectors'])
       assert.ok(
@@ -496,8 +527,8 @@ describe('merge-ready passes only a full run in which every job passed', () => {
         'if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then',
       ),
     );
-    // One exit 1 for the results, one for a fork's pull request.
-    assert.equal(text.split('exit 1').length - 1, 2);
+    // One exit 1 for the results, two for a fork's or another base's PR.
+    assert.equal(text.split('exit 1').length - 1, 3);
     assert.equal(
       step(job, 'Require the full matrix, every job successful')
         .join('\n')
@@ -609,7 +640,7 @@ describe('merge-ready records the tested tree, only on success', () => {
 
   it('checks first, then reads the tree of the checked-out commit and uploads it', () => {
     assert.deepStrictEqual(steps, [
-      'Refuse a pull request from another repository',
+      'Refuse a pull request from another repository or into another base',
       'Require the full matrix, every job successful',
       'Checkout the tested commit',
       'Read the tested tree',

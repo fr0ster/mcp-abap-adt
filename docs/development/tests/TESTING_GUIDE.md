@@ -49,7 +49,7 @@ Some tests depend on shared SAP objects (tables, CDS views, classes). Create the
 npm run shared:setup
 ```
 
-Verify with `npm run shared:check` (it reads every shared object from the system and lists the absent ones by name). These objects persist across test runs — no need to re-create unless deleted via `npm run shared:teardown`.
+Verify with `npm run shared:check` (it reads every shared object from the system and lists the absent ones by name). These objects persist across test runs and are never deleted by a test run; `npm run shared:teardown` deletes them only with the repository owner's authorization (`AGENTS.md`).
 
 ### 4. Run tests
 
@@ -288,7 +288,7 @@ Each object type has up to two test levels (the low level and `LowTester` left w
 
 ## Cleanup Behavior
 
-Tests run cleanup automatically in `afterEach` (even on failure), unless disabled via `cleanup_after: false` in config. Pre-test cleanup (`ensureObjectReady`) deletes leftover objects from previous runs.
+Tests run cleanup automatically in `afterEach` (even on failure). `cleanup_after: false` in config is for debugging one run; that run's objects are then deleted by hand (`AGENTS.md`). Pre-test cleanup (`ensureObjectReady`) deletes leftover objects from previous runs.
 
 ## Shared Dependencies
 
@@ -296,7 +296,7 @@ Persistent SAP objects used across multiple tests (tables, CDS views, classes). 
 
 ```bash
 npm run shared:setup     # Create all shared objects
-npm run shared:teardown  # Delete all shared objects
+npm run shared:teardown  # Delete all shared objects (only with the owner's authorization)
 npm run shared:check     # Config consistency; with a test config, also reads every shared object from the system
 ```
 

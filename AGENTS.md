@@ -78,11 +78,12 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
 - **Nothing expires by time,** except as listed under Exceptions. No TTL, no idle expiry, no deadline, no age-based clean-up —
   whether by timer or by comparing timestamps. State ends by an explicit tool, the host, SAP, or
   the process ending.
-- **Every kind of such state has tools to list and discard it,** for the long session that holds
-  it. Nothing is evicted or silently lost.
+- **Every kind of state a long session holds has tools to list and discard it,** for that long
+  session. The long sessions themselves are not listed: the model keeps its handles, and a long
+  session ends by its close tool. Nothing is evicted or silently lost.
 - **A store of such state is a contract.** The shipped implementation sets no count or quota of
   its own. A consumer that needs one gives it where the server takes it as configuration (such
-  as the open read envelopes per instance), or implements the contract itself. A bound on how
+  as the open read envelopes per long session), or implements the contract itself. A bound on how
   many runs execute at once is not a quota on what is stored.
 
 ## Configuration and limits

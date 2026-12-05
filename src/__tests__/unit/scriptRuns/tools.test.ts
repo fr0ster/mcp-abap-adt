@@ -668,15 +668,15 @@ describe('the descriptions (spec §8)', () => {
     assert.deepEqual([...new Set(faults)], []);
   });
 
-  it("RunScript says it runs a JavaScript program over the session's tools by name and schema, and names the tools it cannot call", () => {
+  it('RunScript describes QuickJS, the available tools and the exclusions', () => {
     const run = entries.find(
       (entry) => entry.toolDefinition.name === 'RunScript',
     );
     const text = run?.toolDefinition.description ?? '';
     for (const words of [
-      'Runs a JavaScript program',
-      "the session's tools are callable by name",
-      "with arguments as each tool's schema states them",
+      'Runs JavaScript in QuickJS',
+      "the session's MCP tools",
+      'resource tools when available',
       'mcp.call(name, args)',
       'the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger)',
       'the background-run tools and the script tools',

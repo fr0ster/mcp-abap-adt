@@ -114,7 +114,7 @@ awaits each logoff's write and its answer with no timer of the server's, and the
 shutdown awaits a close still running. `SessionClose` without a handle, or with an unknown one,
 answers `state is not available`. A session never closed ends at the idle bound — no call on it for
 `--state-idle-minutes`: its state ends, every SAP session of the instance is logged off, and the instance leaves the pool.
-There is no list tool: the model keeps the handles it opened, and the handle is its only way back
+There is no list of long sessions: the model keeps the handles it opened, and the handle is its only way back
 to its session. Both tools change nothing in the system, so `mcp-abap-adt-http-ro` serves them too;
 in batch mode they run at once and are never recorded — open leaves the batch open, close drops
 it. No stdio or SSE binary serves them: there the instance lives as long as the connection.

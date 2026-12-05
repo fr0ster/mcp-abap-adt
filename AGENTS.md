@@ -105,8 +105,11 @@ These bind development, testing and investigation; they are not behaviour of the
   system overlap, from any checkout or machine.
 - Check the realm before logon; one logon per run; logoff in a `finally`. A refused logon ends the
   run: no retry, no other credentials, ask the owner.
-- Write only objects created for the run, in `$TMP`, and delete them afterwards; shared fixtures
-  and other packages need an exception.
+- A test that changes no object uses the shared fixtures (`npm run shared:setup`): created once,
+  never deleted, written only when their source differs (owner, 2026-10-19). A test or probe that
+  creates, changes or deletes objects writes only objects it created, in the package the test
+  configuration names, and deletes them afterwards; switching cleanup off is for debugging one
+  run, whose objects are then deleted by hand. Anything else needs the owner's authorization.
 - Never expose a credential or secret in logs, tool output, commits, screenshots or reviews.
 
 ## Exceptions
@@ -117,6 +120,10 @@ Granted by the repository owner; nothing else is an exception.
   call of that long session has arrived for the idle bound: `--state-idle-minutes`, at least 30,
   default 30; a call in flight pauses it. stdio has no idle bound. An HTTP or SSE server serves many users, so forgotten state must end;
   stdio is started by one user, and its state ends with that user's client.
+- The session keep-alive: the server's long-lived SAP connection sends an ordinary stateful
+  request after a whole tick with no request in its stateful session, so SAP does not end the
+  idle session (measured: after 35–60 min). `--session-keep-alive-minutes`, default 10, `0`
+  off; armed at logon, stopped at logoff (owner, 2026-11-19).
 - The debugger stop sends `stopListener` once more while the listener's open poll has not
   answered: a stop that reaches SAP before the poll leaves the poll holding for its full hold
   (60 s). One retry narrows that race; it is not closed (measured 2026-10-12;

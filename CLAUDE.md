@@ -444,4 +444,4 @@ there.
 
 ## Plans and Specs
 
-Plans under `docs/superpowers/plans/` and specs under `docs/superpowers/specs/` are kept in the tree only while active — i.e. not yet implemented and not cancelled. Once a plan/spec has been fully implemented OR cancelled, delete the file. History lives in git; these directories hold only work in progress.
+A task's goal, spec and plan live in `docs/superpowers/` as `<date>-<topic>-goal.md`, `-spec.md`, `-plan.md` while the task is open, and are deleted in the task's own PR before its final merge-ready run (`AGENTS.md`, "Change documents"). History lives in git.

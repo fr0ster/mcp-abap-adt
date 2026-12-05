@@ -94,7 +94,7 @@ argument — or in the `x-mcp-state-handle` header. To keep one SAP session for 
 a long session (`SessionOpen`; compact `HandlerSession` `action: 'open'`), pass its `state_handle`
 on every call, and close it (`SessionClose`; `action: 'close'`), which logs the session off and
 releases its locks; a session never closed ends at the idle bound (`--state-idle-minutes`). The
-model keeps its handles: there is no list tool. See
+model keeps its handles: there is no list of long sessions. See
 [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session) and
 [Batch Mode](BATCH_MODE.md#over-streamable-http).
 

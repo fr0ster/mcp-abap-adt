@@ -164,8 +164,8 @@ holds the workflows, the package scripts and the git hook to this.
   must be pushed (`git push origin v<version>`).
 - **Release failed**: if `audit` failed, an advisory appeared since the PR's run: fix it in a new
   pull request. If `full-ci` found no full run of the tagged tree (main moved before the merge,
-  the PR was merged out of date, or the artifact is older than its 90 days), run
-  `gh workflow run ci.yml --ref v<version> -f full=true`, wait for the full run to pass, then
+  the PR was merged out of date, or the artifact is older than its 90 days), with the repository
+  owner's authorization run `gh workflow run ci.yml --ref v<version> -f full=true`, wait for the full run to pass, then
   rerun Release.
 
 ## Status badges

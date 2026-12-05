@@ -2,7 +2,7 @@
 
 How a release of this repository is made. Two things happen, and only one of them is automated:
 
-- **npm publishing is manual**, from a maintainer's machine: `npm run release:publish`
+- **npm publishing is manual**, by the repository owner from their machine: `npm run release:publish`
   (`scripts/publish-all.sh`). No workflow publishes to npm.
 - **The GitHub Release is automated**: pushing a `v*.*.*` tag runs `.github/workflows/release.yml`,
   which finds the full CI run of the tagged tree (it tests nothing again) and creates a GitHub
@@ -108,8 +108,8 @@ branches.
    ```bash
    npm run release:dry    # must end with "Published: 19  Skipped: 0"
    ```
-6. **Merge and tag** — only with the repository owner's approval to merge that PR at its
-   reviewed head, which also authorizes the tag (`AGENTS.md`): keep the change's pull request up
+6. **Merge and tag** — after Codex has reviewed the PR's final head, and only with the
+   repository owner's approval to merge that PR at its reviewed head, which also authorizes the tag (`AGENTS.md`): keep the change's pull request up
    to date with `main`, then run the full
    matrix — pushes never run it; `npm run pr:matrix -- <PR number>` does (it marks the PR
    draft, then ready: the `ready_for_review` event runs the four cells, `release-checks` and

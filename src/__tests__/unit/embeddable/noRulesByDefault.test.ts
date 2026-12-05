@@ -251,40 +251,34 @@ describe('a resolver and no rules: the information applied, nothing refused', ()
   }
 });
 
-describe('a background run’s caller: the stated value', () => {
-  const list = async (scope: { login?: string; responsible?: string }) => {
-    const { connection, lookups } = recorded(NAMED);
-    const strategy = new InMemoryBackgroundRuns();
-    const listed = mock.method(strategy, 'list');
-    const server = new EmbeddableMcpServer({
-      connection: connection as never,
-      handlersRegistry: shippedGroups(),
-      backgroundRuns: strategy,
-    });
-    const result = (await runWithRequestContext(scope, () =>
-      callTool(server, 'ListBackgroundRuns'),
-    )) as {
-      isError?: boolean;
-      content: { text: string }[];
-    };
-    assert.equal(lookups(), 0);
-    return { result, user: listed.mock.calls.at(-1)?.arguments[0].user };
-  };
-
-  for (const [_case, scope, expected] of [
-    ['responsible only', { responsible: 'resp_user' }, 'RESP_USER'],
-    ['login only', { login: 'login_user' }, 'LOGIN_USER'],
-    ['both', { responsible: 'resp_user', login: 'login_user' }, 'RESP_USER'],
-  ] satisfies [string, { login?: string; responsible?: string }, string][]) {
-    it(format('%s: nothing looked up', _case), async () => {
-      assert.equal((await list(scope)).user, expected);
-    });
+describe('a background-run list resolves no caller', () => {
+  for (const [_case, scope] of [
+    ['responsible stated', { responsible: 'resp_user' }],
+    ['login stated', { login: 'login_user' }],
+    ['nothing stated', {}],
+  ] satisfies [string, { login?: string; responsible?: string }][]) {
+    it(
+      format(
+        '%s: nothing looked up, nothing refused, asked under the session key',
+        _case,
+      ),
+      async () => {
+        process.env.SAP_USERNAME = 'process_login';
+        const { connection, lookups } = recorded(NAMED);
+        const strategy = new InMemoryBackgroundRuns();
+        const listed = mock.method(strategy, 'list');
+        const server = new EmbeddableMcpServer({
+          connection: connection as never,
+          handlersRegistry: shippedGroups(),
+          backgroundRuns: strategy,
+        });
+        const result = (await runWithRequestContext(scope, () =>
+          callTool(server, 'ListBackgroundRuns'),
+        )) as { isError?: boolean };
+        assert.equal(lookups(), 0);
+        assert.ok(!result.isError);
+        assert.equal(listed.mock.calls.at(-1)?.arguments[0], server.sessionKey);
+      },
+    );
   }
-
-  it('neither stated: system_user_unknown — the process SAP_USERNAME does not stand in', async () => {
-    process.env.SAP_USERNAME = 'process_login';
-    const none = await list({});
-    assert.equal(none.result.isError, true);
-    assert.ok(none.result.content[0].text.includes('system_user_unknown'));
-  });
 });

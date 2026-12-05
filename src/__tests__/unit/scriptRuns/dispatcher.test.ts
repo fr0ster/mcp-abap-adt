@@ -38,6 +38,7 @@ import { NO_IDLE_BOUND } from '../../../lib/state/idleBound';
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { StandServer, silent } from '../backgroundRuns/harness';
 import {
+  boundRuns,
   type FakeConnection,
   fakeRunner,
   RecordingStore,
@@ -117,7 +118,7 @@ function world(
 
 async function snapshotOf(w: World) {
   const source = await w.instance.source();
-  assert.ok('owner' in source);
+  assert.ok('snapshot' in source);
   return source;
 }
 
@@ -300,13 +301,15 @@ describe("a script's call", () => {
     const source = await snapshotOf(w);
     const events: string[] = [];
     const runner = fakeRunner(events);
+    const store = new RecordingStore(events);
+    const runs = boundRuns(store);
     const owner = new ScriptRunOwner({
-      store: new RecordingStore(events),
+      store,
       runner,
     });
     const answer = owner.start({
       instance: w.instance,
-      owner: source.owner,
+      runs,
       script: 'return 1',
       snapshot: source.snapshot,
     });
@@ -328,7 +331,7 @@ describe("a script's call", () => {
     });
     // On the run's own connection.
     assert.equal(w.seen[0]?.context.connection, w.fresh[0]);
-    await owner.stop(started.handle, source.owner, 'stop');
+    await owner.stop(started.handle, runs, 'stop');
   });
   it("dispatch after eviction: a built connection (Streamable HTTP), its session replaced from the evicted instance's settings", async () => {
     const standIn = await adtStandIn();
@@ -357,15 +360,17 @@ describe("a script's call", () => {
         ]),
       );
       const source = await server.source();
-      assert.ok('owner' in source);
+      assert.ok('snapshot' in source);
       const runner = fakeRunner(events);
+      const store = new RecordingStore(events);
+      const runs = boundRuns(store);
       const owner = new ScriptRunOwner({
-        store: new RecordingStore(events),
+        store,
         runner,
       });
       const answer = owner.start({
         instance: server,
-        owner: source.owner,
+        runs,
         script: 'return 1',
         snapshot: source.snapshot,
       });
@@ -394,7 +399,7 @@ describe("a script's call", () => {
       const second = seen[1]?.context.connection;
       assert.ok(second !== undefined);
       assert.notEqual(second, first);
-      await owner.stop(started.handle, source.owner, 'stop');
+      await owner.stop(started.handle, runs, 'stop');
     } finally {
       await standIn.close();
     }

@@ -1,11 +1,11 @@
 /**
- * An embedder's script runs (spec §5.1): `EmbeddableMcpServer` given an
+ * An embedder's script runs (spec §2.2, §5): `EmbeddableMcpServer` given an
  * owner of script runs (`scriptRuns`) serves the script-run tools — beside
- * its own registry's tools too — and the principal it states for the
- * session (`scriptRunPrincipal`) is the runs' owner's user; given none, it
- * lists no script-run tool. The owner is the embedder's, shared by every
- * instance it makes: a run started on one is read on another of the same
- * principal and not on another principal's.
+ * its own registry's tools too —; given none, it lists no script-run tool.
+ * A run is the long session's that started it, by its session key: the
+ * owner is the embedder's, shared by every instance it makes, and a run
+ * started on one instance is not seen on another — of the same SAP user,
+ * whatever principal is stated (`scriptRunPrincipal` is no longer read).
  *
  * Runs in the unit suite: injected recording connections, the runner's
  * children fakes speaking its wire (`runHarness.ts`).
@@ -26,9 +26,9 @@ import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
-import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
+import type { SessionKey } from '../../../lib/state/sessionKeys';
 import {
   compactToolSetOf,
   fullToolSet,
@@ -55,15 +55,15 @@ const COMPACT_SET = compactToolSetOf({
   modify: compactModifyEntries,
 });
 
-/** An owner over a recording store and fake children; the owners `list` was asked for. */
+/** An owner over a recording store and fake children; the session keys `list` was asked for. */
 function ownerStand() {
   const events: string[] = [];
   const store = new RecordingStore(events);
-  const listed: ScriptRunOwnerKey[] = [];
+  const listed: SessionKey[] = [];
   const list = store.list.bind(store);
-  store.list = (owner) => {
-    listed.push(owner);
-    return list(owner);
+  store.list = (key) => {
+    listed.push(key);
+    return list(key);
   };
   const runner = fakeRunner(events);
   return {
@@ -230,8 +230,8 @@ describe('an embedder’s script-run tools', () => {
   });
 });
 
-describe('an embedder’s principal', () => {
-  it('is the owner’s user: client "", the system the connection’s', async () => {
+describe('an embedder’s runs belong to the instance’s session', () => {
+  it('a list is asked under the session key alone: no principal, no SAP user', async () => {
     const { owner, listed: asked } = ownerStand();
     const client = await clientOf(
       embedded({
@@ -243,38 +243,34 @@ describe('an embedder’s principal', () => {
       const answer = await client.call('GetScriptRun', {});
       assert.equal(answer.isError, false);
       assert.equal(asked.length, 1);
-      assert.equal(asked[0]?.user, 'ALICE');
-      assert.equal(asked[0]?.client, '');
-      assert.equal(typeof asked[0]?.system, 'string');
+      assert.equal(typeof asked[0], 'string');
+      assert.equal(asked[0]?.length, 32);
     } finally {
       await client.close();
     }
   });
 
-  it('absent: the start is refused script_owner_unknown, nothing reserved', async () => {
-    const { owner, events } = ownerStand();
+  it('no stated principal is needed: the start reserves a place', async () => {
+    const { owner, events, runner } = ownerStand();
     const client = await clientOf(
       embedded({ scriptRuns: { owner, tools: 'full', scope: 'all' } }),
     );
     try {
-      const answer = await client.call('RunScript', { script: 'return 1' });
-      assert.equal(answer.isError, true);
-      assert.equal(answer.payload.error, 'script_owner_unknown');
-      assert.equal(events.includes('reserve'), false);
+      const answer = client.call('RunScript', { script: 'return 1' });
+      await until(() => runner.children.length > 0);
+      (runner.children[0] as FakeChild).ready();
+      assert.equal((await answer).isError, false);
+      assert.equal(events.includes('reserve'), true);
+      owner.killAll();
+      await until(() => owner.liveChildren() === 0);
     } finally {
       await client.close();
     }
   });
 
-  it('a run started on one instance is read on another of the same principal, not on another principal’s', async () => {
+  it('a run started on one instance is not seen on another: same SAP user, same principal', async () => {
     const stand = ownerStand();
     const starting = await clientOf(
-      embedded({
-        scriptRuns: { owner: stand.owner, tools: 'full', scope: 'all' },
-        scriptRunPrincipal: 'ALICE',
-      }),
-    );
-    const same = await clientOf(
       embedded({
         scriptRuns: { owner: stand.owner, tools: 'full', scope: 'all' },
         scriptRunPrincipal: 'ALICE',
@@ -283,7 +279,7 @@ describe('an embedder’s principal', () => {
     const other = await clientOf(
       embedded({
         scriptRuns: { owner: stand.owner, tools: 'full', scope: 'all' },
-        scriptRunPrincipal: 'BOB',
+        scriptRunPrincipal: 'ALICE',
       }),
     );
     try {
@@ -291,19 +287,22 @@ describe('an embedder’s principal', () => {
       await until(() => stand.runner.children.length > 0);
       (stand.runner.children[0] as FakeChild).ready();
       const handle = String((await answer).payload.handle);
-      const read = await same.call('GetScriptRun', { handle });
+      const read = await starting.call('GetScriptRun', { handle });
       assert.equal(read.isError, false);
       assert.equal(read.payload.handle, handle);
       const foreign = await other.call('GetScriptRun', { handle });
       assert.equal(foreign.isError, true);
       assert.equal(foreign.payload.error, 'script_run_not_available');
+      assert.deepEqual((await other.call('GetScriptRun', {})).payload, {
+        runs: [],
+      });
       // The embedder's shutdown: every child killed.
       stand.owner.killAll();
       const child = stand.runner.children[0] as FakeChild;
       assert.ok(child.kills.includes('SIGKILL'));
       await until(() => stand.owner.liveChildren() === 0);
     } finally {
-      await Promise.all([starting.close(), same.close(), other.close()]);
+      await Promise.all([starting.close(), other.close()]);
     }
   });
 });
@@ -377,7 +376,6 @@ describe('the deprecated scriptRuns beside a registry that carries script runs',
       const answer = await client.call('GetScriptRun', {});
       assert.equal(answer.isError, false);
       assert.equal(registryStand.listed.length, 1);
-      assert.equal(registryStand.listed[0]?.user, 'ALICE');
       assert.deepEqual(legacyStand.listed, []);
       assert.deepEqual(lines, [WARN]);
     } finally {

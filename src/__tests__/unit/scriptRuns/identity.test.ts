@@ -1,10 +1,11 @@
 /**
- * Who owns a script run (spec §5.1, §9 Owner): the SAP user the starting
- * session's connection authenticates as — what SAP's `systeminformation`
- * names —, never a stated responsible or a login; an embedder's stated
- * principal on an injected connection; refused before anything is
- * reserved when no system or no user can be established; a run whose own
+ * A script run's connection identity (spec §2.2 "connection identity is not
+ * ownership", §5): the SAP user the starting session's connection
+ * authenticates as — what SAP's `systeminformation` names —, never a stated
+ * responsible, a login or an embedder's principal; refused before anything
+ * is reserved when no system or no user can be established; a run whose own
  * connection authenticates as another user fails `script_owner_mismatch`.
+ * The run's owner is its session's key, never this identity.
  *
  * Runs in the unit suite: a built instance against the ADT stand-in (a
  * local HTTP server), an injected instance on recording connections.
@@ -17,12 +18,18 @@ import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestContext } from '../../../lib/requestContext';
-import { resolveScriptOwner } from '../../../lib/scriptRuns/identity';
+import { resolveScriptCaller } from '../../../lib/scriptRuns/identity';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { SCRIPT_OWNER_MISMATCH_WORDS } from '../../../lib/scriptRuns/run';
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { StandServer, silent } from '../backgroundRuns/harness';
-import { fakeRunner, RecordingStore, sapConnection, until } from './runHarness';
+import {
+  boundRuns,
+  fakeRunner,
+  RecordingStore,
+  sapConnection,
+  until,
+} from './runHarness';
 
 /** A built instance whose script-run source a case reads. */
 class BuiltServer extends StandServer {
@@ -56,11 +63,11 @@ class InjectedServer extends BaseMcpServer {
   }
 }
 
-describe('resolveScriptOwner', () => {
+describe('resolveScriptCaller', () => {
   it('refuses script_runs_unavailable without a system, asking no user', async () => {
     let asked = false;
     assert.deepEqual(
-      await resolveScriptOwner({
+      await resolveScriptCaller({
         system: undefined,
         client: '',
         user: async () => {
@@ -76,7 +83,7 @@ describe('resolveScriptOwner', () => {
   it('refuses script_owner_unknown without a user', async () => {
     for (const user of [undefined, '', '  ']) {
       assert.deepEqual(
-        await resolveScriptOwner({
+        await resolveScriptCaller({
           system: 'S',
           client: '1',
           user: async () => user,
@@ -87,7 +94,7 @@ describe('resolveScriptOwner', () => {
   });
 });
 
-describe("a built connection's owner", () => {
+describe("a built connection's identity", () => {
   it('is the SAP user its session authenticates as: a stated responsible and the login change nothing', async () => {
     const standIn = await adtStandIn();
     try {
@@ -111,9 +118,9 @@ describe("a built connection's owner", () => {
         { responsible: 'HEADER_RESPONSIBLE', login: 'HEADER_LOGIN' },
         () => server.source(),
       );
-      assert.ok('owner' in source);
-      assert.equal(source.owner.user, 'RUN_USER');
-      assert.equal(source.owner.client, '100');
+      assert.ok('snapshot' in source);
+      assert.equal(source.caller.user, 'RUN_USER');
+      assert.equal(source.caller.client, '100');
       assert.equal(source.snapshot.expectedUser, 'RUN_USER');
       await server.terminalClose();
     } finally {
@@ -140,8 +147,8 @@ describe("a built connection's owner", () => {
         },
         credential: new BasicAuthProvider('LOGIN_USER', 'secret'),
       });
-      // A start takes a resolved owner (`ScriptRunStartInput.owner`): with
-      // none, nothing can be reserved.
+      // The identity check needs a known user: with none, nothing is
+      // reserved.
       assert.deepEqual(await server.source(), {
         refused: 'script_owner_unknown',
       });
@@ -152,25 +159,25 @@ describe("a built connection's owner", () => {
   });
 });
 
-describe("an injected connection's owner", () => {
-  it("is the embedder's stated principal; the run's SAP user is compared with the starting connection's", async () => {
+describe("an injected connection's identity", () => {
+  it('is the SAP user the starting connection authenticates as: a stated principal changes nothing', async () => {
     const starting = sapConnection('starting', 'EMBEDDED_SAP');
     const server = new InjectedServer(starting, { principal: 'principal-7' });
     const source = await server.source();
-    assert.ok('owner' in source);
-    assert.deepEqual(source.owner, {
+    assert.ok('snapshot' in source);
+    assert.deepEqual(source.caller, {
       system: JSON.stringify(['http', 'https://example.com', '']),
       client: '',
-      user: 'principal-7',
+      user: 'EMBEDDED_SAP',
     });
     assert.equal(source.snapshot.expectedUser, 'EMBEDDED_SAP');
   });
 
-  it('without a stated principal: script_owner_unknown', async () => {
+  it('needs no stated principal', async () => {
     const server = new InjectedServer(sapConnection('starting', 'U'));
-    assert.deepEqual(await server.source(), {
-      refused: 'script_owner_unknown',
-    });
+    const source = await server.source();
+    assert.ok('snapshot' in source);
+    assert.equal(source.caller.user, 'U');
   });
 
   it('with neither a URL nor a stated system: script_runs_unavailable', async () => {
@@ -189,15 +196,13 @@ describe("an injected connection's owner", () => {
     registerFreshConnectionFactory(starting, async () => runs);
     const server = new InjectedServer(starting, { principal: 'p' });
     const source = await server.source();
-    assert.ok('owner' in source);
+    assert.ok('snapshot' in source);
     const runner = fakeRunner(events);
-    const owner = new ScriptRunOwner({
-      store: new RecordingStore(events),
-      runner,
-    });
+    const store = new RecordingStore(events);
+    const owner = new ScriptRunOwner({ store, runner });
     const started = await owner.start({
       instance: server,
-      owner: source.owner,
+      runs: boundRuns(store),
       script: 'return 1',
       snapshot: source.snapshot,
     });

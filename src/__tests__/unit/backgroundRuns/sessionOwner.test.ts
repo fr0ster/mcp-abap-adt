@@ -1,11 +1,9 @@
 /**
- * A background run's caller is `{ system, client, user }` (24.0.0). An
- * injected connection that answers a URL is the system `["http", <URL>, ""]`;
- * one that answers none (RFC) is the `system` its embedder states
- * (`EmbeddableMcpServerOptions.system`), and with neither background runs are
- * refused in fixed words naming `system`. A run on a fresh connection keeps
- * the identity computed from the injected one, and two systems with the same
- * client and user never share a run in one store.
+ * A background run belongs to the long session that started it (spec §2.2,
+ * §5): it is kept under the session key, never under a system, a client or
+ * a SAP user. No caller is resolved — an injected connection that answers
+ * no URL and states no system starts a run all the same —, and two sessions
+ * of the same system and SAP user never see each other's runs.
  */
 
 import assert from 'node:assert/strict';
@@ -15,21 +13,13 @@ import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { adtSystemKey } from '../../../lib/adtHeaders/systemKey';
-import { BACKGROUND_RUNS_NO_SYSTEM_WORDS } from '../../../lib/auth/serverRefusal';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
+import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { stateSystemKind } from '../../helpers/systemKind';
-import {
-  callerOn,
-  clientOf,
-  isClassRun,
-  shippedGroups,
-  silent,
-  until,
-} from './harness';
+import { clientOf, isClassRun, shippedGroups, silent, until } from './harness';
 
 beforeEach(() => {
   stateSystemKind();
@@ -68,6 +58,7 @@ async function connectionAnswering(
 }
 
 interface Stand {
+  server: EmbeddableMcpServer;
   call: (
     name: string,
     args: Record<string, unknown>,
@@ -102,6 +93,7 @@ async function embedder(
   });
   const client = await clientOf(server);
   return {
+    server,
     call: client.call,
     close: async () => {
       await client.close();
@@ -120,19 +112,24 @@ async function standIn(): Promise<AdtStandIn> {
   return stand;
 }
 
-const callerOf = (system: string) => ({ system, client: '', user: USER });
+const keyOf = (stand: Stand): SessionKey => {
+  const key = stand.server.sessionKey;
+  assert.ok(key !== undefined);
+  return key;
+};
 
-describe('the background-run caller is { system, client, user }', () => {
-  it('an injected connection answering a URL: the system is ["http", <URL>, ""]', async () => {
+describe("a background run is its session's", () => {
+  it('kept under the session key of the instance that started it', async () => {
     const stand = await standIn();
     const strategy = new InMemoryBackgroundRuns();
     const server = await embedder(stand, strategy, stand.url);
     try {
       const started = await server.call('RuntimeRunClass', RUN);
       assert.equal(started.isError, false);
-      assert.equal(
-        strategy.list(callerOf(JSON.stringify(['http', stand.url, '']))).length,
-        1,
+      const listed = strategy.list(keyOf(server));
+      assert.deepEqual(
+        listed.map((run) => run.run_handle),
+        [started.payload.run_handle],
       );
     } finally {
       await server.close();
@@ -140,143 +137,42 @@ describe('the background-run caller is { system, client, user }', () => {
     }
   });
 
-  it('an injected connection answering no URL takes the system its embedder states', async () => {
-    const stand = await standIn();
-    const strategy = new InMemoryBackgroundRuns();
-    const server = await embedder(stand, strategy, undefined, {
-      system: 'SYSTEM_A',
-    });
-    try {
-      const started = await server.call('RuntimeRunClass', RUN);
-      assert.equal(started.isError, false);
-      assert.equal(strategy.list(callerOf('SYSTEM_A')).length, 1);
-    } finally {
-      await server.close();
-      await stand.close();
-    }
-  });
-
-  it('no URL and no stated system: background runs are refused, naming system', async () => {
+  it('no URL and no stated system: the run starts — no caller is resolved', async () => {
     const stand = await standIn();
     const strategy = new InMemoryBackgroundRuns();
     const server = await embedder(stand, strategy, undefined);
     try {
       const started = await server.call('RuntimeRunClass', RUN);
-      assert.equal(started.isError, true);
-      assert.equal(started.payload.error, 'background_runs_unavailable');
-      assert.ok(
-        JSON.stringify(started.payload).includes(
-          BACKGROUND_RUNS_NO_SYSTEM_WORDS,
-        ),
-      );
-      assert.ok(BACKGROUND_RUNS_NO_SYSTEM_WORDS.includes('`system`'));
-      assert.deepStrictEqual(strategy.list(callerOf('')), []);
-    } finally {
-      await server.close();
-      await stand.close();
-    }
-  });
-
-  it("a run on a fresh connection keeps the injected connection's identity", async () => {
-    const stand = await standIn();
-    const strategy = new InMemoryBackgroundRuns();
-    const server = await embedder(stand, strategy, undefined, {
-      system: 'SYSTEM_A',
-      freshUrl: 'https://fresh.example.test',
-    });
-    try {
-      const started = await server.call('RuntimeRunClass', RUN);
       assert.equal(started.isError, false);
-      const handle = started.payload.run_handle;
-      await until(
-        () => strategy.list(callerOf('SYSTEM_A'))[0]?.state === 'finished',
-      );
-      assert.equal(strategy.list(callerOf('SYSTEM_A')).length, 1);
-      assert.deepStrictEqual(
-        strategy.list(
-          callerOf(JSON.stringify(['http', 'https://fresh.example.test', ''])),
-        ),
-        [],
-      );
-      const read = await server.call('GetBackgroundRun', {
-        run_handle: handle,
-      });
-      assert.equal(read.isError, false);
+      await until(() => strategy.list(keyOf(server))[0]?.state === 'finished');
     } finally {
       await server.close();
       await stand.close();
     }
   });
 
-  it('two systems with the same client and user never share a run in one store', async () => {
+  it('two sessions of the same system and SAP user never share a run', async () => {
     const stand = await standIn();
     const strategy = new InMemoryBackgroundRuns();
-    const a = await embedder(stand, strategy, undefined, {
-      system: 'SYSTEM_A',
-    });
-    const b = await embedder(stand, strategy, undefined, {
-      system: 'SYSTEM_B',
-    });
+    const a = await embedder(stand, strategy, stand.url);
+    const b = await embedder(stand, strategy, stand.url);
     try {
       const started = await a.call('RuntimeRunClass', RUN);
       assert.equal(started.isError, false);
-      assert.equal(strategy.list(callerOf('SYSTEM_A')).length, 1);
-      assert.deepStrictEqual(strategy.list(callerOf('SYSTEM_B')), []);
-      const read = await b.call('GetBackgroundRun', {
-        run_handle: started.payload.run_handle,
-      });
+      const handle = started.payload.run_handle;
+      assert.deepStrictEqual(strategy.list(keyOf(b)), []);
+      const read = await b.call('GetBackgroundRun', { run_handle: handle });
       assert.equal(read.isError, true);
       assert.equal(read.payload.error, 'background_run_not_available');
+      assert.deepEqual((await b.call('ListBackgroundRuns', {})).payload, {
+        runs: [],
+      });
+      await until(() => strategy.list(keyOf(a))[0]?.state === 'finished');
+      const own = await a.call('GetBackgroundRun', { run_handle: handle });
+      assert.equal(own.isError, false);
     } finally {
       await a.close();
       await b.close();
-      await stand.close();
-    }
-  });
-
-  it("a destination's system is its system key", async () => {
-    // The system names the session's user itself (callerOn's answer).
-    const stand = await adtStandIn();
-    stand.body(isClassRun, 'run output');
-    const strategy = new InMemoryBackgroundRuns();
-    const caller = await callerOn(stand, strategy, { user: 'RUN_USER' });
-    try {
-      const started = await caller.call('RuntimeRunClass', RUN);
-      assert.equal(started.isError, false);
-      const system = adtSystemKey({
-        url: stand.url,
-        client: '100',
-        authType: 'basic',
-      });
-      assert.equal(
-        strategy.list({ system, client: '100', user: 'RUN_USER' }).length,
-        1,
-      );
-    } finally {
-      await caller.close();
-      await stand.close();
-    }
-  });
-
-  it('system information goes over a connection that answers no URL', async () => {
-    const stand = await standIn();
-    const strategy = new InMemoryBackgroundRuns();
-    const server = await embedder(stand, strategy, undefined, {
-      system: 'SYSTEM_A',
-    });
-    try {
-      const started = await server.call('RuntimeRunClass', RUN);
-      assert.equal(started.isError, false);
-      // The caller's user came from the system's own answer (ABAP Cloud).
-      assert.equal(
-        stand.requests.some((r) =>
-          r.url.startsWith('/sap/bc/adt/core/http/systeminformation'),
-        ),
-        true,
-      );
-      assert.equal(strategy.list(callerOf('SYSTEM_A')).length, 1);
-    } finally {
-      await server.close();
       await stand.close();
     }
   });

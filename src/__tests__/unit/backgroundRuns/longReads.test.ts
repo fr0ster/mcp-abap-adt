@@ -21,7 +21,6 @@ import {
 } from '../../../lib/auth/serverRefusal';
 import type {
   BackgroundRunAnswer,
-  BackgroundRunCaller,
   BackgroundRunDiscarded,
   BackgroundRunListing,
   BackgroundRunRecord,
@@ -33,6 +32,7 @@ import { BackgroundRunOwner } from '../../../lib/backgroundRuns/owner';
 import { BACKGROUND_READ_CANCELLED_WORDS } from '../../../lib/backgroundRuns/run';
 import * as longCall from '../../../lib/longCall';
 import * as packageSessions from '../../../lib/packageSessions';
+import type { SessionKey } from '../../../lib/state/sessionKeys';
 import type { StandInRequest } from '../../helpers/adtStandIn';
 import { assertMatchObject } from '../../helpers/assertions';
 import {
@@ -64,24 +64,26 @@ class RecordingRuns implements IBackgroundRuns {
   private readonly runs = new Map<
     string,
     {
-      owner: string;
+      owner: SessionKey;
       run: BackgroundRunStart;
       ended?: { at: string; answer: BackgroundRunAnswer };
     }
   >();
   private next = 0;
 
-  start(
-    caller: BackgroundRunCaller,
-    run: BackgroundRunStart,
-  ): BackgroundRunStarted {
+  start(key: SessionKey, run: BackgroundRunStart): BackgroundRunStarted {
     this.next += 1;
     const handle = `recorded-${this.next}`;
-    this.runs.set(handle, { owner: caller.user, run });
+    this.runs.set(handle, { owner: key, run });
     return { handle };
   }
 
-  finish(handle: string, answer: BackgroundRunAnswer, at: string): void {
+  finish(
+    _key: SessionKey,
+    handle: string,
+    answer: BackgroundRunAnswer,
+    at: string,
+  ): void {
     this.finished.push({ handle, answer });
     const kept = this.runs.get(handle);
     if (kept !== undefined && kept.ended === undefined) {
@@ -89,12 +91,9 @@ class RecordingRuns implements IBackgroundRuns {
     }
   }
 
-  get(
-    handle: string,
-    caller: BackgroundRunCaller,
-  ): BackgroundRunRecord | undefined {
+  get(key: SessionKey, handle: string): BackgroundRunRecord | undefined {
     const kept = this.runs.get(handle);
-    if (kept === undefined || kept.owner !== caller.user) return undefined;
+    if (kept === undefined || kept.owner !== key) return undefined;
     if (kept.ended === undefined) {
       return { ...kept.run, run_handle: handle, state: 'running' };
     }
@@ -107,10 +106,10 @@ class RecordingRuns implements IBackgroundRuns {
     };
   }
 
-  list(caller: BackgroundRunCaller): BackgroundRunListing[] {
+  list(key: SessionKey): BackgroundRunListing[] {
     const listed: BackgroundRunListing[] = [];
     for (const handle of this.runs.keys()) {
-      const record = this.get(handle, caller);
+      const record = this.get(key, handle);
       if (record === undefined) continue;
       const { tool, object, started_at, run_handle } = record;
       listed.push(
@@ -129,12 +128,18 @@ class RecordingRuns implements IBackgroundRuns {
     return listed;
   }
 
-  discard(handle: string, caller: BackgroundRunCaller): BackgroundRunDiscarded {
-    const record = this.get(handle, caller);
+  discard(key: SessionKey, handle: string): BackgroundRunDiscarded {
+    const record = this.get(key, handle);
     if (record === undefined) return 'not-available';
     if (record.state === 'running') return 'running';
     this.runs.delete(handle);
     return 'discarded';
+  }
+
+  async endSession(key: SessionKey): Promise<void> {
+    for (const [handle, kept] of [...this.runs]) {
+      if (kept.owner === key) this.runs.delete(handle);
+    }
   }
 }
 
@@ -436,13 +441,13 @@ class LateGetRuns extends RecordingRuns {
     return this.gate !== undefined;
   }
   lateGet(
+    key: SessionKey,
     handle: string,
-    caller: BackgroundRunCaller,
   ):
     | Promise<BackgroundRunRecord | undefined>
     | BackgroundRunRecord
     | undefined {
-    const read = super.get(handle, caller);
+    const read = super.get(key, handle);
     const gate = this.gate;
     if (gate === undefined) return read;
     this.gate = undefined;
@@ -453,11 +458,12 @@ class LateGetRuns extends RecordingRuns {
 /** `LateGetRuns` as the server sees it: its `get` is the late one. */
 function lateStrategy(runs: LateGetRuns): IBackgroundRuns {
   return {
-    start: (caller, run) => runs.start(caller, run),
-    finish: (handle, answer, at) => runs.finish(handle, answer, at),
-    get: (handle, caller) => runs.lateGet(handle, caller),
-    list: (caller) => runs.list(caller),
-    discard: (handle, caller) => runs.discard(handle, caller),
+    start: (key, run) => runs.start(key, run),
+    finish: (key, handle, answer, at) => runs.finish(key, handle, answer, at),
+    get: (key, handle) => runs.lateGet(key, handle),
+    list: (key) => runs.list(key),
+    discard: (key, handle) => runs.discard(key, handle),
+    endSession: (key) => runs.endSession(key),
   };
 }
 
@@ -523,7 +529,7 @@ describe('the owner of the running runs', () => {
     stand = await backgroundStand();
   });
 
-  it('a discard reaching another instance of the same caller cancels the read when the host hands both one owner (Streamable HTTP, SSE), and is refused when it does not', async () => {
+  it('a discard from another session of the same SAP user is not available, whether or not the host hands both one owner; the starting session cancels its read', async () => {
     const owner = new BackgroundRunOwner();
     const first = await callerOn(
       stand.standIn,
@@ -544,14 +550,16 @@ describe('the owner of the running runs', () => {
       const held = stand.standIn.hold(isSqlRead);
       const handle = handleOf(await first.call('GetSqlQuery', SQL));
       await held.arrived;
-      const refused = await alone.call('DiscardBackgroundRun', {
-        run_handle: handle,
-      });
-      assertMatchObject(refused.payload, {
-        error: 'background_run_running',
-      });
+      for (const other of [alone, shared]) {
+        const refused = await other.call('DiscardBackgroundRun', {
+          run_handle: handle,
+        });
+        assertMatchObject(refused.payload, {
+          error: 'background_run_not_available',
+        });
+      }
       assert.equal(await listed(first, handle), 'running');
-      const cancelled = await shared.call('DiscardBackgroundRun', {
+      const cancelled = await first.call('DiscardBackgroundRun', {
         run_handle: handle,
       });
       assert.deepStrictEqual(cancelled.payload, {

@@ -31,7 +31,7 @@ import {
   ScriptStartFailure,
   START_NOT_SENT_WORDS,
 } from '../../../lib/scriptRuns/run';
-import { deferred, OWNER, type Stand, stand, turns, until } from './runHarness';
+import { deferred, type Stand, stand, turns, until } from './runHarness';
 
 /** An instance as a host builds one. */
 class ScriptServer extends BaseMcpServer {}
@@ -88,8 +88,8 @@ describe('a script run starts', () => {
     const child = s.runner.children[0];
     child?.ready();
     await until(() => s.events.includes('begin'));
-    const handle = (await s.owner.list(OWNER))[0]?.handle ?? '';
-    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    const handle = (await s.owner.list(s.runs))[0]?.handle ?? '';
+    const stopped = s.owner.stop(handle, s.runs, 'stop');
     gate.resolve();
     assert.deepEqual(await stopped, { handle, state: 'stopped' });
     const started = await answer;
@@ -99,7 +99,7 @@ describe('a script run starts', () => {
       child?.sent.some((message) => message.type === 'start'),
       false,
     );
-    const kept = await s.owner.get(handle, OWNER);
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'stopped');
     assert.equal(kept?.stopped_by, 'stop');
     // The run's connection was logged off.
@@ -117,7 +117,7 @@ describe('a script run starts', () => {
     assert.ok(s.events.includes('logoff main1'));
     assert.equal(s.store.finished[0]?.state, 'failed');
     assert.equal(
-      (await s.owner.get(started.handle, OWNER))?.error?.message,
+      (await s.owner.get(started.handle, s.runs))?.error?.message,
       SCRIPT_RUNNER_UNAVAILABLE_WORDS,
     );
   });
@@ -194,8 +194,8 @@ describe('a script run starts', () => {
     const s = stand({ connectGate: connect.promise });
     const answer = s.owner.start(s.input());
     await until(() => s.events.includes('connection'));
-    const handle = (await s.owner.list(OWNER))[0]?.handle ?? '';
-    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    const handle = (await s.owner.list(s.runs))[0]?.handle ?? '';
+    const stopped = s.owner.stop(handle, s.runs, 'stop');
     connect.resolve();
     assert.deepEqual(await stopped, { handle, state: 'stopped' });
     const started = await answer;
@@ -208,9 +208,9 @@ describe('a script run starts', () => {
     const s = stand({ connectHangs: true });
     const answer = s.owner.start(s.input());
     await until(() => s.events.includes('connection'));
-    const handle = (await s.owner.list(OWNER))[0]?.handle ?? '';
+    const handle = (await s.owner.list(s.runs))[0]?.handle ?? '';
     let settled = false;
-    const stopped = s.owner.stop(handle, OWNER, 'stop').then((value) => {
+    const stopped = s.owner.stop(handle, s.runs, 'stop').then((value) => {
       settled = true;
       return value;
     });
@@ -227,7 +227,7 @@ describe('a script run starts', () => {
     [
       'a stop',
       (s: ReturnType<typeof stand>, handle: string) =>
-        s.owner.stop(handle, OWNER, 'stop'),
+        s.owner.stop(handle, s.runs, 'stop'),
       'stop',
     ],
     [
@@ -249,16 +249,16 @@ describe('a script run starts', () => {
       const s = stand();
       const answer = s.owner.start(s.input());
       await until(() => s.runner.children.length === 1);
-      const listed = await s.owner.list(OWNER);
+      const listed = await s.owner.list(s.runs);
       assert.equal(listed.length, 1);
       assert.equal(listed[0]?.state, 'starting');
       const handle = listed[0]?.handle ?? '';
-      assert.equal((await s.owner.get(handle, OWNER))?.state, 'starting');
+      assert.equal((await s.owner.get(handle, s.runs))?.state, 'starting');
       await end(s, handle);
       const started = await answer;
       assert.ok('handle' in started);
       assert.equal(started.state, 'stopped');
-      const kept = await s.owner.get(handle, OWNER);
+      const kept = await s.owner.get(handle, s.runs);
       assert.equal(kept?.stopped_by, stoppedBy);
       // Killed with SIGKILL (the shutdown's kill is idempotent: it may come twice).
       const kills = s.runner.children[0]?.kills ?? [];
@@ -271,7 +271,7 @@ describe('a script run starts', () => {
   it('refused at the limit with nothing more reserved', async () => {
     const s = stand();
     for (let i = 0; i < 16; i += 1) {
-      await s.store.inner.reserve(OWNER, new Date().toISOString());
+      await s.store.inner.reserve(s.key, new Date().toISOString());
     }
     const refused = await s.owner.start(s.input());
     assert.deepEqual(refused, { refused: 'script_run_limit', limit: 16 });
@@ -292,7 +292,7 @@ describe('a script run starts', () => {
       const started = await answer;
       assert.ok('handle' in started);
       assert.equal(started.state, 'stopped');
-      const kept = await s.owner.get(started.handle, OWNER);
+      const kept = await s.owner.get(started.handle, s.runs);
       assert.equal(kept?.stopped_by, 'host_shutdown');
       assert.equal(s.events.includes('connection'), false);
     } finally {
@@ -326,12 +326,12 @@ describe('a script run starts', () => {
     const tools = scriptRunTools({
       owner: s.owner,
       instance: server,
+      runs: s.runs,
       source: async () => {
         s.events.push('systeminformation');
         await read.promise;
-        return { owner: OWNER, snapshot: s.snapshot };
+        return { snapshot: s.snapshot };
       },
-      caller: async () => ({ owner: OWNER }),
     });
     return { server, read, tools };
   };
@@ -348,7 +348,7 @@ describe('a script run starts', () => {
     const started = await answer;
     assert.ok('handle' in started);
     assert.equal(started.state, 'stopped');
-    const kept = await s.owner.get(started.handle, OWNER);
+    const kept = await s.owner.get(started.handle, s.runs);
     assert.equal(kept?.stopped_by, 'session_closed');
     assert.equal(s.events.includes('connection'), false);
     assert.equal(s.events.includes('fork'), false);
@@ -368,7 +368,7 @@ describe('a script run starts', () => {
     const started = await answer;
     assert.ok('handle' in started);
     assert.equal(started.state, 'stopped');
-    const kept = await s.owner.get(started.handle, OWNER);
+    const kept = await s.owner.get(started.handle, s.runs);
     assert.equal(kept?.stopped_by, 'session_closed');
     assert.equal(s.events.includes('connection'), false);
   });
@@ -388,7 +388,7 @@ describe('a script run starts', () => {
     assert.ok('handle' in started);
     assert.equal(started.state, 'running');
     assert.equal(s.events.includes('connection'), true);
-    await s.owner.stop(started.handle, OWNER, 'stop');
+    await s.owner.stop(started.handle, s.runs, 'stop');
   });
 
   it('an asynchronous store: a stop of a reservation the store already shows reaches the run, never its record', async () => {
@@ -398,16 +398,16 @@ describe('a script run starts', () => {
     const answer = s.owner.start(s.input());
     await until(() => s.events.includes('reserved'));
     // The store shows the run; its start does not hold it yet.
-    const handle = (await s.store.list(OWNER))[0]?.handle ?? '';
+    const handle = (await s.store.list(s.key))[0]?.handle ?? '';
     assert.notEqual(handle, '');
-    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    const stopped = s.owner.stop(handle, s.runs, 'stop');
     handover.resolve();
     assert.deepEqual(await stopped, { handle, state: 'stopped' });
     const started = await answer;
     assert.ok('handle' in started && started.state === 'stopped');
     // Stopped as a live run: its record kept, nothing discarded, nothing opened.
     assert.equal(s.events.includes('discard'), false);
-    assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
+    assert.equal((await s.owner.get(handle, s.runs))?.stopped_by, 'stop');
     assert.equal(s.events.includes('connection'), false);
   });
 
@@ -421,10 +421,10 @@ describe('a script run starts', () => {
     await until(
       () => s.events.filter((event) => event === 'reserved').length === 2,
     );
-    const [a, b] = (await s.store.list(OWNER)).map((run) => run.handle);
+    const [a, b] = (await s.store.list(s.key)).map((run) => run.handle);
     assert.ok(a !== undefined && b !== undefined);
     let answered: unknown;
-    const stopped = s.owner.stop(a, OWNER, 'stop').then((answer) => {
+    const stopped = s.owner.stop(a, s.runs, 'stop').then((answer) => {
       answered = answer;
       return answer;
     });
@@ -433,7 +433,7 @@ describe('a script run starts', () => {
     await until(() => answered !== undefined);
     assert.deepEqual(answered, { handle: a, state: 'stopped' });
     assert.equal(s.events.includes('discard'), false);
-    assert.equal((await s.owner.get(a, OWNER))?.stopped_by, 'stop');
+    assert.equal((await s.owner.get(a, s.runs))?.stopped_by, 'stop');
     const startedA = await answerA;
     assert.ok('handle' in startedA && startedA.state === 'stopped');
     // B, unrelated, starts as usual once handed over.
@@ -444,7 +444,7 @@ describe('a script run starts', () => {
     assert.ok('handle' in startedB && startedB.handle === b);
     assert.equal(startedB.state, 'running');
     await stopped;
-    await s.owner.stop(b, OWNER, 'stop');
+    await s.owner.stop(b, s.runs, 'stop');
   });
 
   it('an asynchronous store whose get answers after the start took the run: the stop stops the live run, never discards it', async () => {
@@ -453,10 +453,10 @@ describe('a script run starts', () => {
     s.store.handoverGates.push(handover.promise);
     const answer = s.owner.start(s.input());
     await until(() => s.events.includes('reserved'));
-    const handle = (await s.store.list(OWNER))[0]?.handle ?? '';
+    const handle = (await s.store.list(s.key))[0]?.handle ?? '';
     const got = deferred();
     s.store.getGates.push(got.promise);
-    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    const stopped = s.owner.stop(handle, s.runs, 'stop');
     await until(() => s.events.includes('got'));
     // The start takes the run and commits it while the get is pending.
     handover.resolve();
@@ -467,7 +467,7 @@ describe('a script run starts', () => {
     got.resolve();
     assert.deepEqual(await stopped, { handle, state: 'stopped' });
     assert.equal(s.events.includes('discard'), false);
-    assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
+    assert.equal((await s.owner.get(handle, s.runs))?.stopped_by, 'stop');
   });
 
   it('a start the IPC channel refuses at once: answered failed in fixed words, the run cleaned up', async () => {
@@ -484,7 +484,7 @@ describe('a script run starts', () => {
     assert.ok('handle' in started);
     assert.equal(started.state, 'failed');
     assert.deepEqual(started.error, { message: START_NOT_SENT_WORDS });
-    const kept = await s.owner.get(started.handle, OWNER);
+    const kept = await s.owner.get(started.handle, s.runs);
     assert.equal(kept?.state, 'failed');
     assert.equal(s.opened[0]?.logoffs, 1);
     assert.deepEqual(child.kills, ['SIGKILL']);
@@ -495,9 +495,9 @@ describe('a script run starts', () => {
     const s = stand({ connectGate: connect.promise });
     const answer = s.owner.start(s.input());
     await until(() => s.events.includes('connection'));
-    const handle = (await s.owner.list(OWNER))[0]?.handle ?? '';
+    const handle = (await s.owner.list(s.runs))[0]?.handle ?? '';
     // The stop's cleanup is held by the pending connect.
-    const stopped = s.owner.stop(handle, OWNER, 'stop');
+    const stopped = s.owner.stop(handle, s.runs, 'stop');
     let closed = false;
     const cut = s.owner.cutBy(s.instance, 'session_closed').then(() => {
       closed = true;
@@ -510,7 +510,7 @@ describe('a script run starts', () => {
     assert.deepEqual(await stopped, { handle, state: 'stopped' });
     await answer;
     // The first stop decided: no second stop.
-    assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
+    assert.equal((await s.owner.get(handle, s.runs))?.stopped_by, 'stop');
   });
 });
 
@@ -525,7 +525,7 @@ describe('a run built from a context, and its start failures', () => {
     const s = stand();
     const answer = s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: contextOf(s),
     });
@@ -543,7 +543,7 @@ describe('a run built from a context, and its start failures', () => {
     const s = stand();
     const started = await s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: () => {
         throw new Error('secret detail');
@@ -555,10 +555,10 @@ describe('a run built from a context, and its start failures', () => {
       message: SCRIPT_CONTEXT_UNAVAILABLE_WORDS,
     });
     assert.equal(s.events.includes('fork'), false);
-    const kept = await s.owner.get(started.handle, OWNER);
+    const kept = await s.owner.get(started.handle, s.runs);
     assert.equal(kept?.state, 'failed');
     assert.deepEqual(
-      (await s.owner.list(OWNER)).filter((r) => r.state === 'starting'),
+      (await s.owner.list(s.runs)).filter((r) => r.state === 'starting'),
       [],
     );
   });
@@ -567,7 +567,7 @@ describe('a run built from a context, and its start failures', () => {
     const s = stand();
     const started = await s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: contextOf(s, (base) => ({
         ...base,
@@ -580,14 +580,14 @@ describe('a run built from a context, and its start failures', () => {
     assert.deepEqual(started.error, {
       message: FRESH_CONNECTION_NOT_NEW_WORDS,
     });
-    assert.equal((await s.owner.get(started.handle, OWNER))?.state, 'failed');
+    assert.equal((await s.owner.get(started.handle, s.runs))?.state, 'failed');
   });
 
   it('any other rejection of connect() records the fresh-connection words', async () => {
     const s = stand();
     const started = await s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: contextOf(s, (base) => ({
         ...base,
@@ -606,7 +606,7 @@ describe('a run built from a context, and its start failures', () => {
     const s = stand();
     const started = await s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: contextOf(s, (base) => ({
         ...base,

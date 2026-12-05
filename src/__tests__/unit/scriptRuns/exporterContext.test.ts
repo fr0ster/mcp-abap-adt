@@ -54,7 +54,7 @@ import {
   type FakeChild,
   type FakeConnection,
   fakeConnection,
-  OWNER,
+  CALLER as STAND_CALLER,
   type Stand,
   sapConnection,
   stand,
@@ -62,11 +62,7 @@ import {
   until,
 } from './runHarness';
 
-const CALLER: ScriptCaller = {
-  system: OWNER.system,
-  client: OWNER.client,
-  user: OWNER.user,
-};
+const CALLER: ScriptCaller = { ...STAND_CALLER };
 
 const text = (value: string) => ({
   content: [{ type: 'text' as const, text: value }],
@@ -116,8 +112,9 @@ describe('exporterCaller', () => {
     const resolved = await exporterCaller(built);
     const system = adtSystemKey(settings);
     assert.deepEqual(resolved, {
-      owner: { system, client: '100', user: 'RUN_USER' },
-      caller: { system, client: '100', user: 'RUN_USER' },
+      system,
+      client: '100',
+      user: 'RUN_USER',
     });
     assert.equal(
       system,
@@ -131,8 +128,9 @@ describe('exporterCaller', () => {
     });
     const system = JSON.stringify(['http', 'https://h.example.invalid', '']);
     assert.deepEqual(await exporterCaller(connection), {
-      owner: { system, client: '', user: 'RUN_USER' },
-      caller: { system, client: '', user: 'RUN_USER' },
+      system,
+      client: '',
+      user: 'RUN_USER',
     });
   });
 
@@ -372,7 +370,7 @@ function exporterRun(
       const build = built(await exporterWrap(exporter));
       const answer = s.owner.start({
         instance: s.instance,
-        owner: OWNER,
+        runs: s.runs,
         script: 'return 1',
         context: (held) => {
           run = held;
@@ -562,7 +560,7 @@ describe("the exporter's run context: long reads", () => {
     await until(() => r.made.length === 2);
     // The stop ends the run — its cleanup and the source's drop included —
     // while the factory is still pending.
-    await s.owner.stop(handle, OWNER, 'stop');
+    await s.owner.stop(handle, s.runs, 'stop');
     held.resolve(late);
     await until(() => late.logoffs === 1);
     assert.equal(lateConnects, 0);
@@ -654,7 +652,7 @@ describe("the exporter's run context: connections", () => {
     const { handle, child } = await r.start();
     child.call(1, 'Echo', { text: 'a' });
     await answerTo(child, 1);
-    await s.owner.stop(handle, OWNER, 'stop');
+    await s.owner.stop(handle, s.runs, 'stop');
     assert.equal(r.made[0]?.logoffs, 1);
     assert.equal(r.from.logoffs, 0);
   });

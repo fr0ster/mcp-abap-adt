@@ -31,14 +31,7 @@ import {
   installShutdownSequence,
   logOffAtOnce,
 } from '../../../lib/shutdownSequence';
-import {
-  type FakeChild,
-  OWNER,
-  type Stand,
-  stand,
-  turns,
-  until,
-} from './runHarness';
+import { type FakeChild, type Stand, stand, turns, until } from './runHarness';
 
 /** An instance as a host builds one. */
 class ScriptServer extends BaseMcpServer {}
@@ -70,7 +63,7 @@ describe("a run's cleanup", () => {
         s.events.push('exit');
         original.call(this, code, signal);
       })(child.exit);
-    await s.owner.stop(handle, OWNER, 'stop');
+    await s.owner.stop(handle, s.runs, 'stop');
     const at = (event: string) => s.events.indexOf(event);
     assert.ok(at('exit') >= 0);
     assert.ok(at('exit') < at('logoff main1'));
@@ -81,8 +74,8 @@ describe("a run's cleanup", () => {
     const s = stand();
     const { handle, child } = await running(s);
     child.killable = false;
-    await s.owner.stop(handle, OWNER, 'stop');
-    const kept = await s.owner.get(handle, OWNER);
+    await s.owner.stop(handle, s.runs, 'stop');
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'stopped');
     assert.deepEqual(kept?.cleanup_failures, [CHILD_NOT_ENDED_WORDS]);
     // The record was kept; the child was not given up.
@@ -99,8 +92,8 @@ describe("a run's cleanup", () => {
   it('an incomplete logoff: cleanup_failures, the connection stays owned and forceClose reaches it', async () => {
     const s = stand({ logoffAnswered: false });
     const { handle } = await running(s);
-    await s.owner.stop(handle, OWNER, 'stop');
-    const kept = await s.owner.get(handle, OWNER);
+    await s.owner.stop(handle, s.runs, 'stop');
+    const kept = await s.owner.get(handle, s.runs);
     assert.deepEqual(kept?.cleanup_failures, [LOGOFF_NOT_COMPLETED_WORDS]);
     const main = s.opened[0];
     assert.ok(main !== undefined);
@@ -114,8 +107,8 @@ describe("a run's cleanup", () => {
   it('a connection without flushGoodbye: its completion is not observable — released once its logoff was written, no failure', async () => {
     const s = stand({ noFlush: true });
     const { handle } = await running(s);
-    await s.owner.stop(handle, OWNER, 'stop');
-    const kept = await s.owner.get(handle, OWNER);
+    await s.owner.stop(handle, s.runs, 'stop');
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'stopped');
     assert.equal(kept?.cleanup_failures, undefined);
     const main = s.opened[0];
@@ -131,12 +124,12 @@ describe("a run's cleanup", () => {
     child.done({ n: 1 });
     await until(() => s.store.finished.length === 1);
     await turns();
-    const answer = await s.owner.get(handle, OWNER);
+    const answer = await s.owner.get(handle, s.runs);
     assert.equal(answer?.state, 'finished');
     assert.deepEqual(answer?.result, { n: 1 });
     assert.equal(answer?.store_failure, STORE_FAILURE_WORDS);
     // Listed as ended, from the owner.
-    const listed = await s.owner.list(OWNER);
+    const listed = await s.owner.list(s.runs);
     assert.equal(listed.length, 1);
     assert.equal(listed[0]?.state, 'finished');
     assert.ok(listed[0]?.ended_at !== undefined);
@@ -144,19 +137,19 @@ describe("a run's cleanup", () => {
     assert.equal(s.store.finished.length, 1);
     // A refused discard of the held record changes nothing.
     s.store.discardAnswer = 'refused';
-    assert.deepEqual(await s.owner.stop(handle, OWNER, 'stop'), {
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
       refused: 'script_run_discard_failed',
     });
     assert.equal(
-      (await s.owner.get(handle, OWNER))?.store_failure,
+      (await s.owner.get(handle, s.runs))?.store_failure,
       STORE_FAILURE_WORDS,
     );
     s.store.discardAnswer = undefined;
-    assert.deepEqual(await s.owner.stop(handle, OWNER, 'stop'), {
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
       handle,
       state: 'discarded',
     });
-    assert.equal(await s.owner.get(handle, OWNER), undefined);
+    assert.equal(await s.owner.get(handle, s.runs), undefined);
   });
 
   it('a refused discard leaves the run readable, owned and discardable again', async () => {
@@ -165,33 +158,34 @@ describe("a run's cleanup", () => {
     child.done(5);
     await until(() => s.store.finished.length === 1);
     s.store.discardAnswer = 'refused';
-    assert.deepEqual(await s.owner.stop(handle, OWNER, 'stop'), {
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
       refused: 'script_run_discard_failed',
     });
-    assert.equal((await s.owner.get(handle, OWNER))?.result, 5);
-    assert.equal((await s.owner.list(OWNER)).length, 1);
+    assert.equal((await s.owner.get(handle, s.runs))?.result, 5);
+    assert.equal((await s.owner.list(s.runs)).length, 1);
     s.store.discardAnswer = undefined;
-    assert.deepEqual(await s.owner.stop(handle, OWNER, 'stop'), {
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
       handle,
       state: 'discarded',
     });
   });
 
-  it("another caller's handle and an unknown one answer the same: not available", async () => {
+  it("another session's handle and an unknown one answer the same: not available", async () => {
     const s = stand();
     const { handle } = await running(s);
-    const other = { ...OWNER, user: 'SOMEONE_ELSE' };
+    // Another live session of the same SAP user.
+    const other = s.otherRuns;
     assert.equal(await s.owner.get(handle, other), undefined);
     assert.deepEqual(await s.owner.list(other), []);
     assert.deepEqual(await s.owner.stop(handle, other, 'stop'), {
       refused: 'script_run_not_available',
     });
-    assert.deepEqual(await s.owner.stop('UNKNOWN', OWNER, 'stop'), {
+    assert.deepEqual(await s.owner.stop('UNKNOWN', s.runs, 'stop'), {
       refused: 'script_run_not_available',
     });
     // Nothing happened to the run.
-    assert.equal((await s.owner.get(handle, OWNER))?.state, 'running');
-    await s.owner.stop(handle, OWNER, 'stop');
+    assert.equal((await s.owner.get(handle, s.runs))?.state, 'running');
+    await s.owner.stop(handle, s.runs, 'stop');
   });
 
   it('the connection latch refuses a connection asked after the stop', async () => {
@@ -199,7 +193,7 @@ describe("a run's cleanup", () => {
     const { handle, child } = await running(s);
     child.call(1, 'LateOpen', {});
     await until(() => s.events.includes('tool LateOpen'));
-    await s.owner.stop(handle, OWNER, 'stop');
+    await s.owner.stop(handle, s.runs, 'stop');
     s.gate.resolve();
     await until(
       () =>
@@ -220,7 +214,7 @@ describe("a run's cleanup", () => {
     assert.ok(s.events.includes('logoff lock'));
     assert.ok(s.events.includes('logoff main1'));
     assert.equal(
-      (await s.owner.get(handle, OWNER))?.cleanup_failures,
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
       undefined,
     );
   });
@@ -235,11 +229,11 @@ describe("a run's cleanup", () => {
       close: async () => undefined,
       cutScriptRuns: () => s.owner.cutBy(mine, 'session_closed'),
     });
-    const cut = await s.owner.get(a.handle, OWNER);
+    const cut = await s.owner.get(a.handle, s.runs);
     assert.equal(cut?.state, 'stopped');
     assert.equal(cut?.stopped_by, 'session_closed');
-    assert.equal((await s.owner.get(b.handle, OWNER))?.state, 'running');
-    await s.owner.stop(b.handle, OWNER, 'stop');
+    assert.equal((await s.owner.get(b.handle, s.runs))?.state, 'running');
+    await s.owner.stop(b.handle, s.runs, 'stop');
   });
 
   it('the shutdown sequence stops every run and kills every child at its start, and again when forced', async () => {
@@ -263,7 +257,7 @@ describe("a run's cleanup", () => {
       // In the trigger's tick: the run stopped, its child killed.
       assert.ok(child.kills.length >= 1);
       await until(() => s.store.finished.length === 1);
-      const kept = await s.owner.get(handle, OWNER);
+      const kept = await s.owner.get(handle, s.runs);
       assert.equal(kept?.stopped_by, 'host_shutdown');
       assert.deepEqual(kept?.cleanup_failures, [CHILD_NOT_ENDED_WORDS]);
       const before = child.kills.length;
@@ -303,13 +297,13 @@ describe("a run's cleanup", () => {
       await client.close();
       if (endsSession) {
         await until(() => s.store.finished.length === 1);
-        const kept = await s.owner.get(handle, OWNER);
+        const kept = await s.owner.get(handle, s.runs);
         assert.equal(kept?.state, 'stopped');
         assert.equal(kept?.stopped_by, 'session_closed');
       } else {
         await turns();
-        assert.equal((await s.owner.get(handle, OWNER))?.state, 'running');
-        await s.owner.stop(handle, OWNER, 'stop');
+        assert.equal((await s.owner.get(handle, s.runs))?.state, 'running');
+        await s.owner.stop(handle, s.runs, 'stop');
         await server.close();
       }
     });

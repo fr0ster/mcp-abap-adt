@@ -4,12 +4,10 @@
  * their own — the option no longer merges into a module-global context, so
  * the second instance does not overwrite the first, and the process
  * context is untouched. A request's own value (a header's scope) still wins.
- * On a connection the host injected it names a background run's caller too.
  */
 
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, it, mock } from 'node:test';
-import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
+import { afterEach, beforeEach, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
@@ -20,7 +18,6 @@ import {
   getSystemContext,
   resetSystemContextCache,
 } from '../../../lib/systemContext';
-import { shippedGroups } from '../backgroundRuns/harness';
 
 /** A tool answering the responsible and master system a create would send. */
 const contextProbe = new CompositeHandlersRegistry([
@@ -99,34 +96,4 @@ it('two instances each create under their own responsible', async () => {
   assert.deepStrictEqual(await probe(second), { responsible: 'SECOND_USER' });
   // The process context is not the option's.
   assert.deepStrictEqual(getSystemContext(), {});
-});
-
-it("names a background run's caller on an injected connection", async () => {
-  const strategy = new InMemoryBackgroundRuns();
-  const listed = mock.method(strategy, 'list');
-  const server = new EmbeddableMcpServer({
-    connection: {
-      getBaseUrl: async () => 'https://system.example.invalid',
-      makeAdtRequest: async () => ({ status: 200, data: '' }),
-    } as never,
-    handlersRegistry: shippedGroups(),
-    backgroundRuns: strategy,
-    systemContext: { responsible: 'owner_user' },
-  });
-  const tools = (
-    server as unknown as {
-      _registeredTools: Record<
-        string,
-        {
-          handler: (
-            args: unknown,
-          ) => Promise<{ isError?: boolean; content: { text: string }[] }>;
-        }
-      >;
-    }
-  )._registeredTools;
-  const result = await tools.ListBackgroundRuns.handler({});
-  assert.ok(!result.content[0]?.text.includes('system_user_unknown'));
-  assert.ok(!result.isError);
-  assert.equal(listed.mock.calls.at(-1)?.arguments[0].user, 'OWNER_USER');
 });

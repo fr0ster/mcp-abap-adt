@@ -66,10 +66,10 @@ import { defaultSystemContextResolver } from '../../../lib/requestSystemResoluti
 import type {
   IScriptRuns,
   ScriptRunAnswer,
-  ScriptRunOwnerKey,
 } from '../../../lib/scriptRuns/contract';
 import { sapUserOf } from '../../../lib/scriptRuns/identity';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { fullToolSet } from '../../../lib/toolSet';
 import type { SystemKind } from '../../helpers/servedTools';
 import { getTestDestination } from '../helpers/authHelpers';
@@ -137,35 +137,40 @@ class ObservedScriptRuns implements IScriptRuns {
     return this.endOf(handle).promise;
   }
 
-  reserve(owner: ScriptRunOwnerKey, startedAt: string) {
-    return this.kept.reserve(owner, startedAt);
+  reserve(key: SessionKey, startedAt: string) {
+    return this.kept.reserve(key, startedAt);
   }
 
-  begin(handle: string) {
-    return this.kept.begin(handle);
+  begin(key: SessionKey, handle: string) {
+    return this.kept.begin(key, handle);
   }
 
   async finish(
+    key: SessionKey,
     handle: string,
     answer: ScriptRunAnswer,
   ): Promise<'kept' | 'refused'> {
     try {
-      return await this.kept.finish(handle, answer);
+      return await this.kept.finish(key, handle, answer);
     } finally {
       this.endOf(handle).resolve();
     }
   }
 
-  get(handle: string, owner: ScriptRunOwnerKey) {
-    return this.kept.get(handle, owner);
+  get(key: SessionKey, handle: string) {
+    return this.kept.get(key, handle);
   }
 
-  list(owner: ScriptRunOwnerKey) {
-    return this.kept.list(owner);
+  list(key: SessionKey) {
+    return this.kept.list(key);
   }
 
-  discard(handle: string, owner: ScriptRunOwnerKey) {
-    return this.kept.discard(handle, owner);
+  discard(key: SessionKey, handle: string) {
+    return this.kept.discard(key, handle);
+  }
+
+  endSession(key: SessionKey) {
+    return this.kept.endSession(key);
   }
 }
 

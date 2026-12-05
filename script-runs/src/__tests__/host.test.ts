@@ -9,9 +9,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
+import type { SessionKey } from '@mcp-abap-adt/lib/state';
 import * as scriptRuns from '../index';
 
-const OWNER = { system: 'SYS', client: '100', user: 'HOST_USER' };
+const KEY = 'a'.repeat(32) as SessionKey;
 
 /** Runs `body` as on a Node without `--permission`. */
 function withoutPermission<T>(body: () => T): T {
@@ -34,8 +35,8 @@ describe('scriptRunOwner', () => {
   it('is an owner over the in-memory store, the handles under the given prefix', async () => {
     const owner = scriptRuns.scriptRunOwner({ prefix: 'node-a.' });
     assert.ok(owner instanceof ScriptRunOwner);
-    // The store behind it keeps runs per owner; an empty one lists none.
-    assert.deepEqual(await owner.list(OWNER), []);
+    // The store behind it keeps runs per session; an empty one lists none.
+    assert.deepEqual(await owner.store.list(KEY), []);
     assert.equal(owner.liveChildren(), 0);
   });
 

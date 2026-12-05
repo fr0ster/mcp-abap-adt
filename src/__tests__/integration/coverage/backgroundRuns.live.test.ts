@@ -71,7 +71,6 @@ import { readOnlyToolSet as compactReadOnlyToolSet } from '../../../../compact-r
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type {
   BackgroundRunAnswer,
-  BackgroundRunCaller,
   BackgroundRunStart,
   IBackgroundRuns,
 } from '../../../lib/backgroundRuns/contract';
@@ -80,6 +79,7 @@ import { systemKindOf } from '../../../lib/connectionFactory';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
+import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
   fullReadOnlyToolSet,
@@ -158,30 +158,35 @@ class ObservedRuns implements IBackgroundRuns {
     return this.finishes.get(handle) ?? 0;
   }
 
-  start(caller: BackgroundRunCaller, run: BackgroundRunStart) {
-    return this.kept.start(caller, run);
+  start(key: SessionKey, run: BackgroundRunStart) {
+    return this.kept.start(key, run);
   }
 
   async finish(
+    key: SessionKey,
     handle: string,
     answer: BackgroundRunAnswer,
     finishedAt: string,
   ): Promise<void> {
-    await this.kept.finish(handle, answer, finishedAt);
+    await this.kept.finish(key, handle, answer, finishedAt);
     this.finishes.set(handle, this.finishCount(handle) + 1);
     this.endOf(handle).resolve();
   }
 
-  get(handle: string, caller: BackgroundRunCaller) {
-    return this.kept.get(handle, caller);
+  get(key: SessionKey, handle: string) {
+    return this.kept.get(key, handle);
   }
 
-  list(caller: BackgroundRunCaller) {
-    return this.kept.list(caller);
+  list(key: SessionKey) {
+    return this.kept.list(key);
   }
 
-  discard(handle: string, caller: BackgroundRunCaller) {
-    return this.kept.discard(handle, caller);
+  discard(key: SessionKey, handle: string) {
+    return this.kept.discard(key, handle);
+  }
+
+  endSession(key: SessionKey) {
+    return this.kept.endSession(key);
   }
 }
 

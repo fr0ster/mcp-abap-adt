@@ -2,8 +2,10 @@
  * `HandlerExporterOptions.scriptRuns` on `getHandlerEntries()` (spec §3,
  * §4.0, §4.1, §4.4, §6, §7): the three script-run tools handed out beside
  * the others, wrapped as every entry is; a run's calls reach exactly the
- * entries handed out, on connections the run owns; the caller and owner key
- * read from SAP on the call's connection; a run bound to no session.
+ * entries handed out, on connections the run owns; the caller (the run's
+ * connection identity) read from SAP on the call's connection; a run bound
+ * to the long session of the entry list it was started through (spec §2.2,
+ * §5), ended by `endSession(entries)`.
  *
  * Runs in the unit suite on a fake runner child (`scriptRuns/runHarness.ts`)
  * and fake connections; nothing leaves the process.
@@ -47,13 +49,6 @@ import {
 
 const SCRIPT_TOOLS = ['RunScript', 'StopScript', 'GetScriptRun'];
 
-/** The owner key of a connection that is not lib-built, at `recordingConnection`'s URL. */
-const KEY = {
-  system: JSON.stringify(['http', 'https://example.com', '']),
-  client: '',
-  user: 'RUN_USER',
-};
-
 const admitAll: IScriptTools = { admit: () => ({ allowed: true }) };
 
 function names(exporter: HandlerExporter): string[] {
@@ -77,6 +72,8 @@ function documentOf(answer: unknown): Record<string, unknown> {
 
 interface Served {
   exporter: HandlerExporter;
+  /** The entry list the calls go through: one long session. */
+  entries: HandlerEntry[];
   /** The run's connections, from the factory, in order. */
   made: FakeConnection[];
   /** Calls the tool `name` on `connection` (the starting call's). */
@@ -119,13 +116,15 @@ function served(
         }),
     },
   });
-  const call: Served['call'] = (name, args, connection) =>
-    entryOf(exporter, name).call(
-      { connection, logger: noopLogger },
-      args as never,
-    );
+  const entries = exporter.getHandlerEntries();
+  const call: Served['call'] = (name, args, connection) => {
+    const entry = entries.find((e) => e.toolDefinition.name === name);
+    assert.ok(entry !== undefined, `${name} is handed out`);
+    return entry.call({ connection, logger: noopLogger }, args as never);
+  };
   return {
     exporter,
+    entries,
     made,
     call,
     start: async (from) => {
@@ -391,33 +390,42 @@ describe('a run started on getHandlerEntries', () => {
     assert.deepEqual(sent(from), []);
   });
 
-  it("another caller's handle is not available on GetScriptRun and StopScript", async () => {
+  it("another entry list's session does not see the run: its handle and an unknown one answer alike", async () => {
     const s = stand();
     const r = served(s);
     const { handle } = await r.start(sapConnection('from', 'RUN_USER'));
-    const other = sapConnection('other', 'SOMEONE_ELSE');
+    const elsewhere = r.exporter.getHandlerEntries();
+    const other = sapConnection('other', 'RUN_USER');
+    const callThere = (name: string, args: Record<string, unknown>) => {
+      const entry = elsewhere.find((e) => e.toolDefinition.name === name);
+      assert.ok(entry !== undefined);
+      return entry.call(
+        { connection: other, logger: noopLogger },
+        args as never,
+      );
+    };
     for (const [tool, args] of [
       ['GetScriptRun', { handle }],
       ['StopScript', { handle }],
       ['GetScriptRun', { handle: 'T-unknown' }],
     ] as const) {
       await assert.rejects(
-        r.call(tool, args, other),
+        callThere(tool, args),
         (thrown) =>
           thrown instanceof ServerRefusal &&
           thrown.serverRefusal === 'script_run_not_available',
       );
     }
-    const listed = documentOf(await r.call('GetScriptRun', {}, other));
+    const listed = documentOf(await callThere('GetScriptRun', {}));
     assert.deepEqual(listed.runs, []);
+    await r.call('StopScript', { handle }, other);
   });
 
-  it("the owner is SAP's user on the call's connection, no stated principal: another connection of the same user reads and stops the run", async () => {
+  it("the run is the entry list's session's, not a SAP user's: a connection of another user in that session reads and stops it", async () => {
     const s = stand();
     const r = served(s);
     const { handle } = await r.start(sapConnection('from', 'run_user'));
-    assert.equal(s.store.inner.list(KEY).length, 1);
-    const again = sapConnection('again', 'RUN_USER');
+    const again = sapConnection('again', 'SOMEONE_ELSE');
     const read = documentOf(await r.call('GetScriptRun', { handle }, again));
     assert.equal(read.state, 'running');
     const stopped = documentOf(await r.call('StopScript', { handle }, again));
@@ -529,17 +537,28 @@ describe('a run started on getHandlerEntries', () => {
     }
   });
 
-  it('no session_closed path: the exporter has no close that cuts its runs', () => {
-    const source = fs.readFileSync(
-      path.resolve(
-        repositoryRoot(__dirname),
-        'src/lib/handlers/HandlerExporter.ts',
-      ),
-      'utf8',
+  it('endSession(entries) stops its executing runs session_closed, drops its records, and refuses its later calls', async () => {
+    const s = stand();
+    const r = served(s);
+    const from = sapConnection('from', 'RUN_USER');
+    const { handle, child } = await r.start(from);
+    await r.exporter.endSession(r.entries);
+    // Its run stopped (its child killed, nothing of it held), then the
+    // store told to drop the session; its terminal record was refused, as
+    // the session had ended: nothing of the key is kept.
+    assert.ok(child.kills.includes('SIGKILL'));
+    assert.equal(s.owner.liveChildren(), 0);
+    assert.ok(s.events.includes('end session'));
+    assert.deepEqual(s.store.finished, []);
+    await assert.rejects(
+      r.call('GetScriptRun', { handle }, from),
+      (thrown) =>
+        thrown instanceof ServerRefusal &&
+        thrown.serverRefusal === 'state_unavailable',
     );
-    assert.equal(source.includes('session_closed'), false);
-    assert.equal(source.includes('cutBy('), false);
-    assert.equal(source.includes('closeInstance('), false);
+    // A second end, and one of an entry list no session began, do nothing.
+    await r.exporter.endSession(r.entries);
+    await r.exporter.endSession([]);
   });
 });
 
@@ -589,35 +608,28 @@ describe('a start refused before anything is reserved', () => {
   });
 });
 
-describe("GetScriptRun and StopScript follow the call's signal", () => {
+describe('GetScriptRun and StopScript resolve no caller', () => {
   for (const [tool, args] of [
     ['GetScriptRun', { handle: 'T-any' }],
     ['GetScriptRun', {}],
     ['StopScript', { handle: 'T-any' }],
   ] as const) {
-    it(`${tool} ${JSON.stringify(args)}: an abort while the caller's systeminformation read hangs answers The request was cancelled. at once`, async () => {
+    it(`${tool} ${JSON.stringify(args)}: answered under the session's key, nothing sent on the call's connection`, async () => {
       const s = stand();
       const r = served(s);
       const { handle } = await r.start(sapConnection('from', 'RUN_USER'));
       const other = sapConnection('other', 'RUN_USER');
-      const asked = deferred();
-      const held = deferred<never>();
+      let sent = 0;
       other.makeAdtRequest = (async () => {
-        asked.resolve();
-        return held.promise;
+        sent += 1;
+        throw new Error('nothing is sent');
       }) as IAbapConnection['makeAdtRequest'];
-      const controller = new AbortController();
-      const answered = runWithRequestSignal(controller.signal, () =>
-        r.call(tool, 'handle' in args ? { handle } : args, other),
-      );
-      const rejected = assert.rejects(answered, {
-        message: 'The request was cancelled.',
-      });
-      await asked.promise;
-      controller.abort();
-      // The hanging read never settles: the answer does not wait for it.
-      await rejected;
-      assert.equal(s.store.finished.length, 0);
+      await r.call(tool, 'handle' in args ? { handle } : args, other);
+      assert.equal(sent, 0);
+      if (tool !== 'StopScript') {
+        await r.call('StopScript', { handle }, other);
+      }
+      await until(() => s.store.finished.length === 1);
     });
   }
 });

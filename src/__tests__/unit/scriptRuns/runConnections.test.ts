@@ -45,7 +45,6 @@ import {
   deferred,
   type FakeConnection,
   fakeConnection,
-  OWNER,
   type Stand,
   sapConnection,
   stand,
@@ -103,7 +102,7 @@ describe("a run's first connection from the factory", () => {
     const run = sourced(s, from, async () => other);
     const started = await s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: run.context,
     });
@@ -122,7 +121,7 @@ describe("a run's first connection from the factory", () => {
     const run = sourced(s, from, async () => elsewhere('main', 'run_user'));
     const answer = s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: run.context,
     });
@@ -149,7 +148,7 @@ describe("a run's first connection from the factory", () => {
     });
     const answer = s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: run.context,
     });
@@ -179,7 +178,7 @@ describe('a connection that is not a new one', () => {
     const run = sourced(s, from, async (given) => given);
     const started = await s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: run.context,
     });
@@ -202,7 +201,7 @@ describe('a connection that is not a new one', () => {
     const run = sourced(s, from, async () => pooled);
     const started = await s.owner.start({
       instance: s.instance,
-      owner: OWNER,
+      runs: s.runs,
       script: 'return 1',
       context: run.context,
     });

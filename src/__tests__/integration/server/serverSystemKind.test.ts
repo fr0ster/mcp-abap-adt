@@ -43,7 +43,6 @@ import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { McpResult } from '../../../lib/answer';
 import type {
   BackgroundRunAnswer,
-  BackgroundRunCaller,
   BackgroundRunStart,
   IBackgroundRuns,
 } from '../../../lib/backgroundRuns/contract';
@@ -51,6 +50,7 @@ import { systemKindOf } from '../../../lib/connectionFactory';
 import { credentialFromSapConfig } from '../../../lib/credentialSources';
 import type { SapEnvironment } from '../../../lib/handlers/interfaces';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
+import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { type AbapSystemKind, statedSystemKind } from '../../../lib/systemKind';
 import { getTestDestination } from '../helpers/authHelpers';
 import {
@@ -111,29 +111,34 @@ class ObservedRuns implements IBackgroundRuns {
     return this.endOf(handle).promise;
   }
 
-  start(caller: BackgroundRunCaller, run: BackgroundRunStart) {
-    return this.kept.start(caller, run);
+  start(key: SessionKey, run: BackgroundRunStart) {
+    return this.kept.start(key, run);
   }
 
   async finish(
+    key: SessionKey,
     handle: string,
     answer: BackgroundRunAnswer,
     finishedAt: string,
   ): Promise<void> {
-    await this.kept.finish(handle, answer, finishedAt);
+    await this.kept.finish(key, handle, answer, finishedAt);
     this.endOf(handle).resolve();
   }
 
-  get(handle: string, caller: BackgroundRunCaller) {
-    return this.kept.get(handle, caller);
+  get(key: SessionKey, handle: string) {
+    return this.kept.get(key, handle);
   }
 
-  list(caller: BackgroundRunCaller) {
-    return this.kept.list(caller);
+  list(key: SessionKey) {
+    return this.kept.list(key);
   }
 
-  discard(handle: string, caller: BackgroundRunCaller) {
-    return this.kept.discard(handle, caller);
+  discard(key: SessionKey, handle: string) {
+    return this.kept.discard(key, handle);
+  }
+
+  endSession(key: SessionKey) {
+    return this.kept.endSession(key);
   }
 }
 

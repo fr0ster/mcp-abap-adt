@@ -85,18 +85,16 @@ async function embedder(factory: () => Promise<IAbapConnection>) {
     backgroundRuns: strategy,
     systemContextResolver: defaultSystemContextResolver,
   });
+  // The instance's session key, read before any close retires it.
+  const key = server.sessionKey;
+  assert.ok(key !== undefined);
   const client = await clientOf(server);
   return {
     server,
     strategy,
     client,
-    /** The runs the strategy keeps for the instance's caller. */
-    kept: () =>
-      strategy.list({
-        system: JSON.stringify(['http', standIn.url, '']),
-        client: '',
-        user: 'EMBEDDED_USER',
-      }),
+    /** The runs the strategy keeps for the instance's session. */
+    kept: () => strategy.list(key),
     close: async () => {
       await client.close();
       await (built as unknown as { disconnect(): Promise<void> })
@@ -133,7 +131,6 @@ describe('a background run being born', () => {
       await new Promise((resolve) => setImmediate(resolve));
       // One logoff, no second; the run never kept, nothing owned.
       assert.deepStrictEqual(events, ['connect', 'disconnect', 'connected']);
-      assert.deepStrictEqual(ownedConnections(stand.strategy), []);
       assert.equal(ownedConnections().includes(fresh), false);
       assert.deepStrictEqual(stand.kept(), []);
     } finally {
@@ -166,7 +163,6 @@ describe('a background run being born', () => {
       // Nothing was sent on it: no connect, only its end.
       assert.deepStrictEqual(events, ['disconnect']);
       assert.deepStrictEqual(stand.kept(), []);
-      assert.deepStrictEqual(ownedConnections(stand.strategy), []);
       assert.equal(ownedConnections().includes(fresh), false);
     } finally {
       connect.resolve();

@@ -254,6 +254,7 @@ import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import { HeldLocks } from '../lib/state/heldLocks.js';
 import {
   InstanceState,
+  STATE_UNAVAILABLE_WORDS,
   type StateLogger,
   stateLoggerOf,
 } from '../lib/state/InstanceState.js';
@@ -264,6 +265,7 @@ import {
   type RetiredSession,
   type SessionKey,
 } from '../lib/state/sessionKeys.js';
+import { callCreatesState } from '../lib/state/stateCreation.js';
 import { withStateHandle } from '../lib/state/stateHandleArgument.js';
 import {
   getStatedSystemContext,
@@ -279,6 +281,7 @@ import {
 import { readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
 import {
+  type CallAnswer,
   type CallSite,
   callHandler,
   executeValidated,
@@ -597,6 +600,14 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** The key of the long session this instance serves while it lasts; none outside one. */
   private currentSessionKey: SessionKey | undefined;
+
+  /**
+   * Whether the request this instance serves now carried a `state_handle`
+   * (Streamable HTTP: the argument or the `x-mcp-state-handle` header), set
+   * by the host per request (`useRequestHandle`). The host serves one
+   * request at a time per instance.
+   */
+  private requestCarriesHandle = false;
 
   /** The ends of the long sessions that ended without the instance close (the idle bound), every one. */
   private sessionEnding: Promise<void> | undefined;
@@ -1391,6 +1402,62 @@ export abstract class BaseMcpServer extends McpServer {
   protected setConnectionContext(context: ConnectionContext): void {
     systemContextFromConfiguration();
     this.connectionContext = context;
+  }
+
+  /**
+   * Whether the request this instance serves now carried a `state_handle`
+   * (spec §1.2): set by a host whose instances last one request each
+   * (Streamable HTTP) before the request is dispatched. Read only where the
+   * instance has a `longSession`.
+   */
+  protected setRequestHandle(carried: boolean): void {
+    this.requestCarriesHandle = carried;
+  }
+
+  /**
+   * Whether this instance serves an open long session now: its key is live
+   * (spec §1.1). A Streamable HTTP host routes a handle only to an instance
+   * that does.
+   */
+  inLongSession(): boolean {
+    return this.currentSessionKey !== undefined;
+  }
+
+  /**
+   * Whether a call runs inside a long session: on stdio and SSE (no
+   * `longSession`: the instance is its long session) always; on Streamable
+   * HTTP when the request carried a handle and the instance's long session
+   * is open.
+   */
+  private callInLongSession(): boolean {
+    if (this.longSession === undefined) return true;
+    return this.requestCarriesHandle && this.inLongSession();
+  }
+
+  /**
+   * The long session's admission (spec §1.2), Streamable HTTP's only: a
+   * call whose handle reached an instance with no open long session (an
+   * instance the idle bound ended, kept for a retry) gets the unavailable
+   * answer the pool gives an unknown handle, never run as a call without
+   * one; a call without a handle that creates state (`callCreatesState`)
+   * is refused `long_session_required`. Nothing is sent either way.
+   */
+  private sessionAdmission(
+    entry: HandlerEntry,
+    args: ToolArgs,
+  ): CallAnswer | undefined {
+    if (this.longSession === undefined) return undefined;
+    if (this.requestCarriesHandle) {
+      return this.inLongSession()
+        ? undefined
+        : {
+            content: [{ type: 'text', text: STATE_UNAVAILABLE_WORDS }],
+            isError: true,
+          };
+    }
+    return callCreatesState(entry, args)
+      ? this.refusalAnswer(new ServerRefusal('long_session_required'))
+      : undefined;
   }
 
   /**
@@ -3250,6 +3317,10 @@ export abstract class BaseMcpServer extends McpServer {
     if (background === null) throw new Error(BACKGROUND_INVALID_WORDS);
     if (this.backgroundRuns === undefined) return false;
     if (this.longToolsInTheCall.has(tool)) return false;
+    // Outside a long session (Streamable HTTP without a handle) the default
+    // runs in the call; an explicit `true` there was refused before
+    // (`long_session_required`), never converted.
+    if (!this.callInLongSession()) return false;
     if (this.batchOpenFor(tool) && !this.inDebuggerBatch(tool)) return false;
     return background;
   }
@@ -3821,6 +3892,7 @@ export abstract class BaseMcpServer extends McpServer {
         start: (tool, kind, call, context, args, signal) =>
           this.startBackground(tool, kind, call, context, args, signal),
       },
+      sessionAdmission: (entry, args) => this.sessionAdmission(entry, args),
       runConnectionless: (call, args, signal) =>
         this.runConnectionless(call, args, signal),
       connections: {

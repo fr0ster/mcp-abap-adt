@@ -56,6 +56,7 @@ export type ServerRefusalCode =
   | 'envelope_not_recordable'
   | 'envelope_node_structure'
   | 'long_session_unavailable'
+  | 'long_session_required'
   | 'state_unavailable'
   | 'connection_provider_failed'
   | 'no_connection'
@@ -342,6 +343,13 @@ export const BATCH_MODE_UNAVAILABLE_WORDS =
   'batch mode is not available here: the host gave this server none';
 
 /**
+ * A call that creates caller-visible state, made over Streamable HTTP
+ * without a long session's handle (spec §1.2): refused, nothing sent.
+ */
+export const LONG_SESSION_REQUIRED_WORDS =
+  'open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle';
+
+/**
  * The session tools on an instance whose host keeps no long session for it
  * (only the Streamable HTTP server gives one).
  */
@@ -593,6 +601,7 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   envelopes_unavailable: ENVELOPES_UNAVAILABLE_WORDS,
   envelope_unavailable: ENVELOPE_UNAVAILABLE_WORDS,
   long_session_unavailable: LONG_SESSION_UNAVAILABLE_WORDS,
+  long_session_required: LONG_SESSION_REQUIRED_WORDS,
   state_unavailable: STATE_ENDED_WORDS,
   connection_provider_failed: CONNECTION_PROVIDER_FAILED_WORDS,
   abapgit_not_served: ABAPGIT_NOT_SERVED_WORDS,

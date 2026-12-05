@@ -377,6 +377,8 @@ export function detachedContext(
       start: () =>
         Promise.reject(new ServerRefusal('background_runs_unavailable')),
     },
+    // A run's call is inside the long session that started the run.
+    sessionAdmission: () => undefined,
     runConnectionless: async (call, args, signal) => {
       if (snapshot.resources === undefined) {
         return refused(scriptExcludedWords('a connectionless tool'));

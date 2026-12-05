@@ -75,6 +75,7 @@ export type FailureCode =
   | 'envelope_not_recordable'
   | 'envelope_node_structure'
   | 'long_session_unavailable'
+  | 'long_session_required'
   | 'state_unavailable'
   | 'connection_provider_failed'
   | 'no_connection'

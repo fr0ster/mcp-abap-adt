@@ -36,8 +36,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The workflows come only from main: before anything else, a pull request
+  # that changes .github/workflows/ fails the run — so merge-ready cannot be
+  # green — unless its head branch is ci/* (a branch made with the owner's
+  # approval only to change CI). For any other pull request this file is
+  # main's own (the PR did not change it), so the PR cannot remove this job.
+  # The decision is scripts/ci/workflow-guard.ts (atMerge), the same as the
+  # pre-push hook's: the merge commit (github.sha) against its first parent,
+  # the base.
+  workflows-from-main:
+    name: workflows-from-main
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the merge commit and its base
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Node 24 runs the TypeScript script as it is (type stripping); it
+      # needs no dependency, so nothing is installed.
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Refuse a change to the workflows from a branch not ci/*
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.atMergeMain())"
+
   build-and-test:
     name: build-and-test (${{ matrix.os }}, ${{ matrix.node-version }})
+    needs: workflows-from-main
     if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
@@ -270,6 +305,7 @@ jobs:
   # only be built once the release is published.
   release-checks:
     name: release-checks
+    needs: workflows-from-main
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -416,6 +452,7 @@ jobs:
   # only; merge-ready needs it.
   meaning-vectors:
     name: meaning-vectors
+    needs: workflows-from-main
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -512,7 +549,7 @@ jobs:
   # of the pull request.
   merge-ready:
     name: merge-ready
-    needs: [build-and-test, release-checks, meaning-vectors]
+    needs: [workflows-from-main, build-and-test, release-checks, meaning-vectors]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -532,13 +569,14 @@ jobs:
 
       - name: Require the full matrix, every job successful
         env:
+          WORKFLOWS: ${{ needs.workflows-from-main.result }}
           MATRIX: ${{ needs.build-and-test.result }}
           RELEASE: ${{ needs.release-checks.result }}
           MEANING: ${{ needs.meaning-vectors.result }}
         shell: bash
         run: |
-          if [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then
-            echo "::error::build-and-test: $MATRIX, release-checks: $RELEASE, meaning-vectors: $MEANING — every job must succeed"
+          if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then
+            echo "::error::workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, release-checks: $RELEASE, meaning-vectors: $MEANING — every job must succeed"
             exit 1
           fi
           echo "The four cells, release-checks and meaning-vectors passed."

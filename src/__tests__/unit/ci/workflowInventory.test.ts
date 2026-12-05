@@ -168,6 +168,7 @@ function step(lines: string[], name: string): string[] {
 
 /** The jobs of ci.yml, in order. */
 const CI_JOBS = [
+  'workflows-from-main',
   'build-and-test',
   'release-checks',
   'meaning-vectors',
@@ -253,7 +254,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
   const lines = read('ci.yml');
   const matrixJob = jobLines(lines, 'build-and-test');
 
-  it('has exactly its four jobs', () => {
+  it('has exactly its five jobs', () => {
     assert.deepStrictEqual(
       lines
         .slice(lines.indexOf('jobs:') + 1)
@@ -340,11 +341,38 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     }
   });
 
+  it('runs the workflow guard first: every other job needs it, merge-ready reads it', () => {
+    const job = jobLines(lines, 'workflows-from-main');
+    assert.deepStrictEqual(stepNames(job), [
+      'Checkout the merge commit and its base',
+      'Setup Node.js 24',
+      'Refuse a change to the workflows from a branch not ci/*',
+    ]);
+    // The merge commit and its first parent, the base.
+    assert.ok(job.some((line) => line.trim() === 'fetch-depth: 2'));
+    const guard = step(
+      job,
+      'Refuse a change to the workflows from a branch not ci/*',
+    )
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+    assert.deepStrictEqual(guard, [
+      'env:',
+      `HEAD_REF: ${expression('github.head_ref')}`,
+      `run: node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.atMergeMain())"`,
+    ]);
+    for (const id of ['build-and-test', 'release-checks', 'meaning-vectors'])
+      assert.ok(
+        jobLines(lines, id).includes('    needs: workflows-from-main'),
+        id,
+      );
+  });
+
   it("checks out the run's merge commit (github.sha) everywhere, never persisting the token", () => {
     const checkouts = lines
       .map((line, at) => ({ line: line.trim(), at }))
       .filter(({ line }) => line.startsWith('uses: actions/checkout@'));
-    assert.equal(checkouts.length, 4);
+    assert.equal(checkouts.length, 5);
     for (const { at } of checkouts) {
       assert.equal(lines[at + 1]?.trim(), 'with:', String(at));
       const rest = lines.slice(at + 2);
@@ -443,7 +471,7 @@ describe('merge-ready passes only a full run in which every job passed', () => {
       lines.indexOf('  merge-ready:') > lines.indexOf('  meaning-vectors:'),
     );
     assert.deepStrictEqual(job.slice(2, 4), [
-      '    needs: [build-and-test, release-checks, meaning-vectors]',
+      '    needs: [workflows-from-main, build-and-test, release-checks, meaning-vectors]',
       // A skipped required check counts as passing.
       '    if: always()',
     ]);
@@ -451,6 +479,7 @@ describe('merge-ready passes only a full run in which every job passed', () => {
 
   it('reads every result', () => {
     for (const line of [
+      `WORKFLOWS: ${expression('needs.workflows-from-main.result')}`,
       `MATRIX: ${expression('needs.build-and-test.result')}`,
       `RELEASE: ${expression('needs.release-checks.result')}`,
       `MEANING: ${expression('needs.meaning-vectors.result')}`,
@@ -464,7 +493,7 @@ describe('merge-ready passes only a full run in which every job passed', () => {
   it('fails on any job not successful, and nowhere else', () => {
     assert.ok(
       text.includes(
-        'if [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then',
+        'if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then',
       ),
     );
     // One exit 1 for the results, one for a fork's pull request.

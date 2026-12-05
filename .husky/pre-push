@@ -1,0 +1,1 @@
+node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.prePushMain())"

@@ -108,9 +108,9 @@ async function onSse(): Promise<TransportStand> {
 }
 
 /**
- * Streamable HTTP: a session sends the `state_handle` its instance answered
- * (a lock's), so its later calls reach that instance; before one, each call
- * reaches an instance of its own.
+ * Streamable HTTP: a session is a long session (spec §1.2) — opened by its
+ * first call (`SessionOpen`, which sends nothing) — and every call carries
+ * its `state_handle`, so it reaches that instance; a lock is taken there.
  */
 async function onHttp(): Promise<TransportStand> {
   const s = await httpStand({ groups: groups() });
@@ -121,23 +121,16 @@ async function onHttp(): Promise<TransportStand> {
       let stateHandle: string | undefined;
       return {
         call: async (name, args) => {
-          const answered = await s.call(
-            name,
-            stateHandle === undefined
-              ? args
-              : { ...args, state_handle: stateHandle },
-          );
-          if (stateHandle === undefined && !answered.isError) {
-            const read: unknown = JSON.parse(answered.text);
-            if (
-              typeof read === 'object' &&
-              read !== null &&
-              'state_handle' in read &&
-              typeof read.state_handle === 'string'
-            ) {
-              stateHandle = read.state_handle;
-            }
+          if (stateHandle === undefined) {
+            const opened = await s.call('SessionOpen', {});
+            assert.equal(opened.isError, false);
+            stateHandle = (JSON.parse(opened.text) as { state_handle: string })
+              .state_handle;
           }
+          const answered = await s.call(name, {
+            ...args,
+            state_handle: stateHandle,
+          });
           return { text: answered.text, isError: answered.isError };
         },
       };

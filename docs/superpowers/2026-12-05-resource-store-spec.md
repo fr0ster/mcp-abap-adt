@@ -46,14 +46,17 @@ inside its long session.
   and runs end with it.
 - **stdio leftover SAP sessions** (AGENTS.md exception) are unchanged. An ended process's
   handles and key end with it; its SAP sessions stay recorded until SAP's timeout. The next
-  process of the destination takes one up at start, or lists and logs it off; what it takes up
-  (the SAP session and its locks) becomes state of the new process's long session, under the
-  new key. Nothing else of the old process (resources, runs) survives.
+  process of the destination takes one up at start, or lists and logs it off — exactly as
+  today. What it takes up is the SAP session: the locks SAP holds in it stay SAP's, reachable
+  only by a caller who still has their `lock_handle`, as today; the new process registers no
+  lock handle of the old one and makes no old handle valid again. Nothing else of the old
+  process (its handles, resources, runs) survives.
 
 ### 1.2 Streamable HTTP: calls and handles
 
 | The call | Its operation | Answer |
 |---|---|---|
+| no handle | `SessionOpen` / compact `HandlerSession` `open` | opens a long session and answers its `state_handle` (the one opening, AGENTS.md) |
 | no handle | creates no caller-visible state (§2.1) | runs as today |
 | no handle | creates caller-visible state | refused `long_session_required`, nothing sent: "open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle" |
 | a handle naming no open long session (unknown, closed, ended) | any | the unavailable-state answer it gets today (`InstancePool`), unchanged; never run as a call without a handle |
@@ -75,7 +78,10 @@ dispatch before anything is sent. The plan lists every entry from the registry; 
   caller (the low-level lock tools and their compact forms);
 - **debugger start**: `DebugStart` and its compact form, and every form that begins a debug
   session;
-- **read envelopes**: `CreateReadEnvelope` and the compact batch actions that open one;
+- **read envelopes**: `CreateReadEnvelope` and its compact forms;
+- **batch recording**: `HandlerBatch` `begin` (and its full-set form), which starts the
+  instance's batch recording; the recorded batch and its kept answers are state of the long
+  session too, ended with it (`InstanceBatch`), as envelopes are;
 - **resources**: `WriteResource` (session or global);
 - **runs**: `RunScript` / `HandlerScriptRun`; any call with `background: true`; a long read
   whose `background` defaults to true — on Streamable HTTP without a long session that default
@@ -117,13 +123,26 @@ call, the read buffer's entries). Such operations need no long session.
   - The same as `IScriptRuns`, with `start`, `finish`, `get`, `list`, `discard` and
     `endSession(key)`.
 
-An unknown key and another session's key answer alike everywhere.
+Isolation is stated on what a caller presents: under the caller's own session key, an unknown
+resource URI or run handle and one belonging to another session answer alike. A store is only
+ever called with the key the server resolved for the call; it never learns, nor needs, which
+session a caller "really" is.
 
 **Connection identity is not ownership.** The check that a run's own SAP connection is the
 starting session's user stays (`script_owner_mismatch`); only the use of the SAP user as owner
 goes (`resolveScriptOwner` for ownership, `backgroundCaller`).
 
-### 2.3 Ending while work is in flight
+### 2.3 Who knows a key is live
+
+The server keeps one registry of live session keys (in `@mcp-abap-adt/lib`, created by the host
+and handed to the instances, as the stores are). A key enters it when its long session begins
+and leaves it when the session ends (retirement); a retired key is not remembered — anything not
+in the registry is not live. Every store call goes through one port in the server that checks
+the key is live first, and that port is the only way a tool, a script's own call or a background
+run reaches a store. Stores trust the key they are given; a custom store needs no lifecycle
+logic of its own beyond `endSession`.
+
+### 2.4 Ending while work is in flight
 
 When a long session begins to end, its key is retired first (§1.1). From that moment:
 
@@ -149,7 +168,10 @@ When a long session begins to end, its key is retired first (§1.1). From that m
     local HTTP/SSE server: the machine's users; a published one: whoever it admits).
   - It ends when a caller discards it, or when the operator removes the file.
   - Writing one is a call that creates state, so on Streamable HTTP it needs a long session.
-- **Operator scripts** (`MCP_SCRIPT_DIR`, `mcp-abap://scripts/<name>.js`) are unchanged.
+- **Operator scripts** (`MCP_SCRIPT_DIR`, `mcp-abap://scripts/<name>.js`) are unchanged:
+  `ReadResource` reads one as today, its answer's `scope` is `operator`; `ListResources` does not
+  list them and `DiscardResource` answers not available for them — the catalog is the operator's
+  (goal, Out of scope).
 - **URIs** stay as in 26.5.0: `mcp-abap://resource/<32 hex>` for both scopes. The answer's
   `scope` (`session` or `global`) says which one a resource is.
 - **The directory** is fixed when the store is constructed. With none configured, there are no
@@ -167,8 +189,8 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   YAML `resources.max-mb` *(owner)*, or an embedder with the store's constructor option.
   - The value is a whole number of MiB, at least 4: the exception lets the bound be raised, not
     lowered.
-  - The largest accepted value is the largest whose byte count is a safe integer, the
-    representable limit (as for `--state-idle-minutes`).
+  - The largest accepted value is the largest `n` for which `RECORD_MAX` (§3.4) of `n` MiB is
+    still a safe integer — the representable limit, computed, not chosen.
   - Any other value is refused at startup, without repeating the value.
 - **A larger write** is refused `resource_too_large`, naming the bound and the setting.
 
@@ -180,25 +202,36 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   owner key is ignored, so it becomes global like the rest.
 - **Its largest size** follows from what the store writes. `JSON.stringify` writes a UTF-8 byte
   of `text` as at most 6 bytes (`\u00XX` for a control character), and the other fields are
-  bounded by the schema: `mime_type` is at most 127 characters, the owner field at most 64 hex
-  (26.5.0) or `null`, and the id is 32 hex. That gives a computed constant `RECORD_MAX(bound) = 6 × bound + FIELDS_MAX`. It
-  is not a quota: every record the store writes is within it.
+  bounded by the store's input domain. The store itself checks that domain on every `write`
+  (values from an embedder are not schema-checked): `kind` one of the three, `mime_type` absent
+  or 1–127 UTF-16 code units, `text` a string within the bound. The JSON of the other fields
+  (keys, `uri` of 51 characters, `kind`, `mime_type` with every character escaped at its worst,
+  `bytes` as an integer, `owner` as `null` or a 64-hex 26.5.0 key) has a largest size computed
+  from that domain: `FIELDS_MAX`. So `RECORD_MAX(bound) = 6 × bound + FIELDS_MAX`. It is not a
+  quota: every record the store writes, and every valid 26.5.0 record, is within it.
+- **Confinement, on every operation** (read, write, list, discard), not only at start: the
+  directory is resolved once (`realpath`) at construction; before each operation the store
+  `lstat`s the directory and the kind's subdirectory and refuses (`resource_store_unavailable`)
+  if either is no longer a directory or has become a link; files are opened with `O_NOFOLLOW`;
+  every path is the resolved directory, a fixed subdirectory name and a checked 32-hex id —
+  nothing from a caller but the id.
 - **Write.** `mkdir` uses mode `0700`. The file is created with
-  `O_CREAT | O_EXCL | O_NOFOLLOW` and mode `0600`, inside the directory resolved at construction
-  (`realpath` once). That directory and its `scripts/` and `checkpoints/` children must be
-  directories and not links, or the store refuses to start.
+  `O_CREAT | O_EXCL | O_NOFOLLOW` and mode `0600`.
 - **Read**, in this order.
   1. The URI's id must be exactly 32 lowercase hex before any path is built.
   2. `lstat`: the entry must be a regular file, not a link.
   3. `open` with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK` where supported. `fstat` on the descriptor
      must also show a regular file, of at most `RECORD_MAX`.
   4. The read is bounded.
-  5. The JSON is parsed and its shape checked: the record's `uri` matches the URI, the kind is
+  5. The bytes are valid UTF-8.
+  6. The JSON is parsed and its shape checked: the record's `uri` matches the URI, the kind is
      `script` or `checkpoint`, `bytes` is the text's actual byte count, and the text is within
      the bound.
 
   Any failure is not available. Only an unexpected I/O error is `resource_store_unavailable`.
   `ListResources` applies the same checks and skips what fails.
+- **Discard** reads the record as above (so only a valid record of the store is removed), then
+  removes that path; a file that is not a valid record is not available and stays.
 
 ## 4. Tools
 
@@ -220,7 +253,7 @@ When a long session begins to end, its key is retired first (§1.1). From that m
 ## 5. Script runs and background runs
 
 - **Owner.** A run belongs to its starting session's key (§2.2). Its own calls act under that
-  key, which is captured at start. Once the key is retired those calls are refused (§2.3).
+  key, which is captured at start. Once the key is retired those calls are refused (§2.3, §2.4).
 - **The 16 counts runs that are not terminal, per long session, in each store separately.**
   - A script run counts from `reserve` until it ends: an answer is kept, or it was stopped or
     released. Its record carries a terminal marker, and the count reads that marker, not the
@@ -257,7 +290,10 @@ buffer is unbounded.
 - **Upstream first** *(owner: wrap what SAP answered with what we sent)*. Where adt-clients
   leaves `request` empty — `resolvedRefusal` (`utils/adtResponse.js`), the path of a status the
   connection resolved instead of rejecting, which is where a `406`/`415` can arrive — it fills
-  it from the request it sent. That ships as an adt-clients patch (49.1.x) before 26.5.1, and
+  it from the request it sent — which means passing that request down to where the verdict is
+  made (`answering` / `answeringExchange`), not only changing `resolvedRefusal`. The same patch
+  makes a batch part's failure carry its part's request (`AdtBatchConnection` rejects a part
+  with its response only today). That ships as an adt-clients patch (49.1.x) before 26.5.1, and
   26.5.1 depends on it.
 - **The table** *(owner)*:
 
@@ -269,8 +305,9 @@ buffer is unbounded.
 | `406` | absent | no (fails closed) | yes |
 
 - **Applied on both paths:** the direct path (`correctOnce`) and the batch phase
-  (`correctPhaseParts`, where the recorded request's method is at hand). A resend happens only
-  when a corrected pair can be derived and differs from the pair sent, as today.
+  (`correctPhaseParts`), each reading the method from the failure as it arrives (the part's
+  failure after the upstream patch). A resend happens only when a corrected pair can be derived
+  and differs from the pair sent, as today.
 
 ## 9. RuntimeRunClass
 
@@ -295,8 +332,8 @@ buffer is unbounded.
 
 - **Docs.** Every place the goal lists, plus `REQUEST_HEADERS.md` (the method table),
   `SECURITY.md` and `DEBUGGER.md`:
-  - `SECURITY.md`: the envelope check; global resources are read by every caller who can reach
-    the server, so `MCP_RESOURCE_DIR` is shared with them.
+  - `SECURITY.md`: the envelope check; global resources are read, listed and discarded by every
+    caller who can reach the server, so `MCP_RESOURCE_DIR` is shared with them.
   - `DEBUGGER.md`: the long session on every transport; `DebugStart` on HTTP.
 - **CHANGELOG** entry for 26.5.1, dated.
 - **MIGRATION-26.5.md** names these as breaking changes delivered in a patch, by the owner's
@@ -312,8 +349,9 @@ buffer is unbounded.
     - answers carry `scope`;
     - `ListResources` and `DiscardResource` are new;
     - TTL and totals are gone, and `--resource-max-mb` is new;
-    - resources on disk are global: 26.5.0's records, written per SAP user, become readable by
-      every caller of the server.
+    - resources on disk are global: every caller who can reach the server reads, lists and
+      discards them — 26.5.0's records, written per SAP user, included. Naming
+      `MCP_RESOURCE_DIR` shares that access and that authority to discard.
   - The store contracts change: they take `SessionKey`, and `list`, `discard` and `endSession`
     are new.
   - `RuntimeRunClass` loses three arguments, and its profile answer changes.
@@ -367,8 +405,9 @@ Each rule gets a test that fails without it: break the rule, see red, revert.
 - **Other rules.**
   - An envelope is accepted with other credential headers in the same session.
   - The read buffer's three cases.
-  - Every row of the header table, on both paths, the method read from the failure; a failure
-    without a method is not resent.
+  - Every row of the header table, on both paths, the method read from the failure as adt-clients
+    delivers it (a real direct refusal and a real batch part failure, not a handmade error); a
+    `406` without a method is not resent, a `415` without one is.
   - `RuntimeRunClass` reads no trace list.
 - **Access-policy parity** (from the 26.4.1 review). Direct, script and background calls under
   one mixed allow and deny list reach the same verdict, the new resource tools included.

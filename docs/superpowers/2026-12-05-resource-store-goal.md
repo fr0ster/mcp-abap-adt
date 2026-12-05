@@ -68,6 +68,10 @@ loaded into memory before it is refused.
 - **The read buffer has no bound by default.** Today it holds 64 MB per instance unless told
   otherwise and drops the entries read longest ago; without `--read-buffer-mb` it keeps what it
   reads, and with it the consumer's bound applies as today.
+- **A write answered `406` is not sent again.** The header correction resends a read answered
+  `406` or `415` and a write answered `415`; a write answered `406` (SAP has usually run it) is
+  answered as it came, and the corrected pair is kept for the next call. Today it is resent, and
+  the write may run twice.
 - **16 runs means 16 running at once.** Script runs and background runs count only the runs
   executing now; an ended run whose answer is kept does not count, so unread results never
   stop a new run.
@@ -95,14 +99,15 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
 - `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/background-runs-memory`: ownership by handle and
   what the 16 counts.
-- `@mcp-abap-adt/lib`: the read buffer's default; the read envelopes' ownership; the refusal of state outside a long session.
+- `@mcp-abap-adt/lib`: the header correction's resend; the read buffer's default; the read envelopes' ownership; the refusal of state outside a long session.
 - Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/BATCH_MODE.md`,
   `docs/user-guide/ACCESS_RESTRICTIONS.md`, `SECURITY.md`, the architecture and embedder docs,
   CHANGELOG with a migration note (state needs a long session; ownership by handle).
   Also every place that presents the long session as Streamable HTTP's alone (`README.md`,
   `docs/architecture/STATEFUL_SESSION_GUIDE.md`, `docs/user-guide/DEBUGGER.md`), the open-envelope
   bound (`YAML_CONFIG.md`, `CLI_OPTIONS.md`, `BATCH_MODE.md`, `HANDLER_EXPORTER.md`) and the
-  read buffer's 64 MB default (`README.md`, `ARCHITECTURE.md`, `YAML_CONFIG.md`, `CLI_OPTIONS.md`).
+  read buffer's 64 MB default (`README.md`, `ARCHITECTURE.md`, `YAML_CONFIG.md`, `CLI_OPTIONS.md`),
+  and the header correction (`REQUEST_HEADERS.md`, `BATCH_MODE.md`).
 - Tests that prove each rule, including the access-policy parity cases the 26.4.1 review found
   missing (direct, script and background calls under one mixed policy).
 

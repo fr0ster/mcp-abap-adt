@@ -5,20 +5,27 @@
 A resource a caller writes is state the server keeps for that caller. It lives by the same rules
 as every other piece of server state: it stays until its owner discards it, the server process
 ends, or the operator removes it from the disk; its owner can list what it holds and discard any
-of it; and what one owner keeps cannot stop another owner from keeping anything. Resources kept
-on disk are read only as what the store wrote, inside the directory the operator named.
+of it; and the server sets no limit of its own on how many resources an owner or the process
+keeps. Resources kept on disk are read only as what the store wrote, inside the directory the
+operator named.
+
+`IResourceStore` is a contract; the shipped stores are one implementation of it. Transfers are
+always kept in memory; scripts and checkpoints are kept in memory, or on disk when the operator
+names `MCP_RESOURCE_DIR`. A consumer that needs another lifetime, a quota or other storage
+implements the contract itself.
 
 ## Why
 
-Resources (26.5.0) break three rules every other kind of state the server keeps already follows:
+Resources (26.5.0) break rules every other kind of state the server keeps already follows:
 
 - **Nothing expires on the server's clock.** A resource kept in memory disappears an hour after
   it was written, whatever its kind. A script or checkpoint saved without `MCP_RESOURCE_DIR` is
   lost while its owner still relies on it.
-- **A limit is per owner.** The memory store refuses a write when the whole process holds 1,024
-  resources or 64 MiB, so one owner can fill it and every other owner's write is refused.
-- **Forgotten state does not pile up.** The disk store has no limit, and no owner can list or
-  discard a resource, so every write stays on disk for good.
+- **Limits are the consumer's or SAP's.** The memory store refuses a write when the whole
+  process holds 1,024 resources or 64 MiB — a limit the server set on its own, which one owner
+  can fill so that every other owner's write is refused.
+- **The owner can find and end its state.** No owner can list or discard a resource, so a
+  resource on disk stays there for good.
 
 And a stored record is read whole before anything checks it: a damaged or oversized file is
 loaded into memory before it is refused.
@@ -30,9 +37,11 @@ loaded into memory before it is refused.
 - **The owner can list and discard.** A tool lists the caller's own resources (URI, kind, MIME
   type, size); a tool discards one of them. Both follow the tool policy and ownership as
   `ReadResource` does: an unknown URI and another owner's URI get the same answer.
-- **A limit per owner, not per process.** The number of resources one owner holds is bounded,
-  in memory and on disk alike; a write past it is refused, naming the bound and how to free a
-  place (discard). One owner's resources never count against another's.
+- **No limit of the server's own.** The 1,024-resource and 64 MiB process limits go; no count
+  or total takes their place, in memory or on disk.
+- **The size of one resource stays bounded** — the owner's exception, so that one write cannot
+  exhaust the server process: 4 MiB by default, changed by the operator's configuration. A
+  larger write is refused naming the bound.
 - **A stored record is checked before it is read.** A record on disk is opened only as a regular
   file inside the store's directory, not through a link, and is read no further than the largest
   record the store can write; anything else is not available.
@@ -44,7 +53,8 @@ loaded into memory before it is refused.
 
 - Possession of a URI is not authorization: every call checks the owner.
 - No timer, TTL or expiry anywhere in the store.
-- The storage directories are the operator's (process variables), never a tool argument.
+- The storage directories and the size bound are the operator's configuration, never a tool
+  argument.
 - A resource is never read or written outside the directory the operator named.
 - Inline scripts, `script_uri` runs and the operator's script catalog (`MCP_SCRIPT_DIR`) behave
   as in 26.5.0.
@@ -52,7 +62,6 @@ loaded into memory before it is refused.
 ## Scope
 
 Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
-
 
 - `@mcp-abap-adt/server-runtime`: the memory and file stores.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
@@ -63,12 +72,10 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 
 ## Out of scope
 
-- Moving transfers to disk, sharing resources between owners, or a quota by bytes on disk.
+- Moving transfers to disk, sharing resources between owners, any count or quota per owner or
+  per process (a consumer's own store).
 - The operator's script catalog's own contents and permissions.
 
 ## Open questions
 
-- The bound per owner: a fixed number stated in the docs, as script runs keep 16 per owner, or
-  a number the operator sets with no default.
-- The size of one resource (4 MiB today) and the memory store's total: whether they stay the
-  server's numbers, or become the operator's.
+- The name of the size setting and where it is given (process variable, YAML, embedding API).

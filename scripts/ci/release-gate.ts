@@ -277,7 +277,7 @@ export async function releaseGate({
     );
   return {
     ok: false,
-    message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${tree} of tagged commit ${sha}. Run: gh workflow run ci.yml --ref ${refName} -f full=true — wait for all four cells to pass, then rerun Release.`,
+    message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${tree} of tagged commit ${sha}. Run: gh workflow run ci.yml --ref ${refName} — wait for all four cells to pass, then rerun Release.`,
   };
 }
 

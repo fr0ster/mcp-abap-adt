@@ -354,6 +354,10 @@ buffer is unbounded.
   `SECURITY.md` and `DEBUGGER.md`:
   - `SECURITY.md`: the envelope check; global resources are read, listed and discarded by every
     caller who can reach the server, so `MCP_RESOURCE_DIR` is shared with them.
+  - The resource guide and `SECURITY.md` recommend `MCP_RESOURCE_DIR` for stdio and a single-user
+    container only, and advise against it for an HTTP or SSE server reachable by several users
+    *(owner, 2026-12-05)*; a recommendation, not a refusal — the server accepts the setting
+    on every transport.
   - `DEBUGGER.md`: the long session on every transport; `DebugStart` on HTTP.
 - **CHANGELOG** entry for 26.5.1, dated.
 - **MIGRATION-26.5.md** names these as breaking changes delivered in a patch, by the owner's

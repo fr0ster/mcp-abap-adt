@@ -58,6 +58,11 @@ export type StopAnswer =
     };
 
 export interface ScriptRunOwnerOptions {
+  /**
+   * The host's resource store, served by the four resource tools; every
+   * instance reaches it through its live-key registry, which must hold it
+   * (an instance's or a host's own registry does).
+   */
   readonly resources?: IResourceStore | undefined;
   /** Where runs and their answers are kept: the host's store. */
   readonly store: IScriptRuns;

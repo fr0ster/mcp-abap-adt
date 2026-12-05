@@ -659,13 +659,11 @@ export function standaloneResourceStore(
       ...(await memory.list(key)),
       ...((await files?.list()) ?? []),
     ],
-    discard: async (key, uri) => {
-      if (isOperatorScript(uri)) return false;
-      return (
-        (await memory.discard(key, uri)) ||
-        ((await files?.discard(uri)) ?? false)
-      );
-    },
+    // An operator script's URI names no written resource: neither store
+    // holds one at it, so it is never discarded.
+    discard: async (key, uri) =>
+      (await memory.discard(key, uri)) ||
+      ((await files?.discard(uri)) ?? false),
     endSession: (key) => memory.endSession(key),
   };
 }

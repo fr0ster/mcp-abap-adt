@@ -553,6 +553,25 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
         await livePrepare('StopScript', { handle }),
         handle,
       );
+      const listed = member(
+        payloadOf(
+          succeeded('ListResources', await liveCall('ListResources', {})),
+        ),
+        'resources',
+      );
+      assert.ok(
+        Array.isArray(listed) &&
+          listed.some((resource) => member(resource, 'uri') === uri),
+      );
+      assertEquals(
+        payloadOf(
+          succeeded(
+            'DiscardResource',
+            await liveCall('DiscardResource', { uri }),
+          ),
+        ),
+        { discarded: uri },
+      );
     }
   });
 

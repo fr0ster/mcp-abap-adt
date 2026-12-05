@@ -97,7 +97,10 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    * before any connection is taken (`HandlerBatch`: every action but `end`).
    */
   readonly connectionless?: true | ((args: ToolArgs) => boolean);
-  /** A connectionless resource tool using the identity captured by the run. */
+  /**
+   * A connectionless resource tool a script may call: its calls go under the
+   * session key captured at the run's start, through the live-key port.
+   */
   readonly scriptResource?: true;
   /**
    * The lock handle the call would be sent under, read from its arguments

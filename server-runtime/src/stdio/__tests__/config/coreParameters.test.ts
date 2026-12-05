@@ -582,6 +582,7 @@ describe('the YAML template and validation come from the table', () => {
         'restore-session',
         'read-buffer',
         'requests',
+        'resources',
         'restrictions',
         'saprouter',
         'session-keep-alive-minutes',

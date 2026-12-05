@@ -117,8 +117,10 @@ export const CREATES_NONE: Readonly<Record<string, string>> = {
   HandlerBackgroundRunGet: 'reads a run started before',
   HandlerBackgroundRunList: 'lists the runs',
   HandlerBackgroundRunDiscard: 'discards a run started before',
-  // Resources, read.
+  // Resources, read, listed or discarded.
   ReadResource: 'reads a resource written before',
+  ListResources: 'lists the resources written before',
+  DiscardResource: 'discards a resource written before',
 };
 
 /**

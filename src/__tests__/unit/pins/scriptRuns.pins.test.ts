@@ -50,68 +50,50 @@ function statedAs(variant: 'onprem' | 'cloud'): void {
 describe('onprem', () => {
   statedAs('onprem');
   pinCases([
+    // The resource tools send nothing to SAP (spec §4): no SAP user is
+    // resolved for them. A write needs a long session.
     {
       tool: 'WriteResource',
       variant: 'onprem',
       stand: 'server',
-      before: [{ tool: 'ListBackgroundRuns', args: {} }],
+      before: [{ tool: 'SessionOpen', args: {} }],
       args: { kind: 'script', text: SCRIPT },
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': '82538c40-3fc3-4c4b-a7d0-d6e12e98cd8d',
-            'sap-adt-request-id': '85222d39d2de42ddae0d86c856bcba98',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-      ],
+      expected: [],
     },
     {
       tool: 'ReadResource',
       variant: 'onprem',
       stand: 'server',
       before: [
+        { tool: 'SessionOpen', args: {} },
         { tool: 'WriteResource', args: { kind: 'script', text: SCRIPT } },
       ],
-      bind: { uri: { from: 0, field: 'uri' } },
+      bind: { uri: { from: 1, field: 'uri' } },
       args: {},
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'd974fe02-b17e-438f-adb7-3efd41834a84',
-            'sap-adt-request-id': '7df5b0a0862f4361a58b29511669829d',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
+      expected: [],
+    },
+    {
+      tool: 'ListResources',
+      variant: 'onprem',
+      stand: 'server',
+      before: [
+        { tool: 'SessionOpen', args: {} },
+        { tool: 'WriteResource', args: { kind: 'script', text: SCRIPT } },
       ],
+      args: {},
+      expected: [],
+    },
+    {
+      tool: 'DiscardResource',
+      variant: 'onprem',
+      stand: 'server',
+      before: [
+        { tool: 'SessionOpen', args: {} },
+        { tool: 'WriteResource', args: { kind: 'script', text: SCRIPT } },
+      ],
+      bind: { uri: { from: 1, field: 'uri' } },
+      args: {},
+      expected: [],
     },
     {
       tool: 'RunScript',
@@ -425,70 +407,50 @@ describe('onprem', () => {
 describe('cloud', () => {
   statedAs('cloud');
   pinCases([
+    // The resource tools send nothing to SAP (spec §4): no SAP user is
+    // resolved for them. A write needs a long session.
     {
       tool: 'WriteResource',
       variant: 'cloud',
       stand: 'server',
-      before: [{ tool: 'ListBackgroundRuns', args: {} }],
+      before: [{ tool: 'SessionOpen', args: {} }],
       args: { kind: 'script', text: SCRIPT },
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            'sap-adt-connection-id': 'b4c5e79b-fe44-49c9-a552-791d382f6330',
-            'sap-adt-request-id': '62a21c01a83b4285aa3b5c4e03f66cb8',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
-      ],
+      expected: [],
     },
     {
       tool: 'ReadResource',
       variant: 'cloud',
       stand: 'server',
       before: [
+        { tool: 'SessionOpen', args: {} },
         { tool: 'WriteResource', args: { kind: 'script', text: SCRIPT } },
       ],
-      bind: { uri: { from: 0, field: 'uri' } },
+      bind: { uri: { from: 1, field: 'uri' } },
       args: {},
-      expected: [
-        {
-          method: 'GET',
-          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
-          headers: {
-            accept:
-              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            'sap-adt-connection-id': '209a36d0-0807-4964-aa12-605cc88cc0d2',
-            'sap-adt-request-id': 'ecb1d31b02da4892a8c856f222a7b508',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.20.0',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: undefined,
-        },
+      expected: [],
+    },
+    {
+      tool: 'ListResources',
+      variant: 'cloud',
+      stand: 'server',
+      before: [
+        { tool: 'SessionOpen', args: {} },
+        { tool: 'WriteResource', args: { kind: 'script', text: SCRIPT } },
       ],
+      args: {},
+      expected: [],
+    },
+    {
+      tool: 'DiscardResource',
+      variant: 'cloud',
+      stand: 'server',
+      before: [
+        { tool: 'SessionOpen', args: {} },
+        { tool: 'WriteResource', args: { kind: 'script', text: SCRIPT } },
+      ],
+      bind: { uri: { from: 1, field: 'uri' } },
+      args: {},
+      expected: [],
     },
     {
       tool: 'RunScript',

@@ -79,6 +79,11 @@ import type { ScriptedRun } from './start';
 export interface ScriptRunSnapshot {
   /** The session's tools as registered (spec §6.1 step 1). */
   readonly tools: ReadonlyMap<string, SiteTool>;
+  /**
+   * The run's resource tools: the store bound to the key of the session that
+   * started the run, through the live-key port — refused once that session
+   * ended (spec §2.4).
+   */
   readonly resources?: (signal: AbortSignal) => ResourceTools;
   readonly logger: Logger;
   readonly systemType: SapEnvironment | undefined;

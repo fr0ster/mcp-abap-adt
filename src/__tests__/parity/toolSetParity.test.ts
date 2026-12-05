@@ -977,7 +977,8 @@ for (const transportName of [
         // The ABAP keyword documentation (24.3.0): one more.
         // UpdateSourcePart (26.1.0): one more.
         // The script runs and the two resource tools: five more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 301 : 299);
+        // ListResources and DiscardResource (26.5.1): two more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 303 : 301);
         {
           const actual = full.tools;
           for (const expected of [

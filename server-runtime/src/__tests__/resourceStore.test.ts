@@ -13,7 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
+import fsPromises, {
   mkdir,
   mkdtemp,
   readdir,
@@ -522,6 +522,77 @@ describe('confinement: a directory swapped between two calls', () => {
       await readFile(join(root, 'old-scripts', `${idOf(ref.uri)}.json`)),
     );
     await unavailable(store, ref.uri);
+  });
+});
+
+describe('confinement within one operation', () => {
+  const realLstat = fsPromises.lstat;
+  const realOpen = fsPromises.open;
+
+  it('a descriptor that is not the entry looked up (fstat ≠ lstat) is refused, nothing read', async (t) => {
+    const store = new FileResourceStore(root);
+    const ref = written(
+      await store.write({ kind: 'script', text: 'return 1' }),
+    );
+    const entry = join(root, 'scripts', `${idOf(ref.uri)}.json`);
+    const other = join(root, 'other.json');
+    await writeFile(other, await readFile(entry));
+    const otherStat = await realLstat(other, { bigint: true });
+    t.mock.method(fsPromises, 'lstat', ((path, options) =>
+      path === entry
+        ? Promise.resolve(otherStat)
+        : realLstat(path, options)) as typeof fsPromises.lstat);
+    await assert.rejects(store.read(ref.uri));
+    await assert.rejects(store.discard(ref.uri));
+    t.mock.restoreAll();
+    assert.equal((await store.read(ref.uri))?.text, 'return 1');
+  });
+
+  it('a subdirectory swapped for a link while an entry is open: refused after the open', async (t) => {
+    if (!posix) return;
+    const store = new FileResourceStore(root);
+    const ref = written(
+      await store.write({ kind: 'script', text: 'return 1' }),
+    );
+    const scripts = join(root, 'scripts');
+    const entry = join(scripts, `${idOf(ref.uri)}.json`);
+    const moved = join(root, 'moved');
+    t.mock.method(fsPromises, 'open', (async (
+      ...args: Parameters<typeof fsPromises.open>
+    ) => {
+      const handle = await realOpen(...args);
+      if (args[0] === entry) {
+        await rename(scripts, moved);
+        await symlink(moved, scripts);
+      }
+      return handle;
+    }) as typeof fsPromises.open);
+    await assert.rejects(store.read(ref.uri));
+  });
+
+  it('a discard removes nothing when the entry was replaced after its validation', async (t) => {
+    const store = new FileResourceStore(root);
+    const ref = written(
+      await store.write({ kind: 'script', text: 'return 1' }),
+    );
+    const entry = join(root, 'scripts', `${idOf(ref.uri)}.json`);
+    const replacement = join(root, 'replacement.json');
+    await writeFile(replacement, await readFile(entry));
+    let looked = 0;
+    t.mock.method(fsPromises, 'lstat', (async (
+      ...args: Parameters<typeof fsPromises.lstat>
+    ) => {
+      if (args[0] === entry) {
+        looked += 1;
+        // The discard's second look at the entry: another file is in its place.
+        if (looked === 2) await rename(replacement, entry);
+      }
+      return realLstat(...args);
+    }) as typeof fsPromises.lstat);
+    assert.equal(await store.discard(ref.uri), false);
+    t.mock.restoreAll();
+    assert.equal(looked, 2);
+    assert.equal((await store.read(ref.uri))?.text, 'return 1');
   });
 });
 

@@ -28,6 +28,8 @@ import type {
 export interface SessionBackgroundRuns {
   /** The session key the store is bound to; `undefined` outside a long session. */
   readonly key: SessionKey | undefined;
+  /** Whether the bound session is still live (a start that completed after its end runs nothing). */
+  live(): boolean;
   start(run: BackgroundRunStart): Promise<BackgroundRunStarted>;
   finish(
     handle: string,
@@ -61,6 +63,7 @@ export function sessionBackgroundRuns(
       : keys.operate(key, async () => run(key));
   return {
     key,
+    live: () => key !== undefined && keys.isLive(key),
     start: (run) =>
       under(
         (own) => store.start(own, run),

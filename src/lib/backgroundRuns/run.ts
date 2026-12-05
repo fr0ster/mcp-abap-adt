@@ -202,6 +202,10 @@ export async function startBackgroundRun(
         backgroundRunLimitWords(started.limit),
       );
     }
+    // The session ended while the start was in flight (spec §2.4): its runs
+    // were cut before this one existed, and its record is dropped by the
+    // session's end. Nothing runs: the connection is logged off below.
+    if (!strategy.live()) throw new ServerRefusal('state_unavailable');
 
     const handle = started.handle;
     const own_ = connection;

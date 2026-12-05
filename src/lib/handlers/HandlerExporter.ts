@@ -1043,7 +1043,9 @@ export class HandlerExporter {
     const scope = this.scriptRunScope(library, scriptRuns);
     // This server is one long session (spec §1.1): its runs live under a
     // key of their own until the server closes or `endSession(server)`.
-    const sessionKey = scriptRuns.keys.begin();
+    // Registered again on the same server: the same session, no new key.
+    const existing = this.sessions.get(server);
+    const sessionKey = existing ?? scriptRuns.keys.begin();
     let recorded: ReadonlyMap<string, RunEntry> = new Map();
     const map: RunMap = () => recorded;
     const scripts = scriptRuns
@@ -1082,18 +1084,25 @@ export class HandlerExporter {
         );
       } catch {
         for (const tool of registered) tool.remove();
-        // No script tool registered: the session began here holds nothing.
-        scriptRuns.keys.retire(sessionKey)?.end(() => Promise.resolve());
+        // No script tool registered: a session begun here holds nothing.
+        if (existing === undefined) {
+          scriptRuns.keys.retire(sessionKey)?.end(() => Promise.resolve());
+        }
         throw new Error(SCRIPT_TOOL_NAME_TAKEN_WORDS);
       }
     }
+    if (existing !== undefined) return;
     this.sessions.set(server, sessionKey);
     // The server's close ends its session; an `onclose` set before is
-    // chained, one set later replaces this hook (then `endSession(server)`).
+    // chained (its throw does not skip the end), one set later replaces this
+    // hook (then `endSession(server)`).
     const previousOnClose = server.server.onclose;
     server.server.onclose = () => {
-      previousOnClose?.();
-      void this.endSession(server);
+      try {
+        previousOnClose?.();
+      } finally {
+        void this.endSession(server);
+      }
     };
   }
 

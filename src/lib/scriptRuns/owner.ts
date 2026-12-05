@@ -117,7 +117,12 @@ export class ScriptRunOwner implements ScriptRunChildren {
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
-  /** The host's store of runs: bound to a key before any use (`sessionScriptRuns`). */
+  /**
+   * The host's store of runs: bound to a key before any use
+   * (`sessionScriptRuns`), and held by the host's live-key registry.
+   *
+   * @internal Host-only.
+   */
   readonly store: IScriptRuns;
 
   constructor(options: ScriptRunOwnerOptions) {
@@ -303,7 +308,12 @@ export class ScriptRunOwner implements ScriptRunChildren {
     }
   }
 
-  /** How many runs the owner holds: from their reservation until the store kept their record (or their session ended). */
+  /**
+   * How many runs the owner holds: from their reservation until the store
+   * kept their record (or their session ended).
+   *
+   * @internal Host-only.
+   */
   heldRuns(): number {
     return this.runs.size;
   }

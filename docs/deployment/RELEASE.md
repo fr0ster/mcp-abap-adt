@@ -2,7 +2,7 @@
 
 How a release of this repository is made. Two things happen, and only one of them is automated:
 
-- **npm publishing is manual**, from a maintainer's machine: `npm run release:publish`
+- **npm publishing is manual**, by the repository owner from their machine: `npm run release:publish`
   (`scripts/publish-all.sh`). No workflow publishes to npm.
 - **The GitHub Release is automated**: pushing a `v*.*.*` tag runs `.github/workflows/release.yml`,
   which finds the full CI run of the tagged tree (it tests nothing again) and creates a GitHub
@@ -108,11 +108,14 @@ branches.
    ```bash
    npm run release:dry    # must end with "Published: 19  Skipped: 0"
    ```
-6. **Merge and tag**: keep the change's pull request up to date with `main`, then run the full
+6. **Merge and tag** — after Codex has reviewed the PR's final head, and only with the
+   repository owner's approval to merge that PR at its reviewed head, which also authorizes the tag (`AGENTS.md`): keep the change's pull request up
+   to date with `main`, then run the full
    matrix — pushes never run it; `npm run pr:matrix -- <PR number>` does (it marks the PR
    draft, then ready: the `ready_for_review` event runs the four cells, `release-checks` and
    `meaning-vectors` on its head) — and merge once `merge-ready` passes. A push after that run removes
-   `merge-ready` from the new head: run `pr:matrix` again. Tag the merge commit and push the tag:
+   `merge-ready` from the new head: run `pr:matrix` again. Fetch `origin`, verify the PR is
+   `MERGED` and its merge commit is `origin/main`, then tag that commit and push the tag:
    ```bash
    git tag v<version> <merge-sha>
    git push origin v<version>
@@ -120,7 +123,8 @@ branches.
    `release.yml` finds the pull request's run by the tree its cells tested (the artifact
    `merge-ready` names `tested-tree-<tree>`): GitHub's merge commit of the PR, whose tree
    (`git rev-parse <sha>^{tree}`) is the merge commit's on `main` when the PR was up to date with
-   `main` when merged. If `main` moved before the merge, the trees differ: dispatch CI with
+   `main` when merged. If `main` moved before the merge, the trees differ: with the owner's
+   authorization, dispatch CI with
    `full=true` on the merge commit (for an existing tag,
    `gh workflow run ci.yml --ref v<version> -f full=true`), wait for the full run, then rerun
    Release. It runs no tests of its own; it audits the lockfile again.
@@ -134,9 +138,10 @@ branches.
    merged, of a stacked PR into another base, or of any other event, is never accepted, whatever
    tree it tested. Merge with a merge commit (`gh pr merge --merge`): the repository
    also allows squash and rebase merges, and their commit has no second parent, so the gate
-   fails closed with the dispatch hint — dispatch CI with `full=true` on the tag, then rerun
-   Release.
-7. **Publish to npm**:
+   fails closed with the dispatch hint — with the owner's authorization, dispatch CI with
+   `full=true` on the tag, then rerun Release.
+7. **Publish to npm** — the repository owner alone; an agent prepares and verifies, never
+   publishes:
    ```bash
    npm run release:publish
    ```
@@ -256,5 +261,5 @@ features, PATCH for fixes.
   (`git push origin v<version>`).
 - **`release:dry` reports `Skipped`** for a package: its manifest still names a version that is
   already on npm.
-- **A publish aborted halfway**: fix the cause and run `npm run release:publish` again; it resumes
+- **A publish aborted halfway**: the owner fixes the cause and runs `npm run release:publish` again; it resumes
   after the packages already published.

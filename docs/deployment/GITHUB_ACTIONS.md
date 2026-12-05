@@ -11,7 +11,8 @@ in the normal flow — and the release tests nothing again. A rerun, or a base t
 the merge (then CI is dispatched with `full=true` on the merge commit), tests again.
 
 **Trigger:** every pull request (`opened`, `synchronize`, `reopened`, `ready_for_review`;
-marking a PR draft starts no run); manual dispatch with boolean `full` (default: `true`). A push to `main`
+marking a PR draft starts no run); manual dispatch with boolean `full` (default: `true`) — on a merged commit (release recovery)
+only with the repository owner's authorization (`AGENTS.md`). A push to `main`
 or `develop` runs no CI: the pull request's run already tested the PR merged into its base,
 the tree the merge lands.
 
@@ -163,8 +164,8 @@ holds the workflows, the package scripts and the git hook to this.
   must be pushed (`git push origin v<version>`).
 - **Release failed**: if `audit` failed, an advisory appeared since the PR's run: fix it in a new
   pull request. If `full-ci` found no full run of the tagged tree (main moved before the merge,
-  the PR was merged out of date, or the artifact is older than its 90 days), run
-  `gh workflow run ci.yml --ref v<version> -f full=true`, wait for the full run to pass, then
+  the PR was merged out of date, or the artifact is older than its 90 days), with the repository
+  owner's authorization run `gh workflow run ci.yml --ref v<version> -f full=true`, wait for the full run to pass, then
   rerun Release.
 
 ## Status badges

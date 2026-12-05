@@ -81,7 +81,7 @@ reach into the connection's session.
   batch dropped unsent, the MCP server closed; the handle then answers `state is not available`.
   A session never closed ends at the idle bound: its state ends and every connection of the
   instance is logged off. Each long session is its own instance
-  with its own handle; the model keeps its handles (no list tool).
+  with its own handle; the model keeps its handles (no list of long sessions).
 - **A tool call cannot be cancelled**: a client's cancel aborts nothing — the call
   runs to its end; no logoff, no new session. The client's close (stdio, SSE) and the
   process shutdown log the instance's sessions off at once — the locks go with them —

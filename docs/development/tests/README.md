@@ -13,15 +13,6 @@ Complete guide for running tests:
 - Adding new tests
 - Troubleshooting
 
-### [TEST_INFRASTRUCTURE.md](TEST_INFRASTRUCTURE.md)
-Technical overview of the test infrastructure:
-- What was implemented (YAML config, test-helper, test runner)
-- File structure
-- Usage examples
-- Benefits and advantages
-- Migration path for legacy tests
-- Test coverage status
-
 ### [DEBUGGING.md](DEBUGGING.md)
 Guide for debugging integration tests:
 - Environment variables for debugging (DEBUG_TESTS, DEBUG_HANDLERS, etc.)

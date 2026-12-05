@@ -51,7 +51,7 @@ logoff between the calls); `action: 'close'` with that handle answers what the i
 (`{ "closed": true, "held": { "locks", "batch", "debug_session" } }`), then logs off every SAP
 session the instance owns — which releases its locks — and drops an open batch unsent; the handle
 then answers `state is not available`. A session never closed ends at the idle bound
-(`--state-idle-minutes`, default 30). The model keeps its handles: there is no list tool. The stdio
+(`--state-idle-minutes`, default 30). The model keeps its handles: there is no list of long sessions. The stdio
 and SSE binaries keep their instance for the connection's life and serve neither:
 [compact-http](https://www.npmjs.com/package/@mcp-abap-adt/compact-http).
 

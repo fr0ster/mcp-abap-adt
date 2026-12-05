@@ -591,6 +591,41 @@ jobs:
           fi
           echo "The four cells, release-checks and meaning-vectors passed."
 
+      # AGENTS.md, "Change documents": the final merge-ready run refuses the
+      # goal, spec and plan documents the pull request adds under
+      # docs/superpowers/ (scripts/ci/change-documents.ts). A light run only
+      # says so; a dispatch has no pull request to compare. It sits before
+      # the evidence steps, so a failure records no tested tree.
+      - name: Checkout the history of the pull request
+        if: env.FULL_RUN == 'true' && github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Node 24 runs the TypeScript script as it is (type stripping); it
+      # needs no dependency, so nothing is installed.
+      - name: Setup Node.js 24
+        if: env.FULL_RUN == 'true' && github.event_name == 'pull_request'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Refuse change documents
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          if [ "$FULL_RUN" != true ]; then
+            echo "::notice::light run: change documents are checked in the full run only"
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "::notice::no pull request in a dispatch: change documents are not checked"
+            exit 0
+          fi
+          node -e "import('./scripts/ci/change-documents.ts').then((check) => check.main(process.argv[1], process.argv[2]))" "$BASE_SHA" "$HEAD_SHA"
+
       # The evidence the release gate reads (scripts/ci/release-gate.ts):
       # the tree the cells TESTED — the commit they checked out, github.sha,
       # which for a pull request is GitHub's merge commit, not the PR head.

@@ -77,11 +77,8 @@ Technical documentation about the system architecture, design decisions, and int
 ### [development/](development/) - For Developers
 Documentation for developers: testing, development guides, and internal documentation.
 
-- `ASSISTANT_GUIDELINES.md` - Guidelines for AI assistants working on this project
-- `TEST_SYSTEM_SETUP.md` - Test system setup guide
 - `tests/` - Test documentation and configuration
   - `TESTING_GUIDE.md` - Testing guide
-  - `TEST_INFRASTRUCTURE.md` - Test infrastructure documentation
   - `ORGANIZATION.md` - Test organization
   - `test-config.yaml.template` - Test configuration template
 

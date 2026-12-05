@@ -22,14 +22,26 @@ export const STATE_CREATING: Readonly<Record<string, StateCreation>> = {
   DebugTakeOverListener: true,
   AmdpDebugStart: true,
   // The compact debugger's operations that open the debug state when no
-  // state_handle is given (its `state_handle` description names them).
-  HandlerDebugSession: {
-    argument: 'operation',
-    values: ['checkListener', 'listen', 'stopListener', 'attach', 'start'],
-  },
+  // state_handle is given (its `state_handle` description names them), each
+  // on its kind: abap's fix the identity and open the control connection
+  // (stopListener too: `onceIdentity`), amdp start opens the AMDP session;
+  // amdp breakpoints work on a started session.
+  HandlerDebugSession: [
+    {
+      argument: 'operation',
+      values: ['checkListener', 'listen', 'stopListener', 'attach'],
+      when: { argument: 'kind', values: ['abap'] },
+    },
+    {
+      argument: 'operation',
+      values: ['start'],
+      when: { argument: 'kind', values: ['amdp'] },
+    },
+  ],
   HandlerDebugBreakpoints: {
     argument: 'operation',
     values: ['setBreakpoints', 'syncBreakpoints'],
+    when: { argument: 'kind', values: ['abap'] },
   },
   // Batch recording: the instance's batch (and the debugger's) begins.
   DebugBatchBegin: true,

@@ -7,14 +7,19 @@
  * state — script-excluded or connectionless — and every tool that declares
  * a creation; it is checked against the entries' metadata both ways, so a
  * new state-bound entry decides, and a declaration nobody committed fails.
- * Two signals the entries carry independently of the table check it
- * structurally: a description telling the caller to send the state_handle
- * the call gives (a lock, a batch begin) names a call that creates state;
- * a debugger tool that opens the debug state without a handle — its
- * `state_handle` description says which operations do, or it takes none —
- * is a start. Beside the table, the background rule (`asksBackground`).
+ * Signals the entries and their sources carry independently of the table
+ * check it structurally: a description telling the caller to send the
+ * state_handle the call gives (a lock, a batch begin) names a call that
+ * creates state; a tool whose handler answers a lock handle
+ * (`lockObjectAnswering`, `HeldLockAnswer`) declares a creation whatever
+ * its description says; a debugger tool that opens the debug state
+ * without a handle — its `state_handle` description says which operations
+ * do, or it takes none — is a start. Beside the table, the background rule
+ * (`asksBackground`).
  */
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import type * as z from 'zod';
 import { compactModifyEntries } from '../../../../compact-modify/src/index';
@@ -26,7 +31,11 @@ import {
   lockAnswersStateHandle,
   stateHandleAnswered,
 } from '../../../lib/description/notes';
-import type { HandlerEntry, ToolArgs } from '../../../lib/handlers/interfaces';
+import type {
+  HandlerEntry,
+  StateCreatingCalls,
+  ToolArgs,
+} from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from '../../../lib/resources/group';
 import {
@@ -42,6 +51,7 @@ import {
   type ServedTransport,
   type ToolSet,
 } from '../../../lib/toolSet';
+import { repositoryRoot } from '../../helpers/repoRoot';
 import {
   CREATES_NONE,
   DEBUGGER_WITHOUT_HANDLE_BEGINS_NOTHING,
@@ -94,6 +104,89 @@ function registered(): Map<string, HandlerEntry[]> {
     add(entry);
   }
   return byName;
+}
+
+/** An entry's declarations of dispatching calls, as a list; none for `true` or none. */
+function callsOf(entry: HandlerEntry): readonly StateCreatingCalls[] {
+  const declared = entry.createsState;
+  if (declared === undefined || declared === true) return [];
+  return Array.isArray(declared) ? declared : [declared as StateCreatingCalls];
+}
+
+/** A production source file: its path from the repository root, its text. */
+interface Source {
+  readonly file: string;
+  readonly text: string;
+}
+
+/** Every production source: each package's `src` and the root `src`, tests and builds left out. */
+function productionSources(): Source[] {
+  const root = repositoryRoot(__dirname);
+  const roots = fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== 'node_modules')
+    .map((entry) => path.join(root, entry.name, 'src'))
+    .filter((dir) => fs.existsSync(dir));
+  const files: Source[] = [];
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (
+          !['__tests__', '__typechecks__', 'node_modules', 'dist'].includes(
+            entry.name,
+          )
+        ) {
+          walk(full);
+        }
+      } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
+        files.push({
+          file: path.relative(root, full),
+          text: fs.readFileSync(full, 'utf8'),
+        });
+      }
+    }
+  };
+  for (const dir of [...new Set(roots)]) walk(dir);
+  return files;
+}
+
+/** What marks a handler that answers a lock handle to its caller. */
+const LOCK_ANSWERS = ['lockObjectAnswering(', 'HeldLockAnswer'];
+
+/**
+ * The tools whose handler answers a lock handle: each source using a lock
+ * answer (`LOCK_ANSWERS`) outside the module that defines it, named by its
+ * `TOOL_DEFINITION`'s first `name: '…'`. Plain string search.
+ */
+function lockAnsweringTools(sources: readonly Source[]): string[] {
+  const names: string[] = [];
+  for (const { text } of sources) {
+    if (!LOCK_ANSWERS.some((mark) => text.includes(mark))) continue;
+    if (
+      text.includes('export function lockObjectAnswering') ||
+      text.includes('export interface HeldLockAnswer')
+    ) {
+      continue;
+    }
+    const definition = text.indexOf('TOOL_DEFINITION');
+    if (definition < 0) continue;
+    const at = text.indexOf("name: '", definition);
+    if (at < 0) continue;
+    const start = at + "name: '".length;
+    names.push(text.slice(start, text.indexOf("'", start)));
+  }
+  return names;
+}
+
+/** Of `tools`, those a set registers with an entry that declares no creation. */
+function undeclaredOf(
+  tools: readonly string[],
+  byName: ReadonlyMap<string, readonly HandlerEntry[]>,
+): string[] {
+  return tools.filter((name) =>
+    (byName.get(name) ?? []).some((entry) => entry.createsState === undefined),
+  );
 }
 
 /** Whether `entry` is bound to state: excluded from scripts, or connectionless. */
@@ -181,21 +274,64 @@ describe('which calls create state (spec §2.1)', () => {
   it('a declared value is a member of the dispatching argument on every schema the tool lists', () => {
     for (const [name, entries] of byName) {
       for (const entry of entries) {
-        const declared = entry.createsState;
-        if (declared === undefined || declared === true) continue;
-        for (const schema of schemas(entry)) {
-          const members = enumMembers(schema, declared.argument);
-          // A narrowed schema (a deny list) may list fewer members.
-          if (members.length === 0) continue;
-          assert.ok(
-            declared.values.some((value) => members.includes(value)) ||
-              (declared.absent !== undefined &&
-                members.includes(declared.absent)),
-            `${name}: none of ${declared.values.join(', ')} in ${members.join(', ')}`,
-          );
-        }
+        for (const declared of callsOf(entry))
+          for (const schema of schemas(entry)) {
+            const members = enumMembers(schema, declared.argument);
+            // A narrowed schema (a deny list) may list fewer members.
+            if (members.length === 0) continue;
+            assert.ok(
+              declared.values.some((value) => members.includes(value)) ||
+                (declared.absent !== undefined &&
+                  members.includes(declared.absent)),
+              `${name}: none of ${declared.values.join(', ')} in ${members.join(', ')}`,
+            );
+            const when = declared.when;
+            if (when === undefined) continue;
+            const others = enumMembers(schema, when.argument);
+            assert.ok(
+              when.values.every((value) => others.includes(value)),
+              `${name}: ${when.values.join(', ')} not all in ${others.join(', ')}`,
+            );
+          }
       }
     }
+  });
+
+  it('a tool whose handler answers a lock handle declares a creation, whatever its description says', () => {
+    const tools = lockAnsweringTools(productionSources());
+    assert.ok(
+      tools.includes('HandlerLock'),
+      `the signal is gone: found ${tools.join(', ')}`,
+    );
+    assert.deepEqual(undeclaredOf(tools, byName), []);
+  });
+
+  it('the lock-answer signal sees a new tool that answers a lock handle and declares nothing', () => {
+    const fixture: Source = {
+      file: 'fixture/handleFakeLock.ts',
+      text: [
+        "export const TOOL_DEFINITION = { name: 'FakeLock', description: 'x' };",
+        'export async function handleFakeLock(context, args) {',
+        "  return lockObjectAnswering(context, args, 'FakeLock', (h) => ({ lock_handle: h }), () => {});",
+        '}',
+      ].join('\n'),
+    };
+    const tools = lockAnsweringTools([fixture]);
+    assert.deepEqual(tools, ['FakeLock']);
+    const undeclared = {
+      toolDefinition: { name: 'FakeLock' },
+    } as HandlerEntry;
+    assert.deepEqual(
+      undeclaredOf(tools, new Map([['FakeLock', [undeclared]]])),
+      ['FakeLock'],
+    );
+    assert.deepEqual(
+      undeclaredOf(
+        tools,
+        new Map([['FakeLock', [{ ...undeclared, createsState: true }]]]),
+      ),
+      [],
+    );
   });
 
   it('a tool telling the caller to send the state_handle its call gives declares a creation', () => {
@@ -230,21 +366,38 @@ describe('which calls create state (spec §2.1)', () => {
           const named = enumMembers(schema, 'operation').filter((op) =>
             opening.split(/[\s,.]+/).includes(op),
           );
-          const declared = entry.createsState;
+          const declared = callsOf(entry);
           assert.ok(
-            declared !== undefined && declared !== true,
+            declared.length > 0,
             `${name}: opens the debug state and declares no operations`,
           );
-          assert.equal(declared.argument, 'operation', name);
+          const values = declared.flatMap((calls) => {
+            assert.equal(calls.argument, 'operation', name);
+            return calls.values;
+          });
           assert.deepEqual(
             [...named].sort(),
-            declared.values.filter((op) => named.includes(op)).sort(),
+            values.filter((op) => named.includes(op)).sort(),
             `${name}: ${opening}`,
           );
           // Every declared operation is an opening one where the schema lists it.
           const listed = enumMembers(schema, 'operation');
-          for (const op of declared.values) {
+          for (const op of values) {
             if (listed.includes(op)) assert.ok(named.includes(op), op);
+          }
+          // Each opening operation is its kind's: the words name the kind
+          // before its operations ("abap …, and amdp …").
+          for (const calls of declared) {
+            const kinds = calls.when?.values ?? [];
+            assert.equal(calls.when?.argument, 'kind', name);
+            for (const op of calls.values.filter((v) => named.includes(v))) {
+              const before = opening.slice(0, opening.indexOf(op));
+              const kind =
+                before.lastIndexOf('amdp') > before.lastIndexOf('abap')
+                  ? 'amdp'
+                  : 'abap';
+              assert.ok(kinds.includes(kind), `${name}: ${op} is ${kind}`);
+            }
           }
         }
       }
@@ -290,6 +443,26 @@ describe('a call that creates state', () => {
     assert.equal(of(begin, { action: 'begin' }), true);
     assert.equal(of(begin, { action: 'end' }), false);
     assert.equal(of(begin, {}), false);
+  });
+
+  it("a kind's operations: only with that kind; a list matches any of its declarations", () => {
+    const session = entry([
+      {
+        argument: 'operation',
+        values: ['listen'],
+        when: { argument: 'kind', values: ['abap'] },
+      },
+      {
+        argument: 'operation',
+        values: ['start'],
+        when: { argument: 'kind', values: ['amdp'] },
+      },
+    ]);
+    assert.equal(of(session, { operation: 'listen', kind: 'abap' }), true);
+    assert.equal(of(session, { operation: 'listen', kind: 'amdp' }), false);
+    assert.equal(of(session, { operation: 'start', kind: 'amdp' }), true);
+    assert.equal(of(session, { operation: 'start', kind: 'abap' }), false);
+    assert.equal(of(session, { operation: 'listen' }), false);
   });
 
   it('true: every call; none declared: no call', () => {

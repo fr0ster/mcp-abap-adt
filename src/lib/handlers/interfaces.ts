@@ -127,7 +127,8 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    * a later call comes back for — a lock answered by its `lock_handle`, a
    * debug session begun, a read envelope, a batch recording, a resource, a
    * script run. `true`: every call; else the values of the argument the
-   * tool dispatches on whose calls do (`stateCreatingCalls`). Absent: no
+   * tool dispatches on whose calls do (`stateCreatingCalls`), or several
+   * such declarations, any of which a call matches. Absent: no
    * call does — what a call acquires and releases inside itself is not
    * state. Read before anything is sent (`callCreatesState`, beside the
    * rule every call that runs in the background follows): on Streamable
@@ -137,7 +138,10 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
 }
 
 /** Which calls of a tool create caller-visible state (`HandlerEntry.createsState`). */
-export type StateCreation = true | StateCreatingCalls;
+export type StateCreation =
+  | true
+  | StateCreatingCalls
+  | readonly StateCreatingCalls[];
 
 /**
  * The calls of a dispatching tool (a compact tool's `action`, the compact
@@ -154,6 +158,14 @@ export interface StateCreatingCalls {
    * (`HandlerLock`: `lock`); absent: such a call creates none.
    */
   readonly absent?: string | undefined;
+  /**
+   * Only the calls whose other argument is one of these values (the compact
+   * debugger's `kind`: an operation opens the debug state on one kind
+   * only); absent: whatever the call's other arguments.
+   */
+  readonly when?:
+    | { readonly argument: string; readonly values: readonly string[] }
+    | undefined;
 }
 
 /** A schema's output member without `undefined`. */
@@ -174,23 +186,32 @@ export type DispatchArgument<S extends z.ZodObject> = {
 
 /**
  * The calls of `toolDefinition` that create state: those whose `argument`
- * is one of `values`, and, with `absent`, those that state none. Checked by
- * the compiler: `argument` is an enum of the tool's schema and every value
- * one of its members.
+ * is one of `values`, and, with `absent`, those that state none; with
+ * `when`, only those whose other argument is one of its values. Checked by
+ * the compiler: each argument is an enum of the tool's schema and every
+ * value one of its members.
  */
 export function stateCreatingCalls<
   S extends z.ZodObject,
   K extends DispatchArgument<S>,
+  W extends DispatchArgument<S> = DispatchArgument<S>,
 >(
   _toolDefinition: ToolDefinition<S>,
   argument: K,
   values: readonly (Defined<z.output<S>[K]> & string)[],
   absent?: Defined<z.output<S>[K]> & string,
+  when?: {
+    readonly argument: W;
+    readonly values: readonly (Defined<z.output<S>[W]> & string)[];
+  },
 ): StateCreatingCalls {
   return {
     argument,
     values: [...values],
     ...(absent !== undefined ? { absent } : {}),
+    ...(when !== undefined
+      ? { when: { argument: when.argument, values: [...when.values] } }
+      : {}),
   };
 }
 

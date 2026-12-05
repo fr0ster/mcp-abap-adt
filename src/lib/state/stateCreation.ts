@@ -13,7 +13,11 @@
  * the call, the read buffer's entries).
  */
 import { isBackgroundTool } from '../backgroundRuns/tools';
-import type { HandlerEntry, ToolArgs } from '../handlers/interfaces';
+import type {
+  HandlerEntry,
+  StateCreatingCalls,
+  ToolArgs,
+} from '../handlers/interfaces';
 import { isLongRead, isLongTool } from '../longTools';
 
 /** Whether the entry's declaration names this call as one that creates state. */
@@ -24,9 +28,29 @@ export function declaredStateCreation(
   const declared = entry.createsState;
   if (declared === undefined) return false;
   if (declared === true) return true;
-  const given = args[declared.argument];
-  const value = given === undefined ? declared.absent : given;
-  return typeof value === 'string' && declared.values.includes(value);
+  const each: readonly StateCreatingCalls[] = isCallsList(declared)
+    ? declared
+    : [declared];
+  return each.some((calls) => matches(calls, args));
+}
+
+/** Whether a declaration is a list of them (`StateCreation`'s third form). */
+function isCallsList(
+  declared: StateCreatingCalls | readonly StateCreatingCalls[],
+): declared is readonly StateCreatingCalls[] {
+  return Array.isArray(declared);
+}
+
+/** Whether `args` is one of the calls `calls` names. */
+function matches(calls: StateCreatingCalls, args: ToolArgs): boolean {
+  const given = args[calls.argument];
+  const value = given === undefined ? calls.absent : given;
+  if (typeof value !== 'string' || !calls.values.includes(value)) {
+    return false;
+  }
+  if (calls.when === undefined) return true;
+  const other = args[calls.when.argument];
+  return typeof other === 'string' && calls.when.values.includes(other);
 }
 
 /** Whether the call asks to run in the background: a run tool's, or a listed long read's, explicit `background: true`. */

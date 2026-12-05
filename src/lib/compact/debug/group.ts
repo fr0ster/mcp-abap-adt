@@ -51,22 +51,37 @@ export function compactDebugEntries(): HandlerEntry[] {
         handleHandlerDebugBreakpoints,
       ),
       // The operations that open the debug state (its state_handle answered).
+      // On abap only: an amdp syncBreakpoints works on a started session.
       createsState: stateCreatingCalls(
         HandlerDebugBreakpoints_Tool,
         'operation',
         ['setBreakpoints', 'syncBreakpoints'],
+        undefined,
+        { argument: 'kind', values: ['abap'] },
       ),
     },
     {
       ...defineTool(HandlerDebugSession_Tool, handleHandlerDebugSession),
       // The operations that open the debug state (its state_handle answered).
-      createsState: stateCreatingCalls(HandlerDebugSession_Tool, 'operation', [
-        'checkListener',
-        'listen',
-        'stopListener',
-        'attach',
-        'start',
-      ]),
+      // Each kind's own: abap checkListener, listen, stopListener and attach
+      // fix the debugger identity and open its control connection; amdp
+      // start opens the AMDP session.
+      createsState: [
+        stateCreatingCalls(
+          HandlerDebugSession_Tool,
+          'operation',
+          ['checkListener', 'listen', 'stopListener', 'attach'],
+          undefined,
+          { argument: 'kind', values: ['abap'] },
+        ),
+        stateCreatingCalls(
+          HandlerDebugSession_Tool,
+          'operation',
+          ['start'],
+          undefined,
+          { argument: 'kind', values: ['amdp'] },
+        ),
+      ],
     },
     defineTool(HandlerDebugStep_Tool, handleHandlerDebugStep),
     defineTool(HandlerDebugMaintain_Tool, handleHandlerDebugMaintain),

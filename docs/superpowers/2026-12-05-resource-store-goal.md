@@ -10,12 +10,14 @@ keeps. Resources kept on disk are read only as what the store wrote, inside the 
 operator named.
 
 Resources are of two scopes. **Session resources** live in memory and belong to the long
-session that wrote them. **User resources** live on disk, in the directory the operator names
-(`MCP_RESOURCE_DIR`): they belong to the SAP user (system, client, user) who wrote them and are
-used from any of that user's long sessions (owner, 2026-12-05).
+session that wrote them. **Global resources** live on disk, in the directory the operator names
+(`MCP_RESOURCE_DIR`): global to the server instance — every caller who can reach this server
+reads them, from any long session. Who can reach it is the server's configuration (stdio: one
+user; a local HTTP/SSE server: the machine's users; a published one: whoever it admits), not
+the server's decision (owner, 2026-12-05).
 
 `IResourceStore` is a contract; the shipped stores are one implementation of it. Transfers are
-always session resources; scripts and checkpoints are session resources, or user resources when the
+always session resources; scripts and checkpoints are session resources, or global when the
 operator names `MCP_RESOURCE_DIR`. A consumer that needs another lifetime, a quota or other storage
 implements the contract itself.
 
@@ -50,8 +52,8 @@ loaded into memory before it is refused.
 - **A session resource belongs to the long session's handle.** Ownership is the handle that
   wrote it, not the SAP user: today a resource is keyed by system, client and SAP user, so every
   session of one technical user shares them.
-- **A user resource belongs to its SAP user,** across that user's long sessions; its user lists
-  and discards it. The disk store keys it by system, client and SAP user already (26.5.0).
+- **A global resource belongs to no one:** every caller reads, lists and discards it. Today the
+  disk store keys it by system, client and SAP user; that key is no longer compared.
 - **A stored record is checked before it is read.** A record on disk is opened only as a regular
   file inside the store's directory, not through a link, and is read no further than the largest
   record the store can write; anything else is not available.

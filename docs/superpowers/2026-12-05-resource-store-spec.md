@@ -76,7 +76,7 @@ dispatch before anything is sent. The plan lists every entry from the registry; 
 - **debugger start**: `DebugStart` and its compact form, and every form that begins a debug
   session;
 - **read envelopes**: `CreateReadEnvelope` and the compact batch actions that open one;
-- **resources**: `WriteResource` (session or user);
+- **resources**: `WriteResource` (session or global);
 - **runs**: `RunScript` / `HandlerScriptRun`; any call with `background: true`; a long read
   whose `background` defaults to true — on Streamable HTTP without a long session that default
   becomes "in the call" *(owner)*, and an explicit `background: true` without one is refused
@@ -94,7 +94,7 @@ call, the read buffer's entries). Such operations need no long session.
 | read envelopes | instance + `state_handle` + credential-header digest (HTTP) | the long session alone; `SessionKey.digest`, `sessionDigestOf` and the header list go |
 | debug session | the instance and its `state_handle` | the long session |
 | session resources | system + client + SAP user | the long session's key |
-| user resources | system + client + SAP user, on disk | system + client + SAP user, unchanged: any long session of that user *(owner)* |
+| global resources | system + client + SAP user, on disk | no one: every caller of the instance *(owner)* |
 | script runs | system + client + SAP user | the long session's key |
 | background runs | system + client + user | the long session's key |
 
@@ -103,12 +103,11 @@ call, the read buffer's entries). Such operations need no long session.
 
 - `IResourceStore`
   - `write(key, input)` → reference (with `scope`), or a refusal (`too-large`).
-  - Every operation takes the call's `SessionKey` and its SAP user (`ResourceOwner`, as in
-    26.5.0): session resources are matched by the key, user resources by the user.
-  - `read(key, user, uri)` → record or not-available.
-  - `list(key, user)` → the key's session resources plus the user's user resources.
-  - `discard(key, user, uri)` → discarded or not-available.
-  - `endSession(key)` → every session resource of the key dropped; user resources untouched.
+  - `read(key | undefined, uri)` → record or not-available; a global URI is read with or
+    without a key.
+  - `list(key | undefined)` → the key's session resources plus every global one.
+  - `discard(key | undefined, uri)` → discarded or not-available (a global one by any caller).
+  - `endSession(key)` → every session resource of the key dropped; globals untouched.
 - `IScriptRuns`
   - Today's `reserve`, `begin`, `finish`, `get`, `list`, `discard`, keyed by session.
   - `endSession(key)`: the store refuses any further `reserve` or `finish` for the key, and
@@ -133,8 +132,8 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   has ended").
 - A store write already in flight completes, and its record is dropped by `endSession`. The
   order is: retire, stop runs, wait for in-flight store writes, then `endSession`.
-- A user-resource write already in flight completes and stays: it belongs to the user, not
-  the session. One requested after the retirement is refused, like any call of that session.
+- A global write already in flight completes and stays: it belongs to no session. One requested
+  after the retirement is refused, like any call of that session.
 
 ## 3. Resources
 
@@ -142,18 +141,19 @@ When a long session begins to end, its key is retired first (§1.1). From that m
 
 - **Session resource.** A `transfer` always. A `script` or `checkpoint` when no file store is
   configured. Held in memory under the key. Ends by discard or by its session's end.
-- **User resource** *(owner)*. A `script` or `checkpoint` when the operator configured
+- **Global resource** *(owner)*. A `script` or `checkpoint` when the operator configured
   `MCP_RESOURCE_DIR`.
-  - Stored on disk under its SAP user (system, client, user), as in 26.5.0.
-  - Read, listed and discarded from any long session of that user. Another user's reads as not
-    available.
-  - It ends when its user discards it, or when the operator removes the file.
+  - Stored on disk, global to the server instance: every caller who can reach the server reads,
+    lists and discards it, from any long session. Who can reach it is the server's
+    configuration, not the server's decision; the docs say so per transport (stdio: one user; a
+    local HTTP/SSE server: the machine's users; a published one: whoever it admits).
+  - It ends when a caller discards it, or when the operator removes the file.
   - Writing one is a call that creates state, so on Streamable HTTP it needs a long session.
 - **Operator scripts** (`MCP_SCRIPT_DIR`, `mcp-abap://scripts/<name>.js`) are unchanged.
 - **URIs** stay as in 26.5.0: `mcp-abap://resource/<32 hex>` for both scopes. The answer's
-  `scope` (`session` or `user`) says which one a resource is.
+  `scope` (`session` or `global`) says which one a resource is.
 - **The directory** is fixed when the store is constructed. With none configured, there are no
-  user resources. Files in a former directory are neither moved, nor deleted, nor read.
+  global resources. Files in a former directory are neither moved, nor deleted, nor read.
 
 ### 3.2 Removed
 
@@ -172,15 +172,16 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   - Any other value is refused at startup, without repeating the value.
 - **A larger write** is refused `resource_too_large`, naming the bound and the setting.
 
-### 3.4 The user record on disk
+### 3.4 The global record on disk
 
-- **Layout.** Unchanged from 26.5.0, so 26.5.0's records stay readable by their user:
+- **Layout.** Unchanged from 26.5.0, so 26.5.0's records stay readable:
   `<dir>/scripts/<32 hex>.json`, `<dir>/checkpoints/<32 hex>.json`, a JSON document
-  `{owner, record}`.
+  `{owner, record}`. 26.5.1 writes `owner` as `null` and compares it nowhere; a 26.5.0 record's
+  owner key is ignored, so it becomes global like the rest.
 - **Its largest size** follows from what the store writes. `JSON.stringify` writes a UTF-8 byte
   of `text` as at most 6 bytes (`\u00XX` for a control character), and the other fields are
-  bounded by the schema: `mime_type` is at most 127 characters, the owner key is 64 hex, and the
-  id is 32 hex. That gives a computed constant `RECORD_MAX(bound) = 6 × bound + FIELDS_MAX`. It
+  bounded by the schema: `mime_type` is at most 127 characters, the owner field at most 64 hex
+  (26.5.0) or `null`, and the id is 32 hex. That gives a computed constant `RECORD_MAX(bound) = 6 × bound + FIELDS_MAX`. It
   is not a quota: every record the store writes is within it.
 - **Write.** `mkdir` uses mode `0700`. The file is created with
   `O_CREAT | O_EXCL | O_NOFOLLOW` and mode `0600`, inside the directory resolved at construction
@@ -195,7 +196,6 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   5. The JSON is parsed and its shape checked: the record's `uri` matches the URI, the kind is
      `script` or `checkpoint`, `bytes` is the text's actual byte count, and the text is within
      the bound.
-  6. The owner is compared.
 
   Any failure is not available. Only an unexpected I/O error is `resource_store_unavailable`.
   `ListResources` applies the same checks and skips what fails.
@@ -207,15 +207,15 @@ When a long session begins to end, its key is retired first (§1.1). From that m
 | `WriteResource` | `text`, `kind?`, `mime_type?` | `uri`, `kind`, `scope`, `mime_type`, `bytes` |
 | `ReadResource` | `uri` | the same and `text` |
 | `ListResources` *(new)* | — | `uri`, `kind`, `scope`, `mime_type`, `bytes` for each |
-| `DiscardResource` *(new)* | `uri` | `discarded: uri` (a session resource of the session, or a user resource of the user) |
+| `DiscardResource` *(new)* | `uri` | `discarded: uri` (a session resource of the session, or a global one) |
 
 - **Policy.** All four are `read-only` in the access policy, because they change no SAP object.
   All four are `connectionless` and `scriptResource`, and they follow the same action lists as
   today's two (`ACCESS_RESTRICTIONS.md`).
 - **Without a long session** (Streamable HTTP): `ReadResource`, `ListResources` and
-  `DiscardResource` reach the caller's user resources only.
-- **SAP user.** The SAP user of a user resource is resolved as in 26.5.0, from the call's
-  connection.
+  `DiscardResource` reach the global resources only.
+- **No SAP connection.** None of the four opens a SAP connection: no SAP user is resolved for
+  resources any more.
 
 ## 5. Script runs and background runs
 
@@ -291,7 +291,8 @@ owner's read/write rule exactly, including the reads that use `POST` (Open 2).
 
 - **Docs.** Every place the goal lists, plus `REQUEST_HEADERS.md` (the read/write table),
   `SECURITY.md` and `DEBUGGER.md`:
-  - `SECURITY.md`: the envelope check; user resources are shared by the user's sessions.
+  - `SECURITY.md`: the envelope check; global resources are read by every caller who can reach
+    the server, so `MCP_RESOURCE_DIR` is shared with them.
   - `DEBUGGER.md`: the long session on every transport; `DebugStart` on HTTP.
 - **CHANGELOG** entry for 26.5.1, dated.
 - **MIGRATION-26.5.md** names these as breaking changes delivered in a patch, by the owner's
@@ -299,7 +300,7 @@ owner's read/write rule exactly, including the reads that use `POST` (Open 2).
   - On Streamable HTTP, an operation that creates state needs `SessionOpen` and the `state_handle`
     it answers. The implicit held state is gone. Long reads without a session run in the call,
     and `background: true` without one is refused.
-  - Ownership is the long session, not the SAP user, for everything but user resources on disk.
+  - Ownership is the long session, not the SAP user; resources on disk are global.
     Sessions of one technical user no longer share session resources or runs. A long session's
     end discards its session resources and run answers.
   - On SSE and stdio nothing changes in the calls themselves.
@@ -307,7 +308,8 @@ owner's read/write rule exactly, including the reads that use `POST` (Open 2).
     - answers carry `scope`;
     - `ListResources` and `DiscardResource` are new;
     - TTL and totals are gone, and `--resource-max-mb` is new;
-    - 26.5.0 disk records stay readable by their user.
+    - resources on disk are global: 26.5.0's records, written per SAP user, become readable by
+      every caller of the server.
   - The store contracts change: they take `SessionKey`, and `list`, `discard` and `endSession`
     are new.
   - `RuntimeRunClass` loses three arguments, and its profile answer changes.
@@ -324,9 +326,9 @@ Each rule gets a test that fails without it: break the rule, see red, revert.
   - An unknown key or URI and a foreign one answer alike.
   - Ending one part of the state keeps the session.
   - A handle redraw keeps the key.
-  - The end of a session drops its session resources and runs, and leaves the user resources.
-  - A user resource written in one long session is read, listed and discarded in another long
-    session of the same user, and is not available to another user.
+  - The end of a session drops its session resources and runs, and leaves the globals.
+  - A global resource written in one long session is read, listed and discarded from another,
+    of another SAP user too.
 - **HTTP.**
   - Every row of the §1.2 table, in both the argument and the header form.
   - A compact action that creates state is refused without a session, and a compact action that
@@ -336,7 +338,7 @@ Each rule gets a test that fails without it: break the rule, see red, revert.
 - **In-flight.**
   - The session ends while a run starts, while a run writes a resource, and while a run
     publishes its answer: nothing of the key survives.
-  - A user-resource write in flight completes.
+  - A global write in flight completes.
 - **SSE.**
   - The idle bound ends locks, the debug session and envelopes, and keeps resources and run
     answers.
@@ -350,7 +352,7 @@ Each rule gets a test that fails without it: break the rule, see red, revert.
     whose `id` or `bytes` does not match, and invalid UTF-8. A directory that is a link is
     refused at construction.
   - Another directory at restart: that directory's records only.
-  - A 26.5.0 record is read by its user.
+  - A 26.5.0 record (with an owner key) is read by any caller.
   - List and discard, both scopes.
 - **Runs.**
   - 16 executing refuse a 17th.

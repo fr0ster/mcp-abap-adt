@@ -48,6 +48,9 @@ loaded into memory before it is refused.
 - **A stored record is checked before it is read.** A record on disk is opened only as a regular
   file inside the store's directory, not through a link, and is read no further than the largest
   record the store can write; anything else is not available.
+- **Script runs and background runs belong to the long session's handle,** like resources: today
+  they belong to system, client and SAP user, so every session of one technical user sees the
+  others' runs and shares their count.
 - **16 runs means 16 running at once.** Script runs and background runs count only the runs
   executing now; an ended run whose answer is kept does not count, so unread results never
   stop a new run.
@@ -72,7 +75,8 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 
 - `@mcp-abap-adt/server-runtime`: the memory and file stores.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
-- `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/background-runs-memory`: what the 16 counts.
+- `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/background-runs-memory`: ownership by handle and
+  what the 16 counts.
 - Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/ACCESS_RESTRICTIONS.md`, the
   embedder architecture doc, CHANGELOG.
 - Tests that prove each rule, including the access-policy parity cases the 26.4.1 review found

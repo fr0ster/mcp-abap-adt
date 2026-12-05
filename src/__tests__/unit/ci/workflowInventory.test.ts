@@ -20,11 +20,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { CELLS, requiredJobs } from '../../../../scripts/ci/release-gate';
-import {
-  type Context,
-  evaluate,
-  innerOf,
-} from '../../helpers/actionsExpression';
+import { evaluate } from '../../helpers/actionsExpression';
 import { RELEASE_DIRS, ROOT } from '../../helpers/installedRelease';
 
 const WORKFLOWS = ['ci.yml', 'release.yml'] as const;
@@ -279,13 +275,17 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     );
   });
 
-  it('never cancels a run: runs start only by an explicit action', () => {
+  it('never cancels a run: no concurrency block, no cancel-in-progress', () => {
+    // A group's queued run replacing a pending one shows as cancelled.
     assert.deepStrictEqual(
       lines.filter(
         (line) =>
-          line.includes('cancel-in-progress') && !line.trim().startsWith('#'),
+          !line.trim().startsWith('#') &&
+          (/^\s*concurrency:/.test(line) ||
+            line.includes('cancel-in-progress') ||
+            line.includes('group:')),
       ),
-      ['  cancel-in-progress: false'],
+      [],
     );
   });
 
@@ -508,9 +508,8 @@ describe('merge-ready passes only a full run in which every job passed', () => {
 });
 
 /**
- * The names and the concurrency group are the workflow's to decide, read from
- * its own text and evaluated (`helpers/actionsExpression.ts`) for the one
- * event ci.yml takes: a pull request's `auto_merge_enabled`.
+ * The check names are the workflow's to decide, read from its own text: fixed
+ * words and the cell, never an expression of the event.
  */
 describe('every run reports the real check names, merge-ready among them', () => {
   const lines = read('ci.yml');
@@ -522,18 +521,6 @@ describe('every run reports the real check names, merge-ready among them', () =>
     const line = scope.find((l) => l.trimStart().startsWith(`${key}: `));
     assert.ok(line !== undefined, `${jobId} ${key}`);
     return line.trimStart().slice(`${key}: `.length);
-  };
-
-  const pullRequest: Context = {
-    github: {
-      event_name: 'pull_request',
-      workflow: 'CI',
-      run_id: '99',
-      event: {
-        action: 'auto_merge_enabled',
-        pull_request: { draft: false, number: 7 },
-      },
-    },
   };
 
   it('names are fixed words and the cell, never an expression of the event', () => {
@@ -556,13 +543,6 @@ describe('every run reports the real check names, merge-ready among them', () =>
         'merge-ready',
       ],
     );
-  });
-
-  it('one concurrency group per pull request', () => {
-    const raw = rawOf(undefined, 'group');
-    const prefix = `ci-${expression('github.workflow')}-pr-`;
-    assert.ok(raw.startsWith(prefix), raw);
-    assert.equal(evaluate(innerOf(raw.slice(prefix.length)), pullRequest), 7);
   });
 });
 

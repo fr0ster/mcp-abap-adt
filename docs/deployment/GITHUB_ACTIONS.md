@@ -72,10 +72,9 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
 `build-and-test (macos-latest, 22)`, `build-and-test (windows-latest, 22)`, `release-checks`,
 `meaning-vectors` and `merge-ready`. **The ruleset requires `merge-ready` only.**
 
-**Concurrency:** one group per pull request (`ci-<workflow>-pr-<number>`), and
-`cancel-in-progress: false`: runs start only by an explicit action, and a cancelled run is one to
-delete by hand. A second `pr:merge` while a run is going waits for it (GitHub keeps one pending
-run per group; a third would replace the pending one, which GitHub shows as cancelled).
+**No concurrency block, so no run is ever cancelled:** runs start only by `pr:merge`, so a group
+would buy nothing, and a group's queued run replacing a pending one shows as cancelled — a run to
+delete by hand.
 
 **`merge-ready`** (`needs: [workflows-from-main, build-and-test, release-checks,
 meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required check counts as

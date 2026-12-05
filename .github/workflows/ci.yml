@@ -27,13 +27,9 @@ on:
 # merge-ready fails such a pull request itself.
 permissions: {}
 
-# One group per pull request. A run is never cancelled
-# (`cancel-in-progress: false`): runs start only by an explicit action, and a
-# cancelled run is one the owner must delete by hand. A second `pr:merge`
-# while a run is going waits for it.
-concurrency:
-  group: ci-${{ github.workflow }}-pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
+# No concurrency block: no run is ever cancelled. Runs start only by
+# `pr:merge`, so a group would buy nothing, and a group's queued run replacing
+# a pending one shows as cancelled — a run the owner must delete by hand.
 
 jobs:
   # The workflows come only from main: before anything else, a pull request

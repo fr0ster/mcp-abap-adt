@@ -52,7 +52,8 @@ are the long session, and every call is inside it. No `SessionOpen` there.
   handle or URI answers exactly as an unknown one. A new session inherits nothing — not from a
   closed session, not from an earlier process, not from an SSE reconnect.
 - **A long session's end discards its session resources and its run answers**, and stops its
-  executing runs (`stopped_by: "session_closed"`). Read what you need before `SessionClose`, before
+  executing runs (`stopped_by: "session_closed"`; on stdio, where the session ends with the
+  process, `"host_shutdown"`). Read what you need before `SessionClose`, before
   the SSE connection closes, or before the idle bound ends an HTTP session.
 - The SAP user still identifies a script run's connection: a run whose own connection
   authenticates as another user fails `script_owner_mismatch`, and a user that cannot be read

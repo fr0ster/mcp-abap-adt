@@ -12,6 +12,7 @@ import {
   SCRIPT_RUNS_UNSUPPORTED,
   scriptRunOwner,
 } from '@mcp-abap-adt/script-runs';
+import { standaloneResourceStore } from './resourceStore.js';
 
 /** The start's line where the running Node cannot launch the runner. */
 export const SCRIPT_RUNS_NOT_SERVED_LINE = `[MCP] ${SCRIPT_RUNS_UNSUPPORTED}: the script-run tools are not served`;
@@ -39,7 +40,12 @@ export function launcherScriptRuns(
   if (!toolSet.scriptRuns) return undefined;
   let owner: ScriptRunOwner | undefined;
   try {
-    owner = scriptRunOwner();
+    owner = scriptRunOwner({
+      resources: standaloneResourceStore(
+        process.env.MCP_RESOURCE_DIR,
+        process.env.MCP_SCRIPT_DIR,
+      ),
+    });
   } catch {
     // The manifest walk threw: its words name paths, so none of them is
     // printed.

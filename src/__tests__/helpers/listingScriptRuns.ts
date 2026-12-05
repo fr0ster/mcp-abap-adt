@@ -5,6 +5,7 @@
  */
 
 import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
+import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import { ScriptRunOwner } from '../../lib/scriptRuns/owner';
 import type { ToolSet } from '../../lib/toolSet';
 
@@ -12,6 +13,7 @@ import type { ToolSet } from '../../lib/toolSet';
 export function listingScriptRunOwner(): ScriptRunOwner {
   return new ScriptRunOwner({
     store: new InMemoryScriptRuns(),
+    resources: new MemoryResourceStore(),
     runner: {
       launch: () => {
         throw new Error('a listing starts no script run');

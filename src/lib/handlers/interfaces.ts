@@ -97,6 +97,8 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    * before any connection is taken (`HandlerBatch`: every action but `end`).
    */
   readonly connectionless?: true | ((args: ToolArgs) => boolean);
+  /** A connectionless resource tool using the identity captured by the run. */
+  readonly scriptResource?: true;
   /**
    * The lock handle the call would be sent under, read from its arguments
    * as the SDK parsed them; `undefined` when it is sent under none. The

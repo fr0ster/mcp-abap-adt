@@ -79,7 +79,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md)** - The twelve binaries and the tools each serves
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
 - **[PROMPTS.md](PROMPTS.md)** - The MCP prompts per binary and kind: the prompts, their `object_type` values, how a client shows them, the refusal (auto-generated)
-- **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Script runs (`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScript*`): the script, what it may call, the JSON rule, whose run it is, how it ends, the requirements (not in a portable build), a worked example
+- **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Run inline or saved scripts, pass data by resource URI, and check or stop a run.
 - **[BATCH_MODE.md](BATCH_MODE.md)** - Batch mode (the compact binaries, `HandlerBatch`) and the read envelopes (the core binaries, `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
 - **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
 - **[TOOL_SEARCH.md](TOOL_SEARCH.md)** - Tool search: the three texts per tool (`description`, `keywords` for BM25, `semantic` for vectors), where a client reads them

@@ -5208,5 +5208,19 @@
       "envelope handle"
     ],
     "semantic": "List the open collections of read calls of this session, with their handles."
+  },
+  "ReadResource": {
+    "keywords": ["read resource", "resource URI", "saved script", "checkpoint"],
+    "semantic": "Read saved text and its metadata by resource URI."
+  },
+  "WriteResource": {
+    "keywords": [
+      "write resource",
+      "resource URI",
+      "save text",
+      "save script",
+      "checkpoint"
+    ],
+    "semantic": "Save text such as a script, transfer payload or checkpoint and receive its resource URI."
   }
 }

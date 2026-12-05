@@ -97,6 +97,14 @@ export {
   runWithRequestSignal,
   throwIfRequestAborted,
 } from '../lib/requestSignal.js';
+export type {
+  IResourceStore,
+  ResourceInput,
+  ResourceKind,
+  ResourceOwner,
+  ResourceRecord,
+  ResourceReference,
+} from '../lib/resources/index.js';
 /**
  * Script runs of `RunScript`: the strategy's contract (`IScriptRuns`) — where
  * runs and their answers are kept, checked against the owner — and the

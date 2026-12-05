@@ -11,6 +11,7 @@ import { compactToolSet } from '../../../compact/src/launcher';
 import type { HandlerEntry } from '../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { listedTool, statedEnvironment } from '../../lib/listedTool';
+import { ResourceHandlersGroup } from '../../lib/resources/group';
 import { fullToolSet } from '../../lib/toolSet';
 import type { SystemKind } from './servedTools';
 
@@ -27,9 +28,13 @@ export function servedEntries(
   if (known !== undefined) return known;
   const environment = statedEnvironment(variant);
   const entries = new Map<string, HandlerEntry>();
+  const context = noConnectionContext();
+  for (const entry of new ResourceHandlersGroup(context).getHandlers()) {
+    entries.set(entry.toolDefinition.name, entry);
+  }
   for (const toolSet of [fullToolSet, compactToolSet]) {
     for (const transport of ['stdio', 'http'] as const) {
-      for (const group of toolSet.groups(noConnectionContext(), transport, {
+      for (const group of toolSet.groups(context, transport, {
         dataTools: true,
       })) {
         for (const entry of group.getHandlers()) {

@@ -24,6 +24,9 @@ export type ServerRefusalCode =
   | 'background_run_running'
   | 'background_run_limit'
   | 'script_runs_unavailable'
+  | 'resource_store_unavailable'
+  | 'resource_not_available'
+  | 'resource_kind_mismatch'
   | 'script_owner_unknown'
   | 'script_tool_name_conflict'
   | 'script_tools_unavailable'
@@ -557,6 +560,10 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   background_run_not_available: BACKGROUND_RUN_NOT_AVAILABLE_WORDS,
   background_run_running: BACKGROUND_RUN_RUNNING_WORDS,
   script_runs_unavailable: SCRIPT_RUNS_UNAVAILABLE_WORDS,
+  resource_store_unavailable:
+    'resource storage is unavailable or refused the operation',
+  resource_not_available: 'no resource of yours is available at this URI',
+  resource_kind_mismatch: 'script_uri must name a resource of kind script',
   script_owner_unknown: SCRIPT_OWNER_UNKNOWN_WORDS,
   script_tool_name_conflict: SCRIPT_TOOL_NAME_CONFLICT_WORDS,
   script_tools_unavailable: SCRIPT_TOOLS_UNAVAILABLE_WORDS,

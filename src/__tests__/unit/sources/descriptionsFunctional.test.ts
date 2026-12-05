@@ -205,9 +205,12 @@ function startsWithWord(name: string, word: string): boolean {
 
 /**
  * The tools named by a changing verb that change nothing in the system: a
- * read envelope is created in the server instance, never in SAP (#392).
+ * read envelope and a script resource live on the MCP host.
  */
-const READ_ONLY_BY_NAME: ReadonlySet<string> = new Set(['CreateReadEnvelope']);
+const READ_ONLY_BY_NAME: ReadonlySet<string> = new Set([
+  'CreateReadEnvelope',
+  'WriteResource',
+]);
 
 /** Whether the tool named `name` changes a repository object. */
 function changesRepositoryObject(name: string): boolean {

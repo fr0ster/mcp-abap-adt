@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.0] - 2026-12-05
+
+### Added
+
+- **Resources for script runs.** `WriteResource` and `ReadResource` are available to clients
+  and scripts in the full, compact and read-only servers. Use a resource URI to pass temporary
+  data or reuse saved results across requests. Resource access follows the tool policy and
+  the caller's ownership.
+- **Run scripts by URI.** `RunScript` and `HandlerScriptRun` accept `script_uri` as an
+  alternative to inline `script`. Set `MCP_RESOURCE_DIR` to persist saved scripts and
+  checkpoints, or set `MCP_SCRIPT_DIR` to run JavaScript files provided by the server operator.
+- **Resource store contract for embedders.** Implement the `IResourceStore` interface from
+  `@mcp-abap-adt/lib/resources` to provide storage for an embedded server.
+
+See [Script Runs](docs/user-guide/SCRIPT_RUNS.md) for examples and storage limits.
+
 ## [26.4.1] - 2026-12-04
 
 ### Fixed

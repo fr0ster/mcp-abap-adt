@@ -552,7 +552,12 @@ the lock SAP's text is the authority its hash is compared with.
 
 A model's JavaScript program runs outside the server's event loop and calls the session's tools
 through the same admission as the model's own calls
-([Script runs](../user-guide/SCRIPT_RUNS.md)). Three parts:
+([Script runs](../user-guide/SCRIPT_RUNS.md)).
+
+`@mcp-abap-adt/lib/resources` exposes `IResourceStore`. The standalone server runtime
+implements it with in-memory transfer resources and optional disk persistence for scripts
+and checkpoints. The same owner scope applies when the model reads a resource directly or
+when a script reads it through `mcp.call`.
 
 | Part | Where | What it does |
 |:---|:---|:---|

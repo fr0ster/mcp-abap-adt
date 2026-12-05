@@ -43,7 +43,7 @@ Documentation for end users: configuration, usage, and available tools.
 - Configurator (auto-config): `@mcp-abap-adt/configurator` (repo: `mcp-abap-adt-conf`)
 - `AVAILABLE_TOOLS.md` - Complete list of available MCP tools and their descriptions
 - `CLI_OPTIONS.md` - Complete command-line options reference
-- `SCRIPT_RUNS.md` - Script runs (`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScript*`): the script, what it may call, the JSON rule, whose run it is, how it ends, the requirements, a worked example
+- `SCRIPT_RUNS.md` - Running inline and saved scripts, using tools and resources from scripts, and checking or stopping a run.
 - `BATCH_MODE.md` - Batch mode (the compact binaries' `HandlerBatch`) and the read envelopes (the core binaries' `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
 - `SOURCE_PARTS.md` - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
 - `PROMPTS.md` - The MCP prompts (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport`) per binary and kind, their `object_type` values, how a client shows them, the refusal (generated)

@@ -261,6 +261,7 @@ describe('the description builder', () => {
 const VERBS: Readonly<Record<string, readonly string[]>> = {
   Get: ['Reads'],
   Read: ['Reads'],
+  Write: ['Writes'],
   Update: ['Updates'],
   Create: ['Creates'],
   Delete: ['Deletes'],

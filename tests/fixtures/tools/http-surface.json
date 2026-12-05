@@ -240,6 +240,7 @@
     "MoveTransportObjects": "transport_number*, target_number*, objects*, detail, state_handle",
     "PullAbapGitRepo": "repository_key*, transport_request, background, state_handle",
     "PushAbapGitRepo": "repository_key*, objects*, comment*, author*, committer*, background, state_handle",
+    "ReadResource": "uri*, state_handle",
     "ReadTransportActionLog": "transport_number*, detail, state_handle",
     "ReadTransportObjects": "transport_number*, detail, state_handle",
     "RemoveTransportObject": "transport_number*, object_name*, object_type*, position*, pgmid, detail, state_handle",
@@ -249,7 +250,7 @@
     "RunFunctionGroupUnitTest": "function_group_name*, runner, wait, scope, detail, state_handle",
     "RunFunctionModuleUnitTest": "function_module_name*, function_group_name, runner, wait, scope, detail, state_handle",
     "RunProgramUnitTest": "program_name*, runner, wait, scope, detail, state_handle",
-    "RunScript": "script*, state_handle",
+    "RunScript": "script, script_uri, state_handle",
     "RuntimeAnalyzeProfilerTrace": "background, trace_id_or_uri*, view, top, with_system_events, state_handle, envelope_handle",
     "RuntimeCreateProfilerTraceParameters": "description*, all_misc_abap_statements, all_procedural_units, all_internal_table_events, all_dynpro_events, aggregate, explicit_on_off, with_rfc_tracing, all_system_kernel_events, sql_trace, all_db_events, max_size_for_trace_file, amdp_trace, max_time_for_tracing, state_handle",
     "RuntimeGetDumpById": "dump_id*, view, response_mode, state_handle, envelope_handle",
@@ -303,7 +304,8 @@
     "UpdateTextElements": "object_kind*, object_name*, symbols, selections, headings, transport_request, activate*, detail, state_handle",
     "UpdateTypeGroup": "type_group_name*, source_code*, transport_request, activate, detail, state_handle",
     "UpdateUnitTest": "class_name*, test_class_source*, transport_request, detail, state_handle",
-    "ValidateServiceBinding": "service_binding_name*, description, service_definition_name*, package_name*, service_binding_version, detail, state_handle"
+    "ValidateServiceBinding": "service_binding_name*, description, service_definition_name*, package_name*, service_binding_version, detail, state_handle",
+    "WriteResource": "kind, text*, mime_type, state_handle"
   },
   "mcp-abap-adt-http-ro": {
     "CheckAbapGitExternalRepo": "url*, detail, state_handle",
@@ -436,10 +438,11 @@
     "MemorySnapshotDelta": "from_id*, to_id*, view, key, max_objects*, detail, state_handle",
     "MemorySnapshotGet": "snapshot_id*, view, key, max_objects*, detail, state_handle",
     "MemorySnapshotList": "user, detail, state_handle",
+    "ReadResource": "uri*, state_handle",
     "ReadTransportActionLog": "transport_number*, detail, state_handle",
     "ReadTransportObjects": "transport_number*, detail, state_handle",
     "RunATC": "objects*, check_variant, max_findings, wait, state_handle",
-    "RunScript": "script*, state_handle",
+    "RunScript": "script, script_uri, state_handle",
     "RuntimeAnalyzeProfilerTrace": "background, trace_id_or_uri*, view, top, with_system_events, state_handle, envelope_handle",
     "RuntimeGetDumpById": "dump_id*, view, response_mode, state_handle, envelope_handle",
     "RuntimeGetGatewayErrorLog": "opid, detail_kind, error_url, user, max_results, from, to, detail, state_handle, envelope_handle",
@@ -452,7 +455,8 @@
     "SessionClose": "state_handle",
     "SessionOpen": "state_handle",
     "StopScript": "handle*, state_handle",
-    "ValidateServiceBinding": "service_binding_name*, description, service_definition_name*, package_name*, service_binding_version, detail, state_handle"
+    "ValidateServiceBinding": "service_binding_name*, description, service_definition_name*, package_name*, service_binding_version, detail, state_handle",
+    "WriteResource": "kind, text*, mime_type, state_handle"
   },
   "mcp-abap-adt-compact-http": {
     "HandlerAbapGit": "action*, repository_key, package_name, url, branch, transport_request, objects, comment, author, committer, create, background, state_handle",
@@ -484,7 +488,7 @@
     "HandlerProfileSchedule": "description, all_procedural_units, all_misc_abap_statements, all_internal_table_events, all_dynpro_events, aggregate, explicit_on_off, with_rfc_tracing, all_system_kernel_events, sql_trace, all_db_events, max_size_for_trace_file, amdp_trace, max_time_for_tracing, state_handle",
     "HandlerProfileView": "background, trace_id_or_uri*, view*, mode, top, with_system_events, id, with_details, auto_drill_down_threshold, state_handle",
     "HandlerScriptGet": "handle, state_handle",
-    "HandlerScriptRun": "script*, state_handle",
+    "HandlerScriptRun": "script, script_uri, state_handle",
     "HandlerScriptStop": "handle*, state_handle",
     "HandlerServiceBindingListTypes": "response_format, state_handle",
     "HandlerServiceBindingValidate": "service_binding_name*, service_definition_name*, service_binding_version, package_name*, description, state_handle",
@@ -498,7 +502,9 @@
     "HandlerUnitTestStatus": "run_id*, with_long_polling, state_handle",
     "HandlerUpdate": "object_type*, lock_handle*, transport_request, class_name, program_name, domain_name, function_module_name, function_group_name, package_name, ddl_name, source_code, part, ddl_source, table_name, structure_name, data_element_name, interface_name, include_name, type_group_name, table_type_name, service_definition_name, service_binding_name, service_name, service_version, name, ddl_code, implementation_code, test_class_source, test_class_code, local_types_code, definitions_code, macros_code, binding_variant, desired_publication_state, data_class, size_category, buffering, storage_type, sharing_type, load_unit, translation, logging_enabled, is_writable_by_amdp, symbols, selections, headings, state_handle",
     "HandlerUpdatePartial": "object_type*, object_name*, function_group_name, include*, source_hash*, version, edits*, lock_handle*, transport_request, state_handle",
-    "HandlerValidate": "object_type*, object_name*, package_name, super_package, superclass, description, behavior_definition, root_entity, implementation_type, service_definition_name, service_binding_version, state_handle"
+    "HandlerValidate": "object_type*, object_name*, package_name, super_package, superclass, description, behavior_definition, root_entity, implementation_type, service_definition_name, service_binding_version, state_handle",
+    "ReadResource": "uri*, state_handle",
+    "WriteResource": "kind, text*, mime_type, state_handle"
   },
   "mcp-abap-adt-compact-http-ro": {
     "HandlerAbapGitGet": "action*, repository_key, package_name, url, filename, version, detail, state_handle",
@@ -518,7 +524,7 @@
     "HandlerProfileList": "detail, state_handle",
     "HandlerProfileView": "background, trace_id_or_uri*, view*, mode, top, with_system_events, id, with_details, auto_drill_down_threshold, state_handle",
     "HandlerScriptGet": "handle, state_handle",
-    "HandlerScriptRun": "script*, state_handle",
+    "HandlerScriptRun": "script, script_uri, state_handle",
     "HandlerScriptStop": "handle*, state_handle",
     "HandlerServiceBindingListTypes": "response_format, state_handle",
     "HandlerServiceBindingValidate": "service_binding_name*, service_definition_name*, service_binding_version, package_name*, description, state_handle",
@@ -526,6 +532,8 @@
     "HandlerSystem": "background, action*, query, topic, topic_version, language, query2, exclude, packages, include_subpackages, object_filter, object_types, exclude_comments, max_hits_per_object, max_hits, answer, version, object_name, object_type, container, maxResults, detail, objects, enable_all_types, enable_only_types, disable_types, in_object, package_name, package_names, max_depth, include_descriptions, debug, user, modifiable_only, worklist_id, created_by, central_only, age_min, age_max, display_id, state_handle",
     "HandlerUnitTestResult": "run_id*, with_navigation_uris, format, detail, state_handle",
     "HandlerUnitTestStatus": "run_id*, with_long_polling, state_handle",
-    "HandlerValidate": "object_type*, object_name*, package_name, super_package, superclass, description, behavior_definition, root_entity, implementation_type, service_definition_name, service_binding_version, state_handle"
+    "HandlerValidate": "object_type*, object_name*, package_name, super_package, superclass, description, behavior_definition, root_entity, implementation_type, service_definition_name, service_binding_version, state_handle",
+    "ReadResource": "uri*, state_handle",
+    "WriteResource": "kind, text*, mime_type, state_handle"
   }
 }

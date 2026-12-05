@@ -35,6 +35,7 @@ import { InMemoryBackgroundRuns } from '../../../background-runs-memory/src/InMe
 import { compactToolSet } from '../../../compact/src/launcher';
 import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
 import { readChildMessage } from '../../../script-runs/src/runner/wire';
+import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
 import { BaseMcpServer } from '../../embeddable/BaseMcpServer';
 import type { AbapGitRestrictionSignal } from '../../lib/abapGit/admission';
 import type { ApprovedEndpoint } from '../../lib/abapGit/approvedEndpoints';
@@ -406,6 +407,7 @@ export async function inProcessServer(
       ? undefined
       : new ScriptRunOwner({
           store: scriptRuns,
+          resources: new MemoryResourceStore(),
           runner: restriction.scriptRunner,
         });
   const server = new PinMcpServer({

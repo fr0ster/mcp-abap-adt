@@ -241,6 +241,7 @@
         "MoveTransportObjects",
         "PullAbapGitRepo",
         "PushAbapGitRepo",
+        "ReadResource",
         "ReadTransportActionLog",
         "ReadTransportObjects",
         "RemoveTransportObject",
@@ -302,7 +303,8 @@
         "UpdateTextElements",
         "UpdateTypeGroup",
         "UpdateUnitTest",
-        "ValidateServiceBinding"
+        "ValidateServiceBinding",
+        "WriteResource"
       ],
       "members": {
         "GetIncludesList.object_type": [
@@ -554,6 +556,7 @@
         "MemorySnapshotDelta",
         "MemorySnapshotGet",
         "MemorySnapshotList",
+        "ReadResource",
         "ReadTransportActionLog",
         "ReadTransportObjects",
         "RunATC",
@@ -568,7 +571,8 @@
         "SearchObject",
         "SearchSource",
         "StopScript",
-        "ValidateServiceBinding"
+        "ValidateServiceBinding",
+        "WriteResource"
       ],
       "members": {
         "GetIncludesList.object_type": [
@@ -727,7 +731,9 @@
         "HandlerUnitTestStatus",
         "HandlerUpdate",
         "HandlerUpdatePartial",
-        "HandlerValidate"
+        "HandlerValidate",
+        "ReadResource",
+        "WriteResource"
       ],
       "members": {
         "HandlerActivate.object_type": [
@@ -1214,7 +1220,9 @@
         "HandlerSystem",
         "HandlerUnitTestResult",
         "HandlerUnitTestStatus",
-        "HandlerValidate"
+        "HandlerValidate",
+        "ReadResource",
+        "WriteResource"
       ],
       "members": {
         "HandlerCheckRun.object_type": [
@@ -1625,6 +1633,7 @@
         "MoveTransportObjects",
         "PullAbapGitRepo",
         "PushAbapGitRepo",
+        "ReadResource",
         "ReadTransportActionLog",
         "ReadTransportObjects",
         "RemoveTransportObject",
@@ -1679,7 +1688,8 @@
         "UpdateTableType",
         "UpdateTextElements",
         "UpdateUnitTest",
-        "ValidateServiceBinding"
+        "ValidateServiceBinding",
+        "WriteResource"
       ],
       "members": {
         "GetIncludesList.object_type": [
@@ -1933,6 +1943,7 @@
         "MemorySnapshotDelta",
         "MemorySnapshotGet",
         "MemorySnapshotList",
+        "ReadResource",
         "ReadTransportActionLog",
         "ReadTransportObjects",
         "RunATC",
@@ -1947,7 +1958,8 @@
         "SearchObject",
         "SearchSource",
         "StopScript",
-        "ValidateServiceBinding"
+        "ValidateServiceBinding",
+        "WriteResource"
       ],
       "members": {
         "GetIncludesList.object_type": [
@@ -2106,7 +2118,9 @@
         "HandlerUnitTestStatus",
         "HandlerUpdate",
         "HandlerUpdatePartial",
-        "HandlerValidate"
+        "HandlerValidate",
+        "ReadResource",
+        "WriteResource"
       ],
       "members": {
         "HandlerActivate.object_type": [
@@ -2561,7 +2575,9 @@
         "HandlerSystem",
         "HandlerUnitTestResult",
         "HandlerUnitTestStatus",
-        "HandlerValidate"
+        "HandlerValidate",
+        "ReadResource",
+        "WriteResource"
       ],
       "members": {
         "HandlerCheckRun.object_type": [
@@ -2752,9 +2768,11 @@
         "LogoffLeftoverSession",
         "PullAbapGitRepo",
         "PushAbapGitRepo",
+        "ReadResource",
         "RunScript",
         "StopScript",
-        "UnlinkAbapGitRepo"
+        "UnlinkAbapGitRepo",
+        "WriteResource"
       ],
       "members": {},
       "argumentDescriptions": {},
@@ -2773,8 +2791,10 @@
         "ListAbapGitRepos",
         "ListBackgroundRuns",
         "ListLeftoverSessions",
+        "ReadResource",
         "RunScript",
-        "StopScript"
+        "StopScript",
+        "WriteResource"
       ],
       "members": {},
       "argumentDescriptions": {},
@@ -2793,7 +2813,9 @@
         "HandlerLeftoverSessionLogoff",
         "HandlerScriptGet",
         "HandlerScriptRun",
-        "HandlerScriptStop"
+        "HandlerScriptStop",
+        "ReadResource",
+        "WriteResource"
       ],
       "members": {},
       "argumentDescriptions": {},
@@ -2810,7 +2832,9 @@
         "HandlerLeftoverSessionList",
         "HandlerScriptGet",
         "HandlerScriptRun",
-        "HandlerScriptStop"
+        "HandlerScriptStop",
+        "ReadResource",
+        "WriteResource"
       ],
       "members": {},
       "argumentDescriptions": {},

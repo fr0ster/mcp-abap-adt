@@ -210,6 +210,11 @@ import {
   withDestinationSystemContext,
   withKnownSystemContext,
 } from '../lib/requestSystemResolution.js';
+import {
+  READ_RESOURCE,
+  ResourceHandlersGroup,
+} from '../lib/resources/group.js';
+import { resourceTools } from '../lib/resources/port.js';
 import type { ScriptRunOwnerKey } from '../lib/scriptRuns/contract.js';
 import {
   detachedContext,
@@ -2297,6 +2302,9 @@ export abstract class BaseMcpServer extends McpServer {
       const inferred = this.withScriptRunTools(
         this.withBackgroundRunTools(registered),
       ).slice(registered.length);
+      if (this.scriptRunOwner?.resources !== undefined) {
+        inferred.push(new ResourceHandlersGroup(noConnectionContext()));
+      }
       const groups = [
         ...registered,
         ...(handlersRegistry.filterImplicitGroups?.(inferred) ?? inferred),
@@ -3017,6 +3025,20 @@ export abstract class BaseMcpServer extends McpServer {
     isError?: true;
   }> {
     try {
+      const store = this.scriptRunOwner?.resources;
+      const resources =
+        store === undefined
+          ? undefined
+          : resourceTools(
+              store,
+              async () => {
+                const caller = await this.scriptRunCaller(signal);
+                if ('refused' in caller)
+                  throw new ServerRefusal(caller.refused);
+                return caller.owner;
+              },
+              signal,
+            );
       const context: HandlerContext = {
         // No connection of the instance: its every member refuses in words.
         connection: noConnection,
@@ -3028,6 +3050,7 @@ export abstract class BaseMcpServer extends McpServer {
         ...this.searchStrategies(),
         heldLocks: this.heldLocks,
         ...this.readBufferContext(),
+        ...(resources === undefined ? {} : { resources }),
         ...(this.longSessionPort !== undefined
           ? { longSession: this.longSessionPort }
           : {}),
@@ -3056,6 +3079,17 @@ export abstract class BaseMcpServer extends McpServer {
                 instance: this,
                 source: () => this.scriptRunStart(signal),
                 caller: () => this.scriptRunCaller(signal),
+                ...(resources !== undefined && this.siteTools.has(READ_RESOURCE)
+                  ? {
+                      readScript: async (uri: string) => {
+                        const record = await resources.read(uri);
+                        if (record.kind !== 'script') {
+                          throw new ServerRefusal('resource_kind_mismatch');
+                        }
+                        return record.text;
+                      },
+                    }
+                  : {}),
               }),
             }
           : {}),
@@ -3283,8 +3317,15 @@ export abstract class BaseMcpServer extends McpServer {
       const system =
         this.systems.get(connection)?.parameters ??
         (await this.requireSystem(connection));
+      const store = this.scriptRunOwner?.resources;
       const snapshot: ScriptRunSnapshot = {
         tools: new Map(this.siteTools),
+        ...(store === undefined
+          ? {}
+          : {
+              resources: (signal: AbortSignal) =>
+                resourceTools(store, () => owner, signal),
+            }),
         logger,
         systemType: this.systemType,
         accessChecks: this.accessChecks,
@@ -3349,7 +3390,10 @@ export abstract class BaseMcpServer extends McpServer {
     const readOnly = readOnlyToolNames();
     const map = new Map<string, MappedTool>();
     for (const [name, tool] of snapshot.tools) {
-      map.set(name, { entry: tool.entry, readOnly: readOnly.has(name) });
+      map.set(name, {
+        entry: tool.entry,
+        readOnly: tool.entry.scriptResource === true || readOnly.has(name),
+      });
     }
     const scripted = await captureScriptTools(
       strategy,

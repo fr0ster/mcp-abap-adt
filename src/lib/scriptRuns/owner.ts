@@ -23,6 +23,7 @@
  * No timer: every wait ends by an event.
  */
 
+import type { IResourceStore } from '../resources/index.js';
 import type { ScriptRunChildren } from '../shutdownSequence';
 import type {
   IScriptRuns,
@@ -57,6 +58,7 @@ export type StopAnswer =
     };
 
 export interface ScriptRunOwnerOptions {
+  readonly resources?: IResourceStore | undefined;
   /** Where runs and their answers are kept: the host's store. */
   readonly store: IScriptRuns;
   /** The host's runner: launches a child and reads its messages. */
@@ -94,9 +96,11 @@ export class ScriptRunOwner implements ScriptRunChildren {
    */
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
   private readonly port: StartPort;
+  readonly resources: IResourceStore | undefined;
 
   constructor(options: ScriptRunOwnerOptions) {
     const own = { ...options };
+    this.resources = own.resources;
     const now = own.now ?? (() => new Date());
     this.port = {
       store: own.store,

@@ -35,7 +35,9 @@ export function refused(words: string): FailureAnswer {
  * of the first refused argument; `undefined` when the call passes.
  */
 export function scriptExclusion(
-  entry: Pick<HandlerEntry, 'connectionless' | 'scriptExcluded'> | undefined,
+  entry:
+    | Pick<HandlerEntry, 'connectionless' | 'scriptExcluded' | 'scriptResource'>
+    | undefined,
   name: string,
   args: JsonValue,
 ): FailureAnswer | undefined {

@@ -13,6 +13,7 @@ import { it } from 'node:test';
 import { serverRefusalOf } from '../../../lib/auth/serverRefusal';
 import {
   LiveSessionKeys,
+  SESSION_KEY_DRAW_WORDS,
   type SessionKey,
   type SessionScopedStore,
 } from '../../../lib/state/sessionKeys';
@@ -319,4 +320,16 @@ it('two registries share nothing: a key of one is not live in the other', () => 
   const key = one.begin();
   assert.equal(two.isLive(key), false);
   assert.equal(two.retire(key), undefined);
+});
+
+it('a random source that answers the wrong length is refused at once, never drawn from again', () => {
+  let draws = 0;
+  const keys = new LiveSessionKeys({
+    randomSource: () => {
+      draws += 1;
+      return Buffer.alloc(8, draws);
+    },
+  });
+  assert.throws(() => keys.begin(), { message: SESSION_KEY_DRAW_WORDS });
+  assert.equal(draws, 1);
 });

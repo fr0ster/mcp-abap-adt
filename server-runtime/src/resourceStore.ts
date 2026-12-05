@@ -42,7 +42,8 @@
  * write can create and write a file in a foreign directory, and a discard
  * can unlink a foreign `<id>.json`. It takes rename rights in the
  * configured directory (or in its parent, for the directory itself): write
- * permission there, which only whoever already owns the directory has.
+ * permission there: whoever the directory's owner and mode allow to write in it — the
+ * operator's to set (the store creates a missing directory 0700).
  * The files are that one user's: the owner accepted this residual
  * (2026-12-05) — no `openat` mechanism and no further re-check.
  */

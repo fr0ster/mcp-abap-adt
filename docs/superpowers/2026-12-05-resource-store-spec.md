@@ -232,7 +232,8 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   id — nothing from a caller but the id.
   *(owner, 2026-12-05)* The residual is accepted: a subdirectory swapped for a link and back
   between two path lookups inside one operation is not seen — it needs rename rights in the
-  configured directory, which only its owner has, and the files are that user's own. No
+  configured directory — whoever its owner and mode allow, the operator's to set — and the
+  files are that user's own. No
   further mechanism (no `openat`); the docs state the residual.
 - **Write.** The file is created with `O_CREAT | O_EXCL | O_NOFOLLOW` and mode `0600`.
 - **Read**, in this order.

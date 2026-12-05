@@ -19,14 +19,21 @@
  *   its connection logged off (`settle: 'script-runs'`) — before the case;
  *   the tool reads the caller's SAP user and answers from the owner. What
  *   each tool answers is asserted by `scriptRuns/tools.test.ts`.
+ * - The four resource tools send nothing to SAP (spec §4): inside a long
+ *   session (`SessionOpen` first), each answers from the store alone.
  *
  * The built connection's kind is what `SAP_SYSTEM_TYPE` states (the
  * server builds it from settings), so each variant's cases run with it
  * stated as that variant.
  */
 
+import assert from 'node:assert/strict';
 import { after, before, describe } from 'node:test';
-import { PIN_STAND_HOST, pinCases } from '../../helpers/pinCases';
+import {
+  type McpResult,
+  PIN_STAND_HOST,
+  pinCases,
+} from '../../helpers/pinCases';
 
 /** The script every run is handed. */
 const SCRIPT = 'return 1;';
@@ -47,6 +54,37 @@ function statedAs(variant: 'onprem' | 'cloud'): void {
   });
 }
 
+/** A resource tool's JSON answer. */
+function payloadOf(answer: McpResult): Record<string, unknown> {
+  return JSON.parse(answer.content[0]?.text ?? '{}');
+}
+
+/** WriteResource: the reference of a session script (no directory here). */
+function writtenScript(answer: McpResult): void {
+  const payload = payloadOf(answer);
+  assert.equal(payload.kind, 'script');
+  assert.equal(payload.scope, 'session');
+  assert.equal(payload.text, undefined);
+}
+
+/** ReadResource: the script written before, its text and scope. */
+function readScript(answer: McpResult): void {
+  const payload = payloadOf(answer);
+  assert.equal(payload.text, SCRIPT);
+  assert.equal(payload.scope, 'session');
+}
+
+/** ListResources: the one resource written before. */
+function listedOne(answer: McpResult): void {
+  const resources = payloadOf(answer).resources;
+  assert.ok(Array.isArray(resources) && resources.length === 1);
+}
+
+/** DiscardResource: the URI it discarded. */
+function discardedOne(answer: McpResult): void {
+  assert.equal(typeof payloadOf(answer).discarded, 'string');
+}
+
 describe('onprem', () => {
   statedAs('onprem');
   pinCases([
@@ -58,7 +96,8 @@ describe('onprem', () => {
       stand: 'server',
       before: [{ tool: 'SessionOpen', args: {} }],
       args: { kind: 'script', text: SCRIPT },
-      expected: [],
+      expected: 'none',
+      ran: writtenScript,
     },
     {
       tool: 'ReadResource',
@@ -70,7 +109,8 @@ describe('onprem', () => {
       ],
       bind: { uri: { from: 1, field: 'uri' } },
       args: {},
-      expected: [],
+      expected: 'none',
+      ran: readScript,
     },
     {
       tool: 'ListResources',
@@ -81,7 +121,8 @@ describe('onprem', () => {
         { tool: 'WriteResource', args: { kind: 'script', text: SCRIPT } },
       ],
       args: {},
-      expected: [],
+      expected: 'none',
+      ran: listedOne,
     },
     {
       tool: 'DiscardResource',
@@ -93,7 +134,8 @@ describe('onprem', () => {
       ],
       bind: { uri: { from: 1, field: 'uri' } },
       args: {},
-      expected: [],
+      expected: 'none',
+      ran: discardedOne,
     },
     {
       tool: 'RunScript',
@@ -415,7 +457,8 @@ describe('cloud', () => {
       stand: 'server',
       before: [{ tool: 'SessionOpen', args: {} }],
       args: { kind: 'script', text: SCRIPT },
-      expected: [],
+      expected: 'none',
+      ran: writtenScript,
     },
     {
       tool: 'ReadResource',
@@ -427,7 +470,8 @@ describe('cloud', () => {
       ],
       bind: { uri: { from: 1, field: 'uri' } },
       args: {},
-      expected: [],
+      expected: 'none',
+      ran: readScript,
     },
     {
       tool: 'ListResources',
@@ -438,7 +482,8 @@ describe('cloud', () => {
         { tool: 'WriteResource', args: { kind: 'script', text: SCRIPT } },
       ],
       args: {},
-      expected: [],
+      expected: 'none',
+      ran: listedOne,
     },
     {
       tool: 'DiscardResource',
@@ -450,7 +495,8 @@ describe('cloud', () => {
       ],
       bind: { uri: { from: 1, field: 'uri' } },
       args: {},
-      expected: [],
+      expected: 'none',
+      ran: discardedOne,
     },
     {
       tool: 'RunScript',

@@ -553,26 +553,20 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
         await livePrepare('StopScript', { handle }),
         handle,
       );
-      const listed = member(
-        payloadOf(
-          succeeded('ListResources', await liveCall('ListResources', {})),
-        ),
-        'resources',
-      );
-      assert.ok(
-        Array.isArray(listed) &&
-          listed.some((resource) => member(resource, 'uri') === uri),
-      );
-      assertEquals(
-        payloadOf(
-          succeeded(
-            'DiscardResource',
-            await liveCall('DiscardResource', { uri }),
-          ),
-        ),
-        { discarded: uri },
-      );
     }
+    const list = await liveCall('ListResources', {});
+    const listed = member(
+      payloadOf(succeeded('ListResources', list)),
+      'resources',
+    );
+    assert.ok(
+      Array.isArray(listed) &&
+        listed.some((resource) => member(resource, 'uri') === uri),
+    );
+    const discarded = await liveCall('DiscardResource', { uri });
+    assertEquals(payloadOf(succeeded('DiscardResource', discarded)), {
+      discarded: uri,
+    });
   });
 
   it("RunScript: a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {

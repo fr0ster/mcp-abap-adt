@@ -70,6 +70,7 @@ import {
   resourceMaxBytes,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { SessionKey } from '@mcp-abap-adt/lib/state';
+import { type JsonValue, jsonAt, parseJson } from '@mcp-abap-adt/lib/utils';
 
 /** A store's constructor options. */
 export interface ResourceStoreOptions {
@@ -484,12 +485,8 @@ export class FileResourceStore {
       }
       const bytes = await boundedRead(handle, Number(opened.size));
       if (bytes === undefined || !isUtf8(bytes)) return undefined;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(bytes.toString('utf8'));
-      } catch {
-        return undefined;
-      }
+      const parsed = parseJson(bytes.toString('utf8'));
+      if (parsed === undefined) return undefined;
       const record = this.recordOf(parsed, RESOURCE_URI_PREFIX + id);
       if (record === undefined) return undefined;
       kept = true;
@@ -500,36 +497,24 @@ export class FileResourceStore {
   }
 
   /** The JSON's shape (spec §3.4, step 6); `owner` is not read. */
-  private recordOf(parsed: unknown, uri: string): ResourceRecord | undefined {
+  private recordOf(parsed: JsonValue, uri: string): ResourceRecord | undefined {
+    const at = (field: string) => jsonAt(parsed, 'record', field);
+    const kind = at('kind');
+    const text = at('text');
+    const mimeType = at('mime_type');
     if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      !('record' in parsed)
+      at('uri') !== uri ||
+      (kind !== 'script' && kind !== 'checkpoint') ||
+      typeof text !== 'string' ||
+      typeof mimeType !== 'string' ||
+      mimeType.length < 1 ||
+      mimeType.length > MIME_TYPE_MAX_LENGTH
     ) {
       return undefined;
     }
-    const record = parsed.record;
-    if (
-      typeof record !== 'object' ||
-      record === null ||
-      !('uri' in record) ||
-      record.uri !== uri ||
-      !('kind' in record) ||
-      (record.kind !== 'script' && record.kind !== 'checkpoint') ||
-      !('text' in record) ||
-      typeof record.text !== 'string' ||
-      !('mime_type' in record) ||
-      typeof record.mime_type !== 'string' ||
-      record.mime_type.length < 1 ||
-      record.mime_type.length > MIME_TYPE_MAX_LENGTH ||
-      !('bytes' in record) ||
-      record.bytes !== Buffer.byteLength(record.text) ||
-      record.bytes > this.bound.bytes
-    ) {
-      return undefined;
-    }
-    const { kind, text, mime_type, bytes } = record;
-    return { uri, kind, scope: 'global', mime_type, bytes, text };
+    const bytes = Buffer.byteLength(text);
+    if (at('bytes') !== bytes || bytes > this.bound.bytes) return undefined;
+    return { uri, kind, scope: 'global', mime_type: mimeType, bytes, text };
   }
 }
 

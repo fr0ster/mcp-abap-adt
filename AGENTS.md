@@ -94,9 +94,9 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
 - **Every limit is the consumer's or SAP's.** The server sets no bound of its own — not on a
   read, an answer, parallelism or the state it keeps; a limit applies only when SAP imposes it,
   the consumer gives it, or it is listed under Exceptions.
-- **Repeats are avoided.** The server and its connectors do not repeat a request unless there is
-  no other way; the connection package's named resends (its README) are such cases and stay as
-  they are. A refused SAP logon is never retried.
+- **Repeating a request is the consumer's decision.** The server and its connectors do not
+  repeat a request on their own; where there is no other way, a repeat is an owner's exception,
+  listed under Exceptions. A refused SAP logon is never retried.
 
 ## Live SAP access by contributors
 
@@ -125,6 +125,11 @@ Granted by the repository owner; nothing else is an exception.
   request after a whole tick with no request in its stateful session, so SAP does not end the
   idle session (measured: after 35–60 min). `--session-keep-alive-minutes`, default 10, `0`
   off; armed at logon, stopped at logoff (owner, 2026-11-19).
+- The connection package's resends, each at most once per request, each for a request SAP did
+  not run or refused for what it carried (the connection's README): a request on a pooled socket
+  that ended with no byte of an answer; the CSRF recovery; the credential's renewal after a
+  `401`; a stateless syntax check sent again on a temporary session after a CSRF `403` that
+  replaced the session.
 - The debugger stop sends `stopListener` once more while the listener's open poll has not
   answered: a stop that reaches SAP before the poll leaves the poll holding for its full hold
   (60 s). One retry narrows that race; it is not closed (measured 2026-10-12;

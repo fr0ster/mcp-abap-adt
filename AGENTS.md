@@ -94,8 +94,9 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
 - **Every limit is the consumer's or SAP's.** The server sets no bound of its own — not on a
   read, an answer, parallelism or the state it keeps; a limit applies only when SAP imposes it,
   the consumer gives it, or it is listed under Exceptions.
-- **No automatic retry** unless the consumer configured it or it is listed under Exceptions. A
-  refused SAP logon is never retried.
+- **Repeats are avoided.** The server and its connectors do not repeat a request unless there is
+  no other way; the connection package's named resends (its README) are such cases and stay as
+  they are. A refused SAP logon is never retried.
 
 ## Live SAP access by contributors
 

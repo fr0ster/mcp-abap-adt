@@ -28,6 +28,7 @@ import {
   InstanceEnvelopes,
   readBufferMaker,
   sessionKeepAliveMsOf,
+  sessionStoresOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   type IHandlersRegistry,
@@ -168,8 +169,9 @@ export interface SseServerOptions {
   /**
    * The registry of live session keys (spec §2.3), handed to every
    * instance: created by the host beside its stores (the launcher's), the
-   * one port to them. Absent: this server makes its own, with the
-   * script-run owner's resource store (when given) as its one store. A
+   * one port to them. Absent: this server makes its own over the stores
+   * it is given (`sessionStoresOf`: the script-run owner's resource and run
+   * stores, the background-run store). A
    * registry given here must hold every store the instances are given.
    */
   liveSessionKeys?: LiveSessionKeys | undefined;
@@ -335,10 +337,10 @@ export class SseServer {
       opts?.liveSessionKeys ??
       new LiveSessionKeys({
         logger: this.stateLogger,
-        stores:
-          opts?.scriptRunOwner?.resources === undefined
-            ? []
-            : [opts.scriptRunOwner.resources],
+        stores: sessionStoresOf({
+          scriptRunOwner: opts?.scriptRunOwner,
+          backgroundRuns: opts?.backgroundRuns,
+        }),
       });
     this.accessChecks = opts?.accessChecks;
     this.abapGitRestrictions = opts?.abapGitRestrictions;

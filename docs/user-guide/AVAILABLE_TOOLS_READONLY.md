@@ -370,7 +370,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getbackgroundrun-read-only-background-run"></a>
 #### GetBackgroundRun (Read-Only / Background Run)
-**Description:** [read-only] Reads one of the caller's background runs by its run handle, with the answer of a run that has ended.
+**Description:** [read-only] Reads one of this session's background runs by its run handle, with the answer of a run that has ended.
 
 **Source:** `src/handlers/background_run/readonly/handleGetBackgroundRun.ts`
 
@@ -381,7 +381,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="listbackgroundruns-read-only-background-run"></a>
 #### ListBackgroundRuns (Read-Only / Background Run)
-**Description:** [read-only] Lists the caller's background runs, running, finished and cancelled.
+**Description:** [read-only] Lists this session's background runs, running, finished and cancelled.
 
 **Source:** `src/handlers/background_run/readonly/handleListBackgroundRuns.ts`
 
@@ -1601,7 +1601,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="stopscript-read-only-script-run"></a>
 #### StopScript (Read-Only / Script Run)
-**Description:** [read-only] Stops one of the caller's script runs by its handle, or discards a script run that has ended.
+**Description:** [read-only] Stops one of this session's script runs by its handle, or discards a script run that has ended.
 
 **Source:** `src/handlers/script_run/handleStopScript.ts`
 
@@ -1612,12 +1612,12 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="getscriptrun-read-only-script-run"></a>
 #### GetScriptRun (Read-Only / Script Run)
-**Description:** [read-only] Reads one of the caller's script runs by its handle, with its state and result, or lists the caller's script runs.
+**Description:** [read-only] Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.
 
 **Source:** `src/handlers/script_run/handleGetScriptRun.ts`
 
 **Parameters:**
-- `handle` (string, optional) - The handle a script run was started with; without it, the caller's script runs are listed.
+- `handle` (string, optional) - The handle a script run was started with; without it, this session's script runs are listed.
 
 ---
 

@@ -2,12 +2,15 @@
  * A script run's start and its commit boundary (spec §5.2):
  *
  * 1. registered among the live tools — a shutdown already begun refuses
- *    here, nothing reserved (the caller resolved the owner before);
- * 2. `reserve(owner, started_at)` — a place taken atomically, or refused at
- *    the owner's limit; the run exists from here, `starting`, listed and
- *    stoppable — a shutdown begun meanwhile stops it `host_shutdown`, a
- *    session-ending close of its instance begun before it was held stops
- *    it `session_closed`, nothing opened;
+ *    here, nothing reserved (the starting connection's identity was
+ *    resolved before);
+ * 2. `reserve(started_at)` under the starting session's key — a place taken
+ *    atomically, or refused at the session's limit; refused
+ *    `state_unavailable` once that session ended; the run exists from
+ *    here, `starting`, listed and stoppable — a shutdown begun meanwhile
+ *    stops it `host_shutdown`, the end of its session (its instance's close,
+ *    or its key retired by any end) begun before it was held stops it
+ *    `session_closed`, nothing opened;
  * 3. the run's detached context built, its main connection opened (owned by
  *    the run), its authenticated user compared with the starting session's;
  * 4. the child forked; its `ready` awaited — no timer;
@@ -24,7 +27,7 @@
  */
 
 import { isLatched } from '../activeTools';
-import type { ScriptRunAnswer, ScriptRunOwnerKey } from './contract';
+import type { ScriptRunAnswer } from './contract';
 import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
 import {
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
@@ -44,23 +47,27 @@ import type {
   IScriptTools,
   ScriptCaller,
 } from './scriptTools';
+import type { SessionScriptRuns } from './sessionRuns';
 
 /** The fixed words of a store that could not record the run as running. */
 export const BEGIN_NOT_RECORDED_WORDS =
   'the store could not record the run as running: no script code ran';
 
-/** What a start is given: the caller's owner (resolved), its script, its instance's snapshot. */
+/**
+ * What a start is given: the store bound to the starting session's key (the
+ * run's owner, captured here), its script, its instance's snapshot.
+ */
 export type ScriptRunStartInput =
   | {
       /** The instance whose call starts the run: its session-ending close cuts it. */
       readonly instance: object;
-      readonly owner: ScriptRunOwnerKey;
+      readonly runs: SessionScriptRuns;
       readonly script: string;
       readonly snapshot: ScriptRunSnapshot;
     }
   | {
       readonly instance: object;
-      readonly owner: ScriptRunOwnerKey;
+      readonly runs: SessionScriptRuns;
       readonly script: string;
       /** Builds the run's context once the run is held (spec §1). */
       readonly context: (run: object) => RunContext;
@@ -120,9 +127,9 @@ export async function startScriptRun(
   // 2. The reservation.
   const startedAt = port.now().toISOString();
   const settled = port.reserving();
-  let reserved: Awaited<ReturnType<StartPort['store']['reserve']>>;
+  let reserved: Awaited<ReturnType<SessionScriptRuns['reserve']>>;
   try {
-    reserved = await port.store.reserve(input.owner, startedAt);
+    reserved = await input.runs.reserve(startedAt);
   } catch (error) {
     settled();
     unregister();
@@ -135,7 +142,7 @@ export async function startScriptRun(
   }
   const started = new ScriptRun(
     reserved.handle,
-    input.owner,
+    input.runs,
     input.instance,
     startedAt,
     port,
@@ -183,6 +190,13 @@ export async function startScriptRun(
     void started.stop('session_closed');
     return ended();
   }
+  // Its session ended while the reservation was pending (an end that is
+  // not the instance's close: the idle bound, the pool's disposal, an
+  // exporter server's close): its runs were cut before this one was held.
+  if (!input.runs.live()) {
+    void started.stop('session_closed');
+    return ended();
+  }
 
   // 3. The detached context and the run's own connection.
   let context: RunContext;
@@ -226,7 +240,7 @@ export async function startScriptRun(
 
   // 5. The commit boundary.
   try {
-    await started.step(Promise.resolve(port.store.begin(started.handle)));
+    await started.step(input.runs.begin(started.handle));
   } catch {
     if (!started.stoppable) return ended();
     return fail(BEGIN_NOT_RECORDED_WORDS);

@@ -2,7 +2,8 @@
  * A script run's context on the exporter paths (spec §4.1, §6.1–6.3): built
  * by `HandlerExporter` without a server.
  *
- * - **the caller and the owner key** (`exporterCaller`): a connection the
+ * - **the caller** (`exporterCaller`) — the starting connection's identity,
+ *   never the run's owner (the run is its session's, spec §2.2): a connection the
  *   library built (a sibling record) is named by its destination key
  *   (`adtSystemKey`) and its settings' client; any other by its URL,
  *   `["http", <URL>, ""]`, client `''` — no stated-system fallback (the
@@ -62,7 +63,6 @@ import {
 } from '../requestSignal';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
-import type { ScriptRunOwnerKey } from './contract';
 import { runMainConnection, runState, trackRunCall } from './dispatcher';
 import { refused } from './exclusions';
 import {
@@ -90,17 +90,15 @@ export type EntryInvoke = (
 ) => ReturnType<HandlerEntry['call']>;
 
 /**
- * The caller and the owner key of a call on an exporter path (spec §6.1),
+ * The caller of a call on an exporter path (spec §6.1) — what the strategy
+ * is told and the run's own connection is compared with —,
  * read on `connection` — the starting call's —, or why none can be named,
  * nothing reserved. A failure of the user's read other than SAP naming no
  * user (or not serving `systeminformation`) is thrown as it came.
  */
 export async function exporterCaller(
   connection: IAbapConnection,
-): Promise<
-  | { readonly owner: ScriptRunOwnerKey; readonly caller: ScriptCaller }
-  | { readonly refused: ScriptOwnerRefusal }
-> {
+): Promise<ScriptCaller | { readonly refused: ScriptOwnerRefusal }> {
   let system: string;
   let client: string;
   const record = siblingRecordOf(connection);
@@ -121,8 +119,7 @@ export async function exporterCaller(
   }
   const user = await sapUserOf(connection);
   if (user === undefined) return { refused: 'script_owner_unknown' };
-  const caller: ScriptCaller = { system, client, user };
-  return { owner: { system, client, user }, caller };
+  return { system, client, user };
 }
 
 /**

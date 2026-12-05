@@ -1,6 +1,5 @@
 export type {
   BackgroundRunAnswer,
-  BackgroundRunCaller,
   BackgroundRunDiscarded,
   BackgroundRunListing,
   BackgroundRunRecord,
@@ -24,6 +23,11 @@ export {
   type StartedBackgroundRun,
   startBackgroundRun,
 } from './run';
+export {
+  type SessionBackgroundRuns,
+  type SessionBackgroundRunsOptions,
+  sessionBackgroundRuns,
+} from './sessionRuns';
 export {
   BACKGROUND_TOOLS,
   isBackgroundTool,

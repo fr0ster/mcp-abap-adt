@@ -997,7 +997,7 @@ per request.
 
 **Half:** background-run tools of `@mcp-abap-adt/lib` (the write binaries, where `HandlerProfileRun` is)
 
-**Description:** [read-only] Reads one of the caller's background runs by its run handle, with the answer of a run that has ended.
+**Description:** [read-only] Reads one of this session's background runs by its run handle, with the answer of a run that has ended.
 
 **Available in:** all
 
@@ -1009,7 +1009,7 @@ per request.
 
 **Half:** background-run tools of `@mcp-abap-adt/lib` (the write binaries, where `HandlerProfileRun` is)
 
-**Description:** [read-only] Lists the caller's background runs, running, finished and cancelled.
+**Description:** [read-only] Lists this session's background runs, running, finished and cancelled.
 
 **Available in:** all
 

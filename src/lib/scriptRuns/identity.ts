@@ -1,17 +1,18 @@
 /**
- * Who owns a script run (spec §5.1): `{ system, client, user }`, `user` the
- * SAP user the starting session's connection authenticates as — the user
- * SAP reports for that session (`systeminformation`), never a stated
- * responsible, a header or a login the request names. An embedder's run:
- * the injected connection's system, client `''`, and the principal the
- * embedder states for the session.
+ * Who starts a script run (spec §2.2, §5): never its owner — a run belongs
+ * to the long session that started it, by its session key. What is resolved
+ * here is the run's **connection identity**: the system, the client and the
+ * SAP user the starting session's connection authenticates as — the user SAP
+ * reports for that session (`systeminformation`), never a stated
+ * responsible, a header or a login the request names. It is what the
+ * script-tools strategy is told (`ScriptCaller`) and what the run's own
+ * connection is compared with.
  *
  * Resolved before anything is reserved: no system is `script_runs_unavailable`,
- * no user (or no stated principal) `script_owner_unknown`.
+ * no user `script_owner_unknown`.
  *
  * Once the run's own connection logged on, the user SAP reports for it is
- * compared with the user the starting session's connection authenticates as
- * — like with like, an embedder's principal never compared with a SAP user —
+ * compared with the user the starting session's connection authenticates as,
  * and a difference fails the start (`script_owner_mismatch`).
  */
 
@@ -20,9 +21,9 @@ import {
   isSystemInformationUnavailable,
   readSystemInformation,
 } from '../systemInformation';
-import type { ScriptRunOwnerKey } from './contract';
+import type { ScriptCaller } from './scriptTools';
 
-/** Why a caller's owner cannot be established: nothing is reserved. */
+/** Why a run's connection identity cannot be established: nothing is reserved. */
 export type ScriptOwnerRefusal =
   | 'script_runs_unavailable'
   | 'script_owner_unknown'
@@ -31,25 +32,24 @@ export type ScriptOwnerRefusal =
   | 'script_tools_unavailable';
 
 /**
- * What the owner is resolved from, the starting session's: its system
+ * What the identity is resolved from, the starting session's: its system
  * (`undefined`: none can be named — an injected connection with neither a
- * URL nor a stated system), its client, and its user — SAP's reported user
- * for a session the server connects, the embedder's stated principal for
- * an injected connection; `undefined`: none.
+ * URL nor a stated system), its client, and the SAP user its connection
+ * authenticates as (`undefined`: none).
  */
-export interface ScriptOwnerSource {
+export interface ScriptCallerSource {
   readonly system: string | undefined;
   readonly client: string;
   user(): Promise<string | undefined>;
 }
 
 /**
- * The owner of a run the caller starts, or why it cannot be established
- * (spec §5.1). The user is asked only once the system is known.
+ * The starting session's connection identity, or why it cannot be
+ * established. The user is asked only once the system is known.
  */
-export async function resolveScriptOwner(
-  source: ScriptOwnerSource,
-): Promise<ScriptRunOwnerKey | { readonly refused: ScriptOwnerRefusal }> {
+export async function resolveScriptCaller(
+  source: ScriptCallerSource,
+): Promise<ScriptCaller | { readonly refused: ScriptOwnerRefusal }> {
   if (source.system === undefined) {
     return { refused: 'script_runs_unavailable' };
   }

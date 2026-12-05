@@ -1,7 +1,7 @@
 {
   "name": "@mcp-abap-adt/script-runs",
   "version": "26.5.0",
-  "description": "Script runs of the MCP ABAP ADT server: the runner (a JavaScript program over QuickJS in a child under Node's permission model), its launch, the in-memory store of runs (IScriptRuns of @mcp-abap-adt/lib, 16 per owner) and scriptRunOwner, the owner a host hands its server instances.",
+  "description": "Script runs of the MCP ABAP ADT server: the runner (a JavaScript program over QuickJS in a child under Node's permission model), its launch, the in-memory store of runs (IScriptRuns of @mcp-abap-adt/lib, 16 executing per session) and scriptRunOwner, the owner a host hands its server instances.",
   "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"

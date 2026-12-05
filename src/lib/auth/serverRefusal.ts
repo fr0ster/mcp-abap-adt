@@ -199,31 +199,24 @@ export const BACKGROUND_RUNS_UNAVAILABLE_WORDS =
   'background runs are not available here: the host gave this server no store for them';
 
 /**
- * `background_runs_unavailable` on an injected connection that answers no
- * URL (RFC) when the host stated no `system`: a run is kept only for a
- * caller whose system is known.
- */
-export const BACKGROUND_RUNS_NO_SYSTEM_WORDS =
-  'background runs are not available here: the connection the host gave answers no URL, and the host stated no `system` (EmbeddableMcpServerOptions.system) to identify the system a run is kept for';
-
-/**
- * A `run_handle` that names no background run of the caller's: unknown or
- * someone else's — the same words for each.
+ * A `run_handle` that names no background run of the caller's long session:
+ * unknown or another session's — the same words for each.
  */
 export const BACKGROUND_RUN_NOT_AVAILABLE_WORDS =
-  'no background run of yours with this run_handle is available';
+  'no background run of this session with this run_handle is available';
 
 /** A discard of a run still running: it cannot be stopped. */
 export const BACKGROUND_RUN_RUNNING_WORDS =
   'this background run is still running and cannot be discarded here: a started code run runs to its end; discard it once it has finished';
 
 /**
- * A script run whose owner has no system (spec §5.1): an injected connection
- * that answers no URL while the host stated no `system`, or no connection at
- * all — a run is kept only for a known system. Nothing was reserved.
+ * A script run whose starting connection names no system (spec §2.2, §5):
+ * an injected connection that answers no URL while the host stated no
+ * `system`, or no connection at all — the run's connection identity cannot
+ * be established. Nothing was reserved.
  */
 export const SCRIPT_RUNS_UNAVAILABLE_WORDS =
-  'script runs are not available here: the system a run would be kept for is not known (the connection the host gave answers no URL and the host stated no system, or there is no connection); nothing was reserved';
+  'script runs are not available here: the system of the connection a run would start from is not known (the connection the host gave answers no URL and the host stated no system, or there is no connection); nothing was reserved';
 
 /**
  * `fresh_connection_unavailable` on the exporter paths (spec §8.1): the
@@ -242,19 +235,20 @@ export const SCRIPT_TOOLS_UNAVAILABLE_WORDS =
   "the embedder's tools could not be listed, or a name is empty or repeated; the run did not start";
 
 /**
- * A script run whose owner has no user (spec §5.1): the SAP user the session
- * authenticates as could not be established, or the embedder stated no
- * principal for the session. Nothing was reserved.
+ * A script run whose starting connection names no SAP user (spec §2.2, §5):
+ * the user the session authenticates as could not be established, so the
+ * run's own connection could not be checked against it. Nothing was
+ * reserved.
  */
 export const SCRIPT_OWNER_UNKNOWN_WORDS =
-  'script runs are kept only for a known user: the SAP user this session authenticates as could not be established (or the host stated no principal for this session); nothing was reserved';
+  "script runs start only from a known SAP user: the SAP user this session authenticates as could not be established, so the run's own connection could not be checked against it; nothing was reserved";
 
 /**
- * A handle that names no script run of the caller's: unknown, someone
- * else's or no handle at all — the same words for each.
+ * A handle that names no script run of the caller's long session: unknown,
+ * another session's or no handle at all — the same words for each.
  */
 export const SCRIPT_RUN_NOT_AVAILABLE_WORDS =
-  'no script run of yours with this handle is available';
+  'no script run of this session with this handle is available';
 
 /** A discard of an ended script run the store refused: nothing changed. */
 export const SCRIPT_RUN_DISCARD_FAILED_WORDS =
@@ -269,11 +263,18 @@ export function resourceTooLargeWords(maxMegabytes: number): string {
 }
 
 /**
- * A script run beyond the caller's limit (reserved, starting, running and
- * kept): the limit, and the tool that discards an ended run.
+ * The words of a run refused at its session's limit (spec §5): the runs of
+ * one long session that are executing — a script run from its reservation
+ * until it ends, a background run from its start until its finish — in one
+ * store. Kept answers count nothing.
  */
-export function scriptRunLimitWords(limit: number, stopTool: string): string {
-  return `script run refused: you hold ${limit} script runs (starting, running and kept), the limit; discard an ended one with ${stopTool} first; nothing was reserved`;
+function runLimitWords(limit: number): string {
+  return `${limit} runs are executing in this session; wait for one to end or stop one`;
+}
+
+/** A script run beyond its session's limit (`script_run_limit`). */
+export function scriptRunLimitWords(limit: number): string {
+  return runLimitWords(limit);
 }
 
 /**
@@ -318,15 +319,9 @@ export const SYSTEM_USER_UNKNOWN_WORDS =
 export const INSTANCE_CLOSED_WORDS =
   'the server instance is closed: no new connection is opened for it';
 
-/**
- * A background run beyond the caller's limit (running plus kept): the
- * limit, and the tool that removes a finished run's answer.
- */
-export function backgroundRunLimitWords(
-  limit: number,
-  discardTool: string,
-): string {
-  return `background run refused: you hold ${limit} background runs (running and kept), the limit; discard a finished one with ${discardTool} first`;
+/** A background run beyond its session's limit (`background_run_limit`). */
+export function backgroundRunLimitWords(limit: number): string {
+  return runLimitWords(limit);
 }
 
 /**
@@ -659,11 +654,6 @@ export class ServerRefusal extends Error {
    * refusal in `accessRefusalWords`.
    */
   constructor(code: WordedCode, words: string);
-  /** `background_runs_unavailable` for an injected connection with no system known. */
-  constructor(
-    code: 'background_runs_unavailable',
-    words: typeof BACKGROUND_RUNS_NO_SYSTEM_WORDS,
-  );
   /** `fresh_connection_unavailable` on the exporter paths, in their own words. */
   constructor(
     code: 'fresh_connection_unavailable',
@@ -675,9 +665,7 @@ export class ServerRefusal extends Error {
     const text =
       code === 'no_connection'
         ? noConnectionText(words ?? '')
-        : ((code === 'background_runs_unavailable' ||
-              code === 'fresh_connection_unavailable') &&
-              words !== undefined) ||
+        : (code === 'fresh_connection_unavailable' && words !== undefined) ||
             code === 'destination_refused' ||
             code === 'system_type_conflict' ||
             code === 'background_run_limit' ||

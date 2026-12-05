@@ -5,12 +5,16 @@
  *
  * - **It holds each run from its reservation until the store kept its
  *   terminal record** (`ScriptRun`); while it holds a run, a get and a list
- *   answer from it, after the owner check. A record the store refused stays
- *   here, ended, with `store_failure`, until it is discarded.
- * - **The handle is an identifier, never authorization:** every get, stop
- *   and discard compares the caller with the run's owner — the held run's,
- *   or the store's — before anything else; an unknown handle and someone
- *   else's answer the same.
+ *   answer from it, after the session check. A record the store refused stays
+ *   here, ended, with `store_failure`, until it is discarded — unless the
+ *   refusal was its session's end (`state_unavailable`): then it is let go,
+ *   and nothing of the ended session stays.
+ * - **A run is its starting session's** (spec §5): every get, stop and
+ *   discard is asked with the caller's session store (`SessionScriptRuns`,
+ *   bound to the call's session key); a held run answers only when its
+ *   captured key is the caller's, the store only for that key. A handle is
+ *   an identifier, never authorization: an unknown handle and another
+ *   session's answer the same.
  * - **Stop** (spec §2.3): a `starting`, `running` or `finishing` run is
  *   stopped and answered `stopped` once its record was asked; a run already
  *   stopping is joined; a run in cleanup after its script ended is awaited
@@ -23,13 +27,14 @@
  * No timer: every wait ends by an event.
  */
 
+import { ServerRefusal } from '../auth/serverRefusal';
 import type { IResourceStore } from '../resources/index.js';
 import type { ScriptRunChildren } from '../shutdownSequence';
+import type { SessionKey } from '../state/sessionKeys';
 import type {
   IScriptRuns,
   ScriptRunAnswer,
   ScriptRunListing,
-  ScriptRunOwnerKey,
 } from './contract';
 import type {
   RunnerChild,
@@ -37,6 +42,7 @@ import type {
   ScriptRunner,
   ScriptRunStoppedBy,
 } from './run';
+import type { SessionScriptRuns } from './sessionRuns';
 import {
   type ScriptRunStartInput,
   type StartAnswer,
@@ -64,7 +70,12 @@ export interface ScriptRunOwnerOptions {
    * (an instance's or a host's own registry does).
    */
   readonly resources?: IResourceStore | undefined;
-  /** Where runs and their answers are kept: the host's store. */
+  /**
+   * Where runs and their answers are kept: the host's store, keyed by
+   * session. Reached only bound to a key through the live-key port
+   * (`sessionScriptRuns`); the host's registry must hold it, so a session's
+   * end drops its records (`endSession`).
+   */
   readonly store: IScriptRuns;
   /** The host's runner: launches a child and reads its messages. */
   readonly runner: ScriptRunner;
@@ -83,9 +94,13 @@ interface AwaitingHold {
   readonly answers: Array<(run: ScriptRun | undefined) => void>;
 }
 
-/** Whether two owners are the same caller. */
-function sameOwner(a: ScriptRunOwnerKey, b: ScriptRunOwnerKey): boolean {
-  return a.system === b.system && a.client === b.client && a.user === b.user;
+/**
+ * Whether a held run is the caller's: its captured session key is the
+ * caller's, and that session is live — a key no longer live reaches no held
+ * run either; the store's port then answers `state_unavailable`.
+ */
+function sameSession(run: ScriptRun, runs: SessionScriptRuns): boolean {
+  return runs.key !== undefined && run.runs.key === runs.key && runs.live();
 }
 
 export class ScriptRunOwner implements ScriptRunChildren {
@@ -102,13 +117,15 @@ export class ScriptRunOwner implements ScriptRunChildren {
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
+  /** The host's store of runs: bound to a key before any use (`sessionScriptRuns`). */
+  readonly store: IScriptRuns;
 
   constructor(options: ScriptRunOwnerOptions) {
     const own = { ...options };
     this.resources = own.resources;
+    this.store = own.store;
     const now = own.now ?? (() => new Date());
     this.port = {
-      store: own.store,
       runner: own.runner,
       liveChildren: this.children,
       now,
@@ -141,45 +158,45 @@ export class ScriptRunOwner implements ScriptRunChildren {
     };
   }
 
-  /** Starts a run for `input.owner` (spec §5.2). */
+  /** Starts a run of the session `input.runs` is bound to (spec §5.2). */
   start(input: ScriptRunStartInput): Promise<StartAnswer | StartRefusal> {
     return startScriptRun(this.port, input);
   }
 
-  /** The owner's run `handle` (spec §4); `undefined` for an unknown handle and someone else's alike. */
+  /** The session's run `handle` (spec §4); `undefined` for an unknown handle and another session's alike. */
   async get(
     handle: string,
-    owner: ScriptRunOwnerKey,
+    runs: SessionScriptRuns,
   ): Promise<ScriptRunAnswer | undefined> {
     const run = this.runs.get(handle);
     if (run !== undefined) {
-      return sameOwner(run.owner, owner) ? run.answer() : undefined;
+      return sameSession(run, runs) ? run.answer() : undefined;
     }
-    return this.port.store.get(handle, owner);
+    return runs.get(handle);
   }
 
-  /** The owner's runs, `starting` ones included: the held ones as held. */
-  async list(owner: ScriptRunOwnerKey): Promise<ScriptRunListing[]> {
+  /** The session's runs, `starting` ones included: the held ones as held. */
+  async list(runs: SessionScriptRuns): Promise<ScriptRunListing[]> {
     const held = [...this.runs.values()].filter((run) =>
-      sameOwner(run.owner, owner),
+      sameSession(run, runs),
     );
     const heldHandles = new Set(held.map((run) => run.handle));
-    const kept = await this.port.store.list(owner);
+    const kept = await runs.list();
     return [
       ...held.map((run) => run.listing()),
       ...kept.filter((listing) => !heldHandles.has(listing.handle)),
     ];
   }
 
-  /** Stops the owner's run `handle`, or discards it once ended (spec §2.3). */
+  /** Stops the session's run `handle`, or discards it once ended (spec §2.3). */
   async stop(
     handle: string,
-    owner: ScriptRunOwnerKey,
+    runs: SessionScriptRuns,
     by: ScriptRunStoppedBy,
   ): Promise<StopAnswer> {
     let run = this.runs.get(handle);
     if (run === undefined) {
-      const kept = await this.port.store.get(handle, owner);
+      const kept = await runs.get(handle);
       if (kept === undefined) return NOT_AVAILABLE;
       // The store's answer may come after a start took the run (an
       // asynchronous store): the live run is looked up again, and a held
@@ -200,10 +217,10 @@ export class ScriptRunOwner implements ScriptRunChildren {
         }
       }
       // Ended and not live: discarded.
-      if (run === undefined) return this.discard(handle, owner, undefined);
+      if (run === undefined) return this.discard(handle, runs, undefined);
     }
-    if (!sameOwner(run.owner, owner)) return NOT_AVAILABLE;
-    if (run.recorded) return this.discard(handle, owner, run);
+    if (!sameSession(run, runs)) return NOT_AVAILABLE;
+    if (run.recorded) return this.discard(handle, runs, run);
     await run.stop(by);
     return { handle, state: run.terminalState() ?? 'failed' };
   }
@@ -256,6 +273,19 @@ export class ScriptRunOwner implements ScriptRunChildren {
   }
 
   /**
+   * The end of the session `key` where no instance close names its runs
+   * (an exporter's server session): stops every run of that key a stop
+   * still changes (`stopped_by` `by`), joins the others; resolves once each
+   * ended.
+   */
+  cutSession(key: SessionKey, by: ScriptRunStoppedBy): Promise<void> {
+    const ends = [...this.runs.values()]
+      .filter((run) => run.runs.key === key)
+      .map((run) => (run.stoppable ? run.stop(by) : run.ended));
+    return Promise.all(ends).then(() => undefined);
+  }
+
+  /**
    * The host's shutdown (spec §5.5), synchronous: every run a stop still
    * changes is stopped (`host_shutdown`) and every child not confirmed
    * ended is killed (`SIGKILL`). Idempotent.
@@ -273,6 +303,11 @@ export class ScriptRunOwner implements ScriptRunChildren {
     }
   }
 
+  /** How many runs the owner holds: from their reservation until the store kept their record (or their session ended). */
+  heldRuns(): number {
+    return this.runs.size;
+  }
+
   /** How many children the owner still owns: those whose end is not confirmed. */
   liveChildren(): number {
     return this.children.size;
@@ -284,13 +319,20 @@ export class ScriptRunOwner implements ScriptRunChildren {
    */
   private async discard(
     handle: string,
-    owner: ScriptRunOwnerKey,
+    runs: SessionScriptRuns,
     held: ScriptRun | undefined,
   ): Promise<StopAnswer> {
-    let discarded: Awaited<ReturnType<IScriptRuns['discard']>>;
+    let discarded: Awaited<ReturnType<SessionScriptRuns['discard']>>;
     try {
-      discarded = await this.port.store.discard(handle, owner);
-    } catch {
+      discarded = await runs.discard(handle);
+    } catch (error) {
+      // The caller's session ended: its own refusal, as every call's.
+      if (
+        error instanceof ServerRefusal &&
+        error.serverRefusal === 'state_unavailable'
+      ) {
+        throw error;
+      }
       return { refused: 'script_run_discard_failed' };
     }
     if (discarded === 'refused') {

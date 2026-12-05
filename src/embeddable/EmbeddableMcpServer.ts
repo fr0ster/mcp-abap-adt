@@ -133,12 +133,11 @@ export interface EmbeddableMcpServerBaseOptions {
    */
   scriptRuns?: EmbedderScriptRuns;
   /**
-   * The principal you state for this instance's session: a script run's
-   * owner's user (with the system — the connection's URL, else `system` —
-   * and client `''`). It is your binding to your own authentication: runs
-   * are kept, read and stopped per principal, so give each user of yours a
-   * different one. Without it, `RunScript` is refused
-   * (`script_owner_unknown`).
+   * Not read since 26.5.1: a script run belongs to the long session that
+   * started it — this instance's session —, never to a principal or a SAP
+   * user; runs are kept, read and stopped per session.
+   *
+   * @deprecated Give each user of yours an instance (a session) of its own.
    */
   scriptRunPrincipal?: string;
   /**
@@ -486,9 +485,6 @@ export class EmbeddableMcpServer extends BaseMcpServer {
               scope: options.scriptRuns.scope,
             },
           }),
-      ...(options.scriptRunPrincipal !== undefined && {
-        scriptRunPrincipal: options.scriptRunPrincipal,
-      }),
       ...(options.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: options.sapAnswerStrategy,
       }),

@@ -25,15 +25,14 @@ export {
 } from '../lib/adtHeaders/AdtHeaderPairs.js';
 /**
  * Background runs of the code-running tools and the listed long reads: the strategy's contract
- * (`IBackgroundRuns`) — where runs and their answers are kept, checked
- * against the caller. lib ships no implementation: a host hands its
+ * (`IBackgroundRuns`) — where runs and their answers are kept, by the key of
+ * the long session that started them (spec §2.2). lib ships no implementation: a host hands its
  * instances its own, or `@mcp-abap-adt/background-runs-memory`'s
  * (`backgroundRuns`). Without one, a code run's `background: true` is
  * refused, and a listed long tool answers its result in the call.
  */
 export type {
   BackgroundRunAnswer,
-  BackgroundRunCaller,
   BackgroundRunDiscarded,
   BackgroundRunListing,
   BackgroundRunRecord,
@@ -128,7 +127,8 @@ export {
 } from '../lib/resources/index.js';
 /**
  * Script runs of `RunScript`: the strategy's contract (`IScriptRuns`) — where
- * runs and their answers are kept, checked against the owner — and the
+ * runs and their answers are kept, by the key of the long session that
+ * started them (spec §2.2) — and the
  * runner's (`ScriptRunner`): how a run's child is launched and its messages
  * read. lib ships neither implementation: `@mcp-abap-adt/script-runs` ships
  * both. The host creates one `ScriptRunOwner` from them, hands it to every
@@ -149,7 +149,6 @@ export type {
   ScriptRunDiscarded,
   ScriptRunListing,
   ScriptRunner,
-  ScriptRunOwnerKey,
   ScriptRunOwnerOptions,
   ScriptRunReserved,
   ScriptRunState,
@@ -231,3 +230,4 @@ export * from './EmbeddableMcpServer.js';
 export * from './IHttpApplication.js';
 export * from './IServerConfig.js';
 export * from './MockAbapConnection.js';
+export { type SessionStoresOf, sessionStoresOf } from './sessionStores.js';

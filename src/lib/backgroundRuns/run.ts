@@ -51,12 +51,8 @@ import { backgroundRunLimitWords, ServerRefusal } from '../auth/serverRefusal';
 import type { HandlerContext } from '../handlers/interfaces';
 import { isEnded, own, refuseIfClosed, runAsOwner } from '../ownedConnections';
 import { closeQuietly, openFreshConnection } from '../packageSessions';
-import type {
-  BackgroundRunAnswer,
-  BackgroundRunCaller,
-  IBackgroundRuns,
-} from './contract';
-import { runToolsOf } from './tools';
+import type { BackgroundRunAnswer } from './contract';
+import type { SessionBackgroundRuns } from './sessionRuns';
 
 type Logger = HandlerContext['logger'];
 
@@ -79,9 +75,12 @@ export interface BackgroundRunControl {
 }
 
 export interface StartBackgroundRunOptions {
-  /** Where the run and its answer are kept: the host's strategy. */
-  strategy: IBackgroundRuns;
-  caller: BackgroundRunCaller;
+  /**
+   * Where the run and its answer are kept: the host's strategy, bound to
+   * the starting session's key — the run's owner, captured here. Once that
+   * session ended, its `finish` is refused and nothing of it is kept.
+   */
+  strategy: SessionBackgroundRuns;
   /** The run tool's name. */
   tool: string;
   /** What it is: a code run, or a listed long read. */
@@ -148,8 +147,8 @@ export const CANCELLED_ANSWER: BackgroundRunAnswer = {
  * the run's own connection is connected and the strategy keeps it — or
  * `undefined` when the shutdown (or the instance's close) already began.
  * Refused, before anything is kept or sent: no fresh connection to be had
- * (`fresh_connection_unavailable`), the caller's limit
- * (`background_run_limit`).
+ * (`fresh_connection_unavailable`), the session's limit of running runs
+ * (`background_run_limit`), the session ended (`state_unavailable`).
  */
 export async function startBackgroundRun(
   options: StartBackgroundRunOptions,
@@ -192,7 +191,7 @@ export async function startBackgroundRun(
     connection.setSessionType('stateless');
 
     const startedAt = now().toISOString();
-    const started = await strategy.start(options.caller, {
+    const started = await strategy.start({
       tool,
       object: options.object,
       started_at: startedAt,
@@ -200,7 +199,7 @@ export async function startBackgroundRun(
     if ('refused' in started) {
       throw new ServerRefusal(
         'background_run_limit',
-        backgroundRunLimitWords(started.limit, runToolsOf(tool).discard),
+        backgroundRunLimitWords(started.limit),
       );
     }
 
@@ -209,7 +208,15 @@ export async function startBackgroundRun(
     const keep = async (answer: BackgroundRunAnswer) => {
       try {
         await strategy.finish(handle, answer, now().toISOString());
-      } catch {
+      } catch (error) {
+        // The run's session ended: its end drops the session's records, so
+        // nothing is kept — not a store failure.
+        if (
+          error instanceof ServerRefusal &&
+          error.serverRefusal === 'state_unavailable'
+        ) {
+          return;
+        }
         try {
           logger?.warn(BACKGROUND_FINISH_FAILED_WORDS);
         } catch {

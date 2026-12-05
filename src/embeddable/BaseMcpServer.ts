@@ -48,7 +48,6 @@ import {
   readGuarded,
 } from '../lib/auth/failures.js';
 import {
-  BACKGROUND_RUNS_NO_SYSTEM_WORDS,
   batchNotRecordableWords,
   batchNotServedWords,
   envelopeNotRecordableWords,
@@ -57,7 +56,6 @@ import {
 import { answerBackgroundStarted } from '../lib/backgroundRuns/answers.js';
 import type {
   BackgroundRunAnswer,
-  BackgroundRunCaller,
   IBackgroundRuns,
 } from '../lib/backgroundRuns/contract.js';
 import { BackgroundRunOwner } from '../lib/backgroundRuns/owner.js';
@@ -66,6 +64,7 @@ import {
   type BackgroundRunKind,
   startBackgroundRun,
 } from '../lib/backgroundRuns/run.js';
+import { sessionBackgroundRuns } from '../lib/backgroundRuns/sessionRuns.js';
 import {
   BACKGROUND_INVALID_WORDS,
   backgroundObjectOf,
@@ -215,7 +214,6 @@ import {
   ResourceHandlersGroup,
 } from '../lib/resources/group.js';
 import { resourceTools } from '../lib/resources/port.js';
-import type { ScriptRunOwnerKey } from '../lib/scriptRuns/contract.js';
 import {
   detachedContext,
   type ScriptRunSnapshot,
@@ -225,15 +223,19 @@ import {
   type MappedTool,
 } from '../lib/scriptRuns/front.js';
 import {
-  resolveScriptOwner,
+  resolveScriptCaller,
+  type ScriptCallerSource,
   type ScriptOwnerRefusal,
-  type ScriptOwnerSource,
   sapUserOf,
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import { scriptRunTools } from '../lib/scriptRuns/port.js';
 import type { RunContext } from '../lib/scriptRuns/run.js';
-import type { IScriptTools } from '../lib/scriptRuns/scriptTools.js';
+import type {
+  IScriptTools,
+  ScriptCaller,
+} from '../lib/scriptRuns/scriptTools.js';
+import { sessionScriptRuns } from '../lib/scriptRuns/sessionRuns.js';
 import type { ScriptedRun } from '../lib/scriptRuns/start.js';
 import { isScriptRunTool } from '../lib/scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
@@ -292,6 +294,7 @@ import type {
   ConnectionContext,
   ResolvedConnection,
 } from './ConnectionContext.js';
+import { sessionStoresOf } from './sessionStores.js';
 
 /**
  * How a stdio instance's connection was born at its start
@@ -534,8 +537,6 @@ export abstract class BaseMcpServer extends McpServer {
   /** The process's script runs (`scriptRunOwner` option); absent: none. */
   protected readonly scriptRunOwner: ScriptRunOwner | undefined;
 
-  /** The embedder-stated principal of this instance's session (`scriptRunPrincipal`). */
-  private readonly scriptRunPrincipal: string | undefined;
   /** The script-run tools the host stated (`scriptRunTools`). */
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
   /** The strategy a script's calls meet (`scriptRunStrategy`); absent: 26.2.0's runs. */
@@ -759,11 +760,11 @@ export abstract class BaseMcpServer extends McpServer {
      */
     scriptRunOwner?: ScriptRunOwner | undefined;
     /**
-     * The principal the embedder states for this instance's session: a
-     * script run's owner's user on an injected connection (spec §5.1) — the
-     * embedder's binding to its own authentication. Absent there: script
-     * runs are refused `script_owner_unknown`. Not read for a connection the
-     * server connects, whose owner is the SAP user it authenticates as.
+     * Not read since 26.5.1: a script run belongs to the long session that
+     * started it (its session key), never to a principal or a SAP user.
+     *
+     * @deprecated Runs are kept per long session; give each user of yours
+     * its own instance (its own session).
      */
     scriptRunPrincipal?: string | undefined;
     /**
@@ -829,9 +830,10 @@ export abstract class BaseMcpServer extends McpServer {
      * session (stdio, SSE: no `longSession`), at the long session's open
      * otherwise — and retires it when the session ends: the instance close,
      * or the long session's end by the idle bound. Absent: the instance
-     * makes its own, with the script-run owner's resource store (when
-     * given) as its one store. A registry given here must hold every store
-     * the instance is given.
+     * makes its own over the stores it is given (`sessionStoresOf`: the
+     * script-run owner's resource and run stores, the background-run
+     * store). A registry given here must hold every store the instance is
+     * given.
      */
     liveSessionKeys?: LiveSessionKeys | undefined;
     /**
@@ -982,7 +984,6 @@ export abstract class BaseMcpServer extends McpServer {
     this.statementLineBreak = options.sqlLineBreak;
     this.runOwner = options.backgroundRunOwner ?? new BackgroundRunOwner();
     this.scriptRunOwner = options.scriptRunOwner;
-    this.scriptRunPrincipal = options.scriptRunPrincipal;
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
     this.state = new InstanceState({
@@ -1004,15 +1005,15 @@ export abstract class BaseMcpServer extends McpServer {
     this.longSession = options.longSession;
     if (this.longSession !== undefined) this.state.attach(this.longSession);
     // Its own registry ends the session state of the stores it knows: the
-    // script-run owner's resource store.
+    // script-run owner's resource and run stores, the background-run store.
     this.liveSessionKeys =
       options.liveSessionKeys ??
       new LiveSessionKeys({
         logger: stateLoggerOf(options),
-        stores:
-          options.scriptRunOwner?.resources === undefined
-            ? []
-            : [options.scriptRunOwner.resources],
+        stores: sessionStoresOf({
+          scriptRunOwner: options.scriptRunOwner,
+          backgroundRuns: options.backgroundRuns,
+        }),
       });
     if (this.longSession === undefined) {
       // The instance is its long session (stdio's process, an SSE
@@ -3269,11 +3270,16 @@ export abstract class BaseMcpServer extends McpServer {
               leftoverSessions: this.leftoverPort(signal),
             }
           : {}),
+        // The run stores bound to the call's session key through the
+        // live-key port: no SAP user resolved, nothing sent (spec §2.2).
         ...(this.backgroundRuns !== undefined
           ? {
               backgroundRuns: backgroundRunTools(
-                this.backgroundRuns,
-                () => this.backgroundCaller(signal),
+                sessionBackgroundRuns({
+                  store: this.backgroundRuns,
+                  keys: this.liveSessionKeys,
+                  key: this.callSessionKey(),
+                }),
                 this.runOwner,
               ),
             }
@@ -3283,8 +3289,12 @@ export abstract class BaseMcpServer extends McpServer {
               scriptRuns: scriptRunTools({
                 owner: this.scriptRunOwner,
                 instance: this,
+                runs: sessionScriptRuns({
+                  store: this.scriptRunOwner.store,
+                  keys: this.liveSessionKeys,
+                  key: this.callSessionKey(),
+                }),
                 source: () => this.scriptRunStart(signal),
-                caller: () => this.scriptRunCaller(signal),
                 ...(resources !== undefined && this.siteTools.has(READ_RESOURCE)
                   ? {
                       readScript: async (uri: string) => {
@@ -3355,7 +3365,7 @@ export abstract class BaseMcpServer extends McpServer {
 
   /**
    * Starts a background run (lib's `startBackgroundRun`) — of a run tool, or
-   * of a listed long read: the caller resolved, the run's one connection
+   * of a listed long read, under the call's session key: the run's one connection
    * opened from the call's, the handler run on it without the call waiting,
    * its answer — as this wrapper would answer it, an error included —
    * handed to the strategy. Answers the handle at once; the shutdown
@@ -3367,7 +3377,6 @@ export abstract class BaseMcpServer extends McpServer {
     call: HandlerEntry['call'],
     context: HandlerContext,
     args: ToolArgs,
-    signal: AbortSignal,
   ): Promise<ToolResultLike> {
     const strategy = this.backgroundRuns;
     if (strategy === undefined) {
@@ -3378,10 +3387,14 @@ export abstract class BaseMcpServer extends McpServer {
     if (!freshConnectionAvailable(context.connection)) {
       throw new ServerRefusal('fresh_connection_unavailable');
     }
-    const caller = await this.backgroundCaller(signal);
+    // The run is the starting session's: its store bound to the call's
+    // key, captured here; refused `state_unavailable` once it ended.
     const started = await startBackgroundRun({
-      strategy,
-      caller,
+      strategy: sessionBackgroundRuns({
+        store: strategy,
+        keys: this.liveSessionKeys,
+        key: this.callSessionKey(),
+      }),
       tool,
       kind,
       object:
@@ -3446,42 +3459,24 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The caller's owner of script runs (spec §5.1), for a read, a list or a
-   * stop: as `scriptRunSource` resolves it, on the connection the call
-   * holds, without the run's snapshot.
+   * The connection identity of a run's start (spec §2.2, §5): the system,
+   * the client and the SAP user the starting session's connection
+   * authenticates as — SAP's (`systeminformation`) on a built connection and
+   * on an injected one alike. No owner: the run is the session's by its key.
+   * It is what the strategy is told and what the run's own connection is
+   * compared with (`script_owner_mismatch`).
    */
-  protected async scriptRunCaller(
-    signal: AbortSignal,
-  ): Promise<
-    | { readonly refused: ScriptOwnerRefusal }
-    | { readonly owner: ScriptRunOwnerKey }
-  > {
-    const context = this.connectionContext;
-    if (context === null) return { refused: 'script_runs_unavailable' };
-    return this.onMainConnection(signal, async (connection) => {
-      const owner = await this.scriptOwnerOn(connection, context, signal);
-      return 'refused' in owner ? owner : { owner };
-    });
-  }
-
-  /**
-   * The owner of script runs on `connection` (spec §5.1): a built
-   * connection's system, client and the SAP user its session authenticates
-   * as; an injected one's system, client `''` and the principal the embedder
-   * states.
-   */
-  private async scriptOwnerOn(
+  private async scriptCallerOn(
     connection: IAbapConnection,
     context: ConnectionContext,
     signal: AbortSignal,
-  ): Promise<ScriptRunOwnerKey | { readonly refused: ScriptOwnerRefusal }> {
-    let source: ScriptOwnerSource;
+  ): Promise<ScriptCaller | { readonly refused: ScriptOwnerRefusal }> {
+    let source: ScriptCallerSource;
     if (context.kind === 'injected') {
-      const principal = this.scriptRunPrincipal;
       source = {
         system: await this.systemKeyOf(connection),
         client: '',
-        user: async () => principal,
+        user: () => sapUserOf(connection),
       };
     } else {
       const resolved = await this.resolveCaller(signal);
@@ -3491,23 +3486,20 @@ export abstract class BaseMcpServer extends McpServer {
         user: () => sapUserOf(connection),
       };
     }
-    return resolveScriptOwner(source);
+    return resolveScriptCaller(source);
   }
 
   /**
    * What a script run takes of this instance at the call that starts it
-   * (spec §5.1, §5.3): the caller's owner — or why it cannot be established,
-   * nothing reserved — and the run's snapshot. Read on the connection the
-   * call holds (`onMainConnection`), so the owner's user is SAP's for the
-   * starting session: a built connection's — the user its session
-   * authenticates as, never a stated responsible —, an injected one's the
-   * principal the embedder states (`scriptRunPrincipal`), its SAP user then
-   * what the run's own connection is compared with.
+   * (spec §5): the starting connection's identity — or why it cannot be
+   * established, nothing reserved — and the run's snapshot, read on the
+   * connection the call holds (`onMainConnection`). The run's own resource
+   * calls are bound to the call's session key, captured here.
    */
   protected async scriptRunSource(signal: AbortSignal): Promise<
     | { readonly refused: ScriptOwnerRefusal }
     | {
-        readonly owner: ScriptRunOwnerKey;
+        readonly caller: ScriptCaller;
         readonly snapshot: ScriptRunSnapshot;
       }
   > {
@@ -3517,14 +3509,8 @@ export abstract class BaseMcpServer extends McpServer {
     const requestContext = getRequestContext();
     const endpoints = this.abapGitEndpointsOfCall();
     return this.onMainConnection(signal, async (connection) => {
-      const owner = await this.scriptOwnerOn(connection, context, signal);
-      if ('refused' in owner) return owner;
-      // Compared like with like: an injected connection's run is compared
-      // with the starting connection's SAP user, never with the principal;
-      // a built one's owner is that user already.
-      const expected =
-        context.kind === 'injected' ? await sapUserOf(connection) : owner.user;
-      if (expected === undefined) return { refused: 'script_owner_unknown' };
+      const caller = await this.scriptCallerOn(connection, context, signal);
+      if ('refused' in caller) return caller;
       const systemKey = await this.systemKeyOf(connection);
       const system =
         this.systems.get(connection)?.parameters ??
@@ -3568,42 +3554,36 @@ export abstract class BaseMcpServer extends McpServer {
           inheritFreshConnectionFactory(connection, own);
           return own;
         },
-        expectedUser: expected,
+        expectedUser: caller.user,
         sapUserOf: (own) => sapUserOf(own),
       };
-      return { owner, snapshot };
+      return { caller, snapshot };
     });
   }
 
   /**
    * What a run's start takes (the port's `source`): `scriptRunSource`'s
-   * answer as it is without a strategy (26.2.0). With one
+   * snapshot as it is without a strategy (26.2.0). With one
    * (`scriptRunStrategy`, spec §4.3), the run's context is built from the
    * same snapshot with the shared front before the server's execution, and
    * the strategy is captured here (`captureScriptTools`: the embedder's
    * tools listed once with the call's `signal`, a name of the session's
    * tools refusing the start) for the caller (spec §6.1): the system and
-   * client the owner names, and the SAP user the starting connection
-   * authenticates as — on an injected connection that user, never the
-   * principal: the principal decides whose handle the run is, the SAP
-   * identity what the strategy admits.
+   * client of the starting connection and the SAP user it authenticates as.
    */
   private async scriptRunStart(signal: AbortSignal): Promise<
     | { readonly refused: ScriptOwnerRefusal }
+    | { readonly snapshot: ScriptRunSnapshot }
     | {
-        readonly owner: ScriptRunOwnerKey;
-        readonly snapshot: ScriptRunSnapshot;
-      }
-    | {
-        readonly owner: ScriptRunOwnerKey;
         readonly context: (run: object) => RunContext;
         readonly scripted: ScriptedRun;
       }
   > {
     const source = await this.scriptRunSource(signal);
+    if ('refused' in source) return source;
+    const { caller, snapshot } = source;
     const strategy = this.scriptRunStrategy;
-    if (strategy === undefined || 'refused' in source) return source;
-    const { owner, snapshot } = source;
+    if (strategy === undefined) return { snapshot };
     const readOnly = readOnlyToolNames();
     const map = new Map<string, MappedTool>();
     for (const [name, tool] of snapshot.tools) {
@@ -3612,19 +3592,9 @@ export abstract class BaseMcpServer extends McpServer {
         readOnly: tool.entry.scriptResource === true || readOnly.has(name),
       });
     }
-    const scripted = await captureScriptTools(
-      strategy,
-      {
-        system: owner.system,
-        client: owner.client,
-        user: snapshot.expectedUser,
-      },
-      map,
-      signal,
-    );
+    const scripted = await captureScriptTools(strategy, caller, map, signal);
     if ('refused' in scripted) return scripted;
     return {
-      owner,
       scripted,
       context: (run: object) =>
         detachedContext(snapshot, run, { scripted, map }).context,
@@ -3656,91 +3626,6 @@ export abstract class BaseMcpServer extends McpServer {
       }
       return return_error(error);
     }
-  }
-
-  /**
-   * Who calls, for the background runs: the system (its key), the client and
-   * the user its parameters name (`callerUserOf`: the responsible the rules
-   * made with the connection — the system's user, else on-premise the
-   * stated responsible, else the login), else the stated responsible, else
-   * the login (`SAP_USERNAME`, `x-sap-login`), upper case. An injected
-   * connection's system is its URL, else the `system` its host states;
-   * with neither, background runs are refused. A user that cannot be determined is refused
-   * (`system_user_unknown`): a run is kept only for a known caller.
-   */
-  protected async backgroundCaller(
-    signal: AbortSignal,
-  ): Promise<BackgroundRunCaller> {
-    const context = this.connectionContext;
-    if (context === null) {
-      throw new ServerRefusal('background_runs_unavailable');
-    }
-    if (context.kind === 'injected') {
-      const connection = context.connection;
-      const url = await connection.getBaseUrl();
-      // A connection without a URL (RFC) is identified by the system its
-      // host states; with neither, no run is kept.
-      const system =
-        url === undefined
-          ? context.system
-          : JSON.stringify(['http', withoutTrailingSlashes(url.trim()), '']);
-      if (system === undefined) {
-        throw new ServerRefusal(
-          'background_runs_unavailable',
-          BACKGROUND_RUNS_NO_SYSTEM_WORDS,
-        );
-      }
-      const named = await this.callerUserOf(signal, () =>
-        this.systems.get(connection),
-      );
-      // Read inside what the connection's calls enter as stated: the
-      // instance's `systemContext` names the caller as it names a create's
-      // responsible.
-      const stated = withDestinationSystemContext(
-        this.statedContextOf(connection),
-        () => statedCallOf(connection, this.systemType),
-      );
-      return {
-        system,
-        client: '',
-        user: callerUser(named, stated.responsible ?? stated.login),
-      };
-    }
-    const resolved = await this.resolveCaller(signal);
-    const system = targetOf(resolved.settings);
-    const client = (resolved.settings.client ?? '').trim();
-    const named = await this.callerUserOf(signal, () =>
-      this.destinationSystem(resolved.credential, targetOf(resolved.settings)),
-    );
-    return {
-      system,
-      client,
-      user: callerUser(
-        named,
-        statedResponsibleOf(resolved.systemContext?.responsible) ??
-          resolved.settings.username ??
-          resolved.systemContext?.login,
-      ),
-    };
-  }
-
-  /**
-   * The user the caller's parameters name (`known`), upper case: known at
-   * once, without entering the main flow; else made with the instance's
-   * connection, on the connection the main flow hands (its birth, or
-   * `requireSystem`). `undefined`: no resolver (nothing is made), or the
-   * parameters name none.
-   */
-  private async callerUserOf(
-    signal: AbortSignal,
-    known: () => KnownParameters | undefined,
-  ): Promise<string | undefined> {
-    if (this.systemContextResolver === null) return undefined;
-    const parameters = known();
-    if (parameters !== undefined) return userNamed(parameters.parameters);
-    return this.onMainConnection(signal, async (connection) =>
-      userNamed(await this.requireSystem(connection)),
-    );
   }
 
   /**
@@ -3922,8 +3807,8 @@ export abstract class BaseMcpServer extends McpServer {
         requested: (args) => this.backgroundRequested(args),
         longReadInBackground: (tool, args) =>
           this.longReadInBackground(tool, args),
-        start: (tool, kind, call, context, args, signal) =>
-          this.startBackground(tool, kind, call, context, args, signal),
+        start: (tool, kind, call, context, args) =>
+          this.startBackground(tool, kind, call, context, args),
       },
       sessionAdmission: (entry, args) => this.sessionAdmission(entry, args),
       runConnectionless: (call, args, signal) =>
@@ -4249,33 +4134,6 @@ export const LEFTOVER_LOGOFF_NOT_COMPLETED_WORDS =
  */
 function sessionGone(status: number): boolean {
   return status === 401 || (status >= 200 && status < 300);
-}
-
-/** `url` without its trailing slashes. Plain code. */
-/**
- * A destination: the resolved credential object and the target system its
- * settings point at (`targetOf`) — what `systeminformation` answers for.
- */
-/** The user `parameters` name, upper case; `undefined`: none. */
-function userNamed(
-  parameters: ResolvedSystemContext | undefined,
-): string | undefined {
-  const user = parameters?.responsible?.trim().toUpperCase();
-  return user === undefined || user === '' ? undefined : user;
-}
-
-/**
- * A background run's caller user: the one its parameters name, else the
- * stated one (upper case); none is `system_user_unknown`.
- */
-function callerUser(
-  named: string | undefined,
-  stated: string | undefined,
-): string {
-  if (named !== undefined) return named;
-  const user = (stated ?? '').trim().toUpperCase();
-  if (user === '') throw new ServerRefusal('system_user_unknown');
-  return user;
 }
 
 /** System information as a lookup gives it: an answer naming the user. */

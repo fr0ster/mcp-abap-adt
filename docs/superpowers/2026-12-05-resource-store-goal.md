@@ -62,11 +62,13 @@ loaded into memory before it is refused.
   today also against the destination and credential headers (a digest); that check goes — the
   long session's handle decides, nothing else. The consumer's bound on open envelopes
   (`--batch-open-envelopes`) counts per long session, not per server instance.
-- **Where a long session exists (Streamable HTTP), state is created only inside it:** writing a
-  session resource, starting a script or background run, creating an envelope without a
-  `state_handle` is refused, naming `SessionOpen`. On stdio and SSE the server instance stays the
-  owner, as it is for locks and the debugger today; the long session on those transports is a
-  task of its own (owner, 2026-12-05).
+- **The long session on every transport.** stdio and SSE get `SessionOpen` / `SessionClose`
+  (compact `HandlerSession`) and the `state_handle` argument, as Streamable HTTP has them today.
+- **State is created only inside a long session,** on every transport: a lock, a read envelope,
+  a debugger session, a session resource, a script or background run — a call that would create
+  one without a `state_handle` is refused, naming how to open a long session. Every such state
+  belongs to its long session; the server instance owns no caller-visible state of its own
+  (owner, 2026-12-05).
 - **The read buffer has no bound by default.** Today it holds 64 MB per instance unless told
   otherwise and drops the entries read longest ago; without `--read-buffer-mb` it keeps what it
   reads, and with it the consumer's bound applies as today.
@@ -99,16 +101,20 @@ loaded into memory before it is refused.
 
 ## Scope
 
-Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
+Released as 26.5.1: a fix of 26.5.0's design, before any later minor. The CI checks of `AGENTS.md`
+(PR #434: time sites, the store compliance suite) are completed against this code and merged
+right after it, before the 26.5.1 tag.
 
 - `@mcp-abap-adt/server-runtime`: the memory and file stores.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
 - `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/background-runs-memory`: ownership by handle and
   what the 16 counts.
+- `@mcp-abap-adt/server-runtime`: the long session on the stdio and SSE launchers.
 - `@mcp-abap-adt/lib`: `RuntimeRunClass`'s trace search; the header correction's resend; the read buffer's default; the read envelopes' ownership; the refusal of state outside a long session.
 - Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/BATCH_MODE.md`,
   `docs/user-guide/ACCESS_RESTRICTIONS.md`, `SECURITY.md`, the architecture and embedder docs,
-  CHANGELOG with a migration note (state needs a long session; ownership by handle).
+  CHANGELOG with a migration note (state needs a long session on every transport, stdio
+  included; ownership by handle).
   Also every place that presents the long session as Streamable HTTP's alone (`README.md`,
   `docs/architecture/STATEFUL_SESSION_GUIDE.md`, `docs/user-guide/DEBUGGER.md`), the open-envelope
   bound (`YAML_CONFIG.md`, `CLI_OPTIONS.md`, `BATCH_MODE.md`, `HANDLER_EXPORTER.md`) and the

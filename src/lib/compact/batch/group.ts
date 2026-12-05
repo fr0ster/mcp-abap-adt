@@ -10,6 +10,7 @@ import {
   defineTool,
   type HandlerContext,
   type HandlerEntry,
+  stateCreatingCalls,
 } from '../../handlers/index';
 import { excludedFromScripts } from '../../scriptRuns/eligibility';
 import {
@@ -24,6 +25,9 @@ export function compactBatchEntries(): HandlerEntry[] {
       ...defineTool(HandlerBatch_Tool, handleHandlerBatch),
       connectionless: batchActionIsConnectionless,
       communicationBatch: true as const,
+      // begin starts the instance's batch recording: state of the long
+      // session, its recorded batch and kept answers too.
+      createsState: stateCreatingCalls(HandlerBatch_Tool, 'action', ['begin']),
     },
   ]);
 }

@@ -193,6 +193,17 @@ export type {
   CodeAnalyzer,
   CodeAnalyzerFactory,
 } from '../lib/sourceParts/types.js';
+/**
+ * The registry of live session keys an embedder creates beside the stores it
+ * shares and hands to its instances (`liveSessionKeys`): each instance's long
+ * session gets a key there, and its close ends that key's state in each store.
+ */
+export {
+  LiveSessionKeys,
+  type LiveSessionKeysOptions,
+  type RetiredSession,
+  type SessionScopedStore,
+} from '../lib/state/sessionKeys.js';
 export * from './BaseMcpServer.js';
 export * from './ConnectionContext.js';
 export * from './EmbeddableMcpServer.js';

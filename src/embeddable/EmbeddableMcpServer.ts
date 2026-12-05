@@ -39,6 +39,7 @@ import type { ReadBufferScope } from '../lib/sourceParts/readBuffer.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import type { HeldLocks } from '../lib/state/heldLocks.js';
 import type { StateLogger } from '../lib/state/InstanceState.js';
+import type { LiveSessionKeys } from '../lib/state/sessionKeys.js';
 import type { IAdtSystemContext } from '../lib/systemContext.js';
 import { BaseMcpServer } from './BaseMcpServer.js';
 
@@ -240,6 +241,16 @@ export interface EmbeddableMcpServerBaseOptions {
    * each request's instance the owner it keeps for that caller.
    */
   heldLocks?: HeldLocks;
+
+  /**
+   * The registry of live session keys (`LiveSessionKeys`), created by you
+   * beside the stores you share and handed to every instance you make: the
+   * instance is a long session, its key minted when it is constructed and
+   * retired by its close (`closeInstance`), whose end then drops the
+   * session's state from each store the registry was given. Absent: the
+   * instance makes its own, with no store.
+   */
+  liveSessionKeys?: LiveSessionKeys;
 
   /**
    * The read buffer of the long session this instance serves: a scope the
@@ -500,6 +511,9 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       ...(options.envelopes !== undefined && { envelopes: options.envelopes }),
       ...(options.heldLocks !== undefined && {
         heldLocks: options.heldLocks,
+      }),
+      ...(options.liveSessionKeys !== undefined && {
+        liveSessionKeys: options.liveSessionKeys,
       }),
       // The session's scope when the embedder gives one; else no buffer.
       ...(options.readBuffer !== undefined

@@ -1,11 +1,13 @@
 /**
- * The pool keeps the instance that holds state: handle routing, lease,
- * eviction, shutdown. Driven by a fake part, no transport.
+ * The pool keeps the instance whose long session is open: handle routing,
+ * lease, eviction, shutdown. Driven by a fake part, no transport: the part
+ * stands for the long session (held while open), unless a test closes the
+ * session under state still held (`sessionEnded`).
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { InstanceState } from '@mcp-abap-adt/lib/state';
+import { InstanceState, StateUnavailableError } from '@mcp-abap-adt/lib/state';
 import {
   assertRejects,
   assertThrows,
@@ -46,6 +48,7 @@ class Fake {
   finishing = false; // the part's cleanup is still running on its own
   lateFailures: string[] = [];
   throwWhileFinishing = false; // dispose throws, while its cleanup goes on finishing (AMDP: a refused clear, the last batch pending)
+  sessionEnded = false; // the long session ended while the part still holds (the idle bound, a disposal to retry)
   private notify: () => void = () => {};
   constructor(readonly n: number) {
     this.state.attach({
@@ -90,6 +93,9 @@ class Fake {
   }
   holdsState() {
     return this.state.holdsState();
+  }
+  inLongSession() {
+    return this.held && !this.sessionEnded;
   }
   dispose() {
     return this.state.dispose();
@@ -146,6 +152,12 @@ describe('handleFrom', () => {
     );
     assert.equal(handleFrom({}, call('A')), 'A');
     assert.equal(handleFrom({}, call()), undefined);
+  });
+
+  it('an empty argument is absent: the call is one without a handle', () => {
+    assert.equal(handleFrom({}, call('')), undefined);
+    assert.equal(handleFrom({ 'x-mcp-state-handle': '' }, call('')), undefined);
+    assert.equal(handleFrom({ 'x-mcp-state-handle': 'H' }, call('')), 'H');
   });
 
   it('an empty header is absent', () => {
@@ -441,6 +453,67 @@ describe('InstancePool', () => {
     assert.equal(pool.size(), 1);
   });
 
+  it('an instance holding state outside a long session is not kept: disposed after its request', async () => {
+    const pool = new InstancePool<Fake>();
+    let inst!: Fake;
+    await pool.serve({}, create, async (i) => {
+      inst = i;
+      i.sessionEnded = true;
+      i.set(true);
+    });
+    assert.equal(pool.size(), 0);
+    assert.equal((pool as any).index.size, 0);
+    assert.equal(inst.disposed, 1);
+  });
+
+  it('a handle of a kept instance whose long session ended (its disposal failed, kept for a retry) routes nothing: a tool call is refused, never run on a new instance', async () => {
+    const pool = new InstancePool<Fake>();
+    const held = await holding(pool);
+    const handle = held.stateHandle;
+    held.failDispose = true;
+    held.sessionEnded = true;
+    // The eviction fails; the part still holds, so the instance stays filed.
+    await (pool as any).evict(held);
+    assert.equal((pool as any).index.has(handle), true);
+    let ran = false;
+    await assertRejects(
+      pool.serve({ handle, refuseUnknown: true }, create, async () => {
+        ran = true;
+      }),
+      StateUnavailableError,
+    );
+    assert.equal(ran, false);
+    // Any other request with it gets a new instance, as an unknown handle does.
+    let got!: Fake;
+    await pool.serve({ handle }, create, async (i) => {
+      got = i;
+    });
+    assert.notEqual(got, held);
+    held.failDispose = false;
+  });
+
+  it('a queued tool call whose instance ended its long session while it waited is refused', async () => {
+    const pool = new InstancePool<Fake>();
+    const held = await holding(pool);
+    const handle = held.stateHandle;
+    const g = gate();
+    const a = pool.serve({ handle }, create, async (i) => {
+      await g.p;
+      i.failDispose = true;
+      i.sessionEnded = true;
+    });
+    let ran = false;
+    const b = pool.serve({ handle, refuseUnknown: true }, create, async () => {
+      ran = true;
+    });
+    await tick();
+    g.open();
+    await a;
+    await assertRejects(b, StateUnavailableError);
+    assert.equal(ran, false);
+    held.failDispose = false;
+  });
+
   it('shutdown stops admission, waits for an active lease, disposes held instances and reports failures', async () => {
     const pool = new InstancePool<Fake>();
     const held = await holding(pool);
@@ -522,6 +595,9 @@ describe('unique handles across the pool', () => {
       return this.state.handle;
     }
     holdsState() {
+      return this.held;
+    }
+    inLongSession() {
       return this.held;
     }
     async dispose() {

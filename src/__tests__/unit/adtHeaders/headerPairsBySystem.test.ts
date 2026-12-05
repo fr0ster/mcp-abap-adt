@@ -11,6 +11,8 @@ import { utilDocuments } from '@mcp-abap-adt/adt-clients';
  *
  * A server built from a source of settings against the ADT stand-in; the
  * real connection factory and a real adt-clients member (`getWhereUsed`).
+ * A where-used read is a `POST`, whose `406` is not resent (spec §8): the
+ * system here refuses the request's Content-Type with `415`.
  */
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { SapConfig } from '@mcp-abap-adt/connection';
@@ -31,13 +33,17 @@ import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/Compos
 import { endConnection } from '../../../lib/ownedConnections';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import {
+  SAP_EXCEPTION_HEADERS,
+  unsupportedMediaTypeBody,
+} from '../../helpers/sapRefusals';
 import { stateSystemKind } from '../../helpers/systemKind';
 
 const TOOL = 'HeaderPairsProbe';
 const OP = 'utils.getWhereUsed';
 const DEFAULT = DEFAULT_ADT_HEADERS[OP];
-const NEWER =
-  'application/vnd.sap.adt.repository.usagereferences.result.v2+xml';
+const NEWER_BODY =
+  'application/vnd.sap.adt.repository.usagereferences.request.v2+xml';
 const WHERE_USED = '/sap/bc/adt/repository/informationsystem/usageReferences';
 
 const silent = { info() {}, debug() {}, warn() {}, error() {} };
@@ -119,15 +125,16 @@ let client: Client;
 
 beforeEach(async () => {
   standIn = await adtStandIn();
-  // The system serves the where-used only as NEWER.
+  // The system takes the where-used request only as NEWER_BODY.
   standIn.respond(
     (r) => r.url.startsWith(WHERE_USED),
     (r) =>
-      r.accept === NEWER
+      r.contentType === NEWER_BODY
         ? { status: 200, text: '<usageReferences/>' }
         : {
-            status: 406,
-            text: `<exc:exception><message>The message content is not acceptable. Accepted content types: ${NEWER}</message></exc:exception>`,
+            status: 415,
+            headers: SAP_EXCEPTION_HEADERS,
+            text: unsupportedMediaTypeBody(NEWER_BODY),
           },
   );
   server = new StandServer(
@@ -154,17 +161,24 @@ async function call(): Promise<string> {
   return answer.content?.[0]?.text ?? '';
 }
 
-const acceptsSent = () =>
+const contentTypesSent = () =>
   standIn.requests
     .filter((r) => r.url.startsWith(WHERE_USED))
-    .map((r) => r.accept);
+    .map((r) => r.contentType);
 
 describe('header pairs by system', () => {
-  it('a 406 is corrected once; the next call of the destination sends the corrected Accept', async () => {
+  it('a 415 is corrected once; the next call of the destination sends the corrected Content-Type', async () => {
     assert.equal(await call(), 'ok');
-    assert.deepStrictEqual(acceptsSent(), [DEFAULT.accept, NEWER]);
+    assert.deepStrictEqual(contentTypesSent(), [
+      DEFAULT.contentType,
+      NEWER_BODY,
+    ]);
     assert.equal(await call(), 'ok');
-    assert.deepStrictEqual(acceptsSent(), [DEFAULT.accept, NEWER, NEWER]);
+    assert.deepStrictEqual(contentTypesSent(), [
+      DEFAULT.contentType,
+      NEWER_BODY,
+      NEWER_BODY,
+    ]);
   });
 
   it('another destination to the same system — another user and credential — sends the corrected pair directly', async () => {
@@ -172,7 +186,11 @@ describe('header pairs by system', () => {
     await server.endInstanceConnection();
     server.answer(destination(standIn, 'PAIRS_USER_B', '100'));
     assert.equal(await call(), 'ok');
-    assert.deepStrictEqual(acceptsSent(), [DEFAULT.accept, NEWER, NEWER]);
+    assert.deepStrictEqual(contentTypesSent(), [
+      DEFAULT.contentType,
+      NEWER_BODY,
+      NEWER_BODY,
+    ]);
   });
 
   it('a destination to another system has pairs of its own', async () => {
@@ -180,11 +198,11 @@ describe('header pairs by system', () => {
     await server.endInstanceConnection();
     server.answer(destination(standIn, 'PAIRS_USER_A', '200'));
     assert.equal(await call(), 'ok');
-    assert.deepStrictEqual(acceptsSent(), [
-      DEFAULT.accept,
-      NEWER,
-      DEFAULT.accept,
-      NEWER,
+    assert.deepStrictEqual(contentTypesSent(), [
+      DEFAULT.contentType,
+      NEWER_BODY,
+      DEFAULT.contentType,
+      NEWER_BODY,
     ]);
   });
 });

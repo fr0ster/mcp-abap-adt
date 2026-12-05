@@ -54,6 +54,7 @@ import {
 import {
   HeldLocks,
   isLatched,
+  LiveSessionKeys,
   type StateLogger,
   stateIdleMinutesOf,
   stateLoggerOf,
@@ -165,6 +166,12 @@ export interface SseServerOptions {
    */
   scriptRunOwner?: ScriptRunOwner | undefined;
   /**
+   * The registry of live session keys (spec §2.3), handed to every
+   * instance: created by the host beside its stores (the launcher's), the
+   * one port to them. Absent: this server makes its own, with no store.
+   */
+  liveSessionKeys?: LiveSessionKeys | undefined;
+  /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
    */
@@ -260,6 +267,11 @@ export class SseServer {
   private readonly stateLogger: StateLogger;
   private readonly backgroundRuns: IBackgroundRuns | undefined;
   private readonly scriptRunOwner: ScriptRunOwner | undefined;
+  /**
+   * The live session keys: each stream's instance is a long session, its
+   * key minted with the instance and retired when the stream closes.
+   */
+  private readonly liveSessionKeys: LiveSessionKeys;
   private readonly accessChecks: IAccessChecks | undefined;
   private readonly abapGitRestrictions: AbapGitRestrictionSignal | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
@@ -317,6 +329,9 @@ export class SseServer {
     this.stateLogger = stateLoggerOf(opts ?? {});
     this.backgroundRuns = opts?.backgroundRuns;
     this.scriptRunOwner = opts?.scriptRunOwner;
+    this.liveSessionKeys =
+      opts?.liveSessionKeys ??
+      new LiveSessionKeys({ logger: this.stateLogger });
     this.accessChecks = opts?.accessChecks;
     this.abapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;
@@ -516,6 +531,7 @@ export class SseServer {
           abapGitRestrictions?: AbapGitRestrictionSignal;
           backgroundRunOwner?: BackgroundRunOwner;
           scriptRunOwner?: ScriptRunOwner;
+          liveSessionKeys: LiveSessionKeys;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
           codeAnalyzer?: CodeAnalyzerFactory;
@@ -590,6 +606,9 @@ export class SseServer {
       ...(this.scriptRunOwner !== undefined && {
         scriptRunOwner: this.scriptRunOwner,
       }),
+      // The live session keys: this server's, shared by every stream's
+      // instance; the stream's close retires its instance's key.
+      liveSessionKeys: this.liveSessionKeys,
       // Batch mode: this connection's own, never shared with another.
       ...(this.batchSettings !== undefined && {
         batch: new InstanceBatch(this.batchSettings),

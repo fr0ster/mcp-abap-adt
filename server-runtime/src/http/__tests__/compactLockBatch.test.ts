@@ -1,7 +1,8 @@
 /**
  * Compact's lock chain in batch mode over Streamable HTTP: N objects locked
  * in one batch, written in the next, unlocked in the third — each batch
- * reached by the instance's `state_handle`. The locks recorded in the lock
+ * reached by the long session's `state_handle` (a batch begins only inside
+ * one, spec §1.2). The locks recorded in the lock
  * batch are held for the instance once their parts are answered at
  * `HandlerBatch` end, so the write batch and the unlock batch are recorded under them;
  * every envelope goes on the instance's one SAP session. Real HTTP to the ADT
@@ -19,6 +20,7 @@ import {
   innerRequests,
 } from '../../../../src/__tests__/helpers/batchEnvelope';
 import { CompactBatchHandlersGroup } from '../../../../src/lib/compact/batch/group';
+import { CompactLongSessionHandlersGroup } from '../../../../src/lib/compact/longSession/group';
 import {
   basicHeaders,
   type HttpStand,
@@ -56,6 +58,7 @@ beforeEach(async () => {
     groups: [
       new CompactModifyHandlersGroup(placeholder),
       new CompactBatchHandlersGroup(placeholder),
+      new CompactLongSessionHandlersGroup(placeholder),
     ],
   });
   s.standIn.respond(
@@ -104,6 +107,13 @@ const withHeader = (handle: string) => ({
   ...basicHeaders(s.standIn.url),
   'x-mcp-state-handle': handle,
 });
+
+/** A long session opened: its handle. */
+async function session(): Promise<string> {
+  const opened = await s.call('HandlerSession', { action: 'open' });
+  assert.equal(opened.isError, false);
+  return (JSON.parse(opened.text) as { state_handle: string }).state_handle;
+}
 
 async function batch(
   stateHandle: string | undefined,
@@ -161,7 +171,7 @@ const answerOf = (entry: Record<string, unknown>): Record<string, unknown> => {
 
 it('lock batch, write batch, unlock batch: the handles held for the instance, every envelope on one SAP session', async () => {
   const locked = await batch(
-    undefined,
+    await session(),
     OBJECTS.map((name) => [
       'HandlerLock',
       { object_type: 'CLASS', object_name: name },
@@ -210,7 +220,7 @@ it('lock batch, write batch, unlock batch: the handles held for the instance, ev
 });
 
 it('without the state_handle a write batch on another instance is refused before anything is recorded', async () => {
-  const locked = await batch(undefined, [
+  const locked = await batch(await session(), [
     ['HandlerLock', { object_type: 'CLASS', object_name: 'ZCL_B1' }],
   ]);
   assert.ok(JSON.stringify(locked.answers[0]).includes('HANDLE_ZCL_B1'));

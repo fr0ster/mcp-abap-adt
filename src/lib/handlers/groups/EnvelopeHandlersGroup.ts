@@ -28,6 +28,8 @@ export function envelopeToolEntries(): HandlerEntry[] {
     {
       ...defineTool(CREATE_TOOL, handleCreateReadEnvelope),
       connectionless: true as const,
+      // The envelope it answers is state of the long session.
+      createsState: true,
     },
     defineTool(EXECUTE_TOOL, handleExecuteReadEnvelope),
     {

@@ -21,6 +21,8 @@ import {
 } from '../../../../../src/__tests__/helpers/adtStandIn';
 import { shutdownTools } from '../../../../../src/__tests__/helpers/shutdownTools';
 import { resetProcessLatchForTests } from '../../../../../src/lib/activeTools';
+import { LongSessionHandlersGroup } from '../../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
+import type { HandlerContext } from '../../../../../src/lib/handlers/interfaces';
 import {
   StreamableHttpServer,
   type StreamableHttpServerOptions,
@@ -59,6 +61,14 @@ export interface HttpStand {
     args: Record<string, unknown>,
     headers?: Record<string, string>,
   ): Promise<{ status: number; text: string; isError: boolean }>;
+  /**
+   * `HoldState { id }` inside a long session of its own (spec §1.2: held
+   * state only inside one): `SessionOpen`, then the call carrying its
+   * handle; answers the call's answer, whose text is the session's handle.
+   */
+  holdState(
+    id: string,
+  ): Promise<{ status: number; text: string; isError: boolean }>;
   /** Index of the first request whose url `match` accepts; -1 if none. */
   indexOf(match: (url: string) => boolean): number;
   close(): Promise<void>;
@@ -94,6 +104,18 @@ export async function httpStand(
     new CompositeHandlersRegistry([
       probeGroup(shutdownTools()),
       ...(options.groups ?? []),
+      // The long session's tools, unless a group of the case serves them.
+      ...((options.groups ?? []).some((group) =>
+        group
+          .getHandlers()
+          .some((entry) => entry.toolDefinition.name === 'SessionOpen'),
+      )
+        ? []
+        : [
+            new LongSessionHandlersGroup({
+              connection: undefined,
+            } as unknown as HandlerContext),
+          ]),
     ]),
     {
       host: '127.0.0.1',
@@ -133,6 +155,34 @@ export async function httpStand(
   });
   const url = `http://127.0.0.1:${port}/mcp/stream/http`;
   let id = 1;
+  const call: HttpStand['call'] = async (name, args, headers) => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        ...(headers ?? basicHeaders(standIn.url)),
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: id++,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }),
+    });
+    const raw = await response.text();
+    if (response.status !== 200) {
+      return { status: response.status, text: raw, isError: true };
+    }
+    const body = JSON.parse(raw) as {
+      result: { content: { text: string }[]; isError?: boolean };
+    };
+    return {
+      status: 200,
+      text: body.result.content[0]?.text ?? '',
+      isError: !!body.result.isError,
+    };
+  };
   return {
     standIn,
     stateErrors,
@@ -143,33 +193,12 @@ export async function httpStand(
     exits,
     stderr,
     exited,
-    call: async (name, args, headers) => {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          accept: 'application/json, text/event-stream',
-          ...(headers ?? basicHeaders(standIn.url)),
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: id++,
-          method: 'tools/call',
-          params: { name, arguments: args },
-        }),
-      });
-      const raw = await response.text();
-      if (response.status !== 200) {
-        return { status: response.status, text: raw, isError: true };
-      }
-      const body = JSON.parse(raw) as {
-        result: { content: { text: string }[]; isError?: boolean };
-      };
-      return {
-        status: 200,
-        text: body.result.content[0]?.text ?? '',
-        isError: !!body.result.isError,
-      };
+    call,
+    holdState: async (stateId) => {
+      const opened = await call('SessionOpen', {});
+      const handle = (JSON.parse(opened.text) as { state_handle: string })
+        .state_handle;
+      return call('HoldState', { id: stateId, state_handle: handle });
     },
     indexOf: (match) => standIn.requests.findIndex((r) => match(r.url)),
     close: async () => {

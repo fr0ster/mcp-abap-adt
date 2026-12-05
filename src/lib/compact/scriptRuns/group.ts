@@ -33,12 +33,16 @@ export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
   return excludedFromScripts(
     'script',
     [
-      defineTool(
-        scope === 'reads'
-          ? HandlerScriptRunReadOnly_Tool
-          : HandlerScriptRun_Tool,
-        handleHandlerScriptRun,
-      ),
+      {
+        ...defineTool(
+          scope === 'reads'
+            ? HandlerScriptRunReadOnly_Tool
+            : HandlerScriptRun_Tool,
+          handleHandlerScriptRun,
+        ),
+        // The run it starts is state of the long session.
+        createsState: true as const,
+      },
       defineTool(HandlerScriptStop_Tool, handleHandlerScriptStop),
       defineTool(HandlerScriptGet_Tool, handleHandlerScriptGet),
     ].map((entry) => ({ ...entry, connectionless: true as const })),

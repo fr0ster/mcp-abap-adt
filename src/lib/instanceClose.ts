@@ -10,6 +10,8 @@
  *
  * In this order, nothing waiting for a running tool:
  *
+ * 0. the long session's key retired (`retireSessionKey`), first: every
+ *    ordinary store operation under it is refused from here on (spec §2.4);
  * 1. `latch(instance)` — synchronous, in the tick the close begins: a call
  *    routed to the instance from here on is refused before any connection;
  * 2. in the same tick, **the logoffs at once** — every connection the
@@ -29,6 +31,9 @@
  *    failure (`closeOwnedConnections` ends with `logoffsAnswered(instance)`,
  *    no timer) —, beside the background runs' logoffs, awaited to their
  *    writes;
+ *    Once the script and background runs are stopped, the retired
+ *    session's store state ends (`RetiredSession.end`): the store
+ *    operations in flight settled, then each store's `endSession`;
  * 3. once those are awaited, the state let go (`letGoOfState`): no idle
  *    bound any more, nothing undone — the logoff ended in SAP what the state
  *    held;
@@ -48,9 +53,15 @@
 
 import { interrupt, latch } from './activeTools';
 import { closeOwnedConnections } from './ownedConnections';
+import type { RetiredSession } from './state/sessionKeys';
 
 /** What the instance close drives: `BaseMcpServer`, seen structurally. */
 export interface ClosableInstance {
+  /**
+   * Retires the key of the long session the instance serves, synchronously;
+   * answers its cleanup. Absent, or `undefined`: no live long session.
+   */
+  retireSessionKey?(): RetiredSession | undefined;
   /** The state let go after the logoffs: no bound, nothing undone. */
   letGoOfState(): void;
   /**
@@ -80,6 +91,7 @@ const closes = new WeakMap<object, Promise<void>>();
 export function closeInstance(instance: ClosableInstance): Promise<void> {
   const running = closes.get(instance);
   if (running) return running;
+  const retired = instance.retireSessionKey?.();
   latch(instance);
   const written = closeOwnedConnections(instance);
   let cut: Promise<void> = Promise.resolve();
@@ -101,10 +113,14 @@ export function closeInstance(instance: ClosableInstance): Promise<void> {
   }
   interrupt(instance);
   const closing = (async () => {
-    await Promise.all([
-      written,
+    const runsStopped = Promise.all([
       cut.catch(() => undefined),
       scripts.catch(() => undefined),
+    ]);
+    await Promise.all([
+      written,
+      // The session's store state ends once its runs are stopped.
+      retired === undefined ? runsStopped : retired.end(() => runsStopped),
     ]);
     try {
       instance.letGoOfState();

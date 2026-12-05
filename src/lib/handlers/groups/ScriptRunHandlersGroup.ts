@@ -39,10 +39,14 @@ export function scriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
   return excludedFromScripts(
     'script',
     [
-      defineTool(
-        scope === 'reads' ? RunScriptReadOnly_Tool : RunScript_Tool,
-        handleRunScript,
-      ),
+      {
+        ...defineTool(
+          scope === 'reads' ? RunScriptReadOnly_Tool : RunScript_Tool,
+          handleRunScript,
+        ),
+        // The run it starts is state of the long session.
+        createsState: true as const,
+      },
       defineTool(StopScript_Tool, handleStopScript),
       defineTool(GetScriptRun_Tool, handleGetScriptRun),
     ].map((entry) => ({ ...entry, connectionless: true as const })),

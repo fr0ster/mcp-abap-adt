@@ -113,6 +113,13 @@ export interface IServerConfig {
   readBuffer?: { maxMegabytes: number } | false | undefined;
 
   /**
+   * The bound of one resource's text, in MiB (`--resource-max-mb`,
+   * `MCP_RESOURCE_MAX_MB`, `resources.max-mb`): a whole number from 4.
+   * Absent: 4.
+   */
+  resourceMaxMb?: number | undefined;
+
+  /**
    * Whether the binary serves the data tools (`--enable-data-tools`,
    * `MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`). Default `false`.
    */

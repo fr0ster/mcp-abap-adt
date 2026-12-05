@@ -1,204 +1,563 @@
+/**
+ * The launchers' resource store (spec §3): session resources in memory,
+ * keyed by the long session's key; global resources on disk where the
+ * operator configured `MCP_RESOURCE_DIR`; operator scripts read from
+ * `MCP_SCRIPT_DIR`. Nothing expires and nothing is counted: the one bound is
+ * the size of one resource's text.
+ *
+ * ## The global directory: start and confinement (spec §3.4)
+ *
+ * At construction the configured directory and its `scripts/` and
+ * `checkpoints/` subdirectories are created when missing (mode `0700`),
+ * then each is `lstat`ed as configured — not a resolved path — and must be
+ * a directory, not a link; its device and inode are recorded. Any failure
+ * throws `ResourceDirectoryRefusal`: the start stops.
+ *
+ * Every later operation keeps the invariant "every file the store opens,
+ * creates or removes is an entry of one of the two subdirectories recorded
+ * at start" by one mechanism, the same for read, write, list and discard:
+ *
+ * 1. **Reach** (`reach`): `lstat` of the configured directory and of the
+ *    subdirectory, each a directory (not a link) whose device and inode are
+ *    the recorded ones.
+ * 2. The entry's path is the resolved directory, the fixed subdirectory
+ *    name and a checked 32-hex id — nothing else from a caller.
+ * 3. The entry is opened with `O_NOFOLLOW` (a link in its place is refused
+ *    by the kernel), created with `O_CREAT | O_EXCL | O_NOFOLLOW`.
+ * 4. The opened descriptor is the entry looked up: `fstat`'s device and
+ *    inode equal those of the entry's `lstat`.
+ * 5. **Reach** again, after the open (and after a listing's `readdir`): the
+ *    subdirectory is still the recorded one.
+ *
+ * Steps 1 and 5 bracket the lookup: a subdirectory swapped for a link (or
+ * another directory) before an operation fails step 1, and one swapped
+ * during it and left so fails step 5 — nothing is read, written or removed;
+ * the answer is `resource_store_unavailable`. A file opened through a
+ * swapped subdirectory whose swap was undone in the same operation is not
+ * the entry the restored subdirectory holds, so step 4 fails, unless the
+ * entry is the same file (a hard link), which is then an entry of the
+ * recorded subdirectory. Node has no `openat`; this bracket is what path
+ * calls and `fstat` establish without one.
+ */
 import { isUtf8 } from 'node:buffer';
-import { createHash, randomBytes } from 'node:crypto';
-import { constants } from 'node:fs';
-import { lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import type {
-  IResourceStore,
-  ResourceInput,
-  ResourceOwner,
-  ResourceRecord,
-  ResourceReference,
+import { randomBytes } from 'node:crypto';
+import { type BigIntStats, constants, lstatSync, mkdirSync } from 'node:fs';
+import {
+  type FileHandle,
+  lstat,
+  open,
+  readdir,
+  unlink,
+} from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import {
+  DEFAULT_RESOURCE_MAX_MB,
+  type IResourceStore,
+  MIME_TYPE_MAX_LENGTH,
+  mimeTypeOf,
+  OPERATOR_SCRIPT_URI_PREFIX,
+  RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
+  RESOURCE_URI_LENGTH,
+  RESOURCE_URI_PREFIX,
+  type ResourceInput,
+  type ResourceKind,
+  type ResourceRecord,
+  type ResourceReference,
+  type ResourceScope,
+  type ResourceTooLarge,
+  recordMaxBytes,
+  resourceInputProblem,
+  resourceMaxBytes,
 } from '@mcp-abap-adt/lib/embeddable';
+import type { SessionKey } from '@mcp-abap-adt/lib/state';
 
-const URI_PREFIX = 'mcp-abap://resource/';
-const SCRIPT_URI_PREFIX = 'mcp-abap://scripts/';
-const MAX_BODY_BYTES = 4 * 1024 * 1024;
-const TRANSFER_TTL_MS = 60 * 60 * 1000;
-const RESOURCE_SUBDIRECTORIES = {
-  script: 'scripts',
-  checkpoint: 'checkpoints',
-  transfer: '',
-} as const;
-
-interface StoredResource {
-  readonly owner: string;
-  readonly record: ResourceRecord;
+/** A store's constructor options. */
+export interface ResourceStoreOptions {
+  /**
+   * The bound of one resource's text, in MiB: a whole number from 4 (the
+   * default) to `RESOURCE_MAX_MB_LIMIT`; any other value throws.
+   */
+  readonly maxMegabytes?: number | undefined;
 }
 
-function keyOf(owner: ResourceOwner): string {
-  return createHash('sha256')
-    .update(JSON.stringify([owner.system, owner.client, owner.user]))
-    .digest('hex');
+/** The bound of one store, as given and in bytes. */
+interface Bound {
+  readonly megabytes: number;
+  readonly bytes: number;
 }
 
-function recordOf(input: ResourceInput): ResourceRecord {
-  const bytes = Buffer.byteLength(input.text);
-  if (bytes > MAX_BODY_BYTES) throw new Error('Resource body exceeds 4 MiB');
+function boundOf(options: ResourceStoreOptions): Bound {
+  const megabytes = options.maxMegabytes ?? DEFAULT_RESOURCE_MAX_MB;
+  return { megabytes, bytes: resourceMaxBytes(megabytes) };
+}
+
+/** The input checked against the store's domain: refused for its size, thrown outside the domain. */
+function admitted(
+  input: ResourceInput,
+  bound: Bound,
+): ResourceTooLarge | undefined {
+  const problem = resourceInputProblem(input, bound.bytes);
+  if (problem === 'outside-domain') {
+    throw new TypeError(RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS);
+  }
+  return problem === 'too-large'
+    ? { refused: 'too-large', maxMegabytes: bound.megabytes }
+    : undefined;
+}
+
+function newRecord(input: ResourceInput, scope: ResourceScope): ResourceRecord {
   return {
-    uri: URI_PREFIX + randomBytes(16).toString('hex'),
+    uri: RESOURCE_URI_PREFIX + randomBytes(16).toString('hex'),
     kind: input.kind,
-    mime_type:
-      input.mime_type ??
-      (input.kind === 'script' ? 'text/javascript' : 'text/plain'),
-    bytes,
+    scope,
+    mime_type: mimeTypeOf(input),
+    bytes: Buffer.byteLength(input.text),
     text: input.text,
   };
 }
 
-function ownedResource(
-  stored: StoredResource | undefined,
-  owner: ResourceOwner,
-): ResourceRecord | undefined {
-  return stored?.owner === keyOf(owner) ? { ...stored.record } : undefined;
+function referenceOf(record: ResourceRecord): ResourceReference {
+  const { uri, kind, scope, mime_type, bytes } = record;
+  return { uri, kind, scope, mime_type, bytes };
 }
 
-function reference(record: ResourceRecord): ResourceReference {
-  const { uri, kind, mime_type, bytes } = record;
-  return { uri, kind, mime_type, bytes };
-}
-
+/**
+ * Session resources in memory, under the session key: no expiry, no count,
+ * no total. Each ends by its discard or by its session's end.
+ */
 export class MemoryResourceStore implements IResourceStore {
-  private readonly records = new Map<
-    string,
-    StoredResource & { expires: number }
+  private readonly sessions = new Map<
+    SessionKey,
+    Map<string, ResourceRecord>
   >();
-  private bytes = 0;
+  private readonly bound: Bound;
+
+  constructor(options: ResourceStoreOptions = {}) {
+    this.bound = boundOf({ ...options });
+  }
 
   async write(
-    owner: ResourceOwner,
+    key: SessionKey,
     input: ResourceInput,
-  ): Promise<ResourceReference> {
-    const now = Date.now();
-    for (const [uri, stored] of this.records) {
-      if (stored.expires <= now) {
-        this.records.delete(uri);
-        this.bytes -= stored.record.bytes;
-      }
+  ): Promise<ResourceReference | ResourceTooLarge> {
+    const refused = admitted(input, this.bound);
+    if (refused !== undefined) return refused;
+    const record = newRecord(input, 'session');
+    let held = this.sessions.get(key);
+    if (held === undefined) {
+      held = new Map();
+      this.sessions.set(key, held);
     }
-    const record = recordOf(input);
-    if (
-      this.records.size >= 1024 ||
-      this.bytes + record.bytes > 64 * 1024 * 1024
-    ) {
-      throw new Error('Resource memory limit reached');
-    }
-    this.records.set(record.uri, {
-      owner: keyOf(owner),
-      record,
-      expires: now + TRANSFER_TTL_MS,
-    });
-    this.bytes += record.bytes;
-    return reference(record);
+    held.set(record.uri, record);
+    return referenceOf(record);
   }
 
   async read(
-    owner: ResourceOwner,
+    key: SessionKey | undefined,
     uri: string,
   ): Promise<ResourceRecord | undefined> {
-    const stored = this.records.get(uri);
-    if (stored === undefined || stored.expires <= Date.now()) return undefined;
-    return ownedResource(stored, owner);
+    if (key === undefined) return undefined;
+    const record = this.sessions.get(key)?.get(uri);
+    return record === undefined ? undefined : { ...record };
+  }
+
+  async list(
+    key: SessionKey | undefined,
+  ): Promise<readonly ResourceReference[]> {
+    if (key === undefined) return [];
+    return [...(this.sessions.get(key)?.values() ?? [])].map(referenceOf);
+  }
+
+  async discard(key: SessionKey | undefined, uri: string): Promise<boolean> {
+    if (key === undefined) return false;
+    return this.sessions.get(key)?.delete(uri) ?? false;
+  }
+
+  async endSession(key: SessionKey): Promise<void> {
+    this.sessions.delete(key);
   }
 }
 
+/** The kinds kept on disk, each in its subdirectory (the layout of 26.5.0). */
+const SUBDIRECTORIES = {
+  script: 'scripts',
+  checkpoint: 'checkpoints',
+} as const;
+type StoredKind = keyof typeof SUBDIRECTORIES;
+const STORED_KINDS: readonly StoredKind[] = ['script', 'checkpoint'];
+
+const isStoredKind = (kind: ResourceKind): kind is StoredKind =>
+  kind === 'script' || kind === 'checkpoint';
+
+/** A directory recorded at start: where it is, and which one it is. */
+interface RecordedDirectory {
+  readonly path: string;
+  readonly dev: bigint;
+  readonly ino: bigint;
+}
+
+/** The start of a file store refused: its words name no path. */
+export const RESOURCE_DIRECTORY_REFUSAL_WORDS =
+  'the resource directory and its scripts and checkpoints subdirectories must be directories reached without following a link (created when missing, mode 0700)';
+
+/** The file store's start failed: the configured directory cannot be used. */
+export class ResourceDirectoryRefusal extends Error {
+  constructor() {
+    super(RESOURCE_DIRECTORY_REFUSAL_WORDS);
+    this.name = 'ResourceDirectoryRefusal';
+  }
+}
+
+/** A directory or an entry is not the one recorded or looked up: nothing is read or written. */
+class ConfinementBroken extends Error {
+  constructor() {
+    super('the resource directory is not the one recorded at start');
+    this.name = 'ConfinementBroken';
+  }
+}
+
+function errorCode(error: unknown): unknown {
+  return error instanceof Error && 'code' in error ? error.code : undefined;
+}
+
+/** A file that is not there, or a link in place of one (`O_NOFOLLOW`'s refusal). */
+function isAbsentEntry(error: unknown): boolean {
+  const code = errorCode(error);
+  return code === 'ENOENT' || code === 'ELOOP' || code === 'ENOTDIR';
+}
+
+/** The start's check of one directory as configured: a directory, not a link. */
+function recordedDirectory(path: string): RecordedDirectory {
+  const stat = lstatSync(path, { bigint: true });
+  if (!stat.isDirectory()) throw new ResourceDirectoryRefusal();
+  return { path, dev: stat.dev, ino: stat.ino };
+}
+
+/** Creates `path` when missing, mode `0700`; an existing entry is checked after. */
+function createdWhenMissing(path: string, recursive: boolean): void {
+  try {
+    mkdirSync(path, { recursive, mode: 0o700 });
+  } catch (error) {
+    if (errorCode(error) !== 'EEXIST') throw error;
+  }
+}
+
+/** The 32 lowercase hex of a written resource's URI, checked before any path is built. */
 function resourceId(uri: string): string | undefined {
-  if (uri.length !== URI_PREFIX.length + 32 || !uri.startsWith(URI_PREFIX)) {
+  if (
+    uri.length !== RESOURCE_URI_LENGTH ||
+    !uri.startsWith(RESOURCE_URI_PREFIX)
+  ) {
     return undefined;
   }
-  const id = uri.slice(URI_PREFIX.length);
+  const id = uri.slice(RESOURCE_URI_PREFIX.length);
   return [...id].every((character) => '0123456789abcdef'.includes(character))
     ? id
     : undefined;
 }
 
-function storedResource(raw: unknown): StoredResource | undefined {
-  if (
-    typeof raw !== 'object' ||
-    raw === null ||
-    !('owner' in raw) ||
-    typeof raw.owner !== 'string' ||
-    !('record' in raw)
-  ) {
-    return undefined;
-  }
-  const record = raw.record;
-  if (
-    typeof record !== 'object' ||
-    record === null ||
-    !('uri' in record) ||
-    typeof record.uri !== 'string' ||
-    !('kind' in record) ||
-    (record.kind !== 'script' &&
-      record.kind !== 'checkpoint' &&
-      record.kind !== 'transfer') ||
-    !('text' in record) ||
-    typeof record.text !== 'string' ||
-    !('mime_type' in record) ||
-    typeof record.mime_type !== 'string' ||
-    !('bytes' in record) ||
-    record.bytes !== Buffer.byteLength(record.text) ||
-    record.bytes > MAX_BODY_BYTES
-  ) {
-    return undefined;
-  }
-  const { uri, kind, text, mime_type, bytes } = record;
-  return { owner: raw.owner, record: { uri, kind, text, mime_type, bytes } };
+/** The opened, validated record of an entry; its descriptor stays open for a discard. */
+interface Validated {
+  readonly record: ResourceRecord;
+  readonly handle: FileHandle;
+  readonly opened: BigIntStats;
 }
 
-export class FileResourceStore implements IResourceStore {
-  constructor(private readonly directory: string) {}
+/**
+ * Global resources on disk: `<dir>/scripts/<id>.json`,
+ * `<dir>/checkpoints/<id>.json`, each `{owner, record}` (the 26.5.0 layout).
+ * `owner` is written `null` and read nowhere: a 26.5.0 record's owner key
+ * is ignored, so it is global like the rest. The global half of
+ * `standaloneResourceStore`; not a store of session resources.
+ */
+export class FileResourceStore {
+  private readonly root: RecordedDirectory;
+  private readonly subdirectories: Readonly<
+    Record<StoredKind, RecordedDirectory>
+  >;
+  private readonly bound: Bound;
+  /** The largest record on disk this store reads (spec §3.4). */
+  readonly recordMax: number;
 
-  async write(
-    owner: ResourceOwner,
-    input: ResourceInput,
-  ): Promise<ResourceReference> {
-    const record = recordOf(input);
-    const id = record.uri.slice(URI_PREFIX.length);
-    const directory = join(this.directory, RESOURCE_SUBDIRECTORIES[input.kind]);
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    // Each record has a fresh, opaque name. It is visible to callers once written.
-    await writeFile(
-      join(directory, `${id}.json`),
-      JSON.stringify({ owner: keyOf(owner), record }),
-      { flag: 'wx', mode: 0o600 },
-    );
-    return reference(record);
+  /** The start: throws `ResourceDirectoryRefusal` when the directory cannot be used. */
+  constructor(directory: string, options: ResourceStoreOptions = {}) {
+    this.bound = boundOf({ ...options });
+    this.recordMax = recordMaxBytes(this.bound.bytes);
+    const path = resolve(directory);
+    try {
+      createdWhenMissing(path, true);
+      this.root = recordedDirectory(path);
+      const subdirectory = (kind: StoredKind): RecordedDirectory => {
+        const sub = join(path, SUBDIRECTORIES[kind]);
+        createdWhenMissing(sub, false);
+        return recordedDirectory(sub);
+      };
+      this.subdirectories = {
+        script: subdirectory('script'),
+        checkpoint: subdirectory('checkpoint'),
+      };
+    } catch {
+      throw new ResourceDirectoryRefusal();
+    }
   }
 
-  async read(
-    owner: ResourceOwner,
-    uri: string,
-  ): Promise<ResourceRecord | undefined> {
+  /** Steps 1 and 5: the directory and the subdirectory are the ones recorded. */
+  private async reach(kind: StoredKind): Promise<RecordedDirectory> {
+    const sub = this.subdirectories[kind];
+    for (const recorded of [this.root, sub]) {
+      let stat: BigIntStats;
+      try {
+        stat = await lstat(recorded.path, { bigint: true });
+      } catch {
+        throw new ConfinementBroken();
+      }
+      if (
+        !stat.isDirectory() ||
+        stat.dev !== recorded.dev ||
+        stat.ino !== recorded.ino
+      ) {
+        throw new ConfinementBroken();
+      }
+    }
+    return sub;
+  }
+
+  async write(
+    input: ResourceInput,
+  ): Promise<ResourceReference | ResourceTooLarge> {
+    const refused = admitted(input, this.bound);
+    if (refused !== undefined) return refused;
+    const kind = input.kind;
+    if (!isStoredKind(kind))
+      throw new TypeError(RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS);
+    const record = newRecord(input, 'global');
+    const id = record.uri.slice(RESOURCE_URI_PREFIX.length);
+    const sub = await this.reach(kind);
+    const path = join(sub.path, `${id}.json`);
+    const handle = await open(
+      path,
+      constants.O_WRONLY |
+        constants.O_CREAT |
+        constants.O_EXCL |
+        (constants.O_NOFOLLOW ?? 0),
+      0o600,
+    );
+    try {
+      const opened = await handle.stat({ bigint: true });
+      const entry = await lstat(path, { bigint: true });
+      if (opened.dev !== entry.dev || opened.ino !== entry.ino) {
+        throw new ConfinementBroken();
+      }
+      await this.reach(kind);
+      const { uri, mime_type, bytes, text } = record;
+      await handle.writeFile(
+        JSON.stringify({
+          owner: null,
+          record: { uri, kind, mime_type, bytes, text },
+        }),
+      );
+    } finally {
+      await handle.close();
+    }
+    return referenceOf(record);
+  }
+
+  async read(uri: string): Promise<ResourceRecord | undefined> {
     const id = resourceId(uri);
     if (id === undefined) return undefined;
-    for (const subdirectory of Object.values(RESOURCE_SUBDIRECTORIES)) {
-      const stored = await this.readRecord(
-        join(this.directory, subdirectory, `${id}.json`),
-      );
-      if (stored?.record.uri === uri) return ownedResource(stored, owner);
+    for (const kind of STORED_KINDS) {
+      const validated = await this.validated(kind, id);
+      if (validated !== undefined) {
+        await validated.handle.close();
+        return validated.record;
+      }
     }
     return undefined;
   }
 
-  private async readRecord(path: string): Promise<StoredResource | undefined> {
-    try {
-      return storedResource(JSON.parse(await readFile(path, 'utf8')));
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        'code' in error &&
-        error.code === 'ENOENT'
-      ) {
-        return undefined;
+  /** Every valid record of both subdirectories; what fails the read's checks is skipped. */
+  async list(): Promise<readonly ResourceReference[]> {
+    const references: ResourceReference[] = [];
+    for (const kind of STORED_KINDS) {
+      const sub = await this.reach(kind);
+      const names = await readdir(sub.path);
+      await this.reach(kind);
+      for (const name of names) {
+        if (!name.endsWith('.json')) continue;
+        const id = resourceId(RESOURCE_URI_PREFIX + name.slice(0, -5));
+        if (id === undefined) continue;
+        const validated = await this.validated(kind, id);
+        if (validated === undefined) continue;
+        await validated.handle.close();
+        references.push(referenceOf(validated.record));
       }
+    }
+    return references;
+  }
+
+  /**
+   * Removes the record at `uri` only when it is a valid record of the store
+   * and its entry is still the file validated (device and inode); a file
+   * that is not a valid record stays.
+   */
+  async discard(uri: string): Promise<boolean> {
+    const id = resourceId(uri);
+    if (id === undefined) return false;
+    for (const kind of STORED_KINDS) {
+      const validated = await this.validated(kind, id);
+      if (validated === undefined) continue;
+      try {
+        const sub = await this.reach(kind);
+        const path = join(sub.path, `${id}.json`);
+        let entry: BigIntStats;
+        try {
+          entry = await lstat(path, { bigint: true });
+        } catch (error) {
+          if (isAbsentEntry(error)) return false;
+          throw error;
+        }
+        if (
+          !entry.isFile() ||
+          entry.dev !== validated.opened.dev ||
+          entry.ino !== validated.opened.ino
+        ) {
+          return false;
+        }
+        try {
+          await unlink(path);
+        } catch (error) {
+          if (isAbsentEntry(error)) return false;
+          throw error;
+        }
+        return true;
+      } finally {
+        await validated.handle.close();
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The read of one entry, in the spec's order (§3.4): `lstat` a regular
+   * file; open with `O_NOFOLLOW | O_NONBLOCK`; `fstat` the entry looked up,
+   * a regular file of at most `recordMax`; a bounded read; valid UTF-8; the
+   * JSON's shape. `undefined` for anything not a valid record; a throw for a
+   * confinement mismatch or an unexpected I/O error. The descriptor stays
+   * open on a valid record: the caller closes it.
+   */
+  private async validated(
+    kind: StoredKind,
+    id: string,
+  ): Promise<Validated | undefined> {
+    const sub = await this.reach(kind);
+    const path = join(sub.path, `${id}.json`);
+    let entry: BigIntStats;
+    try {
+      entry = await lstat(path, { bigint: true });
+    } catch (error) {
+      if (isAbsentEntry(error)) return undefined;
       throw error;
     }
+    // A link, a FIFO, a directory: not a record.
+    if (!entry.isFile()) return undefined;
+    let handle: FileHandle;
+    try {
+      handle = await open(
+        path,
+        constants.O_RDONLY |
+          (constants.O_NOFOLLOW ?? 0) |
+          (constants.O_NONBLOCK ?? 0),
+      );
+    } catch (error) {
+      if (isAbsentEntry(error)) return undefined;
+      throw error;
+    }
+    let kept = false;
+    try {
+      const opened = await handle.stat({ bigint: true });
+      if (opened.dev !== entry.dev || opened.ino !== entry.ino) {
+        throw new ConfinementBroken();
+      }
+      await this.reach(kind);
+      if (!opened.isFile() || opened.size > BigInt(this.recordMax)) {
+        return undefined;
+      }
+      const bytes = await boundedRead(handle, Number(opened.size));
+      if (bytes === undefined || !isUtf8(bytes)) return undefined;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(bytes.toString('utf8'));
+      } catch {
+        return undefined;
+      }
+      const record = this.recordOf(parsed, RESOURCE_URI_PREFIX + id);
+      if (record === undefined) return undefined;
+      kept = true;
+      return { record, handle, opened };
+    } finally {
+      if (!kept) await handle.close();
+    }
   }
+
+  /** The JSON's shape (spec §3.4, step 6); `owner` is not read. */
+  private recordOf(parsed: unknown, uri: string): ResourceRecord | undefined {
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      !('record' in parsed)
+    ) {
+      return undefined;
+    }
+    const record = parsed.record;
+    if (
+      typeof record !== 'object' ||
+      record === null ||
+      !('uri' in record) ||
+      record.uri !== uri ||
+      !('kind' in record) ||
+      (record.kind !== 'script' && record.kind !== 'checkpoint') ||
+      !('text' in record) ||
+      typeof record.text !== 'string' ||
+      !('mime_type' in record) ||
+      typeof record.mime_type !== 'string' ||
+      record.mime_type.length < 1 ||
+      record.mime_type.length > MIME_TYPE_MAX_LENGTH ||
+      !('bytes' in record) ||
+      record.bytes !== Buffer.byteLength(record.text) ||
+      record.bytes > this.bound.bytes
+    ) {
+      return undefined;
+    }
+    const { kind, text, mime_type, bytes } = record;
+    return { uri, kind, scope: 'global', mime_type, bytes, text };
+  }
+}
+
+/**
+ * At most `size` bytes from the start of `handle`: one byte more is read to
+ * see the file grew since its `fstat`, which is then not a record.
+ */
+async function boundedRead(
+  handle: FileHandle,
+  size: number,
+): Promise<Buffer | undefined> {
+  const buffer = Buffer.alloc(size + 1);
+  let offset = 0;
+  while (offset < buffer.length) {
+    const { bytesRead } = await handle.read(
+      buffer,
+      offset,
+      buffer.length - offset,
+      offset,
+    );
+    if (bytesRead === 0) break;
+    offset += bytesRead;
+  }
+  return offset > size ? undefined : buffer.subarray(0, offset);
 }
 
 function scriptName(uri: string): string | undefined {
-  const encoded = uri.slice(SCRIPT_URI_PREFIX.length);
+  const encoded = uri.slice(OPERATOR_SCRIPT_URI_PREFIX.length);
   if (encoded.includes('?') || encoded.includes('#')) return undefined;
   try {
     const name = decodeURIComponent(encoded);
@@ -214,10 +573,11 @@ function scriptName(uri: string): string | undefined {
   }
 }
 
-/** Read a regular script placed in the catalog by the server operator. */
+/** Read a regular script placed in the catalog by the server operator: scope `operator`. */
 async function readNamedScript(
   directory: string,
   uri: string,
+  maxBytes: number,
 ): Promise<ResourceRecord | undefined> {
   const name = scriptName(uri);
   if (name === undefined) return undefined;
@@ -232,21 +592,13 @@ async function readNamedScript(
     );
     try {
       const stat = await file.stat();
-      if (!stat.isFile() || stat.size > MAX_BODY_BYTES) return undefined;
-      const content: Buffer[] = [];
-      const stream: AsyncIterable<unknown> = file.createReadStream({
-        end: MAX_BODY_BYTES,
-        autoClose: false,
-      });
-      for await (const chunk of stream) {
-        if (!Buffer.isBuffer(chunk)) throw new Error('Expected script bytes');
-        content.push(chunk);
-      }
-      const data = Buffer.concat(content);
-      if (data.length > MAX_BODY_BYTES || !isUtf8(data)) return undefined;
+      if (!stat.isFile() || stat.size > maxBytes) return undefined;
+      const data = await boundedRead(file, stat.size);
+      if (data === undefined || !isUtf8(data)) return undefined;
       return {
         uri,
         kind: 'script',
+        scope: 'operator',
         mime_type: 'text/javascript',
         bytes: data.length,
         text: data.toString('utf8'),
@@ -255,41 +607,65 @@ async function readNamedScript(
       await file.close();
     }
   } catch (error) {
-    if (
-      error instanceof Error &&
-      'code' in error &&
-      (error.code === 'ENOENT' ||
-        error.code === 'ENOTDIR' ||
-        error.code === 'ELOOP')
-    ) {
-      return undefined;
-    }
+    if (isAbsentEntry(error)) return undefined;
     throw error;
   }
 }
 
-/** Temporary transfers stay in memory; file-backed resources are optional. */
+/** What `standaloneResourceStore` is built from. */
+export interface StandaloneResourceStoreOptions extends ResourceStoreOptions {
+  /** `MCP_RESOURCE_DIR`: where global resources live; none (blank) — no global resources. */
+  readonly directory?: string | undefined;
+  /** `MCP_SCRIPT_DIR`: the operator's scripts, read only. */
+  readonly scriptDirectory?: string | undefined;
+}
+
+/**
+ * The launchers' store: transfers — and scripts and checkpoints where no
+ * directory is configured — are session resources in memory; scripts and
+ * checkpoints are global on disk where one is; operator scripts are read
+ * from their catalog. Throws `ResourceDirectoryRefusal` when the configured
+ * directory cannot be used, and in `resourceMaxMbRefusal`'s words for a
+ * bound out of range.
+ */
 export function standaloneResourceStore(
-  directory?: string,
-  scriptDirectory?: string,
+  options: StandaloneResourceStoreOptions = {},
 ): IResourceStore {
-  const memory = new MemoryResourceStore();
-  const files = directory?.trim()
-    ? new FileResourceStore(directory)
+  const own = { ...options };
+  const bound = boundOf(own);
+  const memory = new MemoryResourceStore({ maxMegabytes: bound.megabytes });
+  const files = own.directory?.trim()
+    ? new FileResourceStore(own.directory, { maxMegabytes: bound.megabytes })
     : undefined;
-  const namedDirectory = scriptDirectory?.trim() ? scriptDirectory : undefined;
-  if (files === undefined && namedDirectory === undefined) return memory;
+  const namedDirectory = own.scriptDirectory?.trim()
+    ? own.scriptDirectory
+    : undefined;
+  const isOperatorScript = (uri: string) =>
+    uri.startsWith(OPERATOR_SCRIPT_URI_PREFIX);
   return {
-    write: (owner, input) =>
-      (input.kind === 'transfer' ? memory : (files ?? memory)).write(
-        owner,
-        input,
-      ),
-    read: async (owner, uri) => {
-      if (namedDirectory !== undefined && uri.startsWith(SCRIPT_URI_PREFIX)) {
-        return readNamedScript(namedDirectory, uri);
+    write: (key, input) =>
+      files !== undefined && input.kind !== 'transfer'
+        ? files.write(input)
+        : memory.write(key, input),
+    read: async (key, uri) => {
+      if (isOperatorScript(uri)) {
+        return namedDirectory === undefined
+          ? undefined
+          : readNamedScript(namedDirectory, uri, bound.bytes);
       }
-      return (await memory.read(owner, uri)) ?? files?.read(owner, uri);
+      return (await memory.read(key, uri)) ?? files?.read(uri);
     },
+    list: async (key) => [
+      ...(await memory.list(key)),
+      ...((await files?.list()) ?? []),
+    ],
+    discard: async (key, uri) => {
+      if (isOperatorScript(uri)) return false;
+      return (
+        (await memory.discard(key, uri)) ||
+        ((await files?.discard(uri)) ?? false)
+      );
+    },
+    endSession: (key) => memory.endSession(key),
   };
 }

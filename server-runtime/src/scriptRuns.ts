@@ -12,7 +12,11 @@ import {
   SCRIPT_RUNS_UNSUPPORTED,
   scriptRunOwner,
 } from '@mcp-abap-adt/script-runs';
-import { standaloneResourceStore } from './resourceStore.js';
+import {
+  RESOURCE_DIRECTORY_REFUSAL_WORDS,
+  ResourceDirectoryRefusal,
+  standaloneResourceStore,
+} from './resourceStore.js';
 
 /** The start's line where the running Node cannot launch the runner. */
 export const SCRIPT_RUNS_NOT_SERVED_LINE = `[MCP] ${SCRIPT_RUNS_UNSUPPORTED}: the script-run tools are not served`;
@@ -27,7 +31,22 @@ export const SCRIPT_RUNS_NOT_INSTALLED_LINE =
   "[MCP] script runs: the runner's packages could not be found where Node finds them: the script-run tools are not served";
 
 /**
- * The process's owner of script runs where `toolSet` serves them; none
+ * The start's line where `MCP_RESOURCE_DIR` names a directory the resource
+ * store cannot use (spec §3.4): the start stops. Fixed words: no path.
+ */
+export const RESOURCE_DIRECTORY_REFUSED_LINE = `[MCP] MCP_RESOURCE_DIR: ${RESOURCE_DIRECTORY_REFUSAL_WORDS}; the server does not start`;
+
+/** What a launcher's start reads for the resource store. */
+export interface LauncherResourceSettings {
+  /** `--resource-max-mb` / `MCP_RESOURCE_MAX_MB` / YAML `resources.max-mb`; absent, the default. */
+  readonly maxMegabytes?: number | undefined;
+}
+
+/**
+ * The process's owner of script runs where `toolSet` serves them, its
+ * resource store built from `MCP_RESOURCE_DIR`, `MCP_SCRIPT_DIR` and
+ * `settings`; `'stopped'` — the line said on stderr — where the resource
+ * directory cannot be used: the launcher then stops its start. None
  * where it does not, where the running Node cannot launch the runner, or
  * where the runner's launch configuration cannot be resolved — each of the
  * last two said once on stderr, in fixed words. Without an owner no
@@ -36,16 +55,24 @@ export const SCRIPT_RUNS_NOT_INSTALLED_LINE =
 export function launcherScriptRuns(
   toolSet: ToolSet,
   stderr: (line: string) => void,
-): ScriptRunOwner | undefined {
+  settings: LauncherResourceSettings = {},
+): ScriptRunOwner | undefined | 'stopped' {
   if (!toolSet.scriptRuns) return undefined;
+  let resources: ReturnType<typeof standaloneResourceStore>;
+  try {
+    resources = standaloneResourceStore({
+      directory: process.env.MCP_RESOURCE_DIR,
+      scriptDirectory: process.env.MCP_SCRIPT_DIR,
+      maxMegabytes: settings.maxMegabytes,
+    });
+  } catch (error) {
+    if (!(error instanceof ResourceDirectoryRefusal)) throw error;
+    stderr(RESOURCE_DIRECTORY_REFUSED_LINE);
+    return 'stopped';
+  }
   let owner: ScriptRunOwner | undefined;
   try {
-    owner = scriptRunOwner({
-      resources: standaloneResourceStore(
-        process.env.MCP_RESOURCE_DIR,
-        process.env.MCP_SCRIPT_DIR,
-      ),
-    });
+    owner = scriptRunOwner({ resources });
   } catch {
     // The manifest walk threw: its words name paths, so none of them is
     // printed.

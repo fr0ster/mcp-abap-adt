@@ -829,7 +829,9 @@ export abstract class BaseMcpServer extends McpServer {
      * session (stdio, SSE: no `longSession`), at the long session's open
      * otherwise — and retires it when the session ends: the instance close,
      * or the long session's end by the idle bound. Absent: the instance
-     * makes its own, with no store.
+     * makes its own, with the script-run owner's resource store (when
+     * given) as its one store. A registry given here must hold every store
+     * the instance is given.
      */
     liveSessionKeys?: LiveSessionKeys | undefined;
     /**
@@ -1001,9 +1003,17 @@ export abstract class BaseMcpServer extends McpServer {
     this.state.attach(this.heldLocks);
     this.longSession = options.longSession;
     if (this.longSession !== undefined) this.state.attach(this.longSession);
+    // Its own registry ends the session state of the stores it knows: the
+    // script-run owner's resource store.
     this.liveSessionKeys =
       options.liveSessionKeys ??
-      new LiveSessionKeys({ logger: stateLoggerOf(options) });
+      new LiveSessionKeys({
+        logger: stateLoggerOf(options),
+        stores:
+          options.scriptRunOwner?.resources === undefined
+            ? []
+            : [options.scriptRunOwner.resources],
+      });
     if (this.longSession === undefined) {
       // The instance is its long session (stdio's process, an SSE
       // connection's instance): the key is minted at its start.
@@ -1132,6 +1142,16 @@ export abstract class BaseMcpServer extends McpServer {
         return holding;
       },
     };
+  }
+
+  /**
+   * The session key a call's state is stored under: the long session's,
+   * when the call is inside it; `undefined` for a Streamable HTTP call
+   * without a `state_handle` (spec §1.2), which reaches only what no session
+   * owns.
+   */
+  private callSessionKey(): SessionKey | undefined {
+    return this.callInLongSession() ? this.currentSessionKey : undefined;
   }
 
   /**
@@ -3214,19 +3234,17 @@ export abstract class BaseMcpServer extends McpServer {
   }> {
     try {
       const store = this.scriptRunOwner?.resources;
+      // The store through the live-key port, bound to the call's session
+      // key: no SAP connection, no SAP user (spec §4).
       const resources =
         store === undefined
           ? undefined
-          : resourceTools(
+          : resourceTools({
               store,
-              async () => {
-                const caller = await this.scriptRunCaller(signal);
-                if ('refused' in caller)
-                  throw new ServerRefusal(caller.refused);
-                return caller.owner;
-              },
+              keys: this.liveSessionKeys,
+              key: this.callSessionKey(),
               signal,
-            );
+            });
       const context: HandlerContext = {
         // No connection of the instance: its every member refuses in words.
         connection: noConnection,
@@ -3512,13 +3530,18 @@ export abstract class BaseMcpServer extends McpServer {
         this.systems.get(connection)?.parameters ??
         (await this.requireSystem(connection));
       const store = this.scriptRunOwner?.resources;
+      // The run's own resource calls go under the key of the session that
+      // started it, through the live-key port: refused once that session
+      // ended (spec §2.4).
+      const keys = this.liveSessionKeys;
+      const key = this.callSessionKey();
       const snapshot: ScriptRunSnapshot = {
         tools: new Map(this.siteTools),
         ...(store === undefined
           ? {}
           : {
               resources: (signal: AbortSignal) =>
-                resourceTools(store, () => owner, signal),
+                resourceTools({ store, keys, key, signal }),
             }),
         logger,
         systemType: this.systemType,

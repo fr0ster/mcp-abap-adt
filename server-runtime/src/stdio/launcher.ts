@@ -810,7 +810,15 @@ export async function launch(
 ): Promise<void> {
   // The process's script runs: one owner for the instance and the
   // shutdown, which kills every run's child (spec §5.5).
-  const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr);
+  const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr, {
+    maxMegabytes: config.resourceMaxMb,
+  });
+  // The resource directory cannot be used: said on stderr, the start stops
+  // before any transport opens.
+  if (scriptRuns === 'stopped') {
+    deps.exit(1);
+    return;
+  }
   try {
     await launchStdio(config, options, deps, scriptRuns);
   } catch (error) {

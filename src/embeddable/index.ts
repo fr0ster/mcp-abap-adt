@@ -97,13 +97,34 @@ export {
   runWithRequestSignal,
   throwIfRequestAborted,
 } from '../lib/requestSignal.js';
-export type {
-  IResourceStore,
-  ResourceInput,
-  ResourceKind,
-  ResourceOwner,
-  ResourceRecord,
-  ResourceReference,
+/**
+ * The resource store's contract (spec §2.2, §3), keyed by the long
+ * session's key, and what a store checks and computes: the input domain,
+ * the bound of one resource and the largest global record on disk.
+ */
+export {
+  DEFAULT_RESOURCE_MAX_MB,
+  type IResourceStore,
+  isResourceMaxMb,
+  MIME_TYPE_MAX_LENGTH,
+  mimeTypeOf,
+  OPERATOR_SCRIPT_URI_PREFIX,
+  RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
+  RESOURCE_KINDS,
+  RESOURCE_MAX_MB_LIMIT,
+  RESOURCE_SCOPES,
+  RESOURCE_URI_LENGTH,
+  RESOURCE_URI_PREFIX,
+  type ResourceInput,
+  type ResourceKind,
+  type ResourceRecord,
+  type ResourceReference,
+  type ResourceScope,
+  type ResourceTooLarge,
+  recordMaxBytes,
+  resourceInputProblem,
+  resourceMaxBytes,
+  resourceMaxMbRefusal,
 } from '../lib/resources/index.js';
 /**
  * Script runs of `RunScript`: the strategy's contract (`IScriptRuns`) — where

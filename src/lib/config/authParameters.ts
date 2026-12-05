@@ -23,6 +23,12 @@
 import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import { isJsonObject, type JsonValue, jsonAt } from '../json';
 import {
+  DEFAULT_RESOURCE_MAX_MB,
+  isResourceMaxMb,
+  RESOURCE_MAX_MB_LIMIT,
+  resourceMaxMbRefusal,
+} from '../resources/index.js';
+import {
   DEFAULT_SESSION_KEEP_ALIVE_MINUTES,
   MAX_SESSION_KEEP_ALIVE_MINUTES,
   parseSessionKeepAliveMinutes,
@@ -1248,6 +1254,49 @@ export function readBufferSettings(
     maxMegabytes: typeof mb === 'number' ? mb : DEFAULT_READ_BUFFER_MB,
   };
 }
+
+export const RESOURCE_MAX_MB_CLI = '--resource-max-mb';
+export const RESOURCE_MAX_MB_ENV = 'MCP_RESOURCE_MAX_MB';
+export const RESOURCE_MAX_MB_YAML = 'resources.max-mb';
+
+/**
+ * `--resource-max-mb`'s value (spec §3.3): a whole number of MiB from 4 to
+ * the largest representable bound (`RESOURCE_MAX_MB_LIMIT`), read by plain
+ * code — ASCII digits as a string, or a YAML integer. Any other value is
+ * refused in fixed words, never repeated.
+ */
+export function parseResourceMaxMb(raw: JsonValue, name: string): number {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : isDigits(text)
+        ? Number.parseInt(text, 10)
+        : Number.NaN;
+  if (!isResourceMaxMb(value)) {
+    throw new ParameterRefusal(resourceMaxMbRefusal(name));
+  }
+  return value;
+}
+
+/**
+ * `--resource-max-mb` / `MCP_RESOURCE_MAX_MB` / YAML `resources.max-mb`: the
+ * bound of one resource's text, in MiB — at least 4 (the default; the
+ * owner's exception lets it be raised, not lowered). In the table of every
+ * binary that serves script runs and their resources.
+ */
+export const RESOURCE_MAX_MB_ROW: Parameter = {
+  key: 'resourceMaxMb',
+  cli: RESOURCE_MAX_MB_CLI,
+  env: RESOURCE_MAX_MB_ENV,
+  yaml: RESOURCE_MAX_MB_YAML,
+  kind: 'custom',
+  parse: parseResourceMaxMb,
+  valueHint: '=<megabytes>',
+  default: DEFAULT_RESOURCE_MAX_MB,
+  section: 'OPTIONS',
+  help: `The largest text one resource (WriteResource) may hold, in megabytes; a larger write is refused. A whole number from ${DEFAULT_RESOURCE_MAX_MB} to ${RESOURCE_MAX_MB_LIMIT}. Default (not given or blank): ${DEFAULT_RESOURCE_MAX_MB}.`,
+};
 
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';
 export const ENABLE_DATA_TOOLS_ENV = 'MCP_ENABLE_DATA_TOOLS';

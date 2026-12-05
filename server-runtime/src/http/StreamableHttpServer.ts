@@ -180,7 +180,9 @@ export interface StreamableHttpServerOptions {
   /**
    * The registry of live session keys (spec §2.3), handed to every
    * instance: created by the host beside its stores (the launcher's), the
-   * one port to them. Absent: this server makes its own, with no store.
+   * one port to them. Absent: this server makes its own, with the
+   * script-run owner's resource store (when given) as its one store. A
+   * registry given here must hold every store the instances are given.
    */
   liveSessionKeys?: LiveSessionKeys | undefined;
   /**
@@ -374,7 +376,13 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.instanceScriptRunOwner = opts?.scriptRunOwner;
     this.instanceSessionKeys =
       opts?.liveSessionKeys ??
-      new LiveSessionKeys({ logger: this.stateLogger });
+      new LiveSessionKeys({
+        logger: this.stateLogger,
+        stores:
+          opts?.scriptRunOwner?.resources === undefined
+            ? []
+            : [opts.scriptRunOwner.resources],
+      });
     this.instanceAccessChecks = opts?.accessChecks;
     this.instanceAbapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;

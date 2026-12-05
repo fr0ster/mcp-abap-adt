@@ -27,6 +27,7 @@ export type ServerRefusalCode =
   | 'resource_store_unavailable'
   | 'resource_not_available'
   | 'resource_kind_mismatch'
+  | 'resource_too_large'
   | 'script_owner_unknown'
   | 'script_tool_name_conflict'
   | 'script_tools_unavailable'
@@ -258,6 +259,14 @@ export const SCRIPT_RUN_NOT_AVAILABLE_WORDS =
 /** A discard of an ended script run the store refused: nothing changed. */
 export const SCRIPT_RUN_DISCARD_FAILED_WORDS =
   'the store refused to discard this script run: it stays readable and can be discarded again';
+
+/**
+ * A resource whose text is larger than the store's bound of one resource
+ * (spec §3.3): the bound in MiB and the setting that raises it.
+ */
+export function resourceTooLargeWords(maxMegabytes: number): string {
+  return `the resource text is larger than ${maxMegabytes} MiB, the bound of one resource; the server's operator raises it with --resource-max-mb (MCP_RESOURCE_MAX_MB, YAML resources.max-mb); nothing was stored`;
+}
 
 /**
  * A script run beyond the caller's limit (reserved, starting, running and
@@ -513,6 +522,7 @@ type WordedCode =
   | 'destination_refused'
   | 'background_run_limit'
   | 'script_run_limit'
+  | 'resource_too_large'
   | 'batch_not_recordable'
   | 'batch_other_kind'
   | 'batch_parts_mismatch'
@@ -578,7 +588,7 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   script_runs_unavailable: SCRIPT_RUNS_UNAVAILABLE_WORDS,
   resource_store_unavailable:
     'resource storage is unavailable or refused the operation',
-  resource_not_available: 'no resource of yours is available at this URI',
+  resource_not_available: 'no resource is available to you at this URI',
   resource_kind_mismatch: 'script_uri must name a resource of kind script',
   script_owner_unknown: SCRIPT_OWNER_UNKNOWN_WORDS,
   script_tool_name_conflict: SCRIPT_TOOL_NAME_CONFLICT_WORDS,
@@ -638,7 +648,8 @@ export class ServerRefusal extends Error {
    * `destination_refused` in vetted words: a parameter's label and the
    * user's own input (a path they gave) — never a file's content.
    * `background_run_limit` in `backgroundRunLimitWords`;
-   * `script_run_limit` in `scriptRunLimitWords`.
+   * `script_run_limit` in `scriptRunLimitWords`;
+   * `resource_too_large` in `resourceTooLargeWords`.
    * `batch_not_recordable` in `batchNotRecordableWords` or
    * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
@@ -671,6 +682,7 @@ export class ServerRefusal extends Error {
             code === 'system_type_conflict' ||
             code === 'background_run_limit' ||
             code === 'script_run_limit' ||
+            code === 'resource_too_large' ||
             code === 'batch_not_recordable' ||
             code === 'batch_other_kind' ||
             code === 'batch_parts_mismatch' ||

@@ -18,6 +18,7 @@ import type {
   SystemContextResolver,
   SystemContextRules,
 } from '../lib/requestSystemResolution';
+import type { ResourceTools } from '../lib/resources/port';
 import type { ScriptRunTools } from '../lib/scriptRuns/port';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure';
@@ -57,6 +58,8 @@ export interface HandlerContext {
    * owner of script runs.
    */
   scriptRuns?: ScriptRunTools;
+  /** Resources of the authenticated caller, including in a detached script. */
+  resources?: ResourceTools;
   /**
    * The owner of this instance's batch state (the host's, `batch` option),
    * for the batch tools; absent where the host gave none — they answer

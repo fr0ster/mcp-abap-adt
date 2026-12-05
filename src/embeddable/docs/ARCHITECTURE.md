@@ -523,6 +523,16 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   the run's ownership once its logoff is written and answered, with no `cleanup_failures` entry,
   while that logoff may still be in flight.
 
+### Script resources
+
+Supply a store to `scriptRunOwner({ resources: store })` and use that owner in
+`HandlerExporterOptions.scriptRuns` for an `EmbeddableMcpServer`. The `IResourceStore`
+contract at `@mcp-abap-adt/lib/resources` defines `write(owner, input)` and `read(owner, uri)`.
+The host supplies storage and URI resolution. Reads must match the authenticated owner,
+which consists of the system, client and user. `WriteResource` returns the URI and metadata.
+`ReadResource` returns the resource text. A script URI is resolved on the server before it
+starts the run. The channel's tool policy applies to both tools.
+
 ### Script runs: the exporter's channels and the strategy (26.3.0)
 
 `HandlerExporterOptions.scriptRuns` is the one place that turns script runs on for everything the

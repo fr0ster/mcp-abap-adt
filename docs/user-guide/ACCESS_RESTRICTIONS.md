@@ -375,6 +375,11 @@ ones it leaves; it needs no new entry for that, since a script reaches only what
 A list meant to keep programs the model writes off the server adds `RunScript`
 (`HandlerScriptRun`).
 
+The same action lists apply to `WriteResource` and `ReadResource` on servers with a
+[script resource store](SCRIPT_RUNS.md#resources-for-scripts). They apply to both MCP
+calls and `mcp.call` inside scripts. Denying `ReadResource` also prevents starting a
+script by `script_uri`. Writing a resource affects the MCP host's store only.
+
 ## Embedding
 
 `BaseMcpServer` / `EmbeddableMcpServer` and `HandlerExporter` take an optional `accessChecks`

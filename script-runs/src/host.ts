@@ -6,6 +6,7 @@
  */
 
 import {
+  type IResourceStore,
   type ScriptRunner,
   ScriptRunOwner,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -43,11 +44,12 @@ export function scriptRunner(configuration: LaunchConfiguration): ScriptRunner {
  * says so in its own words.
  */
 export function scriptRunOwner(
-  options: InMemoryScriptRunsOptions = {},
+  options: InMemoryScriptRunsOptions & { resources?: IResourceStore } = {},
 ): ScriptRunOwner | undefined {
   if (!scriptRunsSupported()) return undefined;
   return new ScriptRunOwner({
     store: new InMemoryScriptRuns(options),
     runner: scriptRunner(launchConfiguration()),
+    resources: options.resources,
   });
 }

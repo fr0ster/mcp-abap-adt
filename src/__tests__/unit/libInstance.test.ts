@@ -187,6 +187,7 @@ describe('lib instance registry', () => {
           './handlers',
           './utils',
           './embeddable',
+          './resources',
           './config',
           './auth',
           './logger',

@@ -10,18 +10,34 @@ import type { HandlerContext } from '../interfaces';
 /** RunScript's description parts; `[read-only]` added in the sets that change nothing. */
 const RUN_SCRIPT_PARTS = {
   purpose: purpose(
-    "Runs a JavaScript program in which the session's tools are callable by name with arguments as each tool's schema states them, and gives the run's handle.",
+    "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available.",
   ),
   notes: [scriptCallableTools],
 } as const;
 
-export const RUN_SCRIPT_SCHEMA = z.object({
-  script: z
-    .string()
-    .describe(
-      "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.",
-    ),
-});
+export const RUN_SCRIPT_SCHEMA = z
+  .object({
+    script: z
+      .string()
+      .describe(
+        "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.",
+      )
+      .optional(),
+    script_uri: z
+      .string()
+      .min(1)
+      .describe(
+        'The URI of a resource of kind script. Supply either script or script_uri.',
+      )
+      .optional(),
+  })
+  .refine(
+    ({ script, script_uri }) =>
+      (script === undefined) !== (script_uri === undefined),
+    {
+      message: 'Supply exactly one of script and script_uri',
+    },
+  );
 
 /** RunScript in the sets that change the system. */
 export const TOOL_DEFINITION = {
@@ -40,5 +56,5 @@ export async function handleRunScript(
   context: HandlerContext,
   args: z.output<typeof RUN_SCRIPT_SCHEMA>,
 ) {
-  return answerScriptStarted(context, args.script, 'StopScript');
+  return answerScriptStarted(context, args, 'StopScript');
 }

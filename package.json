@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/lib",
-  "version": "26.4.1",
+  "version": "26.5.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -23,6 +23,11 @@
       "types": "./dist/embeddable/index.d.ts",
       "import": "./dist/embeddable/index.js",
       "require": "./dist/embeddable/index.js"
+    },
+    "./resources": {
+      "types": "./dist/lib/resources/index.d.ts",
+      "import": "./dist/lib/resources/index.js",
+      "require": "./dist/lib/resources/index.js"
     },
     "./config": {
       "types": "./dist/lib/config/index.d.ts",
@@ -105,6 +110,9 @@
       ],
       "embeddable": [
         "dist/embeddable/index.d.ts"
+      ],
+      "resources": [
+        "dist/lib/resources/index.d.ts"
       ],
       "config": [
         "dist/lib/config/index.d.ts"

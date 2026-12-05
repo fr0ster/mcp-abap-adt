@@ -48,6 +48,7 @@ import { ServerRefusal } from '../auth/serverRefusal';
 import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
+import { noConnection } from '../handlers/noConnection.js';
 import type { JsonValue } from '../json';
 import { endConnection, isEnded, runAsOwner } from '../ownedConnections';
 import {
@@ -56,10 +57,12 @@ import {
 } from '../requestContext';
 import { throwIfRequestAborted } from '../requestSignal';
 import type { ResolvedSystemContext } from '../requestSystemResolution';
+import type { ResourceTools } from '../resources/port.js';
 import { HeldLocks, type LockSession } from '../state/heldLocks';
 import { InstanceState } from '../state/InstanceState';
 import { NO_IDLE_BOUND } from '../state/idleBound';
 import { statedSystemKind } from '../systemKind';
+import { plainToolAnswer } from '../toolResult.js';
 import { return_error } from '../utils';
 import { refused, scriptExcludedWords, scriptExclusion } from './exclusions';
 import { type MappedTool, scriptedDispatch } from './front';
@@ -76,6 +79,7 @@ import type { ScriptedRun } from './start';
 export interface ScriptRunSnapshot {
   /** The session's tools as registered (spec §6.1 step 1). */
   readonly tools: ReadonlyMap<string, SiteTool>;
+  readonly resources?: (signal: AbortSignal) => ResourceTools;
   readonly logger: Logger;
   readonly systemType: SapEnvironment | undefined;
   readonly accessChecks: IAccessChecks | undefined;
@@ -373,8 +377,25 @@ export function detachedContext(
       start: () =>
         Promise.reject(new ServerRefusal('background_runs_unavailable')),
     },
-    runConnectionless: () =>
-      Promise.resolve(refused(scriptExcludedWords('a connectionless tool'))),
+    runConnectionless: async (call, args, signal) => {
+      if (snapshot.resources === undefined) {
+        return refused(scriptExcludedWords('a connectionless tool'));
+      }
+      try {
+        throwIfRequestAborted(signal);
+        const result = await call(
+          {
+            connection: noConnection,
+            logger: snapshot.logger,
+            resources: snapshot.resources(signal),
+          },
+          args,
+        );
+        return plainToolAnswer({ result });
+      } catch (error) {
+        return refusalAnswer(error);
+      }
+    },
     // The run's connection source, pinned in `connectionAcquisition.test.ts`:
     // `get` checks the system kind on every take, as `getConnection` does.
     connections: {

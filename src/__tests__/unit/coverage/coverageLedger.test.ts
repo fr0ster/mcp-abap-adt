@@ -150,7 +150,8 @@ describe('the coverage ledger guard', () => {
     // HandlerGetPartial: one more.
     // UpdateSourcePart: one more. HandlerUpdatePartial: one more.
     // The script runs: three full tools and three compact ones, six more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 352);
+    // Both resource tools are shared by all sets, two more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 354);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

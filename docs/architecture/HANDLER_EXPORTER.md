@@ -314,6 +314,10 @@ strategy's contract, the embedder's tools, the owner, the connection factory, th
 migration from `EmbeddableMcpServer`'s deprecated option — is in
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 
+An `EmbeddableMcpServer` can serve `ReadResource` and `WriteResource` when its script owner
+has an `IResourceStore` from `@mcp-abap-adt/lib/resources`. See the
+[resource contract](../../src/embeddable/docs/ARCHITECTURE.md#script-resources) for how to supply a store.
+
 ## SearchSource's strategies
 
 `SearchSource` takes two strategies, both the consumer's, both optional, given

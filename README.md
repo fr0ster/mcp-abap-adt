@@ -303,6 +303,8 @@ could — the same admission, tool policy and access lists — and never the ses
 debugger, background-run or script tools. Runs are their SAP user's, 16 per user, with no
 timeout. The installed servers serve the tools on Node 22.13 or later; a portable
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
+Use `WriteResource` and `ReadResource` to pass data between requests and scripts by URI.
+To run saved source, pass `script_uri` in place of inline `script`.
 See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 
 An application embedding the library (`@mcp-abap-adt/lib`) serves script runs on every channel it
@@ -912,6 +914,10 @@ Inline comments are not parsed, so keep comments on separate lines.
 - `--unsafe` - Write named destinations' sessions to disk. By default they are kept in memory (one login per process). A `.env` you name is written back either way
 
 When `--mcp=<destination>` is specified, automatic fallback loading of `./.env` is skipped.
+
+For script resource persistence, set the process variable `MCP_RESOURCE_DIR` to a private
+directory. Set `MCP_SCRIPT_DIR` to load existing `.js` files by name.
+See [Resources for scripts](docs/user-guide/SCRIPT_RUNS.md#resources-for-scripts).
 
 #### Access restrictions
 

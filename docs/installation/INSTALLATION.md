@@ -111,6 +111,10 @@ Each binary reads only its own options (`<binary> --help`); another
 binary's, on the command line or in the config file, stops the start, naming the binary that serves
 it. Another binary's environment variables are not read, so one shell can serve several binaries.
 
+Set `MCP_RESOURCE_DIR` in the server process environment to keep script resources and
+checkpoints in a private directory across restarts. Set `MCP_SCRIPT_DIR` to serve
+existing `.js` files by name. See [Resources for scripts](../user-guide/SCRIPT_RUNS.md#resources-for-scripts).
+
 **To write a `.env` for JWT authentication**, install the CLI separately (`mcp-auth` ships in `@mcp-abap-adt/auth-broker-cli`, not in `@mcp-abap-adt/auth-broker`):
 ```bash
 npm install -g @mcp-abap-adt/auth-broker-cli

@@ -2467,12 +2467,13 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 <a id="runscript-high-level-script-run"></a>
 #### RunScript (High-Level / Script Run)
-**Description:** Runs a JavaScript program in which the session's tools are callable by name with arguments as each tool's schema states them, and gives the run's handle. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.
+**Description:** Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
 **Parameters:**
-- `script` (string, required) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
+- `script` (string, optional) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
+- `script_uri` (string, optional) - The URI of a resource of kind script. Supply either script or script_uri.
 
 ---
 
@@ -3654,4 +3655,4 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle a long session, a lock or a batch answered: the call runs on the server instance that holds that state. Without it the call runs on a new instance." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio or SSE binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 
-*Last updated: 2026-12-04*
+*Last updated: 2026-12-05*

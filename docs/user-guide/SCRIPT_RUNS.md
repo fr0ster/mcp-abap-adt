@@ -15,7 +15,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 
 | Full set | Compact set | Arguments | What it does |
 |---|---|---|---|
-| `RunScript` | `HandlerScriptRun` | `script` (string, required) | starts a run and answers its handle |
+| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri` | starts a run and answers its handle |
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
@@ -23,11 +23,66 @@ Every binary serves them — full, compact and their `-ro` sets, on stdio, Strea
 on premise and in the cloud — when the server runs on **Node 22.13 or later** (see
 [Requirements and limits](#requirements-and-limits)). `GetScriptRun` and `StopScript` are `[read-only]` in every set:
 stopping a run ends a process and logs its sessions off, it writes no object. `RunScript` is
-`[read-only]` in the `-ro` sets, where its program reaches only the read tools that set offers.
+`[read-only]` in the `-ro` sets. Its program can read SAP and use the host's resource store.
 
 Each answer is one JSON document in a text content entry.
 
+### Resources for scripts
+
+The standalone binaries serve `WriteResource` and `ReadResource` under the same names in
+the full and compact sets. Call them from an MCP client or through `mcp.call` in a script.
+They share the caller's resource store across requests and script runs in the server process.
+
+| Tool | Arguments | Answer |
+|---|---|---|
+| `WriteResource` | `text`, optional `kind` and `mime_type` | `uri`, `kind`, `mime_type` and `bytes` |
+| `ReadResource` | `uri` | The same fields and the original `text` |
+
+`kind` defaults to `transfer`. Set it to `script` for JavaScript source or `checkpoint` for
+intermediate results you want to retain. The default MIME type is `text/javascript` for scripts
+and `text/plain` for other resources. One resource can hold up to 4 MiB of UTF-8 text.
+Each ID returned by `WriteResource` is opaque, and reading it requires the same owner as writing it.
+
+`transfer` resources live in memory for up to one hour or until the MCP process exits.
+Set the process variable `MCP_RESOURCE_DIR` to a private directory to keep `script` and
+`checkpoint` resources on disk across restarts. Without this setting, they use memory too.
+In-memory storage accepts up to 1,024 resources and 64 MiB of text per server process.
+The store assigns a URI of the form `mcp-abap://resource/<id>`. It saves registered script
+source under `scripts/<id>.json` and checkpoints under `checkpoints/<id>.json` in that
+directory. Existing URIs for records saved directly in the directory still work.
+
+Set `MCP_SCRIPT_DIR` to a directory managed by the server operator and place a UTF-8
+`.js` file such as `analyze.js` directly in it. Read or run it using
+`mcp-abap://scripts/analyze.js`. Encode spaces as `%20` in the URI.
+The server reads the file on each access. These files are shared with authenticated
+callers allowed to use `ReadResource`.
+
+To run saved source, pass either URI to `RunScript({ script_uri: uri })` or
+`HandlerScriptRun({ script_uri: uri })`. Use `{ script: "..." }` for inline source.
+Both forms use the same runner and tool policy. A saved run requires access to
+`ReadResource` on its channel.
+Both resource tools are read-only with respect to SAP. Resource writes store content on the MCP host.
+
+Tool calls return their regular answers. The run store keeps the value returned by the
+script, which the caller receives through `GetScriptRun` or `HandlerScriptGet`.
+To retain a tool result separately, write it as a checkpoint and return its reference:
+
+```javascript
+const answer = await mcp.call('GetProgram', { program_name: 'ZREPORT', start_line: 1, end_line: 50 });
+if (answer.isError) throw new Error(answer.content[0].text);
+const { source } = JSON.parse(answer.content[0].text);
+const saved = await mcp.call('WriteResource', { kind: 'checkpoint', text: source });
+if (saved.isError) throw new Error(saved.content[0].text);
+return JSON.parse(saved.content[0].text);
+```
+
+Pass the returned URI to the next script and read it there with `mcp.call('ReadResource', { uri })`.
+The public store interface is available from `@mcp-abap-adt/lib/resources`.
+
 ### `RunScript`
+
+Runs JavaScript in QuickJS. The script calls the session's MCP tools, including available
+resource tools, through `mcp.call`.
 
 ```json
 { "handle": "…", "state": "running", "started_at": "2026-12-04T09:15:02.118Z" }

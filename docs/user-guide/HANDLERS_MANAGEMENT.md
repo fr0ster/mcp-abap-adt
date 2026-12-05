@@ -43,10 +43,11 @@ envelopes' 4 and the 3 memory snapshot reads); compact 41 / 40 / 39 (30 of the 3
 premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGitErrorLog` on the cloud only,
 `SwitchAbapGitBranch` on premise only), core-ro 135, compact 41, compact-ro 22. Each count is without the data tools:
 `--enable-data-tools` adds `GetSqlQuery` and `GetTableContents` to core and core-ro, and
-`HandlerGetData` (the 31st, the 18th) to compact and compact-ro; and without the script-run tools,
-which a launcher on Node 22.13 or later adds to every set — `RunScript`, `StopScript`,
-`GetScriptRun` to core and core-ro, `HandlerScriptRun`, `HandlerScriptStop`, `HandlerScriptGet` to
-compact and compact-ro ([Script runs](SCRIPT_RUNS.md)). stdio adds the leftover-session tools — list and logoff in the full sets, the
+`HandlerGetData` (the 31st, the 18th) to compact and compact-ro; and without the script and resource
+tools added by a launcher on Node 22.13 or later. Core and core-ro add `RunScript`, `StopScript`
+and `GetScriptRun`. Compact and compact-ro add `HandlerScriptRun`, `HandlerScriptStop` and
+`HandlerScriptGet`. All four sets add `WriteResource` and `ReadResource` ([Script runs](SCRIPT_RUNS.md)).
+stdio adds the leftover-session tools — list and logoff in the full sets, the
 list alone in the read-only ones; Streamable HTTP
 adds the long session instead — `SessionOpen` and `SessionClose` in the full sets, `HandlerSession`
 in the compact ones — and declares an optional `state_handle` argument on every tool

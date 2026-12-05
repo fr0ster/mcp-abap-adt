@@ -57,6 +57,7 @@ import {
   SCRIPT_RUNS_UNSUPPORTED,
   scriptRunsSupported,
 } from '../../../../script-runs/src/launch';
+import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
@@ -238,6 +239,7 @@ async function serverRunner(system: SystemKind): Promise<LiveRunner> {
   const store = new ObservedScriptRuns();
   const owner = new ScriptRunOwner({
     store,
+    resources: new MemoryResourceStore(),
     runner: scriptRunner(launchConfiguration()),
   });
   const server = new LiveScriptServer({
@@ -518,6 +520,40 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
   servedWithScriptRuns(async () => {
     await deleteRecorded();
     await expectAbsent({ tool: 'GetClass', args: { class_name: CLASS } });
+  });
+
+  it('writes and reads a resource and executes the stored source', async () => {
+    if (!scriptRunsHere()) return;
+    const source = 'return 42;';
+    const written = await liveCall('WriteResource', {
+      kind: 'script',
+      text: source,
+    });
+    const writtenPayload = payloadOf(succeeded('WriteResource', written));
+    const uri = member(writtenPayload, 'uri');
+    assert.equal(typeof uri, 'string');
+    assert.equal(member(writtenPayload, 'text'), undefined);
+    const read = await liveCall('ReadResource', { uri });
+    assert.equal(
+      member(payloadOf(succeeded('ReadResource', read)), 'text'),
+      source,
+    );
+    const started = await livePrepare('RunScript', { script_uri: uri });
+    const handle = startedHandle('RunScript', started);
+    try {
+      await runs().ended(handle);
+      const answer = await livePrepare('GetScriptRun', { handle });
+      assertEquals(
+        finishedResult(runRead('GetScriptRun', answer, handle), 0),
+        42,
+      );
+    } finally {
+      discardedBy(
+        'StopScript',
+        await livePrepare('StopScript', { handle }),
+        handle,
+      );
+    }
   });
 
   it("RunScript: a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {

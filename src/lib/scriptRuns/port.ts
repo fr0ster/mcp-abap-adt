@@ -36,6 +36,8 @@ export interface StoppedScriptRun {
 export interface ScriptRunTools {
   /** Starts a run of `script` for the caller; refused with nothing reserved. */
   start(script: string): Promise<StartAnswer | StartRefusal>;
+  /** Resolves a saved script where the host serves resource reading. */
+  readScript?: (uri: string) => Promise<string>;
   /** The caller's run `handle`; refused `script_run_not_available` otherwise. */
   get(handle: string): Promise<ScriptRunAnswer>;
   /** The caller's runs, `starting` ones included. */
@@ -50,6 +52,7 @@ export interface ScriptRunToolsSource {
   readonly owner: ScriptRunOwner;
   /** The instance whose call starts a run: its session-ending close cuts it. */
   readonly instance: object;
+  readonly readScript?: (uri: string) => Promise<string>;
   /** The caller's owner and the run's snapshot (`scriptRunSource`). */
   source(): Promise<
     | {
@@ -82,6 +85,7 @@ export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
     return resolved.owner;
   };
   return {
+    ...(from.readScript !== undefined ? { readScript: from.readScript } : {}),
     start: async (script) => {
       const source = await from.source();
       if ('refused' in source) {

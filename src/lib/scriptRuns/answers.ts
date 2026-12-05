@@ -80,10 +80,21 @@ export function runListDocument(runs: readonly ScriptRunListing[]) {
  */
 export async function answerScriptStarted(
   context: HandlerContext,
-  script: string,
+  source:
+    | { script?: string | undefined; script_uri?: string | undefined }
+    | string,
   stopTool: string,
 ): Promise<ScriptRunToolAnswer | FailureAnswer> {
-  const started = await portOf(context).start(script);
+  const port = portOf(context);
+  let script = typeof source === 'string' ? source : source.script;
+  if (script === undefined) {
+    const uri = typeof source === 'string' ? undefined : source.script_uri;
+    if (uri === undefined || port.readScript === undefined) {
+      throw new ServerRefusal('resource_not_available');
+    }
+    script = await port.readScript(uri);
+  }
+  const started = await port.start(script);
   if ('refused' in started) {
     if (started.refused === 'shutdown') return shutdownRefusalAnswer();
     throw new ServerRefusal(

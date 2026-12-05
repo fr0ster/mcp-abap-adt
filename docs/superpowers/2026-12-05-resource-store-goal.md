@@ -10,12 +10,12 @@ keeps. Resources kept on disk are read only as what the store wrote, inside the 
 operator named.
 
 Resources are of two scopes. **Session resources** live in memory and belong to the long
-session that wrote them. **Global resources** live on disk, in the directory the operator names
-(`MCP_RESOURCE_DIR`): they belong to no session and every caller of the server reads them — an
-operator who names the directory shares what is written there with everyone.
+session that wrote them. **User resources** live on disk, in the directory the operator names
+(`MCP_RESOURCE_DIR`): they belong to the SAP user (system, client, user) who wrote them and are
+used from any of that user's long sessions (owner, 2026-12-05).
 
 `IResourceStore` is a contract; the shipped stores are one implementation of it. Transfers are
-always session resources; scripts and checkpoints are session resources, or global when the
+always session resources; scripts and checkpoints are session resources, or user resources when the
 operator names `MCP_RESOURCE_DIR`. A consumer that needs another lifetime, a quota or other storage
 implements the contract itself.
 
@@ -50,8 +50,8 @@ loaded into memory before it is refused.
 - **A session resource belongs to the long session's handle.** Ownership is the handle that
   wrote it, not the SAP user: today a resource is keyed by system, client and SAP user, so every
   session of one technical user shares them.
-- **A global resource belongs to no one.** It is stored and read without an owner key; every
-  caller reads it. Today the disk store keys it by system, client and SAP user.
+- **A user resource belongs to its SAP user,** across that user's long sessions; its user lists
+  and discards it. The disk store keys it by system, client and SAP user already (26.5.0).
 - **A stored record is checked before it is read.** A record on disk is opened only as a regular
   file inside the store's directory, not through a link, and is read no further than the largest
   record the store can write; anything else is not available.
@@ -135,6 +135,4 @@ right after it, before the 26.5.1 tag.
 
 - The name of the size setting and where it is given (process variable, YAML, embedding API).
 - The handle a script run's own calls write under (a script's calls take no `state_handle`).
-- Listing and discarding global resources: who discards one, and whether writing one needs a
-  long session.
 - What `RuntimeRunClass` answers to identify its trace without reading the trace list.

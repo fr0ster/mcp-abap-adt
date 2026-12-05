@@ -651,6 +651,9 @@ describe('merge-ready records the tested tree, only on success', () => {
   it('checks first, then — in a full run only — reads the tree of the checked-out commit and uploads it', () => {
     assert.deepStrictEqual(steps, [
       'Require the full matrix, every job successful',
+      'Checkout the history of the pull request',
+      'Setup Node.js 24',
+      'Refuse change documents',
       'Checkout the tested commit',
       'Read the tested tree',
       'Record the tested tree',
@@ -662,9 +665,15 @@ describe('merge-ready records the tested tree, only on success', () => {
         step(job, name)
           .map((line) => line.trim())
           .filter((line) => line.startsWith('if:')),
-        name === 'Require the full matrix, every job successful'
+        name === 'Require the full matrix, every job successful' ||
+          name === 'Refuse change documents'
           ? []
-          : ["if: env.FULL_RUN == 'true'"],
+          : name === 'Checkout the history of the pull request' ||
+              name === 'Setup Node.js 24'
+            ? [
+                "if: env.FULL_RUN == 'true' && github.event_name == 'pull_request'",
+              ]
+            : ["if: env.FULL_RUN == 'true'"],
         name,
       );
     assert.ok(

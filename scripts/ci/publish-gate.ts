@@ -108,7 +108,7 @@ export function decide(facts: PublishFacts): PublishVerdict {
   if (facts.releaseRun.conclusion !== 'success')
     return {
       ok: false,
-      message: `The Release workflow run of ${tag} concluded ${facts.releaseRun.conclusion || 'without a conclusion'}, not success: the release is not verified. See docs/deployment/RELEASE.md, "Release failed".`,
+      message: `The Release workflow run of ${tag} concluded ${facts.releaseRun.conclusion || 'without a conclusion'}, not success: the release is not verified. See docs/deployment/GITHUB_ACTIONS.md, Troubleshooting, "Release failed".`,
     };
   return {
     ok: true,

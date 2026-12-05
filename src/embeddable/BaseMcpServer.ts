@@ -247,7 +247,6 @@ import {
   withRequestMark,
 } from '../lib/sessionKeepAlive.js';
 import {
-  DEFAULT_READ_BUFFER_MB,
   InstanceReadBuffer,
   type ReadBufferScope,
 } from '../lib/sourceParts/readBuffer.js';
@@ -849,8 +848,7 @@ export abstract class BaseMcpServer extends McpServer {
      * instance — its entries are this instance's (not checked at run time,
      * as `heldLocks`). The answers the source-parts reads keep, used only when SAP answers
      * `304` to the conditional request standing for one. Not state: it
-     * keeps no instance alive. Absent: the instance makes its own, with
-     * `DEFAULT_READ_BUFFER_MB`; `false`: none, every read is whole.
+     * keeps no instance alive. Absent: the instance makes its own, unbounded; `false`: none, every read is whole.
      */
     readBuffer?: InstanceReadBuffer | false | undefined;
     /**
@@ -1037,8 +1035,7 @@ export abstract class BaseMcpServer extends McpServer {
       this.readBuffer =
         options.readBuffer === false
           ? undefined
-          : (options.readBuffer ??
-            new InstanceReadBuffer({ maxMegabytes: DEFAULT_READ_BUFFER_MB }));
+          : (options.readBuffer ?? new InstanceReadBuffer());
       // One scope per instance: the scope's key is the instance itself.
       this.readBufferScope = this.readBuffer?.scope(this);
     }

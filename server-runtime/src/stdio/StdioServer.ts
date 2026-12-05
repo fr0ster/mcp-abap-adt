@@ -147,7 +147,7 @@ export interface StdioServerOptions {
   /**
    * The read buffer of the process's one instance (ARCHITECTURE.md "Transport Servers"): its bound in
    * megabytes, each instance's own, never shared; `false`: none, every
-   * read is whole. Absent: on, with `DEFAULT_READ_BUFFER_MB`. A bound that
+   * read is whole. Absent: on, unbounded. A bound that
    * is not a positive whole number is refused at construction.
    */
   readBuffer?: ReadBufferSettings | undefined;

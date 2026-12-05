@@ -107,10 +107,10 @@ export interface IServerConfig {
 
   /**
    * The read buffer's settings (`--read-buffer`, `--read-buffer-mb`, and
-   * their environment and YAML forms): `{ maxMegabytes }`, or `false` for
-   * none. Absent: on, with the default bound.
+   * their environment and YAML forms): `{ maxMegabytes }` (the bound,
+   * with eviction), `{}` (no bound), or `false` for none. Absent: on, unbounded.
    */
-  readBuffer?: { maxMegabytes: number } | false | undefined;
+  readBuffer?: { maxMegabytes?: number | undefined } | false | undefined;
 
   /**
    * The bound of one resource's text, in MiB (`--resource-max-mb`,

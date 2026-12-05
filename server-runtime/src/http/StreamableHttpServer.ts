@@ -109,8 +109,8 @@ export interface StreamableHttpServerOptions {
    * The read buffer of each pooled instance (ARCHITECTURE.md "Transport Servers"): its bound in
    * megabytes, made with the instance (beside its long session), never
    * shared; an instance that lasts one request ends with its buffer.
-   * `false`: none, every read is whole. Absent: on, with
-   * `DEFAULT_READ_BUFFER_MB`. A bound that is not a positive whole number
+   * `false`: none, every read is whole. Absent: on,
+   * unbounded. A bound that is not a positive whole number
    * is refused at construction.
    */
   readBuffer?: ReadBufferSettings | undefined;

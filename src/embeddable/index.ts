@@ -195,11 +195,9 @@ export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
  * one `InstanceReadBuffer` per long session and hands its scope
  * (`ReadBufferScope`, `buffer.scope(<ReadBufferScopeKey>)`) to every
  * `EmbeddableMcpServer` of the session as `readBuffer`; the binaries'
- * hosts give each instance its own, `DEFAULT_READ_BUFFER_MB` the bound it
- * takes and `readBufferMaker` their maker of it.
+ * hosts give each instance its own, `readBufferMaker` their maker of it.
  */
 export {
-  DEFAULT_READ_BUFFER_MB,
   InstanceReadBuffer,
   type ReadBufferScope,
   type ReadBufferScopeKey,

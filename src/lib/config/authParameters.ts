@@ -33,7 +33,6 @@ import {
   MAX_SESSION_KEEP_ALIVE_MINUTES,
   parseSessionKeepAliveMinutes,
 } from '../sessionKeepAlive';
-import { DEFAULT_READ_BUFFER_MB } from '../sourceParts/readBuffer.js';
 import {
   DEFAULT_STATE_IDLE_MINUTES,
   MAX_STATE_IDLE_MINUTES,
@@ -1209,7 +1208,7 @@ export function parseReadBufferMb(raw: JsonValue, name: string): number {
 /**
  * `--read-buffer-mb` / `MCP_READ_BUFFER_MB` / YAML `read-buffer.mb`: the
  * most megabytes of sources and class outlines one instance's read buffer holds. A whole number
- * from 1, default 64. Given while the buffer is off it is refused
+ * from 1, no default (not given: the buffer is unbounded). Given while the buffer is off it is refused
  * (`readBufferSettings`). In every binary's table.
  */
 export const READ_BUFFER_MB_ROW: Parameter = {
@@ -1220,9 +1219,8 @@ export const READ_BUFFER_MB_ROW: Parameter = {
   kind: 'custom',
   parse: parseReadBufferMb,
   valueHint: '=<megabytes>',
-  default: DEFAULT_READ_BUFFER_MB,
   section: 'OPTIONS',
-  help: 'The most megabytes of sources and class outlines one instance keeps in the read buffer; when a new entry does not fit, the least recently used are dropped. A whole number from 1. Default (not given or blank): 64. Refused when the buffer is off (--read-buffer=false).',
+  help: 'The most megabytes of sources and class outlines one instance keeps in the read buffer; when a new entry does not fit, the least recently used are dropped. A whole number from 1. Not given or blank: the buffer is unbounded and drops nothing. Refused when the buffer is off (--read-buffer=false).',
 };
 
 /**
@@ -1236,7 +1234,7 @@ export function readBufferSettings(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   yaml?: YamlConfig | null,
-): { maxMegabytes: number } | false {
+): { maxMegabytes?: number | undefined } | false {
   if (values.readBuffer === false) {
     const bound = parameterSource(table, 'readBufferMb', argv, env, yaml);
     if (bound !== undefined) {
@@ -1250,9 +1248,7 @@ export function readBufferSettings(
     return false;
   }
   const mb = values.readBufferMb;
-  return {
-    maxMegabytes: typeof mb === 'number' ? mb : DEFAULT_READ_BUFFER_MB,
-  };
+  return typeof mb === 'number' ? { maxMegabytes: mb } : {};
 }
 
 export const RESOURCE_MAX_MB_CLI = '--resource-max-mb';

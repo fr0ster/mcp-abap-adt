@@ -7,10 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import {
-  DEFAULT_READ_BUFFER_MB,
-  InstanceReadBuffer,
-} from '@mcp-abap-adt/lib/embeddable';
+import { InstanceReadBuffer } from '@mcp-abap-adt/lib/embeddable';
 import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
 import { SseServer } from '../SseServer.js';
 import { type SseStand, sseStand } from './shutdown/harness';
@@ -47,7 +44,7 @@ const boundOf = (buffer: InstanceReadBuffer | undefined) =>
 const MB = 1024 * 1024;
 
 describe('the read buffer of SSE', () => {
-  it('absent gives one per connection, with the default bound; two connections never share one', async () => {
+  it('absent gives one per connection, unbounded; two connections never share one', async () => {
     s = await sseStand();
     await s.open();
     await s.open();
@@ -55,7 +52,7 @@ describe('the read buffer of SSE', () => {
     assert.ok(first instanceof InstanceReadBuffer);
     assert.ok(second instanceof InstanceReadBuffer);
     assert.notEqual(first, second);
-    assert.equal(boundOf(first), DEFAULT_READ_BUFFER_MB * MB);
+    assert.equal(boundOf(first), Number.POSITIVE_INFINITY);
   });
 
   it('the bound given is each connection’s', async () => {

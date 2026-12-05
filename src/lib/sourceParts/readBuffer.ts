@@ -34,9 +34,6 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 
-/** The bound of a buffer no option states, in megabytes. */
-export const DEFAULT_READ_BUFFER_MB = 64;
-
 /** The class metadata reader a class's source and outline stand on. */
 export type ClassMetadataReader = IAdtMetadataReadable<
   IClassConfig,
@@ -86,21 +83,20 @@ function checkedMegabytes(maxMegabytes: number): number {
  * What a host is told of its instances' buffers (ARCHITECTURE.md "Transport Servers"): the bound of
  * each instance's own, or `false` for none.
  */
-export type ReadBufferSettings = { maxMegabytes: number } | false;
+export type ReadBufferSettings = { maxMegabytes?: number | undefined } | false;
 
 /**
  * A host's maker of each instance's own buffer: a new one per call, with
- * the settings' bound (absent: `DEFAULT_READ_BUFFER_MB`), or `false` for
- * none. The bound is checked here, at the host's start, not at an
+ * the settings' bound (absent: unbounded, nothing is evicted), or `false`
+ * for none. The bound is checked here, at the host's start, not at an
  * instance's first request.
  */
 export function readBufferMaker(
   settings: ReadBufferSettings | undefined,
 ): () => InstanceReadBuffer | false {
   if (settings === false) return () => false;
-  const maxMegabytes = checkedMegabytes(
-    settings?.maxMegabytes ?? DEFAULT_READ_BUFFER_MB,
-  );
+  const maxMegabytes = settings?.maxMegabytes;
+  if (maxMegabytes !== undefined) checkedMegabytes(maxMegabytes);
   return () => new InstanceReadBuffer({ maxMegabytes });
 }
 
@@ -150,8 +146,12 @@ export class InstanceReadBuffer {
   private readonly objectIds = new WeakMap<object, number>();
   private nextObjectId = 0;
 
-  constructor(options: { maxMegabytes: number }) {
-    this.bound = checkedMegabytes(options.maxMegabytes) * BYTES_PER_MEGABYTE;
+  /** `maxMegabytes` absent: the buffer is unbounded and evicts nothing. */
+  constructor(options: { maxMegabytes?: number | undefined } = {}) {
+    this.bound =
+      options.maxMegabytes === undefined
+        ? Number.POSITIVE_INFINITY
+        : checkedMegabytes(options.maxMegabytes) * BYTES_PER_MEGABYTE;
   }
 
   /**

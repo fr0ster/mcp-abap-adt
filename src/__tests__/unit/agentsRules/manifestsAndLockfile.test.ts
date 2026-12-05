@@ -10,6 +10,11 @@
  *   repository's own packages, and every other package is `resolved` from
  *   `https://registry.npmjs.org/`.
  *
+ * A lock entry without `resolved` (a bundled one, `inBundle`) is refused,
+ * deliberately: nothing here is installed from inside another package.
+ * A non-string specifier or a dependency block that is not an object is a
+ * finding too.
+ *
  * Plain code over parsed JSON: no regular expression runs over a specifier.
  * Each fixture under `__fixtures__/manifests/` breaks exactly one rule.
  */
@@ -82,7 +87,7 @@ function comparatorOk(text: string): boolean {
 }
 
 /** A semver range: comparator sets joined by `||`, a hyphen range allowed. */
-export function isSemverRange(spec: string): boolean {
+function isSemverRange(spec: string): boolean {
   return spec.split('||').every((set) => {
     const words = set.split(' ').filter((w) => w !== '');
     if (words.length === 3 && words[1] === '-') {
@@ -108,27 +113,36 @@ function overrideSpecs(value: Json, name: string): [string, string][] {
 }
 
 /** What a manifest declares that is not a semver range. */
-export function manifestFindings(text: string): string[] {
+function manifestFindings(text: string): string[] {
   const manifest: Json = JSON.parse(text);
   if (!isObject(manifest)) return ['manifest is not an object'];
   const specs: [string, string][] = [];
+  const findings: string[] = [];
   for (const kind of KINDS) {
     const block = manifest[kind];
-    if (!isObject(block)) continue;
+    if (block === undefined) continue;
+    if (!isObject(block)) {
+      findings.push(`${kind}: ${JSON.stringify(block)}`);
+      continue;
+    }
     for (const [name, spec] of Object.entries(block)) {
-      specs.push([`${kind}.${name}`, typeof spec === 'string' ? spec : '']);
+      if (typeof spec === 'string') specs.push([`${kind}.${name}`, spec]);
+      else findings.push(`${kind}.${name}: ${JSON.stringify(spec)}`);
     }
   }
   const overrides = manifest.overrides;
   if (overrides !== undefined)
     specs.push(...overrideSpecs(overrides, 'overrides'));
-  return specs
-    .filter(([, spec]) => !isSemverRange(spec))
-    .map(([where, spec]) => `${where}: ${JSON.stringify(spec)}`);
+  return [
+    ...findings,
+    ...specs
+      .filter(([, spec]) => !isSemverRange(spec))
+      .map(([where, spec]) => `${where}: ${JSON.stringify(spec)}`),
+  ];
 }
 
 /** What a lockfile holds that is a link out of the repository or not the registry. */
-export function lockFindings(text: string, own: ReadonlySet<string>): string[] {
+function lockFindings(text: string, own: ReadonlySet<string>): string[] {
   const lock: Json = JSON.parse(text);
   if (!isObject(lock) || !isObject(lock.packages)) return ['no packages'];
   const out: string[] = [];
@@ -173,7 +187,10 @@ function manifests(dir: string): string[] {
   return out;
 }
 
-/** This repository's own packages: the directories at the root holding a manifest. */
+/**
+ * This repository's own packages: the directories at the root holding a
+ * manifest. Only top-level directories count, so a nested package fails closed.
+ */
 function ownPackages(): Set<string> {
   return new Set(
     fs
@@ -232,6 +249,33 @@ describe('manifests declare semver ranges only', () => {
       ]);
     });
   }
+
+  const kinds: [string, string][] = [
+    ['devDependencies', 'dev-dependency'],
+    ['peerDependencies', 'peer-dependency'],
+    ['optionalDependencies', 'optional-dependency'],
+  ];
+  for (const [kind, name] of kinds) {
+    it(`refuses a bad entry in ${kind}`, () => {
+      assert.deepStrictEqual(manifestFindings(fixture(name, 'package.json')), [
+        `${kind}.dep: "file:../dep"`,
+      ]);
+    });
+  }
+
+  it('refuses a non-string specifier', () => {
+    assert.deepStrictEqual(
+      manifestFindings(fixture('non-string-spec', 'package.json')),
+      ['dependencies.a: 1', 'dependencies.b: null', 'dependencies.c: {}'],
+    );
+  });
+
+  it('refuses a dependency block that is not an object', () => {
+    assert.deepStrictEqual(
+      manifestFindings(fixture('non-object-block', 'package.json')),
+      ['devDependencies: ["a"]'],
+    );
+  });
 
   it('refuses a link under overrides', () => {
     assert.deepStrictEqual(

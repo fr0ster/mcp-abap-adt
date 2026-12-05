@@ -207,7 +207,7 @@ const gate = (get: GitHubGet) =>
 
 const refused = {
   ok: false,
-  message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${TAG_TREE} of tagged commit ${TAG_SHA}. Run: gh workflow run ci.yml --ref v1.2.3 -f full=true — wait for all four cells to pass, then rerun Release.`,
+  message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${TAG_TREE} of tagged commit ${TAG_SHA}. Run: gh workflow run ci.yml --ref v1.2.3 — wait for all four cells to pass, then rerun Release.`,
 } as const;
 
 const accepted = (runId: number) =>
@@ -392,7 +392,7 @@ describe('the release gate: the jobs of the attempt', () => {
 
   it('fails when a cell succeeded without a successful Run tests step', async () => {
     for (const steps of [
-      [{ name: 'Full matrix deferred', conclusion: 'success' }],
+      [{ name: 'Checkout code', conclusion: 'success' }],
       [{ name: 'Run tests', conclusion: 'skipped' }],
     ]) {
       const { get } = github({

@@ -11,14 +11,20 @@
 # on that instruction with the owner's credentials. Other contributors open
 # pull requests and push branches only.
 #
-# In this fixed order: refuse unless the PR is open, not a draft, from this
-# repository and mergeable (no conflict); bring its branch up to date with
-# its base when it is behind (`gh pr update-branch`, which the ruleset's
-# up-to-date rule requires) and wait until GitHub reports the new head; if
-# auto-merge is already enabled, disable it, so that enabling it is a new
-# event; enable auto-merge with a merge commit (`gh pr merge --auto --merge`),
-# which starts CI on that head; then print the URL of the run once it
-# appears. It never pushes from this machine.
+# In this fixed order:
+# 1. refuse unless the PR is open, not a draft, from this repository, into
+#    the default branch, and mergeable (no conflict) — nothing is changed;
+# 2. if auto-merge is already enabled, disable it, so that nothing merges
+#    while the branch moves and enabling it again is a new event;
+# 3. when the branch is behind its base, bring it up to date
+#    (`gh pr update-branch`, which the ruleset's up-to-date rule requires)
+#    and wait until GitHub reports the new head;
+# 4. refuse if the head changed again since (a push during the wait);
+# 5. enable auto-merge with a merge commit for exactly that head
+#    (`gh pr merge --auto --merge --match-head-commit <head>`), which starts
+#    CI on it;
+# 6. print the URL of the run once it appears.
+# It never pushes from this machine.
 #
 # A push to the PR after this leaves the new head without merge-ready, so
 # GitHub does not merge it: run pr:merge again.
@@ -39,6 +45,7 @@ esac
 field() { gh pr view "$pr" --json "$1" --jq ".$1"; }
 
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
 state=$(field state)
 if [ "$state" != OPEN ]; then
   echo "PR #$pr is $state, not open: nothing to merge." >&2
@@ -50,6 +57,11 @@ if [ "$(field isDraft)" = true ]; then
 fi
 if [ "$(field isCrossRepository)" != false ]; then
   echo "PR #$pr comes from another repository: CI runs only this repository's branches. Push the change to a branch of $repo." >&2
+  exit 1
+fi
+base=$(field baseRefName)
+if [ "$base" != "$default" ]; then
+  echo "PR #$pr merges into $base, not $default: only a merge into $default is checked. Retarget it to $default." >&2
   exit 1
 fi
 
@@ -65,8 +77,11 @@ if [ "$mergeable" != MERGEABLE ]; then
   exit 1
 fi
 
+if [ "$(gh pr view "$pr" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
+  gh pr merge "$pr" --disable-auto
+fi
+
 head=$(field headRefOid)
-base=$(field baseRefName)
 behind=$(gh api "repos/$repo/compare/$base...$head" --jq .behind_by)
 if [ "$behind" != 0 ]; then
   echo "PR #$pr is $behind commit(s) behind $base: updating its branch …"
@@ -83,11 +98,14 @@ if [ "$behind" != 0 ]; then
   fi
 fi
 
-if [ "$(gh pr view "$pr" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
-  gh pr merge "$pr" --disable-auto
+now=$(field headRefOid)
+if [ "$now" != "$head" ]; then
+  echo "The head of PR #$pr changed while pr:merge ran ($head, now $now): run pr:merge again." >&2
+  exit 1
 fi
+
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-gh pr merge "$pr" --auto --merge
+gh pr merge "$pr" --auto --merge --match-head-commit "$head"
 echo "PR #$pr set to merge at $head; looking for its CI run …"
 
 for _ in $(seq 1 30); do

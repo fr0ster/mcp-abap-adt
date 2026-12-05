@@ -947,13 +947,7 @@ it('every Dockerfile installs with --ignore-scripts', () => {
 
 /**
  * `npm run pr:merge -- <n>` (scripts/ci/pr-merge.sh) is the merge command and
- * the one way CI starts: it checks its argument, refuses a PR that is not
- * open, a draft, another repository's or not mergeable, brings the branch up
- * to date with its base and waits for the new head, disables an auto-merge
- * already enabled, enables auto-merge with a merge commit (the
- * `auto_merge_enabled` event ci.yml takes), then looks for the run — in that
- * order — and never pushes from this machine. Read as text: the script calls
- * GitHub, so no test runs it.
+ * the one way CI starts. Read as text here; prMerge.test.ts runs it.
  */
 describe('pr:merge puts a PR to merge in one fixed order and never pushes', () => {
   const script = readFileSync(
@@ -963,12 +957,6 @@ describe('pr:merge puts a PR to merge in one fixed order and never pushes', () =
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'));
-  const at = (line: string): number => {
-    const index = script.indexOf(line);
-    assert.ok(index >= 0, line);
-    return index;
-  };
-
   it('is the npm script pr:merge; pr:matrix is gone', () => {
     const { scripts = {} } = JSON.parse(
       readFileSync(join(ROOT, 'package.json'), 'utf8'),
@@ -981,37 +969,15 @@ describe('pr:merge puts a PR to merge in one fixed order and never pushes', () =
     );
   });
 
-  it('refuses, updates the branch, re-enables auto-merge with a merge commit, finds the run — in that order', () => {
-    const order = [
-      "'' | *[!0-9]*)",
-      'exit 2',
-      'if [ "$state" != OPEN ]; then',
-      'if [ "$(field isDraft)" = true ]; then',
-      'if [ "$(field isCrossRepository)" != false ]; then',
-      'if [ "$mergeable" != MERGEABLE ]; then',
-      'behind=$(gh api "repos/$repo/compare/$base...$head" --jq .behind_by)',
-      'gh pr update-branch "$pr"',
-      'if [ "$head" = "$old" ]; then',
-      'gh pr merge "$pr" --disable-auto',
-      'gh pr merge "$pr" --auto --merge',
-      'id=$(gh run list --workflow ci.yml --event pull_request --commit "$head" \\',
-    ].map(at);
-    assert.deepStrictEqual(
-      order,
-      [...order].sort((a, b) => a - b),
-    );
-    // Every refusal exits non-zero.
-    for (const refusal of [
-      'if [ "$state" != OPEN ]; then',
-      'if [ "$(field isDraft)" = true ]; then',
-      'if [ "$(field isCrossRepository)" != false ]; then',
-      'if [ "$mergeable" != MERGEABLE ]; then',
-    ])
-      assert.equal(script[at(refusal) + 2], 'exit 1', refusal);
-    // Only a merge commit: the release gate needs the PR head as second parent.
+  // Its behaviour — the refusals, the order, --match-head-commit — is run
+  // for real against a scripted gh in prMerge.test.ts.
+  it('enables auto-merge only with a merge commit, for the verified head', () => {
     assert.deepStrictEqual(
       script.filter((line) => /\bgh pr merge\b/.test(line)),
-      ['gh pr merge "$pr" --disable-auto', 'gh pr merge "$pr" --auto --merge'],
+      [
+        'gh pr merge "$pr" --disable-auto',
+        'gh pr merge "$pr" --auto --merge --match-head-commit "$head"',
+      ],
     );
   });
 

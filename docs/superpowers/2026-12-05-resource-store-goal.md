@@ -99,6 +99,10 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 - Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/BATCH_MODE.md`,
   `docs/user-guide/ACCESS_RESTRICTIONS.md`, `SECURITY.md`, the architecture and embedder docs,
   CHANGELOG with a migration note (state needs a long session; ownership by handle).
+  Also every place that presents the long session as Streamable HTTP's alone (`README.md`,
+  `docs/architecture/STATEFUL_SESSION_GUIDE.md`, `docs/user-guide/DEBUGGER.md`), the open-envelope
+  bound (`YAML_CONFIG.md`, `CLI_OPTIONS.md`, `BATCH_MODE.md`, `HANDLER_EXPORTER.md`) and the
+  read buffer's 64 MB default (`README.md`, `ARCHITECTURE.md`, `YAML_CONFIG.md`, `CLI_OPTIONS.md`).
 - Tests that prove each rule, including the access-policy parity cases the 26.4.1 review found
   missing (direct, script and background calls under one mixed policy).
 

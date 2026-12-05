@@ -259,6 +259,11 @@ import {
 } from '../lib/state/InstanceState.js';
 import type { StateIdleBound } from '../lib/state/idleBound.js';
 import type { LongSession, LongSessionPort } from '../lib/state/longSession.js';
+import {
+  LiveSessionKeys,
+  type RetiredSession,
+  type SessionKey,
+} from '../lib/state/sessionKeys.js';
 import { withStateHandle } from '../lib/state/stateHandleArgument.js';
 import {
   getStatedSystemContext,
@@ -584,6 +589,18 @@ export abstract class BaseMcpServer extends McpServer {
   /** What the session tools reach of it (`longSessionPortOf`). */
   private readonly longSessionPort: LongSessionPort | undefined;
 
+  /**
+   * The registry of live session keys and the port to the stores
+   * (`liveSessionKeys` option, else this instance's own).
+   */
+  protected readonly liveSessionKeys: LiveSessionKeys;
+
+  /** The key of the long session this instance serves while it lasts; none outside one. */
+  private currentSessionKey: SessionKey | undefined;
+
+  /** The end of a long session that ended without the instance close (the idle bound). */
+  private sessionEnding: Promise<void> | undefined;
+
   /** Whether every tool declares `state_handle` (`stateHandleArgument` option). */
   private readonly stateHandleArgument: boolean;
 
@@ -793,6 +810,26 @@ export abstract class BaseMcpServer extends McpServer {
      */
     longSession?: LongSession | undefined;
     /**
+     * The registry of live session keys (spec §2.3), created by the host
+     * beside its stores and shared by its instances: the one port every
+     * store of caller-visible state is reached through, and the end of a
+     * long session's store state. The instance's long session gets its key
+     * there when it begins — at construction when the instance is its long
+     * session (stdio, SSE: no `longSession`), at the long session's open
+     * otherwise — and retires it when the session ends: the instance close,
+     * or the long session's end by the idle bound. Absent: the instance
+     * makes its own, with no store.
+     */
+    liveSessionKeys?: LiveSessionKeys | undefined;
+    /**
+     * `false`: the instance serves no long session of its own (the
+     * Streamable HTTP routing server, which only routes to its pooled
+     * instances): no key is minted at its start. Absent: an instance
+     * without `longSession` is its long session (stdio, SSE, an
+     * embedder's), its key minted at construction.
+     */
+    beginsLongSession?: false | undefined;
+    /**
      * The read buffer of this instance (ARCHITECTURE.md "Transport Servers"), created by the host for
      * this instance alone: one buffer per instance, never passed to another
      * instance — its entries are this instance's (not checked at run time,
@@ -953,6 +990,23 @@ export abstract class BaseMcpServer extends McpServer {
     this.state.attach(this.heldLocks);
     this.longSession = options.longSession;
     if (this.longSession !== undefined) this.state.attach(this.longSession);
+    this.liveSessionKeys =
+      options.liveSessionKeys ??
+      new LiveSessionKeys({ logger: stateLoggerOf(options) });
+    if (this.longSession === undefined) {
+      // The instance is its long session (stdio's process, an SSE
+      // connection's instance): the key is minted at its start.
+      if (options.beginsLongSession !== false) {
+        this.currentSessionKey = this.liveSessionKeys.begin();
+      }
+    } else {
+      // A long session opened on the instance ends when it is let go (the
+      // idle bound, the pool's disposal); a handle redraw changes nothing.
+      const session = this.longSession;
+      session.observe(() => {
+        if (!session.isOpen()) this.endSessionOnItsOwn();
+      });
+    }
     this.longSessionPort = this.longSessionPortOf(this.longSession);
     if (options.readBufferScope !== undefined) {
       // The host's scope (a long session's), read through as given.
@@ -1049,7 +1103,12 @@ export abstract class BaseMcpServer extends McpServer {
   ): LongSessionPort | undefined {
     if (session === undefined) return undefined;
     return {
-      open: () => session.open(),
+      open: () => {
+        if (session.isOpen()) return;
+        // The long session begins: its key, live from now on.
+        this.currentSessionKey ??= this.liveSessionKeys.begin();
+        session.open();
+      },
       isOpen: () => session.isOpen(),
       close: () => {
         const holding = {
@@ -1062,6 +1121,46 @@ export abstract class BaseMcpServer extends McpServer {
         return holding;
       },
     };
+  }
+
+  /**
+   * The key of the long session this instance serves (spec §1.1): the host's
+   * and the stores', never answered to a caller. `undefined` outside a long
+   * session (a Streamable HTTP instance before its `SessionOpen`, after its
+   * end).
+   */
+  get sessionKey(): SessionKey | undefined {
+    return this.currentSessionKey;
+  }
+
+  /**
+   * The long session ends (the instance close, `closeInstance`): its key
+   * retired in this tick, so every ordinary store operation under it is
+   * refused from here on; answers the retired session, whose cleanup the
+   * caller runs once the session's runs are stopped. `undefined` when no
+   * long session is live.
+   */
+  retireSessionKey(): RetiredSession | undefined {
+    const key = this.currentSessionKey;
+    if (key === undefined) return undefined;
+    this.currentSessionKey = undefined;
+    return this.liveSessionKeys.retire(key);
+  }
+
+  /**
+   * A long session ended without the instance close (the idle bound, the
+   * pool's disposal): its key retired, its runs stopped, then its store
+   * state ended (spec §2.4). The terminal close awaits it.
+   */
+  private endSessionOnItsOwn(): void {
+    const retired = this.retireSessionKey();
+    if (retired === undefined) return;
+    this.sessionEnding = retired.end(() =>
+      Promise.all([
+        this.cutBackgroundRuns().catch(() => undefined),
+        this.cutScriptRuns().catch(() => undefined),
+      ]),
+    );
   }
 
   /** Whether the instance's close was asked (a session tool's close): its host closes it after the call. */
@@ -1094,7 +1193,12 @@ export abstract class BaseMcpServer extends McpServer {
    */
   terminalClose(): Promise<void> {
     this.stopKeepAlive();
-    return closeOwnedConnections(this);
+    const closed = closeOwnedConnections(this);
+    const ending = this.sessionEnding;
+    // A long session that ended on its own: its store state ends too.
+    return ending === undefined
+      ? closed
+      : Promise.all([closed, ending]).then(() => undefined);
   }
 
   /** The MCP server's close: the keep-alive stops with it. */

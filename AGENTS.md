@@ -138,6 +138,10 @@ Granted by the repository owner; nothing else is an exception.
   stdio process of the same destination (name, URL, client, system kind) takes up a single
   record at its start, or lists and logs off the records (`ListLeftoverSessions`,
   `LogoffLeftoverSession`): the destination decides, because no handle is left.
+- The header correction: a read SAP answered `406` or `415`, or a write it answered `415`, is sent
+  once more with the corrected `Accept` / `Content-Type` pair; a write answered `406` is not
+  sent again (SAP has usually run it) — that answer is the call's. The corrected pair is kept,
+  so the next call of that operation sends it from the start (`REQUEST_HEADERS.md`).
 - The debugger stop sends `stopListener` once more while the listener's open poll has not
   answered: a stop that reaches SAP before the poll leaves the poll holding for its full hold
   (60 s). One retry narrows that race; it is not closed (measured 2026-10-12;

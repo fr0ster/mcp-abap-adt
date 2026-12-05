@@ -47,9 +47,10 @@ inside its long session.
 - **stdio leftover SAP sessions** (AGENTS.md exception) are unchanged. An ended process's
   handles and key end with it; its SAP sessions stay recorded until SAP's timeout. The next
   process of the destination takes one up at start, or lists and logs it off — exactly as
-  today. What it takes up is the SAP session: the locks SAP holds in it stay SAP's, reachable
-  only by a caller who still has their `lock_handle`, as today; the new process registers no
-  lock handle of the old one and makes no old handle valid again. Nothing else of the old
+  today. What it takes up is the SAP session and the backend state SAP keeps in it (an enqueue
+  lock held there stays SAP's). The old process's caller-visible handles are gone: the new
+  process registers none of them in its `HeldLocks`, so an old `lock_handle` is not accepted,
+  as today; the lock is released by logging the session off or by SAP. Nothing else of the old
   process (its handles, resources, runs) survives.
 
 ### 1.2 Streamable HTTP: calls and handles
@@ -116,9 +117,8 @@ call, the read buffer's entries). Such operations need no long session.
   - `endSession(key)` → every session resource of the key dropped; globals untouched.
 - `IScriptRuns`
   - Today's `reserve`, `begin`, `finish`, `get`, `list`, `discard`, keyed by session.
-  - `endSession(key)`: the store refuses any further `reserve` or `finish` for the key, and
-    drops every record of it. Stopping executing runs is the owner's (`ScriptRunOwner`), done
-    before `endSession`.
+  - `endSession(key)`: drops every record of the key. Stopping executing runs is the owner's
+    (`ScriptRunOwner`), done before `endSession`.
 - `IBackgroundRuns`
   - The same as `IScriptRuns`, with `start`, `finish`, `get`, `list`, `discard` and
     `endSession(key)`.
@@ -140,7 +140,9 @@ and leaves it when the session ends (retirement); a retired key is not remembere
 in the registry is not live. Every store call goes through one port in the server that checks
 the key is live first, and that port is the only way a tool, a script's own call or a background
 run reaches a store. Stores trust the key they are given; a custom store needs no lifecycle
-logic of its own beyond `endSession`.
+logic of its own beyond `endSession`, and no record of retired keys. The port refuses ordinary
+operations for a key that is not live, and lets the server's own cleanup call `endSession` for
+the key it has just retired.
 
 ### 2.4 Ending while work is in flight
 
@@ -205,18 +207,28 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   bounded by the store's input domain. The store itself checks that domain on every `write`
   (values from an embedder are not schema-checked): `kind` one of the three, `mime_type` absent
   or 1–127 UTF-16 code units, `text` a string within the bound. The JSON of the other fields
-  (keys, `uri` of 51 characters, `kind`, `mime_type` with every character escaped at its worst,
+  (keys, `uri` of `len("mcp-abap://resource/") + 32` = 52 characters, `kind`, `mime_type` with every character escaped at its worst,
   `bytes` as an integer, `owner` as `null` or a 64-hex 26.5.0 key) has a largest size computed
   from that domain: `FIELDS_MAX`. So `RECORD_MAX(bound) = 6 × bound + FIELDS_MAX`. It is not a
-  quota: every record the store writes, and every valid 26.5.0 record, is within it.
-- **Confinement, on every operation** (read, write, list, discard), not only at start: the
-  directory is resolved once (`realpath`) at construction; before each operation the store
-  `lstat`s the directory and the kind's subdirectory and refuses (`resource_store_unavailable`)
-  if either is no longer a directory or has become a link; files are opened with `O_NOFOLLOW`;
-  every path is the resolved directory, a fixed subdirectory name and a checked 32-hex id —
-  nothing from a caller but the id.
-- **Write.** `mkdir` uses mode `0700`. The file is created with
-  `O_CREAT | O_EXCL | O_NOFOLLOW` and mode `0600`.
+  quota: every record the store writes, and every 26.5.0 record written through the tools
+  (whose schema held the same domain), is within it. A 26.5.0 record an embedder wrote directly
+  with a value outside that domain (a `mime_type` over 127 code units) is not available; the
+  migration note says so.
+- **Start.** At construction the store creates the directory and its `scripts/` and
+  `checkpoints/` subdirectories when missing (`mkdir`, mode `0700`, recursive), then resolves
+  the directory (`realpath`), then checks that it and both subdirectories are directories and
+  not links, and records their device and inode. Any failure stops the start, naming the
+  setting.
+- **Confinement is an invariant, on every operation** (read, write, list, discard), for the
+  store's whole life: every file the store opens, creates or removes is an entry of one of the
+  two subdirectories recorded at start. Path checks alone are not the proof; the plan chooses
+  the mechanism, which must establish, per operation: the subdirectory reached is the one
+  recorded (device and inode), the entry is opened without following a link (`O_NOFOLLOW`),
+  and the opened descriptor is the entry looked up (device and inode of `fstat` equal to those
+  of the entry's `lstat`). Any mismatch is `resource_store_unavailable`, nothing read or
+  written. Every path is the resolved directory, a fixed subdirectory name and a checked 32-hex
+  id — nothing from a caller but the id.
+- **Write.** The file is created with `O_CREAT | O_EXCL | O_NOFOLLOW` and mode `0600`.
 - **Read**, in this order.
   1. The URI's id must be exactly 32 lowercase hex before any path is built.
   2. `lstat`: the entry must be a regular file, not a link.
@@ -231,7 +243,9 @@ When a long session begins to end, its key is retired first (§1.1). From that m
   Any failure is not available. Only an unexpected I/O error is `resource_store_unavailable`.
   `ListResources` applies the same checks and skips what fails.
 - **Discard** reads the record as above (so only a valid record of the store is removed), then
-  removes that path; a file that is not a valid record is not available and stays.
+  removes the entry only if it is still the file that was validated (the entry's device and
+  inode equal those of the validated descriptor); otherwise it is not available and nothing is
+  removed. A file that is not a valid record is not available and stays.
 
 ## 4. Tools
 
@@ -245,8 +259,8 @@ When a long session begins to end, its key is retired first (§1.1). From that m
 - **Policy.** All four are `read-only` in the access policy, because they change no SAP object.
   All four are `connectionless` and `scriptResource`, and they follow the same action lists as
   today's two (`ACCESS_RESTRICTIONS.md`).
-- **Without a long session** (Streamable HTTP): `ReadResource`, `ListResources` and
-  `DiscardResource` reach the global resources only.
+- **Without a long session** (Streamable HTTP): `ReadResource` reaches global resources and
+  operator scripts; `ListResources` and `DiscardResource` reach global resources only.
 - **No SAP connection.** None of the four opens a SAP connection: no SAP user is resolved for
   resources any more.
 
@@ -352,6 +366,8 @@ buffer is unbounded.
     - resources on disk are global: every caller who can reach the server reads, lists and
       discards them — 26.5.0's records, written per SAP user, included. Naming
       `MCP_RESOURCE_DIR` shares that access and that authority to discard.
+    - a 26.5.0 record an embedder wrote directly with a `mime_type` over 127 code units is not
+      available.
   - The store contracts change: they take `SessionKey`, and `list`, `discard` and `endSession`
     are new.
   - `RuntimeRunClass` loses three arguments, and its profile answer changes.
@@ -365,7 +381,10 @@ Each rule gets a test that fails without it: break the rule, see red, revert.
 - **Sessions.**
   - Two long sessions of one SAP user see nothing of each other: resources, runs, envelopes.
   - A third, new session inherits nothing.
-  - An unknown key or URI and a foreign one answer alike.
+  - Under the caller's session key, an unknown resource URI or run handle and another
+    session's answer alike.
+  - The live-key port refuses an unknown and a retired key for every ordinary operation, and
+    still lets `endSession` run for a retired one.
   - Ending one part of the state keeps the session.
   - A handle redraw keeps the key.
   - The end of a session drops its session resources and runs, and leaves the globals.

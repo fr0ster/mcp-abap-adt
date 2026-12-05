@@ -1,204 +1,388 @@
 # Spec: server state follows its rules (26.5.1)
 
 Goal: `2026-12-05-resource-store-goal.md` (this directory). Rules: `AGENTS.md` (PR #434). Every
-line below answers the goal; nothing here adds a limit, a timer or an exception the owner did not
-give. Decisions marked *(call)* are mine, for the owner to confirm or change at review.
+line answers the goal; nothing here adds a limit, a timer or an exception the owner did not give.
+Decisions the owner confirmed on 2026-12-05 are marked *(owner)*.
+
+Released as 26.5.1; PR #434's time-site scan and store compliance suite are completed against
+this code and merged right after it, before the 26.5.1 tag (goal, Scope).
 
 ## 1. The long session, on every transport
 
-| Transport | The long session | Opened by | Ends with |
+| Transport | The long session | Begins | Ends |
 |---|---|---|---|
-| stdio | the process | its start | the process (client closes stdin, shutdown) |
-| SSE | the client's SSE session | its opening `GET` | the SSE connection's close |
-| Streamable HTTP | the pooled instance a `SessionOpen` holds | `SessionOpen` / compact `HandlerSession` `open` | `SessionClose`, the idle bound |
+| stdio | the process | its start | the process ends (client closes stdin, shutdown, kill) |
+| SSE | the client's SSE session | its opening `GET` | the SSE connection closes |
+| Streamable HTTP | the instance a `SessionOpen` holds | `SessionOpen` / compact `HandlerSession` `open` | `SessionClose`, or the idle bound (AGENTS.md exception) |
 
-- **Identity.** Each long session is one `InstanceState` (the instance's state object, every
-  transport has one). Caller-visible state is keyed by that **session identity**, an opaque
-  key the instance mints once at its creation and never changes — not by the handle text
-  *(call)*: the instance's handle is redrawn when its held state ends (`InstanceState.changed`),
-  and a key that follows a redraw would orphan state. The handle stays how a Streamable HTTP
-  call names its long session (`state_handle` argument or `x-mcp-state-handle`).
-- **stdio and SSE:** no `SessionOpen`, no `state_handle` argument (unchanged); every call of the
-  instance is inside its long session.
-- **Streamable HTTP:** a call that would create caller-visible state (list in §2) without a
-  `state_handle` naming an open long session is refused, nothing sent:
-  `long_session_required` — "open a long session first (SessionOpen, or HandlerSession with
-  action open) and pass its state_handle". Today such a call made the pool hold the instance
-  and answer a handle implicitly; that path goes.
-- **The end of a long session ends its state:** its locks are released (logoff, as today), its
-  envelopes and debugger session end (as today), its session resources are discarded, its
-  script runs and background runs are stopped and discarded (`ScriptRunOwner.cutBy` exists for
-  runs; the same for background runs and resources).
+*(owner)* stdio and SSE get no `SessionOpen` and no `state_handle` argument; every call there is
+inside its long session.
 
-## 2. What is caller-visible state, and its owner
+### 1.1 Lifetimes and identity
 
-| State | Today's owner | 26.5.1 owner |
+- **Session key.** Each long session gets, when it begins, a session key: an opaque value of
+  128 random bits, never reused, never shown to a caller. Caller-visible state is stored under
+  it *(owner: a key, not the handle text)*. The handle stays the one name a caller uses
+  (Streamable HTTP: `state_handle` argument or `x-mcp-state-handle`); the server maps the handle
+  of an open long session to its key, nothing else does.
+- **Invariants.**
+  1. A key lives exactly as long as its long session: it is minted when the session begins and
+     retired when it ends; a retired key is never accepted again by any store.
+  2. Ending one part of the state (a lock released, a debug session stopped, an envelope
+     executed, a run ended) does not end the long session. A handle redraw inside
+     `InstanceState` (held state emptied after an end request) does not change the key while the
+     long session lasts.
+  3. A new long session — a new process, an SSE reconnect, a new `SessionOpen` — gets a new
+     key and inherits nothing: not the resources, runs or envelopes of an earlier one, whatever
+     its SAP user.
+- **Ending a long session** retires its key, then: its locks are released (logoff, as today), its
+  envelopes and debug session end (as today), and every store is told to drop the key's state
+  (§2.2): session resources discarded, script and background runs stopped and discarded.
+- **SSE and the idle bound.** The idle bound (AGENTS.md exception) ends the long session's
+  held SAP state — locks, debug session, envelopes — as today. On SSE the connection, and with it
+  the long session, its key, its session resources and its kept run answers, stays until the
+  connection closes: the exception names held SAP state, not the session, and nothing else ends
+  by time. On Streamable HTTP the idle bound ends the long session (as today), so its resources
+  and runs end with it.
+- **stdio leftover SAP sessions** (AGENTS.md exception) are unchanged. An ended process's
+  handles and key end with it; its SAP sessions stay recorded until SAP's timeout. The next
+  process of the destination takes one up at start, or lists and logs it off; what it takes up
+  (the SAP session and its locks) becomes state of the new process's long session, under the
+  new key. Nothing else of the old process (resources, runs) survives.
+
+### 1.2 Streamable HTTP: calls and handles
+
+| The call | Its operation | Answer |
 |---|---|---|
-| locks (`lock_handle`) | the instance | the long session (same object on stdio/SSE; on HTTP the instance a long session holds) |
-| read envelopes | instance + `state_handle` + credential-header digest (HTTP) | the long session alone — the digest check (`InstanceEnvelopes.sameSession`, `sessionDigestOf`) goes |
-| debugger session | the instance, its `state_handle` | the long session; on HTTP `DebugStart` needs an open long session |
-| session resources | system + client + SAP user | the long session |
-| global resources | system + client + SAP user (disk) | no one: every caller reads them |
-| script runs | system + client + SAP user | the long session |
-| background runs | system + client + user (a different user source) | the long session |
+| no handle | creates no caller-visible state (§2.1) | runs as today |
+| no handle | creates caller-visible state | refused `long_session_required`, nothing sent: "open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle" |
+| a handle naming no open long session (unknown, closed, ended) | any | the unavailable-state answer it gets today (`InstancePool`), unchanged; never run as a call without a handle |
+| a handle of an open long session | any | runs inside that session |
 
-The read buffer is internal state of the instance (a cache), not caller-visible; it keeps its
-place.
+The same for the argument and the header forms; a JSON-RPC batch carrying a handle stays
+refused. The pool no longer keeps an instance implicitly because a call created state outside a
+long session: that path cannot occur any more.
 
-**Contracts change** — embedders that implement them adapt (migration note):
-`IResourceStore`, `IScriptRuns`, `IBackgroundRuns` take a `SessionKey` (opaque string, the
-session identity) where they took `ResourceOwner` / `ScriptRunOwnerKey` /
-`BackgroundRunCaller`. Their stores compare it exactly; another session's handle or URI answers
-as an unknown one. The SAP-user resolution used for ownership (`resolveScriptOwner` for
-ownership, `backgroundCaller`) goes; `script_owner_mismatch` stays only if it guards the run's
-connection identity (a run's own connection must be the starting session's user), not ownership.
+## 2. Caller-visible state
+
+### 2.1 The operations that create it
+
+Classified per tool **and per compact action**, declared on the handler entry (a
+`createsState` property: `true`, or the set of actions that create state) and read by the HTTP
+dispatch before anything is sent. The plan lists every entry from the registry; the classes:
+
+- **lock acquisition**: every tool and compact action that answers a `lock_handle` to the
+  caller (the low-level lock tools and their compact forms);
+- **debugger start**: `DebugStart` and its compact form, and every form that begins a debug
+  session;
+- **read envelopes**: `CreateReadEnvelope` and the compact batch actions that open one;
+- **resources**: `WriteResource` (session or global);
+- **runs**: `RunScript` / `HandlerScriptRun`; any call with `background: true`; a long read
+  whose `background` defaults to true — on Streamable HTTP without a long session that default
+  becomes "in the call" *(owner)*, and an explicit `background: true` without one is refused
+  `long_session_required`, never converted.
+
+Not caller-visible state: anything an operation acquires and releases inside the same call (a
+lock a high-level update takes and releases, a stateful SAP session used and closed within the
+call, the read buffer's entries). Such operations need no long session.
+
+### 2.2 Owners and stores
+
+| State | Today | 26.5.1 |
+|---|---|---|
+| locks | the instance | the long session |
+| read envelopes | instance + `state_handle` + credential-header digest (HTTP) | the long session alone; `SessionKey.digest`, `sessionDigestOf` and the header list go |
+| debug session | the instance and its `state_handle` | the long session |
+| session resources | system + client + SAP user | the long session's key |
+| global resources | system + client + SAP user, on disk | no one |
+| script runs | system + client + SAP user | the long session's key |
+| background runs | system + client + user | the long session's key |
+
+**Store contracts** (embedder-facing; changed in this patch *(owner)*). Each takes a
+`SessionKey` (opaque string) where it took an owner/caller. Their operations and outcomes:
+
+- `IResourceStore`
+  - `write(key, input)` → reference (with `scope`), or a refusal (`too-large`).
+  - `read(key | undefined, uri)` → record or not-available. With no key, only a global URI can
+    be read.
+  - `list(key | undefined)` → the key's session resources plus every global one. With no key,
+    the global ones only.
+  - `discard(key, uri)` → discarded, not-available, or global (refused).
+  - `endSession(key)` → every session resource of the key dropped; globals untouched.
+- `IScriptRuns`
+  - Today's `reserve`, `begin`, `finish`, `get`, `list`, `discard`, keyed by session.
+  - `endSession(key)`: the store refuses any further `reserve` or `finish` for the key, and
+    drops every record of it. Stopping executing runs is the owner's (`ScriptRunOwner`), done
+    before `endSession`.
+- `IBackgroundRuns`
+  - The same as `IScriptRuns`, with `start`, `finish`, `get`, `list`, `discard` and
+    `endSession(key)`.
+
+An unknown key and another session's key answer alike everywhere.
+
+**Connection identity is not ownership.** The check that a run's own SAP connection is the
+starting session's user stays (`script_owner_mismatch`); only the use of the SAP user as owner
+goes (`resolveScriptOwner` for ownership, `backgroundCaller`).
+
+### 2.3 Ending while work is in flight
+
+When a long session begins to end, its key is retired first (§1.1). From that moment:
+
+- Every store operation with that key is refused. A run's own call that would write a
+  resource, reserve or finish a run gets `state_unavailable` ("the session this run belonged to
+  has ended").
+- A store write already in flight completes, and its record is dropped by `endSession`. The
+  order is: retire, stop runs, wait for in-flight store writes, then `endSession`.
+- A global write already in flight completes and stays, because it has no owner. A global
+  write requested after the retirement is refused, like any write of that session.
 
 ## 3. Resources
 
-### 3.1 Scopes and storage
+### 3.1 Scopes
 
-- **Session resource:** kind `transfer` always; kind `script` / `checkpoint` when no
-  `MCP_RESOURCE_DIR` is set. In memory, keyed by session. Ends when its session discards it or
-  its session ends (§1).
-- **Global resource:** kind `script` / `checkpoint` when `MCP_RESOURCE_DIR` is set. On disk, no
-  owner in the record; every caller of the server reads it. Ends when the operator removes the
-  file. Writing one needs a call inside a long session (it is a call that creates state on
-  HTTP, §1) *(call)*; the record names no writer.
-- **Operator scripts** (`MCP_SCRIPT_DIR`, `mcp-abap://scripts/<name>.js`): unchanged.
-- URIs: session `mcp-abap://resource/<32 hex>` (unchanged); global
-  `mcp-abap://global/<32 hex>` *(call)* — the scope is visible in the URI, so a reader knows
-  what it shares.
+- **Session resource.** A `transfer` always. A `script` or `checkpoint` when no file store is
+  configured. Held in memory under the key. Ends by discard or by its session's end.
+- **Global resource.** A `script` or `checkpoint` when the operator configured
+  `MCP_RESOURCE_DIR`.
+  - Stored on disk with no owner. Every caller reads and lists it.
+  - Writing one is a call that creates state, so it needs a long session.
+  - No tool discards it *(owner)*. The operator removes the file.
+- **Operator scripts** (`MCP_SCRIPT_DIR`, `mcp-abap://scripts/<name>.js`) are unchanged.
+- **URIs.** A session resource is `mcp-abap://resource/<32 hex>`, unchanged. A global resource
+  is `mcp-abap://global/<32 hex>` *(owner)*.
+- **The directory.** It is fixed when the store is constructed, from the process variable or the
+  embedder's argument. With no directory configured there are no global resources: a global URI
+  reads as not available, and `ListResources` lists none. Starting with another directory shows
+  that directory's globals. Files in a former directory are neither moved, nor deleted, nor read.
 
 ### 3.2 Removed
 
-`TRANSFER_TTL_MS` and every `expires` field and sweep; the 1,024-record and 64 MiB totals and
+`TRANSFER_TTL_MS`, every `expires` and sweep. The 1,024-record and 64 MiB totals, and
 `'Resource memory limit reached'`. No count or total replaces them.
 
 ### 3.3 Size of one resource
 
-- Default 4 MiB (the owner's exception). The operator raises or sets it:
-  `--resource-max-mb=<n>` / `MCP_RESOURCE_MAX_MB` / YAML `resources.max-mb`, a whole number
-  from 1 *(call: name and forms follow the read buffer's `--read-buffer-mb`)*; anything else
-  refused at startup, the value not repeated; an embedder passes it to the store's
-  constructor.
-- A write over it is refused `resource_too_large`, naming the bound in MiB and the setting.
-- A file store reads no further than the bound (below).
+- **The bound** is on the UTF-8 bytes of `text`. The default is 4 MiB, the owner's exception.
+- **The setting.** The operator changes it with `--resource-max-mb=<n>`, `MCP_RESOURCE_MAX_MB` or
+  YAML `resources.max-mb` *(owner)*, or an embedder with the store's constructor option.
+  - The value is a whole number of MiB, at least 4: the exception lets the bound be raised, not
+    lowered.
+  - The largest accepted value is the largest whose byte count is a safe integer, the
+    representable limit (as for `--state-idle-minutes`).
+  - Any other value is refused at startup, without repeating the value.
+- **A larger write** is refused `resource_too_large`, naming the bound and the setting.
 
-### 3.4 Reading a stored record (file store)
+### 3.4 The global record on disk
 
-As `readNamedScript` does today: `lstat` — a regular file, not a link; `open` with
-`O_RDONLY | O_NOFOLLOW`; size from the open descriptor; refused unread when larger than the
-bound plus the record envelope; read bounded; UTF-8 and JSON shape checked after. Anything else
-(a link, a directory, a FIFO, an oversized or malformed file) is "not available"; only an
-unexpected I/O error is `resource_store_unavailable`. The path is built only from the URI's
-hex id under the operator's directory; the id is checked before any path is built.
+- **Layout.**
+  - Path: `<dir>/global/<kind>/<32 hex>`.
+  - Line 1 is a JSON header `{"v":1,"id":…,"kind":…,"mime_type":…,"bytes":…}` followed by `\n`.
+  - The text follows as raw UTF-8.
+  - The header's size is bounded by its fields: `id` is 32 hex, `kind` is one of three, and
+    `mime_type` is at most 127 characters, as the schema already allows. That gives a computed
+    constant `HEADER_MAX`, not a quota.
+  - The largest file the store can write is `HEADER_MAX + bound`, and the same store reads
+    anything up to that.
+- **Write.**
+  - `mkdir` uses mode `0700`.
+  - The file is created with `O_CREAT | O_EXCL | O_NOFOLLOW` and mode `0600`, inside the
+    directory resolved at construction (`realpath` once). That directory and its `global/<kind>`
+    children must be directories and not links, or the store refuses to start.
+- **Read**, in this order.
+  1. The URI's id must be exactly 32 lowercase hex before any path is built.
+  2. `lstat`: the entry must be a regular file, not a link.
+  3. `open` with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK` where supported. `fstat` on the descriptor
+     must also show a regular file, and its size must be at most `HEADER_MAX + bound`.
+  4. The read is bounded.
+  5. The header is parsed: version 1, id equal to the URI's id, a known kind, and `bytes` equal
+     to the text's actual byte count.
+  6. The text must be valid UTF-8.
 
-### 3.5 Tools
+  Any failure is not available. Only an unexpected I/O error is `resource_store_unavailable`.
+  `ListResources` applies the same checks and skips what fails.
+- **26.5.0 records.** This depends on the owner's answer to Open 1.
+
+## 4. Tools
 
 | Tool (full and compact) | Arguments | Answer |
 |---|---|---|
-| `WriteResource` | `text`, `kind?`, `mime_type?` | `uri`, `kind`, `scope` (`session` / `global`), `mime_type`, `bytes` |
+| `WriteResource` | `text`, `kind?`, `mime_type?` | `uri`, `kind`, `scope`, `mime_type`, `bytes` |
 | `ReadResource` | `uri` | the same and `text` |
-| `ListResources` *(new)* | — | the session's resources and every global one: `uri`, `kind`, `scope`, `mime_type`, `bytes` |
-| `DiscardResource` *(new)* | `uri` | `discarded: uri`; a global URI is refused `resource_global` ("the operator removes it from MCP_RESOURCE_DIR") *(call)* |
+| `ListResources` *(new)* | — | `uri`, `kind`, `scope`, `mime_type`, `bytes` for each |
+| `DiscardResource` *(new)* | `uri` | `discarded: uri`; a global URI is refused `resource_global` ("remove it from MCP_RESOURCE_DIR") |
 
-All four `read-only` in the access policy (they change no SAP object), `connectionless`,
-`scriptResource` — as the two today; `ListResources` / `DiscardResource` follow the same action
-lists (`ACCESS_RESTRICTIONS.md`). An unknown URI and another session's answer
-`resource_not_available` alike.
+- **Policy.** All four are `read-only` in the access policy, because they change no SAP object.
+  All four are `connectionless` and `scriptResource`, and they follow the same action lists as
+  today's two (`ACCESS_RESTRICTIONS.md`).
+- **Without a long session.** `ReadResource` and `ListResources` reach the globals only.
+  `DiscardResource` answers not available.
+- **No SAP connection.** None of the four opens a SAP connection.
 
-## 4. Script runs and background runs
+## 5. Script runs and background runs
 
-- Owner: the session key (§2). A script's own calls (`WriteResource`, `ReadResource`, …) act
-  under the starting session's key, captured at start (as the owner is captured today); a run
-  outliving its session is stopped with it (§1).
-- **The 16 counts runs executing at once**, per long session, each store separately:
-  `reserve`/`start` count entries in state reserved or running; an ended entry kept for its
-  answer does not count. The refusal words say "16 runs are executing in this session; wait for
-  one to end or stop one" (`script_run_limit`, `background_run_limit`).
-- **Long reads on Streamable HTTP without a long session** (`background` defaults to true
-  today): the default becomes "in the call" when no `state_handle` is given; `background: true`
-  without one is refused `long_session_required` *(call — otherwise every long read over HTTP
-  without a session breaks)*. With a long session the default stays background.
-- `RunScript` / `HandlerScriptRun` on HTTP needs a long session (§1).
+- **Owner.** A run belongs to its starting session's key (§2.2). Its own calls act under that
+  key, which is captured at start. Once the key is retired those calls are refused (§2.3).
+- **The 16 counts runs that are not terminal, per long session, in each store separately.**
+  - A script run counts from `reserve` until it ends: an answer is kept, or it was stopped or
+    released. Its record carries a terminal marker, and the count reads that marker, not the
+    old `state` string.
+  - A background run counts from `start` until `finish`.
+  - Kept answers count nothing.
+  - The words are "16 runs are executing in this session; wait for one to end or stop one"
+    (`script_run_limit`, `background_run_limit`).
 
-## 5. Read envelopes
+## 6. Read envelopes
 
-`sameSession` compares the session key only; `SessionKey.digest`, `sessionDigestOf` and the
-header list go. `--batch-open-envelopes` counts the envelopes of one long session (one
-`InstanceEnvelopes` per long session — already one per instance on every transport; the docs
-say "per long session").
+- **Ownership.** `sameSession` compares the session key alone (§2.2).
+- **`--batch-open-envelopes`.** It counts the open envelopes of one long session, with one
+  `InstanceEnvelopes` per long session. The docs say "per long session".
 
-## 6. Read buffer
+## 7. Read buffer
 
-`DEFAULT_READ_BUFFER_MB` goes: without `--read-buffer-mb` the buffer keeps every entry (no
-eviction); with it, the consumer's bound and today's eviction apply. Embedders:
-`InstanceReadBuffer` without `maxMegabytes` is unbounded.
+There are three cases, each preserved through the CLI, environment, YAML and embedder layers:
 
-## 7. Header correction
+- **not set:** the buffer is on and unbounded, with no eviction;
+- **`--read-buffer-mb=<n>`:** the consumer's bound, with today's eviction;
+- **`--read-buffer=false`:** no buffer.
 
-`correctOnce` reads the failed request's method from the failure (`config.method`, read with
-`readSafely` — a value from outside the type system):
+`DEFAULT_READ_BUFFER_MB` goes from `readBuffer.ts`, `authParameters.ts` and
+`BaseMcpServer.ts`. `InstanceReadBuffer`'s `maxMegabytes` becomes optional, and without it the
+buffer is unbounded.
 
-| SAP answered | Method | Resent with the corrected pair | Pair remembered |
+## 8. Header correction
+
+- **Read or write is the operation's, declared** — not read from the failure. The failure does
+  not reliably carry the request method: `IAdtError` has none, and a thrown error may or may not.
+- **The table.** Every `DEFAULT_ADT_HEADERS` operation is marked `read` or `write` in
+  `defaultPairs.ts`. An operation without a mark is a write and fails closed. A type check
+  requires the mark on every operation.
+- **Applied on both paths.** It applies to the direct path (`correctOnce`) and to the batch
+  phase (`correctPhaseParts`).
+
+| SAP answered | The operation | Resent once with the corrected pair | Pair remembered |
 |---|---|---|---|
-| `415` | any | yes (SAP refused the body before using it) | yes |
-| `406` | `GET`, `HEAD` | yes | yes |
-| `406` | anything else, or unreadable | no — the `406` is the call's answer | yes |
+| `415` | read or write | yes: SAP refused the body before using it | yes |
+| `406` | read | yes | yes |
+| `406` | write | no: the `406` is the call's answer | yes |
 
-A `POST` that is a read (a search, a syntax check) answered `406` is not resent either: the method
-cannot tell it from a write, and the next call sends the remembered pair *(call)*. The batch
-phase correction (`correctPhaseParts`) follows the same table.
+A resend happens only when a corrected pair can be derived and differs from the pair sent, as
+today. This replaces the method-based table the owner confirmed earlier: it implements the
+owner's read/write rule exactly, including the reads that use `POST` (Open 2).
 
-## 8. RuntimeRunClass
+## 9. RuntimeRunClass
 
-With `profile`: schedule the trace, run, answer — no trace-list read before or after.
-`max_trace_attempts`, `trace_retry_delay_ms` and the ignored `trace_lookup_uris` leave the
-schema. The answer's `profile` carries `profiler_id` and `started_at` (the server's clock when
-the run was sent, ISO 8601) *(call)*; its description says the trace is written by SAP after the
-run and found with `RuntimeListProfilerTraceFiles` (an entry for the class recorded after
-`started_at`), read with `RuntimeGetProfilerTraceData` / `RuntimeAnalyzeProfilerTrace`.
-`newTraceAfter` goes.
+- **With `profile`:** the server schedules the trace, runs the class and answers. It reads no
+  trace list, neither before nor after.
+- **Removed from the schema:** `max_trace_attempts`, `trace_retry_delay_ms`, the ignored
+  `trace_lookup_uris`, and `newTraceAfter`.
+- **The `profile` answer.**
+  - It carries `profiler_id` (the scheduled trace parameters) and `object_name`, the generated
+    name a trace entry carries (`ZCL_X=========CP`).
+  - The description says honestly what correlates. SAP writes the trace after the run, and a
+    trace entry carries no profiler id (`ITraceEntry`: `id`, `recordedAt`, `user`,
+    `objectName`, `state`). The run's trace is the newest entry for that object name and user
+    that appeared after the call. Another run of the same class by the same user in between
+    cannot be told apart.
+  - The consumer reads the trace with `RuntimeListProfilerTraceFiles`, then
+    `RuntimeGetProfilerTraceData` or `RuntimeAnalyzeProfilerTrace`.
+  - No timestamp is answered. The server's clock is not SAP's, and a comparison across the two
+    would pretend precision it does not have.
 
-## 9. Docs
+## 10. Docs and migration
 
-Every place the goal lists: `SCRIPT_RUNS.md` (resources: scopes, lifetime, size setting, list
-and discard, disk layout and URI forms; runs: ownership by session, the 16 executing),
-`ACCESS_RESTRICTIONS.md` (the two new tools; the compact-form narrowing left from 26.4.1),
-`BATCH_MODE.md` (envelope ownership, the bound per long session, the header correction table),
-`REQUEST_HEADERS.md` (architecture), `CLI_OPTIONS.md` / `YAML_CONFIG.md` (`--resource-max-mb`,
-read buffer default, envelope bound wording), `README.md`, `ARCHITECTURE.md`,
-`STATEFUL_SESSION_GUIDE.md`, `DEBUGGER.md` (long session on every transport; `DebugStart` on HTTP),
-`SECURITY.md` (envelope check, resources' scopes: a global resource is readable by every caller),
-`HANDLER_EXPORTER.md` and the embedder architecture doc (contracts take a session key),
-`AVAILABLE_TOOLS*.md` (generated), package READMEs (`script-runs`, `background-runs-memory`).
-CHANGELOG 26.5.1, dated, with **MIGRATION-26.5.md**: on Streamable HTTP state needs
-`SessionOpen`; ownership moved from the SAP user to the long session (sessions of one technical
-user no longer share runs or resources); the three store contracts' key; the removed
-`RuntimeRunClass` arguments; a write answered `406` no longer resent.
+- **Docs.** Every place the goal lists, plus `REQUEST_HEADERS.md` (the read/write table),
+  `SECURITY.md` and `DEBUGGER.md`:
+  - `SECURITY.md`: the envelope check; a global resource is readable by every caller.
+  - `DEBUGGER.md`: the long session on every transport; `DebugStart` on HTTP.
+- **CHANGELOG** entry for 26.5.1, dated.
+- **MIGRATION-26.5.md** names these as breaking changes delivered in a patch, by the owner's
+  decision:
+  - On Streamable HTTP, an operation that creates state needs `SessionOpen` and the `state_handle`
+    it answers. The implicit held state is gone. Long reads without a session run in the call,
+    and `background: true` without one is refused.
+  - Ownership is the long session, not the SAP user. Sessions of one technical user no longer
+    share resources or runs. A long session's end discards its resources and run answers.
+  - On SSE and stdio nothing changes in the calls themselves.
+  - Resources:
+    - global URIs are `mcp-abap://global/`;
+    - answers carry `scope`;
+    - `ListResources` and `DiscardResource` are new;
+    - TTL and totals are gone, and `--resource-max-mb` is new;
+    - 26.5.0 disk records: per Open 1.
+  - The store contracts change: they take `SessionKey`, and `list`, `discard` and `endSession`
+    are new.
+  - `RuntimeRunClass` loses three arguments, and its profile answer changes.
+  - A write answered `406` is no longer resent. A `POST` read answered `406` is.
+  - The read buffer has no default bound.
 
-## 10. Tests
+## 11. Tests
 
-Each rule gets a unit test that fails without it (break it, see red, revert):
-isolation by session (two sessions, one SAP user: neither sees the other's resources, runs,
-envelopes); unknown and foreign URI/handle answer alike; nothing expires (fake clock forward);
-no count or total (many writes accepted); the size bound and its setting; file store refuses a
-link, a FIFO, an oversized file unread; list and discard; global readable by another session,
-not discardable; the 16 counts executing only (16 ended runs kept, a 17th starts); session end
-discards resources and stops runs; HTTP refuses state without a long session and runs a long
-read in the call; envelope accepted with other credential headers in the same session; read
-buffer unbounded by default; header correction per table row; `RuntimeRunClass` reads no
-trace list. Access-policy parity (from the 26.4.1 review): direct, script and background calls
-under one mixed allowlist/denylist reach the same verdict. Live (E19, one run, controller):
-`RuntimeRunClass` with profile, then the trace found by `RuntimeListProfilerTraceFiles`;
-a lock taken and released inside an HTTP long session.
+Each rule gets a test that fails without it: break the rule, see red, revert.
+
+- **Sessions.**
+  - Two long sessions of one SAP user see nothing of each other: resources, runs, envelopes.
+  - A third, new session inherits nothing.
+  - An unknown key or URI and a foreign one answer alike.
+  - Ending one part of the state keeps the session.
+  - A handle redraw keeps the key.
+  - The end of a session drops its resources and runs, and leaves the globals.
+- **HTTP.**
+  - Every row of the §1.2 table, in both the argument and the header form.
+  - A compact action that creates state is refused without a session, and a compact action that
+    does not is allowed.
+  - A long read runs in the call without a session, and `background: true` without one is
+    refused.
+- **In-flight.**
+  - The session ends while a run starts, while a run writes a resource, and while a run
+    publishes its answer: nothing of the key survives.
+  - A global write in flight completes.
+- **SSE.**
+  - The idle bound ends locks, the debug session and envelopes, and keeps resources and run
+    answers.
+  - Disconnect drops all of it. A reconnect inherits nothing.
+- **stdio.** The leftover-session takeover lands in the new session.
+- **Resources.**
+  - Nothing expires: the fake clock moves forward and the resources stay.
+  - There is no count or total: many writes are accepted.
+  - The size bound: the default, a raised value, and a value below 4 refused.
+  - The file store refuses a link, a FIFO, a directory, an oversized file (unread), a header
+    whose `id` or `bytes` does not match, and invalid UTF-8. A directory that is a link is
+    refused at construction.
+  - Another directory at restart: its own globals only.
+  - List and discard. A global cannot be discarded.
+  - The four tools open no SAP connection.
+- **Runs.**
+  - 16 executing refuse a 17th.
+  - A run that ends frees one place.
+  - 16 kept answers do not block.
+  - The two stores count independently.
+  - Two sessions of one user count independently.
+- **Other rules.**
+  - An envelope is accepted with other credential headers in the same session.
+  - The read buffer's three cases.
+  - Every row of the header table, on both paths, and an unmarked operation fails the type
+    check.
+  - `RuntimeRunClass` reads no trace list.
+- **Access-policy parity** (from the 26.4.1 review). Direct, script and background calls under
+  one mixed allow and deny list reach the same verdict, the new resource tools included.
+- **Live, on E19, one run, by the controller.**
+  - `RuntimeRunClass` with profile, then the trace found as described.
+  - A lock taken and released inside a Streamable HTTP long session.
+  - A lock refused without one.
 
 ## Open for the owner
 
-1. **Embedder contracts change in a patch** (`IResourceStore`, `IScriptRuns`, `IBackgroundRuns`
-   take a session key): 26.5.0's contracts are a day old, the goal calls this a design fix —
-   confirm it stays 26.5.1.
-2. The *(call)* points above: session-identity key not the handle text; global URI form
-   `mcp-abap://global/`; globals not discardable by a tool; `--resource-max-mb`; long reads run
-   in the call on HTTP without a session; a `POST` answered `406` not resent;
-   `RuntimeRunClass` answers `started_at`.
+1. **26.5.0 disk records.** Records written with `MCP_RESOURCE_DIR` in 26.5.0 carry a SAP-user
+   owner key and the session-style URI. Making them global would expose each to every caller.
+   Options:
+   - (a) 26.5.1 does not read them, and the migration note tells the operator they can be
+     deleted (`<dir>/scripts`, `<dir>/checkpoints`, `<dir>/*.json`);
+   - (b) read them as global;
+   - (c) a one-time operator command that converts them.
+
+   Recommended: (a). 26.5.0 is one day old, and its records cannot be read safely as anything
+   but their old owner's.
+2. **Header correction by operation, not by method.** The method is not reliably readable from
+   the failure. Marking each of the 229 operations `read` or `write` implements your read/write
+   rule exactly: a `POST` read such as a search or a syntax check is resent on `406`, and a
+   write is never resent. This replaces the method table you confirmed. Agree?

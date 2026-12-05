@@ -598,7 +598,7 @@ export abstract class BaseMcpServer extends McpServer {
   /** The key of the long session this instance serves while it lasts; none outside one. */
   private currentSessionKey: SessionKey | undefined;
 
-  /** The end of a long session that ended without the instance close (the idle bound). */
+  /** The ends of the long sessions that ended without the instance close (the idle bound), every one. */
   private sessionEnding: Promise<void> | undefined;
 
   /** Whether every tool declares `state_handle` (`stateHandleArgument` option). */
@@ -1155,12 +1155,19 @@ export abstract class BaseMcpServer extends McpServer {
   private endSessionOnItsOwn(): void {
     const retired = this.retireSessionKey();
     if (retired === undefined) return;
-    this.sessionEnding = retired.end(() =>
+    const ended = retired.end(() =>
       Promise.all([
         this.cutBackgroundRuns().catch(() => undefined),
         this.cutScriptRuns().catch(() => undefined),
       ]),
     );
+    // A reopened instance may end several long sessions: the terminal
+    // close waits for every one of them, not only the last.
+    const earlier = this.sessionEnding;
+    this.sessionEnding =
+      earlier === undefined
+        ? ended
+        : Promise.all([earlier, ended]).then(() => undefined);
   }
 
   /** Whether the instance's close was asked (a session tool's close): its host closes it after the call. */
@@ -3326,10 +3333,12 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The instance close (`closeInstance`): every script run this instance
-   * started is stopped (`stopped_by: 'session_closed'`) — its child killed
-   * and its connections latched in this tick; resolves once each run's
-   * cleanup completed. An HTTP instance's eviction never calls it.
+   * The end of the instance's long session — its close (`closeInstance`),
+   * the idle bound or the shutdown ending an HTTP long session
+   * (`endSessionOnItsOwn`): every script run this instance started is
+   * stopped (`stopped_by: 'session_closed'`) — its child killed and its
+   * connections latched in this tick; resolves once each run's cleanup
+   * completed. An HTTP instance with no long session never calls it.
    */
   cutScriptRuns(): Promise<void> {
     return (

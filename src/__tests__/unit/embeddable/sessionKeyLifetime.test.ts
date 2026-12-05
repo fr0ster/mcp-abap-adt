@@ -49,8 +49,10 @@ class RecordingKeys extends LiveSessionKeys {
 
 /** What the end did, in order. */
 let order: string[];
-/** Lets the session's script runs finish stopping. */
+/** Lets the session's script runs finish stopping (the last stop asked). */
 let runsStop: () => void;
+/** Every stop asked, in order. */
+let stops: Array<() => void>;
 
 function recordingStore(): SessionScopedStore {
   return {
@@ -93,6 +95,7 @@ class TestServer extends BaseMcpServer {
         order.push('runs stopped');
         resolve();
       };
+      stops.push(runsStop);
     });
   }
 }
@@ -123,6 +126,7 @@ beforeEach(() => {
   resetProcessLatchForTests();
   order = [];
   runsStop = () => {};
+  stops = [];
 });
 
 it("an instance that is its long session gets its key from the host's registry at its start", () => {
@@ -240,4 +244,24 @@ it('a reopened HTTP instance is a new long session: a new key', async () => {
   server.port().open();
   assert.notEqual(server.sessionKey, first);
   assert.equal(keys.begun.length, 2);
+});
+
+it('an HTTP instance whose long sessions ended twice on their own: the terminal close awaits both ends, not only the last', async () => {
+  const keys = new RecordingKeys({ stores: [recordingStore()] });
+  const server = new TestServer(keys, { longSession: new LongSession() });
+  server.port().open();
+  await server.dispose();
+  server.port().open();
+  await server.dispose();
+  assert.equal(stops.length, 2);
+  let closed = false;
+  const terminal = server.terminalClose().then(() => {
+    closed = true;
+  });
+  stops[1]?.();
+  await turns();
+  assert.equal(closed, false);
+  stops[0]?.();
+  await terminal;
+  assert.equal(order.filter((step) => step.startsWith('endSession')).length, 2);
 });

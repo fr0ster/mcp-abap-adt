@@ -230,6 +230,13 @@ const CELL_STEPS = [
   'Type-check responsible-rules tests',
 ];
 
+/**
+ * The same-repository guard: a pull request whose head is in another
+ * repository (a fork) runs nothing.
+ */
+const SAME_REPOSITORY =
+  'github.event.pull_request.head.repo.full_name == github.repository';
+
 /** The step conditions a matrix cell may carry: only the macOS crash report. */
 const MATRIX_STEP_CONDITIONS = ["if: failure() && runner.os == 'macOS'"];
 
@@ -255,37 +262,98 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     );
   });
 
-  it('runs only on ready_for_review and on a dispatch, never on a push or any other pull request event', () => {
-    const on = lines.slice(lines.indexOf('on:'), lines.indexOf('concurrency:'));
-    assert.ok(on.includes('  pull_request:'));
-    assert.ok(on.includes('  workflow_dispatch:'));
-    assert.equal(on.includes('  push:'), false);
-    // Opening, pushing to or reopening a PR starts nothing; marking it draft
-    // starts nothing either (pr:matrix marks a ready PR draft first).
+  it('runs only when a pull request is put to merge (auto_merge_enabled): never on a push, never a dispatch', () => {
+    const on = lines.slice(
+      lines.indexOf('on:'),
+      lines.indexOf('permissions: {}'),
+    );
+    assert.deepStrictEqual(
+      on.filter((line) => /^ {2}[a-z_]+:/.test(line)),
+      ['  pull_request:'],
+    );
+    // Opening, pushing to, reopening or marking a PR ready starts nothing.
     assert.equal(
       on[on.indexOf('  pull_request:') + 1],
-      '    types: [ready_for_review]',
+      '    types: [auto_merge_enabled]',
     );
-    // A dispatch is always the full run: it takes no input.
-    assert.equal(on[on.indexOf('  workflow_dispatch:') + 1], '');
   });
 
   it('never cancels a run: runs start only by an explicit action', () => {
-    assert.ok(lines.includes('  cancel-in-progress: false'));
-    assert.ok(!lines.some((line) => line.includes('cancel-in-progress: $')));
+    assert.deepStrictEqual(
+      lines.filter(
+        (line) =>
+          line.includes('cancel-in-progress') && !line.trim().startsWith('#'),
+      ),
+      ['  cancel-in-progress: false'],
+    );
   });
 
-  it('has no light run: no mode, no input, no job-level gate, no deferred cell', () => {
+  it('has no light run: no mode, no input, no deferred cell', () => {
     for (const word of ['light', 'RUN_CELL', 'FULL_RUN', 'inputs.', 'deferred'])
       assert.ok(!lines.some((line) => line.includes(word)), word);
-    // The one job-level `if:` is merge-ready's `always()`, so it is never skipped.
+    assert.ok(!lines.some((line) => line.includes('release/')));
+  });
+
+  it('guards every job to this repository; merge-ready is never skipped and refuses a fork itself', () => {
     for (const id of CI_JOBS)
       assert.deepStrictEqual(
         jobLines(lines, id).filter((line) => line.startsWith('    if:')),
-        id === 'merge-ready' ? ['    if: always()'] : [],
+        id === 'merge-ready'
+          ? ['    if: always()']
+          : [`    if: ${SAME_REPOSITORY}`],
         id,
       );
-    assert.ok(!lines.some((line) => line.includes('release/')));
+    const fork = step(
+      jobLines(lines, 'merge-ready'),
+      'Refuse a pull request from another repository',
+    ).map((line) => line.trim());
+    assert.ok(fork.includes('if [ "$HEAD_REPO" != "$REPO" ]; then'));
+    assert.ok(
+      fork.includes(
+        `HEAD_REPO: ${expression('github.event.pull_request.head.repo.full_name')}`,
+      ),
+    );
+    assert.ok(fork.includes('exit 1'));
+    const at = (repo: string) =>
+      evaluate(SAME_REPOSITORY, {
+        github: {
+          repository: 'owner/repo',
+          event: { pull_request: { head: { repo: { full_name: repo } } } },
+        },
+      });
+    assert.equal(at('owner/repo'), true);
+    assert.equal(at('someone/fork'), false);
+  });
+
+  it('reads no secret, and gives each job a read-only token', () => {
+    assert.ok(!lines.some((line) => line.includes('secrets.')));
+    assert.ok(lines.includes('permissions: {}'));
+    for (const id of CI_JOBS) {
+      const job = jobLines(lines, id);
+      const at = job.indexOf('    permissions:');
+      assert.ok(at > 0, id);
+      assert.deepStrictEqual(
+        [job[at + 1], /^ {6}\S/.test(job[at + 2] ?? '')],
+        ['      contents: read', false],
+        id,
+      );
+    }
+  });
+
+  it("checks out the run's merge commit (github.sha) everywhere, never persisting the token", () => {
+    const checkouts = lines
+      .map((line, at) => ({ line: line.trim(), at }))
+      .filter(({ line }) => line.startsWith('uses: actions/checkout@'));
+    assert.equal(checkouts.length, 4);
+    for (const { at } of checkouts) {
+      assert.equal(lines[at + 1]?.trim(), 'with:', String(at));
+      const rest = lines.slice(at + 2);
+      const end = rest.findIndex((line) => !line.startsWith('          '));
+      const options = rest.slice(0, end).map((line) => line.trim());
+      assert.ok(options.includes('persist-credentials: false'), String(at));
+      // No ref: a pull_request run's default is github.sha, the merge commit.
+      assert.ok(!options.some((line) => line.startsWith('ref:')), String(at));
+    }
   });
 
   it('gates no matrix step but the macOS crash report', () => {
@@ -298,9 +366,10 @@ describe('CI runs every job and every cell, whenever it runs', () => {
         name,
       );
     }
+    // No step of meaning-vectors is gated (its job-level guard is checked above).
     const meaning = jobLines(lines, 'meaning-vectors');
     assert.deepStrictEqual(
-      meaning.filter((line) => line.trim().startsWith('if:')),
+      meaning.filter((line) => line.startsWith('        if:')),
       [],
     );
   });
@@ -398,15 +467,21 @@ describe('merge-ready passes only a full run in which every job passed', () => {
         'if [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then',
       ),
     );
-    assert.equal(text.split('exit 1').length - 1, 1);
+    // One exit 1 for the results, one for a fork's pull request.
+    assert.equal(text.split('exit 1').length - 1, 2);
+    assert.equal(
+      step(job, 'Require the full matrix, every job successful')
+        .join('\n')
+        .split('exit 1').length - 1,
+      1,
+    );
   });
 });
 
 /**
  * The names and the concurrency group are the workflow's to decide, read from
- * its own text and evaluated (`helpers/actionsExpression.ts`) for every event
- * ci.yml takes: its triggers are `ready_for_review` and a dispatch, and what
- * each reports is the same.
+ * its own text and evaluated (`helpers/actionsExpression.ts`) for the one
+ * event ci.yml takes: a pull request's `auto_merge_enabled`.
  */
 describe('every run reports the real check names, merge-ready among them', () => {
   const lines = read('ci.yml');
@@ -420,38 +495,17 @@ describe('every run reports the real check names, merge-ready among them', () =>
     return line.trimStart().slice(`${key}: `.length);
   };
 
-  type Scenario = { label: string; isPr: boolean; context: Context };
-  const scenarios: Scenario[] = [
-    {
-      label: 'pull_request ready_for_review',
-      isPr: true,
-      context: {
-        github: {
-          event_name: 'pull_request',
-          workflow: 'CI',
-          run_id: '99',
-          event: {
-            action: 'ready_for_review',
-            pull_request: { draft: false, number: 7 },
-          },
-        },
-        inputs: {},
+  const pullRequest: Context = {
+    github: {
+      event_name: 'pull_request',
+      workflow: 'CI',
+      run_id: '99',
+      event: {
+        action: 'auto_merge_enabled',
+        pull_request: { draft: false, number: 7 },
       },
     },
-    {
-      label: 'workflow_dispatch',
-      isPr: false,
-      context: {
-        github: {
-          event_name: 'workflow_dispatch',
-          workflow: 'CI',
-          run_id: '99',
-          event: {},
-        },
-        inputs: {},
-      },
-    },
-  ];
+  };
 
   it('names are fixed words and the cell, never an expression of the event', () => {
     assert.equal(
@@ -475,18 +529,12 @@ describe('every run reports the real check names, merge-ready among them', () =>
     );
   });
 
-  for (const scenario of scenarios) {
-    it(`${scenario.label}: one concurrency group per pull request; a dispatch its own`, () => {
-      const raw = rawOf(undefined, 'group');
-      const prefix = `ci-${expression('github.workflow')}-`;
-      assert.ok(raw.startsWith(prefix), raw);
-      const group = evaluate(
-        innerOf(raw.slice(prefix.length)),
-        scenario.context,
-      );
-      assert.equal(group, scenario.isPr ? 'pr-7' : '99');
-    });
-  }
+  it('one concurrency group per pull request', () => {
+    const raw = rawOf(undefined, 'group');
+    const prefix = `ci-${expression('github.workflow')}-pr-`;
+    assert.ok(raw.startsWith(prefix), raw);
+    assert.equal(evaluate(innerOf(raw.slice(prefix.length)), pullRequest), 7);
+  });
 });
 
 describe('Release tests nothing again', () => {
@@ -552,6 +600,7 @@ describe('merge-ready records the tested tree, only on success', () => {
 
   it('checks first, then reads the tree of the checked-out commit and uploads it', () => {
     assert.deepStrictEqual(steps, [
+      'Refuse a pull request from another repository',
       'Require the full matrix, every job successful',
       'Checkout the tested commit',
       'Read the tested tree',
@@ -857,15 +906,18 @@ it('every Dockerfile installs with --ignore-scripts', () => {
 });
 
 /**
- * `npm run pr:matrix -- <n>` (scripts/ci/pr-matrix.sh) is the explicit action
- * that runs the full matrix: it checks its argument and that the PR is open,
- * marks a non-draft PR draft, marks it ready (`ready_for_review`), then looks
- * for the run — in that order — and never pushes. Read as text: the script
- * calls GitHub, so no test runs it.
+ * `npm run pr:merge -- <n>` (scripts/ci/pr-merge.sh) is the merge command and
+ * the one way CI starts: it checks its argument, refuses a PR that is not
+ * open, a draft, another repository's or not mergeable, brings the branch up
+ * to date with its base and waits for the new head, disables an auto-merge
+ * already enabled, enables auto-merge with a merge commit (the
+ * `auto_merge_enabled` event ci.yml takes), then looks for the run — in that
+ * order — and never pushes from this machine. Read as text: the script calls
+ * GitHub, so no test runs it.
  */
-describe('pr:matrix asks for the full matrix in one fixed order and never pushes', () => {
+describe('pr:merge puts a PR to merge in one fixed order and never pushes', () => {
   const script = readFileSync(
-    join(ROOT, 'scripts', 'ci', 'pr-matrix.sh'),
+    join(ROOT, 'scripts', 'ci', 'pr-merge.sh'),
     'utf8',
   )
     .split(/\r?\n/)
@@ -877,29 +929,50 @@ describe('pr:matrix asks for the full matrix in one fixed order and never pushes
     return index;
   };
 
-  it('is the npm script pr:matrix', () => {
+  it('is the npm script pr:merge; pr:matrix is gone', () => {
     const { scripts = {} } = JSON.parse(
       readFileSync(join(ROOT, 'package.json'), 'utf8'),
     ) as { scripts?: Record<string, string> };
-    assert.equal(scripts['pr:matrix'], 'bash scripts/ci/pr-matrix.sh');
+    assert.equal(scripts['pr:merge'], 'bash scripts/ci/pr-merge.sh');
+    assert.equal(scripts['pr:matrix'], undefined);
+    assert.equal(
+      existsSync(join(ROOT, 'scripts', 'ci', 'pr-matrix.sh')),
+      false,
+    );
   });
 
-  it('refuses a missing or non-numeric argument, then a PR not open, then undoes ready, marks ready, finds the run', () => {
+  it('refuses, updates the branch, re-enables auto-merge with a merge commit, finds the run — in that order', () => {
     const order = [
       "'' | *[!0-9]*)",
       'exit 2',
-      'state=$(gh pr view "$pr" --json state --jq .state)',
       'if [ "$state" != OPEN ]; then',
-      'if [ "$draft" = false ]; then',
-      'gh pr ready "$pr" --undo',
-      'gh pr ready "$pr"',
-      'ids=$(gh run list --workflow ci.yml --event pull_request --commit "$head" \\',
+      'if [ "$(field isDraft)" = true ]; then',
+      'if [ "$(field isCrossRepository)" != false ]; then',
+      'if [ "$mergeable" != MERGEABLE ]; then',
+      'behind=$(gh api "repos/$repo/compare/$base...$head" --jq .behind_by)',
+      'gh pr update-branch "$pr"',
+      'if [ "$head" = "$old" ]; then',
+      'gh pr merge "$pr" --disable-auto',
+      'gh pr merge "$pr" --auto --merge',
+      'id=$(gh run list --workflow ci.yml --event pull_request --commit "$head" \\',
     ].map(at);
     assert.deepStrictEqual(
       order,
       [...order].sort((a, b) => a - b),
     );
-    assert.equal(script[at('gh pr ready "$pr" --undo') + 1], 'fi');
+    // Every refusal exits non-zero.
+    for (const refusal of [
+      'if [ "$state" != OPEN ]; then',
+      'if [ "$(field isDraft)" = true ]; then',
+      'if [ "$(field isCrossRepository)" != false ]; then',
+      'if [ "$mergeable" != MERGEABLE ]; then',
+    ])
+      assert.equal(script[at(refusal) + 2], 'exit 1', refusal);
+    // Only a merge commit: the release gate needs the PR head as second parent.
+    assert.deepStrictEqual(
+      script.filter((line) => /\bgh pr merge\b/.test(line)),
+      ['gh pr merge "$pr" --disable-auto', 'gh pr merge "$pr" --auto --merge'],
+    );
   });
 
   it('pushes nothing and runs no git', () => {

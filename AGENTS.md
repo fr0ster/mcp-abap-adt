@@ -30,9 +30,10 @@ existing code is not precedent and does not authorize anything.
   `origin/main`, and tag that commit.
 - **The repository owner publishes to npm.** Agents prepare and verify a release, never publish.
   After a publish: `npm run release:verify`.
-- **CI:** on an open PR the full matrix runs only through `npm run pr:matrix -- <PR>`; full CI on a
-  merged commit (release recovery) only with the owner's authorization. Delete the cancelled runs
-  of your own task's branch, nothing else.
+- **CI never runs on a push.** On an open PR it runs only through `npm run pr:matrix -- <PR>`; on a
+  merged commit (release recovery, `gh workflow run ci.yml --ref <ref>`) only with the owner's
+  authorization. CI cancels no run. This is the workflow's configuration (`ci.yml` triggers),
+  not a rule to remember.
 - **Docs change with the code,** in the same PR: README, `docs/`, examples, CHANGELOG. Every
   CHANGELOG entry is dated; a past entry is never rewritten except as a correction the owner
   authorized. A breaking change has a migration note.

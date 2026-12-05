@@ -64,7 +64,10 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
   whoever presents it continues the long session, and there is no other check of who is calling.
   Every handle a long session's call creates — a resource, a script or background run, a read
   envelope, a lock, a debugger session — belongs to that long session; presented with another
-  long session's handle it reads exactly as an unknown one. The handle is a bearer secret;
+  long session's handle it reads exactly as an unknown one. State is created only inside a long session,
+  on every transport, stdio included: a call that would create state without a `state_handle`
+  is refused, naming `SessionOpen`. Nothing beside the handle — no connection, destination or
+  credential header — decides whose state it is. The handle is a bearer secret;
   protecting it (HTTPS, isolated callers, no traces on a shared machine) is the deployer's, as
   `SECURITY.md` says.
 - **Nothing expires by time,** except as listed under Exceptions. No TTL, no idle expiry, no deadline, no age-based clean-up —

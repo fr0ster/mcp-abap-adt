@@ -14,6 +14,7 @@ import {
   BaseHandlerGroup,
   defineTool,
   type HandlerEntry,
+  stateCreatingCalls,
 } from '../../handlers/index';
 import { excludedFromScripts } from '../../scriptRuns/eligibility';
 import {
@@ -44,8 +45,29 @@ import {
  */
 export function compactDebugEntries(): HandlerEntry[] {
   return excludedFromScripts('debugger', [
-    defineTool(HandlerDebugBreakpoints_Tool, handleHandlerDebugBreakpoints),
-    defineTool(HandlerDebugSession_Tool, handleHandlerDebugSession),
+    {
+      ...defineTool(
+        HandlerDebugBreakpoints_Tool,
+        handleHandlerDebugBreakpoints,
+      ),
+      // The operations that open the debug state (its state_handle answered).
+      createsState: stateCreatingCalls(
+        HandlerDebugBreakpoints_Tool,
+        'operation',
+        ['setBreakpoints', 'syncBreakpoints'],
+      ),
+    },
+    {
+      ...defineTool(HandlerDebugSession_Tool, handleHandlerDebugSession),
+      // The operations that open the debug state (its state_handle answered).
+      createsState: stateCreatingCalls(HandlerDebugSession_Tool, 'operation', [
+        'checkListener',
+        'listen',
+        'stopListener',
+        'attach',
+        'start',
+      ]),
+    },
     defineTool(HandlerDebugStep_Tool, handleHandlerDebugStep),
     defineTool(HandlerDebugMaintain_Tool, handleHandlerDebugMaintain),
   ]);
@@ -66,7 +88,13 @@ export class CompactDebugHandlersGroup extends BaseHandlerGroup {
  */
 export function compactDebugBatchEntries(): HandlerEntry[] {
   return excludedFromScripts('debugger', [
-    defineTool(HandlerDebugBatch_Tool, handleHandlerDebugBatch),
+    {
+      ...defineTool(HandlerDebugBatch_Tool, handleHandlerDebugBatch),
+      // begin starts the instance's debugger batch recording.
+      createsState: stateCreatingCalls(HandlerDebugBatch_Tool, 'action', [
+        'begin',
+      ]),
+    },
   ]);
 }
 

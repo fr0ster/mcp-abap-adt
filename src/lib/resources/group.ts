@@ -69,7 +69,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         };
       },
     );
-    return [read, write].map((entry) => ({
+    return [read, { ...write, createsState: true as const }].map((entry) => ({
       ...entry,
       connectionless: true,
       scriptResource: true,

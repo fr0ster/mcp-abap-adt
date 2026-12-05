@@ -147,8 +147,16 @@ export class DebugHandlersGroup extends BaseHandlerGroup {
   /** The debugger's own tools: its state is the instance's, never a script's. */
   private debuggerEntries(): HandlerEntry[] {
     return excludedFromScripts('debugger', [
-      defineTool(DebugStartListener_Tool, handleDebugStartListener),
-      defineTool(DebugTakeOverListener_Tool, handleDebugTakeOverListener),
+      // Begins a debug session.
+      {
+        ...defineTool(DebugStartListener_Tool, handleDebugStartListener),
+        createsState: true,
+      },
+      // Begins a debug session.
+      {
+        ...defineTool(DebugTakeOverListener_Tool, handleDebugTakeOverListener),
+        createsState: true,
+      },
       defineTool(DebugWait_Tool, handleDebugWait),
       defineTool(DebugSetBreakpoints_Tool, handleDebugSetBreakpoints),
       defineTool(DebugDeleteBreakpoint_Tool, handleDebugDeleteBreakpoint),
@@ -170,7 +178,11 @@ export class DebugHandlersGroup extends BaseHandlerGroup {
         handleDebugCreateMemorySnapshot,
       ),
       defineTool(DebugStop_Tool, handleDebugStop),
-      defineTool(AmdpDebugStart_Tool, handleAmdpDebugStart),
+      // Begins a debug session.
+      {
+        ...defineTool(AmdpDebugStart_Tool, handleAmdpDebugStart),
+        createsState: true,
+      },
       defineTool(AmdpDebugSetBreakpoints_Tool, handleAmdpDebugSetBreakpoints),
       defineTool(AmdpDebugWait_Tool, handleAmdpDebugWait),
       defineTool(AmdpDebugStep_Tool, handleAmdpDebugStep),

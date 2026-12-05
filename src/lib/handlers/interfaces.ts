@@ -122,6 +122,76 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    * table fails it. See `scriptEligible`.
    */
   readonly scriptExcluded?: ScriptExclusion;
+  /**
+   * Which calls of the tool create caller-visible state (spec §2.1): state
+   * a later call comes back for — a lock answered by its `lock_handle`, a
+   * debug session begun, a read envelope, a batch recording, a resource, a
+   * script run. `true`: every call; else the values of the argument the
+   * tool dispatches on whose calls do (`stateCreatingCalls`). Absent: no
+   * call does — what a call acquires and releases inside itself is not
+   * state. Read before anything is sent (`callCreatesState`, beside the
+   * rule every call that runs in the background follows): on Streamable
+   * HTTP such a call runs only inside a long session.
+   */
+  readonly createsState?: StateCreation;
+}
+
+/** Which calls of a tool create caller-visible state (`HandlerEntry.createsState`). */
+export type StateCreation = true | StateCreatingCalls;
+
+/**
+ * The calls of a dispatching tool (a compact tool's `action`, the compact
+ * debugger's `operation`) that create state: built by `stateCreatingCalls`,
+ * which checks the argument and its values against the tool's schema.
+ */
+export interface StateCreatingCalls {
+  /** The argument the tool dispatches on. */
+  readonly argument: string;
+  /** Its values whose calls create state. */
+  readonly values: readonly string[];
+  /**
+   * What a call that states no value reads as — the handler's own default
+   * (`HandlerLock`: `lock`); absent: such a call creates none.
+   */
+  readonly absent?: string | undefined;
+}
+
+/** A schema's output member without `undefined`. */
+type Defined<T> = Exclude<T, undefined>;
+
+/**
+ * The arguments of schema `S` a tool can dispatch on: those whose output
+ * is a union of string literals (an enum), never a free string.
+ */
+export type DispatchArgument<S extends z.ZodObject> = {
+  [K in keyof z.output<S>]-?: Defined<z.output<S>[K]> extends string
+    ? string extends Defined<z.output<S>[K]>
+      ? never
+      : K
+    : never;
+}[keyof z.output<S>] &
+  string;
+
+/**
+ * The calls of `toolDefinition` that create state: those whose `argument`
+ * is one of `values`, and, with `absent`, those that state none. Checked by
+ * the compiler: `argument` is an enum of the tool's schema and every value
+ * one of its members.
+ */
+export function stateCreatingCalls<
+  S extends z.ZodObject,
+  K extends DispatchArgument<S>,
+>(
+  _toolDefinition: ToolDefinition<S>,
+  argument: K,
+  values: readonly (Defined<z.output<S>[K]> & string)[],
+  absent?: Defined<z.output<S>[K]> & string,
+): StateCreatingCalls {
+  return {
+    argument,
+    values: [...values],
+    ...(absent !== undefined ? { absent } : {}),
+  };
 }
 
 /** The reasons a tool is not callable from a script run. */

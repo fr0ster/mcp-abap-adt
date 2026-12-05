@@ -227,7 +227,7 @@ describe('manifests declare semver ranges only', () => {
 
   it('accepts every form of a semver range (clean fixture)', () => {
     assert.deepStrictEqual(
-      manifestFindings(fixture('clean-ranges', 'package.json')),
+      manifestFindings(fixture('clean-ranges', 'manifest.json')),
       [],
     );
   });
@@ -244,7 +244,7 @@ describe('manifests declare semver ranges only', () => {
   ];
   for (const [name, spec] of refused) {
     it(`refuses ${name} and nothing else`, () => {
-      assert.deepStrictEqual(manifestFindings(fixture(name, 'package.json')), [
+      assert.deepStrictEqual(manifestFindings(fixture(name, 'manifest.json')), [
         `dependencies.dep: ${JSON.stringify(spec)}`,
       ]);
     });
@@ -257,7 +257,7 @@ describe('manifests declare semver ranges only', () => {
   ];
   for (const [kind, name] of kinds) {
     it(`refuses a bad entry in ${kind}`, () => {
-      assert.deepStrictEqual(manifestFindings(fixture(name, 'package.json')), [
+      assert.deepStrictEqual(manifestFindings(fixture(name, 'manifest.json')), [
         `${kind}.dep: "file:../dep"`,
       ]);
     });
@@ -265,21 +265,21 @@ describe('manifests declare semver ranges only', () => {
 
   it('refuses a non-string specifier', () => {
     assert.deepStrictEqual(
-      manifestFindings(fixture('non-string-spec', 'package.json')),
+      manifestFindings(fixture('non-string-spec', 'manifest.json')),
       ['dependencies.a: 1', 'dependencies.b: null', 'dependencies.c: {}'],
     );
   });
 
   it('refuses a dependency block that is not an object', () => {
     assert.deepStrictEqual(
-      manifestFindings(fixture('non-object-block', 'package.json')),
+      manifestFindings(fixture('non-object-block', 'manifest.json')),
       ['devDependencies: ["a"]'],
     );
   });
 
   it('refuses a link under overrides', () => {
     assert.deepStrictEqual(
-      manifestFindings(fixture('overrides-link', 'package.json')),
+      manifestFindings(fixture('overrides-link', 'manifest.json')),
       ['overrides>x>y: "file:../y"'],
     );
   });

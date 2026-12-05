@@ -34,6 +34,7 @@ import {
   ServerRefusal,
 } from '../auth/serverRefusal';
 import type { ToolArgs } from '../handlers/interfaces';
+import type { SessionKey } from '../state/sessionKeys';
 import { return_error } from '../utils';
 import { failureAnswer } from './execute';
 import type { BatchAnswer } from './InstanceBatch';
@@ -42,7 +43,6 @@ import type {
   EnvelopeCall,
   EnvelopeRecord,
   InstanceEnvelopes,
-  SessionKey,
 } from './InstanceEnvelopes';
 import {
   oversizedReadWords,
@@ -183,14 +183,13 @@ const json = (value: unknown): McpResult => ({
 /** The instance's owner; refused `envelopes_unavailable` where the host gave none. */
 function ownerOf(context: HandlerContext): {
   owner: InstanceEnvelopes;
-  key: SessionKey;
+  key: SessionKey | undefined;
 } {
   const owner = context.envelopes;
-  const key = context.envelopeKey?.();
-  if (owner === undefined || key === undefined) {
+  if (owner === undefined) {
     throw new ServerRefusal('envelopes_unavailable');
   }
-  return { owner, key };
+  return { owner, key: context.envelopeKey?.() };
 }
 
 /** `CreateReadEnvelope`: a new envelope of the call's session; nothing is sent. */
@@ -234,12 +233,11 @@ export function envelopeRefusal(
   handle: string,
 ): ServerRefusal | undefined {
   const owner = context.envelopes;
-  const key = context.envelopeKey?.();
-  if (owner === undefined || key === undefined) {
+  if (owner === undefined) {
     return new ServerRefusal('envelopes_unavailable');
   }
   try {
-    owner.find(handle, key);
+    owner.find(handle, context.envelopeKey?.());
     return undefined;
   } catch (error) {
     if (error instanceof ServerRefusal) return error;

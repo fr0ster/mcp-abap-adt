@@ -62,10 +62,7 @@ export {
   type RawPart,
   type RecordedCall,
 } from '../lib/batch/InstanceBatch.js';
-export {
-  InstanceEnvelopes,
-  type SessionKey,
-} from '../lib/batch/InstanceEnvelopes.js';
+export { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes.js';
 /**
  * Closing an embedder's own instance when its client closed: the latch of that instance, its connections logged off at once and
  * its calls interrupted in the same tick — no running tool awaited —, its
@@ -222,6 +219,7 @@ export {
   LiveSessionKeys,
   type LiveSessionKeysOptions,
   type RetiredSession,
+  type SessionKey,
   type SessionScopedStore,
 } from '../lib/state/sessionKeys.js';
 export * from './BaseMcpServer.js';

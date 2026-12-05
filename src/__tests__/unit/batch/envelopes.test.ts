@@ -1,29 +1,22 @@
 /**
- * The envelope owner, `InstanceEnvelopes` (spec §3.1, §3.4), at owner
- * level: an explicit handle of 128 random bits per envelope; the consumer's
- * bound counted over every session key, refused at the bound with nothing
- * evicted; an unknown handle and another session's answer the same; the
- * claim synchronous; envelopes independent; no clock of its own; `dispose()`
- * lets every recorded call go and empties the owner.
+ * The envelope owner, `InstanceEnvelopes` (spec §3.1, §3.4, §6), at owner
+ * level: an explicit handle of 128 random bits per envelope; ownership by
+ * the long session's key alone; the consumer's bound counted per long
+ * session, refused at the bound with nothing evicted; an unknown handle,
+ * another session's and one asked outside any session answer the same; the
+ * claim synchronous; envelopes independent; no clock of its own;
+ * `dispose()` lets every recorded call go and empties the owner.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
-import {
-  InstanceEnvelopes,
-  type SessionKey,
-} from '../../../lib/batch/InstanceEnvelopes';
+import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
+import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 
-const contextA = {};
-const contextB = {};
-const keyOf = (
-  context: object,
-  extra: Partial<SessionKey> = {},
-): SessionKey => ({
-  context,
-  ...extra,
-});
+const keys = new LiveSessionKeys();
+const sessionA = keys.begin();
+const sessionB = keys.begin();
 
 /** The refusal `act` throws, as the dispatch answers it: its code and words. */
 function refusalOf(act: () => unknown): { code: string; words: string } {
@@ -41,58 +34,72 @@ describe('InstanceEnvelopes', () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
     const seen = new Set<string>();
     for (let i = 0; i < 10_000; i++) {
-      const { handle } = owner.create(keyOf(contextA));
+      const { handle } = owner.create(sessionA);
       assert.match(handle, /^[0-9A-F]{32}$/);
       seen.add(handle);
     }
     assert.equal(seen.size, 10_000);
   });
 
-  it('the bound counts every key of the owner: at the bound a create is refused, nothing evicted', () => {
+  it('the bound counts the open envelopes of one long session: at the bound its create is refused, nothing evicted; another session counts on its own', () => {
     const owner = new InstanceEnvelopes({
       keepRawParts: false,
       openEnvelopes: 2,
     });
-    const a = owner.create(
-      keyOf(contextA, { stateHandle: 'S', digest: Buffer.from('a') }),
-    );
-    const b = owner.create(
-      keyOf(contextA, { stateHandle: 'S', digest: Buffer.from('b') }),
-    );
-    const refused = refusalOf(() =>
-      owner.create(
-        keyOf(contextA, { stateHandle: 'S', digest: Buffer.from('a') }),
-      ),
-    );
+    const a = owner.create(sessionA);
+    const b = owner.create(sessionA);
+    const refused = refusalOf(() => owner.create(sessionA));
     assert.equal(refused.code, 'envelope_limit');
     assert.equal(
       refused.words,
       '2 envelopes are open, the bound set by --batch-open-envelopes / openEnvelopes; execute or discard one first',
     );
-    assert.equal(owner.find(a.handle, a.key), a);
-    assert.equal(owner.find(b.handle, b.key), b);
+    assert.equal(owner.find(a.handle, sessionA), a);
+    assert.equal(owner.find(b.handle, sessionA), b);
+    // Session B's envelopes are its own count: two more, then its bound.
+    const c = owner.create(sessionB);
+    const d = owner.create(sessionB);
+    assert.equal(
+      refusalOf(() => owner.create(sessionB)).code,
+      'envelope_limit',
+    );
+    assert.equal(owner.find(c.handle, sessionB), c);
+    assert.equal(owner.find(d.handle, sessionB), d);
+    // A claim frees a place in its own session only.
+    owner.claim(a.handle, sessionA);
+    assert.equal(owner.create(sessionA).key, sessionA);
+    assert.equal(
+      refusalOf(() => owner.create(sessionB)).code,
+      'envelope_limit',
+    );
+  });
+
+  it('outside a long session a create is refused long_session_required, nothing created', () => {
+    const owner = new InstanceEnvelopes({ keepRawParts: false });
+    assert.deepStrictEqual(
+      refusalOf(() => owner.create(undefined)),
+      {
+        code: 'long_session_required',
+        words:
+          'open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle',
+      },
+    );
+    assert.equal(owner.size(), 0);
   });
 
   it('without the setting there is no bound', () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    for (let i = 0; i < 1_000; i++) owner.create(keyOf(contextA));
-    assert.equal(owner.list(keyOf(contextA)).length, 1_000);
+    for (let i = 0; i < 1_000; i++) owner.create(sessionA);
+    assert.equal(owner.list(sessionA).length, 1_000);
   });
 
-  it("an unknown handle and another session's handle get the same refusal from find, claim and discard", () => {
+  it("an unknown handle, another session's handle and any outside a session get the same refusal from find, reserve, claim and discard", () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const envelope = owner.create(
-      keyOf(contextA, { stateHandle: 'S', digest: Buffer.from('a') }),
-    );
-    const others: SessionKey[] = [
-      keyOf(contextB, { stateHandle: 'S', digest: Buffer.from('a') }),
-      keyOf(contextA, { stateHandle: 'T', digest: Buffer.from('a') }),
-      keyOf(contextA, { digest: Buffer.from('a') }),
-      keyOf(contextA, { stateHandle: 'S', digest: Buffer.from('b') }),
-      keyOf(contextA, { stateHandle: 'S' }),
-    ];
+    const envelope = owner.create(sessionA);
+    // Another long session — another key — and a call outside any.
+    const others = [sessionB, keys.begin(), undefined];
     const unknown = 'F'.repeat(32);
-    for (const act of ['find', 'claim', 'discard'] as const) {
+    for (const act of ['find', 'reserve', 'claim', 'discard'] as const) {
       const ofUnknown = refusalOf(() => owner[act](unknown, envelope.key));
       assert.deepStrictEqual(ofUnknown, {
         code: 'envelope_unavailable',
@@ -109,26 +116,21 @@ describe('InstanceEnvelopes', () => {
     assert.equal(owner.find(envelope.handle, envelope.key), envelope);
   });
 
-  it("list shows the matching key's envelopes alone, in creation order", () => {
+  it("list shows the session's envelopes alone, in creation order; outside a session, none", () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const mine = keyOf(contextA, {
-      stateHandle: 'S',
-      digest: Buffer.from('a'),
-    });
-    const first = owner.create(mine);
-    owner.create(
-      keyOf(contextA, { stateHandle: 'S', digest: Buffer.from('b') }),
-    );
-    const second = owner.create(mine);
+    const first = owner.create(sessionA);
+    owner.create(sessionB);
+    const second = owner.create(sessionA);
     assert.deepStrictEqual(
-      owner.list(mine).map((e) => e.handle),
+      owner.list(sessionA).map((e) => e.handle),
       [first.handle, second.handle],
     );
+    assert.deepStrictEqual(owner.list(undefined), []);
   });
 
   it('the claim is synchronous: the handle is gone before anything is awaited', () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const envelope = owner.create(keyOf(contextA));
+    const envelope = owner.create(sessionA);
     assert.equal(owner.claim(envelope.handle, envelope.key), envelope);
     assert.equal(envelope.isOpen(), false);
     assert.equal(
@@ -143,22 +145,22 @@ describe('InstanceEnvelopes', () => {
 
   it('two envelopes keep separate numbering, and survive each other being claimed or discarded', () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const a = owner.create(keyOf(contextA));
-    const b = owner.create(keyOf(contextA));
+    const a = owner.create(sessionA);
+    const b = owner.create(sessionA);
     assert.equal(a.nextNumber(), 1);
     assert.equal(a.nextNumber(), 2);
     assert.equal(b.nextNumber(), 1);
     owner.claim(a.handle, a.key);
     assert.equal(owner.find(b.handle, b.key), b);
     assert.equal(b.nextNumber(), 2);
-    const c = owner.create(keyOf(contextA));
+    const c = owner.create(sessionA);
     owner.discard(b.handle, b.key);
     assert.equal(owner.find(c.handle, c.key), c);
   });
 
   it("discard aborts the envelope's signal and every call's own", () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const envelope = owner.create(keyOf(contextA));
+    const envelope = owner.create(sessionA);
     const call = envelope.callSignal();
     owner.discard(envelope.handle, envelope.key);
     assert.equal(envelope.signal().aborted, true);
@@ -167,7 +169,7 @@ describe('InstanceEnvelopes', () => {
 
   it("a call's own signal aborts alone, the envelope's staying live", () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const envelope = owner.create(keyOf(contextA));
+    const envelope = owner.create(sessionA);
     const one = envelope.callSignal();
     const two = envelope.callSignal();
     one.abort();
@@ -181,7 +183,7 @@ describe('InstanceEnvelopes', () => {
     const changes = mock.fn();
     owner.observe(changes);
     assert.equal(owner.holdsState(), false);
-    const envelope = owner.create(keyOf(contextA));
+    const envelope = owner.create(sessionA);
     assert.equal(owner.holdsState(), true);
     owner.claim(envelope.handle, envelope.key);
     assert.equal(owner.holdsState(), false);
@@ -192,15 +194,15 @@ describe('InstanceEnvelopes', () => {
 
   it('dispose lets every envelope and every call go, and empties the owner', async () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const a = owner.create(keyOf(contextA));
-    const b = owner.create(keyOf(contextB));
+    const a = owner.create(sessionA);
+    const b = owner.create(sessionB);
     const callA = a.callSignal();
     await owner.dispose();
     assert.equal(a.signal().aborted, true);
     assert.equal(b.signal().aborted, true);
     assert.equal(callA.signal.aborted, true);
     assert.equal(owner.holdsState(), false);
-    assert.deepStrictEqual(owner.list(keyOf(contextA)), []);
+    assert.deepStrictEqual(owner.list(sessionA), []);
     assert.equal(
       refusalOf(() => owner.find(a.handle, a.key)).code,
       'envelope_unavailable',
@@ -211,7 +213,7 @@ describe('InstanceEnvelopes', () => {
     mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
     try {
       const owner = new InstanceEnvelopes({ keepRawParts: false });
-      const envelope = owner.create(keyOf(contextA));
+      const envelope = owner.create(sessionA);
       mock.timers.tick(7 * 24 * 60 * 60 * 1000);
       assert.equal(owner.find(envelope.handle, envelope.key), envelope);
       assert.equal(envelope.signal().aborted, false);
@@ -222,7 +224,7 @@ describe('InstanceEnvelopes', () => {
 
   it('an arriving execution reserves its envelope: every other call meets envelope_unavailable; released, the envelope is as it was', () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const envelope = owner.create(keyOf(contextA));
+    const envelope = owner.create(sessionA);
     envelope.nextNumber();
     const reserved = owner.reserve(envelope.handle, envelope.key);
     assert.equal(reserved, envelope);

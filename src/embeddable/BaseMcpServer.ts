@@ -94,10 +94,9 @@ import type {
   InstanceBatch,
   OpenBatch,
 } from '../lib/batch/InstanceBatch.js';
-import {
-  type Envelope,
-  type InstanceEnvelopes,
-  sessionKeyOf,
+import type {
+  Envelope,
+  InstanceEnvelopes,
 } from '../lib/batch/InstanceEnvelopes.js';
 import { partsPerEnvelopeOf } from '../lib/batch/phases.js';
 import {
@@ -3051,11 +3050,10 @@ export abstract class BaseMcpServer extends McpServer {
     isError?: true;
   }> {
     const owner = this.envelopes;
-    const key = this.envelopeContext().envelopeKey?.();
-    if (owner === undefined || key === undefined) {
+    if (owner === undefined) {
       throw new ServerRefusal('envelopes_unavailable');
     }
-    const envelope = owner.find(call.handle, key);
+    const envelope = owner.find(call.handle, this.callSessionKey());
     const connection = call.context.connection;
     const kind = isRfcConnection(connection) ? 'rfc' : 'http';
     if (
@@ -3184,13 +3182,15 @@ export abstract class BaseMcpServer extends McpServer {
     handle: unknown,
   ): { envelope: Envelope } | { refused: unknown } {
     const owner = this.envelopes;
-    const key = this.envelopeContext().envelopeKey?.();
-    if (owner === undefined || key === undefined) {
+    if (owner === undefined) {
       return { refused: new ServerRefusal('envelopes_unavailable') };
     }
     try {
       return {
-        envelope: owner.reserve(typeof handle === 'string' ? handle : '', key),
+        envelope: owner.reserve(
+          typeof handle === 'string' ? handle : '',
+          this.callSessionKey(),
+        ),
       };
     } catch (error) {
       return { refused: error };
@@ -3198,24 +3198,17 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The read envelopes of a call's context: the owner, and the call's
-   * session key (spec §4.1) — built from the instance and the request
-   * alone: over Streamable HTTP the instance, its state handle and the
-   * headers' digest; on stdio and SSE the connection context. Nothing
-   * without an owner.
+   * The read envelopes of a call's context: the owner, and the key of the
+   * long session the call runs in (spec §6) — the session alone, whatever
+   * credential headers the request carries; `undefined` outside a long
+   * session. Nothing without an owner.
    */
   private envelopeContext(): Pick<HandlerContext, 'envelopes' | 'envelopeKey'> {
     const owner = this.envelopes;
     if (owner === undefined) return {};
     return {
       envelopes: owner,
-      envelopeKey: () =>
-        sessionKeyOf({
-          transport: this.stateHandleArgument ? 'http' : 'other',
-          instance: this,
-          stateHandle: this.state.handle,
-          context: this.connectionContext,
-        }),
+      envelopeKey: () => this.callSessionKey(),
     };
   }
 

@@ -420,10 +420,10 @@ describe('headerContext(headers): the x-sap-* headers as the source', () => {
     const context = server.context();
     assert.equal(context?.kind, 'built');
     // No session id and no metadata: they were read by nothing (D26 E5).
-    // The headers' digest names the envelope session (#392 spec §4.1).
+    // No digest of the headers either: an envelope belongs to its long
+    // session alone (26.5.1 spec §6).
     assert.deepStrictEqual(Object.keys(context ?? {}).sort(), [
       'kind',
-      'sessionDigest',
       'source',
     ]);
     assert.ok(context?.kind === 'built');

@@ -130,6 +130,7 @@ Granted by the repository owner; nothing else is an exception.
   that ended with no byte of an answer; the CSRF recovery; the credential's renewal after a
   `401`; a stateless syntax check sent again on a temporary session after a CSRF `403` that
   replaced the session.
+- `DebugWait` waits at most `hold_seconds`: default 10, at most 30.
 - The debugger stop sends `stopListener` once more while the listener's open poll has not
   answered: a stop that reaches SAP before the poll leaves the poll holding for its full hold
   (60 s). One retry narrows that race; it is not closed (measured 2026-10-12;

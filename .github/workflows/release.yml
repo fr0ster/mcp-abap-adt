@@ -41,8 +41,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node -e "import('./scripts/ci/release-gate.ts').then((gate) => gate.main())"
 
-  # Not a retest: an advisory published after the pull request's run stops
-  # the release. The lockfile alone is audited (`--package-lock-only`, no
+  # The one release-time check besides provenance: a fresh dependency
+  # advisory audit. It tests no code; an advisory published after the pull
+  # request's run stops the release. The lockfile alone is audited (`--package-lock-only`, no
   # install): any known advisory of moderate severity or above in the whole
   # tree, dev dependencies included.
   audit:

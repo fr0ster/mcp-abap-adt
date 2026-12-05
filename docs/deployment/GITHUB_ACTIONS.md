@@ -16,13 +16,15 @@ checks provenance only.
 `npm run pr:merge -- <n>`. Other contributors open pull requests and push branches only.
 
 **The merge command:** `npm run pr:merge -- <PR number>` (`scripts/ci/pr-merge.sh`), in one fixed
-order: it refuses unless the PR is open, not a draft, from this repository and mergeable; when the
-branch is behind its base it brings it up to date (`gh pr update-branch`, which the ruleset's
-up-to-date rule requires) and waits until GitHub reports the new head; if auto-merge is already
-enabled it disables it; then it enables auto-merge with a merge commit
-(`gh pr merge --auto --merge`) — the `auto_merge_enabled` event, which starts CI on that head — and
-prints the run's URL once it appears (bounded waits of this CLI helper: up to 30 asks, 10 s
-apart). It never pushes from the machine it runs on. **A push to the PR after `pr:merge` leaves
+order: it refuses, changing nothing, unless the PR is open, not a draft, from this repository,
+into the default branch and mergeable; it disables an auto-merge already enabled, so nothing merges
+while the branch moves; when the branch is behind its base it brings it up to date
+(`gh pr update-branch`, which the ruleset's up-to-date rule requires) and waits until GitHub
+reports the new head; it refuses if the head changed again since; then it enables auto-merge with a
+merge commit for exactly that head (`gh pr merge --auto --merge --match-head-commit <head>`) — the
+`auto_merge_enabled` event, which starts CI on it — and prints the run's URL once it appears (bounded waits of this CLI helper: up to 30 asks, 10 s
+apart). It never pushes from the machine it runs on. `src/__tests__/unit/ci/prMerge.test.ts` runs it
+against a scripted `gh`. **A push to the PR after `pr:merge` leaves
 the new head without `merge-ready`, so GitHub does not merge it: run `pr:merge` again.**
 
 **Trigger:** `pull_request` with `types: [auto_merge_enabled]` only. Opening, pushing to,
@@ -37,12 +39,16 @@ workflows a branch runs are main's. The one exception is a branch named `ci/*` t
 change CI, made with the owner's approval. Two checks hold this, with one decision
 (`scripts/ci/workflow-guard.ts`):
 - the git **pre-push hook** (`.husky/pre-push`, installed by `npm run prepare`) fetches
-  `origin/main` and refuses to push a branch whose `.github/workflows/` differs from main's,
-  naming the files — restore them from main, or update the branch if main changed them;
+  `origin/main` and refuses a push to a branch — named by the destination ref, so the `ci/*`
+  exception is the branch pushed to — whose `.github/workflows/` differs from main's, naming the
+  files: restore them from main, or update the branch if main changed them;
 - at merge, ci.yml's **first job, `workflows-from-main`**, compares the merge commit with its
   base and fails the run — every other job needs it, so `merge-ready` cannot be green — when the PR
   changes a workflow and its head branch is not `ci/*`. For any other PR this job is main's own
-  (the PR did not change the file), so the PR cannot remove it.
+  (the PR did not change the file), so the PR cannot remove it; and the guard it runs is the
+  base's copy of `scripts/ci/workflow-guard.ts` (`git show HEAD^1:…`), so the PR cannot change the
+  logic that judges it either. Only when the base has no such file yet — the PR that adds it —
+  does the PR's own copy run, and the log says so.
 
 What remains possible, and is visible in the PR's diff to review: a push with `--no-verify`
 (the hook skipped; the merge-time job still fails it), a branch named `ci/*` without the owner's
@@ -50,10 +56,11 @@ approval, and — because `pull_request` runs the PR's copy of `ci.yml` — a PR
 workflow itself, or adds one with a push trigger and checks or statuses write that posts a check
 named `merge-ready`. Only a separate GitHub App publishing the check would close the last one.
 
-**Only this repository's pull requests run.** Every job but `merge-ready` is guarded by
-`github.event.pull_request.head.repo.full_name == github.repository`: a fork's code never runs.
-`merge-ready` runs always — a skipped required check would count as passing — and its first step
-fails a fork's pull request in plain words.
+**Only this repository's pull requests into the default branch run.** Every job but
+`merge-ready` is guarded by `github.event.pull_request.head.repo.full_name == github.repository &&
+github.event.pull_request.base.ref == github.event.repository.default_branch`: a fork's code never
+runs, and a PR into another base is not checked. `merge-ready` runs always — a skipped required
+check would count as passing — and its first step fails such a pull request in plain words.
 
 **No secret.** The workflow reads none and must never read one. The top-level `permissions` is
 `{}`, each job asks for `contents: read` only, and no checkout persists the token
@@ -81,8 +88,8 @@ meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required
 passing). It succeeds only when every needed job succeeded, so a pull request merges only after
 the run passed on its head. When it succeeds it records the tree the cells
 tested — that of `github.sha`, the commit they checked out (for a pull request GitHub's merge
-commit, not the PR head) — as an artifact named `tested-tree-<tree sha>`, kept 90 days: the
-release gate's binding of the run to the tree the merge carries (below).
+commit, not the PR head) — as an artifact named `tested-tree-<tree sha>`, kept for 90 days from the run (the `retention-days` it asks for; a
+repository or organization setting may shorten it): the release gate's binding of the run to the tree the merge carries (below).
 
 **Every job is capped by `timeout-minutes`** (45 for a test job, 10 for the release job), so a
 hung test ends the run instead of GitHub's 6-hour default.
@@ -161,9 +168,11 @@ provenance only.
 
    A squash or rebase merge, a tag on a branch, a fork's PR, a PR into another base, or a run of
    another event, head or tree is refused, in plain words; an unanswered API call fails with its
-   own message (rerun Release). The artifact is kept 90 days: tag within 90 days of the merge.
-2. `audit` — `npm audit --package-lock-only --audit-level=moderate` (the lockfile, no install):
-   not a retest — an advisory published after the pull request's run stops the release.
+   own message (rerun Release). The artifact lives 90 days from the CI run, not from the merge
+   (and a repository or organization setting may shorten it): tag while it exists.
+2. `audit` — the one release-time check besides `provenance`: a fresh dependency advisory audit,
+   `npm audit --package-lock-only --audit-level=moderate` (the lockfile, no install). It tests no
+   code; an advisory published since the pull request's run stops the release.
 3. `release` — after `provenance` and `audit` pass: creates a GitHub Release for the tag with
    `softprops/action-gh-release` and generated release notes. No package or other file is
    attached.
@@ -194,7 +203,7 @@ holds the workflows, the package scripts and the git hook to this.
 - **Release failed**: if `audit` failed, an advisory appeared since the PR's run: fix it in a new
   pull request. If `provenance` refused, the tag is not the merge commit GitHub made for a PR
   that passed `merge-ready` on the same tree (a squash or rebase merge, a tag on another commit,
-  or an artifact older than its 90 days): tag the merge commit of a PR merged through
+  or an artifact that no longer exists — 90 days from the CI run, or less by a setting): tag the merge commit of a PR merged through
   `npm run pr:merge`.
 
 ## Status badges

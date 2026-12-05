@@ -113,8 +113,10 @@ branches.
    them.
 6. **Merge and tag.** A PR is merged only on the repository owner's explicit instruction for that
    PR: `npm run pr:merge -- <PR number>`. Other contributors open pull requests and push branches
-   only. `pr:merge` brings the branch up to date with `main` and enables auto-merge with a merge
-   commit; that is the one event CI runs on (nothing runs on a push or on `main`), and GitHub
+   only. `pr:merge` refuses a PR that is not open, a draft, a fork's, into another base or not
+   mergeable; disables an auto-merge already enabled; brings the branch up to date with `main`;
+   and enables auto-merge with a merge commit for exactly the head it verified
+   (`--match-head-commit`); that is the one event CI runs on (nothing runs on a push or on `main`), and GitHub
    merges once `merge-ready` is green on the head. A push to the PR after `pr:merge` leaves the
    new head without `merge-ready`, so GitHub does not merge it: run `pr:merge` again. The
    workflows come only from main: a branch never changes `.github/workflows/**` (a `ci/*` branch
@@ -126,7 +128,9 @@ branches.
    git push origin v<version>
    ```
    `release.yml` runs no tests: main changes only through checked merges, so it checks
-   provenance only, and audits the lockfile again.
+   provenance only. Its one other check is a fresh dependency advisory audit of the lockfile
+   (`npm audit --package-lock-only --audit-level=moderate`), which tests no code: an advisory
+   published since the PR's run stops the release.
 
    **Trust model.** The `provenance` job (`scripts/ci/release-gate.ts`) accepts the tag only when
    the tagged commit is on `main`'s first-parent history; it is the two-parent merge commit of a
@@ -135,7 +139,8 @@ branches.
    and `merge-ready` passed and whose artifact `tested-tree-<tree>` names the tag's tree — the
    run tested exactly what the tag holds. A squash or rebase merge (no second parent), a tag on
    another commit, a fork's PR, a stacked PR into another base, or a run of another event, head
-   or tree is refused. The artifact is kept 90 days: tag within 90 days of the merge.
+   or tree is refused. The artifact lives 90 days from the CI run, not from the merge (and a
+   repository or organization setting may shorten it): tag while it exists.
 7. **Publish to npm**, once the Release workflow of the tag has passed — from a clean checkout
    of `main` at the tagged commit:
    ```bash

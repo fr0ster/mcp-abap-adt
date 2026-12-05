@@ -626,6 +626,9 @@ jobs:
         with:
           name: tested-tree-${{ steps.tested.outputs.tree }}
           path: ${{ runner.temp }}/tested-tree.txt
+          # 90 days from this run, not from the merge; a repository or
+          # organization setting may shorten it. The release gate needs it, so
+          # a tag must come while it exists.
           retention-days: 90
           if-no-files-found: error
           # A rerun of this job in the same run uploads the same name again.

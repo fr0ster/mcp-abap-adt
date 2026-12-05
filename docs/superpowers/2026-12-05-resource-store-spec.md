@@ -250,23 +250,27 @@ buffer is unbounded.
 
 ## 8. Header correction
 
-- **Read or write is the operation's, declared** — not read from the failure. The failure does
-  not reliably carry the request method: `IAdtError` has none, and a thrown error may or may not.
-- **The table.** Every `DEFAULT_ADT_HEADERS` operation is marked `read` or `write` in
-  `defaultPairs.ts`. An operation without a mark is a write and fails closed. A type check
-  requires the mark on every operation.
-- **Applied on both paths.** It applies to the direct path (`correctOnce`) and to the batch
-  phase (`correctPhaseParts`).
+- **Read or write comes from the request's method,** carried in the failure itself — never
+  guessed. `IAdtError` already has `request: { method, url }` (interfaces-adt), and adt-clients
+  fills it for most failures. The server reads `request.method` of the failure: the typed field
+  of an `IAdtError`, or `readSafely` on a thrown value.
+- **Upstream first** *(owner: wrap what SAP answered with what we sent)*. Where adt-clients
+  leaves `request` empty — `resolvedRefusal` (`utils/adtResponse.js`), the path of a status the
+  connection resolved instead of rejecting, which is where a `406`/`415` can arrive — it fills
+  it from the request it sent. That ships as an adt-clients patch (49.1.x) before 26.5.1, and
+  26.5.1 depends on it.
+- **The table** *(owner)*:
 
-| SAP answered | The operation | Resent once with the corrected pair | Pair remembered |
+| SAP answered | The request's method | Resent once with the corrected pair | Pair remembered |
 |---|---|---|---|
-| `415` | read or write | yes: SAP refused the body before using it | yes |
-| `406` | read | yes | yes |
-| `406` | write | no: the `406` is the call's answer | yes |
+| `415` | any | yes: SAP refused the body before using it | yes |
+| `406` | `GET`, `HEAD` (a read) | yes | yes |
+| `406` | `POST` (a create), `PUT` (a change), `DELETE`, any other | no: the `406` is the call's answer | yes |
+| `406` | absent | no (fails closed) | yes |
 
-A resend happens only when a corrected pair can be derived and differs from the pair sent, as
-today. This replaces the method-based table the owner confirmed earlier: it implements the
-owner's read/write rule exactly, including the reads that use `POST` (Open 2).
+- **Applied on both paths:** the direct path (`correctOnce`) and the batch phase
+  (`correctPhaseParts`, where the recorded request's method is at hand). A resend happens only
+  when a corrected pair can be derived and differs from the pair sent, as today.
 
 ## 9. RuntimeRunClass
 
@@ -289,7 +293,7 @@ owner's read/write rule exactly, including the reads that use `POST` (Open 2).
 
 ## 10. Docs and migration
 
-- **Docs.** Every place the goal lists, plus `REQUEST_HEADERS.md` (the read/write table),
+- **Docs.** Every place the goal lists, plus `REQUEST_HEADERS.md` (the method table),
   `SECURITY.md` and `DEBUGGER.md`:
   - `SECURITY.md`: the envelope check; global resources are read by every caller who can reach
     the server, so `MCP_RESOURCE_DIR` is shared with them.
@@ -313,7 +317,7 @@ owner's read/write rule exactly, including the reads that use `POST` (Open 2).
   - The store contracts change: they take `SessionKey`, and `list`, `discard` and `endSession`
     are new.
   - `RuntimeRunClass` loses three arguments, and its profile answer changes.
-  - A write answered `406` is no longer resent. A `POST` read answered `406` is.
+  - A request other than `GET`/`HEAD` answered `406` is no longer resent.
   - The read buffer has no default bound.
 
 ## 11. Tests
@@ -363,8 +367,8 @@ Each rule gets a test that fails without it: break the rule, see red, revert.
 - **Other rules.**
   - An envelope is accepted with other credential headers in the same session.
   - The read buffer's three cases.
-  - Every row of the header table, on both paths, and an unmarked operation fails the type
-    check.
+  - Every row of the header table, on both paths, the method read from the failure; a failure
+    without a method is not resent.
   - `RuntimeRunClass` reads no trace list.
 - **Access-policy parity** (from the 26.4.1 review). Direct, script and background calls under
   one mixed allow and deny list reach the same verdict, the new resource tools included.
@@ -375,7 +379,4 @@ Each rule gets a test that fails without it: break the rule, see red, revert.
 
 ## Open for the owner
 
-1. **Header correction by operation, not by method.** The method is not reliably readable from
-   the failure. Marking each of the 229 operations `read` or `write` implements your read/write
-   rule exactly: a `POST` read such as a search or a syntax check is resent on `406`, and a
-   write is never resent. This replaces the method table you confirmed. Agree?
+None.

@@ -62,9 +62,11 @@ loaded into memory before it is refused.
   today also against the destination and credential headers (a digest); that check goes — the
   long session's handle decides, nothing else. The consumer's bound on open envelopes
   (`--batch-open-envelopes`) counts per long session, not per server instance.
-- **State is created only inside a long session,** on every transport, stdio included: writing
-  a resource, starting a script or background run, creating an envelope without a `state_handle`
-  is refused, naming `SessionOpen`.
+- **Where a long session exists (Streamable HTTP), state is created only inside it:** writing a
+  session resource, starting a script or background run, creating an envelope without a
+  `state_handle` is refused, naming `SessionOpen`. On stdio and SSE the server instance stays the
+  owner, as it is for locks and the debugger today; the long session on those transports is a
+  task of its own (owner, 2026-12-05).
 - **The read buffer has no bound by default.** Today it holds 64 MB per instance unless told
   otherwise and drops the entries read longest ago; without `--read-buffer-mb` it keeps what it
   reads, and with it the consumer's bound applies as today.

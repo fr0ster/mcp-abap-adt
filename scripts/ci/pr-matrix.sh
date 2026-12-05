@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the full CI matrix on a pull request — the one way to run it before a
-# merge. Pushes never run it: ci.yml runs the full matrix only on
-# `ready_for_review` (or a dispatch with full=true), and only that run reports
-# `merge-ready`, the check a merge requires.
+# merge. CI never runs on a push: ci.yml runs only on
+# `ready_for_review` (this script) or a manual dispatch, and every run is the
+# full one, reporting `merge-ready`, the check a merge requires.
 #
 #   npm run pr:matrix -- <PR number>
 #
@@ -13,8 +13,8 @@
 #
 # Finding the run: a ci.yml `pull_request` run on the PR's head commit,
 # created after this script marked the PR ready, whose jobs include a
-# full-mode name — `merge-ready` or `build-and-test (os, node)` (a job still
-# waiting on `needs` may not be listed yet); a light run has neither. GitHub needs a few
+# job named `merge-ready` or `build-and-test (os, node)` (a job still
+# waiting on `needs` may not be listed yet). GitHub needs a few
 # seconds to create it, so the script asks up to 30 times, 10 s apart
 # (about five minutes) — a bounded wait of this CLI helper, nothing more.
 set -euo pipefail

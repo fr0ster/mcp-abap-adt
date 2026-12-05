@@ -111,7 +111,7 @@ branches.
 6. **Merge and tag** — after Codex has reviewed the PR's final head, and only with the
    repository owner's approval to merge that PR at its reviewed head, which also authorizes the tag (`AGENTS.md`): keep the change's pull request up
    to date with `main`, then run the full
-   matrix — pushes never run it; `npm run pr:matrix -- <PR number>` does (it marks the PR
+   matrix — CI never runs on a push; `npm run pr:matrix -- <PR number>` does (it marks the PR
    draft, then ready: the `ready_for_review` event runs the four cells, `release-checks` and
    `meaning-vectors` on its head) — and merge once `merge-ready` passes. A push after that run removes
    `merge-ready` from the new head: run `pr:matrix` again. Fetch `origin`, verify the PR is
@@ -125,8 +125,8 @@ branches.
    (`git rev-parse <sha>^{tree}`) is the merge commit's on `main` when the PR was up to date with
    `main` when merged. If `main` moved before the merge, the trees differ: with the owner's
    authorization, dispatch CI with
-   `full=true` on the merge commit (for an existing tag,
-   `gh workflow run ci.yml --ref v<version> -f full=true`), wait for the full run, then rerun
+   CI on the merge commit (for an existing tag,
+   `gh workflow run ci.yml --ref v<version>`), wait for the full run, then rerun
    Release. It runs no tests of its own; it audits the lockfile again.
 
    **Trust model.** The evidence comes only from the run of the pull request merged into the
@@ -139,7 +139,7 @@ branches.
    tree it tested. Merge with a merge commit (`gh pr merge --merge`): the repository
    also allows squash and rebase merges, and their commit has no second parent, so the gate
    fails closed with the dispatch hint — with the owner's authorization, dispatch CI with
-   `full=true` on the tag, then rerun Release.
+   CI on the tag, then rerun Release.
 7. **Publish to npm** — the repository owner alone; an agent prepares and verifies, never
    publishes:
    ```bash
@@ -221,15 +221,13 @@ branches.
 
 ## What the workflows check
 
-- `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`). A **light run**
-  (every pull request event but `ready_for_review`, a dispatch with `full=false`) tests the
-  change on Ubuntu / Node 22 only: `npm ci --ignore-scripts`, Biome lint (root and each
-  package's `lint:check`), build, the type-checks (root and each package's `test:check`) and
-  `npm test`; its checks carry a `light · ` prefix and none satisfies the ruleset. A **full run**
-  (`ready_for_review` — `npm run pr:matrix -- <n>` — and a dispatch with `full=true`, the
-  default) runs four cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for
-  what differs between operating systems, Linux for what differs between Node versions — each
-  the light run's steps plus `npm run test:install`; once, in `release-checks` (Ubuntu / Node 22),
+- `ci.yml` (CI runs only on `ready_for_review` — `npm run pr:matrix -- <n>` — or a manual
+  dispatch, never on a push or any other pull request event). Every run is the full run: four
+  cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for what differs between
+  operating systems, Linux for what differs between Node versions — each with `npm ci
+  --ignore-scripts`, Biome lint (root and each package's `lint:check`), build, the type-checks
+  (root and each package's `test:check`), `npm test` and `npm run test:install`; once, in
+  `release-checks` (Ubuntu / Node 22),
   `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of
   all nineteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
   twelve bins' `--version` and `--help`, and the twelve Docker images built from those tarballs

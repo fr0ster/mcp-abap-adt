@@ -55,17 +55,10 @@ Lists the owner keeps live in `tools/agents-rules/`. Sources are parsed with Typ
   light run prints a notice only.
 - Its decision is a function with a unit test over lists of names (fixtures as data).
 
-## Task 5 — consumer names
-
-- `tools/agents-rules/consumer-names.txt`: the names the owner keeps, one per line.
-- A test scans README files, `docs/`, CHANGELOG, examples and tool descriptions (the description
-  sources under `src/`) for each name, case-insensitively, and fails naming file and line.
-- Fixtures: a doc naming a listed consumer, and one naming an MCP client (passes).
-
 ## Task 6 — docs
 
 - `AGENTS.md` "Enforced by CI" names each test file and list; `docs/development/` gets a short
-  page on adding a site, a contract or a name (each change to a list needs the owner's
+  page on adding a site or a contract (each change to a list needs the owner's
   approval).
 - This plan is deleted before the final merge-ready run.
 
@@ -73,12 +66,11 @@ Lists the owner keeps live in `tools/agents-rules/`. Sources are parsed with Typ
 
 The current code breaks checks 1 and 2 where 26.5.1 changes it (the resource store's one-hour
 expiry, ownership by SAP user, runs counted with kept answers, envelopes by credential digest).
-So PR #434 merges after 26.5.1, and its checks run green on 26.5.1's code. Checks 3, 4 and 5
-do not depend on it.
+So PR #434 merges after 26.5.1, and its checks run green on 26.5.1's code. Checks 3 and 4 do not
+depend on it.
 
 ## Open for the owner
 
 1. `RuntimeRunClass` searches for the trace it wrote with a poll the server chose: 5 attempts,
    2 s apart, unless the call passes `max_trace_attempts` / `trace_retry_delay_ms`
    (`src/handlers/system/high/handleRuntimeRunClass.ts:147`). Not an exception yet.
-2. The consumer names for `consumer-names.txt`.

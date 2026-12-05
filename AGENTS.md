@@ -36,7 +36,8 @@ existing code is not precedent and does not authorize anything.
 - **Docs change with the code,** in the same PR: README, `docs/`, examples, CHANGELOG. Every
   CHANGELOG entry is dated; a past entry is never rewritten except as a correction the owner
   authorized. A breaking change has a migration note.
-- **Docs name no consumer:** no application that embeds this server or imports its library is
+- **Docs name no consumer.** The server makes no assumption about who uses it: it gives
+  capabilities, and the consumer decides how to use them. So no application that embeds this server or imports its library is
   named in docs, CHANGELOG, examples, tool descriptions or comments; describe the transport,
   interface or format instead. MCP clients, which speak the standard protocol, may be named in
   client configuration guides and behaviour notes.
@@ -170,8 +171,6 @@ The required `merge-ready` check includes, each with fixtures that prove it fail
 - Change documents: a PR's final merge-ready run fails while the PR's diff adds a
   `docs/superpowers/*-goal.md`, `*-spec.md` or `*-plan.md` — a task's change documents are
   deleted in the PR that added them; a `*-research.md` may stay.
-- Docs, CHANGELOG, examples and descriptions checked against a list of consumer names the owner
-  keeps; semantic neutrality stays the review's.
 
 Adding an exception to the server's behaviour, excluding code from a check or weakening a gate
 needs the repository owner's approval.

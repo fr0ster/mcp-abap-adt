@@ -62,8 +62,9 @@ loaded into memory before it is refused.
   today also against the destination and credential headers (a digest); that check goes — the
   long session's handle decides, nothing else. The consumer's bound on open envelopes
   (`--batch-open-envelopes`) counts per long session, not per server instance.
-- **The long session on every transport.** stdio and SSE get `SessionOpen` / `SessionClose`
-  (compact `HandlerSession`) and the `state_handle` argument, as Streamable HTTP has them today.
+- **The long session on every transport.** On SSE the client's SSE session is its long session:
+  everything of one client goes in it, and its session id is the long session's identifier — no
+  `SessionOpen` there (owner, 2026-12-05). stdio: see Open questions.
 - **State is created only inside a long session,** on every transport: a lock, a read envelope,
   a debugger session, a session resource, a script or background run — a call that would create
   one without a `state_handle` is refused, naming how to open a long session. Every such state
@@ -136,3 +137,5 @@ right after it, before the 26.5.1 tag.
 - Listing and discarding global resources: who discards one, and whether writing one needs a
   long session.
 - What `RuntimeRunClass` answers to identify its trace without reading the trace list.
+- stdio: is the process (one client) its long session, as the SSE session is, or does stdio get
+  `SessionOpen` and `state_handle`?

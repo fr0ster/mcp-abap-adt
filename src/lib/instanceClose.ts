@@ -91,12 +91,7 @@ const closes = new WeakMap<object, Promise<void>>();
 export function closeInstance(instance: ClosableInstance): Promise<void> {
   const running = closes.get(instance);
   if (running) return running;
-  let retired: RetiredSession | undefined;
-  try {
-    retired = instance.retireSessionKey?.();
-  } catch {
-    // No key to retire: the close goes on.
-  }
+  const retired = instance.retireSessionKey?.();
   latch(instance);
   const written = closeOwnedConnections(instance);
   let cut: Promise<void> = Promise.resolve();

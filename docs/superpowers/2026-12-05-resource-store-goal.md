@@ -60,7 +60,8 @@ loaded into memory before it is refused.
   others' runs and shares their count.
 - **A read envelope belongs to its long session alone.** Over Streamable HTTP it is checked
   today also against the destination and credential headers (a digest); that check goes — the
-  long session's handle decides, nothing else.
+  long session's handle decides, nothing else. The consumer's bound on open envelopes
+  (`--batch-open-envelopes`) counts per long session, not per server instance.
 - **State is created only inside a long session,** on every transport, stdio included: writing
   a resource, starting a script or background run, creating an envelope without a `state_handle`
   is refused, naming `SessionOpen`.

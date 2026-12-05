@@ -85,11 +85,17 @@ export class PoolClosedError extends Error {
   }
 }
 
-/** The `state_handle` of a single `tools/call`; a batch carrying one is refused. */
+/**
+ * The `state_handle` of a single `tools/call`; a batch carrying one is
+ * refused. An empty one is no handle: the call is one without a handle,
+ * for the pool and for the instance alike.
+ */
 export function handleOf(body: JsonValue | undefined): string | undefined {
   const one = (m: JsonValue | undefined): string | undefined => {
     const handle = jsonAt(m, 'params', 'arguments', 'state_handle');
-    return jsonAt(m, 'method') === 'tools/call' && typeof handle === 'string'
+    return jsonAt(m, 'method') === 'tools/call' &&
+      typeof handle === 'string' &&
+      handle !== ''
       ? handle
       : undefined;
   };

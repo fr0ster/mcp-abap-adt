@@ -34,6 +34,7 @@ import { STATE_UNAVAILABLE_WORDS } from '@mcp-abap-adt/lib/state';
 import * as z from 'zod';
 import { LONG_SESSION_REQUIRED_WORDS } from '../../../../src/lib/auth/serverRefusal';
 import { CompactBatchHandlersGroup } from '../../../../src/lib/compact/batch/group';
+import { CompactDebugHandlersGroup } from '../../../../src/lib/compact/debug/group';
 import { CompactLongSessionHandlersGroup } from '../../../../src/lib/compact/longSession/group';
 import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
 import {
@@ -103,6 +104,7 @@ beforeEach(async () => {
       new LongSessionHandlersGroup(placeholder),
       new CompactLongSessionHandlersGroup(placeholder),
       new CompactBatchHandlersGroup(placeholder),
+      new CompactDebugHandlersGroup(placeholder),
       longReadGroup,
     ],
   });
@@ -217,6 +219,30 @@ describe('no handle', () => {
   });
 });
 
+describe('an empty state_handle is no handle', () => {
+  it('a call that creates no state runs as one without a handle; one that creates state is refused long_session_required', async () => {
+    const probed = await s.call('ProbeAdt', { id: 'e1', state_handle: '' });
+    assert.equal(probed.isError, false, probed.text);
+    assert.equal(probed.text, 'e1');
+    assertRequired(await s.call('HandlerLock', { ...LOCK, state_handle: '' }));
+    await turns(10);
+    assert.equal(pool().size(), 0);
+  });
+});
+
+/** The compact debugger's opening operation: a listener check (abap). */
+const CHECK_LISTENER = { kind: 'abap', operation: 'checkListener' };
+const debuggerRequests = () =>
+  sent().filter((r) => r.url.includes('/debugger'));
+const DEBUG_STATE_HELD = 'this server holds a debug state';
+
+describe('the compact debugger opens its debug state', () => {
+  it('without a handle: refused long_session_required, nothing sent', async () => {
+    assertRequired(await s.call('HandlerDebugSession', CHECK_LISTENER));
+    assert.deepStrictEqual(sent(), []);
+  });
+});
+
 for (const form of ['argument', 'header'] as const) {
   describe(`a handle (${form})`, () => {
     it('an unknown handle: unavailable, nothing sent, nothing run', async () => {
@@ -286,6 +312,25 @@ for (const form of ['argument', 'header'] as const) {
       assert.equal(new Set(sent().map((r) => r.session)).size, 1);
       await turns(10);
       assert.equal(pool().size(), 1, 'the session outlives its lock');
+    });
+
+    it("inside a long session the compact debugger's opening operation reaches the debugger: not refused, its request sent", async () => {
+      const handle = await open();
+      const checked = await callWith(
+        form,
+        'HandlerDebugSession',
+        handle,
+        CHECK_LISTENER,
+      );
+      assert.ok(
+        !checked.text.includes(DEBUG_STATE_HELD),
+        `refused by the instance's state: ${checked.text}`,
+      );
+      assert.ok(!checked.text.includes(LONG_SESSION_REQUIRED_WORDS));
+      assert.ok(
+        debuggerRequests().length > 0,
+        `no debugger request: ${checked.text}`,
+      );
     });
 
     it('inside a long session a long read runs in the background by default; background false in the call', async () => {

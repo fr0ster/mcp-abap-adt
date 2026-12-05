@@ -154,6 +154,12 @@ describe('handleFrom', () => {
     assert.equal(handleFrom({}, call()), undefined);
   });
 
+  it('an empty argument is absent: the call is one without a handle', () => {
+    assert.equal(handleFrom({}, call('')), undefined);
+    assert.equal(handleFrom({ 'x-mcp-state-handle': '' }, call('')), undefined);
+    assert.equal(handleFrom({ 'x-mcp-state-handle': 'H' }, call('')), 'H');
+  });
+
   it('an empty header is absent', () => {
     assert.equal(handleFrom({ 'x-mcp-state-handle': '' }, call('A')), 'A');
     assert.equal(handleFrom({ 'x-mcp-state-handle': '' }, call()), undefined);

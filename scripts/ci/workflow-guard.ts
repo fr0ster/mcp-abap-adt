@@ -56,7 +56,9 @@ export function decide(branch: string, changed: string[]): GuardVerdict {
 /** Runs a program, its stdout as text; undefined when it fails. */
 export type Run = (program: string, args: string[]) => string | undefined;
 
-const ZERO = /^0+$/;
+/** git's all-zero object name: a ref deleted by the push. */
+const isZeroSha = (sha: string): boolean =>
+  sha !== '' && [...sha].every((char) => char === '0');
 
 const lines = (output: string): string[] =>
   output
@@ -76,7 +78,7 @@ export function prePush(pushed: string, run: Run): GuardVerdict {
   const branches: { name: string; sha: string }[] = [];
   for (const line of lines(pushed)) {
     const [, localSha = '', remoteRef = ''] = line.split(' ');
-    if (!remoteRef.startsWith('refs/heads/') || ZERO.test(localSha)) continue;
+    if (!remoteRef.startsWith('refs/heads/') || isZeroSha(localSha)) continue;
     branches.push({
       name: remoteRef.slice('refs/heads/'.length),
       sha: localSha,

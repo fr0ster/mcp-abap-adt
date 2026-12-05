@@ -137,7 +137,8 @@ function releaseRunOf(
 ): ReleaseRun | null | undefined {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(answer);
+    const value: unknown = JSON.parse(answer);
+    parsed = value;
   } catch {
     return undefined;
   }

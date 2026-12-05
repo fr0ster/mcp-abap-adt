@@ -1,5 +1,9 @@
 # MCP ABAP ADT - Development Guide
 
+The rules every agent follows are in `AGENTS.md`; they win where this file differs.
+
+@AGENTS.md
+
 ## Testing
 
 ### Integration Tests

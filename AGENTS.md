@@ -33,8 +33,10 @@ existing code is not precedent and does not authorize anything.
 - **Docs change with the code,** in the same PR: README, `docs/`, examples, CHANGELOG. Every
   CHANGELOG entry is dated; a past entry is never rewritten except as a correction the owner
   authorized. A breaking change has a migration note.
-- **Docs name no consumer:** no product that embeds this server or builds on it is named in docs,
-  examples, tool descriptions or comments; describe the transport, interface or format instead.
+- **Docs name no consumer:** no application that embeds this server or imports its library is
+  named in docs, CHANGELOG, examples, tool descriptions or comments; describe the transport,
+  interface or format instead. MCP clients, which speak the standard protocol, may be named in
+  client configuration guides and behaviour notes.
 - **Never bypass a gate:** no `git stash`, no `--no-verify` or any other way of skipping hooks or
   required CI checks.
 - **Dependencies from the npm registry only,** as semver ranges: no `file:`, `link:`, `npm link`,
@@ -50,23 +52,30 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
 
 - **Before such state is built, the approved spec defines** the handle it belongs to,
   storage, lifetime, listing and discarding.
-  The implementation adds no default the spec does not state.
+  The implementation adds no default the spec does not state, and a spec adds no limit or
+  exception of its own: those are the owner's alone (Exceptions).
 - **The server does not identify state by the MCP transport session,** a cookie or connection
   affinity. A later call names it by an explicit handle (opaque, cryptographically random, at
   least 128 bits) that the creating tool returns.
 - **One server instance serves one MCP session,** with its own SAP connections. State that
   crosses sessions lives in an object the host creates and hands to the instances, never in an
   unscoped module global.
-- **State is isolated by the long session's handle.** The handle is the owner: whoever presents
-  it continues that state, and no other handle reaches it. An unknown handle and another
-  session's get the same answer. The handle is a bearer secret; protecting it (HTTPS, isolated
-  callers, no traces on a shared machine) is the deployer's, as `SECURITY.md` says.
-- **Nothing expires by time.** No TTL, no idle expiry, no deadline, no age-based clean-up —
+- **State is isolated by the long session's handle** (`state_handle`). That handle is the owner:
+  whoever presents it continues the long session, and there is no other check of who is calling.
+  Every handle a long session's call creates — a resource, a script or background run, a read
+  envelope, a lock, a debugger session — belongs to that long session; presented with another
+  long session's handle it reads exactly as an unknown one. The handle is a bearer secret;
+  protecting it (HTTPS, isolated callers, no traces on a shared machine) is the deployer's, as
+  `SECURITY.md` says.
+- **Nothing expires by time,** except as listed under Exceptions. No TTL, no idle expiry, no deadline, no age-based clean-up —
   whether by timer or by comparing timestamps. State ends by an explicit tool, the host, SAP, or
   the process ending.
-- **The handle's holder can list and discard its state.** Nothing is evicted or silently lost.
-- **A store of such state is a contract.** The shipped implementation sets no count or quota; a
-  consumer that needs one implements the contract itself.
+- **Every kind of such state has tools to list and discard it,** for the long session that holds
+  it. Nothing is evicted or silently lost.
+- **A store of such state is a contract.** The shipped implementation sets no count or quota of
+  its own. A consumer that needs one gives it where the server takes it as configuration (such
+  as the open read envelopes per instance), or implements the contract itself. A bound on how
+  many runs execute at once is not a quota on what is stored.
 
 ## Configuration and limits
 
@@ -75,8 +84,8 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
   configuration or policy. The server infers nothing it was not told (not the system kind, not
   the connection type).
 - **Every limit is the consumer's or SAP's.** The server sets no bound of its own — not on a
-  read, an answer, parallelism or the state it keeps; a limit applies only when the consumer
-  gives it, or when it is listed under Exceptions.
+  read, an answer, parallelism or the state it keeps; a limit applies only when SAP imposes it,
+  the consumer gives it, or it is listed under Exceptions.
 - **No automatic retry** unless the consumer configured it or it is listed under Exceptions. A
   refused SAP logon is never retried.
 
@@ -96,9 +105,9 @@ These bind development, testing and investigation; they are not behaviour of the
 
 Granted by the repository owner; nothing else is an exception.
 
-- On HTTP and SSE, held state (long session, locks, debugger,
-  read envelopes) ends when the user has not called for the idle bound: `--state-idle-minutes`,
-  at least 30, default 30. An HTTP or SSE server serves many users, so forgotten state must end;
+- On HTTP and SSE, a long session's held state (locks, debugger, read envelopes) ends when no
+  call of that long session has arrived for the idle bound: `--state-idle-minutes`, at least 30,
+  default 30; a call in flight pauses it. stdio has no idle bound. An HTTP or SSE server serves many users, so forgotten state must end;
   stdio is started by one user, and its state ends with that user's client.
 - The debugger stop sends `stopListener` once more while the listener's open poll has not
   answered: a stop that reaches SAP before the poll leaves the poll holding for its full hold
@@ -106,23 +115,28 @@ Granted by the repository owner; nothing else is an exception.
   `docs/user-guide/DEBUGGER.md`).
 - The size of one stored resource is bounded so that one write cannot exhaust the server process:
   4 MiB by default, which the operator's configuration can raise.
-- Script runs and background runs: at most 16 running at once per handle; an ended run whose
-  answer is kept does not count.
+- Script runs: at most 16 executing at once per long session; background runs: the same, counted
+  separately. A run counts from its start until it has ended; an ended run whose answer is kept
+  does not count.
 
 ## Enforced by CI
 
 The required `merge-ready` check includes, each with fixtures that prove it fails:
 
 - A scan of production source for timers, timeouts and time-based expiry (constants, timestamp
-  comparisons that end state), with exceptions keyed to the exact site and listed above.
-- A shared compliance suite every store of caller-visible state is registered in: owner
-  isolation by handle, unknown versus foreign handle, listing, discarding, no loss over time. A store not
-  registered fails the check.
+  comparisons that end state), with exceptions keyed to the exact site and listed above. A
+  consumer-given or SAP-given time is passed through, never a constant of the server's. The
+  scan catches the known forms; review covers the rest.
+- A shared compliance suite for every store of caller-visible state: isolation by long session,
+  unknown versus foreign handle, listing, discarding, no loss over time, no quota of its own. The
+  store contracts are listed in one file; a class implementing a listed contract that the suite
+  does not run fails the check.
 - Manifest and lockfile validation: registry-only ranges, links only between this repository's
   packages.
-- Change documents of a task are absent from the tree of its final merge-ready run.
-- Docs, examples and descriptions checked against a list of consumer names the owner keeps;
-  semantic neutrality stays the review's.
+- Change documents: a PR's final merge-ready run fails while the PR's diff adds a file under
+  `docs/superpowers/` — a task's goal, spec and plan are deleted in the PR that added them.
+- Docs, CHANGELOG, examples and descriptions checked against a list of consumer names the owner
+  keeps; semantic neutrality stays the review's.
 
-Adding an exception, excluding code from a check or weakening a gate needs the repository owner's
-approval.
+Adding an exception to the server's behaviour, excluding code from a check or weakening a gate
+needs the repository owner's approval.

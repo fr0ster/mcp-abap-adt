@@ -11,7 +11,8 @@ in the normal flow — and the release tests nothing again. A rerun, or a base t
 the merge (then CI is dispatched with `full=true` on the merge commit), tests again.
 
 **Trigger:** every pull request (`opened`, `synchronize`, `reopened`, `ready_for_review`;
-marking a PR draft starts no run); manual dispatch with boolean `full` (default: `true`). A push to `main`
+marking a PR draft starts no run); manual dispatch with boolean `full` (default: `true`) — on a merged commit (release recovery)
+only with the repository owner's authorization (`AGENTS.md`). A push to `main`
 or `develop` runs no CI: the pull request's run already tested the PR merged into its base,
 the tree the merge lands.
 

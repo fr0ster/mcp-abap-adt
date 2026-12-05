@@ -71,7 +71,8 @@ is sent. An ABAP start answers the ids and the identity in force beside the hand
   [Security](../../SECURITY.md#credentials-sessions-and-state-handles). The
   server's own log lines never carry it.
 
-There is no owner and no limit of the server's own: what bounds parallel debug
+The handle is the owner, with no check of who is calling beside it, and there is no limit of
+the server's own: what bounds parallel debug
 sessions is the SAP system's listener conflict (next section).
 
 ## The SAP ids, and when to share one

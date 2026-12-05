@@ -8,9 +8,9 @@ import { assertMatchObject } from '../../../../src/__tests__/helpers/assertions'
  * it"): every request is an MCP session of its own, so a batch is the pooled
  * instance's, and the client's calls reach it by the instance's handle — the
  * `x-mcp-state-handle` request header first, else the `tools/call`'s
- * `state_handle` argument, which the debugger tools keep. `HandlerBatch` begin holds
- * state and answers the handle; a call without it reaches a new instance,
- * where no batch is open. Every call goes over real HTTP to a server whose
+ * `state_handle` argument, which the debugger tools keep. `HandlerBatch` begin
+ * runs inside a long session (spec §1.2) and answers its handle; a call
+ * without it reaches a new instance, where no batch is open. Every call goes over real HTTP to a server whose
  * per-request connections talk to the ADT stand-in; the envelope is answered
  * part by part, each part naming the inner request it answers.
  */
@@ -24,6 +24,7 @@ import {
   innerRequests,
 } from '../../../../src/__tests__/helpers/batchEnvelope';
 import { CompactBatchHandlersGroup } from '../../../../src/lib/compact/batch/group';
+import { CompactLongSessionHandlersGroup } from '../../../../src/lib/compact/longSession/group';
 import { InstancePool } from '../InstancePool.js';
 import {
   basicHeaders,
@@ -76,6 +77,7 @@ beforeEach(async () => {
       echoGroup,
       new CompactReadOnlyHandlersGroup(placeholder),
       new CompactBatchHandlersGroup(placeholder),
+      new CompactLongSessionHandlersGroup(placeholder),
     ],
   });
   // Each part answers `200` with the inner request it answers, so an answer
@@ -118,8 +120,29 @@ const withHeader = (handle: string) => ({
   'x-mcp-state-handle': handle,
 });
 
+/** A long session opened: its handle. */
+async function session(): Promise<string> {
+  const opened = await s.call('HandlerSession', { action: 'open' });
+  assert.equal(opened.isError, false);
+  return (JSON.parse(opened.text) as { state_handle: string }).state_handle;
+}
+
+/** `HoldState` inside a long session of its own: the session's handle. */
+async function held(id: string): Promise<string> {
+  const handle = await session();
+  const answer = await s.call('HoldState', { id }, withHeader(handle));
+  assert.equal(answer.isError, false);
+  assert.equal(answer.text, handle);
+  return handle;
+}
+
 async function begin(): Promise<string> {
-  const begun = await s.call('HandlerBatch', { action: 'begin' });
+  const handle = await session();
+  const begun = await s.call(
+    'HandlerBatch',
+    { action: 'begin' },
+    withHeader(handle),
+  );
   assert.equal(begun.status, 200);
   assert.equal(begun.isError, false);
   const answer = JSON.parse(begun.text) as {
@@ -127,13 +150,13 @@ async function begin(): Promise<string> {
     state_handle: string;
   };
   assert.equal(answer.batch, 'on');
-  assert.equal(typeof answer.state_handle, 'string');
+  assert.equal(answer.state_handle, handle);
   return answer.state_handle;
 }
 
 it('the header routes to the pooled instance, ahead of the tools/call argument', async () => {
-  const a = (await s.call('HoldState', { id: 'A' })).text;
-  const b = (await s.call('HoldState', { id: 'B' })).text;
+  const a = await held('A');
+  const b = await held('B');
   assert.notEqual(a, b);
   assert.equal(poolSize(), 2);
 
@@ -153,7 +176,7 @@ it('the header routes to the pooled instance, ahead of the tools/call argument',
 });
 
 it("a debugger tool's argument still routes", async () => {
-  const a = (await s.call('HoldState', { id: 'A' })).text;
+  const a = await held('A');
   // No header: the `state_handle` argument, as the debugger tools send it.
   assert.equal((await s.call('EchoHandle', { state_handle: a })).text, a);
   // The state's own tool, by its argument: the complete stop reaches it.
@@ -162,9 +185,9 @@ it("a debugger tool's argument still routes", async () => {
   await until(() => poolSize() === 0);
 });
 
-it('HandlerBatch begin holds state and answers the handle; a later call with the header is recorded there', async () => {
+it("HandlerBatch begin inside a long session answers the session's handle; a later call with the header is recorded there", async () => {
   const handle = await begin();
-  // It holds state: the instance stays in the pool between requests.
+  // The long session: the instance stays in the pool between requests.
   assert.equal(poolSize(), 1);
 
   const recorded = await s.call(

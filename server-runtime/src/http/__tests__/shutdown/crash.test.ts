@@ -45,7 +45,7 @@ for (const [event, args] of [
     ),
     async () => {
       // A pooled instance keeps its connections past its request.
-      assert.equal((await s.call('HoldState', { id: 'P' })).isError, false);
+      assert.equal((await s.holdState('P')).isError, false);
       setTimeout(() => s.processLike.emit(event, ...args), 0);
       assert.equal(await s.exited, 1);
       assert.deepStrictEqual(ownedConnections(), []);

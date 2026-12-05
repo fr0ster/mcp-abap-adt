@@ -4,8 +4,9 @@ import * as z from 'zod';
 /**
  * Compact's lock chain over Streamable HTTP: every request is an MCP session
  * of its own, and a lock lives in the SAP session that took it until its
- * UNLOCK or that session's logoff. So `HandlerLock` keeps its handle as the
- * pooled instance's state and answers the instance's `state_handle`; the
+ * UNLOCK or that session's logoff. A lock is taken only inside a long
+ * session (spec §1.2): `HandlerLock` keeps its handle as the session
+ * instance's state and answers the session's `state_handle`; the
  * write and the unlock reach that instance — and its SAP session — by the
  * `x-mcp-state-handle` header, and are refused, sending nothing, under a
  * lock the instance they reached does not hold. A request of the same
@@ -16,12 +17,12 @@ import * as z from 'zod';
 
 import { CompactModifyHandlersGroup } from '@mcp-abap-adt/compact-modify';
 import type { HandlerContext, IHandlerGroup } from '@mcp-abap-adt/lib/handlers';
+import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
 import {
   basicHeaders,
   type HttpStand,
   httpStand,
   turns,
-  until,
 } from './shutdown/harness';
 
 const placeholder = { connection: undefined } as unknown as HandlerContext;
@@ -88,7 +89,12 @@ const UPDATE = {
 beforeEach(async () => {
   mock.method(console, 'error', () => {});
   s = await httpStand({
-    groups: [new CompactModifyHandlersGroup(placeholder), loseGroup, echoGroup],
+    groups: [
+      new CompactModifyHandlersGroup(placeholder),
+      new LongSessionHandlersGroup(placeholder),
+      loseGroup,
+      echoGroup,
+    ],
   });
 });
 
@@ -107,8 +113,13 @@ const withHeader = (
   'x-mcp-state-handle': handle,
 });
 
+/** A long session opened, and the lock taken inside it. */
 async function lock(): Promise<{ lockHandle: string; stateHandle: string }> {
-  const locked = await s.call('HandlerLock', LOCK);
+  const opened = await s.call('SessionOpen', {});
+  assert.equal(opened.isError, false);
+  const session = (JSON.parse(opened.text) as { state_handle: string })
+    .state_handle;
+  const locked = await s.call('HandlerLock', LOCK, withHeader(session));
   assert.equal(locked.status, 200);
   assert.equal(locked.isError, false);
   const answer = JSON.parse(locked.text) as {
@@ -116,11 +127,11 @@ async function lock(): Promise<{ lockHandle: string; stateHandle: string }> {
     state_handle: string;
   };
   assert.notEqual(answer.lock_handle, '');
-  assert.equal(typeof answer.state_handle, 'string');
+  assert.equal(answer.state_handle, session);
   return { lockHandle: answer.lock_handle, stateHandle: answer.state_handle };
 }
 
-it('lock, update, unlock over three requests with the header: one SAP session, the state ends at the UNLOCK', async () => {
+it('lock, update, unlock over three requests with the header: one SAP session; the lock ends at the UNLOCK, the long session does not', async () => {
   const { lockHandle, stateHandle } = await lock();
   assert.equal(poolSize(), 1);
 
@@ -145,15 +156,16 @@ it('lock, update, unlock over three requests with the header: one SAP session, t
   assert.equal(puts()[0]?.session, session);
   assert.equal(unlocks()[0]?.session, session);
   assert.ok(puts()[0]?.url.includes(`lockHandle=${lockHandle}`));
-  // Nothing held after the UNLOCK: the instance leaves the pool.
-  await until(() => poolSize() === 0);
+  // The lock ended at the UNLOCK; the long session keeps the instance.
+  await turns(10);
+  assert.equal(poolSize(), 1);
 });
 
 // The spec's words (§1), copied here, never imported: the test is the copy.
 const NOT_HELD_WORDS =
   'lock_handle is not held by this instance: send the state_handle HandlerLock answered as the state_handle argument (or in the x-mcp-state-handle header)';
 
-it('lock, update, unlock over three requests with the state_handle argument alone, no header: one SAP session, the state ends at the UNLOCK', async () => {
+it('lock, update, unlock over three requests with the state_handle argument alone, no header: one SAP session; the lock ends at the UNLOCK', async () => {
   const { lockHandle, stateHandle } = await lock();
   assert.equal(poolSize(), 1);
 
@@ -179,7 +191,8 @@ it('lock, update, unlock over three requests with the state_handle argument alon
   assert.equal(puts()[0]?.session, session);
   assert.equal(unlocks()[0]?.session, session);
   assert.ok(puts()[0]?.url.includes(`lockHandle=${lockHandle}`));
-  await until(() => poolSize() === 0);
+  await turns(10);
+  assert.equal(poolSize(), 1);
 });
 
 it('the declared state_handle routes the call and reaches no handler that does not declare it: the handler gets the arguments it got before', async () => {
@@ -258,7 +271,8 @@ it('a request with another credential (a renewed token) works on the held connec
   assert.equal(unlocks().length, 1);
   assert.equal(unlocks()[0]?.session, session);
   assert.equal(unlocks()[0]?.authorization, 'Bearer renewed-token');
-  await until(() => poolSize() === 0);
+  await turns(10);
+  assert.equal(poolSize(), 1);
 });
 
 it('a session SAP lost takes its locks with it: the write on the replacement session is refused, sending nothing', async () => {

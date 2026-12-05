@@ -85,7 +85,7 @@ it('without state: the dropped request’s tool runs to its end with no logoff u
 });
 
 it('a pooled instance holding state: the dropped request’s tool runs to its end, and the instance keeps its connections in the pool', async () => {
-  const held = await s.call('HoldState', { id: 'P' });
+  const held = await s.holdState('P');
   assert.equal(held.isError, false);
   const hold = s.standIn.hold((r) => isUpdateOf('P1')(r.url));
   const call = droppable('LockedUpdate', {

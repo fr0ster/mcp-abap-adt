@@ -22,6 +22,7 @@ import type { AddressInfo } from 'node:net';
 import type { IHttpApplication } from '@mcp-abap-adt/lib/embeddable';
 import {
   CompositeHandlersRegistry,
+  type HandlerContext,
   type HandlerEntry,
 } from '@mcp-abap-adt/lib/handlers';
 import {
@@ -37,6 +38,7 @@ import {
   PROBE_PATH,
   probeGroup,
 } from '../../../../src/__tests__/helpers/adtStandIn';
+import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
 import { StreamableHttpServer } from '../StreamableHttpServer.js';
 
 /** A part that holds the instance's state: the pool keeps the instance. */
@@ -67,6 +69,8 @@ const heldTools: HandlerEntry[] = [
       description: 'holds state and probes',
       inputSchema: z.object({ id: z.string() }),
     } as never,
+    // Held state: over Streamable HTTP only inside a long session.
+    createsState: true,
     call: (async (ctx: Ctx, args: { id: string }) => {
       ctx.state.attach(new HeldPart());
       await ctx.connection.makeAdtRequest({
@@ -95,7 +99,12 @@ const heldTools: HandlerEntry[] = [
   },
 ];
 
-const registry = new CompositeHandlersRegistry([probeGroup(heldTools)]);
+const registry = new CompositeHandlersRegistry([
+  probeGroup(heldTools),
+  new LongSessionHandlersGroup({
+    connection: undefined,
+  } as unknown as HandlerContext),
+]);
 
 let standIn: AdtStandIn;
 let server: Server;
@@ -258,11 +267,16 @@ describe('nothing is shared across requests', () => {
   });
 
   it("a call routed by state_handle to a kept instance builds its connection from its own headers, not the instance's first request", async () => {
+    const opened = await call(basic('USER_A', 'pass-a'), 'SessionOpen', {});
+    const session = (JSON.parse(opened.text) as { state_handle: string })
+      .state_handle;
     const held = await call(basic('USER_A', 'pass-a'), 'HoldAndProbe', {
       id: 'h1',
+      state_handle: session,
     });
     assert.equal(held.isError, false);
     const handle = held.text;
+    assert.equal(handle, session);
     assert.equal(standIn.authorizationOf('h1'), basicOf('USER_A', 'pass-a'));
 
     const routed = await call(basic('USER_B', 'pass-b'), 'HeldProbe', {

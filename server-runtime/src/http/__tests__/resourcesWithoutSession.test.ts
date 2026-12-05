@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
  *
  * Runs in `npm test` over real sockets; temporary directories, no system.
  */
+import type { IResourceStore } from '@mcp-abap-adt/lib/embeddable';
+import type { SessionKey } from '@mcp-abap-adt/lib/state';
 import { stand } from '../../../../src/__tests__/unit/scriptRuns/runHarness';
 import { standaloneResourceStore } from '../../resourceStore';
 import {
@@ -24,16 +26,38 @@ import {
 
 let s: HttpStand;
 let root: string;
+/** The key every `list` of the store was asked with, in order. */
+let listedWith: Array<string | undefined>;
+/** The key of every write, in order. */
+let writtenWith: SessionKey[];
+/** The store the host's own registry ends (no registry given). */
+let inner: IResourceStore;
 
 beforeEach(async () => {
   mock.method(console, 'error', () => {});
   root = await mkdtemp(join(tmpdir(), 'mcp-test-http-resources-'));
   await mkdir(join(root, 'operator'));
   await writeFile(join(root, 'operator', 'report.js'), 'return 5;');
-  const resources = standaloneResourceStore({
+  const store = standaloneResourceStore({
     directory: join(root, 'dir'),
     scriptDirectory: join(root, 'operator'),
   });
+  listedWith = [];
+  writtenWith = [];
+  inner = store;
+  const resources: IResourceStore = {
+    write: (key, input) => {
+      writtenWith.push(key);
+      return store.write(key, input);
+    },
+    read: (key, uri) => store.read(key, uri),
+    list: (key) => {
+      listedWith.push(key);
+      return store.list(key);
+    },
+    discard: (key, uri) => store.discard(key, uri),
+    endSession: (key) => store.endSession(key),
+  };
   s = await httpStand({
     server: { scriptRunOwner: Object.assign(stand().owner, { resources }) },
   });
@@ -155,3 +179,71 @@ for (const form of ['argument', 'header'] as const) {
     });
   });
 }
+
+describe('a call without a handle on an instance whose long session is open', () => {
+  it('reaches no session: the store is asked with no key', async () => {
+    // A JSON-RPC batch without a handle: SessionOpen opens a long session on
+    // the instance the batch landed on, and the next call of the same
+    // request still carries no handle (spec §1.2) — it is outside the
+    // session, though the instance now holds one.
+    const response = await fetch(s.url, {
+      method: 'POST',
+      headers: {
+        ...basicHeaders(s.standIn.url),
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify([
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'SessionOpen', arguments: {} },
+        },
+        {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name: 'ListResources', arguments: {} },
+        },
+      ]),
+    });
+    assert.equal(response.status, 200);
+    const answers: Array<{ id: number; result: { isError?: boolean } }> =
+      JSON.parse(await response.text());
+    assert.equal(answers.find((a) => a.id === 1)?.result.isError, undefined);
+    assert.equal(answers.find((a) => a.id === 2)?.result.isError, undefined);
+    assert.deepEqual(listedWith, [undefined]);
+  });
+});
+
+describe("the host's own registry ends the store", () => {
+  it('SessionClose drops the session resources; the global ones stay', async () => {
+    const handle = await open();
+    await s.call('WriteResource', { text: 'session', state_handle: handle });
+    const global = json(
+      (
+        await s.call('WriteResource', {
+          kind: 'script',
+          text: 'return 1',
+          state_handle: handle,
+        })
+      ).text,
+    );
+    const [key] = writtenWith;
+    assert.ok(key !== undefined);
+    assert.equal((await inner.list(key)).length, 2);
+    const closed = await s.call('SessionClose', { state_handle: handle });
+    assert.equal(closed.isError, false, closed.text);
+    // The session's end runs after the close's answer: waited for by turns.
+    let left = await inner.list(key);
+    for (let i = 0; i < 500 && left.length !== 1; i += 1) {
+      await turns(5);
+      left = await inner.list(key);
+    }
+    assert.deepEqual(
+      left.map((ref) => ref.uri),
+      [global.uri],
+    );
+  });
+});

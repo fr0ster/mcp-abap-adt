@@ -20,7 +20,8 @@
  * 1. **Reach** (`reach`): `lstat` of the configured directory and of the
  *    subdirectory, each a directory (not a link) whose device and inode are
  *    the recorded ones.
- * 2. The entry's path is the resolved directory, the fixed subdirectory
+ * 2. The entry's path is the configured directory (made absolute against
+ *    the working directory, never normalised), the fixed subdirectory
  *    name and a checked 32-hex id — nothing else from a caller.
  * 3. The entry is opened with `O_NOFOLLOW` (a link in its place is refused
  *    by the kernel), created with `O_CREAT | O_EXCL | O_NOFOLLOW`.
@@ -32,13 +33,20 @@
  * Steps 1 and 5 bracket the lookup: a subdirectory swapped for a link (or
  * another directory) before an operation fails step 1, and one swapped
  * during it and left so fails step 5 — nothing is read, written or removed;
- * the answer is `resource_store_unavailable`. A file opened through a
- * swapped subdirectory whose swap was undone in the same operation is not
- * the entry the restored subdirectory holds, so step 4 fails, unless the
- * entry is the same file (a hard link), which is then an entry of the
- * recorded subdirectory. Node has no `openat`; this bracket is what path
- * calls and `fstat` establish without one.
+ * the answer is `resource_store_unavailable`.
+ *
+ * **Residual — what this does not catch.** A swap made after step 1 and
+ * undone before step 5 is not seen: the entry's `lstat` (step 4) goes
+ * through the same swapped path as the open, so both name the same foreign
+ * file and agree. In that window a read can reach a foreign `<id>.json`, a
+ * write can create and write a file in a foreign directory, and a discard
+ * can unlink a foreign `<id>.json`. It takes rename rights in the
+ * configured directory (or in its parent, for the directory itself): write
+ * permission there, which only whoever already owns the directory has.
+ * The files are that one user's: the owner accepted this residual
+ * (2026-12-05) — no `openat` mechanism and no further re-check.
  */
+
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
 import { type BigIntStats, constants, lstatSync, mkdirSync } from 'node:fs';
@@ -49,7 +57,7 @@ import {
   readdir,
   unlink,
 } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, sep } from 'node:path';
 import {
   DEFAULT_RESOURCE_MAX_MB,
   type IResourceStore,
@@ -243,6 +251,16 @@ function createdWhenMissing(path: string, recursive: boolean): void {
   }
 }
 
+/**
+ * `name` under `directory`, joined by text: `path.join` would normalise
+ * `link/..` lexically, which is not what the file system does.
+ */
+function under(directory: string, name: string): string {
+  return directory.endsWith(sep) || directory.endsWith('/')
+    ? directory + name
+    : directory + sep + name;
+}
+
 /** The 32 lowercase hex of a written resource's URI, checked before any path is built. */
 function resourceId(uri: string): string | undefined {
   if (
@@ -284,12 +302,20 @@ export class FileResourceStore {
   constructor(directory: string, options: ResourceStoreOptions = {}) {
     this.bound = boundOf({ ...options });
     this.recordMax = recordMaxBytes(this.bound.bytes);
-    const path = resolve(directory);
+    // Absolute, as configured: no lexical normalisation, so `link/..` keeps
+    // the meaning the file system gives it.
+    // A trailing separator would make `lstat` follow a link in the last
+    // component: it is dropped.
+    let given = directory;
+    while (given.length > 1 && (given.endsWith(sep) || given.endsWith('/'))) {
+      given = given.slice(0, -1);
+    }
+    const path = isAbsolute(given) ? given : under(process.cwd(), given);
     try {
       createdWhenMissing(path, true);
       this.root = recordedDirectory(path);
       const subdirectory = (kind: StoredKind): RecordedDirectory => {
-        const sub = join(path, SUBDIRECTORIES[kind]);
+        const sub = under(path, SUBDIRECTORIES[kind]);
         createdWhenMissing(sub, false);
         return recordedDirectory(sub);
       };
@@ -334,7 +360,7 @@ export class FileResourceStore {
     const record = newRecord(input, 'global');
     const id = record.uri.slice(RESOURCE_URI_PREFIX.length);
     const sub = await this.reach(kind);
-    const path = join(sub.path, `${id}.json`);
+    const path = under(sub.path, `${id}.json`);
     const handle = await open(
       path,
       constants.O_WRONLY |
@@ -343,6 +369,9 @@ export class FileResourceStore {
         (constants.O_NOFOLLOW ?? 0),
       0o600,
     );
+    // A failure from here on can leave an empty or partial `<id>.json`
+    // behind: it is not a valid record, so a read answers not available and
+    // a list skips it; it is never removed by the store.
     try {
       const opened = await handle.stat({ bigint: true });
       const entry = await lstat(path, { bigint: true });
@@ -387,7 +416,16 @@ export class FileResourceStore {
         if (!name.endsWith('.json')) continue;
         const id = resourceId(RESOURCE_URI_PREFIX + name.slice(0, -5));
         if (id === undefined) continue;
-        const validated = await this.validated(kind, id);
+        let validated: Validated | undefined;
+        try {
+          validated = await this.validated(kind, id);
+        } catch (error) {
+          // A confinement mismatch makes the store unavailable; an entry
+          // that cannot be read (EACCES, …) is skipped like any other
+          // failure (spec §3.4).
+          if (error instanceof ConfinementBroken) throw error;
+          continue;
+        }
         if (validated === undefined) continue;
         await validated.handle.close();
         references.push(referenceOf(validated.record));
@@ -409,7 +447,7 @@ export class FileResourceStore {
       if (validated === undefined) continue;
       try {
         const sub = await this.reach(kind);
-        const path = join(sub.path, `${id}.json`);
+        const path = under(sub.path, `${id}.json`);
         let entry: BigIntStats;
         try {
           entry = await lstat(path, { bigint: true });
@@ -451,7 +489,7 @@ export class FileResourceStore {
     id: string,
   ): Promise<Validated | undefined> {
     const sub = await this.reach(kind);
-    const path = join(sub.path, `${id}.json`);
+    const path = under(sub.path, `${id}.json`);
     let entry: BigIntStats;
     try {
       entry = await lstat(path, { bigint: true });

@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fsPromises, {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -449,6 +450,40 @@ describe('global resources (MCP_RESOURCE_DIR)', () => {
       () => new FileResourceStore(join(root, 'file')),
       ResourceDirectoryRefusal,
     );
+  });
+
+  it('a list skips an entry it cannot read; a read of it is unavailable', async () => {
+    // Permissions do not hold for root.
+    if (!posix || process.getuid?.() === 0) return;
+    const store = new FileResourceStore(root);
+    const kept = written(await store.write({ kind: 'script', text: 'kept' }));
+    const locked = written(
+      await store.write({ kind: 'script', text: 'locked' }),
+    );
+    const path = join(root, 'scripts', `${idOf(locked.uri)}.json`);
+    await chmod(path, 0o000);
+    try {
+      assert.deepEqual(await store.list(), [kept]);
+      await assert.rejects(store.read(locked.uri));
+    } finally {
+      await chmod(path, 0o600);
+    }
+  });
+
+  it('a configured `link/..` keeps the meaning the file system gives it', async () => {
+    if (!posix) return;
+    const elsewhere = join(root, 'elsewhere');
+    await mkdir(join(elsewhere, 'inner'), { recursive: true });
+    await mkdir(join(root, 'here'));
+    await symlink(join(elsewhere, 'inner'), join(root, 'here', 'link'));
+    // Lexically `<root>/here`; through the link, `<root>/elsewhere`.
+    const configured = `${join(root, 'here', 'link')}/..`;
+    const store = new FileResourceStore(configured);
+    const ref = written(await store.write({ kind: 'script', text: 'x' }));
+    assert.deepEqual(await readdir(join(elsewhere, 'scripts')), [
+      `${idOf(ref.uri)}.json`,
+    ]);
+    assert.deepEqual((await readdir(join(root, 'here'))).sort(), ['link']);
   });
 
   it('creates the directory and both subdirectories when missing, mode 0700', async () => {

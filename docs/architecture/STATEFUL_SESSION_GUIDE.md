@@ -41,10 +41,21 @@ reach into the connection's session.
 
 ## Across tool calls
 
+- **The long session, on every transport** (since 26.5.1): every call runs in a long session,
+  and every piece of state a call creates and the next call uses — a lock, a batch, a debug
+  session, a read envelope, a session resource, a script or background run — is that session's:
+  on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session
+  `SessionOpen` opens. Each long session has a session key (128 random bits, never shown, never
+  reused); the stores keep the state under it, and a new session inherits nothing, whatever its
+  SAP user. Over Streamable HTTP a call that would create state without a long session's
+  `state_handle` is refused `long_session_required`, nothing sent. A lock or SAP session used and
+  released inside one call is not such state and needs no long session.
+
 - **Read envelopes** (the core binaries) hold no SAP session: recording sends nothing, and
   execution sends every recorded read stateless, whatever the connection's session type. An open
-  envelope is held state of its instance (`InstanceEnvelopes`, a `StatePart`): the instance's
-  close, the pool letting it go and the idle bound let it go, nothing sent.
+  envelope is held state of its long session (`InstanceEnvelopes`, a `StatePart`, keyed by the
+  session key alone): the session's close, the pool letting it go and the idle bound let it go,
+  nothing sent.
 
 - **One main flow per instance**: the calls of one MCP session that work on its
   connection run one after another, whatever the client sends at once — the server
@@ -56,8 +67,10 @@ reach into the connection's session.
   session between the calls — the consumer's choice. Every call between them is
   stateless; the `UNLOCK` reaches the lock's context. At the latest the instance's
   logoff ends it (a logoff releases the session's locks). Over Streamable HTTP every
-  request is an MCP session of its own, so the `state_handle` carries the chain:
-  compact `HandlerLock` holds the lock as the pooled instance's state and answers its `state_handle`;
+  request is an MCP session of its own, so a long session carries the chain: `SessionOpen` (compact
+  `HandlerSession` `open`) first, then compact `HandlerLock` with its `state_handle` holds the lock
+  in that session and answers the same handle (without a handle the lock is refused
+  `long_session_required`, nothing sent);
   `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete` of a class include and `HandlerLock` `action: unlock` under that lock send it as
   the `state_handle` argument (every tool of the Streamable HTTP binaries declares it; or in the
   `x-mcp-state-handle` header, which wins when both are sent)
@@ -74,13 +87,13 @@ reach into the connection's session.
   `action: 'open'`) holds the instance in the pool and answers its `state_handle`; every call
   carrying it runs on that instance's connection, in its one main flow — one SAP session, one
   `systeminformation` lookup, no logoff between the calls; the calls stay stateless except a
-  lock's `LOCK` and `UNLOCK`, as on stdio. Opened on an instance that already holds state, it
-  answers that instance's handle. `SessionClose` (`action: 'close'`) answers what the instance
+  lock's `LOCK` and `UNLOCK`, as on stdio. `SessionClose` (`action: 'close'`) answers what the instance
   held, then the pool takes it out of its index and runs the instance close: every connection it
   owns logged off — awaited to each logoff's answer, no timer — which releases its locks, an open
   batch dropped unsent, the MCP server closed; the handle then answers `state is not available`.
   A session never closed ends at the idle bound: its state ends and every connection of the
-  instance is logged off. Each long session is its own instance
+  instance is logged off. Its end also discards its session resources and stops and discards its
+  runs. Each long session is its own instance
   with its own handle; the model keeps its handles (no list tool).
 - **A tool call cannot be cancelled**: a client's cancel aborts nothing — the call
   runs to its end; no logoff, no new session. The client's close (stdio, SSE) and the

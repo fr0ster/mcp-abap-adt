@@ -156,11 +156,11 @@ export interface EmbeddableMcpServerBaseOptions {
   /**
    * The system the injected connection reaches, as a key of your choosing,
    * when the connection answers no URL (`getBaseUrl()` answers `undefined`:
-   * RFC). Background runs are kept per system, client and user; a
-   * connection that answers a URL is keyed by it, and this is not read.
-   * Without a URL and without it, background runs are refused
-   * (`background_runs_unavailable`). Two different systems must be given
-   * different keys: a run of one is never served to the other.
+   * RFC). It names the system of a script run's connection identity (since
+   * 26.5.1 a run belongs to its long session, not to a system or user); a
+   * connection that answers a URL is named by it, and this is not read.
+   * Without a URL and without it, script runs are refused
+   * (`script_runs_unavailable`).
    */
   system?: string;
 

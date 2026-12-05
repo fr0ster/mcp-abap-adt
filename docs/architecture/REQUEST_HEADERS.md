@@ -3,7 +3,8 @@
 adt-clients 36 takes the `Accept` and `Content-Type` of 32 members from the caller: each takes
 `options.headers: IAdtHeaders` (`{ accept, contentType }`, both required) and sends exactly that
 pair. The library (`@mcp-abap-adt/lib`) owns the pairs its handlers send: a default pair per
-operation, and the pair a system named in a `406` / `415`, kept for that system. This document
+operation, and the pair a system named in a `406` / `415`, kept for that system (resent per the
+method table in [How the library sends them](#how-the-library-sends-them)). This document
 describes the members, the default pairs, how the library sends and corrects them, and what an
 embedder and a direct adt-clients consumer do.
 
@@ -523,15 +524,31 @@ adt-clients 48 has no message `create` or `delete`: the three message tools send
   become the `Accept`, the `Content-Type` as sent. **`415`**: the first type
   `extractSupportedContentType(error)` names becomes the `Content-Type`, the `Accept` as sent —
   SAP's list after `Supported Media Types:` in its exception document; a bare `Unsupported Media
-  Type` names nothing, and the document's own `application/xml` is never read as a type. The
-  same member call is made once more with the corrected pair, and the pair is kept. A `406` /
-  `415` that names nothing, or names what was sent, is the call's answer; the second call's
-  answer is the call's answer, whatever it is.
+  Type` names nothing, and the document's own `application/xml` is never read as a type. A `406` /
+  `415` that names nothing, or names what was sent, is the call's answer. Otherwise the corrected
+  pair is **always kept**, and whether the same member call is made once more with it depends on
+  the status and the request's method (since 26.5.1):
+
+  | SAP answered | The request's method | Sent once more with the corrected pair | Pair kept |
+  |---|---|---|---|
+  | `415` | any | yes: SAP refused the body before using it | yes |
+  | `406` | `GET`, `HEAD` (a read) | yes | yes |
+  | `406` | `POST` (a create), `PUT` (a change), `DELETE`, any other | no: the `406` is the call's answer | yes |
+  | `406` | absent | no (fails closed) | yes |
+
+  The method is read from the failure itself, never guessed: the typed `request.method` of an
+  `IAdtError`, or `request.method` read safely from a thrown value, compared without regard to
+  case. adt-clients 49.1.1 fills `request: { method, url }` on every failure it delivers — also
+  where SAP's refusal resolved instead of rejecting, and on a batch part's failure. When a call
+  is sent once more, the second call's answer is the call's answer, whatever it is. 26.5.0 and
+  earlier also resent a `406` to a write, which could run the write twice (see below).
 - **Internal batches** (`runPhase`, the reads sent in ADT batch envelopes): each part goes in
   with the kept pair, else the default. Right after a phase's envelope answers, before any answer
-  is read, the parts SAP answered `406` / `415` go in one envelope of their own — only those
-  parts, each recorded again by the same member call with the corrected pair, which is kept. One
-  round: what that envelope answers is the call's answer.
+  is read, the parts SAP answered `406` / `415` that the table above resends go in one envelope of
+  their own — only those parts, each recorded again by the same member call with the corrected
+  pair; the method is read from each part's own failure. A part the table does not resend keeps
+  its answer. Every corrected pair is kept. One round: what that envelope answers is the call's
+  answer.
 - **The batch end** (`HandlerBatch` `action: 'end'`) is unchanged: a call recorded in batch mode is made once, and its part's `406` /
   `415` is that call's answer.
 - **A read envelope's execution** (`ExecuteReadEnvelope`) corrects nothing either: it sends through the
@@ -555,12 +572,9 @@ For the correction above, this means:
 
 - **A `415`:** the resend repeats a request whose body SAP refused before using it.
 - **A `406` on a read:** the resend repeats the read.
-- **A `406` on a write:** this usually means the write already ran and only its answer was refused. Making the same member call again makes the write a second time. The likely results are:
-  - an object that already exists;
-  - a second transport entry;
-  - a lock that is already held.
+- **A `406` on a write:** this usually means the write already ran and only its answer was refused. Making the same member call again would make the write a second time — an object that already exists, a second transport entry, a lock that is already held — so since 26.5.1 the server does not resend it: the `406` is the call's answer. The corrected pair is still kept, so the next call of that operation sends it from the start.
 
-  The corrected pair is still kept, so the next call of that operation sends it from the start.
+In practice nearly every member that takes a header pair sends `POST` (the where-used, the debugger and most reads with a pair included); of them only the deletion check sends `GET`. So a `406` is now resent almost never, and the kept pair serves the next call.
 
 ## Embedders
 
@@ -590,7 +604,8 @@ pairs and applies the same correction through `@mcp-abap-adt/lib/adt-headers`:
   wire: HTTP `["http", <URL without trailing slashes>, <client>]`, RFC `["rfc", ashost, sysnr,
   mshost, msserv, sysid, group, saprouter, client]`: two destinations to one system share it.
 - `withAdtHeaders(context, operation, call)` — the call with the system's pair, sent once more
-  with the type SAP named on a `406` / `415`, the corrected pair kept for the system.
+  with the type SAP named on a `415`, or on a `406` to a `GET` / `HEAD` (the table above), the
+  corrected pair kept for the system in every case.
 
 ```typescript
 import {
@@ -621,13 +636,13 @@ What the correction can and cannot do:
   properties and their `/source/main`) — and the runtime dump.
   The same 037 also answers a bad parameter value on some reads (an unknown object type in a
   search), so 037 is never read as an Accept mismatch.
-- **The first call per system and operation may cost one refusal and one resend**; the kept pair
-  is sent from the start after it.
+- **The first call per system and operation may cost one refusal** (and, for a `415` or a `406`
+  to a `GET` / `HEAD`, one resend); the kept pair is sent from the start after it.
 - Seeding the kept pairs from a per-system header corpus (`header:discovery`) is planned after
   this release.
 
 Left internal: the batch-mode scope (`adtCallScope`, `asRecordedCall`) and the correction's own
-reader (`correctedPair`). A debug session sends with the pair of its bound origin's system, the
+reader (`headerCorrection`, `thrownMethod`). A debug session sends with the pair of its bound origin's system, the
 header port its ports name for that origin (`headersOf`; the live ports name the call context's
 own `adtHeaders`).
 

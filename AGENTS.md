@@ -66,9 +66,11 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
   unscoped module global.
 - **State is isolated by the long session's handle** (`state_handle`). That handle is the owner:
   whoever presents it continues the long session, and there is no other check of who is calling.
-  Every handle a long session's call creates — a resource, a script or background run, a read
-  envelope, a lock, a debugger session — belongs to that long session; presented with another
-  long session's handle it reads exactly as an unknown one. On stdio one process is one long
+  Every handle a long session's call creates — a session resource, a script or background run, a
+  read envelope, a lock, a debugger session — belongs to that long session; presented with another
+  long session's handle it reads exactly as an unknown one. The one kind kept across sessions:
+  resources stored on disk (`MCP_RESOURCE_DIR`) belong to the SAP user who wrote them and are used
+  from any long session of that user. On stdio one process is one long
   session and on SSE the client's SSE session is one, each identified by its instance's handle;
   every call there is inside it. On Streamable HTTP the long session is opened explicitly
   (`SessionOpen`; compact `HandlerSession` with `action: 'open'`), the one call that creates state

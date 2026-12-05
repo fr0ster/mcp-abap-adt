@@ -31,7 +31,14 @@ import {
   ScriptStartFailure,
   START_NOT_SENT_WORDS,
 } from '../../../lib/scriptRuns/run';
-import { deferred, type Stand, stand, turns, until } from './runHarness';
+import {
+  deferred,
+  type Stand,
+  settledWithin,
+  stand,
+  turns,
+  until,
+} from './runHarness';
 
 /** An instance as a host builds one. */
 class ScriptServer extends BaseMcpServer {}
@@ -150,9 +157,11 @@ describe('a script run starts', () => {
     assert.ok(s.events.includes('logoff main1'));
   });
 
-  it("an owner mismatch: the run's connection authenticates as another user — failed, logged off, no fork", async () => {
+  it("an owner mismatch: the run's connection authenticates as another user — failed, logged off, no fork", async (t) => {
     const s = stand({ runUser: 'SOMEONE_ELSE' });
-    const started = await s.owner.start(s.input());
+    // A red case leaves no run behind, and fails without waiting on it.
+    t.after(() => s.owner.killAll());
+    const started = await settledWithin(s.owner.start(s.input()));
     assert.ok('handle' in started);
     assert.equal(started.state, 'failed');
     assert.deepEqual(started.error, { message: SCRIPT_OWNER_MISMATCH_WORDS });
@@ -171,9 +180,11 @@ describe('a script run starts', () => {
     assert.ok(s.events.includes('logoff main1'));
   });
 
-  it("an unknown user on the run's connection is a mismatch too", async () => {
+  it("an unknown user on the run's connection is a mismatch too", async (t) => {
     const s = stand({ runUser: undefined });
-    const started = await s.owner.start(s.input());
+    // A red case leaves no run behind, and fails without waiting on it.
+    t.after(() => s.owner.killAll());
+    const started = await settledWithin(s.owner.start(s.input()));
     assert.ok('handle' in started);
     assert.deepEqual(started.error, { message: SCRIPT_OWNER_MISMATCH_WORDS });
   });

@@ -47,6 +47,7 @@ import {
   fakeConnection,
   type Stand,
   sapConnection,
+  settledWithin,
   stand,
   until,
 } from './runHarness';
@@ -95,17 +96,21 @@ function sourced(
 }
 
 describe("a run's first connection from the factory", () => {
-  it("of another user fails script_owner_mismatch in 26.2.0's words", async () => {
+  it("of another user fails script_owner_mismatch in 26.2.0's words", async (t) => {
     const s = stand();
+    // A red case leaves no run behind.
+    t.after(() => s.owner.killAll());
     const from = sapConnection('from', 'RUN_USER');
     const other = sapConnection('other', 'SOMEONE_ELSE');
     const run = sourced(s, from, async () => other);
-    const started = await s.owner.start({
-      instance: s.instance,
-      runs: s.runs,
-      script: 'return 1',
-      context: run.context,
-    });
+    const started = await settledWithin(
+      s.owner.start({
+        instance: s.instance,
+        runs: s.runs,
+        script: 'return 1',
+        context: run.context,
+      }),
+    );
     assert.ok('handle' in started);
     assert.equal(started.state, 'failed');
     assert.deepEqual(started.error, { message: SCRIPT_OWNER_MISMATCH_WORDS });

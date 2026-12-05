@@ -26,6 +26,7 @@ import type {
   EmbedderScriptTool,
   IScriptTools,
 } from '../../lib/scriptRuns/scriptTools';
+import { LiveSessionKeys } from '../../lib/state/sessionKeys';
 import {
   deferred,
   type FakeChild,
@@ -529,8 +530,10 @@ describe('a run started on registerOnServer', () => {
     }
   });
 
-  it("the server's close ends its session: its executing run stopped, its records dropped, an onclose set before still called", async () => {
+  it("the server's close ends its session: its executing run stopped, its records dropped, an onclose set before still called", async (t) => {
     const s = stand();
+    // A red case leaves no run behind.
+    t.after(() => s.owner.killAll());
     const { exporter } = exporterOf(s);
     const server = new McpServer({ name: 'embedder', version: '1.0.0' });
     let earlier = 0;
@@ -560,8 +563,10 @@ describe('a run started on registerOnServer', () => {
     assert.equal(earlier, 1);
   });
 
-  it('endSession(server) ends the session as the close does; a second end does nothing', async () => {
+  it('endSession(server) ends the session as the close does; a second end does nothing', async (t) => {
     const s = stand();
+    // A red case leaves no run behind.
+    t.after(() => s.owner.killAll());
     const { exporter } = exporterOf(s);
     const served = await onServer(exporter, sapConnection('c', 'RUN_USER'));
     try {
@@ -586,5 +591,31 @@ describe('a run started on registerOnServer', () => {
     } finally {
       await served.close();
     }
+  });
+
+  it('registered twice on one server: the same session, no second key minted', () => {
+    const s = stand();
+    const keys = new LiveSessionKeys({ stores: [s.store] });
+    let minted = 0;
+    const begin = keys.begin.bind(keys);
+    keys.begin = () => {
+      minted += 1;
+      return begin();
+    };
+    // Only the script tools, so the second registration reaches them.
+    const exporter = new HandlerExporter({
+      systemType: 'onprem',
+      includeReadOnly: false,
+      includeHighLevel: false,
+      includeSystem: false,
+      includeSearch: false,
+      scriptRuns: { owner: s.owner, tools: admitAll, keys },
+    });
+    const server = new McpServer({ name: 'embedder', version: '1.0.0' });
+    const provider = () => sapConnection('c', 'RUN_USER');
+    exporter.registerOnServer(server, provider);
+    // The second registration's script tools are already there: it throws.
+    assert.throws(() => exporter.registerOnServer(server, provider));
+    assert.equal(minted, 1);
   });
 });

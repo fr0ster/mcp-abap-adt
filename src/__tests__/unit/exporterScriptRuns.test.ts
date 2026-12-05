@@ -537,8 +537,10 @@ describe('a run started on getHandlerEntries', () => {
     }
   });
 
-  it('endSession(entries) stops its executing runs session_closed, drops its records, and refuses its later calls', async () => {
+  it('endSession(entries) stops its executing runs session_closed, drops its records, and refuses its later calls', async (t) => {
     const s = stand();
+    // A red case leaves no run behind.
+    t.after(() => s.owner.killAll());
     const r = served(s);
     const from = sapConnection('from', 'RUN_USER');
     const { handle, child } = await r.start(from);

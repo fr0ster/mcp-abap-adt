@@ -73,6 +73,27 @@ export function deferred<T = void>(): {
   return { promise, resolve, reject };
 }
 
+/**
+ * `promise`'s value once it settled within a bounded number of event-loop
+ * turns (`until`): a case whose rule is broken fails at once instead of
+ * waiting open-ended for a run that never ends.
+ */
+export async function settledWithin<T>(promise: Promise<T>): Promise<T> {
+  let outcome: { value: T } | { error: unknown } | undefined;
+  promise.then(
+    (value) => {
+      outcome = { value };
+    },
+    (error: unknown) => {
+      outcome = { error };
+    },
+  );
+  await until(() => outcome !== undefined);
+  if (outcome === undefined) throw new Error('never settled');
+  if ('error' in outcome) throw outcome.error;
+  return outcome.value;
+}
+
 /** Turns of the event loop until `done()` holds (no clock); fails after many. */
 export async function until(done: () => boolean, turns = 2000): Promise<void> {
   for (let i = 0; i < turns; i += 1) {

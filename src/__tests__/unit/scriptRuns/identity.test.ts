@@ -28,6 +28,7 @@ import {
   fakeRunner,
   RecordingStore,
   sapConnection,
+  settledWithin,
   until,
 } from './runHarness';
 
@@ -189,7 +190,7 @@ describe("an injected connection's identity", () => {
     });
   });
 
-  it('a run whose own connection authenticates as another SAP user fails script_owner_mismatch and is logged off', async () => {
+  it('a run whose own connection authenticates as another SAP user fails script_owner_mismatch and is logged off', async (t) => {
     const events: string[] = [];
     const starting = sapConnection('starting', 'EMBEDDED_SAP', events);
     const runs = sapConnection('run', 'ANOTHER_SAP', events);
@@ -200,12 +201,16 @@ describe("an injected connection's identity", () => {
     const runner = fakeRunner(events);
     const store = new RecordingStore(events);
     const owner = new ScriptRunOwner({ store, runner });
-    const started = await owner.start({
-      instance: server,
-      runs: boundRuns(store),
-      script: 'return 1',
-      snapshot: source.snapshot,
-    });
+    // A red case leaves no run behind.
+    t.after(() => owner.killAll());
+    const started = await settledWithin(
+      owner.start({
+        instance: server,
+        runs: boundRuns(store),
+        script: 'return 1',
+        snapshot: source.snapshot,
+      }),
+    );
     assert.ok('handle' in started);
     assert.equal(started.state, 'failed');
     assert.deepEqual(started.error, { message: SCRIPT_OWNER_MISMATCH_WORDS });

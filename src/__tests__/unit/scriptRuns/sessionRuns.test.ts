@@ -192,9 +192,14 @@ describe('the session ends while its runs are in flight: nothing of the key surv
     await until(() => s.events.includes('reserve'));
     const ended = endSession(s);
     gate.resolve();
-    const started = await answer;
     await ended;
-    assert.ok('handle' in started);
+    // The start answers without forking: bounded, never awaited open-ended.
+    let started: Awaited<typeof answer> | undefined;
+    void answer.then((value) => {
+      started = value;
+    });
+    await until(() => started !== undefined);
+    assert.ok(started !== undefined && 'handle' in started);
     assert.equal(started.state, 'stopped');
     // Nothing opened, no child forked.
     assert.equal(s.events.includes('connection'), false);

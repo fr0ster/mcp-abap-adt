@@ -518,8 +518,7 @@ function verbatimText(answer: IAdtWireResponse): string {
 /**
  * The profiler set with the readings adt-clients 22 applied by default
  * (MIGRATION-23 §9): the trace list as entries, and each trace view parsed.
- * `newTraceAfter` compares entries by id and `recordedAt`; the trace tools
- * answer the parsed views.
+ * The trace tools answer the parsed views.
  */
 export const ourProfiler = {
   ...profilerDocuments,

@@ -68,11 +68,12 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
   whoever presents it continues the long session, and there is no other check of who is calling.
   Every handle a long session's call creates — a resource, a script or background run, a read
   envelope, a lock, a debugger session — belongs to that long session; presented with another
-  long session's handle it reads exactly as an unknown one. Opening the long session
-  (`SessionOpen`; compact `HandlerSession` with `action: 'open'`) is the one call that creates
-  state without a `state_handle`, and it returns one. Every other state is created only inside a
-  long session, on every transport, stdio included: a call that would create it without a
-  `state_handle` is refused, naming how to open one. Nothing beside the handle — no connection, destination or
+  long session's handle it reads exactly as an unknown one. On stdio one process is one long
+  session and on SSE the client's SSE session is one, each identified by its instance's handle;
+  every call there is inside it. On Streamable HTTP the long session is opened explicitly
+  (`SessionOpen`; compact `HandlerSession` with `action: 'open'`), the one call that creates state
+  without a `state_handle`; any other call that would create state without one is refused,
+  naming how to open one. Nothing beside the handle — no connection, destination or
   credential header — decides whose state it is. The handle is a bearer secret;
   protecting it (HTTPS, isolated callers, no traces on a shared machine) is the deployer's, as
   `SECURITY.md` says.

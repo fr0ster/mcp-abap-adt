@@ -65,6 +65,9 @@ loaded into memory before it is refused.
 - **State is created only inside a long session,** on every transport, stdio included: writing
   a resource, starting a script or background run, creating an envelope without a `state_handle`
   is refused, naming `SessionOpen`.
+- **The read buffer has no bound by default.** Today it holds 64 MB per instance unless told
+  otherwise and drops the entries read longest ago; without `--read-buffer-mb` it keeps what it
+  reads, and with it the consumer's bound applies as today.
 - **16 runs means 16 running at once.** Script runs and background runs count only the runs
   executing now; an ended run whose answer is kept does not count, so unread results never
   stop a new run.
@@ -92,7 +95,7 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
 - `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/background-runs-memory`: ownership by handle and
   what the 16 counts.
-- `@mcp-abap-adt/lib`: the read envelopes' ownership; the refusal of state outside a long session.
+- `@mcp-abap-adt/lib`: the read buffer's default; the read envelopes' ownership; the refusal of state outside a long session.
 - Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/BATCH_MODE.md`,
   `docs/user-guide/ACCESS_RESTRICTIONS.md`, `SECURITY.md`, the architecture and embedder docs,
   CHANGELOG with a migration note (state needs a long session; ownership by handle).

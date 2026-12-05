@@ -3,8 +3,10 @@
 Every agent and every person who changes this repository reads this file before starting work;
 agent-specific entry points (`CLAUDE.md`) import it. The **repository owner** sets these rules,
 changes them and alone grants an exception; nothing here is relaxed because a standard, a
-library, a reviewer or a convenience suggests it. An exception exists only when it is listed in
-"Exceptions" below. Where `CLAUDE.md` or another document differs from this file, this file wins;
+library, a reviewer or a convenience suggests it. An exception to the server's behaviour exists
+only when it is listed in "Exceptions" below; the owner's authorization of one development step
+(a shared fixture, a write outside `$TMP`, a CI recovery run) is given for that step and is not
+such an exception. Where `CLAUDE.md` or another document differs from this file, this file wins;
 existing code is not precedent and does not authorize anything.
 
 ## How a change is made
@@ -14,9 +16,10 @@ existing code is not precedent and does not authorize anything.
   steps, not code. An executor that finds the spec incomplete or wrong stops and brings the
   revision back for approval; it does not implement its own assumption.
 - **One task, one PR,** carrying goal, spec, plan, code, tests and docs through every review.
-- **Change documents** (goal, spec, plan of a task) live in `docs/superpowers/` while the task is
-  open and are removed in the task's PR before its final merge-ready run; git keeps them.
-  Research notes that belong to no task are not change documents.
+- **Change documents** — a task's goal, spec and plan, named `<date>-<topic>-goal.md`,
+  `-spec.md`, `-plan.md` — live in `docs/superpowers/` while the task is open and are removed in
+  the task's PR before its final merge-ready run; git keeps them. Research notes
+  (`<date>-<topic>-research.md`) belong to no task and are not change documents.
 - **Codex reviews every PR,** and again after any change made for its findings or any material
   change, before the repository owner is asked to merge.
 - **The repository owner authorizes merges and releases.** An agent merges only with explicit
@@ -64,9 +67,11 @@ configuration) keeps its isolation and lifecycle but needs no handle or list too
   whoever presents it continues the long session, and there is no other check of who is calling.
   Every handle a long session's call creates — a resource, a script or background run, a read
   envelope, a lock, a debugger session — belongs to that long session; presented with another
-  long session's handle it reads exactly as an unknown one. State is created only inside a long session,
-  on every transport, stdio included: a call that would create state without a `state_handle`
-  is refused, naming `SessionOpen`. Nothing beside the handle — no connection, destination or
+  long session's handle it reads exactly as an unknown one. Opening the long session
+  (`SessionOpen`; compact `HandlerSession` with `action: 'open'`) is the one call that creates
+  state without a `state_handle`, and it returns one. Every other state is created only inside a
+  long session, on every transport, stdio included: a call that would create it without a
+  `state_handle` is refused, naming how to open one. Nothing beside the handle — no connection, destination or
   credential header — decides whose state it is. The handle is a bearer secret;
   protecting it (HTTPS, isolated callers, no traces on a shared machine) is the deployer's, as
   `SECURITY.md` says.
@@ -131,13 +136,15 @@ The required `merge-ready` check includes, each with fixtures that prove it fail
   consumer-given or SAP-given time is passed through, never a constant of the server's. The
   scan catches the known forms; review covers the rest.
 - A shared compliance suite for every store of caller-visible state: isolation by long session,
-  unknown versus foreign handle, listing, discarding, no loss over time, no quota of its own. The
-  store contracts are listed in one file; a class implementing a listed contract that the suite
-  does not run fails the check.
+  unknown versus foreign handle, listing, discarding, no loss over time, no quota of its own.
+  Every store of caller-visible state implements a contract listed in one file; a PR that
+  introduces a new kind of state adds its contract there (review checks that it did). A class
+  implementing a listed contract that the suite does not run fails the check.
 - Manifest and lockfile validation: registry-only ranges, links only between this repository's
   packages.
-- Change documents: a PR's final merge-ready run fails while the PR's diff adds a file under
-  `docs/superpowers/` — a task's goal, spec and plan are deleted in the PR that added them.
+- Change documents: a PR's final merge-ready run fails while the PR's diff adds a
+  `docs/superpowers/*-goal.md`, `*-spec.md` or `*-plan.md` — a task's change documents are
+  deleted in the PR that added them; a `*-research.md` may stay.
 - Docs, CHANGELOG, examples and descriptions checked against a list of consumer names the owner
   keeps; semantic neutrality stays the review's.
 

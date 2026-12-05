@@ -235,7 +235,8 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 
 ## A release is not verified until an installed copy runs
 
-CI runs on pull requests and manual dispatch only, never on a push to `main`. The full
+CI runs on pull requests and manual dispatch only, never on a push to `main`; a dispatch on a
+merged commit only with the owner's authorization (`AGENTS.md`). The full
 matrix runs only when asked: pushes never run it; `npm run pr:matrix -- <n>` does (draft,
 then ready: `ready_for_review`), as does a dispatch with `full=true` — once per tree in the
 normal flow (a rerun, or a base that moved, tests again). Every other run is light: on

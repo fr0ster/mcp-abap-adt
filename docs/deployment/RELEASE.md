@@ -138,8 +138,8 @@ branches.
    merged, of a stacked PR into another base, or of any other event, is never accepted, whatever
    tree it tested. Merge with a merge commit (`gh pr merge --merge`): the repository
    also allows squash and rebase merges, and their commit has no second parent, so the gate
-   fails closed with the dispatch hint — dispatch CI with `full=true` on the tag, then rerun
-   Release.
+   fails closed with the dispatch hint — with the owner's authorization, dispatch CI with
+   `full=true` on the tag, then rerun Release.
 7. **Publish to npm** — the repository owner alone; an agent prepares and verifies, never
    publishes:
    ```bash

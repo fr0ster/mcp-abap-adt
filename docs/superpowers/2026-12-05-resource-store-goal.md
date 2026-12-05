@@ -40,8 +40,11 @@ loaded into memory before it is refused.
 - **No limit of the server's own.** The 1,024-resource and 64 MiB process limits go; no count
   or total takes their place, in memory or on disk.
 - **The size of one resource stays bounded** — the owner's exception, so that one write cannot
-  exhaust the server process: 4 MiB by default, changed by the operator's configuration. A
+  exhaust the server process: 4 MiB by default, which the operator's configuration can raise. A
   larger write is refused naming the bound.
+- **A resource belongs to the long session's handle.** Ownership is the handle that wrote it,
+  not the SAP user: today a resource is keyed by system, client and SAP user, so every session
+  of one technical user shares them.
 - **A stored record is checked before it is read.** A record on disk is opened only as a regular
   file inside the store's directory, not through a link, and is read no further than the largest
   record the store can write; anything else is not available.
@@ -79,3 +82,5 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 ## Open questions
 
 - The name of the size setting and where it is given (process variable, YAML, embedding API).
+- A resource written without a long session (no handle), and the handle a script run's own
+  calls write under.

@@ -99,7 +99,7 @@ export interface IServerConfig {
   requestsInFlight?: number | undefined;
 
   /**
-   * The consumer's bound on the envelopes one owner holds open
+   * The consumer's bound on the envelopes one long session holds open
    * (`--batch-open-envelopes`, `MCP_BATCH_OPEN_ENVELOPES`,
    * `batch.openEnvelopes`): a positive whole number. Absent: no bound.
    */

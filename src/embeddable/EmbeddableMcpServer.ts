@@ -223,8 +223,8 @@ export interface EmbeddableMcpServerBaseOptions {
   /**
    * The owner of this instance's read envelopes, created by the embedder for
    * this instance alone — `new InstanceEnvelopes({ keepRawParts,
-   * openEnvelopes })`, `openEnvelopes` the consumer's bound on the open
-   * envelopes (a positive whole number, else the owner's constructor
+   * openEnvelopes })`, `openEnvelopes` the consumer's bound on the
+   * envelopes one long session holds open (a positive whole number, else the owner's constructor
    * throws; absent, no bound) — never shared with another instance.
    * Absent: the envelope tools answer `envelopes_unavailable`.
    */

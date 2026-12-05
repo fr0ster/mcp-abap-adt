@@ -233,20 +233,23 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 
 Main is the release line and changes only through checked merges. A PR is merged only on the
 repository owner's explicit instruction for that PR: `npm run pr:merge -- <n>`
-(`scripts/ci/pr-merge.sh`: refuses a PR not open, a draft, from another repository or not
-mergeable; brings the branch up to date with main; enables auto-merge with a merge commit).
+(`scripts/ci/pr-merge.sh`: refuses a PR not open, a draft, from another repository, not into
+main or not mergeable; disables an existing auto-merge first; brings the branch up to date with
+main and waits for the new head; enables auto-merge with a merge commit for exactly that head,
+`--match-head-commit`).
 Other contributors open PRs and push branches only. CI runs only on that event (`pull_request`
 `auto_merge_enabled`) — never on a push, never on main, no dispatch, no concurrency group,
 nothing cancelled — and GitHub merges once `merge-ready` is green; a push after `pr:merge` needs
 `pr:merge` again. The workflows come only from main: a branch never changes
 `.github/workflows/**`, except a `ci/*` branch made with the owner's approval only to change CI;
-the pre-push hook (`scripts/ci/workflow-guard.ts`) and CI's first job `workflows-from-main`
-refuse it. Every run is full: four cells (Ubuntu on Node 22 and 24, macOS and Windows on Node
+the pre-push hook (`scripts/ci/workflow-guard.ts`, judging the destination ref) and CI's first
+job `workflows-from-main` (running the base's copy of the guard, so a PR cannot change what
+judges it) refuse it. Only PRs from this repository into main run. Every run is full: four cells (Ubuntu on Node 22 and 24, macOS and Windows on Node
 22), `release-checks`, `meaning-vectors`, and `merge-ready` — the one check the ruleset requires
-— which records the tested merge commit's tree as `tested-tree-<tree>`. Only this repository's
-PRs run; no secret. Release tests nothing: `scripts/ci/release-gate.ts` accepts a tag only on
+— which records the tested merge commit's tree as `tested-tree-<tree>`. No secret. Release tests nothing: `scripts/ci/release-gate.ts` accepts a tag only on
 main's first-parent history, the merge commit of a PR from this repository into main whose head
-passed `merge-ready` on the tag's tree; the lockfile is audited again. `npm run release:publish`
+passed `merge-ready` on the tag's tree (the tested-tree artifact lives 90 days from the run; tag
+while it exists); the lockfile is audited again — a dependency advisory check, no code tested. `npm run release:publish`
 refuses an accidental publication (`scripts/ci/publish-gate.ts`: clean tree, HEAD is origin/main
 tagged `v<version>`, that tag's Release run succeeded).
 

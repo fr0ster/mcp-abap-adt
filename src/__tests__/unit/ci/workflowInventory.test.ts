@@ -502,16 +502,20 @@ describe('Release tests nothing again', () => {
     const jobs = lines
       .slice(lines.indexOf('jobs:') + 1)
       .filter((line) => /^ {2}[a-z-]+:$/.test(line));
-    assert.deepStrictEqual(jobs, ['  full-ci:', '  audit:', '  release:']);
+    assert.deepStrictEqual(jobs, ['  provenance:', '  audit:', '  release:']);
     assert.equal(
       lines[lines.indexOf('  release:') + 1],
-      '    needs: [full-ci, audit]',
+      '    needs: [provenance, audit]',
     );
     assert.ok(!lines.some((line) => line.includes('release/')));
   });
 
-  it('the gate runs scripts/ci/release-gate.ts with the job token, reading only actions and contents', () => {
-    const gate = jobOf('full-ci').map((line) => line.trim());
+  it('the gate runs scripts/ci/release-gate.ts with the job token and the full history, reading only', () => {
+    const gate = jobOf('provenance').map((line) => line.trim());
+    // The first-parent check reads main's history.
+    assert.ok(gate.includes('fetch-depth: 0'));
+    assert.ok(gate.includes('persist-credentials: false'));
+    assert.ok(!gate.some((line) => line.endsWith(': write')));
     assert.ok(gate.includes('actions: read'));
     assert.ok(gate.includes('contents: read'));
     assert.ok(gate.includes('node-version: 24'));

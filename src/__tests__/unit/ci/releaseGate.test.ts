@@ -1,16 +1,18 @@
 /**
- * scripts/ci/release-gate.ts: the release gate finds the ci.yml run that
- * tested the tagged commit's tree — by the artifact merge-ready names after
- * the tree its cells checked out — and accepts it only when the run is the
- * merged pull request's own (its head the tagged merge's second parent) or a
- * dispatch on the tag, all four cells passed with their tests and merge-ready
- * passed, in an attempt that did not change while it was read. A mocked
- * GitHub answers; nothing reaches the network.
+ * scripts/ci/release-gate.ts: the release tests nothing; the gate checks the
+ * tag's provenance. It accepts a tag only when the tagged commit is on main's
+ * first-parent history, is the two-parent merge commit of a merged PR from
+ * this repository into main whose head is the tag's second parent, and that
+ * head has a successful ci.yml pull_request run — four cells with their tests
+ * and merge-ready, an attempt that did not change while it was read — whose
+ * artifact names the tag's tree. A mocked GitHub answers; nothing reaches
+ * the network.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  type FirstParent,
   type GitHubGet,
   MERGE_READY,
   PAGE,
@@ -61,16 +63,14 @@ interface Run {
   id: number;
   event: string;
   headSha: string;
-  /** As measured on this repository: ci.yml's id, and its path with no @ref. */
   workflowId: number;
-  path: string;
   conclusion: string;
-  /** The run's own pull_requests: empty once the PR is merged (measured). */
-  pullRequests?: { number: number; base: string }[];
   attempt: number;
   /** The run_attempt a later read answers: a rerun began meanwhile. */
   attemptLater?: number;
   jobs: Job[];
+  /** The trees its tested-tree artifacts name; expired ones marked. */
+  trees: { tree: string; expired?: boolean }[];
 }
 
 const prRun = (id: number, over: Partial<Run> = {}): Run => ({
@@ -78,22 +78,11 @@ const prRun = (id: number, over: Partial<Run> = {}): Run => ({
   event: 'pull_request',
   headSha: PR_HEAD,
   workflowId: CI_ID,
-  path: '.github/workflows/ci.yml',
   conclusion: 'success',
   attempt: 1,
   jobs: allPassed(),
+  trees: [{ tree: TAG_TREE }],
   ...over,
-});
-
-interface Artifact {
-  name: string;
-  run: number;
-  expired?: boolean;
-}
-
-const named = (run: number, tree = TAG_TREE): Artifact => ({
-  name: `tested-tree-${tree}`,
-  run,
 });
 
 interface PullRequest {
@@ -102,27 +91,28 @@ interface PullRequest {
   merged: boolean;
   mergeCommit: string | null;
   head: string;
+  headRepo: string;
 }
 
-/** The PR merged into the tag: into main, its merge commit the tag, its head the run's. */
+/** The PR merged into the tag: from this repository into main, its merge commit the tag. */
 const merged = (over: Partial<PullRequest> = {}): PullRequest => ({
   number: PR,
   base: 'main',
   merged: true,
   mergeCommit: TAG_SHA,
   head: PR_HEAD,
+  headRepo: REPO,
   ...over,
 });
 
 interface World {
   parents?: string[];
-  /** The PRs GitHub knows; `associated` the ones it lists for the tagged commit. */
+  /** The PRs GitHub lists for the tagged commit. */
   pulls?: PullRequest[];
-  associated?: number[];
-  /** Pages of artifacts; GitHub filters them by the name asked unless `unfiltered`. */
-  pages: Artifact[][];
-  unfiltered?: boolean;
-  runs: Run[];
+  /** Pages of ci.yml runs GitHub answers for the head asked. */
+  pages?: Run[][];
+  /** Whether the tag is on main's first-parent history. */
+  onMain?: boolean | undefined;
   /** Paths GitHub does not answer. */
   failing?: (path: string) => boolean;
 }
@@ -130,6 +120,8 @@ interface World {
 function github(world: World) {
   const asked: string[] = [];
   const runReads = new Map<number, number>();
+  const pages = world.pages ?? [[prRun(7)]];
+  const runs = pages.flat();
   const get: GitHubGet = async (path) => {
     asked.push(path);
     if (world.failing?.(path)) return undefined;
@@ -145,34 +137,32 @@ function github(world: World) {
       return { id: CI_ID, path: '.github/workflows/ci.yml' };
     const pulls = world.pulls ?? [merged()];
     if (path === `repos/${REPO}/commits/${TAG_SHA}/pulls`)
-      return pulls
-        .filter((pr) => (world.associated ?? [PR]).includes(pr.number))
-        .map((pr) => ({ number: pr.number, base: { ref: pr.base } }));
+      return pulls.map((pr) => ({ number: pr.number }));
     for (const pr of pulls)
       if (path === `repos/${REPO}/pulls/${pr.number}`)
         return {
           number: pr.number,
           merged: pr.merged,
           merge_commit_sha: pr.mergeCommit,
-          head: { sha: pr.head },
+          head: { sha: pr.head, repo: { full_name: pr.headRepo } },
           base: { ref: pr.base },
         };
-    const prefix = `repos/${REPO}/actions/artifacts?name=`;
-    if (path.startsWith(prefix)) {
-      const query = new URLSearchParams(path.slice(path.indexOf('?') + 1));
+    const listing = `repos/${REPO}/actions/workflows/${CI_ID}/runs?`;
+    if (path.startsWith(listing)) {
+      const query = new URLSearchParams(path.slice(listing.length));
       const page = Number(query.get('page'));
-      const asks = query.get('name');
       return {
-        artifacts: (world.pages[page - 1] ?? [])
-          .filter((artifact) => world.unfiltered || artifact.name === asks)
-          .map((artifact) => ({
-            name: artifact.name,
-            expired: artifact.expired ?? false,
-            workflow_run: { id: artifact.run },
-          })),
+        workflow_runs: (pages[page - 1] ?? []).map((run) => ({
+          id: run.id,
+          event: run.event,
+          head_sha: run.headSha,
+          workflow_id: run.workflowId,
+          conclusion: run.conclusion,
+          run_attempt: run.attempt,
+        })),
       };
     }
-    for (const run of world.runs) {
+    for (const run of runs) {
       const runPath = `repos/${REPO}/actions/runs/${run.id}`;
       if (path === runPath) {
         const reads = (runReads.get(run.id) ?? 0) + 1;
@@ -182,16 +172,21 @@ function github(world: World) {
           event: run.event,
           head_sha: run.headSha,
           workflow_id: run.workflowId,
-          path: run.path,
           conclusion: run.conclusion,
-          pull_requests: (run.pullRequests ?? []).map((pr) => ({
-            number: pr.number,
-            base: { ref: pr.base },
-          })),
-          run_attempt:
-            reads > 1 && run.attemptLater !== undefined
-              ? run.attemptLater
-              : run.attempt,
+          run_attempt: run.attemptLater ?? run.attempt,
+        };
+      }
+      if (path.startsWith(`${runPath}/artifacts?`)) {
+        const asks = new URLSearchParams(path.slice(path.indexOf('?') + 1)).get(
+          'name',
+        );
+        return {
+          artifacts: run.trees
+            .map(({ tree, expired }) => ({
+              name: `tested-tree-${tree}`,
+              expired: expired ?? false,
+            }))
+            .filter((artifact) => artifact.name === asks),
         };
       }
       if (path === `${runPath}/jobs?filter=latest&per_page=${PAGE}`)
@@ -199,19 +194,34 @@ function github(world: World) {
     }
     return undefined;
   };
-  return { get, asked };
+  const branches: string[] = [];
+  const firstParent: FirstParent = async (branch, sha) => {
+    branches.push(`${branch} ${sha}`);
+    return 'onMain' in world ? world.onMain : true;
+  };
+  return { get, firstParent, asked, branches };
 }
 
-const gate = (get: GitHubGet) =>
-  releaseGate({ repository: REPO, sha: TAG_SHA, refName: 'v1.2.3', get });
+const gate = (world: World) => {
+  const { get, firstParent } = github(world);
+  return releaseGate({ repository: REPO, sha: TAG_SHA, get, firstParent });
+};
 
-const refused = {
+const HINT =
+  ' Tag only the merge commit GitHub made when it merged a pull request after `npm run pr:merge -- <n>` (docs/deployment/RELEASE.md).';
+
+const noRun = {
   ok: false,
-  message: `No successful full CI run of the pull request merged into the tag, or of a dispatch on the tag, tested the tree ${TAG_TREE} of tagged commit ${TAG_SHA}. Run: gh workflow run ci.yml --ref v1.2.3 — wait for all four cells to pass, then rerun Release.`,
+  message: `PR #${PR}'s head ${PR_HEAD} has no successful ci.yml pull_request run whose four cells and merge-ready passed on the tag's tree ${TAG_TREE}.${HINT}`,
+} as const;
+
+const noPr = {
+  ok: false,
+  message: `Tagged commit ${TAG_SHA} is not the merge commit of a pull request from ${REPO} into main merged with head ${PR_HEAD}.${HINT}`,
 } as const;
 
 const accepted = (runId: number) =>
-  ({ ok: true, runId, tree: TAG_TREE }) as const;
+  ({ ok: true, pr: PR, runId, tree: TAG_TREE }) as const;
 
 /** All jobs passed, but the one at `index` replaced (or removed). */
 const replaced = (index: number, job: Job | undefined): Job[] => {
@@ -221,60 +231,48 @@ const replaced = (index: number, job: Job | undefined): Job[] => {
     : jobs.map((each, at) => (at === index ? job : each));
 };
 
-describe('the release gate: evidence and provenance', () => {
-  it("passes on the merged pull request's own run that tested the tag's tree", async () => {
-    const { get, asked } = github({ pages: [[named(7)]], runs: [prRun(7)] });
-    assert.deepStrictEqual(await gate(get), accepted(7));
+describe('the release gate: the tag is a checked merge on main', () => {
+  it("passes the merged PR's merge commit whose head passed merge-ready on the tag's tree", async () => {
+    const { get, firstParent, asked, branches } = github({});
+    assert.deepStrictEqual(
+      await releaseGate({ repository: REPO, sha: TAG_SHA, get, firstParent }),
+      accepted(7),
+    );
+    assert.deepStrictEqual(branches, [`main ${TAG_SHA}`]);
     assert.ok(
       asked.includes(
-        `repos/${REPO}/actions/artifacts?name=tested-tree-${TAG_TREE}&per_page=${PAGE}&page=1`,
+        `repos/${REPO}/actions/workflows/${CI_ID}/runs?event=pull_request&head_sha=${PR_HEAD}&per_page=${PAGE}&page=1`,
+      ),
+    );
+    assert.ok(
+      asked.includes(
+        `repos/${REPO}/actions/runs/7/artifacts?name=tested-tree-${TAG_TREE}&per_page=${PAGE}`,
       ),
     );
   });
 
-  it('passes on a dispatch on the tagged commit', async () => {
-    const { get } = github({
-      pages: [[named(9)]],
-      runs: [prRun(9, { event: 'workflow_dispatch', headSha: TAG_SHA })],
+  it("fails when the tag is not on main's first-parent history, or git cannot tell", async () => {
+    assert.deepStrictEqual(await gate({ onMain: false }), {
+      ok: false,
+      message: `Tagged commit ${TAG_SHA} is not on main's first-parent history.${HINT}`,
     });
-    assert.deepStrictEqual(await gate(get), accepted(9));
-  });
-
-  it("fails when the merged PR's run tested another tree, though its head had the tag's", async () => {
-    // The run's artifact names the tree it tested, so the tag's tree has none.
-    const { get } = github({
-      pages: [[named(7, OTHER_TREE)]],
-      runs: [prRun(7)],
+    assert.deepStrictEqual(await gate({ onMain: undefined }), {
+      ok: false,
+      message:
+        'git could not read the first-parent history of main; rerun Release.',
     });
-    assert.deepStrictEqual(await gate(get), refused);
   });
 
-  it("fails on a pull request run whose head is not the merge's second parent", async () => {
-    for (const headSha of ['a-branch-never-merged', BASE]) {
-      const { get } = github({
-        pages: [[named(7)]],
-        runs: [prRun(7, { headSha })],
-      });
-      assert.deepStrictEqual(await gate(get), refused, headSha);
-    }
-  });
-
-  it("fails when the run's head is in a PR to another base (stacked), not the one merged into main", async () => {
-    for (const world of [
-      { pulls: [merged({ base: 'feature' })] },
-      {
-        pulls: [merged({ number: 500, base: 'feature' })],
-        associated: [],
-        pullRequests: [{ number: 500, base: 'feature' }],
-      },
-    ]) {
-      const { get } = github({
-        ...world,
-        pages: [[named(7)]],
-        runs: [prRun(7, { pullRequests: world.pullRequests ?? [] })],
-      });
-      assert.deepStrictEqual(await gate(get), refused);
-    }
+  it('fails when the tagged commit is no two-parent merge (squash, rebase, octopus)', async () => {
+    for (const parents of [[PR_HEAD], [BASE, 'third', PR_HEAD]])
+      assert.deepStrictEqual(
+        await gate({ parents }),
+        {
+          ok: false,
+          message: `Tagged commit ${TAG_SHA} is no two-parent merge (${parents.length} parent(s)): a squash or rebase merge is not a checked merge.${HINT}`,
+        },
+        parents.join(),
+      );
   });
 
   it('fails when the PR is not merged, or its merge commit or head is another', async () => {
@@ -284,72 +282,83 @@ describe('the release gate: evidence and provenance', () => {
       merged({ merged: false }),
       merged({ mergeCommit: 'another-merge' }),
       merged({ head: 'a-later-head' }),
-    ]) {
-      const { get } = github({
-        pulls: [pr],
-        pages: [[named(7)]],
-        runs: [prRun(7)],
-      });
-      assert.deepStrictEqual(await gate(get), refused);
-    }
+    ])
+      assert.deepStrictEqual(await gate({ pulls: [pr] }), noPr);
   });
 
-  it('fails when no PR is associated with the tag nor named by the run', async () => {
-    const { get } = github({
-      associated: [],
-      pages: [[named(7)]],
-      runs: [prRun(7)],
-    });
-    assert.deepStrictEqual(await gate(get), refused);
+  it('fails when the PR is into another base (stacked) or from another repository (a fork)', async () => {
+    for (const pr of [
+      merged({ base: 'feature' }),
+      merged({ headRepo: 'someone/fork' }),
+    ])
+      assert.deepStrictEqual(await gate({ pulls: [pr] }), noPr);
   });
 
-  it("passes on the PR merged into main named by the run's own pull_requests", async () => {
-    const { get } = github({
-      associated: [],
-      pages: [[named(7)]],
-      runs: [prRun(7, { pullRequests: [{ number: PR, base: 'main' }] })],
-    });
-    assert.deepStrictEqual(await gate(get), accepted(7));
+  it('fails when GitHub lists no PR for the tag', async () => {
+    assert.deepStrictEqual(await gate({ pulls: [] }), noPr);
   });
 
-  it('fails on a pull request run when the tagged commit is no two-parent merge (squash, rebase)', async () => {
-    for (const parents of [[PR_HEAD], [BASE, 'third', PR_HEAD]]) {
-      const { get } = github({
-        parents,
-        pages: [[named(7)]],
-        runs: [prRun(7)],
-      });
-      assert.deepStrictEqual(await gate(get), refused, parents.join());
-    }
+  it('passes on the merged PR among others listed for the tag', async () => {
+    assert.deepStrictEqual(
+      await gate({
+        pulls: [merged({ number: 500, base: 'feature' }), merged()],
+      }),
+      accepted(7),
+    );
+  });
+});
+
+describe("the release gate: the head's ci.yml run", () => {
+  it('fails on a run of another event, another head, another workflow, or one not successful', async () => {
+    for (const over of [
+      { event: 'pull_request_target' },
+      { event: 'workflow_dispatch' },
+      { event: 'push' },
+      { headSha: 'another-head' },
+      { workflowId: 1234 },
+      { conclusion: 'failure' },
+    ])
+      assert.deepStrictEqual(
+        await gate({ pages: [[prRun(7, over)]] }),
+        noRun,
+        JSON.stringify(over),
+      );
   });
 
-  it('fails on a dispatch on another commit', async () => {
-    const { get } = github({
-      pages: [[named(9)]],
-      runs: [prRun(9, { event: 'workflow_dispatch', headSha: PR_HEAD })],
-    });
-    assert.deepStrictEqual(await gate(get), refused);
+  it('fails when the run tested another tree, or its artifact expired', async () => {
+    for (const trees of [
+      [{ tree: OTHER_TREE }],
+      [],
+      [{ tree: TAG_TREE, expired: true }],
+    ])
+      assert.deepStrictEqual(
+        await gate({ pages: [[prRun(7, { trees })]] }),
+        noRun,
+        JSON.stringify(trees),
+      );
   });
 
-  it('fails on any other event', async () => {
-    for (const [event, headSha] of [
-      ['push', TAG_SHA],
-      ['pull_request_target', PR_HEAD],
-      ['schedule', TAG_SHA],
-    ] as const) {
-      const { get } = github({
-        pages: [[named(7)]],
-        runs: [prRun(7, { event, headSha })],
-      });
-      assert.deepStrictEqual(await gate(get), refused, event);
-    }
+  it('fails when the head has no run', async () => {
+    assert.deepStrictEqual(await gate({ pages: [] }), noRun);
   });
 
-  it('fails on a run of another workflow, or one not successful', async () => {
-    for (const over of [{ workflowId: 1234 }, { conclusion: 'failure' }]) {
-      const { get } = github({ pages: [[named(7)]], runs: [prRun(7, over)] });
-      assert.deepStrictEqual(await gate(get), refused);
-    }
+  it('passes on a later run of the same head when an earlier one does not qualify', async () => {
+    assert.deepStrictEqual(
+      await gate({
+        pages: [[prRun(6, { conclusion: 'failure' }), prRun(7)]],
+      }),
+      accepted(7),
+    );
+  });
+
+  it('reads every page of runs: the run is found on page 2', async () => {
+    const full = Array.from({ length: PAGE }, (_, at) =>
+      prRun(1000 + at, { conclusion: 'failure' }),
+    );
+    assert.deepStrictEqual(
+      await gate({ pages: [full, [prRun(7)]] }),
+      accepted(7),
+    );
   });
 });
 
@@ -364,170 +373,114 @@ describe('the release gate: the jobs of the attempt', () => {
   });
 
   it('fails when any one of the four cells is missing', async () => {
-    for (let index = 0; index < requiredJobs().length; index++) {
-      const { get } = github({
-        pages: [[named(7)]],
-        runs: [prRun(7, { jobs: replaced(index, undefined) })],
-      });
-      assert.deepStrictEqual(await gate(get), refused, String(index));
-    }
+    for (let index = 0; index < requiredJobs().length; index++)
+      assert.deepStrictEqual(
+        await gate({
+          pages: [[prRun(7, { jobs: replaced(index, undefined) })]],
+        }),
+        noRun,
+        String(index),
+      );
   });
 
   const cellIndex = 3;
   const cellName = requiredJobs()[cellIndex] ?? '';
-  for (const [label, job] of [
-    ['missing', undefined],
+  const cases: [string, Job][] = [
     ['skipped', cell(cellName, 'skipped')],
     ['failed', cell(cellName, 'failure')],
     ['cancelled', cell(cellName, 'cancelled')],
-  ] as const) {
+    [
+      'successful without a successful Run tests step',
+      {
+        name: cellName,
+        conclusion: 'success',
+        steps: [{ name: 'Run tests', conclusion: 'skipped' }],
+      },
+    ],
+  ];
+  for (const [label, job] of cases) {
     it(`fails when a cell is ${label}`, async () => {
-      const { get } = github({
-        pages: [[named(7)]],
-        runs: [prRun(7, { jobs: replaced(cellIndex, job) })],
-      });
-      assert.deepStrictEqual(await gate(get), refused);
+      assert.deepStrictEqual(
+        await gate({
+          pages: [[prRun(7, { jobs: replaced(cellIndex, job) })]],
+        }),
+        noRun,
+      );
     });
   }
 
-  it('fails when a cell succeeded without a successful Run tests step', async () => {
-    for (const steps of [
-      [{ name: 'Checkout code', conclusion: 'success' }],
-      [{ name: 'Run tests', conclusion: 'skipped' }],
-    ]) {
-      const { get } = github({
-        pages: [[named(7)]],
-        runs: [
-          prRun(7, {
-            jobs: replaced(cellIndex, {
-              name: cellName,
-              conclusion: 'success',
-              steps,
-            }),
-          }),
-        ],
-      });
-      assert.deepStrictEqual(await gate(get), refused);
-    }
-  });
-
   it('fails when merge-ready did not succeed, or is missing', async () => {
     const last = allPassed().length - 1;
-    for (const job of [mergeReady('failure'), undefined]) {
-      const { get } = github({
-        pages: [[named(7)]],
-        runs: [prRun(7, { jobs: replaced(last, job) })],
-      });
-      assert.deepStrictEqual(await gate(get), refused);
-    }
+    for (const job of [mergeReady('failure'), undefined])
+      assert.deepStrictEqual(
+        await gate({ pages: [[prRun(7, { jobs: replaced(last, job) })]] }),
+        noRun,
+      );
   });
 
   it('passes on a partial rerun whose latest attempt has all four successful', async () => {
-    // filter=latest answers the rerun attempt's jobs; the attempt is stable.
-    const { get, asked } = github({
-      pages: [[named(8)]],
-      runs: [prRun(8, { attempt: 2 })],
+    const { get, firstParent, asked } = github({
+      pages: [[prRun(8, { attempt: 2 })]],
     });
-    assert.deepStrictEqual(await gate(get), accepted(8));
+    assert.deepStrictEqual(
+      await releaseGate({ repository: REPO, sha: TAG_SHA, get, firstParent }),
+      accepted(8),
+    );
     assert.ok(
       asked.includes(
         `repos/${REPO}/actions/runs/8/jobs?filter=latest&per_page=${PAGE}`,
       ),
     );
-    assert.equal(
-      asked.filter((path) => path === `repos/${REPO}/actions/runs/8`).length,
-      2,
-    );
+    assert.ok(asked.includes(`repos/${REPO}/actions/runs/8`));
   });
 
   it('fails when the attempt changed while it was verified', async () => {
-    const { get } = github({
-      pages: [[named(8)]],
-      runs: [prRun(8, { attempt: 2, attemptLater: 3 })],
-    });
-    assert.deepStrictEqual(await gate(get), refused);
+    assert.deepStrictEqual(
+      await gate({ pages: [[prRun(8, { attempt: 2, attemptLater: 3 })]] }),
+      noRun,
+    );
   });
 });
 
-describe('the release gate: the artifact listing', () => {
-  it('skips an expired artifact', async () => {
-    const { get } = github({
-      pages: [[{ ...named(7), expired: true }]],
-      runs: [prRun(7)],
-    });
-    assert.deepStrictEqual(await gate(get), refused);
-  });
-
-  it('skips an artifact whose name is not the one asked for', async () => {
-    const { get } = github({
-      pages: [[named(7, OTHER_TREE)]],
-      unfiltered: true,
-      runs: [prRun(7)],
-    });
-    assert.deepStrictEqual(await gate(get), refused);
-  });
-
-  it('reads every page: the run is found on page 2', async () => {
-    const full = Array.from({ length: PAGE }, (_, at) => named(1000 + at));
-    const { get, asked } = github({
-      pages: [full, [named(7)]],
-      runs: [prRun(7)],
-    });
-    assert.deepStrictEqual(await gate(get), accepted(7));
-    assert.ok(
-      asked.includes(
-        `repos/${REPO}/actions/artifacts?name=tested-tree-${TAG_TREE}&per_page=${PAGE}&page=2`,
-      ),
-    );
-  });
-
-  it('fails with the dispatch hint when no artifact names the tree', async () => {
-    const { get } = github({ pages: [], runs: [] });
-    assert.deepStrictEqual(await gate(get), refused);
-  });
-
+describe('the release gate: an unanswered call is not a refusal', () => {
   it('tells an API failure apart from no evidence', async () => {
     for (const failing of [
-      (path: string) => path.includes('/actions/artifacts'),
+      (path: string) => path.includes('/runs?event=pull_request'),
+      (path: string) => path.includes('/artifacts?'),
       (path: string) => path === `repos/${REPO}/actions/runs/7`,
       (path: string) => path.endsWith(`/jobs?filter=latest&per_page=${PAGE}`),
-      (path: string) => path === `repos/${REPO}/pulls/${PR}`,
-    ]) {
-      const { get } = github({
-        pages: [[named(7)]],
-        runs: [prRun(7)],
-        failing,
-      });
-      assert.deepStrictEqual(await gate(get), {
+    ])
+      assert.deepStrictEqual(await gate({ failing }), {
         ok: false,
-        message: `The GitHub API did not answer 1 call(s) while looking for the full CI run of tree ${TAG_TREE} (tagged commit ${TAG_SHA}); rerun Release.`,
+        message: `The GitHub API did not answer 1 call(s) while looking for the merge-ready run of PR #${PR} at ${PR_HEAD} (tree ${TAG_TREE}); rerun Release.`,
       });
-    }
   });
 
-  it('fails with its own message when the workflow id or the default branch is unanswered', async () => {
+  it('fails with its own message for each unanswered fact', async () => {
     for (const [failing, what] of [
-      [`repos/${REPO}/actions/workflows/ci.yml`, 'the id of ci.yml'],
+      [
+        `repos/${REPO}/commits/${TAG_SHA}`,
+        `the tree of tagged commit ${TAG_SHA}`,
+      ],
       [`repos/${REPO}`, 'the default branch'],
-    ] as const) {
-      const { get } = github({
-        pages: [[named(7)]],
-        runs: [prRun(7)],
-        failing: (path) => path === failing,
-      });
-      assert.deepStrictEqual(await gate(get), {
-        ok: false,
-        message: `The GitHub API did not answer ${what}; rerun Release.`,
-      });
-    }
-  });
-
-  it('fails when the tagged commit cannot be read', async () => {
-    const get: GitHubGet = async () => undefined;
-    assert.deepStrictEqual(await gate(get), {
-      ok: false,
-      message: `The GitHub API did not answer the tree of tagged commit ${TAG_SHA}; rerun Release.`,
-    });
+      [`repos/${REPO}/actions/workflows/ci.yml`, 'the id of ci.yml'],
+      [
+        `repos/${REPO}/commits/${TAG_SHA}/pulls`,
+        `the pull requests of tagged commit ${TAG_SHA}`,
+      ],
+      [
+        `repos/${REPO}/pulls/${PR}`,
+        `1 pull request(s) of tagged commit ${TAG_SHA}`,
+      ],
+    ] as const)
+      assert.deepStrictEqual(
+        await gate({ failing: (path) => path === failing }),
+        {
+          ok: false,
+          message: `The GitHub API did not answer ${what}; rerun Release.`,
+        },
+        failing,
+      );
   });
 });
 

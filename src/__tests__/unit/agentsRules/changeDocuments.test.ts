@@ -10,6 +10,7 @@ import { describe, it } from 'node:test';
 import {
   changeDocuments,
   checkChangeDocuments,
+  DIFF_ARGUMENTS,
 } from '../../../../scripts/ci/change-documents';
 
 describe('change documents', () => {
@@ -55,11 +56,19 @@ describe('change documents', () => {
     assert.ok(verdict.message.includes('docs/superpowers/a-goal.md'));
     assert.ok(verdict.message.includes('docs/superpowers/b-spec.md'));
     assert.ok(!verdict.message.includes('c-research'));
-    assert.ok(verdict.message.includes("Delete the task's change documents"));
+    assert.ok(verdict.message.includes('Remove them from this PR'));
     assert.ok(verdict.message.includes('before its final merge-ready run'));
   });
 
   it('passes an empty list', () => {
     assert.deepEqual(checkChangeDocuments([]), { ok: true });
+  });
+
+  it('reads the diff with renames off, additions only, names only, three-dot range', () => {
+    const args = DIFF_ARGUMENTS('B', 'H');
+    assert.ok(args.includes('--no-renames'));
+    assert.ok(args.includes('--diff-filter=A'));
+    assert.ok(args.includes('--name-only'));
+    assert.ok(args.includes('B...H'));
   });
 });

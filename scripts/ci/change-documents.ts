@@ -12,6 +12,15 @@
 import { execFileSync } from 'node:child_process';
 
 const DIRECTORY = 'docs/superpowers/';
+/** The git arguments (after the range is appended): renames off, so a file moved into docs/superpowers is an addition. */
+export const DIFF_ARGUMENTS = (base: string, head: string): string[] => [
+  'diff',
+  '--no-renames',
+  '--diff-filter=A',
+  '--name-only',
+  `${base}...${head}`,
+];
+
 const SUFFIXES = ['-goal.md', '-spec.md', '-plan.md'] as const;
 
 /** The files among `added` (repository-relative, `/`-separated) that are change documents. */
@@ -32,7 +41,7 @@ export function checkChangeDocuments(
   if (offenders.length === 0) return { ok: true };
   return {
     ok: false,
-    message: `This pull request adds change documents: ${offenders.join(', ')}. Delete the task's change documents (goal, spec, plan) in this PR before its final merge-ready run; history lives in git.`,
+    message: `This pull request adds change documents: ${offenders.join(', ')}. Remove them from this PR (delete the task's goal, spec and plan; history lives in git) before its final merge-ready run.`,
   };
 }
 
@@ -43,11 +52,18 @@ export function main(base: string | undefined, head: string | undefined): void {
     process.exitCode = 1;
     return;
   }
-  const output = execFileSync(
-    'git',
-    ['diff', '--diff-filter=A', '--name-only', `${base}...${head}`],
-    { encoding: 'utf8' },
-  );
+  let output: string;
+  try {
+    output = execFileSync('git', DIFF_ARGUMENTS(base, head), {
+      encoding: 'utf8',
+    });
+  } catch {
+    process.stdout.write(
+      `::error::The pull request's diff could not be read (git diff ${base}...${head} failed).\n`,
+    );
+    process.exitCode = 1;
+    return;
+  }
   const added = output.split('\n').filter((line) => line !== '');
   const verdict = checkChangeDocuments(added);
   if (verdict.ok) {

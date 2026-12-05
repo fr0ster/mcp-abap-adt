@@ -602,6 +602,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Node 24 runs the TypeScript script as it is (type stripping); it
+      # needs no dependency, so nothing is installed.
+      - name: Setup Node.js 24
+        if: env.FULL_RUN == 'true' && github.event_name == 'pull_request'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Refuse change documents
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

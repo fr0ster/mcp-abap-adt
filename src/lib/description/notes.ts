@@ -34,7 +34,7 @@ export const underLock: Note = new Note(
 /** HandlerLock's lock: the state handle a lock with a lock handle answers. */
 export const lockAnswersStateHandle: Note = new Note(
   minted,
-  'Over Streamable HTTP a lock that gives a non-empty lock_handle gives a state_handle too: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).',
+  'Over Streamable HTTP a lock is taken inside a long session: open one with SessionOpen (compact HandlerSession open) first, send its state_handle as the state_handle argument of the lock and of every call under it (or in the x-mcp-state-handle header); a lock that gives a non-empty lock_handle answers that state_handle.',
 );
 
 /** HandlerLock's unlock: it runs under the state handle the lock gave. */
@@ -46,7 +46,7 @@ export const unlockUnderLock: Note = new Note(
 /** A tool that answers a state handle every later call of its state carries. */
 export const stateHandleAnswered: Note = new Note(
   minted,
-  'Over Streamable HTTP the state_handle it gives goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).',
+  'Over Streamable HTTP it runs inside a long session (SessionOpen, or compact HandlerSession open, first), and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).',
 );
 
 /** GetClass: the local includes of a class have reads of their own. */

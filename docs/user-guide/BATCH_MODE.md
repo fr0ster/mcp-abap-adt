@@ -25,7 +25,9 @@ kind is open at a time. See
 ## The flow
 
 1. **`HandlerBatch` `begin`** switches the server into batch mode. It sends nothing and answers
-   `{ "batch": "on", "state_handle": "…" }`.
+   `{ "batch": "on", "state_handle": "…" }`. The batch is state of the long session: over
+   Streamable HTTP `begin` runs inside one (`SessionOpen` first, see
+   [Over Streamable HTTP](#over-streamable-http)).
 2. **Recording.** From now on, a call of a tool none of whose requests depends on another's
    answer is recorded and answers nothing (an empty content). Every recorded call is numbered,
    in the order made, from 1 — one number per call, covering every request it put into the
@@ -129,14 +131,16 @@ parts than the bound is answered an error naming both numbers, and nothing is se
 failed ADT envelope (or a part answered `401`) ends the sending: the earlier envelopes' answers are
 kept, and the reads not sent answer that failure. `--batch-open-envelopes=<n>`
 (`MCP_BATCH_OPEN_ENVELOPES`, YAML `batch.openEnvelopes`, an embedder's `openEnvelopes`) bounds how
-many envelopes one server instance holds open; at the bound a create is refused
-`envelope_limit`, and nothing is evicted. Without it there is no bound.
+many envelopes one long session holds open (since 26.5.1; before, one server instance); at the
+bound a create is refused `envelope_limit`, and nothing is evicted. Without it there is no bound.
 
-**Whose envelope.** A handle is valid only in the session that created it: the same server
-instance and connection context, and over Streamable HTTP the same `state_handle` and the same
-destination and credential headers (`x-sap-url`, `x-sap-client`, `x-sap-jwt-token`, `x-sap-login`,
-`x-sap-password`, kept as a digest). Nothing is read from SAP to decide it: creating an envelope
-sends nothing. An unknown handle and another session's handle get the same answer:
+**Whose envelope.** A handle is valid only in the long session that created it — on stdio the
+process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opened,
+named by its `state_handle` — and the long session alone decides (since 26.5.1): a call of the
+same session with other destination or credential headers reaches it, and 26.5.0's comparison of
+those headers is gone. Over Streamable HTTP `CreateReadEnvelope` without a long session's
+`state_handle` is refused `long_session_required`, nothing sent. Nothing is read from SAP to
+decide it: creating an envelope sends nothing. An unknown handle and another session's handle get the same answer:
 `envelope_unavailable`, "envelope is not available". An execute takes its envelope as it arrives:
 a record, a discard or a second execute that comes after it answers `envelope_unavailable`, and an
 execute whose connection fails before it sends gives the envelope back unchanged.
@@ -523,9 +527,14 @@ actions, the debugger's requests, the trace scheduling, abapGit's link and pull)
 its own: one default pair per member and object type — the pair adt-clients 35 sent, completed
 where it sent one header or none — and a corrected pair once the system named another.
 
-A request SAP answers `406` naming the types it serves is sent once more with them as the
-`Accept` (the `Content-Type` as sent); one answered `415` naming a type, once more with it as the
-`Content-Type` (the `Accept` as sent). The corrected pair is kept for that system and member —
+A request SAP answers `415` naming a type is sent once more with it as the `Content-Type` (the
+`Accept` as sent), whatever its method: SAP refused the body before using it. A `GET` or `HEAD`
+SAP answers `406` naming the types it serves is sent once more with them as the `Accept` (the
+`Content-Type` as sent). A `406` to any other method — a create, a change, a delete — or to a
+request whose method the failure does not carry is **not** sent again (since 26.5.1): SAP has
+usually run it, and the `406` is the call's answer. The method is read from the failure itself
+(adt-clients 49.1.1 carries the request on every failure, a batch part's included), never
+guessed. In every case the corrected pair is kept for that system and member —
 the system the destination points at, whatever the credentials: two destinations to the same
 system share it — and sent from then on, in an envelope and outside one. It is kept in memory
 for the process and replaced when a later `406`/`415` corrects it again. A `406`/`415` that names
@@ -533,8 +542,9 @@ no type, or names what was sent, is the request's answer; the second request's a
 call's answer.
 
 In the tools above that read in envelopes, the correction is the phase's: right after a phase's
-envelope answers, before any answer is read, the requests SAP answered `406`/`415` go in one more
-envelope — only those requests, each sent again by its member with the corrected pair. One round:
+envelope answers, before any answer is read, the requests SAP answered `406`/`415` that the table
+above resends go in one more envelope — only those requests, each sent again by its member with the
+corrected pair; the others keep their answer, their corrected pair remembered. One round:
 what that envelope answers is the request's answer. A read without a header pair (a search, a
 source or metadata read) is sent as it is, and its `406` is its answer: `DescribeByList` answers an
 object whose typed search is refused `406` with that search's error, and searches without the
@@ -551,12 +561,15 @@ The members, their default pairs and the correction in full:
 
 ## Over Streamable HTTP
 
-Every HTTP request is an MCP session of its own, served by a pooled server instance. Send the
-`state_handle` `HandlerBatch` `begin` answers as the `state_handle` argument on every call of the batch,
+Every HTTP request is an MCP session of its own, served by a pooled server instance. A batch is
+state, so it lives in a long session: open one with `SessionOpen` (compact `HandlerSession`
+`action: 'open'`) first — `HandlerBatch` `begin` without its `state_handle` is refused
+`long_session_required`, nothing sent (since 26.5.1; before, `begin` held an instance of its own).
+Send the `state_handle` as the `state_handle` argument on every call of the batch,
 `HandlerBatch` `end` and `HandlerBatch` `answers` included — every tool of the Streamable HTTP binaries declares that
 optional argument — or, from a client that sets headers, in the `x-mcp-state-handle` request
 header: the pool routes the call to the instance that holds the batch, one request at a time, in
-the order they arrive. A call without the handle reaches an instance where no batch is open. A tool call whose handle the pool does not know — one
+the order they arrive. A call without the handle reaches no long session and no batch. A tool call whose handle the pool does not know — one
 that never existed, or whose state ended — is answered `state is not available` by the pool itself,
 before any instance is made and with nothing logged on; a JSON-RPC array holding a tool call is
 answered the same, one such answer per request in it that has an `id` (an array whose tool call

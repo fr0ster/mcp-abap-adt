@@ -49,10 +49,11 @@ These rows are lib's shared rows: each binary's table holds them, with the same 
 | `--system-type=<type>` | `SAP_SYSTEM_TYPE` | `system-type` | `onprem`, `cloud`, `legacy` | SAP system type, **required** (no default, never guessed): the tools offered, the connector and how the system's answers are read. stdio: a destination without it does not start; http/sse: the binary does not start (exit `1`, nothing listens). Inspection-only stdio needs it too and lists that system type's tools |
 | `--batch-keep-raw-parts` | `MCP_BATCH_KEEP_RAW_PARTS` | `batch.keepRawParts` | `true`, `false` | Batch mode: each answer of a batch (`HandlerBatch` `answers`, `DebugBatchAnswers`) also carries the raw part it came in — SAP's status, status text, headers and body, as they came. Default `false`; any other value is refused at startup |
 | `--requests-in-flight=<requests>` | `MCP_REQUESTS_IN_FLIGHT` | `requests.inFlight` | a positive whole number | The most requests one tool call keeps in flight at once where it reads several objects one request each (`SearchSource` on a destination without an ADT batch, the package listings and walks with descriptions, …). Default (not given or empty): one at a time. Over RFC always one at a time: one RFC session answers one call at a time. Anything else is refused at startup, the value not repeated. Until 24.2.2 the server kept 8 in flight (`SearchSource` capped a caller's at 16) |
-| `--batch-open-envelopes=<envelopes>` | `MCP_BATCH_OPEN_ENVELOPES` | `batch.openEnvelopes` | a positive whole number | The most read envelopes one server instance holds open (the core binaries' `CreateReadEnvelope`): a create at the bound is refused `envelope_limit`, and nothing is evicted — execute or discard one first. Default (not given or empty): no bound. Anything else is refused at startup, the value not repeated. See [Envelopes in the core binaries](BATCH_MODE.md#envelopes-in-the-core-binaries) |
+| `--batch-open-envelopes=<envelopes>` | `MCP_BATCH_OPEN_ENVELOPES` | `batch.openEnvelopes` | a positive whole number | The most read envelopes one long session holds open (the core binaries' `CreateReadEnvelope`; 26.5.0 and earlier: one server instance): a create at the bound is refused `envelope_limit`, and nothing is evicted — execute or discard one first. Default (not given or empty): no bound. Anything else is refused at startup, the value not repeated. See [Envelopes in the core binaries](BATCH_MODE.md#envelopes-in-the-core-binaries) |
 | `--batch-parts-per-envelope=<parts>` | `MCP_BATCH_PARTS_PER_ENVELOPE` | `batch.partsPerEnvelope` | a positive whole number | The most parts (requests) one ADT batch envelope carries when one tool call reads several objects at once (`GetEnhancements`, `SearchSource`, the package listings and walks, the function module group checks, …): the reads go in consecutive envelopes of balanced size (302 one-request reads at 300 are 151 and 151); a read's requests always go together in one envelope, and a read that needs more parts than the bound is answered an error naming both numbers, nothing sent. Default (not given or empty): no bound — all independent reads of a step go in one envelope, and an envelope SAP refuses or fails is answered as SAP answered it. Anything else is refused at startup, the value not repeated. See [Batch mode](BATCH_MODE.md#reads-of-several-objects-inside-one-call) |
 | `--read-buffer` | `MCP_READ_BUFFER` | `read-buffer.enabled` | `true`, `false` | Keeps, per server instance, the sources the partial reads fetched (`GetSourcePart`, `GetObjectOutline`, compact `HandlerGetPartial`), so a later read of the same object asks SAP whether each text changed and downloads only what did. Default `true`; `false`: every partial read reads whole. See [Read buffer](#read-buffer) |
-| `--read-buffer-mb=<megabytes>` | `MCP_READ_BUFFER_MB` | `read-buffer.mb` | a whole number from 1 | The most megabytes one instance's read buffer holds; what does not fit drops the entries used longest ago first. Default (not given or empty): `64`. Refused at startup beside `--read-buffer=false` (in any form), naming both; any other value refused, the value not repeated. See [Read buffer](#read-buffer) |
+| `--read-buffer-mb=<megabytes>` | `MCP_READ_BUFFER_MB` | `read-buffer.mb` | a whole number from 1 | The most megabytes one instance's read buffer holds; what does not fit drops the entries used longest ago first. Default (not given or empty): no bound — the buffer keeps what it reads and drops nothing (26.5.0 and earlier: `64`). Refused at startup beside `--read-buffer=false` (in any form), naming both; any other value refused, the value not repeated. See [Read buffer](#read-buffer) |
+| `--resource-max-mb=<megabytes>` | `MCP_RESOURCE_MAX_MB` | `resources.max-mb` | a whole number from 4 to 1431655765 | The largest text one resource (`WriteResource`) may hold, in MiB; a larger write is refused `resource_too_large`, naming the bound and this setting. Default (not given or empty): `4`. The bound can be raised, not lowered; any other value is refused at startup, the value not repeated (`Invalid <form>: must be a whole number of megabytes from 4 to 1431655765`). New in 26.5.1. See [Resources for scripts](SCRIPT_RUNS.md#resources-for-scripts) |
 | `--enable-data-tools` | `MCP_ENABLE_DATA_TOOLS` | `enable-data-tools` | `true`, `false` | Serves the data tools: `GetSqlQuery` and `GetTableContents` (compact: `HandlerGetData`). Default `false`: without it no binary lists them. A value other than empty, `true` or `false` is refused at startup; an empty value (or YAML null) counts as not given and the next form decides, as for every row. SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems; whether to turn this on is the customer's decision. On HTTP and SSE a start parameter, never a header; see [README, The data tools](../../README.md#the-data-tools-off-unless-enabled) |
 | `--sql-line-break=<break>` | `SAP_SQL_LINE_BREAK` | `sql-line-break` | `crlf`, `lf` | How the data tools (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`) send every line break of an SQL statement — the caller's own and the ones the server inserts to keep each line within SAP's 255 characters. The destination's setting, made by whoever configures the server, never a tool argument. Default (not given or empty): `crlf`, which every release reads. A system that treats CR, LF and CRLF alike (newer on-premise releases, measured) needs nothing; SAP_BASIS 751 ends a statement's line only at CRLF, so `lf` there makes a multi-line statement one line — refused as longer than 255, or its conditions read otherwise. Set `lf` only for a system that needs it. stdio also reads `SAP_SQL_LINE_BREAK` from the destination's `.env` (below the process environment, as `SAP_SYSTEM_TYPE`); on HTTP and SSE a start parameter, never a header. A value other than `crlf` or `lf` is refused at startup; see [README, The data tools](../../README.md#the-data-tools-off-unless-enabled) |
 | `--session-keep-alive-minutes=<minutes>` | `MCP_SESSION_KEEP_ALIVE_MINUTES` | `session-keep-alive-minutes` | 0–35791 | The session keep-alive of the server's long-lived connection to SAP, which holds its session (HTTP or RFC); fresh connections for background runs and long reads are not pinged: once no request in its stateful session has gone over it for a whole tick (stateless requests run in sessions of their own and do not count), one stateful discovery request (`GET /sap/bc/adt/discovery`) is sent in the server's own session — over HTTP with the stateful session header and its context, over RFC on the persistent conversation; the connection's session mode is put back after — to keep the SAP session active during idle periods. If SAP still replaces the session, see [Syntax checks after session loss](AUTHENTICATION.md#syntax-checks-after-session-loss). The timer ticks every this many minutes and a tick pings only when no request in the stateful session went out since the previous tick, so the first ping comes one to two intervals (10–20 minutes by default) after the last request in the stateful session. Default `10`; `0` turns it off; a whole number, anything else is refused at startup; an empty value counts as not given. It starts when the connection logs on and stops when it is logged off, ended, spent or closed, or the server closes; it never opens a connection, is never sent on a connection the host injected or before the first logon (`--deferred-logon`), and waits for a running tool call (one flow per instance). The tick sends it once; a failure is a `debug` line with its status. Per MCP transport (which instance holds the connection to SAP): stdio, the one instance; Streamable HTTP, each pooled instance while it holds state (an instance that holds nothing leaves the pool after its request); SSE, each stream's instance while the stream is open |
@@ -529,10 +530,13 @@ refused at start.
 
 ### Held state
 
-`--state-idle-minutes` bounds each pooled instance's held state — a long session (`SessionOpen`),
-a lock, a batch, a debug session — reached again by its `state_handle` (the `state_handle`
-argument every tool declares, or the `x-mcp-state-handle` header); see [Held State](#held-state)
-and [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session).
+`--state-idle-minutes` bounds each pooled instance's held state — a long session (`SessionOpen`)
+and everything in it: a lock, a batch, a debug session, a read envelope, its session resources and
+runs — reached again by its `state_handle` (the `state_handle` argument every tool declares, or the
+`x-mcp-state-handle` header). State is created only inside a long session: a call that would
+create it without a `state_handle` is refused `long_session_required`, nothing sent (since
+26.5.1); see [Held State](#held-state) and
+[`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session).
 
 ### DNS-rebinding protection
 
@@ -663,8 +667,11 @@ listener's own background re-polls do not count. It exists because the listener 
 itself, so SAP's own session timeout never ends an abandoned debug session.
 
 - `mcp-abap-adt-http`: each pooled instance's held state, reached again with its `state_handle`;
-  a long session left open ends here, its SAP session logged off.
-- `mcp-abap-adt-sse`: each SSE connection's instance, until the connection closes.
+  a long session left open ends here, its SAP session logged off, its session resources
+  discarded and its runs stopped.
+- `mcp-abap-adt-sse`: each SSE connection's instance, until the connection closes. The bound ends
+  the held SAP state (locks, the debug session, read envelopes); the SSE session itself — the long
+  session, with its session resources and kept run answers — lasts until the connection closes.
 
 ```bash
 mcp-abap-adt-http --state-idle-minutes=60 --system-type=<onprem|cloud>
@@ -716,10 +723,11 @@ the `Get<Type>` tools) read whole, as before; no answer changes.
   session, a call reaching a kept instance by its `state_handle`); a request without one gets an
   instance of its own for that request and reads whole, as in 26.0.0, sending no class metadata
   request.
-- **How much:** `--read-buffer-mb` bounds each instance's buffer (default 64); a new entry that does
-  not fit drops the entries used longest ago first, and an entry larger than the bound is not
-  kept. The bound is per instance: N instances (SSE connections, kept Streamable HTTP instances)
-  hold up to N times it.
+- **How much:** not set, the buffer is unbounded: it keeps what it reads and drops nothing until
+  its instance ends (since 26.5.1; 26.5.0 and earlier bounded it at 64 MB). `--read-buffer-mb`
+  bounds each instance's buffer: a new entry that does not fit drops the entries used longest ago
+  first, and an entry larger than the bound is not kept. The bound is per instance: N instances
+  (SSE connections, kept Streamable HTTP instances) hold up to N times it.
 
 `--read-buffer=false` turns it off: every partial read reads whole. `--read-buffer-mb` beside it is
 refused at startup.

@@ -29,27 +29,61 @@ Each answer is one JSON document in a text content entry.
 
 ### Resources for scripts
 
-The standalone binaries serve `WriteResource` and `ReadResource` under the same names in
-the full and compact sets. Call them from an MCP client or through `mcp.call` in a script.
-They share the caller's resource store across requests and script runs in the server process.
+The standalone binaries serve four resource tools under the same names in the full and compact
+sets. Call them from an MCP client or through `mcp.call` in a script.
 
 | Tool | Arguments | Answer |
 |---|---|---|
-| `WriteResource` | `text`, optional `kind` and `mime_type` | `uri`, `kind`, `mime_type` and `bytes` |
+| `WriteResource` | `text`, optional `kind` and `mime_type` | `uri`, `kind`, `scope`, `mime_type` and `bytes` |
 | `ReadResource` | `uri` | The same fields and the original `text` |
+| `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `kind`, `scope`, `mime_type` and `bytes` of each resource you can reach |
+| `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |
 
 `kind` defaults to `transfer`. Set it to `script` for JavaScript source or `checkpoint` for
 intermediate results you want to retain. The default MIME type is `text/javascript` for scripts
-and `text/plain` for other resources. One resource can hold up to 4 MiB of UTF-8 text.
-Each ID returned by `WriteResource` is opaque, and reading it requires the same owner as writing it.
+and `text/plain` for other resources. The URI is `mcp-abap://resource/<id>`, its id opaque.
 
-`transfer` resources live in memory for up to one hour or until the MCP process exits.
-Set the process variable `MCP_RESOURCE_DIR` to a private directory to keep `script` and
-`checkpoint` resources on disk across restarts. Without this setting, they use memory too.
-In-memory storage accepts up to 1,024 resources and 64 MiB of text per server process.
-The store assigns a URI of the form `mcp-abap://resource/<id>`. It saves registered script
-source under `scripts/<id>.json` and checkpoints under `checkpoints/<id>.json` in that
-directory. Existing URIs for records saved directly in the directory still work.
+**Scopes.** `scope` says what a resource is:
+
+- **`session`** — every `transfer`, and a `script` or `checkpoint` when no `MCP_RESOURCE_DIR` is
+  set. Kept in memory and belongs to the long session that wrote it (on stdio the process, on
+  SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opened). Another
+  session's URI reads exactly as an unknown one, whatever its SAP user. It ends when you discard
+  it or when its long session ends.
+- **`global`** — a `script` or `checkpoint` when the operator set `MCP_RESOURCE_DIR`. Kept on disk
+  and global to the server instance: **every caller who can reach the server** reads, lists and
+  discards it, from any long session. Who can reach the server is its configuration, not the
+  server's decision: on stdio one user; a local HTTP or SSE server, the machine's users; a
+  published one, whoever it admits. It ends when a caller discards it or the operator removes
+  its file.
+- **`operator`** — a file of `MCP_SCRIPT_DIR` (below): read by `ReadResource`, never listed by
+  `ListResources` and never discarded.
+
+**Nothing expires** and the server keeps no count or total of resources: a resource ends only as
+above, or with the process (memory). **One resource** holds at most 4 MiB of UTF-8 text by
+default; the operator raises the bound with `--resource-max-mb=<n>` (`MCP_RESOURCE_MAX_MB`, YAML
+`resources.max-mb`), a whole number of MiB of at least 4. A larger write is refused
+`resource_too_large`, naming the bound and the setting.
+
+**`MCP_RESOURCE_DIR`** is recommended for stdio or a single-user container only, and advised
+against for an HTTP or SSE server reachable by several users: naming it shares the resources in
+it, and the authority to discard them, with every caller who can reach the server. The server
+accepts it on every transport. Point it at a private directory. At start the server creates the
+directory and its `scripts/` and `checkpoints/` subdirectories when missing (mode `0700`); each
+must be a directory reached without a link, or the server does not start. Script source is saved
+as `scripts/<id>.json`, a checkpoint as `checkpoints/<id>.json` (mode `0600`), the 26.5.0 layout:
+26.5.0's records stay readable, and are global now. A record is read only as a regular file of
+those subdirectories, not through a link, no larger than the largest record the store writes, and
+of the store's shape; anything else is not available, and `ListResources` skips it. The
+directory is fixed at start; files of a former directory are neither moved, deleted nor read.
+One residual is accepted: a subdirectory swapped for a link and back between two path lookups
+inside one operation is not seen. It needs write permission in the configured directory, as its
+owner and mode allow — the operator sets them —, and the files reached are that user's own.
+
+**Without a long session** (Streamable HTTP without a `state_handle`): `ReadResource` reaches
+global resources and operator scripts, `ListResources` and `DiscardResource` global resources
+only, and `WriteResource` is refused `long_session_required` — open a long session first
+(`SessionOpen`). On stdio and SSE every call is inside its long session.
 
 Set `MCP_SCRIPT_DIR` to a directory managed by the server operator and place a UTF-8
 `.js` file such as `analyze.js` directly in it. Read or run it using
@@ -61,7 +95,8 @@ To run saved source, pass either URI to `RunScript({ script_uri: uri })` or
 `HandlerScriptRun({ script_uri: uri })`. Use `{ script: "..." }` for inline source.
 Both forms use the same runner and tool policy. A saved run requires access to
 `ReadResource` on its channel.
-Both resource tools are read-only with respect to SAP. Resource writes store content on the MCP host.
+The four resource tools are read-only with respect to SAP and open no SAP connection. Resource
+writes store content on the MCP host.
 
 Tool calls return their regular answers. The run store keeps the value returned by the
 script, which the caller receives through `GetScriptRun` or `HandlerScriptGet`.
@@ -106,12 +141,14 @@ Refused, with nothing kept:
 
 | Code | When |
 |---|---|
-| `script_owner_unknown` | the SAP user your connection authenticates as cannot be read (or, in an embedding application's server, no principal was stated) |
+| `script_owner_unknown` | the SAP user your connection authenticates as cannot be read, so the run's own connection cannot be checked against it |
 | `script_runs_unavailable` | the server cannot name the system (an embedding application's connection with no URL and no stated system; on an exporter's own paths, no stated system is read at all), or it has no script runs at all |
 | `fresh_connection_unavailable` | on an exporter's own paths: `the run cannot open a connection of its own: the connection is not one the library built and no freshConnection was given; nothing was started` |
 | `script_tool_name_conflict` | an embedding application's own tools name a tool this channel serves: `the embedder's tools name a tool this channel serves; the run did not start` |
 | `script_tools_unavailable` | an embedding application's own tools could not be listed, or a name is empty or repeated: `the embedder's tools could not be listed, or a name is empty or repeated; the run did not start` |
-| `script_run_limit` | you already hold 16 runs — starting, running and kept together; discard an ended one with `StopScript` |
+| `script_run_limit` | 16 runs of this long session are executing — from the start until the run ends; kept answers count nothing: `16 runs are executing in this session; wait for one to end or stop one` |
+| `long_session_required` | over Streamable HTTP without a long session's `state_handle`: `open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle` |
+| `state_unavailable` | the long session ended while the run was starting |
 | the shutdown refusal | the server's shutdown has begun |
 
 ### `GetScriptRun`
@@ -142,10 +179,10 @@ With a handle, the run as it is now:
 | `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a process not confirmed ended — the server keeps it and kills it at its shutdown —; a connection not logged off completely — a logoff that failed is recorded here; the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send it again) |
 | `store_failure` | only when the store refused the run's final record: the server keeps the run until it is discarded |
 
-Without a handle: `{ "runs": [{ "handle", "state", "started_at", "ended_at"? }] }` — your runs in
-every state, without their output.
+Without a handle: `{ "runs": [{ "handle", "state", "started_at", "ended_at"? }] }` — this long
+session's runs in every state, without their output.
 
-An unknown handle and another user's handle get the same answer: `script_run_not_available`.
+An unknown handle and another session's handle get the same answer: `script_run_not_available`.
 
 ### `StopScript`
 
@@ -155,7 +192,7 @@ An unknown handle and another user's handle get the same answer: `script_run_not
 | already being stopped (a second stop, the session's close, the shutdown) | the call joins the first stop and answers the same |
 | ending on its own (its cleanup under way) | waits for that end and answers `{ handle, state: "finished" \| "failed" }`; nothing is discarded |
 | ended | its record is discarded and the handle forgotten: `{ handle, state: "discarded" }` |
-| unknown, or another user's | `script_run_not_available` |
+| unknown, or another session's | `script_run_not_available` |
 
 A discard the store refuses answers `script_run_discard_failed` and changes nothing: the run stays
 readable and can be discarded again.
@@ -265,28 +302,33 @@ application's tools, whose run it is on each channel and what the application mu
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 The 26.2.0 option of `EmbeddableMcpServer` is deprecated in favour of it.
 
-On an application's exporter channels no session is the run's: **a run is not ended by a
-session's close**; it ends by its result, `StopScript` or the host's shutdown, and any channel of
-the same owner reads or stops it. **A SAP session ending does not end a run**: its connection is
-replaced on the next call, locks held in the ended session are gone, and SAP's answer reaches the
-script as it reaches a model.
+On an application's exporter channels each `registerOnServer(server)` and each
+`getHandlerEntries()` call is one long session: its runs are seen by that server or that entry
+list alone, and end when the server closes or the application calls `endSession` (since 26.5.1;
+before, any channel of the same owner read them). **A SAP session ending does not end a run**: its
+connection is replaced on the next call, locks held in the ended session are gone, and SAP's
+answer reaches the script as it reaches a model.
 
 ## Whose run, and how long it lives
 
-**The owner** of a run is the system, the client and **the SAP user your connection authenticates
-as** — the user SAP reports for that session (`systeminformation`), whatever the credential: a
-basic logon's user, a token's or a certificate's principal. A responsible stated in a header or
-the configuration does not count. When that user cannot be read, `RunScript` is refused
-(`script_owner_unknown`). In an application embedding the server, the owner's user is the
-principal the application states for the session.
+**A run belongs to the long session that started it** (since 26.5.1): on stdio the process, on
+SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opened (a `RunScript`
+without its `state_handle` is refused `long_session_required`), on an application's exporter
+channels the server or entry list. Its own calls act in that session, and once the session has
+ended they are refused `state_unavailable` (`the session this run belonged to has ended`).
 
-- **The handle is not authorization.** Every read, stop and discard checks that you are the
-  run's owner first; another user's handle reads exactly as an unknown one.
-- **Sessions that share one technical SAP user share its runs**: they are one owner — on an
-  application's exporter channels, one owner per system and client. Give users who
-  must not see each other's runs SAP users of their own.
-- **16 runs per owner**, starting, running and kept together. A kept run stays until you discard
-  it with `StopScript` or the process ends.
+- **The handle is not authorization.** Every read, stop and discard checks the caller's long
+  session first; another session's handle reads exactly as an unknown one — two sessions of one
+  technical SAP user see nothing of each other's runs.
+- **Connection identity is still checked.** At start the server reads the SAP user your
+  connection authenticates as — the user SAP reports for that session (`systeminformation`),
+  whatever the credential; a responsible stated in a header or the configuration does not count.
+  When it cannot be read, `RunScript` is refused (`script_owner_unknown`); the run's own
+  connection must authenticate as the same user (`script_owner_mismatch`). The user identifies the
+  connection; it no longer owns the run.
+- **16 runs executing at once per long session**, counted from the start until the run ends. A
+  kept answer counts nothing: it stays until you discard it with `StopScript` or its long
+  session ends.
 
 **The run's resources.** A run opens its own SAP connection when it starts, from the starting
 session's settings, and owns every connection opened on its behalf (a lock session, a package's
@@ -298,9 +340,9 @@ while the run lives, and are logged off when it ends.
 stopped, or when its session or the server ends:
 
 - `StopScript` kills its process at once;
-- **the session's end** — an SSE stream closing, an embedding application's transport close —
-  stops the runs that session started (`session_closed`). A Streamable HTTP instance's eviction
-  does not: the run goes on;
+- **the long session's end** — an SSE stream closing, a Streamable HTTP `SessionClose` or its
+  idle bound, an embedding application's transport close or `endSession` — stops the runs that
+  session started (`session_closed`) and drops their records;
 - **the server's shutdown**, orderly or forced, kills every script process at its start
   (`host_shutdown`) and logs every run's sessions off. On stdio the client closing is the end of
   stdin, which starts the shutdown: the runs end `host_shutdown`, not `session_closed`.

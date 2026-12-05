@@ -19,7 +19,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle; not in a portable build — [Script runs](SCRIPT_RUNS.md)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](TOOL_SEARCH.md)
-- **Long session over Streamable HTTP**: one SAP session across calls by `state_handle` — [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session)
+- **The long session**: on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` opens (one SAP session across calls by `state_handle`); the state a call creates is that session's — [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session)
 - **Data tools, off by default**: freestyle SQL and table preview only with `--enable-data-tools` — [The data tools](../../README.md#the-data-tools-off-unless-enabled)
 - **Authentication**: basic, SNC, JWT with browser login; destinations — [Authentication](AUTHENTICATION.md)
 
@@ -111,6 +111,9 @@ A long read (where-used and search, `SearchSource`, package walks, data preview,
 profiler traces, ATC results, …) only reads. Called **without** `background` (or with
 `background: true`), it answers at once with a `run_handle` and reads on an ABAP session of its
 own; `background: false` answers the result in the call, on a session of its own, as 23.x did.
+A run is state of the long session, so over Streamable HTTP a call **without** a long session's
+`state_handle` reads in the call (the default becomes "in the call"), and `background: true`
+there is refused `long_session_required`, nothing sent (since 26.5.1).
 
 - `GetBackgroundRun { run_handle }` (compact `HandlerBackgroundRunGet`) — `running`; `finished`
   followed by what the tool would have answered in the call; or `cancelled`. A read's finished or
@@ -145,15 +148,17 @@ is logged off and the answer is kept for you. No default: without it the call wa
 - `DiscardBackgroundRun { run_handle }` (compact `HandlerBackgroundRunDiscard`) — removes a
   finished run's answer. A running code run cannot be discarded: it cannot be stopped.
 
-A run is yours when its destination and SAP user equal those of your request (for a token
-credential, the user SAP answers); another user's handle reads as an unknown one. You may hold 16
-runs, running and kept together; discard a finished one to start another. Kept answers live in the
-server's memory (`@mcp-abap-adt/background-runs-memory`) and end with the process. An application
-embedding `@mcp-abap-adt/lib` keeps runs in a store of its own (`IBackgroundRuns`), or takes that
-package. An SSE connection that closes cuts the runs it started: their sessions are logged off at
-once, as stdio's are when its client closes stdin; over Streamable HTTP a run goes on. The
-process's end (a signal, or stdio's client closing stdin) logs every run's session off at once,
-which cuts it. Details:
+A run belongs to the long session that started it (since 26.5.1; before, to the destination and
+SAP user): on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session
+`SessionOpen` opened — there `background: true` without its `state_handle` is refused
+`long_session_required`. Another session's handle reads as an unknown one, whatever its SAP user.
+16 runs may be **executing** at once per long session; an ended run whose answer is kept counts
+nothing. Kept answers live in the server's memory (`@mcp-abap-adt/background-runs-memory`) and end
+with their long session. An application embedding `@mcp-abap-adt/lib` keeps runs in a store of
+its own (`IBackgroundRuns`), or takes that package. The end of a long session — an SSE connection
+that closes, stdio's client closing stdin, a Streamable HTTP `SessionClose` or its idle bound —
+cuts the runs it started: their sessions are logged off at once, and their records dropped. The
+process's end (a signal) logs every run's session off at once, which cuts it. Details:
 [MIGRATION-19.0](../MIGRATION-19.0.md#every-transport-background-runs-of-the-class-and-program-runs).
 
 ## Leftover SAP sessions of a killed process

@@ -131,6 +131,12 @@ Granted by the repository owner; nothing else is an exception.
   `401`; a stateless syntax check sent again on a temporary session after a CSRF `403` that
   replaced the session.
 - `DebugWait` waits at most `hold_seconds`: default 10, at most 30.
+- Leftover SAP sessions (stdio only). While a server lives, its state is reached only by its
+  handle. When a stdio process ends without logging off, its handles end with it; the SAP
+  sessions it held stay until SAP's own timeout, recorded in the runtime directory. The next
+  stdio process of the same destination (name, URL, client, system kind) takes up a single
+  record at its start, or lists and logs off the records (`ListLeftoverSessions`,
+  `LogoffLeftoverSession`): the destination decides, because no handle is left.
 - The debugger stop sends `stopListener` once more while the listener's open poll has not
   answered: a stop that reaches SAP before the poll leaves the poll holding for its full hold
   (60 s). One retry narrows that race; it is not closed (measured 2026-10-12;

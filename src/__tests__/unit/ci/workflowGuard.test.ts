@@ -70,8 +70,9 @@ function scripted(answers: Record<string, string | undefined>) {
 const FETCH = 'git fetch --quiet origin main';
 const diffOf = (sha: string) =>
   `git diff --name-only refs/remotes/origin/main ${sha} -- ${WORKFLOWS}`;
-const push = (ref: string, sha: string) =>
-  `${ref} ${sha} refs/heads/remote ${'0'.repeat(40)}\n`;
+/** One line of git's pre-push stdin: the destination ref, the sha, the local ref. */
+const push = (destination: string, sha: string, local = destination) =>
+  `${local} ${sha} ${destination} ${'0'.repeat(40)}\n`;
 
 describe('prePush: each pushed branch against origin/main', () => {
   it('fetches, then compares each pushed branch; refuses one that changes a workflow', () => {
@@ -99,6 +100,25 @@ describe('prePush: each pushed branch against origin/main', () => {
       prePush(
         push('refs/heads/ci/a', 'aaa') + push('refs/heads/feat/b', 'bbb'),
         run,
+      ),
+      { ok: true },
+    );
+  });
+
+  it('judges the destination branch, not the local one', () => {
+    const answers = { [FETCH]: '', [diffOf('aaa')]: `${CHANGED[0]}\n` };
+    // A local ci/* branch pushed to a non-ci/* branch is refused …
+    const refused = prePush(
+      push('refs/heads/feat/y', 'aaa', 'refs/heads/ci/x'),
+      scripted(answers).run,
+    );
+    assert.equal(refused.ok, false);
+    if (!refused.ok) assert.match(refused.message, /^Branch feat\/y changes/);
+    // … and a local branch pushed to a ci/* branch is let through.
+    assert.deepStrictEqual(
+      prePush(
+        push('refs/heads/ci/x', 'aaa', 'refs/heads/feat/y'),
+        scripted(answers).run,
       ),
       { ok: true },
     );

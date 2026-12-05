@@ -7,17 +7,19 @@
  *
  * - the git pre-push hook (`.husky/pre-push`, installed by `npm run prepare`):
  *   `prePush` reads the refs git is pushing (its stdin), fetches
- *   origin/main, and refuses a pushed branch whose `.github/workflows/`
- *   differs from origin/main's;
+ *   origin/main, and refuses a push to a branch (named by its destination
+ *   ref) whose `.github/workflows/` differs from origin/main's;
  *
  *     node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.prePushMain())"
  *
- * - ci.yml's first job (`workflows-from-main`): `atMerge` compares the
+ * - ci.yml's first job (`workflows-from-main`), with the base's copy of
+ *   this file (so a pull request cannot change the logic that judges it):
+ *   `atMerge` compares the
  *   pull request's merge commit with its first parent (the base) and fails
  *   the run — so merge-ready cannot be green — when the pull request changes
  *   a workflow and its head branch (`HEAD_REF`) is not `ci/*`;
  *
- *     HEAD_REF=<branch> node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.atMergeMain())"
+ *     HEAD_REF=<branch> GUARD=<the base's copy> node -e "import(process.env.GUARD).then((guard) => guard.atMergeMain())"
  *
  * Run by Node itself (type stripping: Node 22.18 or later). Type-checked by
  * `npm run test:check`; src/__tests__/unit/ci/workflowGuard.test.ts runs
@@ -65,16 +67,18 @@ const lines = (output: string): string[] =>
 /**
  * The pre-push decision for every branch git is pushing. `pushed` is the
  * hook's stdin: `<local ref> <local sha> <remote ref> <remote sha>` per
- * line. A deletion (local sha all zeros) and a ref that is not a branch (a
- * tag) are not checked.
+ * line. The branch judged is the DESTINATION (the remote ref): pushing a
+ * local `ci/x` to a remote `feat/y` is a push to `feat/y`. A deletion (local
+ * sha all zeros) and a destination that is not a branch (a tag) are not
+ * checked.
  */
 export function prePush(pushed: string, run: Run): GuardVerdict {
   const branches: { name: string; sha: string }[] = [];
   for (const line of lines(pushed)) {
-    const [localRef = '', localSha = ''] = line.split(' ');
-    if (!localRef.startsWith('refs/heads/') || ZERO.test(localSha)) continue;
+    const [, localSha = '', remoteRef = ''] = line.split(' ');
+    if (!remoteRef.startsWith('refs/heads/') || ZERO.test(localSha)) continue;
     branches.push({
-      name: localRef.slice('refs/heads/'.length),
+      name: remoteRef.slice('refs/heads/'.length),
       sha: localSha,
     });
   }

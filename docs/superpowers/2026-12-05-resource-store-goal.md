@@ -72,6 +72,10 @@ loaded into memory before it is refused.
   `406` or `415` and a write answered `415`; a write answered `406` (SAP has usually run it) is
   answered as it came, and the corrected pair is kept for the next call. Today it is resent, and
   the write may run twice.
+- **`RuntimeRunClass` does not search for its trace.** Today, with the profiler on, it reads the
+  profiler's trace list up to 5 times, 2 s apart (`max_trace_attempts`, `trace_retry_delay_ms`),
+  for the trace the run wrote, which SAP writes asynchronously. It answers that the run ended and
+  what identifies its trace; the consumer reads the trace when it is ready. Both arguments go.
 - **16 runs means 16 running at once.** Script runs and background runs count only the runs
   executing now; an ended run whose answer is kept does not count, so unread results never
   stop a new run.
@@ -99,7 +103,7 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 - `@mcp-abap-adt/lib`: the store contract (`IResourceStore`), the resource tools and their group.
 - `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/background-runs-memory`: ownership by handle and
   what the 16 counts.
-- `@mcp-abap-adt/lib`: the header correction's resend; the read buffer's default; the read envelopes' ownership; the refusal of state outside a long session.
+- `@mcp-abap-adt/lib`: `RuntimeRunClass`'s trace search; the header correction's resend; the read buffer's default; the read envelopes' ownership; the refusal of state outside a long session.
 - Docs: `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/BATCH_MODE.md`,
   `docs/user-guide/ACCESS_RESTRICTIONS.md`, `SECURITY.md`, the architecture and embedder docs,
   CHANGELOG with a migration note (state needs a long session; ownership by handle).
@@ -123,3 +127,4 @@ Released as 26.5.1: a fix of 26.5.0's design, before any later minor.
 - The handle a script run's own calls write under (a script's calls take no `state_handle`).
 - Listing and discarding global resources: who discards one, and whether writing one needs a
   long session.
+- What `RuntimeRunClass` answers to identify its trace without reading the trace list.

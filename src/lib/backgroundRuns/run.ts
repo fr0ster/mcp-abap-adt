@@ -23,12 +23,11 @@
  *   long session, and that session's end — `SessionClose` or its idle
  *   bound — closes its instance the same way, which cuts the run; a dropped
  *   request ends no session and cuts nothing. The process's end (stdio's
- *   client close, a signal) logs every
- *   run's connection off at once (`logOffAtOnce`), and the forced close
- *   names it among what was still running. A cut run ends in the store the
- *   same way either way: by its own end below, once its request settled —
- *   with the run tool's answer (an error when its session was gone first);
- *   nothing else is written for it;
+ *   client close, a signal) logs every run's connection off at once
+ *   (`logOffAtOnce`), and the forced close names it among what was still
+ *   running. A cut run still reaches its own end below once its request
+ *   settled, but its session's key is retired by then: the store refuses
+ *   its `finish`, and no answer is kept;
  * - **its end** — once SAP answered: the connection is logged off
  *   (`disconnect()`), then the answer is handed to the strategy (`finish`),
  *   then the run leaves the registry. An answer is what the run tool would

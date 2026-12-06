@@ -5,14 +5,15 @@
  * the server's dispatch (`pinServer`: the store, the run's own connection).
  *
  * - `GetSqlQuery` / `HandlerGetData` with `background: false`: the read in
- *   the call, on a session of its own — its logon, the read, its logoff
- *   (`settle: 'own-session'`, so the logoff is in the window). A first
- *   `ListBackgroundRuns` logs the instance's connection on before the case,
- *   so the window holds the read's session alone. SAP's answer to the read
- *   is the document the corpus captured.
+ *   the call, with no long session — the instance's connection logged on
+ *   (the caller's user read), then the read on a session of its own: its
+ *   logon, the read, its logoff (`settle: 'own-session'`, so the logoff is
+ *   in the window). SAP's answer to the read is the document the corpus
+ *   captured.
  * - `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun`,
  *   `HandlerBackgroundRunGet`, `HandlerBackgroundRunList`,
- *   `HandlerBackgroundRunDiscard`: the run a `before` step started has ended
+ *   `HandlerBackgroundRunDiscard`: inside a long session (`SessionOpen`
+ *   first: a run is its long session's), the run a `before` step started has ended
  *   and its session is logged off before the case (`settle:
  *   'background-runs'`); the run tool sends nothing, and the case asserts
  *   what it answered.
@@ -33,6 +34,9 @@ const ROWS = {
   status: 200,
   data: corpusBody('read-sql-query-with-blank-cells--01-datapreview-freestyle'),
 };
+
+/** Every case runs inside a long session: a run, and the instance's runs, are its own. */
+const OPEN = { tool: 'SessionOpen', args: {} };
 
 /** The query every case reads. */
 const QUERY = 'SELECT * FROM I_Country';
@@ -80,10 +84,48 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'server',
       settle: 'own-session',
-      before: [{ tool: 'ListBackgroundRuns', args: {} }],
       args: { sql_query: QUERY, row_number: 5, background: false },
       answers: [undefined, undefined, undefined, ROWS],
       expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '627921e9-895d-473c-afb2-dbe247065d6b',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'sap-adt-connection-id': '627921e9-895d-473c-afb2-dbe247065d6b',
+            'sap-adt-request-id': '28e480f68be14800a1e3c79711584161',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
         {
           method: 'GET',
           url: '/sap/bc/adt/core/discovery',
@@ -152,10 +194,48 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'server',
       settle: 'own-session',
-      before: [{ tool: 'ListBackgroundRuns', args: {} }],
       args: { sql_query: QUERY, max_rows: 5, background: false },
       answers: [undefined, undefined, undefined, ROWS],
       expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '20b46769-6ea1-4b63-a59a-446e6958af7b',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'sap-adt-connection-id': '20b46769-6ea1-4b63-a59a-446e6958af7b',
+            'sap-adt-request-id': '2742ad52c2a843b4a72ff86c59da4d35',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
         {
           method: 'GET',
           url: '/sap/bc/adt/core/discovery',
@@ -225,12 +305,13 @@ describe('onprem', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'GetSqlQuery',
           args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
         },
       ],
-      bind: { run_handle: { from: 0, field: 'run_handle' } },
+      bind: { run_handle: { from: 1, field: 'run_handle' } },
       args: {},
       expected: 'none',
       ran: (answer) => expectFinished(answer, 'GetSqlQuery'),
@@ -241,6 +322,7 @@ describe('onprem', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'GetSqlQuery',
           args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
@@ -262,12 +344,13 @@ describe('onprem', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'GetSqlQuery',
           args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
         },
       ],
-      bind: { run_handle: { from: 0, field: 'run_handle' } },
+      bind: { run_handle: { from: 1, field: 'run_handle' } },
       args: {},
       expected: 'none',
       ran: (answer) =>
@@ -279,12 +362,13 @@ describe('onprem', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'HandlerGetData',
           args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
         },
       ],
-      bind: { run_handle: { from: 0, field: 'run_handle' } },
+      bind: { run_handle: { from: 1, field: 'run_handle' } },
       args: {},
       expected: 'none',
       ran: (answer) => expectFinished(answer, 'HandlerGetData'),
@@ -295,6 +379,7 @@ describe('onprem', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'HandlerGetData',
           args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
@@ -316,12 +401,13 @@ describe('onprem', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'HandlerGetData',
           args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
         },
       ],
-      bind: { run_handle: { from: 0, field: 'run_handle' } },
+      bind: { run_handle: { from: 1, field: 'run_handle' } },
       args: {},
       expected: 'none',
       ran: (answer) =>
@@ -338,10 +424,71 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'server',
       settle: 'own-session',
-      before: [{ tool: 'ListBackgroundRuns', args: {} }],
       args: { sql_query: QUERY, row_number: 5, background: false },
       answers: [undefined, undefined, undefined, undefined, undefined, ROWS],
       expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '2c45da03-f202-4a1f-afad-54efb7106708',
+            'sap-adt-purpose': 'preflight_logon',
+            'x-sap-security-session': 'create',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '2c45da03-f202-4a1f-afad-54efb7106708',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '2c45da03-f202-4a1f-afad-54efb7106708',
+            'sap-adt-request-id': 'e96edc567e874d4cac6139f92531b774',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
         {
           method: 'GET',
           url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
@@ -433,10 +580,71 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'server',
       settle: 'own-session',
-      before: [{ tool: 'ListBackgroundRuns', args: {} }],
       args: { sql_query: QUERY, max_rows: 5, background: false },
       answers: [undefined, undefined, undefined, undefined, undefined, ROWS],
       expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '66c4b0d0-0dfe-40e8-a6db-8a2e0b7e4bd0',
+            'sap-adt-purpose': 'preflight_logon',
+            'x-sap-security-session': 'create',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '66c4b0d0-0dfe-40e8-a6db-8a2e0b7e4bd0',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '66c4b0d0-0dfe-40e8-a6db-8a2e0b7e4bd0',
+            'sap-adt-request-id': '730e7e4da4a0402baa8a4300c29b19b1',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
         {
           method: 'GET',
           url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
@@ -529,12 +737,13 @@ describe('cloud', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'GetSqlQuery',
           args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
         },
       ],
-      bind: { run_handle: { from: 0, field: 'run_handle' } },
+      bind: { run_handle: { from: 1, field: 'run_handle' } },
       args: {},
       expected: 'none',
       ran: (answer) => expectFinished(answer, 'GetSqlQuery'),
@@ -545,6 +754,7 @@ describe('cloud', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'GetSqlQuery',
           args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
@@ -566,12 +776,13 @@ describe('cloud', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'GetSqlQuery',
           args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
         },
       ],
-      bind: { run_handle: { from: 0, field: 'run_handle' } },
+      bind: { run_handle: { from: 1, field: 'run_handle' } },
       args: {},
       expected: 'none',
       ran: (answer) =>
@@ -583,12 +794,13 @@ describe('cloud', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'HandlerGetData',
           args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
         },
       ],
-      bind: { run_handle: { from: 0, field: 'run_handle' } },
+      bind: { run_handle: { from: 1, field: 'run_handle' } },
       args: {},
       expected: 'none',
       ran: (answer) => expectFinished(answer, 'HandlerGetData'),
@@ -599,6 +811,7 @@ describe('cloud', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'HandlerGetData',
           args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
@@ -620,12 +833,13 @@ describe('cloud', () => {
       stand: 'server',
       settle: 'background-runs',
       before: [
+        OPEN,
         {
           tool: 'HandlerGetData',
           args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
         },
       ],
-      bind: { run_handle: { from: 0, field: 'run_handle' } },
+      bind: { run_handle: { from: 1, field: 'run_handle' } },
       args: {},
       expected: 'none',
       ran: (answer) =>

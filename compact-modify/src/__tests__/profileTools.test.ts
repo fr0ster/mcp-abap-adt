@@ -99,7 +99,15 @@ const run = (mode: Mode, args: Record<string, unknown>) =>
  * answer's name key, the one request of the plain run and its step.
  */
 const RUN_CALLS: Array<
-  [string, Record<string, unknown>, string, string, string, string]
+  [
+    string,
+    Record<string, unknown>,
+    string,
+    string,
+    string,
+    string,
+    Record<string, string>,
+  ]
 > = [
   [
     'CLASS',
@@ -108,6 +116,11 @@ const RUN_CALLS: Array<
     'class_name',
     'POST /sap/bc/adt/oo/classrun/CLAS_A',
     'run class',
+    // The class pool's name: the class padded with = to 30 characters, then CP.
+    {
+      profiler_id: PROFILER_ID,
+      object_name: 'CLAS_A========================CP',
+    },
   ],
   [
     'PROGRAM',
@@ -120,6 +133,7 @@ const RUN_CALLS: Array<
     'program_name',
     'POST /sap/bc/adt/programs/programrun/PROG_A',
     'run program',
+    { profiler_id: PROFILER_ID },
   ],
 ];
 
@@ -169,6 +183,7 @@ describe('compact HandlerProfileRun', () => {
     nameKey,
     plainRequest,
     plainStep,
+    profile,
   ] of RUN_CALLS) {
     describe(format('%s', _label), () => {
       it('HandlerProfileRun with profilerId: exactly one request', async () => {
@@ -183,7 +198,7 @@ describe('compact HandlerProfileRun', () => {
         const answered = jsonOf(documented.answer);
         assert.equal(answered.success, true);
         assert.equal(answered[nameKey], String(args[nameKey]).toUpperCase());
-        assert.deepStrictEqual(answered.profile, { profiler_id: PROFILER_ID });
+        assert.deepStrictEqual(answered.profile, profile);
 
         assert.equal(refused.answer?.isError, true);
         assert.equal(jsonOf(refused.answer).status, 404);

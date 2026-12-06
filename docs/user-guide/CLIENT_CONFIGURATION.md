@@ -98,7 +98,7 @@ long session keeps one SAP session for its calls; close it (`SessionClose`; `act
 which logs the session off, releases its locks, and discards its session resources and runs; a
 session never closed ends at the idle bound (`--state-idle-minutes`). On stdio the process and on
 SSE the client's SSE session is the long session: nothing to open there. The
-model keeps its handles: there is no list tool. See
+model keeps its handles: there is no list of long sessions. See
 [`@mcp-abap-adt/http`](../../http/README.md#held-state-and-the-long-session) and
 [Batch Mode](BATCH_MODE.md#over-streamable-http).
 

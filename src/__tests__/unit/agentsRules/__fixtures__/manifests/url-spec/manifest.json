@@ -1,0 +1,5 @@
+{
+  "name": "fx",
+  "version": "1.0.0",
+  "dependencies": { "dep": "https://example.com/dep.tgz" }
+}

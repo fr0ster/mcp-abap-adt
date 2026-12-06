@@ -44,7 +44,7 @@ batch and its recorded calls are dropped unsent; the MCP server closes. The hand
 `state is not available` at once; the close awaits each logoff's write and its answer, with no
 timer of the server's. Close without a handle, or with an unknown one, answers `state is not
 available`. A session never closed ends at the idle bound (`--state-idle-minutes`, default 30)
-between two calls: its state ends and every SAP session of the instance is logged off. The end of a session also discards its session resources and stops its runs. There is no list tool: the model keeps its handles.
+between two calls: its state ends and every SAP session of the instance is logged off. The end of a session also discards its session resources and stops its runs. There is no list of long sessions: the model keeps its handles.
 The handle is a bearer secret — the server does not identify the caller. `HandlerSession` changes
 nothing in the system, so `mcp-abap-adt-compact-http-ro` serves it too; in batch mode it runs at
 once and is never recorded — open leaves the batch open, close drops it.

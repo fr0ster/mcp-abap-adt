@@ -53,7 +53,7 @@ logoff between the calls); `action: 'close'` with that handle answers what the i
 session the instance owns — which releases its locks —, drops an open batch unsent, and discards
 its session resources and runs; the handle
 then answers `state is not available`. A session never closed ends at the idle bound
-(`--state-idle-minutes`, default 30). The model keeps its handles: there is no list tool. On stdio the
+(`--state-idle-minutes`, default 30). The model keeps its handles: there is no list of long sessions. On stdio the
 process and on SSE the SSE session is the long session; those binaries serve neither:
 [compact-http](https://www.npmjs.com/package/@mcp-abap-adt/compact-http).
 

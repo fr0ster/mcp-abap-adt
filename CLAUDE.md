@@ -1,5 +1,9 @@
 # MCP ABAP ADT - Development Guide
 
+The rules every agent follows are in `AGENTS.md`; they win where this file differs.
+
+@AGENTS.md
+
 ## Testing
 
 ### Integration Tests
@@ -332,8 +336,8 @@ stays agnostic because we do not know who indexes it, where, or how.
 
 `state_handle` identifies an LLM session's state — not a user, not an MCP
 session. Whoever continues the LLM session presents it; protecting it (HTTPS,
-isolation, logs) is the deployer's, and SECURITY.md says so. There is no owner:
-no caller proof, no per-user listing, no per-user registry of ours. This holds for
+isolation, logs) is the deployer's, and SECURITY.md says so. The handle is the owner
+(`AGENTS.md`): no caller proof beside it, no per-user listing, no per-user registry of ours. This holds for
 `state_handle` alone: a read envelope's `envelope_handle` (25.0.0) is bound to the
 session that created it, and an unknown and another session's handle answer
 `envelope_unavailable` alike.
@@ -439,4 +443,4 @@ there.
 
 ## Plans and Specs
 
-Plans under `docs/superpowers/plans/` and specs under `docs/superpowers/specs/` are kept in the tree only while active — i.e. not yet implemented and not cancelled. Once a plan/spec has been fully implemented OR cancelled, delete the file. History lives in git; these directories hold only work in progress.
+A task's goal, spec and plan live in `docs/superpowers/` as `<date>-<topic>-goal.md`, `-spec.md`, `-plan.md` while the task is open, and are deleted in the task's own PR before its final merge-ready run (`AGENTS.md`, "Change documents"). History lives in git.

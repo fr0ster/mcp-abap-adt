@@ -35,6 +35,8 @@ interface PrState {
   behind: number;
   autoMerge: boolean;
   runId: string;
+  /** The PR's file list as GitHub's pulls/<n>/files answers it; the double applies the script's own --jq with jq. */
+  files?: { status: string; filename: string }[];
   /** Calls (by the start of their arguments) that fail: gh exits 1, answering nothing. */
   failing?: string[];
 }
@@ -65,6 +67,13 @@ if (args[0] === 'repo' && args[1] === 'view') {
   else if (json === 'headRefOid') say(next('heads'));
   else if (json === 'mergeable') say(next('mergeable'));
   else say(state[json]);
+} else if (args[0] === 'api' && args[1].includes('/pulls/')) {
+  const out = require('node:child_process').spawnSync('jq', ['-r', jq], {
+    input: JSON.stringify(state.files || []),
+    encoding: 'utf8',
+  });
+  if (out.status !== 0) { process.stderr.write(out.stderr); process.exit(1); }
+  process.stdout.write(out.stdout);
 } else if (args[0] === 'api') {
   say(state.behind);
 } else if (args[0] === 'pr' && args[1] === 'update-branch') {
@@ -172,6 +181,75 @@ describe('pr:merge against a scripted gh', {
       assert.deepStrictEqual(mutating(calls), []);
     });
   }
+
+  const file = (status: string, filename: string) => ({ status, filename });
+  const planPath = 'docs/superpowers/2026-12-05-x-plan.md';
+  const changeDocumentCases: [
+    string,
+    { status: string; filename: string }[],
+  ][] = [
+    ['an added plan', [file('modified', 'src/a.ts'), file('added', planPath)]],
+    ['a plan copied into docs/superpowers', [file('copied', planPath)]],
+    [
+      'a spec renamed into docs/superpowers',
+      [file('renamed', 'docs/superpowers/2026-12-05-x-spec.md')],
+    ],
+  ];
+  for (const [label, files] of changeDocumentCases) {
+    it(`refuses a PR with ${label}, changing nothing`, () => {
+      const { status, stderr, calls } = prMerge(ready({ files }));
+      assert.equal(status, 1);
+      assert.match(stderr, /adds change documents: docs\/superpowers\//);
+      assert.match(stderr, /nothing was changed/);
+      assert.equal(stderr.split('adds change documents').length - 1, 1);
+      assert.equal(stderr.split('nothing was changed').length - 1, 1);
+      assert.equal(stderr.split('adds change documents').length - 1, 1);
+      assert.deepStrictEqual(mutating(calls), []);
+    });
+  }
+
+  it('reads every page of the PR file list', () => {
+    const { calls } = prMerge(ready());
+    const listing = calls.filter((call) =>
+      call.startsWith('api repos/owner/repo/pulls/7/files'),
+    );
+    assert.equal(listing.length, 1);
+    assert.ok(listing[0]?.includes('--paginate'));
+  });
+
+  it('reads every page of the PR file list', () => {
+    const { calls } = prMerge(ready());
+    const listing = calls.filter((call) =>
+      call.startsWith('api repos/owner/repo/pulls/7/files'),
+    );
+    assert.equal(listing.length, 1);
+    assert.ok(listing[0]?.includes('--paginate'));
+  });
+
+  it('passes a research note, a removed plan and a modified plan', () => {
+    const { status, calls } = prMerge(
+      ready({
+        files: [
+          file('added', 'docs/superpowers/2026-12-05-x-research.md'),
+          file('removed', planPath),
+          file('modified', 'docs/superpowers/2026-12-05-y-plan.md'),
+        ],
+      }),
+    );
+    assert.equal(status, 0);
+    assert.deepStrictEqual(mutating(calls), [
+      'pr merge 7 --auto --merge --match-head-commit h1',
+    ]);
+  });
+
+  it('a failed file list stops the script, changing nothing', () => {
+    const { status, stderr, calls } = prMerge(
+      ready({ failing: ['api repos/owner/repo/pulls/7/files'] }),
+    );
+    assert.equal(status, 1);
+    assert.match(stderr, /gh could not read the files of PR #7/);
+    assert.deepStrictEqual(mutating(calls), []);
+  });
 
   it('enables auto-merge with a merge commit for the head it read, and prints the run', () => {
     const { status, stdout, calls } = prMerge(ready());

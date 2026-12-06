@@ -187,12 +187,12 @@ Adding an authentication means a handler there, a row in this table and a test; 
 **Construction** -- the server has one place that builds a connector (`src/lib/connectionFactory.ts`): the system kind and the wire follow from the settings (`SAP_SYSTEM_TYPE` — required, never guessed: none, or a value other than `onprem` / `cloud` / `legacy`, is `system_type_required` before anything is sent —, `connectionType`), and the credential is the one the caller hands in. Where a credential comes from is `src/lib/credentialSources.ts` (headers, an embedder's `SapConfig`) or the broker's `getProvider(destination)`; the factory never builds one from `settings.authType`.
 
 **Key capabilities:**
-- CSRF token management (automatic fetch, cache, refresh on error)
+- CSRF token management: fetched once and kept for the session; a request refused over its token is the CSRF recovery below
 - Stateful or stateless per request: while the connection's session type is stateful (adt-clients sets it around one `LOCK` or one `UNLOCK`), a request goes with `x-sap-adt-sessiontype: stateful` and the `sap-contextid` context cookie over HTTP, or in the stateful conversation over RFC; every other request goes stateless, without the context cookie
 - Cookie management for session persistence
 - A `401` the wire's own recovery cannot clear is put to the credential (`rejected`); if it answers Ok (a renewed token), the request gets one more attempt
 - The HTTPS server certificate verified by default (connection 11); `TLS_REJECT_UNAUTHORIZED=0` or `NODE_TLS_REJECT_UNAUTHORIZED=0` in the process environment opts out, `NODE_EXTRA_CA_CERTS` adds a CA
-- Retry logic for transient errors
+- No retry of its own beside its named resends, each at most once per request: a request on a pooled socket that ended with no byte of an answer (sent again on a new connection, same cookies), the CSRF recovery (a fresh token fetched in the same session, the request sent again), the credential's renewal (the `401` above), and a stateless syntax check run again on a temporary session after a CSRF refusal that replaced the session. See the connection package's README
 
 ---
 

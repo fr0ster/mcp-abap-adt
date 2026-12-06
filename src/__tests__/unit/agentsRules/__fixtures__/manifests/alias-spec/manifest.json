@@ -1,0 +1,5 @@
+{
+  "name": "fx",
+  "version": "1.0.0",
+  "dependencies": { "dep": "npm:other@^1.0.0" }
+}

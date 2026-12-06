@@ -114,6 +114,33 @@ async function answerTo(
   return found;
 }
 
+/**
+ * How a start that must be refused settled: its rejection, or its answer.
+ * A run it started anyway is made ready, so the call settles and the case
+ * fails on its assertions instead of waiting forever.
+ */
+async function settledBeforeAnyRun(
+  s: Stand,
+  start: () => Promise<unknown>,
+): Promise<{ rejected: unknown } | { answered: unknown }> {
+  const before = s.runner.children.length;
+  let outcome: { rejected: unknown } | { answered: unknown } | undefined;
+  const settled = start().then(
+    (answered) => {
+      outcome = { answered };
+    },
+    (rejected: unknown) => {
+      outcome = { rejected };
+    },
+  );
+  await until(() => outcome !== undefined || s.runner.children.length > before);
+  for (const child of s.runner.children.slice(before)) child.ready();
+  await settled;
+  assert.equal(s.runner.children.length, before, 'no run was started');
+  assert.ok(outcome !== undefined);
+  return outcome;
+}
+
 /** Starts `start()`'s run, its child ready: the child. */
 async function started(
   s: Stand,
@@ -163,11 +190,13 @@ describe('getHandlerEntries with a resource store', () => {
     const { uri } = documentOf(
       await call('WriteResource', { kind: 'script', text: 'return 1' }),
     );
-    await assert.rejects(
+    const outcome = await settledBeforeAnyRun(s, () =>
       call('RunScript', { script_uri: uri }),
-      refusedWith('resource_not_available'),
     );
-    assert.equal(s.runner.children.length, 0);
+    assert.ok(
+      'rejected' in outcome &&
+        refusedWith('resource_not_available')(outcome.rejected),
+    );
   });
 
   it("a write is read back in its entry list's session; another entry list's session does not see it", async () => {
@@ -204,11 +233,13 @@ describe('getHandlerEntries with a resource store', () => {
     const transfer = documentOf(
       await call('WriteResource', { kind: 'transfer', text: 'return 0' }),
     );
-    await assert.rejects(
+    const outcome = await settledBeforeAnyRun(s, () =>
       call('RunScript', { script_uri: transfer.uri }),
-      refusedWith('resource_kind_mismatch'),
     );
-    assert.equal(s.runner.children.length, 0);
+    assert.ok(
+      'rejected' in outcome &&
+        refusedWith('resource_kind_mismatch')(outcome.rejected),
+    );
     const child = await started(s, () =>
       call('RunScript', { script_uri: script.uri }),
     );
@@ -345,10 +376,14 @@ describe('registerOnServer with a resource store', () => {
       const transfer = documentOf(
         await served.call('WriteResource', { kind: 'transfer', text: 'x' }),
       );
-      const mismatch = await served.call('RunScript', {
-        script_uri: transfer.uri,
-      });
-      assert.equal(documentOf(mismatch).error, 'resource_kind_mismatch');
+      const outcome = await settledBeforeAnyRun(s, () =>
+        served.call('RunScript', { script_uri: transfer.uri }),
+      );
+      assert.ok('answered' in outcome);
+      assert.equal(
+        documentOf(outcome.answered).error,
+        'resource_kind_mismatch',
+      );
       const child = await started(s, () =>
         served.call('RunScript', { script_uri: script.uri }),
       );

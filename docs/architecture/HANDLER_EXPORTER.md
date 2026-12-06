@@ -327,9 +327,17 @@ strategy's contract, the embedder's tools, the owner, the connection factory, th
 migration from `EmbeddableMcpServer`'s deprecated option — is in
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 
-An `EmbeddableMcpServer` can serve `ReadResource`, `WriteResource`, `ListResources` and
-`DiscardResource` when its script owner has an `IResourceStore` from
-`@mcp-abap-adt/lib/resources`. See the
+**Resources (26.5.2).** When `scriptRuns.owner` has an `IResourceStore` (`owner.resources`, from
+`@mcp-abap-adt/lib/resources`), every path serves `ReadResource`, `WriteResource`, `ListResources`
+and `DiscardResource`, as a server instance does: `getHandlerEntries()` hands them out and
+`registerOnServer()` registers them (their calls ask no connection provider), each call bound to
+the long session that entry list or server began; an `EmbeddableMcpServer` given `createRegistry()`
+adds them itself. `deniedActions` apply to the four as to any tool. Where `ReadResource` is served,
+`RunScript` takes `script_uri` (a resource of kind `script`; another kind is refused
+`resource_kind_mismatch`), and a script's own resource calls reach the store under its run's
+session. Without a store none of this changes. Before 26.5.2 only a server instance served them:
+on `getHandlerEntries()` and `registerOnServer()` there were no resource tools, `script_uri` was
+refused `resource_not_available` and a script's resource call `resource_store_unavailable`. See the
 [resource contract](../../src/embeddable/docs/ARCHITECTURE.md#script-resources) for how to supply a store.
 
 ## SearchSource's strategies

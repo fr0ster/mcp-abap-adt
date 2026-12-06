@@ -559,7 +559,12 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 ### Script resources
 
 Supply a store to `scriptRunOwner({ resources: store })` and use that owner in
-`HandlerExporterOptions.scriptRuns` for an `EmbeddableMcpServer`. The `IResourceStore` contract
+`HandlerExporterOptions.scriptRuns`. An `EmbeddableMcpServer` given `createRegistry()` then serves
+the four resource tools; since 26.5.2 so do the exporter's own paths — `getHandlerEntries()` hands
+them out and `registerOnServer()` registers them (asking no connection provider), each call bound
+to the long session that entry list or server began, `RunScript` takes `script_uri` where
+`ReadResource` is served, and a script's resource calls reach the store under its run's session.
+The `IResourceStore` contract
 (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`; keyed by session since
 26.5.1, 26.5.0's `ResourceOwner` gone) is:
 
@@ -630,7 +635,8 @@ const exporter = new HandlerExporter({
 ```
 
 Given, `getHandlerEntries()` hands out `RunScript`, `StopScript` and `GetScriptRun` (full names;
-the exporter has no compact groups), `registerOnServer(server, connectionProvider)` registers them,
+the exporter has no compact groups) — and, with `owner.resources`, the four resource tools
+([Script resources](#script-resources)) —, `registerOnServer(server, connectionProvider)` registers them,
 and `createRegistry()` carries the configuration (`scriptRunConfiguration()`), so an
 `EmbeddableMcpServer` given that registry serves them with this owner and strategy.
 `createRegistry().registerAllTools(mcpServer)` on a plain `McpServer` registers none: it has no

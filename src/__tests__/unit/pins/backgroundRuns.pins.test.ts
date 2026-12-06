@@ -35,7 +35,7 @@ const ROWS = {
   data: corpusBody('read-sql-query-with-blank-cells--01-datapreview-freestyle'),
 };
 
-/** Every case runs inside a long session: a run, and the instance's runs, are its own. */
+/** A run case's first step: a run, and the runs listed, are its long session's. */
 const OPEN = { tool: 'SessionOpen', args: {} };
 
 /** The query every case reads. */

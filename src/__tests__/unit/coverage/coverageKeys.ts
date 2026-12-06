@@ -288,6 +288,12 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   'ReadResource',
   'ListResources',
   'DiscardResource',
+  // A script run read or stopped: the owner bound to the long session, no
+  // SAP user resolved (26.5.1).
+  'GetScriptRun',
+  'StopScript',
+  'HandlerScriptGet',
+  'HandlerScriptStop',
   // A read envelope created, listed or discarded in the server instance:
   // nothing is asked of SAP (`createEnvelope`, `listEnvelopes`,
   // `discardEnvelope`).

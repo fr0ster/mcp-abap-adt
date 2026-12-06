@@ -1,8 +1,8 @@
 /**
- * AGENTS.md, "Change documents": a pull request's final merge-ready run
- * refuses the goal, spec and plan documents it adds under docs/superpowers/.
+ * AGENTS.md, "Change documents": pr:merge refuses a pull request that adds
+ * goal, spec or plan documents under docs/superpowers/.
  * The decision (scripts/ci/change-documents.ts) is tested over lists of names;
- * the merge-ready step feeds it `git diff --diff-filter=A --name-only`.
+ * pr:merge feeds it the names of the files the PR adds.
  */
 
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { describe, it } from 'node:test';
 import {
   changeDocuments,
   checkChangeDocuments,
-  DIFF_ARGUMENTS,
+  namesFrom,
 } from '../../../../scripts/ci/change-documents';
 
 describe('change documents', () => {
@@ -45,7 +45,7 @@ describe('change documents', () => {
     assert.deepEqual(changeDocuments(['docs/superpowers/sub/x-plan.md']), []);
   });
 
-  it('names every offender in the message and says to delete them before the final run', () => {
+  it('names every offender in the message and says to delete them before merging', () => {
     const verdict = checkChangeDocuments([
       'docs/superpowers/a-goal.md',
       'docs/superpowers/b-spec.md',
@@ -57,18 +57,18 @@ describe('change documents', () => {
     assert.ok(verdict.message.includes('docs/superpowers/b-spec.md'));
     assert.ok(!verdict.message.includes('c-research'));
     assert.ok(verdict.message.includes('Remove them from this PR'));
-    assert.ok(verdict.message.includes('before its final merge-ready run'));
+    assert.ok(verdict.message.includes('before merging; nothing was changed.'));
   });
 
   it('passes an empty list', () => {
     assert.deepEqual(checkChangeDocuments([]), { ok: true });
   });
 
-  it('reads the diff with renames off, additions only, names only, three-dot range', () => {
-    const args = DIFF_ARGUMENTS('B', 'H');
-    assert.ok(args.includes('--no-renames'));
-    assert.ok(args.includes('--diff-filter=A'));
-    assert.ok(args.includes('--name-only'));
-    assert.ok(args.includes('B...H'));
+  it('reads newline-separated names from the input, ignoring blank lines', () => {
+    assert.deepEqual(namesFrom('a.ts\n\ndocs/superpowers/x-plan.md\n'), [
+      'a.ts',
+      'docs/superpowers/x-plan.md',
+    ]);
+    assert.deepEqual(namesFrom(''), []);
   });
 });

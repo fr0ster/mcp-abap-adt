@@ -1,25 +1,17 @@
 /**
  * scripts/ci/change-documents.ts: AGENTS.md, "Change documents". A task's goal,
- * spec and plan live in docs/superpowers/ only while the task is open, so the
- * pull request's final merge-ready run refuses any of them the PR adds
- * (`<name>-goal.md`, `<name>-spec.md`, `<name>-plan.md`, directly under
- * docs/superpowers/). `-research.md` and every other file pass. Plain string
+ * spec and plan live in docs/superpowers/ only while the task is open, so
+ * `npm run pr:merge` refuses to enable auto-merge on a pull request that adds
+ * any of them (`<name>-goal.md`, `<name>-spec.md`, `<name>-plan.md`, directly
+ * under docs/superpowers/). `-research.md` and every other file pass. Plain string
  * tests, no regular expression. A nested path (docs/superpowers/<dir>/…) is
  * not a change document: only directory membership `docs/superpowers/<name>`
  * counts.
  */
 
-import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const DIRECTORY = 'docs/superpowers/';
-/** The git arguments (after the range is appended): renames off, so a file moved into docs/superpowers is an addition. */
-export const DIFF_ARGUMENTS = (base: string, head: string): string[] => [
-  'diff',
-  '--no-renames',
-  '--diff-filter=A',
-  '--name-only',
-  `${base}...${head}`,
-];
 
 const SUFFIXES = ['-goal.md', '-spec.md', '-plan.md'] as const;
 
@@ -41,37 +33,23 @@ export function checkChangeDocuments(
   if (offenders.length === 0) return { ok: true };
   return {
     ok: false,
-    message: `This pull request adds change documents: ${offenders.join(', ')}. Remove them from this PR (delete the task's goal, spec and plan; history lives in git) before its final merge-ready run.`,
+    message: `This pull request adds change documents: ${offenders.join(', ')}. Remove them from this PR (delete the task's goal, spec and plan; history lives in git) before merging; nothing was changed.`,
   };
 }
 
-/** The job's entry: `change-documents <base> <head>`; prints the verdict, sets the exit code. */
-export function main(base: string | undefined, head: string | undefined): void {
-  if (!base || !head) {
-    process.stdout.write('::error::usage: change-documents <base> <head>\n');
-    process.exitCode = 1;
-    return;
-  }
-  let output: string;
-  try {
-    output = execFileSync('git', DIFF_ARGUMENTS(base, head), {
-      encoding: 'utf8',
-    });
-  } catch {
-    process.stdout.write(
-      `::error::The pull request's diff could not be read (git diff ${base}...${head} failed).\n`,
-    );
-    process.exitCode = 1;
-    return;
-  }
-  const added = output.split('\n').filter((line) => line !== '');
-  const verdict = checkChangeDocuments(added);
-  if (verdict.ok) {
-    process.stdout.write(
-      'No change documents are added by this pull request.\n',
-    );
-    return;
-  }
-  process.stdout.write(`::error::${verdict.message}\n`);
+/** The names in `input`: one per line, blank lines dropped. */
+export function namesFrom(input: string): string[] {
+  return input.split('\n').filter((line) => line !== '');
+}
+
+/**
+ * The entry of `pr:merge` (scripts/ci/pr-merge.sh): the names of the files the
+ * pull request adds on standard input, one per line. Prints the refusal to
+ * standard error and sets exit code 1 when one is a change document.
+ */
+export function main(): void {
+  const verdict = checkChangeDocuments(namesFrom(readFileSync(0, 'utf8')));
+  if (verdict.ok) return;
+  process.stderr.write(`${verdict.message}\n`);
   process.exitCode = 1;
 }

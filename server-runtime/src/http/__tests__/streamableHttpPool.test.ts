@@ -21,6 +21,7 @@ import type { AddressInfo } from 'node:net';
 import { BaseMcpServer } from '@mcp-abap-adt/lib/embeddable';
 import {
   CompositeHandlersRegistry,
+  type HandlerContext,
   type HandlerEntry,
 } from '@mcp-abap-adt/lib/handlers';
 import type { InstanceState, StatePart } from '@mcp-abap-adt/lib/state';
@@ -29,6 +30,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { clientTransport } from '../../../../src/__tests__/helpers/clientTransport';
 import { withSystemInformation } from '../../../../src/__tests__/helpers/systemInformationStandIn';
+import { LongSessionHandlersGroup } from '../../../../src/lib/handlers/groups/LongSessionHandlersGroup';
 import { StreamableHttpServer } from '../StreamableHttpServer.js';
 
 /** Every request carries its own credentials: the server takes them from nowhere else. */
@@ -96,9 +98,11 @@ const tool = (
   name: string,
   inputSchema: z.ZodObject,
   handler: (ctx: Ctx, args: Args) => Promise<unknown>,
+  createsState?: true,
 ): HandlerEntry => ({
   toolDefinition: { name, description: 'probe', inputSchema } as never,
   call: handler as never,
+  ...(createsState === undefined ? {} : { createsState }),
 });
 
 const probes = new CompositeHandlersRegistry([
@@ -106,10 +110,16 @@ const probes = new CompositeHandlersRegistry([
     getName: () => 'pool-probes',
     registerHandlers: () => {},
     getHandlers: () => [
-      tool('PoolProbeHold', z.object({}), async (ctx, _args) => {
-        partOf(ctx.state).set(true);
-        return text(JSON.stringify({ state_handle: ctx.state.handle }));
-      }),
+      // Held state: only inside a long session (spec §1.2).
+      tool(
+        'PoolProbeHold',
+        z.object({}),
+        async (ctx, _args) => {
+          partOf(ctx.state).set(true);
+          return text(JSON.stringify({ state_handle: ctx.state.handle }));
+        },
+        true,
+      ),
       tool('PoolProbeEcho', withHandle, async (ctx, args) => {
         ctx.state.check(args.state_handle);
         return text(ctx.state.handle);
@@ -120,14 +130,25 @@ const probes = new CompositeHandlersRegistry([
         await currentGate.p;
         return text(ctx.state.handle);
       }),
+      // The part released and the long session with it: the state ends.
       tool('PoolProbeRelease', withHandle, async (ctx, args) => {
         ctx.state.check(args.state_handle);
         partOf(ctx.state).set(false);
+        await ctx.state.dispose();
         return text('released');
       }),
     ],
   },
+  new LongSessionHandlersGroup({
+    connection: undefined,
+  } as unknown as HandlerContext),
 ]);
+
+/** The handle a `SessionOpen` answer names. */
+const openedHandle = (answer: { text: string; isError: boolean }): string => {
+  if (answer.isError) throw new Error(answer.text);
+  return (JSON.parse(answer.text) as { state_handle: string }).state_handle;
+};
 
 const tick = () => new Promise((r) => setImmediate(r));
 async function until(cond: () => boolean, label: string) {
@@ -214,8 +235,10 @@ for (const [_mode, enableJsonResponse] of [
         }
       }
 
+      /** A long session opened, and state held inside it: its handle. */
       async function hold(): Promise<string> {
-        const r = await call('PoolProbeHold');
+        const session = openedHandle(await call('SessionOpen'));
+        const r = await call('PoolProbeHold', { state_handle: session });
         if (r.isError) throw new Error(r.text); // the payload, not a bare boolean
         return JSON.parse(r.text).state_handle;
       }
@@ -504,7 +527,8 @@ describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secre
   }
 
   it('a token request creates state; its handle reaches it from any credentials', async () => {
-    const held = await call(token, 'PoolProbeHold');
+    const session = openedHandle(await call(token, 'SessionOpen'));
+    const held = await call(token, 'PoolProbeHold', { state_handle: session });
     if (held.isError) throw new Error(held.text);
     const handle = JSON.parse(held.text).state_handle;
     for (const headers of [token, basic('one'), basic('two')]) {
@@ -523,7 +547,10 @@ describe('StreamableHttpServer pool over real HTTP: the handle is a bearer secre
   });
 
   it('a basic request creates state; another login reaches it with the handle, and nobody without it', async () => {
-    const held = await call(basic('one'), 'PoolProbeHold');
+    const session = openedHandle(await call(basic('one'), 'SessionOpen'));
+    const held = await call(basic('one'), 'PoolProbeHold', {
+      state_handle: session,
+    });
     if (held.isError) throw new Error(held.text);
     const handle = JSON.parse(held.text).state_handle;
     assert.equal(

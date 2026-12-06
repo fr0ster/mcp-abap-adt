@@ -4,6 +4,9 @@
  * a `415` once with the Content-Type it names; the corrected pair kept for
  * the system (`AdtHeaderPairs`), never for the credentials. A call recorded
  * in batch mode is made once.
+ *
+ * The answers here are a read's (`request.method` `GET`), whose `406` is
+ * resent; the table by method is `headerTable.test.ts`.
  */
 
 import assert from 'node:assert/strict';
@@ -41,6 +44,7 @@ const failed = (
     origin: 'refusal' as const,
     message: 'refused',
     response: { status, statusText: '', headers, data },
+    request: { method: 'GET', url: '/sap/bc/adt/read' },
   }),
 });
 const notAcceptable = (types: string) =>

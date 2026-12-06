@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
+import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 
 const fakeConnection = {
   connect: async () => undefined,
@@ -33,7 +34,7 @@ describe('the envelope owner of an instance', () => {
     const b = new InstanceEnvelopes({ keepRawParts: false });
     const first = embedded(a);
     const second = embedded(b);
-    a.create({ context: {} });
+    a.create(new LiveSessionKeys().begin());
     assert.equal(first.state.holdsState(), true);
     assert.equal(second.state.holdsState(), false);
   });
@@ -46,7 +47,7 @@ describe('the envelope owner of an instance', () => {
   it('the instance close drops every envelope: nothing sent, the owner empty', async () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
     const server = embedded(owner);
-    const envelope = owner.create({ context: {} });
+    const envelope = owner.create(new LiveSessionKeys().begin());
     server.dropBatch();
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(envelope.signal().aborted, true);

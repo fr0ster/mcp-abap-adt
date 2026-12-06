@@ -21,6 +21,7 @@ import {
   BaseHandlerGroup,
   defineTool,
   type HandlerEntry,
+  stateCreatingCalls,
 } from '@mcp-abap-adt/lib/handlers';
 import {
   TOOL_DEFINITION as HandlerActivate_Tool,
@@ -108,6 +109,14 @@ export function compactModifyEntries(): HandlerEntry[] {
     {
       ...defineTool(HandlerLock_Tool, handleHandlerLock),
       heldLockOf: lockHeldLockOf,
+      // The lock answers its lock_handle to the caller: state of the long
+      // session (an unlock releases it, a lock absent its action locks).
+      createsState: stateCreatingCalls(
+        HandlerLock_Tool,
+        'action',
+        ['lock'],
+        'lock',
+      ),
     },
     defineTool(HandlerUnitTestRun_Tool, handleHandlerUnitTestRun),
     defineTool(HandlerProfileSchedule_Tool, handleHandlerProfileSchedule),

@@ -137,6 +137,30 @@ server states it, because its life and its state are the client's (Streamable HT
 their bound). It also ends through its own stop tool, `dispose()` / `shutdownState()`, or the
 system. `idle()` resolves when every tool call of the instance has settled.
 
+**The long session and its key (26.5.1).** Every instance serves its calls in a long session —
+stdio's process, an SSE connection, a Streamable HTTP pooled instance from its `SessionOpen` to its
+close or idle end, an embedder's instance — and the state a caller sees (locks, read envelopes,
+the debug session, session resources, script and background runs) is that session's. When the
+session begins the instance takes a session key (`SessionKey`: 128 random bits as 32 hex
+characters, never shown to a caller, never reused) from the host's live-key registry
+(`LiveSessionKeys`, `@mcp-abap-adt/lib/embeddable`; `BaseMcpServer`'s `liveSessionKeys` option —
+absent, the instance makes its own over its stores). An instance without a `LongSession` mints its
+key at construction; one with a `LongSession` when the session opens (`beginsLongSession: false`
+for a routing server that serves none). The registry is the one port to the stores
+(`operate(key, …)`): a key that is not live is refused `state_unavailable` and the store is never
+asked. A session's end retires the key first (a retired key is not remembered), stops its runs,
+waits for the store calls in flight, then calls `endSession(key)` on every store the registry
+holds (`stores`; a failure is logged in fixed words and does not skip the others); its locks,
+envelopes and debug session end as before. A redraw of the instance's `stateHandle`, or the end of
+one part (an unlock, a debug stop), keeps the key; a new session inherits nothing. A registry you
+pass must hold every store of yours (`sessionStoresOf({ scriptRunOwner, backgroundRuns })` lists
+the run owner's and the strategy's; add your `IResourceStore`). **Admission over Streamable HTTP:**
+an instance that routes by `state_handle` (`stateHandleArgument` and a `LongSession`) refuses a call
+that creates state (each `HandlerEntry` declares it: `createsState`) when the request carried no
+handle — `long_session_required`, nothing sent; an embedder serving a `LongSession` without
+`stateHandleArgument` opens it (`SessionOpen`) before `CreateReadEnvelope` or a run, since outside
+the session there is no key.
+
 ### How an instance ends
 
 Of this machinery the embeddable entry exports `closeInstance` (with `ClosableInstance`) and
@@ -229,7 +253,7 @@ the instance's connection one after another (`enterMainFlow`), whatever the clie
 a background run, a listed long read and the debugger tools that work on the debugger's own
 connections (`ownConnectionTools.ts`: every `Debug*`, `AmdpDebug*`, `HandlerDebug*` tool) take no
 place in it. A connection's **parameters** — the responsible and master system its calls take, which also name
-the debugger's request user and a background run's caller — are made once, with the connection,
+the debugger's request user — are made once, with the connection,
 per destination (the resolved credential and its target system: a new session of them — a
 replacement after a lost session, a new logon after a gone leftover — keeps them): on stdio at the
 start (`bornAtStart`, or the leftover session's file), a failure ending the process; on SSE once
@@ -386,24 +410,27 @@ their answers are kept is the host's: a strategy.
   absent, the handler's default is the shipped one. Contracts and shipped
   strategies: `@mcp-abap-adt/lib/embeddable`.
 - **The contract** (`IBackgroundRuns`, `src/lib/backgroundRuns/contract.ts`, exported from
-  `@mcp-abap-adt/lib/embeddable`): `start(caller, { tool, object, started_at })` → `{ handle }`
-  (opaque, at least 128 random bits) or `{ refused: 'limit', limit }`; `finish(handle, answer,
-  finishedAt)`, called once per started run by the library; `get(handle, caller)` → the run or
-  `undefined`; `list(caller)` (no output); `discard(handle, caller)` → `'discarded'` | `'running'` |
-  `'not-available'`. The caller is `{ system, client, user }` (24.0.0; `url` is gone): `system` is
-  the system's key — a destination's system key (`adtSystemKey`: its wire and URL, or its RFC
-  address), an injected connection's `["http", <URL>, ""]` when `getBaseUrl()` answers a URL, else
-  the `system` its embedder states (`EmbeddableMcpServerOptions.system`); `get` and `discard`
-  answer an unknown handle and someone else's alike. Two systems with the same client and user
-  never share a run in one store. Every method may answer a promise. The strategy decides only
-  where runs are kept and how a handle is found (an embedder: its store, its routing between
-  replicas).
+  `@mcp-abap-adt/lib/embeddable`; keyed by session since 26.5.1): `start(key, { tool, object,
+  started_at })` → `{ handle }` (opaque, at least 128 random bits) or `{ refused: 'limit', limit }`
+  at the session's limit of running runs; `finish(key, handle, answer, finishedAt)`, called once
+  per started run by the library, from then on the run counts nothing; `get(key, handle)` → the
+  run or `undefined`; `list(key)` (no output); `discard(key, handle)` → `'discarded'` |
+  `'running'` | `'not-available'`; `endSession(key)` → every record of the session dropped, called
+  by the server's own end sequence alone, after the session's running runs were cut and its store
+  operations in flight settled. `key` is the long session's `SessionKey` (`@mcp-abap-adt/lib/embeddable`),
+  an opaque value the server mints and never shows a caller; `get` and `discard` answer an unknown
+  handle and another session's alike. Every method but `endSession` may answer a promise. The
+  strategy decides only where runs are kept and how a handle is found (an embedder: its store, its
+  routing between replicas); it needs no lifecycle logic beyond `endSession` and no record of
+  ended keys — the server calls it only with a live key, through its live-key port. 26.5.0's
+  caller (`BackgroundRunCaller`, `{ system, client, user }`) is gone.
 - **lib ships no implementation.** An embedder implements `IBackgroundRuns`, or takes the
   servers' store from its own package, `@mcp-abap-adt/background-runs-memory` (an entry-surface
   test keeps every lib entry free of one).
 - **The servers' implementation** (`InMemoryBackgroundRuns({ prefix? })`, package
   `@mcp-abap-adt/background-runs-memory`, `background-runs-memory/`): the process's memory,
-  16 per caller (running plus kept), no process-wide limit, no TTL; the handle is the host's
+  keyed by session; 16 running per session (`BACKGROUND_RUNS_PER_SESSION`; a kept answer counts
+  nothing), no process-wide limit, no TTL; the handle is the host's
   `prefix` (an instance id) and 128 random bits as hex. Created by each launcher and handed to its
   instances (`backgroundRuns` on `StdioServer`, `StreamableHttpServer`, `SseServer`,
   `EmbeddableMcpServer`, `BaseMcpServer`); no module global, and no default: an instance without
@@ -411,39 +438,39 @@ their answers are kept is the host's: a strategy.
   and to the three tools.
 - **The run** (`startBackgroundRun`, `src/lib/backgroundRuns/run.ts`), from the tool wrapper:
   refused at once without a fresh connection to be had (`freshConnectionAvailable`; its fixed words);
-  the caller resolved (`backgroundCaller`: the user its destination's parameters name — made with
-  the connection, no lookup of its own —, else the stated responsible, else the login
-  — `SAP_USERNAME`, `x-sap-login`; none at all → `system_user_unknown`), and its system: a
-  destination's system key, an injected connection's URL from `getBaseUrl()`, or — when that
-  answers `undefined` (RFC) — `EmbeddableMcpServerOptions.system`; with neither, the run is
-  refused `background_runs_unavailable`, in fixed words naming `system`, before anything is kept.
-  The caller is computed from the injected connection before the run starts: a run on a fresh
-  connection keeps it, whatever the fresh connection answers;
+  bound to the call's long session (`sessionBackgroundRuns`, the store under the session key, every
+  call through the live-key port): without a long session (Streamable HTTP without a
+  `state_handle`) `background: true` is refused `long_session_required` before anything is sent,
+  and once the session has ended its calls are refused `state_unavailable`. No caller is resolved
+  for it any more (26.5.0's `backgroundCaller` and its `system_user_unknown` are gone), so a start
+  reads nothing from SAP to decide whose it is;
   registered in the registry of live tools under the calling instance (`"<tool> (background)"`) —
   refused there once the shutdown latched; its own connection opened by `openFreshConnection` and
   re-owned by the **strategy** (role `background`), stateless; `strategy.start` (a limit refusal
-  closes that connection: `background_run_limit`, naming the limit and the discard tool); then the
+  closes that connection: `background_run_limit`, `16 runs are executing in this session; wait for
+one to end or stop one`); a start that settles after its session ended runs nothing, its
+connection logged off; then the
   handler runs on that connection without the call waiting, inside its own request-signal scope.
   When SAP answers, the connection is logged off (`closeQuietly`), the answer — as the wrapper
   answers a tool, the failure reader's answer included — goes to `finish`, and the run leaves the
   registry. A group registered on its own `McpServer` (no instance, no strategy) refuses
   `background: true` instead of running in the foreground.
 - **Its ends.** Owned by the strategy, the connection is not reached by any instance's terminal
-  close (`closeOwnedConnections`: the pool's eviction, the idle bound; an HTTP request's instance
-  ends with its request and the run goes on). The instance that started it tracks it while it runs
-  (`track` → `startedRuns`, per instance, refused once the instance is latched): `closeInstance`
-  (an SSE stream's close, stdio's transport, an embedder's session-ending transport) calls
-  `cutBackgroundRuns()` in the tick of its own logoffs — each such run's connection logged off at
-  once, which cuts it — and awaits no run; another instance's runs are untouched. The process's
-  logoffs (`logOffAtOnce` → `forceClose`, process-wide: every launcher's shutdown, stdio's client
-  close) log every run off at once; the forced close names it. A cut run ends in the strategy by its
-  own end — `finish` once its request settled, with what the run tool answered (SAP's answer when
-  the request reached SAP before the logoff, else its error): nothing else is written for it.
+  close (`closeOwnedConnections`). The run is its long session's: the session's end — `closeInstance`
+  (an SSE stream's close, stdio's transport, a Streamable HTTP `SessionClose`, an embedder's
+  session-ending transport) or a Streamable HTTP long session's idle end — retires the key, cuts
+  the session's running runs (`cutBackgroundRuns()`: each run's connection logged off at once,
+  which cuts it), waits for the store calls in flight, then calls `endSession(key)`; another
+  session's runs are untouched. The process's logoffs (`logOffAtOnce` → `forceClose`,
+  process-wide: every launcher's shutdown, stdio's client close) log every run off at once; the
+  forced close names it. A cut run's `finish` after its key was retired is refused and quiet:
+  nothing of it is kept.
 - **The tools** (`GetBackgroundRun` / `ListBackgroundRuns` / `DiscardBackgroundRun`; compact
   `HandlerBackgroundRun{Get,List,Discard}`) are `connectionless` entries beside the run tools —
   the full set's `readonly` (with the system group, in `HandlerExporter` too), compact's `rw` —
-  and read the instance's port (`HandlerContext.backgroundRuns`: the strategy and the call's
-  caller). A handle that is not a non-empty string of at most 512 characters names no run.
+  and read the instance's port (`HandlerContext.backgroundRuns`: the strategy bound to the call's
+  session key; outside a long session `get` finds nothing, `list` answers `[]`, `discard` answers
+  not available, and nothing is sent to SAP). A handle that is not a non-empty string of at most 512 characters names no run.
 
 ### Script runs: the owner (26.2.0)
 
@@ -454,14 +481,17 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 22.13 or later, for `--permission`).
 
 - **The owner of a process's runs** is one `ScriptRunOwner` (`@mcp-abap-adt/lib/embeddable`),
-  built from a store (`IScriptRuns`: `reserve`, `begin`, `finish`, `get`, `list`, `discard`;
-  `reserve` takes the run's owner, and `get`, `list` and `discard` are checked against the caller
-  as owner; `begin` and `finish` take only a handle — the owner's own steps for a run it holds,
-  never a caller's; every method may answer a promise) and a runner
+  built from a store (`IScriptRuns`, keyed by session since 26.5.1: `reserve(key, startedAt)`,
+  `begin(key, handle)`, `finish(key, handle, answer)`, `get(key, handle)`, `list(key)`,
+  `discard(key, handle)`, `endSession(key)`; every method but `endSession` may answer a promise;
+  `get` and `discard` answer an unknown handle and another session's alike; 26.5.0's
+  `ScriptRunOwnerKey` is gone) and a runner
   (`ScriptRunner`: how a child is launched and its messages read). Build it **once per process**
   and hand the same one to every instance, so a run started on one instance is read and stopped
   on another. `@mcp-abap-adt/script-runs`' `scriptRunOwner({ prefix? })` builds it over its
-  `InMemoryScriptRuns` (16 runs per owner, the handle the `prefix` and 128 random bits) and its
+  `InMemoryScriptRuns` (16 runs executing per session, `SCRIPT_RUNS_PER_SESSION` — a run counts from
+  its reservation until it ends, a kept answer nothing —, the handle the `prefix` and 128 random
+  bits) and its
   runner, the launch configuration resolved once, there; it answers `undefined` on a Node that
   cannot launch the runner (`scriptRunsSupported()`), and an instance without an owner lists no
   script tool. An owner over a store of your own: `new ScriptRunOwner({ store, runner:
@@ -481,7 +511,6 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
     ...(scriptRuns !== undefined && {
       scriptRuns: { owner: scriptRuns, tools: 'full', scope: 'all' },
     }),
-    scriptRunPrincipal: 'user-42', // your binding to your own authentication
   });
   ```
 
@@ -491,14 +520,15 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   a registry whose tools change nothing. The server infers neither from the registry's names. **A
   statement beside a registry that already carries the script tools** (every shipped set does) is
   ignored: that registry is served as it is.
-- **The owner of a run** is the system (the injected connection's URL, else the `system` option),
-  client `''` and `scriptRunPrincipal` — the principal you state for the session. Runs are kept,
-  read and stopped per principal, so give each of your users a different one; without it
-  `RunScript` is refused `script_owner_unknown`. Beside it, the SAP user the injected connection
-  authenticates as (`systeminformation`) is read at the start, and the run's own connection,
-  from `freshConnection`, must authenticate as the same SAP user — else the run fails
-  `script_owner_mismatch`; a SAP user that cannot be read refuses the start
-  (`script_owner_unknown`). Without `freshConnection` a run fails `fresh_connection_unavailable`.
+- **A run belongs to the long session that started it** (26.5.1): the instance's session, by its
+  session key. Runs are kept, read and stopped per session — give each of your users an instance
+  (a session) of its own; two sessions never see each other's runs, whatever their SAP user.
+  `scriptRunPrincipal` is `@deprecated` and not read. Beside it, the SAP user the injected
+  connection authenticates as (`systeminformation`) is read at the start — the run's connection
+  identity, never its owner —, and the run's own connection, from `freshConnection`, must
+  authenticate as the same SAP user — else the run fails `script_owner_mismatch`; a SAP user that
+  cannot be read refuses the start (`script_owner_unknown`). Without `freshConnection` a run fails
+  `fresh_connection_unavailable`.
 - **What a script may call** is the session's tools as the instance registered them from its
   registry's entries, less the exclusions (session-bound, batch, envelope, debugger,
   background-run and script tools; `state_handle` and `background` refused). **A registry's own
@@ -508,9 +538,12 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - **Failures read your way.** A script's calls read failures with the instance's
   `failureReader()`, taken at the run's start: a server that overrode `readFailure` overrides
   `failureReader()` now, which `readFailure` calls too, so both paths read them its way.
-- **Ends.** The instance's session-ending close (`closeInstance`: its transport's close, or yours)
-  stops the runs that instance started (`stopped_by: 'session_closed'`); a run's own connections
-  are not the instance's, so nothing else of the instance ends them. **The process's shutdown is
+- **Ends.** The end of the instance's long session (`closeInstance`: its transport's close, or
+  yours) retires its key, stops the runs it started (`stopped_by: 'session_closed'`), waits for
+  the store calls in flight and calls `endSession(key)` on the run store, which drops their
+  records; a run's own connections are not the instance's, so nothing else of the instance ends
+  them. A run's own call after the retirement is refused `state_unavailable` (`the session this
+  run belonged to has ended`). **The process's shutdown is
   yours**: call `owner.killAll()` — every run stopped (`host_shutdown`) and every child killed,
   synchronously, idempotent — or hand the owner to lib's shutdown, `installShutdownSequence({
   scriptRuns: owner, … })` or `logOffAtOnce(owner)` (`@mcp-abap-adt/lib/state`), which kill the
@@ -526,19 +559,39 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 ### Script resources
 
 Supply a store to `scriptRunOwner({ resources: store })` and use that owner in
-`HandlerExporterOptions.scriptRuns` for an `EmbeddableMcpServer`. The `IResourceStore`
-contract at `@mcp-abap-adt/lib/resources` defines `write(owner, input)` and `read(owner, uri)`.
-The host supplies storage and URI resolution. Reads must match the authenticated owner,
-which consists of the system, client and user. `WriteResource` returns the URI and metadata.
-`ReadResource` returns the resource text. A script URI is resolved on the server before it
-starts the run. The channel's tool policy applies to both tools.
+`HandlerExporterOptions.scriptRuns` for an `EmbeddableMcpServer`. The `IResourceStore` contract
+(`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`; keyed by session since
+26.5.1, 26.5.0's `ResourceOwner` gone) is:
+
+- `write(key, input)` → the reference (`uri`, `kind`, `scope`, `mime_type`, `bytes`), or
+  `{ refused: 'too-large', maxMegabytes }`;
+- `read(key | undefined, uri)` → the record or `undefined`; a global URI is read with or without
+  a key;
+- `list(key | undefined)` → the key's session resources and every global one (no operator script);
+- `discard(key | undefined, uri)` → whether it was discarded (a global one by any caller);
+- `endSession(key)` → every session resource of the key dropped, globals untouched.
+
+`scope` is `session` (the long session's alone), `global` (every caller of the instance) or
+`operator` (a read-only catalog entry). The store checks its input domain on every write (`kind`
+one of the three, `mime_type` absent or 1–127 UTF-16 code units, `text` a string within its bound;
+`resourceInputProblem`), since an embedder's values are not schema-checked. Under the caller's
+session key an unknown URI and another session's answer alike. The library calls the store only
+through its live-key port, with the key the server resolved for the call: a store needs no
+lifecycle logic beyond `endSession` and no record of ended keys. A store given to a host must
+also be in the host's live-key registry (`LiveSessionKeys`'s `stores`; `sessionStoresOf({
+scriptRunOwner, backgroundRuns })` lists the stores an owner and a background-run strategy hold), so
+a session's end drops its records; the shipped hosts' own registries hold theirs. The tools'
+policy is the channel's for all four (`WriteResource`, `ReadResource`, `ListResources`,
+`DiscardResource`). A script URI is resolved on the server before it starts the run. Outside a
+long session `WriteResource` is refused `long_session_required`; reads, lists and discards reach
+global resources only.
 
 ### Script runs: the exporter's channels and the strategy (26.3.0)
 
 `HandlerExporterOptions.scriptRuns` is the one place that turns script runs on for everything the
 exporter serves; nothing else is set on any path. A run is the same run on every channel, with the
-same owner, state machine, wire and limits as above (the 16 per owner, no timeout, no step limit,
-no memory limit); only the run's context differs per channel.
+same owner, state machine, wire and limits as above (16 executing per long session, no timeout, no
+step limit, no memory limit); only the run's context and its session differ per channel.
 
 ```typescript
 import { HandlerExporter } from '@mcp-abap-adt/lib/handlers';
@@ -647,25 +700,24 @@ removing the script tools it had registered in that step.
   runs no handler. The user guide lists the words a script sees
   ([Script runs](../../../docs/user-guide/SCRIPT_RUNS.md)).
 - **Who is the caller, and whose run it is.** The caller is read from the starting call's
-  connection; the owner key names whose handle a run is.
+  connection; it is the connection identity the strategy is told and the run's own connection is
+  checked against. Whose run it is, is the long session's (26.5.1): no owner key is built from
+  the caller any more.
 
-  | Channel, connection | Caller `system` / `client` | Owner key |
-  |---|---|---|
-  | exporter paths, a connection the library built | its destination key / its settings' client | the caller |
-  | exporter paths, any other | `["http", URL, ""]` from `getBaseUrl()` / `''` | the caller |
-  | server, a connection it built | the destination target / its client | the caller |
-  | server, an injected connection | its URL, else the stated `system` / `''` | system, `''`, `scriptRunPrincipal` |
+  | Channel, connection | Caller `system` / `client` |
+  |---|---|
+  | exporter paths, a connection the library built | its destination key / its settings' client |
+  | exporter paths, any other | `["http", URL, ""]` from `getBaseUrl()` / `''` |
+  | server, a connection it built | the destination target / its client |
+  | server, an injected connection | its URL, else the stated `system` / `''` |
 
   The user is always SAP's (`systeminformation`, upper case). **The exporter paths have no
   stated-system fallback**: a connection the library did not build whose URL cannot be read is
-  refused `script_runs_unavailable`; SAP naming no user is `script_owner_unknown`. A library-built
-  connection that carries a client and an injected one of the same system therefore have **different
-  owner keys** (the first has the client, the second `''`); they coincide when the library-built one
-  carries none. No principal is asked on the exporter paths, so **an embedder reaching the ABAP
-  system as one technical SAP user has one owner of runs per system and client**, shared by its
-  users. A handle is not authorization on any path: `GetScriptRun` and `StopScript` resolve the owner
-  key on the call's connection first, which costs one `systeminformation` read per call of the two;
-  an unknown handle and another caller's answer `script_run_not_available`.
+  refused `script_runs_unavailable`; SAP naming no user is `script_owner_unknown`. A handle is
+  not authorization on any path: `GetScriptRun` and `StopScript` look the handle up under the
+  call's session key alone — they resolve no caller and send nothing to SAP —, and an unknown
+  handle and another session's answer `script_run_not_available`. Two sessions of one technical
+  SAP user never see each other's runs.
 - **Identity: 26.2.0's check, nothing more.** The first connection's SAP user is compared with the
   starting user (`script_owner_mismatch`); no system or client is compared, and a replacement or a
   connection the run opens beside it is used as 26.2.0 uses it. **The factory's contract is an
@@ -688,28 +740,37 @@ removing the script tools it had registered in that step.
   freshConnection was given; nothing was started`). On a server given `createRegistry()` the server's
   own `freshConnection` applies. A run's long reads open a connection of their own and log it off
   after the answer, as on the server.
-- **Ends, with no session.** On the exporter paths the library sees no MCP session: runs are bound to
-  none, so no close ends them (`session_closed` never occurs there). A run ends by its result,
-  `StopScript` or the host's shutdown, and is read again by `GetScriptRun` from any channel of the
-  same owner. **The shutdown is the host's**: call `owner.killAll()` (idempotent, reaches every run of
-  the owner, whichever path started it) or hand the owner to `installShutdownSequence({ scriptRuns:
-  owner, … })`. **A SAP session ending is not the run's end**: the main connection is replaced on the
-  next call, the locks held in the ended session are gone, and SAP's answer reaches the script as it
-  reaches a model.
+- **Sessions on the exporter paths** (26.5.1). Each `registerOnServer(server)` and each
+  `getHandlerEntries()` call is one long session, its key minted in `scriptRuns.keys` (a
+  `LiveSessionKeys` you give, which must hold `owner.store` and `owner.resources`; absent, the
+  exporter makes its own over them). The runs started through that server or entry list are that
+  session's alone. The session ends when the server closes (its protocol's `onclose`, chained
+  after one set before; an `onclose` set later replaces the hook) or at
+  `exporter.endSession(server | entries)` — idempotent, never rejects: its key retired, its
+  executing runs stopped (`session_closed`), then its records dropped. Entries from
+  `getHandlerEntries()` live until `endSession(entries)`: call it when your consumer's session
+  ends. A second `registerOnServer` on the same server reuses its key. **The shutdown is the
+  host's**: call `owner.killAll()` (idempotent, reaches every run of the owner, whichever path
+  started it) or hand the owner to `installShutdownSequence({ scriptRuns: owner, … })`. **A SAP
+  session ending is not the run's end**: the main connection is replaced on the next call, the
+  locks held in the ended session are gone, and SAP's answer reaches the script as it reaches a
+  model. Before 26.5.1 runs on the exporter paths were bound to no session and any channel of the
+  same owner read them.
 - **The server channel and precedence.** An `EmbeddableMcpServer` given a registry whose
   `scriptRunConfiguration()` answers a configuration reads it once, before its base constructor, and
   that owner and strategy decide; a script then reaches the tools its registry registers in
   `registerAllTools` that you list in `embedderTools` — the 26.2.0 limit that no script reaches a
   registry's own tools is lifted for a strategy that lists and runs them, and stands without
   `embedderTools`. A registry whose three tools were all denied lists none, and no option restores
-  one. The server's `scriptRunPrincipal` is unchanged and still keys the owner of an injected
-  connection.
+  one. The server's `scriptRunPrincipal` is deprecated and not read (26.5.1): a run is its
+  instance's session's.
 - **Migration from the 26.2.0 option.** `EmbeddableMcpServerOptions.scriptRuns` (`EmbedderScriptRuns`)
   is `@deprecated` and works as before: no strategy asked, no embedder tools, the shipped sets and the
   launchers untouched. Move to the exporter: give `{ owner, tools: defaultScriptTools() }` (or your
   strategy) to `HandlerExporter({ …, scriptRuns })`, hand the server `exporter.createRegistry()` and
   drop `scriptRuns` from the server's options; `tools: 'full' | 'compact'` and `scope` fall away (the
-  exporter serves the full names, and the scope follows the registry). Keep `scriptRunPrincipal`. An
+  exporter serves the full names, and the scope follows the registry). `scriptRunPrincipal` is not
+  read since 26.5.1: drop it. An
   embedder that still passes both gets the registry's owner and strategy, the option is not read,
   and one `warn` line says so at construction: `scriptRuns is deprecated and not read: the registry
   carries the script runs of its HandlerExporter`.
@@ -782,10 +843,12 @@ await server.start(); // standalone, or registers its routes on `app` (registerR
     answered `400`.
 
   A new `StreamableHTTPServerTransport` then serves the request on an instance from the pool.
-- **The instance pool.** A request without a `state_handle` gets an instance of its own. One that
-  names a `state_handle` — in the `x-mcp-state-handle` header, else a `tools/call`'s
-  `state_handle` argument — is routed to the instance holding that state. An instance is kept while
-  it holds state and disposed when it no longer does. It goes back to the pool only after
+- **The instance pool.** A request without a `state_handle` gets an instance of its own, disposed
+  after its request; a call in it that would create state is refused `long_session_required`. One
+  that names a `state_handle` — in the `x-mcp-state-handle` header, else a `tools/call`'s
+  `state_handle` argument — is routed to the instance of that open long session, checked at routing
+  and again at its turn; a handle naming no open long session gets `state is not available`,
+  never a new instance. An instance is kept only while its long session is open (26.5.1). It goes back to the pool only after
   `idle()`. Each handle is unique among those the pool holds.
 - **The declared `state_handle`.** Each instance is built with `stateHandleArgument: true`: every
   tool's input schema gets an optional string `state_handle` (a tool declaring its own keeps it),
@@ -799,8 +862,8 @@ await server.start(); // standalone, or registers its routes on `app` (registerR
   owned connection logged off — awaited to the logoff's answer, no timer —, an open batch dropped,
   the MCP server closed), outside its routing; `stop()` and the shutdown await a close still
   running.
-- **Leaving the pool.** An instance that leaves the pool — nothing held after its request, its
-  stop tool, the idle bound, shutdown; a long session's close is the instance close above —
+- **Leaving the pool.** An instance that leaves the pool — nothing held after its request, the
+  idle bound, shutdown; a long session's close is the instance close above —
   goes through the awaited `dispose()` and then the terminal
   close. One whose undo failed is kept for a retry (it has not left); when it leaves, the terminal
   close runs whatever the retry answered. After the idle bound's stop a pooled instance's

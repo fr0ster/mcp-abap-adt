@@ -45,7 +45,6 @@ import { withoutDenied } from '../../lib/access/withoutDenied';
 import type { McpResult } from '../../lib/answer';
 import type {
   BackgroundRunAnswer,
-  BackgroundRunCaller,
   BackgroundRunStart,
   BackgroundRunStarted,
   IBackgroundRuns,
@@ -60,7 +59,6 @@ import { defaultSystemContextResolver } from '../../lib/requestSystemResolution'
 import type {
   IScriptRuns,
   ScriptRunAnswer,
-  ScriptRunOwnerKey,
 } from '../../lib/scriptRuns/contract';
 import { ScriptRunOwner } from '../../lib/scriptRuns/owner';
 import type {
@@ -69,6 +67,7 @@ import type {
   ScriptRunner,
 } from '../../lib/scriptRuns/run';
 import { LongSession } from '../../lib/state/longSession';
+import type { SessionKey } from '../../lib/state/sessionKeys';
 import { fullToolSet, type ToolSet } from '../../lib/toolSet';
 import { McpSession } from '../integration/helpers/testers/hardMode';
 import type { AdtStandIn } from './adtStandIn';
@@ -157,20 +156,21 @@ class PinBackgroundRuns implements IBackgroundRuns {
   }
 
   async start(
-    caller: BackgroundRunCaller,
+    key: SessionKey,
     run: BackgroundRunStart,
   ): Promise<BackgroundRunStarted> {
-    const started = await this.kept.start(caller, run);
+    const started = await this.kept.start(key, run);
     if ('handle' in started) this.running += 1;
     return started;
   }
 
   async finish(
+    key: SessionKey,
     handle: string,
     answer: BackgroundRunAnswer,
     finishedAt: string,
   ): Promise<void> {
-    await this.kept.finish(handle, answer, finishedAt);
+    await this.kept.finish(key, handle, answer, finishedAt);
     this.running -= 1;
     if (this.running > 0) return;
     const waiting = this.waiting;
@@ -178,16 +178,20 @@ class PinBackgroundRuns implements IBackgroundRuns {
     for (const resolve of waiting) resolve();
   }
 
-  get(handle: string, caller: BackgroundRunCaller) {
-    return this.kept.get(handle, caller);
+  get(key: SessionKey, handle: string) {
+    return this.kept.get(key, handle);
   }
 
-  list(caller: BackgroundRunCaller) {
-    return this.kept.list(caller);
+  list(key: SessionKey) {
+    return this.kept.list(key);
   }
 
-  discard(handle: string, caller: BackgroundRunCaller) {
-    return this.kept.discard(handle, caller);
+  discard(key: SessionKey, handle: string) {
+    return this.kept.discard(key, handle);
+  }
+
+  endSession(key: SessionKey) {
+    return this.kept.endSession(key);
   }
 }
 
@@ -209,18 +213,18 @@ class PinScriptRuns implements IScriptRuns {
     });
   }
 
-  reserve(owner: ScriptRunOwnerKey, startedAt: string) {
-    const reserved = this.kept.reserve(owner, startedAt);
+  reserve(key: SessionKey, startedAt: string) {
+    const reserved = this.kept.reserve(key, startedAt);
     if ('handle' in reserved) this.running += 1;
     return reserved;
   }
 
-  begin(handle: string) {
-    return this.kept.begin(handle);
+  begin(key: SessionKey, handle: string) {
+    return this.kept.begin(key, handle);
   }
 
-  finish(handle: string, answer: ScriptRunAnswer) {
-    const kept = this.kept.finish(handle, answer);
+  finish(key: SessionKey, handle: string, answer: ScriptRunAnswer) {
+    const kept = this.kept.finish(key, handle, answer);
     this.running -= 1;
     if (this.running === 0) {
       const waiting = this.waiting;
@@ -230,16 +234,20 @@ class PinScriptRuns implements IScriptRuns {
     return kept;
   }
 
-  get(handle: string, owner: ScriptRunOwnerKey) {
-    return this.kept.get(handle, owner);
+  get(key: SessionKey, handle: string) {
+    return this.kept.get(key, handle);
   }
 
-  list(owner: ScriptRunOwnerKey) {
-    return this.kept.list(owner);
+  list(key: SessionKey) {
+    return this.kept.list(key);
   }
 
-  discard(handle: string, owner: ScriptRunOwnerKey) {
-    return this.kept.discard(handle, owner);
+  discard(key: SessionKey, handle: string) {
+    return this.kept.discard(key, handle);
+  }
+
+  endSession(key: SessionKey) {
+    return this.kept.endSession(key);
   }
 }
 

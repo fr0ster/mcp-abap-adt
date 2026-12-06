@@ -255,8 +255,10 @@ SKIP_INSTALL_MATRIX=true npm run test:install
 ```
 
 **Where it runs in CI.** In one cell only: **ubuntu-latest with Node 22**, in `ci.yml` (the
-release runs no tests). CI runs only when started — `ready_for_review`, which
-`npm run pr:matrix -- <n>` raises, or a dispatch — never on a push. The other three cells
+release runs no tests). CI runs only when a pull request is put to merge —
+`npm run pr:merge -- <n>`, run on the repository owner's instruction, enables auto-merge — never on
+a push and never on `main`; the workflows come only from main (a branch never changes
+`.github/workflows/**`, except a `ci/*` branch made with the owner's approval). The other three cells
 (Node 24 on Linux, macOS and Windows on Node 22) run `test:install` with
 `SKIP_INSTALL_MATRIX: 'true'` on its install step, `Run install tests` (after `npm test`;
 `workflowInventory.test.ts` holds the workflow to that), so the bin smoke runs on all four. **Windows is not covered by CI:** with the suite on, the windows-latest cells hung in

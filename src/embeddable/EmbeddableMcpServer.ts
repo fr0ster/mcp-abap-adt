@@ -39,6 +39,7 @@ import type { ReadBufferScope } from '../lib/sourceParts/readBuffer.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import type { HeldLocks } from '../lib/state/heldLocks.js';
 import type { StateLogger } from '../lib/state/InstanceState.js';
+import type { LiveSessionKeys } from '../lib/state/sessionKeys.js';
 import type { IAdtSystemContext } from '../lib/systemContext.js';
 import { BaseMcpServer } from './BaseMcpServer.js';
 
@@ -132,12 +133,11 @@ export interface EmbeddableMcpServerBaseOptions {
    */
   scriptRuns?: EmbedderScriptRuns;
   /**
-   * The principal you state for this instance's session: a script run's
-   * owner's user (with the system — the connection's URL, else `system` —
-   * and client `''`). It is your binding to your own authentication: runs
-   * are kept, read and stopped per principal, so give each user of yours a
-   * different one. Without it, `RunScript` is refused
-   * (`script_owner_unknown`).
+   * Not read since 26.5.1: a script run belongs to the long session that
+   * started it — this instance's session —, never to a principal or a SAP
+   * user; runs are kept, read and stopped per session.
+   *
+   * @deprecated Give each user of yours an instance (a session) of its own.
    */
   scriptRunPrincipal?: string;
   /**
@@ -156,11 +156,11 @@ export interface EmbeddableMcpServerBaseOptions {
   /**
    * The system the injected connection reaches, as a key of your choosing,
    * when the connection answers no URL (`getBaseUrl()` answers `undefined`:
-   * RFC). Background runs are kept per system, client and user; a
-   * connection that answers a URL is keyed by it, and this is not read.
-   * Without a URL and without it, background runs are refused
-   * (`background_runs_unavailable`). Two different systems must be given
-   * different keys: a run of one is never served to the other.
+   * RFC). It names the system of a script run's connection identity (since
+   * 26.5.1 a run belongs to its long session, not to a system or user); a
+   * connection that answers a URL is named by it, and this is not read.
+   * Without a URL and without it, script runs are refused
+   * (`script_runs_unavailable`).
    */
   system?: string;
 
@@ -223,8 +223,8 @@ export interface EmbeddableMcpServerBaseOptions {
   /**
    * The owner of this instance's read envelopes, created by the embedder for
    * this instance alone — `new InstanceEnvelopes({ keepRawParts,
-   * openEnvelopes })`, `openEnvelopes` the consumer's bound on the open
-   * envelopes (a positive whole number, else the owner's constructor
+   * openEnvelopes })`, `openEnvelopes` the consumer's bound on the
+   * envelopes one long session holds open (a positive whole number, else the owner's constructor
    * throws; absent, no bound) — never shared with another instance.
    * Absent: the envelope tools answer `envelopes_unavailable`.
    */
@@ -240,6 +240,16 @@ export interface EmbeddableMcpServerBaseOptions {
    * each request's instance the owner it keeps for that caller.
    */
   heldLocks?: HeldLocks;
+
+  /**
+   * The registry of live session keys (`LiveSessionKeys`), created by you
+   * beside the stores you share and handed to every instance you make: the
+   * instance is a long session, its key minted when it is constructed and
+   * retired by its close (`closeInstance`), whose end then drops the
+   * session's state from each store the registry was given. Absent: the
+   * instance makes its own, with no store.
+   */
+  liveSessionKeys?: LiveSessionKeys;
 
   /**
    * The read buffer of the long session this instance serves: a scope the
@@ -475,9 +485,6 @@ export class EmbeddableMcpServer extends BaseMcpServer {
               scope: options.scriptRuns.scope,
             },
           }),
-      ...(options.scriptRunPrincipal !== undefined && {
-        scriptRunPrincipal: options.scriptRunPrincipal,
-      }),
       ...(options.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: options.sapAnswerStrategy,
       }),
@@ -500,6 +507,9 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       ...(options.envelopes !== undefined && { envelopes: options.envelopes }),
       ...(options.heldLocks !== undefined && {
         heldLocks: options.heldLocks,
+      }),
+      ...(options.liveSessionKeys !== undefined && {
+        liveSessionKeys: options.liveSessionKeys,
       }),
       // The session's scope when the embedder gives one; else no buffer.
       ...(options.readBuffer !== undefined

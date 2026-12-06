@@ -5,6 +5,77 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.1] - 2026-12-05
+
+A patch that fixes 26.5.0's design of server state, and **breaks the contract in places, by the
+owner's decision**: every piece of state a caller creates now lives in a long session, belongs to
+it and ends with it. What a consumer on 26.5.0 changes: [Migration to 26.5.1](docs/MIGRATION-26.5.md).
+
+### Changed (breaking)
+
+- **The long session, on every transport.** On stdio the process, on SSE the client's SSE session,
+  over Streamable HTTP the session `SessionOpen` (compact `HandlerSession` `open`) opens. Each has a
+  session key of its own (128 random bits, never shown, never reused); a new session inherits
+  nothing.
+- **Over Streamable HTTP, state needs a long session.** A call that would create state — a lock,
+  a debugger start, batch mode, a read envelope, `WriteResource`, a script run, `background: true`
+  — without a `state_handle` is refused `long_session_required`, nothing sent. The implicit held
+  state is gone; a long read without a session runs in the call. stdio and SSE calls are unchanged.
+- **Ownership is the long session, not the SAP user.** Script runs, background runs, session
+  resources and read envelopes are their session's; two sessions of one technical user see nothing
+  of each other's. A session's end stops its runs and discards its session resources and run
+  answers. The read envelopes' credential-header digest is gone, and `--batch-open-envelopes` counts
+  per long session.
+- **16 runs means 16 executing at once**, per long session and store; a kept answer counts nothing
+  ("16 runs are executing in this session; wait for one to end or stop one").
+- **Resources.** No TTL and no process totals (1,024 resources, 64 MiB) any more. Answers carry
+  `scope` (`session`, `global`, `operator`). With `MCP_RESOURCE_DIR` set, scripts and checkpoints
+  are global: every caller who can reach the server reads, lists and discards them — 26.5.0's
+  records included. `MCP_RESOURCE_DIR` is recommended for stdio or a single-user container only. A
+  record on disk is opened only as a regular file of the store's subdirectories, never through a
+  link, and read no further than the largest record the store writes; the directory is created
+  `0700` and checked at start. A 26.5.0 record an embedder wrote with a `mime_type` over 127 code
+  units is not available.
+- **Store contracts keyed by session.** `IResourceStore`, `IScriptRuns` and `IBackgroundRuns` take
+  a `SessionKey` and have `endSession(key)`; `IResourceStore` has `list` and `discard`.
+  `ResourceOwner`, `ScriptRunOwnerKey`, `BackgroundRunCaller` and `DEFAULT_READ_BUFFER_MB` are
+  removed; `SCRIPT_RUNS_PER_OWNER` and `BACKGROUND_RUNS_PER_CALLER` become
+  `SCRIPT_RUNS_PER_SESSION` and `BACKGROUND_RUNS_PER_SESSION`; `scriptRunPrincipal` is deprecated
+  and not read. `HandlerExporter`: each `registerOnServer(server)` and `getHandlerEntries()` call is
+  one long session, ended by the server's close or `exporter.endSession(…)`.
+- **`RuntimeRunClass` no longer searches for its trace.** `max_trace_attempts`,
+  `trace_retry_delay_ms` and `trace_lookup_uris` are gone; with `profile` the answer carries
+  `profiler_id` and `object_name` (the class name padded with `=` to 30 characters, then `CP`,
+  measured on an on-premise system on 2026-12-06: the new trace carries that name), and the trace is read with
+  `RuntimeListProfilerTraceFiles`.
+- **A `406` to a request other than `GET` / `HEAD` is not resent** (SAP has usually run the write);
+  a `415`, and a `406` to a read, are resent once as before, and the corrected pair is kept in every
+  case. The method is read from the failure (adt-clients 49.1.1, which also puts
+  `request: { method, url }` on a batch part's refusal).
+- **The read buffer has no default bound**: without `--read-buffer-mb` it keeps what it reads and
+  drops nothing (26.5.0: 64 MB per instance).
+
+### Added
+
+- **`ListResources` and `DiscardResource`** (full and compact sets, `read-only` in the policy).
+- **`--resource-max-mb`** (`MCP_RESOURCE_MAX_MB`, YAML `resources.max-mb`): the bound of one
+  resource, default 4 MiB, at least 4; a larger write is refused `resource_too_large`.
+- **Embedders:** `LiveSessionKeys`, `SessionKey`, `sessionStoresOf`, `HandlerEntry.createsState`,
+  `HandlerExporter.endSession`, `scriptRuns.keys`; refusal codes `long_session_required` and
+  `state_unavailable`.
+
+### Fixed
+
+- **A write answered `406` could run twice**: it was resent with the corrected headers. It is now
+  the call's answer.
+- **A resource never expires on the server's clock**, and one owner can no longer fill a process
+  total that refuses every other owner's write.
+- The access-restriction guide describes how an allowlist narrows a compact tool's forms.
+
+### Dependencies
+
+- `@mcp-abap-adt/adt-clients` `^49.1.1`: every failure carries its request.
+
 ## [26.5.0] - 2026-12-05
 
 ### Added

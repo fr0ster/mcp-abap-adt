@@ -29,7 +29,11 @@ import {
 /** The three tools; each handler takes `(context, args)`. */
 export function debugBatchToolEntries(): HandlerEntry[] {
   return excludedFromScripts('debugger', [
-    defineTool(DebugBatchBegin_Tool, handleDebugBatchBegin),
+    // Starts the instance's debugger batch recording.
+    {
+      ...defineTool(DebugBatchBegin_Tool, handleDebugBatchBegin),
+      createsState: true,
+    },
     defineTool(DebugBatchEnd_Tool, handleDebugBatchEnd),
     {
       ...defineTool(DebugBatchAnswers_Tool, handleDebugBatchAnswers),

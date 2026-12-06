@@ -26,6 +26,7 @@ import type {
   EmbedderScriptTool,
   IScriptTools,
 } from '../../lib/scriptRuns/scriptTools';
+import { LiveSessionKeys } from '../../lib/state/sessionKeys';
 import {
   deferred,
   type FakeChild,
@@ -457,17 +458,20 @@ describe('a run started on registerOnServer', () => {
     }
   });
 
-  it('a run started via getHandlerEntries() is read and stopped here', async () => {
+  it("a run started via getHandlerEntries() is that entry list's session's: a server's session does not see it", async () => {
     const s = stand();
     const { exporter } = exporterOf(s);
     const from = sapConnection('from', 'RUN_USER');
-    const runScript = exporter
-      .getHandlerEntries()
-      .find((entry) => entry.toolDefinition.name === 'RunScript');
-    assert.ok(runScript !== undefined);
-    const answer = runScript.call({ connection: from, logger: noopLogger }, {
-      script: 'return 1',
-    } as never);
+    const entries = exporter.getHandlerEntries();
+    const entry = (name: string) => {
+      const found = entries.find((each) => each.toolDefinition.name === name);
+      assert.ok(found !== undefined);
+      return found;
+    };
+    const answer = entry('RunScript').call(
+      { connection: from, logger: noopLogger },
+      { script: 'return 1' } as never,
+    );
     await until(() => s.runner.children.length === 1);
     s.runner.children[0]?.ready();
     const started = documentOf(await answer);
@@ -480,16 +484,138 @@ describe('a run started on registerOnServer', () => {
           arguments: { handle },
         }),
       );
-      assert.equal(got.state, 'running');
+      assert.equal(got.error, 'script_run_not_available');
       const stopped = documentOf(
-        await served.client.callTool({
-          name: 'StopScript',
-          arguments: { handle },
-        }),
+        await entry('StopScript').call(
+          { connection: from, logger: noopLogger },
+          { handle } as never,
+        ),
       );
       assert.deepEqual(stopped, { handle, state: 'stopped' });
     } finally {
       await served.close();
     }
+  });
+
+  it('two servers are two sessions: a run started on one is not seen on the other, of the same SAP user', async () => {
+    const s = stand();
+    const { exporter } = exporterOf(s);
+    const one = await onServer(exporter, sapConnection('one', 'RUN_USER'));
+    const two = await onServer(exporter, sapConnection('two', 'RUN_USER'));
+    try {
+      const answer = one.client.callTool({
+        name: 'RunScript',
+        arguments: { script: 'return 1' },
+      });
+      await until(() => s.runner.children.length === 1);
+      s.runner.children[0]?.ready();
+      const handle = documentOf(await answer).handle as string;
+      const there = documentOf(
+        await two.client.callTool({
+          name: 'GetScriptRun',
+          arguments: { handle },
+        }),
+      );
+      assert.equal(there.error, 'script_run_not_available');
+      const here = documentOf(
+        await one.client.callTool({
+          name: 'GetScriptRun',
+          arguments: { handle },
+        }),
+      );
+      assert.equal(here.state, 'running');
+    } finally {
+      await one.close();
+      await two.close();
+    }
+  });
+
+  it("the server's close ends its session: its executing run stopped, its records dropped, an onclose set before still called", async (t) => {
+    const s = stand();
+    // A red case leaves no run behind.
+    t.after(() => s.owner.killAll());
+    const { exporter } = exporterOf(s);
+    const server = new McpServer({ name: 'embedder', version: '1.0.0' });
+    let earlier = 0;
+    server.server.onclose = () => {
+      earlier += 1;
+    };
+    exporter.registerOnServer(server, () => sapConnection('c', 'RUN_USER'));
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'embedder-client', version: '1.0.0' });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    const answer = client.callTool({
+      name: 'RunScript',
+      arguments: { script: 'return 1' },
+    });
+    await until(() => s.runner.children.length === 1);
+    const child = s.runner.children[0];
+    assert.ok(child !== undefined);
+    child.ready();
+    await answer;
+    await client.close();
+    // The session's end: the run's child killed, the store told to drop it.
+    await until(() => s.events.includes('end session'));
+    assert.ok(child.kills.includes('SIGKILL'));
+    assert.equal(s.owner.liveChildren(), 0);
+    // Its terminal record came after the key was retired: refused, kept nowhere.
+    assert.deepEqual(s.store.finished, []);
+    assert.equal(earlier, 1);
+  });
+
+  it('endSession(server) ends the session as the close does; a second end does nothing', async (t) => {
+    const s = stand();
+    // A red case leaves no run behind.
+    t.after(() => s.owner.killAll());
+    const { exporter } = exporterOf(s);
+    const served = await onServer(exporter, sapConnection('c', 'RUN_USER'));
+    try {
+      const answer = served.client.callTool({
+        name: 'RunScript',
+        arguments: { script: 'return 1' },
+      });
+      await until(() => s.runner.children.length === 1);
+      s.runner.children[0]?.ready();
+      const handle = documentOf(await answer).handle as string;
+      await exporter.endSession(served.server);
+      assert.ok(s.events.includes('end session'));
+      assert.equal(s.owner.liveChildren(), 0);
+      const after = documentOf(
+        await served.client.callTool({
+          name: 'GetScriptRun',
+          arguments: { handle },
+        }),
+      );
+      assert.equal(after.error, 'state_unavailable');
+      await exporter.endSession(served.server);
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('registered twice on one server: the same session, no second key minted', () => {
+    const s = stand();
+    const keys = new LiveSessionKeys({ stores: [s.store] });
+    let minted = 0;
+    const begin = keys.begin.bind(keys);
+    keys.begin = () => {
+      minted += 1;
+      return begin();
+    };
+    // Only the script tools, so the second registration reaches them.
+    const exporter = new HandlerExporter({
+      systemType: 'onprem',
+      includeReadOnly: false,
+      includeHighLevel: false,
+      includeSystem: false,
+      includeSearch: false,
+      scriptRuns: { owner: s.owner, tools: admitAll, keys },
+    });
+    const server = new McpServer({ name: 'embedder', version: '1.0.0' });
+    const provider = () => sapConnection('c', 'RUN_USER');
+    exporter.registerOnServer(server, provider);
+    // The second registration's script tools are already there: it throws.
+    assert.throws(() => exporter.registerOnServer(server, provider));
+    assert.equal(minted, 1);
   });
 });

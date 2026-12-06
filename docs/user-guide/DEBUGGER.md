@@ -51,6 +51,15 @@ tool's schema requires it, and the session refuses an empty list before anything
 is sent. An ABAP start answers the ids and the identity in force beside the handle
 (`terminal_id`, `ide_id`, `debugging_mode`, and `request_user` in user mode).
 
+**The debug session lives in a long session**, on every transport (since 26.5.1): on stdio the
+process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` (compact
+`HandlerSession` `open`) opens. Over Streamable HTTP a start — `DebugStartListener`,
+`DebugTakeOverListener`, `AmdpDebugStart`, `DebugBatchBegin`, and the compact operations that open
+the debug state without a handle — needs that long session's `state_handle`: open one first and
+start inside it; the start answers that same handle. Without one the start is refused
+`long_session_required`, nothing sent. On stdio and SSE nothing is opened: every call is inside its
+long session.
+
 - The handle is opaque: 128 random bits, minted by the server instance that holds
   the session. It names the state of an LLM conversation, not a user and not an
   MCP session; one conversation may open any number of MCP sessions, and the
@@ -140,7 +149,7 @@ keep the instance:
 |---|---|
 | stdio (`@mcp-abap-adt/core`, `mcp-abap-adt`) | the process: one per client session, holding the session until it exits |
 | SSE (`@mcp-abap-adt/sse`, `mcp-abap-adt-sse`) | the SSE connection: one instance per connection, its credential from the opening `GET`'s headers; when the connection closes, the debug session is stopped |
-| Streamable HTTP (`@mcp-abap-adt/http`, `mcp-abap-adt-http`) | the server's pool of instances: each request takes the instance its `state_handle` names — the `state_handle` argument, or the `x-mcp-state-handle` header, which wins when both are sent — or a new one, and its own `x-sap-*` headers give its credential; an instance that still holds state after the response stays in the pool, one that holds nothing is disposed. One request at a time per instance; a JSON-RPC batch carrying a `state_handle` is refused. The debug session keeps the connections it opened with the creating request's credential until it ends |
+| Streamable HTTP (`@mcp-abap-adt/http`, `mcp-abap-adt-http`) | the server's pool of instances: each request takes the instance its `state_handle` names — the `state_handle` argument, or the `x-mcp-state-handle` header, which wins when both are sent — or a new one, and its own `x-sap-*` headers give its credential; an instance stays in the pool only while its long session (`SessionOpen`) is open, so a debug session is started inside one; a request without a handle gets an instance for that request alone. One request at a time per instance; a JSON-RPC batch carrying a `state_handle` is refused. The debug session keeps the connections it opened with the creating request's credential until it ends |
 | embedded (`EmbeddableMcpServer`) | the embedding host |
 
 **The debuggee session is the debugger's own.** The connections a debug session
@@ -176,8 +185,8 @@ stack. You chain the calls:
 
 **The ABAP chain:**
 
-1. `HandlerDebugBreakpoints` `setBreakpoints` — opens the debug state (no `state_handle`) and
-   answers its `state_handle` with the identity in force (`terminal_id`, `ide_id`,
+1. `HandlerDebugBreakpoints` `setBreakpoints` — opens the debug state (no `state_handle`; over
+   Streamable HTTP inside a long session, with its `state_handle`) and answers its `state_handle` with the identity in force (`terminal_id`, `ide_id`,
    `debugging_mode`, `request_user`); every later call takes the handle. The first ABAP call fixes
    the identity: a later call stating another `request_user` or `debugging_mode` is refused before
    any request.
@@ -244,9 +253,10 @@ or a continue — on the AMDP session's command connection:
 | end | `DebugBatchEnd` | `HandlerDebugBatch` `action: 'end'` |
 | answers | `DebugBatchAnswers` (`number` or `numbers`) | `HandlerDebugBatch` `action: 'answers'` (`number` or `numbers`) |
 
-No `-ro` binary serves them. The batch is the instance's: on stdio and SSE the batch tools take no
-`state_handle`; over Streamable HTTP, where every tool declares an optional `state_handle`
-argument, send the handle begin answers as that argument (or in the `x-mcp-state-handle` header)
+No `-ro` binary serves them. The batch is the long session's: on stdio and SSE the batch tools take
+no `state_handle`; over Streamable HTTP, where every tool declares an optional `state_handle`
+argument, begin runs inside a long session (`SessionOpen` first; without one it is refused
+`long_session_required`), and the handle begin answers — the long session's — goes as that argument (or in the `x-mcp-state-handle` header)
 on every call of the batch, as for the communication batch — see
 [BATCH_MODE.md](BATCH_MODE.md#over-streamable-http); begin answers `{ debug_batch: 'on', state_handle }`.
 
@@ -686,7 +696,7 @@ ends by:
   connections included — is logged off at once and its running calls are interrupted, as at the
   client's close: no stop is sent; the logoff ends the debug session in the system. The handle then
   answers `state is not available`.
-- **the pool**, when it lets a Streamable HTTP instance go (a stop tool emptied it): the complete
+- **the pool**, when it lets a Streamable HTTP instance go (its long session ended): the complete
   stop, then every ADT session the instance opened is logged off, **whatever the stop answered**:
   a stop that failed is reported, never a reason to keep a session open.
 - **the idle bound's stop and a failed undo**: after the idle bound's stop the session's own

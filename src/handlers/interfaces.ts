@@ -7,10 +7,7 @@ import type { AdtHeaderPort } from '../lib/adtHeaders/AdtHeaderPairs';
 import type { BackgroundRunTools } from '../lib/backgroundRuns/port';
 import type { BatchAvailability } from '../lib/batch/availability';
 import type { InstanceBatch } from '../lib/batch/InstanceBatch';
-import type {
-  InstanceEnvelopes,
-  SessionKey,
-} from '../lib/batch/InstanceEnvelopes';
+import type { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes';
 import type { DebuggerInstance } from '../lib/debugger/DebuggerInstance';
 import type { LeftoverSessions } from '../lib/leftoverSessions/LeftoverSessions';
 import type { LeftoverSessionTools } from '../lib/leftoverSessions/port';
@@ -27,6 +24,7 @@ import type { CodeAnalyzerFactory } from '../lib/sourceParts/types';
 import type { HeldLockPort } from '../lib/state/heldLocks';
 import type { InstanceState } from '../lib/state/InstanceState';
 import type { LongSessionPort } from '../lib/state/longSession';
+import type { SessionKey } from '../lib/state/sessionKeys';
 
 /**
  * Handler context containing connection and logger
@@ -67,12 +65,13 @@ export interface HandlerContext {
    */
   batch?: InstanceBatch;
   /**
-   * The instance's read envelopes (spec §3), and the session key of the
-   * call (§4): what the envelope tools and a read given an
-   * `envelope_handle` work on. Absent: `envelopes_unavailable`.
+   * The instance's read envelopes (spec §3), and the key of the long
+   * session the call runs in (`undefined` outside one): what the envelope
+   * tools and a read given an `envelope_handle` work on. No owner:
+   * `envelopes_unavailable`.
    */
   envelopes?: InstanceEnvelopes;
-  envelopeKey?: () => SessionKey;
+  envelopeKey?: () => SessionKey | undefined;
   /**
    * Whether the call's destination has the communication batch, for the
    * internal batches of the multi-request reads (`runPhase`,

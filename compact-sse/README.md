@@ -38,8 +38,8 @@ users, so those are the stdio binaries' (`mcp-abap-adt-compact`, `mcp-abap-adt-c
 a SAP session here is yours to do if you hold what it takes, otherwise SAP ends it on its own
 timeout: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process). `HandlerProfileRun` takes `background: true`: the call answers at once with a `run_handle` and
 the run goes on in an ABAP session of its own; `HandlerBackgroundRunGet`,
-`HandlerBackgroundRunList` and `HandlerBackgroundRunDiscard` read, list and remove the caller's
-own runs: [Background runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#background-runs-of-a-class-or-a-program). A breakpoint catches every request of the connected SAP user; where that must not be
+`HandlerBackgroundRunList` and `HandlerBackgroundRunDiscard` read, list and remove the SSE
+session's own runs: [Background runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#background-runs-of-a-class-or-a-program). A breakpoint catches every request of the connected SAP user; where that must not be
 possible, install `mcp-abap-adt-compact-sse-ro`: [Debugger](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/DEBUGGER.md).
 
 ## Licence

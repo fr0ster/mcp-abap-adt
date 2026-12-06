@@ -1,13 +1,14 @@
 /**
  * What the three background-run tools ask of their server instance — the
- * instance's port, bound to one call: the host's strategy, the caller the
- * call's request resolved, and the instance's owner of its running runs.
+ * instance's port, bound to one call: the host's strategy bound to the
+ * call's session key (`SessionBackgroundRuns`; no SAP user is resolved, so
+ * nothing is sent), and the instance's owner of its running runs.
  * `BaseMcpServer` fills it when its host gave a strategy (`backgroundRuns`);
  * a context without it answers "not available here".
  *
- * - **Every call is the caller's first:** `get`, and `discard`, ask the
- *   strategy for the caller's run before anything else; an unknown handle,
- *   someone else's and one that is not a handle at all get the same refusal,
+ * - **Every call is the session's first:** `get`, and `discard`, ask the
+ *   strategy for the session's run before anything else; an unknown handle,
+ *   another session's and one that is not a handle at all get the same refusal,
  *   and nothing is sent.
  * - **A read run is answered once:** a finished or cancelled read run's
  *   answer is removed (the strategy's `discard`) right after `get` read it,
@@ -22,13 +23,9 @@
 
 import { ServerRefusal } from '../auth/serverRefusal';
 import { isLongTool } from '../longTools';
-import type {
-  BackgroundRunCaller,
-  BackgroundRunListing,
-  BackgroundRunRecord,
-  IBackgroundRuns,
-} from './contract';
+import type { BackgroundRunListing, BackgroundRunRecord } from './contract';
 import type { BackgroundRunControl } from './run';
+import type { SessionBackgroundRuns } from './sessionRuns';
 
 export interface BackgroundRunTools {
   /**
@@ -67,20 +64,18 @@ export function isReadRun(tool: string): boolean {
 const NO_CONTROLS: BackgroundRunControls = { control: () => undefined };
 
 /**
- * The port over `strategy` for the caller `caller()` resolves (asked once
- * per tool call), with the instance's running runs `controls`.
+ * The port over `strategy`, bound to the call's session key, with the
+ * instance's running runs `controls`.
  */
 export function backgroundRunTools(
-  strategy: IBackgroundRuns,
-  caller: () => Promise<BackgroundRunCaller>,
+  strategy: SessionBackgroundRuns,
   controls: BackgroundRunControls = NO_CONTROLS,
 ): BackgroundRunTools {
   return {
     get: async (value) => {
-      const who = await caller();
       const handle = asHandle(value);
       const record =
-        handle === undefined ? undefined : await strategy.get(handle, who);
+        handle === undefined ? undefined : await strategy.get(handle);
       if (record === undefined || handle === undefined) {
         throw new ServerRefusal('background_run_not_available');
       }
@@ -88,19 +83,18 @@ export function backgroundRunTools(
         // Answered once: only the call whose discard took the kept answer
         // answers it; a concurrent read of the same run answers as an
         // unknown handle does.
-        if ((await strategy.discard(handle, who)) !== 'discarded') {
+        if ((await strategy.discard(handle)) !== 'discarded') {
           throw new ServerRefusal('background_run_not_available');
         }
       }
       return record;
     },
-    list: async () => strategy.list(await caller()),
+    list: async () => strategy.list(),
     discard: async (value) => {
-      const who = await caller();
       const handle = asHandle(value);
       // The caller's run first: unknown and foreign alike, nothing sent.
       const record =
-        handle === undefined ? undefined : await strategy.get(handle, who);
+        handle === undefined ? undefined : await strategy.get(handle);
       if (record === undefined || handle === undefined) {
         throw new ServerRefusal('background_run_not_available');
       }
@@ -114,7 +108,7 @@ export function backgroundRunTools(
           // No control to cancel through: the store's answer may be older
           // than the run's end (an asynchronous strategy). Read it again and
           // act on the fresh state; still running is refused, nothing sent.
-          const fresh = await strategy.get(handle, who);
+          const fresh = await strategy.get(handle);
           if (fresh === undefined) {
             throw new ServerRefusal('background_run_not_available');
           }
@@ -123,7 +117,7 @@ export function backgroundRunTools(
           }
         }
       }
-      const outcome = await strategy.discard(handle, who);
+      const outcome = await strategy.discard(handle);
       if (outcome === 'running') {
         throw new ServerRefusal('background_run_running');
       }

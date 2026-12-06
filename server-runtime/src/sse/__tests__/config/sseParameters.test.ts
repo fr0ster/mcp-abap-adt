@@ -488,6 +488,7 @@ describe('the YAML template and validation come from the table', () => {
         'sse',
         'read-buffer',
         'requests',
+        'resources',
         'restrictions',
         'session-keep-alive-minutes',
         'shutdown-timeout',

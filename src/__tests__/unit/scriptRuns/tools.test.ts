@@ -40,7 +40,6 @@ import { noopLogger } from '../../../lib/handlerLogger';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
-import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import {
@@ -59,6 +58,7 @@ import {
 import { clientOf } from '../backgroundRuns/harness';
 import { noteFaults, purposeFaults } from '../descriptions/descriptionRules';
 import {
+  boundRuns,
   type FakeChild,
   fakeRunner,
   RecordingStore,
@@ -108,16 +108,13 @@ class ScriptServer extends BaseMcpServer {
   constructor(
     connection: IAbapConnection,
     registry: CompositeHandlersRegistry,
-    options: { owner?: ScriptRunOwner; principal?: string } = {},
+    options: { owner?: ScriptRunOwner } = {},
   ) {
     super({
       name: 'script-tools',
       logger: noopLogger,
       systemType: 'onprem',
       ...(options.owner !== undefined ? { scriptRunOwner: options.owner } : {}),
-      ...(options.principal !== undefined
-        ? { scriptRunPrincipal: options.principal }
-        : {}),
     });
     this.setConnectionContext({ kind: 'injected', connection });
     this.registerHandlers(registry);
@@ -131,7 +128,7 @@ class ScriptServer extends BaseMcpServer {
 /** A stand: an owner on a recording store and fake children, a server of `set`. */
 function stand(
   set: ToolSet = fullToolSet,
-  options: { principal?: string | null; runnerFails?: boolean } = {},
+  options: { startingUser?: string; runnerFails?: boolean } = {},
 ) {
   const events: string[] = [];
   const store = new RecordingStore(events);
@@ -139,16 +136,18 @@ function stand(
     ...(options.runnerFails === true ? { fails: true } : {}),
   });
   const owner = new ScriptRunOwner({ store, runner });
-  const starting = sapConnection('starting', 'EMBEDDED_SAP', events);
+  const starting = sapConnection(
+    'starting',
+    options.startingUser ?? 'EMBEDDED_SAP',
+    events,
+  );
   registerFreshConnectionFactory(starting, async () =>
     sapConnection('run', 'EMBEDDED_SAP', events),
   );
-  const principal =
-    options.principal === null ? undefined : (options.principal ?? 'p-1');
   const server = new ScriptServer(
     starting,
     registryOf(set, 'stdio', { dataTools: false }),
-    { owner, ...(principal !== undefined ? { principal } : {}) },
+    { owner },
   );
   return { events, store, runner, owner, server };
 }
@@ -323,8 +322,8 @@ describe('RunScript (spec §2.1)', () => {
     }
   });
 
-  it('refused script_owner_unknown with nothing reserved', async () => {
-    const s = stand(fullToolSet, { principal: null });
+  it('refused script_owner_unknown with nothing reserved: SAP names no user for the starting connection', async () => {
+    const s = stand(fullToolSet, { startingUser: '' });
     const client = await clientOf(s.server);
     try {
       const answer = await client.call('RunScript', { script: 'return 1' });
@@ -347,7 +346,7 @@ describe('RunScript (spec §2.1)', () => {
     const server = new ScriptServer(
       connection,
       registryOf(fullToolSet, 'stdio', { dataTools: false }),
-      { owner: s.owner, principal: 'p-1' },
+      { owner: s.owner },
     );
     const client = await clientOf(server);
     try {
@@ -363,11 +362,8 @@ describe('RunScript (spec §2.1)', () => {
     }
   });
 
-  for (const [tool, stopTool] of [
-    ['RunScript', 'StopScript'],
-    ['HandlerScriptRun', 'HandlerScriptStop'],
-  ] as const) {
-    it(`${tool} refused script_run_limit at the limit, naming ${stopTool}; nothing reserved`, async () => {
+  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+    it(`${tool} refused script_run_limit at the session's limit of executing runs; nothing reserved`, async () => {
       const set =
         tool === 'RunScript' ? fullToolSet : (SETS[2]?.[1] as ToolSet);
       const s = stand(set);
@@ -381,10 +377,13 @@ describe('RunScript (spec §2.1)', () => {
         assert.equal(answer.isError, true);
         assert.deepEqual(answer.payload, {
           error: 'script_run_limit',
-          message: scriptRunLimitWords(16, stopTool),
+          message: scriptRunLimitWords(16),
         });
+        assert.equal(
+          scriptRunLimitWords(16),
+          '16 runs are executing in this session; wait for one to end or stop one',
+        );
         assert.equal(s.runner.children.length, 0);
-        assert.deepEqual(await s.owner.list(await owner(s)), []);
       } finally {
         await client.close();
       }
@@ -409,13 +408,6 @@ describe('RunScript (spec §2.1)', () => {
     }
   });
 });
-
-/** The caller's owner key, as the stand's server resolves it. */
-async function owner(s: Stand): Promise<ScriptRunOwnerKey> {
-  const source = await s.server.source();
-  assert.ok('owner' in source);
-  return source.owner;
-}
 
 describe('GetScriptRun (spec §2.2, §4)', () => {
   it('while running: { handle, state, started_at, calls, log }; then the ended document', async () => {
@@ -509,11 +501,11 @@ describe('GetScriptRun (spec §2.2, §4)', () => {
         'started_at',
         'ended_at',
       ]);
-      // Another caller lists none of them.
+      // Another long session of the same SAP user lists none of them.
       const other = new ScriptServer(
         sapConnection('other', 'EMBEDDED_SAP'),
         registryOf(fullToolSet, 'stdio', { dataTools: false }),
-        { owner: s.owner, principal: 'p-2' },
+        { owner: s.owner },
       );
       const otherClient = await clientOf(other);
       try {
@@ -528,7 +520,7 @@ describe('GetScriptRun (spec §2.2, §4)', () => {
     }
   });
 
-  it("an unknown handle and another caller's answer the same: script_run_not_available", async () => {
+  it("an unknown handle and another session's (same SAP user) answer the same: script_run_not_available", async () => {
     const s = stand();
     const client = await clientOf(s.server);
     try {
@@ -537,7 +529,7 @@ describe('GetScriptRun (spec §2.2, §4)', () => {
       const other = new ScriptServer(
         sapConnection('other', 'EMBEDDED_SAP'),
         registryOf(fullToolSet, 'stdio', { dataTools: false }),
-        { owner: s.owner, principal: 'p-2' },
+        { owner: s.owner },
       );
       const otherClient = await clientOf(other);
       try {
@@ -697,8 +689,8 @@ describe('the port forwards a source refusal with its words', () => {
       runner: fakeRunner([]),
     }),
     instance: {},
+    runs: boundRuns(new RecordingStore([])),
     source: async () => answer,
-    caller: async () => ({ refused: 'script_runs_unavailable' }),
   });
 
   it('fresh_connection_unavailable with words: the exporter words', async () => {

@@ -34,7 +34,12 @@ import { ReadOnlyHandlersGroup } from '../../../lib/handlers/groups/ReadOnlyHand
 import { SystemHandlersGroup } from '../../../lib/handlers/groups/SystemHandlersGroup';
 import type { IHandlerGroup } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
-import { READ_RESOURCE, WRITE_RESOURCE } from '../../../lib/resources/group';
+import {
+  DISCARD_RESOURCE,
+  LIST_RESOURCES,
+  READ_RESOURCE,
+  WRITE_RESOURCE,
+} from '../../../lib/resources/group';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
@@ -122,9 +127,13 @@ function fixtureNames(transport: ServedTransport, kind: ToolSetKind): string[] {
   );
   assert.ok(names !== undefined, `no fixture for ${bin}`);
   // The launcher attaches these tools from its resource store, outside the set's groups.
-  return names.filter(
-    (name) => name !== READ_RESOURCE && name !== WRITE_RESOURCE,
-  );
+  const resources = [
+    READ_RESOURCE,
+    WRITE_RESOURCE,
+    LIST_RESOURCES,
+    DISCARD_RESOURCE,
+  ];
+  return names.filter((name) => !resources.includes(name));
 }
 
 describe('the data tools, by set and transport', () => {

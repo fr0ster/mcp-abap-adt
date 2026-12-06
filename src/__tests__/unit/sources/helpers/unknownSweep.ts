@@ -83,7 +83,7 @@ export const THROWN_READERS: ReadonlySet<string> = new Set<string>([
   'src/handlers/system/readonly/handleRuntimeListFeeds.ts#Asked(error)',
   'src/handlers/system/readonly/handleRuntimeListFeeds.ts#end(error)',
   'src/lib/adtHeaders/withAdtHeaders.ts#Settled(error)',
-  'src/lib/adtHeaders/withAdtHeaders.ts#correctedPair(failure)',
+  'src/lib/adtHeaders/withAdtHeaders.ts#headerCorrection(failure)',
   'src/lib/adtHeaders/withAdtHeaders.ts#failureOf(failureOf)',
   'src/lib/readSafely.ts#readSafely(read)',
   'src/lib/readSafely.ts#readSafely(readSafely)',

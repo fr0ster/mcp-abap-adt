@@ -166,8 +166,39 @@ describe('recording by envelope_handle', () => {
     await s.close();
   });
 
-  it("another session's handle and an unknown one answer a read the same, nothing recorded, no connection taken", async () => {
-    const { s, create } = await stand({ stateHandleArgument: true });
+  it("another long session's handle and an unknown one answer a read the same, nothing recorded, no connection taken", async () => {
+    // Two instances, two long sessions, one owner: the session key alone
+    // keeps the envelope from the other session.
+    const { s, owner, create } = await stand({ stateHandleArgument: true });
+    const other = await batchStand({
+      tools: ['GetClass', 'GetTransport'],
+      part: sap,
+      envelopes: owner,
+      stateHandleArgument: true,
+    });
+    const handle = await create();
+    const foreign = await other.call('GetClass', {
+      class_name: 'CLAS_A',
+      envelope_handle: handle,
+    });
+    const unknown = await other.call('GetClass', {
+      class_name: 'CLAS_A',
+      envelope_handle: 'F'.repeat(32),
+    });
+    assert.deepStrictEqual(foreign, unknown);
+    assert.equal(payloadOf(foreign).error, 'envelope_unavailable');
+    assert.equal(other.resolves(), 0);
+    assert.deepStrictEqual(payloadOf(await s.call('ListReadEnvelopes')), [
+      { envelope_handle: handle, recorded: 0 },
+    ]);
+    await other.close();
+    await s.close();
+  });
+
+  it('a read of the same long session with other credential headers records into its envelope', async () => {
+    const { s, create, envelopesSent } = await stand({
+      stateHandleArgument: true,
+    });
     s.useContext(
       headerContext({
         'x-sap-url': 'https://system.invalid',
@@ -181,25 +212,17 @@ describe('recording by envelope_handle', () => {
         'x-sap-jwt-token': 'token-b',
       }),
     );
-    const foreign = await s.call('GetClass', {
+    const recorded = await s.call('GetClass', {
       class_name: 'CLAS_A',
       envelope_handle: handle,
     });
-    const unknown = await s.call('GetClass', {
-      class_name: 'CLAS_A',
-      envelope_handle: 'F'.repeat(32),
+    assert.deepStrictEqual(payloadOf(recorded), {
+      envelope_handle: handle,
+      number: 1,
     });
-    assert.deepStrictEqual(foreign, unknown);
-    assert.equal(payloadOf(foreign).error, 'envelope_unavailable');
-    assert.equal(s.resolves(), 0);
-    s.useContext(
-      headerContext({
-        'x-sap-url': 'https://system.invalid',
-        'x-sap-jwt-token': 'token-a',
-      }),
-    );
+    assert.equal(envelopesSent(), 0);
     assert.deepStrictEqual(payloadOf(await s.call('ListReadEnvelopes')), [
-      { envelope_handle: handle, recorded: 0 },
+      { envelope_handle: handle, recorded: 1 },
     ]);
     await s.close();
   });

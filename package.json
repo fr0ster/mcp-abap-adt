@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/lib",
-  "version": "26.5.0",
+  "version": "26.5.1",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -189,7 +189,7 @@
     "docs:tools": "npm run build && node ./tools/generate-tools-docs.js",
     "release:publish": "bash scripts/publish-all.sh",
     "release:dry": "bash scripts/publish-all.sh --dry-run",
-    "pr:matrix": "bash scripts/ci/pr-matrix.sh",
+    "pr:merge": "bash scripts/ci/pr-merge.sh",
     "release:verify": "node scripts/verify-registry.mjs",
     "prepublishOnly": "npm run build",
     "portable:build": "node scripts/portable/build.mjs all",
@@ -256,7 +256,7 @@
     "typescript": "^6.0.2"
   },
   "dependencies": {
-    "@mcp-abap-adt/adt-clients": "^49.1.0",
+    "@mcp-abap-adt/adt-clients": "^49.1.1",
     "@mcp-abap-adt/adt-code-analyzer": "^0.1.1",
     "@mcp-abap-adt/adt-strategies": "^0.30.3",
     "@mcp-abap-adt/auth-errors": "^2.2.1",

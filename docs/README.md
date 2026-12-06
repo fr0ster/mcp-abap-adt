@@ -88,6 +88,7 @@ Documentation for developers: testing, development guides, and internal document
 - **User Configuration**: [Client Configuration](user-guide/CLIENT_CONFIGURATION.md)
 - **Authentication**: [Destinations & Auth](user-guide/AUTHENTICATION.md)
 - **Installation variants** (full or compact; HTTP, RFC or SNC): [Installation Guide](installation/INSTALLATION.md#installation-variants) | [RFC Setup](installation/RFC_SETUP.md)
+- **Upgrading from 26.5.0**: [Migration to 26.5.1](MIGRATION-26.5.md)
 - **Upgrading from 25.x**: [Migration to 26.0](MIGRATION-26.0.md)
 - **Upgrading from 24.x**: [Migration to 25.0](MIGRATION-25.0.md)
 - **Upgrading from 23.x**: [Migration to 24.0](MIGRATION-24.0.md)

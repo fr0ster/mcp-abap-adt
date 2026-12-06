@@ -179,7 +179,14 @@ export async function launch(
   deps.stderr(restricted.startLine);
   // The process's script runs: one owner for every instance and the
   // shutdown, which kills every run's child (spec §5.5).
-  const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr);
+  const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr, {
+    maxMegabytes: config.resourceMaxMb,
+  });
+  // The resource directory cannot be used: said on stderr, the start stops.
+  if (scriptRuns === 'stopped') {
+    deps.exit(1);
+    return undefined;
+  }
   const server = new SseServer(restricted.registry, {
     // The kind resolved here, passed explicitly: nothing is written into
     // the process environment.

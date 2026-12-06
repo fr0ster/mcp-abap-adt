@@ -30,10 +30,12 @@ existing code is not precedent and does not authorize anything.
   `origin/main`, and tag that commit.
 - **The repository owner publishes to npm.** Agents prepare and verify a release, never publish.
   After a publish: `npm run release:verify`.
-- **CI never runs on a push.** On an open PR it runs only through `npm run pr:matrix -- <PR>`; on a
-  merged commit (release recovery, `gh workflow run ci.yml --ref <ref>`) only with the owner's
-  authorization. CI cancels no run. This is the workflow's configuration (`ci.yml` triggers),
-  not a rule to remember.
+- **CI runs only from the merge command.** `npm run pr:merge -- <PR>`, run on the owner's
+  instruction for that PR, enables auto-merge; that event (`pull_request` `auto_merge_enabled`)
+  is CI's only trigger — never a push, never main, no dispatch, no run cancelled — and GitHub
+  merges once `merge-ready` is green. A branch never changes `.github/workflows/**`, except a
+  `ci/*` branch the owner approved. This is the workflow's configuration and the guards'
+  (`ci.yml`, `scripts/ci/workflow-guard.ts`), not a rule to remember.
 - **Docs change with the code,** in the same PR: README, `docs/`, examples, CHANGELOG. Every
   CHANGELOG entry is dated; a past entry is never rewritten except as a correction the owner
   authorized. A breaking change has a migration note.

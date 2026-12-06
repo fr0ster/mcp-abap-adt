@@ -37,6 +37,7 @@ import { noopLogger } from '@mcp-abap-adt/lib/logger';
 import { defaultSystemContextResolver } from '@mcp-abap-adt/lib/request-context';
 import {
   HeldLocks,
+  type LiveSessionKeys,
   NO_IDLE_BOUND,
   type StateLogger,
   stateLoggerOf,
@@ -87,6 +88,13 @@ export interface StdioServerOptions {
    * child (`killAll`). Absent: no script-run tool is listed.
    */
   scriptRunOwner?: ScriptRunOwner;
+  /**
+   * The registry of live session keys (spec §2.3), the launcher's, created
+   * beside its stores: the process is the one long session, its key minted
+   * at the server's start and retired when the client closes. Absent: the
+   * server makes its own, with no store.
+   */
+  liveSessionKeys?: LiveSessionKeys | undefined;
   /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
@@ -139,7 +147,7 @@ export interface StdioServerOptions {
   /**
    * The read buffer of the process's one instance (ARCHITECTURE.md "Transport Servers"): its bound in
    * megabytes, each instance's own, never shared; `false`: none, every
-   * read is whole. Absent: on, with `DEFAULT_READ_BUFFER_MB`. A bound that
+   * read is whole. Absent: on, unbounded. A bound that
    * is not a positive whole number is refused at construction.
    */
   readBuffer?: ReadBufferSettings | undefined;
@@ -224,6 +232,9 @@ export class StdioServer extends BaseMcpServer {
       }),
       ...(opts?.scriptRunOwner !== undefined && {
         scriptRunOwner: opts.scriptRunOwner,
+      }),
+      ...(opts?.liveSessionKeys !== undefined && {
+        liveSessionKeys: opts.liveSessionKeys,
       }),
       ...(opts?.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: opts.sapAnswerStrategy,

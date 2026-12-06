@@ -52,7 +52,7 @@ for (const [_name, shutdownTimeoutMs] of [
     });
 
     it('tools that never settle: every owned connection logged off at once, no undo, exit 0', async () => {
-      const held = await s.call('HoldState', { id: 'P' });
+      const held = await s.holdState('P');
       assert.equal(held.isError, false);
       const holds = [
         s.standIn.hold((r) => isUpdateOf('P1')(r.url)),

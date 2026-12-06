@@ -38,6 +38,7 @@ import {
   InstanceEnvelopes,
 } from '../../../lib/batch/InstanceEnvelopes';
 import { createRecorder } from '../../../lib/batch/recorder';
+import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import { return_error } from '../../../lib/utils';
 import {
   type EnvelopeAnswer,
@@ -49,7 +50,7 @@ import {
 } from '../../helpers/batchEnvelope';
 import { withinTurns } from '../../helpers/withinTurns';
 
-const KEY = { context: {} };
+const KEY = new LiveSessionKeys().begin();
 
 /** Answers each part 200 with its URL, but `override` where it names one. */
 const byUrl =

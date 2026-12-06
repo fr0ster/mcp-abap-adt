@@ -75,15 +75,14 @@ export function runListDocument(runs: readonly ScriptRunListing[]) {
 
 /**
  * Starts a run (spec §2.1): its document once the start settled — `running`,
- * `stopped` or `failed` —, or refused with nothing reserved: the caller's
- * limit (naming `stopTool`, which discards an ended run), the shutdown.
+ * `stopped` or `failed` —, or refused with nothing reserved: the session's
+ * limit of executing runs, the shutdown.
  */
 export async function answerScriptStarted(
   context: HandlerContext,
   source:
     | { script?: string | undefined; script_uri?: string | undefined }
     | string,
-  stopTool: string,
 ): Promise<ScriptRunToolAnswer | FailureAnswer> {
   const port = portOf(context);
   let script = typeof source === 'string' ? source : source.script;
@@ -99,7 +98,7 @@ export async function answerScriptStarted(
     if (started.refused === 'shutdown') return shutdownRefusalAnswer();
     throw new ServerRefusal(
       'script_run_limit',
-      scriptRunLimitWords(started.limit, stopTool),
+      scriptRunLimitWords(started.limit),
     );
   }
   return json(startDocument(started));

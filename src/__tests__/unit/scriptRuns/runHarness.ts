@@ -32,7 +32,6 @@ import { currentRequestSignal } from '../../../lib/requestSignal';
 import type {
   IScriptRuns,
   ScriptRunAnswer,
-  ScriptRunOwnerKey,
 } from '../../../lib/scriptRuns/contract';
 import type { ScriptRunSnapshot } from '../../../lib/scriptRuns/dispatcher';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
@@ -41,15 +40,23 @@ import type {
   RunnerParentMessage,
   ScriptRunner,
 } from '../../../lib/scriptRuns/run';
+import {
+  type SessionScriptRuns,
+  sessionScriptRuns,
+} from '../../../lib/scriptRuns/sessionRuns';
 import type { ScriptRunStartInput } from '../../../lib/scriptRuns/start';
+import {
+  LiveSessionKeys,
+  type SessionKey,
+} from '../../../lib/state/sessionKeys';
 import { recordingConnection } from '../../helpers/recordingConnection';
 
-export const OWNER: ScriptRunOwnerKey = {
+/** The starting connection's identity in the stands: what the strategy is told, never the owner. */
+export const CALLER = {
   system: 'SYS',
   client: '100',
   user: 'RUN_USER',
-};
-export const OTHER: ScriptRunOwnerKey = { ...OWNER, user: 'SOMEONE_ELSE' };
+} as const;
 
 /** A promise and its settlers. */
 export function deferred<T = void>(): {
@@ -64,6 +71,27 @@ export function deferred<T = void>(): {
     reject = rej;
   });
   return { promise, resolve, reject };
+}
+
+/**
+ * `promise`'s value once it settled within a bounded number of event-loop
+ * turns (`until`): a case whose rule is broken fails at once instead of
+ * waiting open-ended for a run that never ends.
+ */
+export async function settledWithin<T>(promise: Promise<T>): Promise<T> {
+  let outcome: { value: T } | { error: unknown } | undefined;
+  promise.then(
+    (value) => {
+      outcome = { value };
+    },
+    (error: unknown) => {
+      outcome = { error };
+    },
+  );
+  await until(() => outcome !== undefined);
+  if (outcome === undefined) throw new Error('never settled');
+  if ('error' in outcome) throw outcome.error;
+  return outcome.value;
 }
 
 /** Turns of the event loop until `done()` holds (no clock); fails after many. */
@@ -239,10 +267,10 @@ export class RecordingStore implements IScriptRuns {
 
   constructor(private readonly events: string[]) {}
 
-  async reserve(owner: ScriptRunOwnerKey, startedAt: string) {
+  async reserve(key: SessionKey, startedAt: string) {
     this.events.push('reserve');
     if (this.reserveGate !== undefined) await this.reserveGate;
-    const reserved = this.inner.reserve(owner, startedAt);
+    const reserved = this.inner.reserve(key, startedAt);
     const handover = this.handoverGates.shift();
     if (handover !== undefined) {
       this.events.push('reserved');
@@ -250,38 +278,46 @@ export class RecordingStore implements IScriptRuns {
     }
     return reserved;
   }
-  async begin(handle: string): Promise<void> {
+  async begin(key: SessionKey, handle: string): Promise<void> {
     this.events.push('begin');
     if (this.beginGate !== undefined) await this.beginGate;
     this.events.push('begun');
-    this.inner.begin(handle);
+    this.inner.begin(key, handle);
   }
-  finish(handle: string, answer: ScriptRunAnswer): 'kept' | 'refused' {
+  finish(
+    key: SessionKey,
+    handle: string,
+    answer: ScriptRunAnswer,
+  ): 'kept' | 'refused' {
     this.events.push(`finish ${answer.state}`);
     this.finished.push(answer);
     if (this.finishAnswer === 'refused') return 'refused';
-    return this.inner.finish(handle, answer);
+    return this.inner.finish(key, handle, answer);
   }
   /** One per `get`, in order, each held until the case resolves it: the answer read, not yet handed back. */
   readonly getGates: Promise<void>[] = [];
-  async get(handle: string, owner: ScriptRunOwnerKey) {
-    const answer = this.inner.get(handle, owner);
+  async get(key: SessionKey, handle: string) {
+    const answer = this.inner.get(key, handle);
     const gate = this.getGates.shift();
     if (gate !== undefined) {
       this.events.push('got');
       await gate;
       // An asynchronous store answers what it holds now.
-      return this.inner.get(handle, owner);
+      return this.inner.get(key, handle);
     }
     return answer;
   }
-  list(owner: ScriptRunOwnerKey) {
-    return this.inner.list(owner);
+  list(key: SessionKey) {
+    return this.inner.list(key);
   }
-  discard(handle: string, owner: ScriptRunOwnerKey) {
+  discard(key: SessionKey, handle: string) {
     this.events.push('discard');
     if (this.discardAnswer === 'refused') return 'refused' as const;
-    return this.inner.discard(handle, owner);
+    return this.inner.discard(key, handle);
+  }
+  endSession(key: SessionKey): Promise<void> {
+    this.events.push('end session');
+    return this.inner.endSession(key);
   }
 }
 
@@ -560,6 +596,14 @@ export interface Stand {
   opened: FakeConnection[];
   gate: ReturnType<typeof deferred<void>>;
   snapshot: ScriptRunSnapshot;
+  /** The stand's registry of live keys, holding its store. */
+  keys: LiveSessionKeys;
+  /** The starting session's key, and its store bound to it. */
+  key: SessionKey;
+  runs: SessionScriptRuns;
+  /** Another live session of the same SAP user, and its store bound to it. */
+  otherKey: SessionKey;
+  otherRuns: SessionScriptRuns;
   input(script?: string): ScriptRunStartInput;
 }
 
@@ -656,7 +700,17 @@ export function stand(options: StandOptions = {}): Stand {
     },
   };
   const instance = { name: 'instance' };
+  const keys = new LiveSessionKeys({ stores: [store] });
+  const key = keys.begin();
+  const otherKey = keys.begin();
+  const runs = sessionScriptRuns({ store, keys, key });
+  const otherRuns = sessionScriptRuns({ store, keys, key: otherKey });
   return {
+    keys,
+    key,
+    runs,
+    otherKey,
+    otherRuns,
     events,
     store,
     runner,
@@ -668,9 +722,15 @@ export function stand(options: StandOptions = {}): Stand {
     snapshot,
     input: (script = 'return 1') => ({
       instance,
-      owner: OWNER,
+      runs,
       script,
       snapshot,
     }),
   };
+}
+
+/** `store` bound to a fresh live session of a registry of its own. */
+export function boundRuns(store: IScriptRuns): SessionScriptRuns {
+  const keys = new LiveSessionKeys({ stores: [store] });
+  return sessionScriptRuns({ store, keys, key: keys.begin() });
 }

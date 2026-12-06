@@ -10,7 +10,7 @@ export const TOOL_DEFINITION = {
     runParts({
       tag: 'read-only',
       purpose: purpose(
-        "Reads one of the caller's background runs by its run handle, with the answer of a run that has ended.",
+        "Reads one of this session's background runs by its run handle, with the answer of a run that has ended.",
       ),
     }),
   ),

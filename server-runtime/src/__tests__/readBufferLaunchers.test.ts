@@ -8,10 +8,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, it, mock } from 'node:test';
-import {
-  DEFAULT_READ_BUFFER_MB,
-  type InstanceReadBuffer,
-} from '@mcp-abap-adt/lib/embeddable';
+import type { InstanceReadBuffer } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { main as httpMain } from '../http/launcher';
 import { main as sseMain } from '../sse/launcher';
@@ -94,11 +91,11 @@ for (const [name, main, program, packageName, where] of LISTENERS) {
         server as { makeReadBuffer(): InstanceReadBuffer | false }
       ).makeReadBuffer();
 
-    it('nothing given: the default bound', async () => {
+    it('nothing given: no bound', async () => {
       const { server, exits } = await started([]);
       try {
         assert.deepEqual(exits, []);
-        assert.equal(boundOf(made(server)), DEFAULT_READ_BUFFER_MB * MB);
+        assert.equal(boundOf(made(server)), Number.POSITIVE_INFINITY);
       } finally {
         await server?.stop();
       }
@@ -175,8 +172,8 @@ describe('stdio: the launcher’s read buffer', () => {
     ).readBuffer;
   };
 
-  it('nothing given: the default bound', async () => {
-    assert.equal(boundOf(await launched([])), DEFAULT_READ_BUFFER_MB * MB);
+  it('nothing given: no bound', async () => {
+    assert.equal(boundOf(await launched([])), Number.POSITIVE_INFINITY);
   });
   it('--read-buffer-mb: that bound', async () => {
     assert.equal(boundOf(await launched(['--read-buffer-mb=5'])), 5 * MB);

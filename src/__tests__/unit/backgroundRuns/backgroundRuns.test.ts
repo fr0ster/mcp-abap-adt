@@ -11,7 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { BACKGROUND_RUNS_PER_CALLER } from '@mcp-abap-adt/background-runs-memory';
+import { BACKGROUND_RUNS_PER_SESSION } from '@mcp-abap-adt/background-runs-memory';
 import {
   activeTools,
   pending,
@@ -287,7 +287,7 @@ describe('whose run', () => {
     }
   });
 
-  it('a token credential’s caller is the user SAP answers for the session', async () => {
+  it('the run is its session’s: another session of the same destination and SAP user sees nothing of it', async () => {
     stand.standIn.body(
       (r) => r.url.startsWith('/sap/bc/adt/core/http/systeminformation'),
       JSON.stringify({ systemID: 'SID', userName: 'token_user' }),
@@ -305,15 +305,19 @@ describe('whose run', () => {
       });
       assert.equal(started.isError, false);
       const handle = started.payload.run_handle as string;
-      // The same destination and backend user: the same caller.
-      const listed = await basic.call('ListBackgroundRuns');
+      // The starting session sees its run.
+      const own = await token.call('ListBackgroundRuns');
       assert.deepStrictEqual(
-        (listed.payload.runs as Array<{ run_handle: string }>).map(
+        (own.payload.runs as Array<{ run_handle: string }>).map(
           (r) => r.run_handle,
         ),
         [handle],
       );
-      // Another user on the same destination is someone else.
+      // The same destination and backend user, another session: none.
+      assert.deepStrictEqual(
+        (await basic.call('ListBackgroundRuns')).payload.runs,
+        [],
+      );
       assert.deepStrictEqual(
         (await stand.a.call('ListBackgroundRuns')).payload.runs,
         [],
@@ -382,18 +386,21 @@ describe('discarding', () => {
   });
 });
 
-describe('the limit per caller', () => {
-  it(`refuses the run beyond ${BACKGROUND_RUNS_PER_CALLER}, naming the limit and the discard, before anything is sent; a discard makes room`, async () => {
+describe('the limit per session: runs still running', () => {
+  it(`refuses the run beyond ${BACKGROUND_RUNS_PER_SESSION} running, in the spec's words, before anything is sent; a run that ends frees a place; another session counts on its own`, async () => {
+    const holds = [];
     const handles: string[] = [];
-    for (let i = 0; i < BACKGROUND_RUNS_PER_CALLER; i += 1) {
+    for (let i = 0; i < BACKGROUND_RUNS_PER_SESSION; i += 1) {
+      const held = stand.standIn.hold(isClassRun);
+      holds.push(held);
       const started = await stand.a.call('RuntimeRunClass', {
         ...RUN,
         background: true,
       });
       assert.equal(started.isError, false);
       handles.push(started.payload.run_handle as string);
+      await held.arrived;
     }
-    for (const handle of handles) await finished(handle);
     const runsBefore = stand.standIn.requests.filter(isClassRun).length;
 
     const refused = await stand.a.call('RuntimeRunClass', {
@@ -403,38 +410,58 @@ describe('the limit per caller', () => {
     assert.equal(refused.isError, true);
     assertMatchObject(refused.payload, {
       error: 'background_run_limit',
-      message: backgroundRunLimitWords(
-        BACKGROUND_RUNS_PER_CALLER,
-        'DiscardBackgroundRun',
-      ),
+      message: backgroundRunLimitWords(BACKGROUND_RUNS_PER_SESSION),
     });
-    assert.ok(
-      typeof refused.payload.message === 'string' &&
-        refused.payload.message.includes('16'),
+    assert.equal(
+      refused.payload.message,
+      '16 runs are executing in this session; wait for one to end or stop one',
     );
     assert.equal(stand.standIn.requests.filter(isClassRun).length, runsBefore);
-    // The connection opened for it was logged off: none is left open.
-    await until(() => activeTools().length === 0);
 
-    // Another caller is not limited by this one's runs.
+    // Another session of the same SAP user is not limited by this one's runs.
     const b = await callerOn(stand.standIn, stand.strategy, {
-      user: 'OTHER_USER',
+      user: 'RUN_USER',
     });
     try {
-      assert.equal(
-        (await b.call('RuntimeRunClass', { ...RUN, background: true })).isError,
-        false,
-      );
+      const other = await b.call('RuntimeRunClass', {
+        ...RUN,
+        background: true,
+      });
+      assert.equal(other.isError, false);
+      await b.call('GetBackgroundRun', {
+        run_handle: other.payload.run_handle,
+      });
     } finally {
       await b.close();
     }
 
-    await stand.a.call('DiscardBackgroundRun', { run_handle: handles[0] });
+    // One run ends: its kept answer counts nothing, one place is free.
+    holds[0]?.release();
+    await finished(handles[0] ?? '');
     const again = await stand.a.call('RuntimeRunClass', {
       ...RUN,
       background: true,
     });
     assert.equal(again.isError, false);
+    for (const held of holds) held.release();
+    await until(() => activeTools().length === 0);
+  });
+
+  it(`${BACKGROUND_RUNS_PER_SESSION} kept answers do not block a start`, async () => {
+    for (let i = 0; i < BACKGROUND_RUNS_PER_SESSION; i += 1) {
+      const started = await stand.a.call('RuntimeRunClass', {
+        ...RUN,
+        background: true,
+      });
+      assert.equal(started.isError, false);
+      await finished(started.payload.run_handle as string);
+    }
+    const next = await stand.a.call('RuntimeRunClass', {
+      ...RUN,
+      background: true,
+    });
+    assert.equal(next.isError, false);
+    await finished(next.payload.run_handle as string);
   });
 });
 

@@ -17,6 +17,7 @@
     "rootDir": "..",
     "outDir": "./dist",
     "paths": {
+      "@mcp-abap-adt/lib/state": ["../src/lib/state/index.ts"],
       "@mcp-abap-adt/lib/embeddable": ["../src/embeddable/index.ts"]
     },
     "noEmit": true

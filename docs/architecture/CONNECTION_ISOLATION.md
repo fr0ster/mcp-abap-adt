@@ -20,7 +20,9 @@ A connection belongs to the `BaseMcpServer` instance that built it, and that ins
 
 - **stdio** (`@mcp-abap-adt/core`): one instance for the life of the process, serving its one destination; its connection is built at the process's start, before the MCP transport opens (the destination's one leftover session taken up, or a logon; a failure ends the process) — with `--deferred-logon` by the first tool call that needs it instead (a logon, or with `--restore-session` the leftover session taken up; a failure is that call's answer, `no_connection` when the system cannot be reached, and the next call builds again) — and kept for the instance's life: only a session SAP already lost replaces it. On stdio the user is fixed for the process: the session is renewed (refresh token, or a new login when the refresh fails) and written back by the same provider — the same user — so the leftover-session tools' caller is the destination the instance serves (matched from the process's own settings and credential, with no request to SAP), and the background-run tools' caller is the user of the session the instance keeps — every tool runs in SAP as that user. HTTP and SSE never keep a connection across credentials.
 - **SSE** (`@mcp-abap-adt/sse`): one instance per SSE connection, its credential from the `GET` that opened it.
-- **HTTP (streamable)** (`@mcp-abap-adt/http`): one instance per request, or the pooled one its `state_handle` names; either way the request's own headers give its credential, so a request never sees another request's.
+- **HTTP (streamable)** (`@mcp-abap-adt/http`): one instance per request, or the pooled one of the open long session its `state_handle` names; either way the request's own headers give its credential, so a request never sees another request's.
+
+**State is the long session's, not the user's** (26.5.1). Each instance's long session — stdio's process, an SSE connection's session, a Streamable HTTP `SessionOpen` — has a session key of its own, and every piece of caller-visible state (locks, read envelopes, the debug session, session resources, script and background runs) is stored under it. Two sessions of one technical SAP user see nothing of each other's state; a new session inherits nothing. The SAP user still identifies a connection — a script run's own connection must authenticate as the starting session's user (`script_owner_mismatch`) — but owns nothing. Global resources (`MCP_RESOURCE_DIR`) are the one exception by design: every caller who can reach the server reads, lists and discards them.
 
 Each instance has one **connection source** (`ConnectionSource`, `src/embeddable/ConnectionContext.ts`), filled by its package; per call it answers the **settings** (URL, client, authentication type, connection type -- no secret) and the **credential** (an `IAuthProvider`):
 
@@ -82,7 +84,8 @@ when SAP ended that session.
 - **Compact's `HandlerLock`** leaves the lock in the session until `HandlerLock` `action: unlock`
   (the consumer's choice) where the connection lives across calls — stdio and SSE —
   with every call between them stateless; the instance's logoff ends it at the
-  latest. Over Streamable HTTP the lock is the pooled instance's state: a request on
+  latest. Over Streamable HTTP the lock is taken inside a long session (`SessionOpen`;
+  without one it is refused `long_session_required`, nothing sent) and is its state: a request on
   its `state_handle` — the `state_handle` argument, or the `x-mcp-state-handle` header — reaches
   the held connection — with that request's credential, in the same SAP session — and the lock
   with it, until the `UNLOCK`, until the instance's logoff (a long session's close —

@@ -56,5 +56,5 @@ export async function handleRunScript(
   context: HandlerContext,
   args: z.output<typeof RUN_SCRIPT_SCHEMA>,
 ) {
-  return answerScriptStarted(context, args, 'StopScript');
+  return answerScriptStarted(context, args);
 }

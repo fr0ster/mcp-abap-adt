@@ -86,7 +86,6 @@ function served(
       return connection;
     },
     systemType: 'onprem',
-    scriptRunPrincipal: 'ALICE',
     handlersRegistry: exporter.createRegistry(),
     ...(options.system !== undefined ? { system: options.system } : {}),
   });
@@ -126,7 +125,7 @@ describe('a server given an exporter’s registry', () => {
     }
   });
 
-  it('the strategy refuses on the server: its words in the fixed sentence, nothing sent; admit sees the SAP user, the principal keys the owner', async () => {
+  it('the strategy refuses on the server: its words in the fixed sentence, nothing sent; admit sees the SAP user, the session key keeps the run', async () => {
     const s = stand();
     const asked: ScriptToolCall[] = [];
     const tools: IScriptTools = {
@@ -162,21 +161,10 @@ describe('a server given an exporter’s registry', () => {
         client: '',
         user: 'EMBEDDED_SAP',
       });
-      // The run is the principal's.
-      const runs = await s.owner.list({
-        system: SYSTEM,
-        client: '',
-        user: 'ALICE',
-      });
-      assert.equal(runs.length, 1);
-      assert.deepEqual(
-        await s.owner.list({
-          system: SYSTEM,
-          client: '',
-          user: 'EMBEDDED_SAP',
-        }),
-        [],
-      );
+      // The run is the instance's session's, by its key.
+      const key = server.sessionKey;
+      assert.ok(key !== undefined);
+      assert.equal(s.store.inner.list(key).length, 1);
       child.done(1);
       await until(() => s.store.finished.length === 1);
     } finally {
@@ -280,7 +268,7 @@ describe('a server given an exporter’s registry', () => {
     }
   });
 
-  it('an injected connection with no URL and a stated system: the owner keeps it, and the caller gets it', async () => {
+  it('an injected connection with no URL and a stated system: the caller gets it', async () => {
     const s = stand();
     const asked: ScriptToolCall[] = [];
     const connection = sapConnection('starting', 'EMBEDDED_SAP');
@@ -299,11 +287,6 @@ describe('a server given an exporter’s registry', () => {
     );
     try {
       const { child } = await startOn(s, client);
-      assert.equal(
-        (await s.owner.list({ system: 'SYS1', client: '', user: 'ALICE' }))
-          .length,
-        1,
-      );
       child.call(1, 'GetClass', { class_name: 'ZCL_ONE' });
       await answerTo(child, 1);
       assert.deepEqual(asked[0]?.caller, {

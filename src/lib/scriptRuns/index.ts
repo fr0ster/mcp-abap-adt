@@ -4,7 +4,6 @@ export type {
   ScriptRunAnswer,
   ScriptRunDiscarded,
   ScriptRunListing,
-  ScriptRunOwnerKey,
   ScriptRunReserved,
   ScriptRunState,
 } from './contract';
@@ -17,9 +16,9 @@ export {
 export { scriptEligible } from './eligibility';
 export { scriptArgumentWords, scriptExcludedWords } from './exclusions';
 export {
-  resolveScriptOwner,
+  resolveScriptCaller,
+  type ScriptCallerSource,
   type ScriptOwnerRefusal,
-  type ScriptOwnerSource,
   sameSapUser,
   sapUserOf,
 } from './identity';
@@ -53,6 +52,11 @@ export {
   type ScriptToolCall,
   type ScriptToolVerdict,
 } from './scriptTools';
+export {
+  type SessionScriptRuns,
+  type SessionScriptRunsOptions,
+  sessionScriptRuns,
+} from './sessionRuns';
 export type {
   ScriptRunStartInput,
   StartAnswer,

@@ -113,9 +113,14 @@ http:            # or sse:
     are fixed for the process, so whoever controls the computer controls
     them. They ask SAP nothing to decide it; any other handle is answered as
     unknown.
-- **State handles.** A tool that creates state outliving one call, such as a
-  debug session, returns a `state_handle`, and later calls send it back. The
-  handle identifies an LLM session's state.
+- **State handles.** State that outlives one call — a lock, a debug session,
+  a read envelope, a session resource, a script or background run — is created
+  only inside a long session and belongs to it: on stdio the process, on SSE
+  the client's SSE session, over Streamable HTTP the session `SessionOpen`
+  opens, whose `state_handle` later calls send back (a call that would create
+  state without one is refused, nothing sent). The handle identifies an LLM
+  session's state; ownership is the long session, never the SAP user, so two
+  sessions of one technical user see nothing of each other's.
   - **A handle is a bearer secret.** Whoever holds it acts with the SAP
     session behind it, like a session cookie: the server does not check who
     sends it. Keeping it safe is the deployer's job.
@@ -129,16 +134,33 @@ http:            # or sse:
   Streamable HTTP instance, an embedder's instance): every call of that
   instance reads the same kept texts. A kept text is used only after SAP
   answered `304 Not Modified` to the conditional request on that read. It is
-  never written to disk and ends with its instance. `--read-buffer=false`
-  turns it off.
+  never written to disk and ends with its instance. Without
+  `--read-buffer-mb` it has no bound (since 26.5.1): size the host's memory,
+  or set the bound. `--read-buffer=false` turns it off.
 - **Envelope handles** (`CreateReadEnvelope`, the core binaries) are checked
-  against the session that created them, unlike `state_handle`: the same
-  server instance and connection context, and over Streamable HTTP the same
-  `state_handle` and the same destination and credential headers
-  (`x-sap-url`, `x-sap-client`, `x-sap-jwt-token`, `x-sap-login`,
-  `x-sap-password`, kept in memory as a SHA-256 digest only — never logged,
-  answered or persisted). An unknown handle and another session's answer the
-  same. Nothing is read from SAP to decide it.
+  against the long session that created them, unlike `state_handle`: the
+  long session alone decides (since 26.5.1). A call of the same session with
+  other destination or credential headers reaches the envelope; 26.5.0's
+  digest of those headers is gone, so whoever holds the session's
+  `state_handle` reaches its envelopes. An unknown handle and another
+  session's answer the same. Nothing is read from SAP to decide it.
+- **Resources** (`WriteResource`, `ReadResource`, `ListResources`,
+  `DiscardResource`) are kept on the MCP host. A session resource lives in
+  memory and belongs to its long session. A global resource — a script or
+  checkpoint when `MCP_RESOURCE_DIR` is set — lives on disk and is read,
+  listed and discarded by **every caller who can reach the server**: naming
+  `MCP_RESOURCE_DIR` shares its contents, and the authority to discard them,
+  with all of them. Who can reach the server is its configuration — stdio one
+  user, a local HTTP or SSE server the machine's users, a published one
+  whoever it admits. Set it for stdio or a single-user container only, not
+  for an HTTP or SSE server reachable by several users (a recommendation: the
+  server accepts it on every transport). Records are opened only as regular
+  files of the directory's two subdirectories, never through a link, and no
+  larger than the store writes. One residual is accepted: a subdirectory
+  swapped for a link and back between two path lookups inside one operation
+  is not seen; it needs write permission in the configured directory, as its
+  owner and mode allow, and the files reached are that user's own. Keep the
+  directory owner-only (the server creates it `0700`, its files `0600`).
 
 ## Logs
 
@@ -168,6 +190,8 @@ that stderr out of shared logs.
   the deployer's choice and responsibility.
 - **Runtime files (stdio):** keep `<config dir>/runtime/` owner-only and off
   shared or backed-up storage.
+- **`MCP_RESOURCE_DIR`:** stdio or a single-user container only; an owner-only
+  directory not shared with other users.
 - **SAP TLS verification:** keep it on.
 
 ## Reporting a vulnerability

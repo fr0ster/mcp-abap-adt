@@ -27,33 +27,24 @@
  * instance without a strategy refuses a code run's `background: true` in
  * fixed words, and runs a listed long tool in the call.
  *
- * **Every call is checked against the caller.** The caller is the
- * system (its key), the client and the backend user the request
- * resolved. A handle is not authorization: `get` and `discard` of an
- * unknown handle and of someone else's answer the same — not available.
+ * **A run belongs to the long session that started it** (spec §2.2, §5):
+ * every call names its session key (`SessionKey`, opaque), never a SAP
+ * user. A handle is not authorization: `get` and `discard` of an unknown
+ * handle and of another session's answer the same — not available. The
+ * server calls a store only with the key it resolved for the call, through
+ * its live-key port: a store needs no lifecycle logic beyond `endSession`.
  *
- * **No timeouts.** A finished code run's answer stays until the caller
- * discards it or the store ends (the server's: with the process); a read
- * run's until it is read once. A limit per caller
- * (running plus kept) keeps forgotten runs from piling up: a start beyond it
- * is refused (`{ refused: 'limit', limit }`).
+ * **No timeouts.** A finished code run's answer stays until its session
+ * discards it, the session ends (`endSession`) or the store ends (the
+ * server's: with the process); a read run's until it is read once. The
+ * limit per session counts the runs still running — from `start` until
+ * `finish` —: a start beyond it is refused (`{ refused: 'limit', limit }`);
+ * kept answers count nothing.
  *
  * Every method may answer a value or a promise of one.
  */
 
-/** Who calls: the system, the client and the backend user its request resolved. */
-export interface BackgroundRunCaller {
-  /**
-   * The system's key: a destination's system key (its wire and address,
-   * `adtSystemKey`); an injected connection's `["http", <URL>, ""]` when
-   * it answers a URL, else the `system` its embedder states.
-   */
-  readonly system: string;
-  /** The client; `''` when none is stated. */
-  readonly client: string;
-  /** The backend user, upper case. */
-  readonly user: string;
-}
+import type { SessionKey, SessionScopedStore } from '../state/sessionKeys';
 
 /**
  * What the run tool answered: its content, and `isError` when it failed;
@@ -102,51 +93,51 @@ export type BackgroundRunRecord =
       readonly answer: BackgroundRunAnswer;
     });
 
-/** A start: the new run's handle, or refused at the caller's limit. */
+/** A start: the new run's handle, or refused at the session's limit. */
 export type BackgroundRunStarted =
   | { readonly handle: string }
   | { readonly refused: 'limit'; readonly limit: number };
 
 /**
  * A discard: removed (a finished or cancelled run), refused because it
- * still runs, or not available (unknown, someone else's — the same answer).
+ * still runs, or not available (unknown, another session's — the same answer).
  */
 export type BackgroundRunDiscarded = 'discarded' | 'running' | 'not-available';
 
 type Answer<T> = T | Promise<T>;
 
 /** Where background runs and their answers are kept: the host's strategy. */
-export interface IBackgroundRuns {
+export interface IBackgroundRuns extends SessionScopedStore {
   /**
-   * Records a new run of `caller`, running; answers its handle (opaque, at
-   * least 128 random bits), or refuses it at the caller's limit.
+   * Records a new run of the session `key`, running; answers its handle
+   * (opaque, at least 128 random bits), or refuses it at the session's limit
+   * of running runs.
    */
-  start(
-    caller: BackgroundRunCaller,
-    run: BackgroundRunStart,
-  ): Answer<BackgroundRunStarted>;
+  start(key: SessionKey, run: BackgroundRunStart): Answer<BackgroundRunStarted>;
   /**
-   * The run `handle` ended: SAP answered (`answer`, as the run tool would
-   * have answered it, an error included) and its connection was logged off;
-   * or a read run was cancelled (`answer.cancelled`, its connection logged
-   * off). Called once per started run, by the library. A kept answer with
-   * `cancelled: true` is read and listed as `state: 'cancelled'`.
+   * The run `handle` of `key` ended: SAP answered (`answer`, as the run tool
+   * would have answered it, an error included) and its connection was logged
+   * off; or a read run was cancelled (`answer.cancelled`, its connection
+   * logged off). Called once per started run, by the library; from then on
+   * the run counts nothing. A kept answer with `cancelled: true` is read and
+   * listed as `state: 'cancelled'`.
    */
   finish(
+    key: SessionKey,
     handle: string,
     answer: BackgroundRunAnswer,
     finishedAt: string,
   ): Answer<void>;
-  /** The caller's run `handle`; `undefined` for an unknown handle and someone else's alike. */
-  get(
-    handle: string,
-    caller: BackgroundRunCaller,
-  ): Answer<BackgroundRunRecord | undefined>;
-  /** The caller's runs, running, finished and cancelled; no output. */
-  list(caller: BackgroundRunCaller): Answer<BackgroundRunListing[]>;
-  /** Removes the caller's ended run `handle`; a running one is not removed. */
-  discard(
-    handle: string,
-    caller: BackgroundRunCaller,
-  ): Answer<BackgroundRunDiscarded>;
+  /** The session's run `handle`; `undefined` for an unknown handle and another session's alike. */
+  get(key: SessionKey, handle: string): Answer<BackgroundRunRecord | undefined>;
+  /** The session's runs, running, finished and cancelled; no output. */
+  list(key: SessionKey): Answer<BackgroundRunListing[]>;
+  /** Removes the session's ended run `handle`; a running one is not removed. */
+  discard(key: SessionKey, handle: string): Answer<BackgroundRunDiscarded>;
+  /**
+   * The session `key` ended: every record of it dropped. Called by the
+   * server's own end sequence alone, after the session's running runs were
+   * cut and its store operations in flight settled.
+   */
+  endSession(key: SessionKey): Promise<void>;
 }

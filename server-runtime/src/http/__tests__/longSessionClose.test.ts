@@ -310,12 +310,14 @@ it('an embedder stop awaits a running instance close whose logoff is not answere
   assert.equal(stopped, true);
 });
 
-it('close ends any held state: a lock taken without SessionOpen, closed by its handle, is logged off and the handle refused', async () => {
-  const locked = await s.call('HandlerLock', LOCK);
+it('close ends what the session held: a lock taken inside it is logged off and the handle refused', async () => {
+  const handle = handleOf((await s.call('SessionOpen', {})).text);
+  const locked = await s.call('HandlerLock', { ...LOCK, state_handle: handle });
   assert.equal(locked.isError, false);
-  const { state_handle: handle } = JSON.parse(locked.text) as {
-    state_handle: string;
-  };
+  assert.equal(
+    (JSON.parse(locked.text) as { state_handle: string }).state_handle,
+    handle,
+  );
   assert.equal(poolSize(), 1);
 
   const closed = await s.call('SessionClose', { state_handle: handle });
@@ -342,10 +344,14 @@ it('close ends any held state: a lock taken without SessionOpen, closed by its h
   });
 });
 
-it('a close whose batch was the only thing held: the state empties, and the pool runs no disposal on the closed instance', async (t) => {
-  const begun = await s.call('HandlerBatch', { action: 'begin' });
+it('a close whose batch was the only thing held beside the session: the pool runs no disposal on the closed instance', async (t) => {
+  const handle = handleOf((await s.call('SessionOpen', {})).text);
+  const begun = await s.call('HandlerBatch', {
+    action: 'begin',
+    state_handle: handle,
+  });
   assert.equal(begun.isError, false);
-  const handle = handleOf(begun.text);
+  assert.equal(handleOf(begun.text), handle);
   assert.equal(poolSize(), 1);
   const dispose = t.mock.method(BaseMcpServer.prototype, 'dispose');
 

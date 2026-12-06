@@ -8,7 +8,9 @@
  * the destination's connection's birth at the start (`connectAtStart`): the
  * one leftover session of the destination, before the transport opens. In
  * inspection-only mode (no destination) the tools answer the
- * inspection-only refusal before anything is read.
+ * inspection-only refusal before anything is read. A takeover lands in the
+ * new process's long session (spec §1.1): its own key, minted at its start;
+ * the old process's key and lock handles are not valid there.
  */
 
 import assert from 'node:assert/strict';
@@ -17,12 +19,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, it, mock } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
+import { CompactModifyHandlersGroup } from '@mcp-abap-adt/compact-modify';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import { LeftoverSessions } from '@mcp-abap-adt/lib/embeddable';
 import {
   CompositeHandlersRegistry,
   leftoverSessionEntries,
+  noConnectionContext,
 } from '@mcp-abap-adt/lib/handlers';
+import { LiveSessionKeys, type SessionKey } from '@mcp-abap-adt/lib/state';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
@@ -142,4 +147,84 @@ it('inspection-only mode refuses the tools in its own words', async () => {
   assert.equal(answer.isError, true);
   assert.equal(JSON.parse(answer.text).error, 'inspection_only');
   await client.close();
+});
+
+it("a takeover lands in the new process's long session: its own key; the old process's key and lock handle are not valid there", async () => {
+  // The old process: its own registry, its key and a lock handle it held.
+  const oldProcess = new LiveSessionKeys();
+  const oldKey = oldProcess.begin();
+  const OLD_LOCK = 'B92E65858E83454C783181344F429D4BFD8E395D';
+  const handle = await killedProcessSession(standIn.url, dir, {
+    user: 'CORE_USER',
+    destination: 'dest',
+  });
+  // The new process.
+  const begun: SessionKey[] = [];
+  const keys = new (class extends LiveSessionKeys {
+    override begin(): SessionKey {
+      const key = super.begin();
+      begun.push(key);
+      return key;
+    }
+  })();
+  const settings: SapConfig = {
+    url: standIn.url,
+    client: '100',
+    authType: 'basic',
+    username: 'CORE_USER',
+  };
+  const credential = new BasicAuthProvider('CORE_USER', 'core-password');
+  const server = new StdioServer(
+    new CompositeHandlersRegistry([
+      probeGroup(leftoverSessionEntries()),
+      new CompactModifyHandlersGroup(noConnectionContext()),
+    ]),
+    {
+      settingsFor: async () => settings,
+      getProvider: async () => credential,
+    } as unknown as IDestinations,
+    {
+      leftoverSessions: new LeftoverSessions({
+        directory: dir,
+        probe: fakeProbe(222),
+        report: () => {},
+      }),
+      liveSessionKeys: keys,
+    },
+  );
+  const key = server.sessionKey;
+  assert.ok(key);
+  assert.deepStrictEqual(begun, [key]);
+  assert.deepStrictEqual(await server.connectAtStart('dest'), {
+    session: 'picked_up',
+    handle,
+  });
+  // The taken-up SAP session is this process's long session's.
+  assert.equal(server.sessionKey, key);
+  assert.equal(keys.isLive(key), true);
+  assert.equal(keys.isLive(oldKey), false);
+  assert.deepStrictEqual(begun, [key]);
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'leftover-core', version: '1.0.0' });
+  await Promise.all([
+    server.start('dest', serverSide),
+    client.connect(clientSide),
+  ]);
+  // The old process's lock handle: refused, nothing sent.
+  const from = standIn.requests.length;
+  const unlock = (await client.callTool({
+    name: 'HandlerLock',
+    arguments: {
+      action: 'unlock',
+      object_type: 'CLASS',
+      object_name: 'ZCL_LEFTOVER',
+      lock_handle: OLD_LOCK,
+    },
+  })) as { isError?: boolean };
+  assert.equal(unlock.isError, true);
+  assert.deepStrictEqual(standIn.requests.slice(from), []);
+  await client.close();
+  await server.terminalClose();
+  // The client's close ended the long session: the key retired.
+  assert.equal(keys.isLive(key), false);
 });

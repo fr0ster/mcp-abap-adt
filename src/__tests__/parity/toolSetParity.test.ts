@@ -977,7 +977,8 @@ for (const transportName of [
         // The ABAP keyword documentation (24.3.0): one more.
         // UpdateSourcePart (26.1.0): one more.
         // The script runs and the two resource tools: five more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 301 : 299);
+        // ListResources and DiscardResource (26.5.1): two more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 303 : 301);
         {
           const actual = full.tools;
           for (const expected of [
@@ -1007,7 +1008,8 @@ for (const transportName of [
         // four more.
         // The ABAP keyword documentation (24.3.0): one more.
         // The script runs and the two resource tools: five more.
-        assert.equal(fullRo.tools.length, onStdio ? 144 : onHttp ? 145 : 143);
+        // ListResources and DiscardResource (26.5.1): two more.
+        assert.equal(fullRo.tools.length, onStdio ? 146 : onHttp ? 147 : 145);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',
@@ -1067,10 +1069,10 @@ for (const transportName of [
         // stdio the leftover-session list and logoff (no set serves a resume);
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
         // HandlerAbapGitGet and HandlerAbapGit, always listed; the three
-        // script-run tools and two resource tools.
+        // script-run tools and the four resource tools.
         assert.equal(
           compact.tools.length,
-          28 + 4 + 1 + 3 + 1 + 2 + 5 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          28 + 4 + 1 + 3 + 1 + 2 + 7 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -1087,10 +1089,10 @@ for (const transportName of [
         // tools of the long reads, HandlerBatch, and on stdio the
         // leftover-session list; without --enable-data-tools, not
         // HandlerGetData: 16 of the 17; HandlerAbapGitGet, always listed;
-        // the three script-run tools and two resource tools.
+        // the three script-run tools and the four resource tools.
         assert.equal(
           compactRo.tools.length,
-          16 + 3 + 1 + 1 + 5 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
+          16 + 3 + 1 + 1 + 7 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
         );
         assert.ok(compactRo.tools.includes('HandlerBackgroundRunGet'));
         assert.ok(compactRo.tools.includes('HandlerGet'));
@@ -1309,7 +1311,11 @@ for (const transportName of [
  * serves no run tool — `RuntimeRunClass` runs code, which can change data —
  * and so no background run. A call of it reaches no system. The write
  * binary's run tool offers `background` and starts a run. On each
- * transport, through the binary.
+ * transport, through the binary. On Streamable HTTP a background run is
+ * state of a long session (spec §1.2): the calls run inside one opened
+ * first (`SessionOpen`); without one, `background: true` is refused
+ * `long_session_required`, nothing sent, and the call without it runs in
+ * the call.
  */
 for (const transportName of [
   'stdio',
@@ -1322,8 +1328,15 @@ for (const transportName of [
       transportName,
     ),
     () => {
-      /** One `RuntimeRunClass` call with `background: true` through `set`'s binary. */
-      const backgroundCall = async (set: SetName) => {
+      /**
+       * One `RuntimeRunClass` call through `set`'s binary: `background: true`
+       * unless `inCall`; over Streamable HTTP inside a long session unless
+       * `session` is `false`.
+       */
+      const backgroundCall = async (
+        set: SetName,
+        { session = true, inCall = false } = {},
+      ) => {
         const launcher = LAUNCHERS[transportName][set];
         const client = new Client({ name: 'parity', version: '1.0.0' });
         open.clients.push(client);
@@ -1381,11 +1394,30 @@ for (const transportName of [
           (listed?.inputSchema.properties ?? {}) as object,
           'background',
         );
+        // Streamable HTTP: the long session's handle, opened first.
+        let handle: { state_handle?: string } = {};
+        if (transportName === 'http' && session) {
+          const opened = await client.callTool({
+            name: 'SessionOpen',
+            arguments: {},
+          });
+          const content = JSON.stringify(opened.content);
+          const at = content.indexOf('state_handle');
+          assert.ok(at >= 0, content);
+          const parsed = JSON.parse(
+            (opened.content as Array<{ text: string }>)[0]?.text ?? '{}',
+          ) as { state_handle: string };
+          handle = { state_handle: parsed.state_handle };
+        }
         const from = standIn.requests.length;
         const text = await client
           .callTool({
             name: 'RuntimeRunClass',
-            arguments: { class_name: 'ZCL_PARITY_RUN', background: true },
+            arguments: {
+              class_name: 'ZCL_PARITY_RUN',
+              ...(inCall ? {} : { background: true }),
+              ...handle,
+            },
           })
           .then(
             (result) => JSON.stringify(result.content),
@@ -1399,6 +1431,7 @@ for (const transportName of [
           offered,
           reached,
           runHandle: text.includes('run_handle'),
+          sessionRequired: text.includes('long_session_required'),
         };
       };
 
@@ -1428,6 +1461,30 @@ for (const transportName of [
           { listed: true, offered: true, runHandle: true },
         );
       });
+
+      if (transportName === 'http') {
+        it('without a long session: background true is refused long_session_required, nothing sent; without it the run is in the call', async () => {
+          const refused = await backgroundCall('full', { session: false });
+          assert.deepStrictEqual(
+            {
+              runHandle: refused.runHandle,
+              sessionRequired: refused.sessionRequired,
+              reached: refused.reached,
+            },
+            { runHandle: false, sessionRequired: true, reached: 0 },
+          );
+          const inCall = await backgroundCall('full', {
+            session: false,
+            inCall: true,
+          });
+          assert.equal(inCall.runHandle, false);
+          assert.equal(inCall.sessionRequired, false);
+          assert.ok(
+            inCall.reached > 0,
+            'the run in the call reached the system',
+          );
+        });
+      }
     },
   );
 }
@@ -1803,17 +1860,38 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
       '--system-type=onprem',
     ]);
     const port = announcedPort('http');
-    // Compact's write over HTTP runs under a lock the instance holds: the
-    // lock first, its state_handle in the header of the write.
+    // Compact's write over HTTP runs under a lock the instance holds, and a
+    // lock is taken only inside a long session (spec §1.2): the session
+    // opened first, the lock in it, its state_handle in the header of the
+    // write.
     let writeHeaders: Record<string, string> = basicHeaders();
     let write = writeCall(set, className);
     if (set === 'compact') {
+      const opened = await fetch(`http://127.0.0.1:${port}/mcp/stream/http`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          ...basicHeaders(),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 0,
+          method: 'tools/call',
+          params: { name: 'HandlerSession', arguments: { action: 'open' } },
+        }),
+      });
+      const session = JSON.parse(
+        ((await opened.json()) as { result: { content: { text: string }[] } })
+          .result.content[0]?.text ?? '{}',
+      ) as { state_handle: string };
       const locked = await fetch(`http://127.0.0.1:${port}/mcp/stream/http`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           accept: 'application/json, text/event-stream',
           ...basicHeaders(),
+          'x-mcp-state-handle': session.state_handle,
         },
         body: JSON.stringify({
           jsonrpc: '2.0',
@@ -1829,6 +1907,7 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
         ((await locked.json()) as { result: { content: { text: string }[] } })
           .result.content[0]?.text ?? '{}',
       ) as { lock_handle: string; state_handle: string };
+      assert.equal(answer.state_handle, session.state_handle);
       writeHeaders = {
         ...writeHeaders,
         'x-mcp-state-handle': answer.state_handle,

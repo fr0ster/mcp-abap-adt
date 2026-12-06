@@ -28,6 +28,7 @@ import {
   InstanceEnvelopes,
   readBufferMaker,
   sessionKeepAliveMsOf,
+  sessionStoresOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   type IHandlersRegistry,
@@ -54,6 +55,7 @@ import {
 import {
   HeldLocks,
   isLatched,
+  LiveSessionKeys,
   type StateLogger,
   stateIdleMinutesOf,
   stateLoggerOf,
@@ -97,7 +99,7 @@ export interface SseServerOptions {
   /**
    * The read buffer of each SSE connection's instance (ARCHITECTURE.md "Transport Servers"): its bound in
    * megabytes, each instance's own, never shared; `false`: none, every
-   * read is whole. Absent: on, with `DEFAULT_READ_BUFFER_MB`. A bound that
+   * read is whole. Absent: on, unbounded. A bound that
    * is not a positive whole number is refused at construction.
    */
   readBuffer?: ReadBufferSettings | undefined;
@@ -164,6 +166,15 @@ export interface SseServerOptions {
    * Absent: no script-run tool is listed.
    */
   scriptRunOwner?: ScriptRunOwner | undefined;
+  /**
+   * The registry of live session keys (spec §2.3), handed to every
+   * instance: created by the host beside its stores (the launcher's), the
+   * one port to them. Absent: this server makes its own over the stores
+   * it is given (`sessionStoresOf`: the script-run owner's resource and run
+   * stores, the background-run store). A
+   * registry given here must hold every store the instances are given.
+   */
+  liveSessionKeys?: LiveSessionKeys | undefined;
   /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
@@ -260,6 +271,11 @@ export class SseServer {
   private readonly stateLogger: StateLogger;
   private readonly backgroundRuns: IBackgroundRuns | undefined;
   private readonly scriptRunOwner: ScriptRunOwner | undefined;
+  /**
+   * The live session keys: each stream's instance is a long session, its
+   * key minted with the instance and retired when the stream closes.
+   */
+  private readonly liveSessionKeys: LiveSessionKeys;
   private readonly accessChecks: IAccessChecks | undefined;
   private readonly abapGitRestrictions: AbapGitRestrictionSignal | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
@@ -317,6 +333,15 @@ export class SseServer {
     this.stateLogger = stateLoggerOf(opts ?? {});
     this.backgroundRuns = opts?.backgroundRuns;
     this.scriptRunOwner = opts?.scriptRunOwner;
+    this.liveSessionKeys =
+      opts?.liveSessionKeys ??
+      new LiveSessionKeys({
+        logger: this.stateLogger,
+        stores: sessionStoresOf({
+          scriptRunOwner: opts?.scriptRunOwner,
+          backgroundRuns: opts?.backgroundRuns,
+        }),
+      });
     this.accessChecks = opts?.accessChecks;
     this.abapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;
@@ -516,6 +541,7 @@ export class SseServer {
           abapGitRestrictions?: AbapGitRestrictionSignal;
           backgroundRunOwner?: BackgroundRunOwner;
           scriptRunOwner?: ScriptRunOwner;
+          liveSessionKeys: LiveSessionKeys;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
           codeAnalyzer?: CodeAnalyzerFactory;
@@ -590,6 +616,9 @@ export class SseServer {
       ...(this.scriptRunOwner !== undefined && {
         scriptRunOwner: this.scriptRunOwner,
       }),
+      // The live session keys: this server's, shared by every stream's
+      // instance; the stream's close retires its instance's key.
+      liveSessionKeys: this.liveSessionKeys,
       // Batch mode: this connection's own, never shared with another.
       ...(this.batchSettings !== undefined && {
         batch: new InstanceBatch(this.batchSettings),

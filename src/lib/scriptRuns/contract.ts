@@ -8,28 +8,28 @@
  * (`@mcp-abap-adt/script-runs`, created by the launchers; lib ships no
  * implementation), an embedder's its own.
  *
- * **Every call is checked against the owner.** The owner is the system, the
- * client and the SAP user the connection authenticated as. A handle is not
- * authorization: `get` and `discard` of an unknown handle and of someone
- * else's answer the same — not available.
+ * **A run belongs to the long session that started it** (spec §2.2, §5):
+ * every call names its session key (`SessionKey`, opaque), never a SAP
+ * user — the connection's identity is checked at the start
+ * (`script_owner_mismatch`) and is no owner. A handle is not authorization:
+ * `get` and `discard` of an unknown handle and of another session's answer
+ * the same — not available. The server calls a store only with the key it
+ * resolved for the call, through its live-key port: a store needs no
+ * lifecycle logic beyond `endSession`.
  *
- * **No timeouts.** A kept run stays until its owner discards it or the store
- * ends. A limit per owner (reserved, running and kept) keeps forgotten runs
- * from piling up: a reservation beyond it is refused.
+ * **No timeouts.** A kept run stays until its session discards it, the
+ * session ends (`endSession`) or the store ends. The limit per session
+ * counts the runs that are not terminal — from `reserve` until `finish`
+ * recorded its terminal answer —: a reservation beyond it is refused; kept
+ * answers count nothing.
  *
  * Every method may answer a value or a promise of one.
  */
 
+import type { SessionKey, SessionScopedStore } from '../state/sessionKeys';
+
 /** A value or a promise of it. */
 export type Awaitable<T> = T | Promise<T>;
-
-/** Who owns a run: the system, the client and the authenticated SAP user. */
-export interface ScriptRunOwnerKey {
-  readonly system: string;
-  /** The client; `''` when none is stated. */
-  readonly client: string;
-  readonly user: string;
-}
 
 /** A run's state: `starting` (reserved), `running` (committed), then one terminal. */
 export type ScriptRunState =
@@ -67,45 +67,45 @@ export interface ScriptRunListing {
   readonly ended_at?: string;
 }
 
-/** A reservation: the new run's handle, or refused at the owner's limit. */
+/** A reservation: the new run's handle, or refused at the session's limit. */
 export type ScriptRunReserved =
   | { readonly handle: string }
   | { readonly refused: 'limit'; readonly limit: number };
 
-/** A discard: removed (any state), not available (unknown, someone else's), or refused by the store. */
+/** A discard: removed (any state), not available (unknown, another session's), or refused by the store. */
 export type ScriptRunDiscarded = 'discarded' | 'not-available' | 'refused';
 
 /** Where script runs and their answers are kept: the host's strategy. */
-export interface IScriptRuns {
+export interface IScriptRuns extends SessionScopedStore {
   /**
-   * Takes a place for a new run of `owner`, `starting`, atomically; answers
-   * its handle (opaque, at least 128 random bits), or refuses it at the
-   * owner's limit.
+   * Takes a place for a new run of the session `key`, `starting`,
+   * atomically; answers its handle (opaque, at least 128 random bits), or
+   * refuses it at the session's limit of runs that are not terminal.
    */
-  reserve(
-    owner: ScriptRunOwnerKey,
-    startedAt: string,
-  ): Awaitable<ScriptRunReserved>;
-  /** The run `handle` is committed: `starting` becomes `running`. */
-  begin(handle: string): Awaitable<void>;
+  reserve(key: SessionKey, startedAt: string): Awaitable<ScriptRunReserved>;
+  /** The run `handle` of `key` is committed: `starting` becomes `running`. */
+  begin(key: SessionKey, handle: string): Awaitable<void>;
   /**
-   * The run's terminal record, asked once. `kept`: the store answers from
-   * now on; `refused`: nothing was recorded.
+   * The run's terminal record, asked once; from then on the run is
+   * terminal and counts nothing. `kept`: the store answers from now on;
+   * `refused`: nothing was recorded.
    */
   finish(
+    key: SessionKey,
     handle: string,
     answer: ScriptRunAnswer,
   ): Awaitable<'kept' | 'refused'>;
-  /** The owner's run `handle`; `undefined` for an unknown handle and someone else's alike. */
-  get(
-    handle: string,
-    owner: ScriptRunOwnerKey,
-  ): Awaitable<ScriptRunAnswer | undefined>;
-  /** The owner's runs in every state; no output. */
-  list(owner: ScriptRunOwnerKey): Awaitable<ScriptRunListing[]>;
-  /** Removes the owner's run `handle`, whatever its state. */
-  discard(
-    handle: string,
-    owner: ScriptRunOwnerKey,
-  ): Awaitable<ScriptRunDiscarded>;
+  /** The session's run `handle`; `undefined` for an unknown handle and another session's alike. */
+  get(key: SessionKey, handle: string): Awaitable<ScriptRunAnswer | undefined>;
+  /** The session's runs in every state; no output. */
+  list(key: SessionKey): Awaitable<ScriptRunListing[]>;
+  /** Removes the session's run `handle`, whatever its state. */
+  discard(key: SessionKey, handle: string): Awaitable<ScriptRunDiscarded>;
+  /**
+   * The session `key` ended: every record of it dropped. Called by the
+   * server's own end sequence alone, after the session's executing runs
+   * were stopped (`ScriptRunOwner`) and its store operations in flight
+   * settled.
+   */
+  endSession(key: SessionKey): Promise<void>;
 }

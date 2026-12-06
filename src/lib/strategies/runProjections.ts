@@ -1,8 +1,7 @@
 /**
  * What a runtime handler hands its projection.
  *
- * Assembled here from two or three calls (`IProfiler.list()`, `scheduleTrace`,
- * `runWithProfiler`), so there is no single document, no parse and no status
+ * Assembled here from two calls (`scheduleTrace`, `runWithProfiler`), so there is no single document, no parse and no status
  * to read off it — `IAdtResult<T>` is `{ value }` alone, and `ClassExecutor`
  * takes no result strategy in its constructor.
  */
@@ -10,8 +9,15 @@ export interface RuntimeRunValue {
   readonly className: string;
   readonly output?: string;
   readonly profilerId?: string;
-  readonly traceId?: string | undefined;
 }
+
+/**
+ * The object name SAP gives a class's trace entries (`ITraceEntry.objectName`):
+ * the class pool, the class name padded with `=` to 30 characters, then `CP`
+ * (`ZCL_OK_TEST===================CP`; the same form ABAPFullName carries).
+ */
+export const classPoolName = (className: string): string =>
+  `${className.padEnd(30, '=')}CP`;
 
 /**
  * What `terseClassRun` answers. **Not a `Terse`:** a `Terse<T>`
@@ -24,7 +30,7 @@ export type TerseClassRun = {
   success: true;
   class_name: string;
   output: string;
-  profile?: { profiler_id: string | undefined; trace_id: string | undefined };
+  profile?: { profiler_id: string; object_name: string };
 };
 
 /**
@@ -40,7 +46,12 @@ export const terseClassRun = (value: RuntimeRunValue): TerseClassRun => ({
   success: true,
   class_name: value.className,
   output: value.output ?? '',
-  ...(value.traceId !== undefined || value.profilerId
-    ? { profile: { profiler_id: value.profilerId, trace_id: value.traceId } }
+  ...(value.profilerId
+    ? {
+        profile: {
+          profiler_id: value.profilerId,
+          object_name: classPoolName(value.className),
+        },
+      }
     : {}),
 });

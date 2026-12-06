@@ -34,7 +34,12 @@ import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IHttpApplication } from '../../../embeddable/IHttpApplication';
 import { activeTools } from '../../../lib/activeTools';
 import { createAbapConnection } from '../../../lib/connectionFactory';
-import type { HandlerEntry } from '../../../lib/handlers/interfaces';
+import { LongSessionHandlersGroup } from '../../../lib/handlers/groups/LongSessionHandlersGroup';
+import type {
+  HandlerContext,
+  HandlerEntry,
+  IHandlerGroup,
+} from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import {
   type AdtStandIn,
@@ -74,7 +79,10 @@ interface Runs {
 }
 
 /** The shutdown tools beside the probe, `LockedUpdate` counted. */
-function countedRegistry(runs: Runs): CompositeHandlersRegistry {
+function countedRegistry(
+  runs: Runs,
+  extra: IHandlerGroup[] = [],
+): CompositeHandlersRegistry {
   const tools = shutdownTools().map((entry): HandlerEntry => {
     if (entry.toolDefinition.name !== 'LockedUpdate') return entry;
     const inner = entry.call;
@@ -93,7 +101,7 @@ function countedRegistry(runs: Runs): CompositeHandlersRegistry {
       },
     };
   });
-  return new CompositeHandlersRegistry([probeGroup(tools)]);
+  return new CompositeHandlersRegistry([probeGroup(tools), ...extra]);
 }
 
 /** What a server under test offers the scenario. */
@@ -336,7 +344,15 @@ for (const name of Object.keys(SERVERS)) {
 describe('http, a pooled instance', () => {
   it('a dropped call whose tool started runs to its end, once, with no logoff; the handle still reaches the instance and its state', async () => {
     const runs: Runs = { started: [], answered: [] };
-    const mcp = new StreamableHttpServer(countedRegistry(runs), {});
+    // Held state only inside a long session (spec §1.2): its tools served.
+    const mcp = new StreamableHttpServer(
+      countedRegistry(runs, [
+        new LongSessionHandlersGroup({
+          connection: undefined,
+        } as unknown as HandlerContext),
+      ]),
+      {},
+    );
     const app = express();
     app.use(express.json());
     mcp.registerRoutes(app as unknown as IHttpApplication);
@@ -374,8 +390,14 @@ describe('http, a pooled instance', () => {
     let handle: string | undefined;
     let release = () => {};
     try {
-      handle = await textOf(await post('HoldState', { id: 'P' }));
-      assert.equal(typeof handle, 'string');
+      const session = await textOf(await post('SessionOpen', {}));
+      assert.equal(typeof session, 'string');
+      const opened = (JSON.parse(session ?? '') as { state_handle: string })
+        .state_handle;
+      handle = await textOf(
+        await post('HoldState', { id: 'P', state_handle: opened }),
+      );
+      assert.equal(handle, opened);
       const stateSession = sessionOf((u) => u.startsWith(listenUrl('P')));
       assert.notEqual(stateSession, undefined);
 

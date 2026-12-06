@@ -30,8 +30,11 @@
  *   first, and the run's connections' logoffs start before that wait, so
  *   the step settles by its connection's end.
  * - **Record**: the owner holds the run until the store kept its terminal
- *   record (`finish`, asked once); a refusal keeps it with `store_failure`,
- *   and no second record is made.
+ *   record (`finish`, asked once, under the session key captured at the
+ *   start); a refusal keeps it with `store_failure`, and no second record is
+ *   made. A record refused because the run's session ended
+ *   (`state_unavailable`) is kept nowhere: the owner lets the run go, and
+ *   nothing of the ended session survives (spec §2.4).
  *
  * No timer anywhere: every wait ends by an event — a message, the child's
  * exit, a settled promise, a stop.
@@ -40,18 +43,15 @@
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
 import { latch, registerActiveTool } from '../activeTools';
+import { ServerRefusal } from '../auth/serverRefusal';
 import type { JsonValue } from '../json';
 import {
   closeOwnedConnections,
   ownedConnections,
   retainUntilLogoffCompleted,
 } from '../ownedConnections';
-import type {
-  IScriptRuns,
-  ScriptRunAnswer,
-  ScriptRunListing,
-  ScriptRunOwnerKey,
-} from './contract';
+import type { ScriptRunAnswer, ScriptRunListing } from './contract';
+import type { SessionScriptRuns } from './sessionRuns';
 
 /** Who stopped a run. */
 export type ScriptRunStoppedBy = NonNullable<ScriptRunAnswer['stopped_by']>;
@@ -138,7 +138,6 @@ export interface RunContext {
 
 /** What a run needs of its owner. */
 export interface RunOwnerPort {
-  readonly store: IScriptRuns;
   readonly runner: ScriptRunner;
   /** The children whose end is not confirmed: killed again at shutdown. */
   readonly liveChildren: Set<RunnerChild>;
@@ -292,7 +291,8 @@ export class ScriptRun {
 
   constructor(
     readonly handle: string,
-    readonly owner: ScriptRunOwnerKey,
+    /** The store bound to the key of the session that started the run. */
+    readonly runs: SessionScriptRuns,
     /** The instance whose call started the run: its session-ending close cuts it. */
     readonly instance: object,
     readonly startedAt: string,
@@ -692,14 +692,18 @@ export class ScriptRun {
     }
     this.terminal = this.record(failures);
     let kept = false;
+    let sessionEnded = false;
     try {
-      kept =
-        (await this.port.store.finish(this.handle, this.terminal)) === 'kept';
-    } catch {
-      kept = false;
+      kept = (await this.runs.finish(this.handle, this.terminal)) === 'kept';
+    } catch (error) {
+      sessionEnded =
+        error instanceof ServerRefusal &&
+        error.serverRefusal === 'state_unavailable';
     }
     this.phase = 'ended';
-    if (kept) this.port.kept(this);
+    // Kept, or its session ended (the session's end drops its records):
+    // the owner holds it no longer.
+    if (kept || sessionEnded) this.port.kept(this);
     else this.storeFailure = STORE_FAILURE_WORDS;
     this.unregister();
     this.resolveEnded();

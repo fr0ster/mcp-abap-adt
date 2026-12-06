@@ -11,7 +11,9 @@ import * as z from 'zod';
  * - `LockOnly { id }`: `LOCK`, nothing else — a lock tool's session;
  * - `HoldState { id }`: held state with a connection of its own (opened
  *   fresh, recorded as the state's), whose undo sends a debugger stop on it —
- *   refused while the stand-in refuses `/debugger/stop`; answers the handle;
+ *   refused while the stand-in refuses `/debugger/stop`; answers the handle.
+ *   It creates state (`createsState`): over Streamable HTTP it runs only
+ *   inside a long session;
  * - `StopState { state_handle }`: the state's stop tool — a complete stop;
  * - `LongRead { id }`: a long read's shape — a fresh connection of its own
  *   (role `long`, the calling instance's), one `GET` on it, then its end;
@@ -131,14 +133,18 @@ export function shutdownTools(): HandlerEntry[] {
       await send(ctx.connection, 'POST', lockUrl(args.id ?? ''));
       return text(args.id ?? '');
     }),
-    entry('HoldState', ['id'], async (ctx, args) => {
-      const id = args.id ?? '';
-      const own_ = await openFreshConnection(ctx.connection, undefined);
-      own(own_, { role: 'state' });
-      await send(own_, 'GET', listenUrl(id));
-      ctx.state.attach(new HeldDebugState(id, own_));
-      return text(ctx.state.handle);
-    }),
+    {
+      // A debugger start's shape: state a later call comes back for.
+      ...entry('HoldState', ['id'], async (ctx, args) => {
+        const id = args.id ?? '';
+        const own_ = await openFreshConnection(ctx.connection, undefined);
+        own(own_, { role: 'state' });
+        await send(own_, 'GET', listenUrl(id));
+        ctx.state.attach(new HeldDebugState(id, own_));
+        return text(ctx.state.handle);
+      }),
+      createsState: true,
+    },
     entry('LongRead', ['id'], async (ctx, args) => {
       const id = args.id ?? '';
       const own_ = await openFreshConnection(ctx.connection, undefined);

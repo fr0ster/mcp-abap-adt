@@ -64,6 +64,15 @@ Use `allow-actions: [HandlerGet.PROGRAM]` on a compact binary to expose only pro
 through `HandlerGet`. A whole-tool grant includes all of the actions the binary serves for it.
 The allowlist takes exact `Tool` or `Tool.value` entries, including exact supported ADT codes.
 
+**An allowlist narrows a compact tool to the values it grants.** Under `--deny-actions=*
+--allow-actions=HandlerGet.PROGRAM`, `HandlerGet` is listed with `object_type` `PROGRAM` alone; a
+call naming another value is refused, nothing sent. `HandlerGetData.sql` alone leaves the SQL
+mode, with `sql_query` required. A tool with two dispatching arguments needs a value of each:
+`HandlerLock.lock` alone lists no `HandlerLock`; `HandlerLock.CLASS,HandlerLock.lock` lists it for
+`CLASS` with both actions; `HandlerLock.CLASS,HandlerLock.unlock` lets an unlock of another type
+through and refuses a new lock on it. A tool the allowlist leaves out does not come back through
+another form: with the background-run tools not granted, a long read lists no `background`.
+
 To keep the base catalog and exempt a tool from a prefix denial, set the default explicitly:
 
 ```yaml
@@ -375,10 +384,14 @@ ones it leaves; it needs no new entry for that, since a script reaches only what
 A list meant to keep programs the model writes off the server adds `RunScript`
 (`HandlerScriptRun`).
 
-The same action lists apply to `WriteResource` and `ReadResource` on servers with a
-[script resource store](SCRIPT_RUNS.md#resources-for-scripts). They apply to both MCP
-calls and `mcp.call` inside scripts. Denying `ReadResource` also prevents starting a
-script by `script_uri`. Writing a resource affects the MCP host's store only.
+The same action lists apply to `WriteResource`, `ReadResource`, `ListResources` and
+`DiscardResource` on servers with a [script resource store](SCRIPT_RUNS.md#resources-for-scripts)
+(the last two new in 26.5.1, so a list written before names them only through a prefix:
+`List*`, `Discard*`). All four are `read-only` in the policy: they change no SAP object and open
+no SAP connection. The lists apply alike to an MCP call, to `mcp.call` inside a script and to a
+call stating `background: true`: the three reach the same verdict. Denying `ReadResource` also
+prevents starting a script by `script_uri`. Writing or discarding a resource affects the MCP
+host's store only.
 
 ## Embedding
 

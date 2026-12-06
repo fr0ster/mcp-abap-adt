@@ -9,11 +9,14 @@ permissions:
   contents: write  # Required for creating releases
 
 jobs:
-  # The release tests nothing again: the change was tested once, on the full
-  # matrix, before it was merged. This finds that run by the tree it tested
-  # (scripts/ci/release-gate.ts: ci.yml's merge-ready names an artifact
-  # after the tree its cells checked out).
-  full-ci:
+  # Provenance verification plus a fresh dependency advisory audit (below);
+  # no code retested — main changes only through checked merges. This job
+  # (scripts/ci/release-gate.ts) checks the tag is on
+  # main's first-parent history, the merge commit of a PR from this
+  # repository into main, and that PR's head passed merge-ready in a ci.yml
+  # pull_request run on the tag's tree. The full history is fetched for the
+  # first-parent check.
+  provenance:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -23,6 +26,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       # Node 24 runs the TypeScript script as it is (type stripping); it
       # needs no dependency, so nothing is installed.
@@ -31,13 +37,14 @@ jobs:
         with:
           node-version: 24
 
-      - name: Require full CI on the tagged tree
+      - name: Require a checked merge on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: node -e "import('./scripts/ci/release-gate.ts').then((gate) => gate.main())"
 
-  # Not a retest: an advisory published after the pull request's run stops
-  # the release. The lockfile alone is audited (`--package-lock-only`, no
+  # The one release-time check besides provenance: a fresh dependency
+  # advisory audit. It tests no code; an advisory published after the pull
+  # request's run stops the release. The lockfile alone is audited (`--package-lock-only`, no
   # install): any known advisory of moderate severity or above in the whole
   # tree, dev dependencies included.
   audit:
@@ -58,7 +65,7 @@ jobs:
         run: npm audit --package-lock-only --audit-level=moderate
 
   release:
-    needs: [full-ci, audit]
+    needs: [provenance, audit]
     timeout-minutes: 10
     runs-on: ubuntu-latest
 

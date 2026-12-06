@@ -1,48 +1,95 @@
 name: CI
 
 on:
-  # No push trigger: a pull request's run already tests the PR merged into its
-  # base (refs/pull/N/merge), so a push of that merge to main would test the
-  # same tree a second time. Every pull request, whatever its base: a stacked PR
-  # into a feature branch gets the same jobs (the rulesets require them by name).
-  # The full matrix runs only on an explicit action, never on a push:
-  # `ready_for_review` (marking the PR ready — `npm run pr:matrix -- <n>` does
-  # it in a fixed order) or a dispatch with full=true. Every other event —
-  # opened, synchronize, reopened, draft or not — is a
-  # light run: ubuntu/22 alone, and only what tests the change — lint, build,
-  # the type-checks and `npm test` —, every check named `light · …`, no
-  # merge-ready. A full run: four cells (Ubuntu on Node 22 and 24, macOS and
-  # Windows on Node 22), the release work once (release-checks), the meaning
-  # checks, merge-ready. A push after the full run leaves the new head without
-  # merge-ready, so the merge waits for the next explicit action.
+  # CI starts when a pull request is put to merge — `npm run pr:merge -- <n>`
+  # enables auto-merge (`gh pr merge --auto --merge`), which is the
+  # `auto_merge_enabled` event — and at no other time: never on a push, never
+  # on main (main is the release line, changed only by checked merges), never
+  # on opening, pushing to, reopening or marking a pull request ready. GitHub
+  # merges once `merge-ready` is green on the head; a push after the run
+  # leaves the new head without merge-ready, so nothing merges until the next
+  # `pr:merge`. Every run is the full one: four cells (Ubuntu on Node 22 and
+  # 24, macOS and Windows on Node 22), the release work once
+  # (release-checks), the meaning checks, merge-ready. Under `pull_request`
+  # github.sha is GitHub's merge commit of the PR into its base (main + PR),
+  # the tree the merge will carry; every job checks it out.
+  #
+  # No workflow_dispatch: the release tests nothing (release-gate.ts checks
+  # provenance only), and a dispatch's checks never count for a pull request,
+  # so a dispatch would be a run nothing reads.
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  workflow_dispatch:
-    inputs:
-      full:
-        description: Run the full run (four cells, release-checks, meaning-vectors)
-        type: boolean
-        default: true
+    types: [auto_merge_enabled]
 
-# One group per pull request: its newest run cancels every older one, so two
-# runs of one PR never test side by side. A full run (pr:matrix) cancels a
-# light run, whose work it repeats; a push (a new head) cancels a full run of
-# the old head, which could no longer gate the merge. Marking a PR draft
-# starts no run (converted_to_draft is not a trigger). A manual dispatch has a
-# group of its own, so it is never cancelled.
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# No secret: the workflow reads none and must never read one. The token is
+# read-only per job (`permissions: {}` here, `contents: read` in each job) and
+# never persisted in a checkout; a pull request from another repository (a
+# fork) runs nothing — every job carries the same-repository guard, and
+# merge-ready fails such a pull request itself.
+permissions: {}
+
+# No concurrency block: no run is ever cancelled. Runs start only by
+# `pr:merge`, so a group would buy nothing, and a group's queued run replacing
+# a pending one shows as cancelled — a run the owner must delete by hand.
 
 jobs:
+  # The workflows come only from main: before anything else, a pull request
+  # that changes .github/workflows/ fails the run — so merge-ready cannot be
+  # green — unless its head branch is ci/* (a branch made with the owner's
+  # approval only to change CI). For any other pull request this file is
+  # main's own (the PR did not change it), so the PR cannot remove this job.
+  # The decision is scripts/ci/workflow-guard.ts (atMerge), the same as the
+  # pre-push hook's: the merge commit (github.sha) against its first parent,
+  # the base. The implementation that judges is the BASE's copy of the script
+  # (git show HEAD^1:…), so the pull request cannot change the logic that
+  # judges it; only when the base has no such file yet (the pull request that
+  # adds it) does the PR's own copy run, and the log says so.
+  workflows-from-main:
+    name: workflows-from-main
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the merge commit and its base
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Node 24 runs the TypeScript script as it is (type stripping); it
+      # needs no dependency, so nothing is installed.
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Take the guard from the base
+        id: guard
+        shell: bash
+        run: |
+          guard="$RUNNER_TEMP/workflow-guard.ts"
+          if git cat-file -e 'HEAD^1:scripts/ci/workflow-guard.ts' 2>/dev/null; then
+            git show 'HEAD^1:scripts/ci/workflow-guard.ts' > "$guard"
+            echo "The guard is the base's scripts/ci/workflow-guard.ts (HEAD^1)."
+          else
+            cp scripts/ci/workflow-guard.ts "$guard"
+            echo "::notice::The base has no scripts/ci/workflow-guard.ts yet (bootstrap): the pull request's own copy judges it."
+          fi
+          echo "path=$guard" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse a change to the workflows from a branch not ci/*
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          GUARD: ${{ steps.guard.outputs.path }}
+        run: node -e "import(process.env.GUARD).then((guard) => guard.atMergeMain())"
+
   build-and-test:
-    # The name depends on the mode, so a light run never reports a check of
-    # the full run's name: a full run (`ready_for_review`, a dispatch with
-    # full=true) reports `build-and-test (os, node)`, a light run (every
-    # other pull request event, a dispatch with full=false)
-    # `light · build-and-test (os, node)`. The matrix's test-concurrency key
-    # must not change either. Job `name` may read github, inputs and matrix.
-    name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && format('build-and-test ({0}, {1})', matrix.os, matrix.node-version) || format('light · build-and-test ({0}, {1})', matrix.os, matrix.node-version) }}
+    name: build-and-test (${{ matrix.os }}, ${{ matrix.node-version }})
+    needs: workflows-from-main
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
+    permissions:
+      contents: read
     # A hung test is capped here instead of by GitHub's 6-hour default. The
     # slowest cell took ~21 minutes (windows-latest, Node 22, 2026-10-22); on
     # Windows the suite has hung for 40+ minutes before (see SKIP_INSTALL_MATRIX).
@@ -77,32 +124,14 @@ jobs:
             node-version: 22
             test-concurrency: 2
 
-    # Job-level if is evaluated before matrix expansion. Keep all four jobs
-    # present and skip only their expensive steps. GitHub treats skipped jobs
-    # as passing required checks, but an explicit successful no-op step gives
-    # inactive cells a success conclusion rather than a skipped conclusion.
-    # The lowest supported Node version on Linux is always active. A light
-    # run runs that cell alone, and only lint, build, the type-checks and
-    # `npm test` (FULL_RUN gates `npm run test:install`); a full run
-    # (`ready_for_review`, a dispatch with full=true) runs all four, each
-    # with `test:install`. merge-ready below says whether the run is one a
-    # merge may rest on.
-    # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
-    env:
-      RUN_CELL: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) || (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
-      FULL_RUN: ${{ (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
 
     steps:
-      - name: Full matrix deferred
-        if: env.RUN_CELL != 'true'
-        run: echo "Full matrix deferred; run npm run pr:matrix -- <PR number>, or dispatch CI with full=true."
-
       - name: Checkout code
-        if: env.RUN_CELL == 'true'
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        if: env.RUN_CELL == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -112,7 +141,6 @@ jobs:
           cache: 'npm'
 
       - name: Show the runtime
-        if: env.RUN_CELL == 'true'
         run: node -p "process.version + ' ' + process.platform + '-' + process.arch" && npm -v
 
       # --ignore-scripts: the Node 22 runner's npm 10 does not read package.json
@@ -121,94 +149,73 @@ jobs:
       # every one of them. It also skips the root's own `prepare` (husky), which
       # CI has no use for.
       - name: Install dependencies
-        if: env.RUN_CELL == 'true'
         run: npm ci --ignore-scripts
 
       - name: Run Biome lint
-        if: env.RUN_CELL == 'true'
         run: npm run lint:check -- --diagnostic-level=error
 
       # The root step covers `src` only; every other package lints its own
       # sources.
       - name: Run Biome lint (server)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix server run lint:check
 
       - name: Run Biome lint (http)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix http run lint:check
 
       - name: Run Biome lint (sse)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix sse run lint:check
 
       - name: Run Biome lint (compact)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix compact run lint:check
 
       - name: Run Biome lint (compact-readonly-entries)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-readonly-entries run lint:check
 
       - name: Run Biome lint (compact-modify)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-modify run lint:check
 
       - name: Run Biome lint (background-runs-memory)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix background-runs-memory run lint:check
 
       - name: Run Biome lint (script-runs)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix script-runs run lint:check
 
       - name: Run Biome lint (responsible-rules)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix responsible-rules run lint:check
 
       # The launch code of the three transports and its suites (19.2.0).
       - name: Run Biome lint (server-runtime)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix server-runtime run lint:check
 
       # Their suites run in the root `npm test` (the runner walks every
       # package's `src`).
       - name: Run Biome lint (compact-http)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-http run lint:check
 
       - name: Run Biome lint (compact-sse)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-sse run lint:check
 
       # The six read-only packages; their suites run in the root
       # `npm test` (the runner walks every package's `src`).
       - name: Run Biome lint (core-ro)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix core-ro run lint:check
 
       - name: Run Biome lint (http-ro)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix http-ro run lint:check
 
       - name: Run Biome lint (sse-ro)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix sse-ro run lint:check
 
       - name: Run Biome lint (compact-ro)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-ro run lint:check
 
       - name: Run Biome lint (compact-http-ro)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-http-ro run lint:check
 
       - name: Run Biome lint (compact-sse-ro)
-        if: env.RUN_CELL == 'true'
         run: npm --prefix compact-sse-ro run lint:check
 
       - name: Build project
-        if: env.RUN_CELL == 'true'
         run: npm run build
 
       # The build compiles `src` without the tests, and the test build
@@ -216,7 +223,6 @@ jobs:
       # and what they import, so this step is the one place every test
       # file's types are checked, with `tsconfig.test.json`.
       - name: Type-check tests
-        if: env.RUN_CELL == 'true'
         run: npm run test:check
 
       # No `continue-on-error` here. It was on this step from the day the
@@ -228,15 +234,12 @@ jobs:
       # The runner has no default concurrency: each cell passes its own
       # (the matrix above); after the script's own value, the last one wins.
       - name: Run tests
-        if: env.RUN_CELL == 'true'
         run: npm test -- --concurrency ${{ matrix.test-concurrency }}
 
       # The suites that pack and install the release (`npm run test:install`:
       # installMatrix, binSmoke) are a run of their own (D27, step 15): the
-      # unit run reaches no outside service. Full run only: a light run tests
-      # the change, not the release.
+      # unit run reaches no outside service. 
       - name: Run install tests
-        if: env.RUN_CELL == 'true' && env.FULL_RUN == 'true'
         run: npm run test:install
         env:
           # The install matrix (installMatrix.test.ts: ~100 s and ~20 npm
@@ -255,7 +258,7 @@ jobs:
       # steps put its summary (process, parent, signal, faulting thread) in the
       # log and keep the full reports as an artifact.
       - name: Summarise macOS crash reports
-        if: env.RUN_CELL == 'true' && failure() && runner.os == 'macOS'
+        if: failure() && runner.os == 'macOS'
         run: |
           sw_vers
           # Only reports written during this job: the image ships older ones
@@ -274,7 +277,7 @@ jobs:
           node scripts/ci/ips-summary.cjs $files
 
       - name: Keep macOS crash reports
-        if: env.RUN_CELL == 'true' && failure() && runner.os == 'macOS'
+        if: failure() && runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
           name: crash-reports-node${{ matrix.node-version }}
@@ -288,43 +291,36 @@ jobs:
       # transports' launch code and its suites live in server-runtime; server,
       # http and sse keep the test of their own entry points.
       - name: Type-check server-runtime tests
-        if: env.RUN_CELL == 'true'
         run: npm --prefix server-runtime run test:check
 
       - name: Type-check server tests
-        if: env.RUN_CELL == 'true'
         run: npm --prefix server run test:check
 
       - name: Type-check http tests
-        if: env.RUN_CELL == 'true'
         run: npm --prefix http run test:check
 
       - name: Type-check sse tests
-        if: env.RUN_CELL == 'true'
         run: npm --prefix sse run test:check
 
       - name: Type-check background-runs-memory tests
-        if: env.RUN_CELL == 'true'
         run: npm --prefix background-runs-memory run test:check
 
       - name: Type-check script-runs tests
-        if: env.RUN_CELL == 'true'
         run: npm --prefix script-runs run test:check
 
       - name: Type-check responsible-rules tests
-        if: env.RUN_CELL == 'true'
         run: npm --prefix responsible-rules run test:check
 
   # The release work, once per full run: what is the release's own and not
   # the platform's — the audit, `npm pack` of every package, the install of
   # those tarballs, the Docker images built from them — on ubuntu-latest +
-  # Node 22, the lowest supported Node. Full run only (a light run tests the
-  # change, not the release); merge-ready needs it. The Glama reference
+  # Node 22, the lowest supported Node. merge-ready needs it. The Glama reference
   # images are not built here: they install `core` from npm, so they can
   # only be built once the release is published.
   release-checks:
-    name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'release-checks' || 'light · release-checks' }}
-    if: ${{ (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+    name: release-checks
+    needs: workflows-from-main
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -332,6 +328,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -467,10 +465,9 @@ jobs:
   # choice: plan 10.8a), served by an Ollama service container. Full run
   # only; merge-ready needs it.
   meaning-vectors:
-    # Named per mode, as the matrix: a light run's (skipped) never shadows the
-    # full run's.
-    name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'meaning-vectors' || 'light · meaning-vectors' }}
-    if: ${{ (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+    name: meaning-vectors
+    needs: workflows-from-main
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -498,6 +495,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -557,53 +556,65 @@ jobs:
 
   # The one check a merge rests on: the full matrix ran on this tree and every
   # job passed. `if: always()` keeps it from being skipped — a skipped
-  # required check counts as passing — when a job it needs failed or was
-  # cancelled.
+  # required check counts as passing — when a job it needs failed, was
+  # cancelled or was skipped. For the same reason it is the one job without
+  # the guard (this repository, into the default branch): such a pull request
+  # gets a failed merge-ready (its first step), never a skipped one. It runs no code
+  # of the pull request.
   merge-ready:
-    # `merge-ready` exists only in a full run. A light run names this job
-    # `light · not mergeable` and it succeeds, saying so: it never reports a
-    # check named merge-ready, so the order of a push and of the explicit
-    # action never matters.
-    name: ${{ ((github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'merge-ready' || 'light · not mergeable' }}
-    needs: [build-and-test, release-checks, meaning-vectors]
+    name: merge-ready
+    needs: [workflows-from-main, build-and-test, release-checks, meaning-vectors]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-    env:
-      FULL_RUN: ${{ (github.event_name == 'pull_request' && github.event.action == 'ready_for_review') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
     steps:
+      - name: Refuse a pull request from another repository or into another base
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::The pull request's head is in $HEAD_REPO, not $REPO: CI runs no other repository's code. Push the change to a branch of $REPO and open the pull request from there."
+            exit 1
+          fi
+          if [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::The pull request merges into $BASE_REF, not $DEFAULT_BRANCH: only a merge into $DEFAULT_BRANCH is checked. Retarget it to $DEFAULT_BRANCH."
+            exit 1
+          fi
+
       - name: Require the full matrix, every job successful
         env:
+          WORKFLOWS: ${{ needs.workflows-from-main.result }}
           MATRIX: ${{ needs.build-and-test.result }}
           RELEASE: ${{ needs.release-checks.result }}
           MEANING: ${{ needs.meaning-vectors.result }}
         shell: bash
         run: |
-          if [ "$FULL_RUN" != true ]; then
-            echo "::notice::light run: the full matrix has not run — run npm run pr:matrix -- <PR number> (or dispatch CI with full=true) to run it"
-            exit 0
-          fi
-          if [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then
-            echo "::error::build-and-test: $MATRIX, release-checks: $RELEASE, meaning-vectors: $MEANING — every job must succeed"
+          if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then
+            echo "::error::workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, release-checks: $RELEASE, meaning-vectors: $MEANING — every job must succeed"
             exit 1
           fi
           echo "The four cells, release-checks and meaning-vectors passed."
 
-      # The evidence the release gate reads (scripts/ci/release-gate.ts):
-      # the tree the cells TESTED — the commit they checked out, github.sha,
-      # which for a pull request is GitHub's merge commit, not the PR head.
-      # Only in a full run, and only on success: a failed check above skips
+      # The binding the release gate reads (scripts/ci/release-gate.ts): the
+      # tree the cells TESTED — the commit they checked out, github.sha, which
+      # for a pull request is GitHub's merge commit (main + PR), not the PR
+      # head. The gate accepts a tag only when the merged PR's head has a run
+      # whose artifact names the tag's tree.
+      # Only on success: a failed check above skips
       # these steps (an `if:` without a status function implies success()).
       - name: Checkout the tested commit
-        if: env.FULL_RUN == 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Read the tested tree
-        if: env.FULL_RUN == 'true'
         id: tested
         run: |
           tree=$(git rev-parse "$GITHUB_SHA^{tree}")
@@ -611,11 +622,13 @@ jobs:
           printf 'run %s\ncommit %s\ntree %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$tree" > "$RUNNER_TEMP/tested-tree.txt"
 
       - name: Record the tested tree
-        if: env.FULL_RUN == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: tested-tree-${{ steps.tested.outputs.tree }}
           path: ${{ runner.temp }}/tested-tree.txt
+          # 90 days from this run, not from the merge; a repository or
+          # organization setting may shorten it. The release gate needs it, so
+          # a tag must come while it exists.
           retention-days: 90
           if-no-files-found: error
           # A rerun of this job in the same run uploads the same name again.

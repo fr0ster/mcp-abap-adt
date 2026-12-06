@@ -231,25 +231,27 @@ is missing, not the wire: a handler's envelope carries `message`, `origin` and
 
 ## A release is not verified until an installed copy runs
 
-CI runs on pull requests and manual dispatch only, never on a push to `main`. The full
-matrix runs only when asked: pushes never run it; `npm run pr:matrix -- <n>` does (draft,
-then ready: `ready_for_review`), as does a dispatch with `full=true` — once per tree in the
-normal flow (a rerun, or a base that moved, tests again). Every other run is light: on
-Ubuntu / Node 22 only lint, build, the type-checks and `npm test` (no audit, pack, install
-test, `test:install`, Docker image or `meaning-vectors`), the other three cells no-ops, every
-check named `light · …`, never satisfying the ruleset. A full run has four cells — Ubuntu on
-Node 22 and 24, macOS and Windows on Node 22 (each OS for OS differences, Linux for Node
-differences), each adding `test:install` —, the release work once in `release-checks` (audit,
-`npm pack`, the tarball install, the Docker images), `meaning-vectors` and `merge-ready`; the
-Glama images are not in CI (they need the published `core`);
-so the order of a push and of `pr:matrix` does not matter, and a push after the full run
-leaves the new head without `merge-ready` until the next `pr:matrix`. `merge-ready` — the
-one check the ruleset requires — exists only in a full run, fails unless every job passed,
-and then records the tested tree as the artifact `tested-tree-<tree>`. The version bump goes into the change's PR; keep it up to date with
-main, merge with a merge commit, tag it. Release runs no tests: `scripts/ci/release-gate.ts`
-finds the run by that artifact and trusts only the run of the PR merged into the tag (its
-head the merge's second parent, the PR's merge commit the tag) or a dispatch on the tag; the lockfile is audited again. If main
-moved before the merge, or the merge was a squash/rebase, dispatch full CI on the tag.
+Main is the release line and changes only through checked merges. A PR is merged only on the
+repository owner's explicit instruction for that PR: `npm run pr:merge -- <n>`
+(`scripts/ci/pr-merge.sh`: refuses a PR not open, a draft, from another repository, not into
+main or not mergeable; disables an existing auto-merge first; brings the branch up to date with
+main and waits for the new head; enables auto-merge with a merge commit for exactly that head,
+`--match-head-commit`).
+Other contributors open PRs and push branches only. CI runs only on that event (`pull_request`
+`auto_merge_enabled`) — never on a push, never on main, no dispatch, no concurrency group,
+nothing cancelled — and GitHub merges once `merge-ready` is green; a push after `pr:merge` needs
+`pr:merge` again. The workflows come only from main: a branch never changes
+`.github/workflows/**`, except a `ci/*` branch made with the owner's approval only to change CI;
+the pre-push hook (`scripts/ci/workflow-guard.ts`, judging the destination ref) and CI's first
+job `workflows-from-main` (running the base's copy of the guard, so a PR cannot change what
+judges it) refuse it. Only PRs from this repository into main run. Every run is full: four cells (Ubuntu on Node 22 and 24, macOS and Windows on Node
+22), `release-checks`, `meaning-vectors`, and `merge-ready` — the one check the ruleset requires
+— which records the tested merge commit's tree as `tested-tree-<tree>`. No secret. Release tests nothing: `scripts/ci/release-gate.ts` accepts a tag only on
+main's first-parent history, the merge commit of a PR from this repository into main whose head
+passed `merge-ready` on the tag's tree (the tested-tree artifact lives 90 days from the run; tag
+while it exists); the lockfile is audited again — a dependency advisory check, no code tested. `npm run release:publish`
+refuses an accidental publication (`scripts/ci/publish-gate.ts`: clean tree, HEAD is origin/main
+tagged `v<version>`, that tag's Release run succeeded).
 
 `release:dry` reporting `Published: 18  Skipped: 0` says the tarballs build. It
 says nothing about whether anything inside them runs: paths that resolve in a

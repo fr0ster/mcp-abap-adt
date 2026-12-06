@@ -1075,8 +1075,13 @@ npm run release:publish    # @mcp-abap-adt/lib first, then the packages that dep
 npm run release:verify     # the published release: registry, clean install, every bin's --version
 ```
 
-`release:publish` skips a version already on the registry, so re-running after
-a failure resumes rather than starting over. It aborts on the first failure
+`release:publish` publishes only a verified release: before any package it
+refuses unless the working tree is clean, `HEAD` is `origin/main` after a fetch,
+`HEAD` carries the tag `v<version>` of `package.json`, and that tag's Release
+workflow run concluded `success` (`release:dry` checks only the clean tree and
+says what it skipped). This guards against an accidental publication, not a
+deliberate `npm publish` by hand. It skips a version already on the registry,
+so re-running after a failure resumes rather than starting over. It aborts on the first failure
 instead of publishing a package on top of one that is not there.
 
 Note that `npm publish` and `npm run` are different commands. `npm publish

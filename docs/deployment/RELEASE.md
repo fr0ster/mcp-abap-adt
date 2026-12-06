@@ -5,8 +5,9 @@ How a release of this repository is made. Two things happen, and only one of the
 - **npm publishing is manual**, from a maintainer's machine: `npm run release:publish`
   (`scripts/publish-all.sh`). No workflow publishes to npm.
 - **The GitHub Release is automated**: pushing a `v*.*.*` tag runs `.github/workflows/release.yml`,
-  which finds the full CI run of the tagged tree (it tests nothing again) and creates a GitHub
-  Release with generated notes. It attaches no files.
+  which is provenance verification plus a fresh dependency advisory audit; no code retested
+  (`provenance` finds the merged PR's CI run on the tagged tree), then creates a GitHub Release
+  with generated notes. It attaches no files.
 
 ## The nineteen packages
 
@@ -108,38 +109,50 @@ branches.
    ```bash
    npm run release:dry    # must end with "Published: 19  Skipped: 0"
    ```
-6. **Merge and tag**: keep the change's pull request up to date with `main`, then run the full
-   matrix — pushes never run it; `npm run pr:matrix -- <PR number>` does (it marks the PR
-   draft, then ready: the `ready_for_review` event runs the four cells, `release-checks` and
-   `meaning-vectors` on its head) — and merge once `merge-ready` passes. A push after that run removes
-   `merge-ready` from the new head: run `pr:matrix` again. Tag the merge commit and push the tag:
+   The rehearsal needs a clean working tree and says which release checks it skipped (`HEAD`
+   on `origin/main`, the tag, the Release workflow); the real publish (step 7) refuses without
+   them.
+6. **Merge and tag.** A PR is merged only on the repository owner's explicit instruction for that
+   PR: `npm run pr:merge -- <PR number>`. Other contributors open pull requests and push branches
+   only. `pr:merge` refuses a PR that is not open, a draft, a fork's, into another base or not
+   mergeable; disables an auto-merge already enabled; brings the branch up to date with `main`;
+   and enables auto-merge with a merge commit for exactly the head it verified
+   (`--match-head-commit`); that is the one event CI runs on (nothing runs on a push or on `main`), and GitHub
+   merges once `merge-ready` is green on the head. A push to the PR after `pr:merge` leaves the
+   new head without `merge-ready`, so GitHub does not merge it: run `pr:merge` again. The
+   workflows come only from main: a branch never changes `.github/workflows/**` (a `ci/*` branch
+   made with the owner's approval is the one exception), and the pre-push hook and CI's first job
+   refuse it. Once merged, fetch `origin`, verify the PR is `MERGED` and its merge commit is
+   `origin/main`, then tag that commit and push the tag:
    ```bash
    git tag v<version> <merge-sha>
    git push origin v<version>
    ```
-   `release.yml` finds the pull request's run by the tree its cells tested (the artifact
-   `merge-ready` names `tested-tree-<tree>`): GitHub's merge commit of the PR, whose tree
-   (`git rev-parse <sha>^{tree}`) is the merge commit's on `main` when the PR was up to date with
-   `main` when merged. If `main` moved before the merge, the trees differ: dispatch CI with
-   `full=true` on the merge commit (for an existing tag,
-   `gh workflow run ci.yml --ref v<version> -f full=true`), wait for the full run, then rerun
-   Release. It runs no tests of its own; it audits the lockfile again.
+   `release.yml` is provenance verification plus a fresh dependency advisory audit; no code retested (main changes only through checked merges): the
+   `provenance` job below, and an audit of the lockfile
+   (`npm audit --package-lock-only --audit-level=moderate`) — an advisory published since the
+   PR's run stops the release.
 
-   **Trust model.** The evidence comes only from the run of the pull request merged into the
-   tag — a `pull_request` run of `ci.yml` (by workflow id) whose head is the second parent of
-   the tagged merge commit, where a PR into the default branch is merged with the tagged commit
-   as its `merge_commit_sha` and that head as its `head.sha`, so the run's workflow and code are
-   exactly the PR that was reviewed and merged — or from a `workflow_dispatch` run on the tagged
-   commit itself (the workflow of the tagged, reviewed commit). A run of a branch that was not
-   merged, of a stacked PR into another base, or of any other event, is never accepted, whatever
-   tree it tested. Merge with a merge commit (`gh pr merge --merge`): the repository
-   also allows squash and rebase merges, and their commit has no second parent, so the gate
-   fails closed with the dispatch hint — dispatch CI with `full=true` on the tag, then rerun
-   Release.
-7. **Publish to npm**:
+   **Trust model.** The `provenance` job (`scripts/ci/release-gate.ts`) accepts the tag only when
+   the tagged commit is on `main`'s first-parent history; it is the two-parent merge commit of a
+   merged pull request from this repository into `main`, whose head is the tag's second parent;
+   and that head has a successful `ci.yml` `pull_request` run whose four cells (with their tests)
+   and `merge-ready` passed and whose artifact `tested-tree-<tree>` names the tag's tree — the
+   run tested exactly what the tag holds. A squash or rebase merge (no second parent), a tag on
+   another commit, a fork's PR, a stacked PR into another base, or a run of another event, head
+   or tree is refused. The artifact lives 90 days from the CI run, not from the merge (and a
+   repository or organization setting may shorten it): tag while it exists.
+7. **Publish to npm**, once the Release workflow of the tag has passed — from a clean checkout
+   of `main` at the tagged commit:
    ```bash
+   git switch main && git pull --ff-only
    npm run release:publish
    ```
+   Before any package is published, `scripts/ci/publish-gate.ts` refuses — exit `1`, the reason
+   printed, nothing published — unless the working tree is clean, `HEAD` is `origin/main` after
+   `git fetch origin`, `HEAD` carries the tag `v<version of package.json>`, and the newest
+   Release workflow run of that tag on `HEAD` concluded `success`. It guards against an
+   accidental publication, not against a deliberate `npm publish` by hand.
    On the first package a browser window may open for 2FA. If a publish fails (often a dropped
    login: `npm whoami`, `npm login`), re-run: packages already on npm are skipped.
 
@@ -216,15 +229,15 @@ branches.
 
 ## What the workflows check
 
-- `ci.yml` (any PR, manual dispatch; no run on a push to `main` / `develop`). A **light run**
-  (every pull request event but `ready_for_review`, a dispatch with `full=false`) tests the
-  change on Ubuntu / Node 22 only: `npm ci --ignore-scripts`, Biome lint (root and each
-  package's `lint:check`), build, the type-checks (root and each package's `test:check`) and
-  `npm test`; its checks carry a `light · ` prefix and none satisfies the ruleset. A **full run**
-  (`ready_for_review` — `npm run pr:matrix -- <n>` — and a dispatch with `full=true`, the
-  default) runs four cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for
-  what differs between operating systems, Linux for what differs between Node versions — each
-  the light run's steps plus `npm run test:install`; once, in `release-checks` (Ubuntu / Node 22),
+- `ci.yml` (CI runs only when a PR is put to merge — `npm run pr:merge -- <n>` enables
+  auto-merge, the `auto_merge_enabled` event — never on a push, never on `main`, only for this
+  repository's pull requests). First `workflows-from-main`: a PR from a branch not `ci/*` that
+  changes `.github/workflows/` fails the run. Every run is the full run: four
+  cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for what differs between
+  operating systems, Linux for what differs between Node versions — each with `npm ci
+  --ignore-scripts`, Biome lint (root and each package's `lint:check`), build, the type-checks
+  (root and each package's `test:check`), `npm test` and `npm run test:install`; once, in
+  `release-checks` (Ubuntu / Node 22),
   `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of
   all nineteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
   twelve bins' `--version` and `--help`, and the twelve Docker images built from those tarballs
@@ -232,10 +245,11 @@ branches.
   check the ruleset requires —, which fails unless every job passed. The Glama reference images
   (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) are not built in CI:
   they install `core` from npm, so they exist only after the publish (Glama builds them).
-- `release.yml` (tag `v*.*.*`): requires a successful full CI run — of the pull request merged
-  into the tag, or of a dispatch on the tag — that tested the tagged commit's tree (`scripts/ci/release-gate.ts`, by the
-  `tested-tree-<tree>` artifact), and `npm audit --package-lock-only --audit-level=moderate`,
-  then a GitHub Release (`softprops/action-gh-release`, generated notes). It runs no tests.
+- `release.yml` (tag `v*.*.*`): provenance verification plus a fresh dependency advisory audit; no code retested. Provenance (`scripts/ci/release-gate.ts`): the tag is
+  on `main`'s first-parent history, the merge commit of a PR from this repository into `main`, and
+  that PR's head passed `merge-ready` in a `ci.yml` `pull_request` run on the tag's tree (the
+  `tested-tree-<tree>` artifact) — and `npm audit --package-lock-only --audit-level=moderate`,
+  then a GitHub Release (`softprops/action-gh-release`, generated notes).
 
 Every job is capped by `timeout-minutes` (45 for a test job, 10 for the release job), and every
 step gates the run.

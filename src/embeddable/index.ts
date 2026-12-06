@@ -13,6 +13,17 @@
 
 import '../lib/instance.js';
 
+/**
+ * abapGit for an instance: the restrictions the host configured
+ * (`abapGitRestrictions`), and the approved git endpoints with their
+ * credentials (`abapGitEndpoints`), refused at creation with an
+ * `ApprovedEndpointError` when one cannot be an endpoint.
+ */
+export type { AbapGitRestrictionSignal } from '../lib/abapGit/admission.js';
+export {
+  type ApprovedEndpointConfig,
+  ApprovedEndpointError,
+} from '../lib/abapGit/approvedEndpoints.js';
 export { type ActiveTool, activeTools } from '../lib/activeTools.js';
 /**
  * The corrected request header pairs of the systems the process talks to

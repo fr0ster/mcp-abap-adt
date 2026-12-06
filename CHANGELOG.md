@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.3] - 2026-12-06
+
+### Fixed
+
+- **`EmbeddableMcpServer` takes the approved git endpoints of its instance** (`abapGitEndpoints`):
+  the entries of an endpoints file as objects (`url`, `user`, `token`, `aliases`), checked when the
+  instance is created — an entry that cannot be an endpoint throws `ApprovedEndpointError`, naming
+  the entry, never a value. A call whose remote is one of them, or one of its aliases, goes to SAP
+  with that credential; any other goes without one. One list per instance: give each user an
+  instance with theirs. Before, an embedder serving the abapGit tools (`AbapGitHandlersGroup` in its
+  registry) could hand them no credential — the option was `BaseMcpServer`'s alone, and the
+  `x-abapgit-*` headers are read only by the server's own transports — so every call went without
+  one: a remote the git host serves only with a credential (a private repository; a push, as hosts
+  commonly require) could not be reached. `ApprovedEndpointConfig`,
+  `ApprovedEndpointError` and `AbapGitRestrictionSignal` are exported from
+  `@mcp-abap-adt/lib/embeddable`. `HandlerExporter` still hands out no abapGit tool
+  ([HANDLER_EXPORTER](docs/architecture/HANDLER_EXPORTER.md),
+  [AUTHENTICATION](docs/user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)).
+
 ## [26.5.2] - 2026-12-06
 
 ### Fixed

@@ -6,6 +6,22 @@ import type {
   RegisteredTool,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { HandlerContext } from '../../handlers/interfaces.js';
+import {
+  type AbapGitRestrictionSignal,
+  admitAbapGitCall,
+  NO_ABAPGIT_RESTRICTIONS,
+  type RawAdmissionContext,
+  rawAbapGitRefusal,
+} from '../abapGit/admission.js';
+import {
+  type ApprovedEndpoint,
+  type ApprovedEndpointConfig,
+  parseApprovedEndpoints,
+} from '../abapGit/approvedEndpoints.js';
+import { abapGitServed } from '../abapGit/availability.js';
+import { deniedActionIn } from '../abapGit/deniedAction.js';
+import { endpointsOfCall } from '../abapGit/endpointSources.js';
+import { isAbapGitTool } from '../abapGit/tools.js';
 import type { IAccessChecks } from '../access/accessChecks.js';
 import {
   accessCallOf,
@@ -23,6 +39,7 @@ import {
   ServerRefusal,
 } from '../auth/serverRefusal.js';
 import {
+  isBackgroundTool,
   longToolInTheCall,
   withoutBackgroundParameter,
 } from '../backgroundRuns/tools.js';
@@ -49,6 +66,7 @@ import { resourceTools } from '../resources/port.js';
 import {
   exporterCaller,
   exporterRunContext,
+  exporterSystemKey,
   type RunEntry,
 } from '../scriptRuns/exporterContext.js';
 import { captureScriptTools } from '../scriptRuns/front.js';
@@ -66,6 +84,7 @@ import { plainToolAnswer } from '../toolResult.js';
 import { readOnlyToolNames } from '../toolSet.js';
 import { return_error } from '../utils.js';
 import type { BaseHandlerGroup } from './base/BaseHandlerGroup.js';
+import { AbapGitHandlersGroup } from './groups/AbapGitHandlersGroup.js';
 import { DataHandlersGroup } from './groups/DataHandlersGroup.js';
 import { HighLevelHandlersGroup } from './groups/HighLevelHandlersGroup.js';
 import { ReadOnlyHandlersGroup } from './groups/ReadOnlyHandlersGroup.js';
@@ -84,7 +103,7 @@ import type {
   SapEnvironment,
   ToolArgs,
 } from './interfaces.js';
-import { argumentsRefusalOf } from './interfaces.js';
+import { argumentsRefusalOf, schemaOn } from './interfaces.js';
 import { noConnection } from './noConnection.js';
 import { CompositeHandlersRegistry } from './registry/CompositeHandlersRegistry.js';
 import { type CallContext, inStatedScope } from './utils/handlerCall.js';
@@ -98,6 +117,44 @@ class ExportedRuntimeRunHandlersGroup extends RuntimeRunHandlersGroup {
     return super.getHandlers().map((entry) => ({
       ...entry,
       toolDefinition: withoutBackgroundParameter(entry.toolDefinition),
+    }));
+  }
+}
+
+/** How the exporter admits one abapGit call and runs it (`HandlerExporter.admittedAbapGitCall`). */
+type AdmittedAbapGitCall = (
+  entry: HandlerEntry,
+  context: HandlerContext,
+  args: ToolArgs,
+) => ReturnType<HandlerEntry['call']>;
+
+/**
+ * The abapGit tools as the exporter's own paths hand them out
+ * (`includeAbapGit`): each call admitted by the exporter
+ * (`admitAbapGitCall`, the server's admission) before its handler runs, the
+ * admission handed to it as `abapGitAdmission` — one a caller's context
+ * carries is never taken. Link, pull and push without `background`: the
+ * exporter keeps no background runs, as its run tools. A server given
+ * `createRegistry()` admits the calls itself: its registry carries the
+ * plain group (`AbapGitHandlersGroup`).
+ */
+class ExportedAbapGitHandlersGroup extends AbapGitHandlersGroup {
+  constructor(
+    context: HandlerContext,
+    /** `reads`: the reads alone, as `fullReadOnlyToolSet` serves them. */
+    readonly abapGitScope: 'all' | 'reads',
+    private readonly admitted: AdmittedAbapGitCall,
+  ) {
+    super(context, abapGitScope);
+  }
+
+  override getHandlers(): HandlerEntry[] {
+    return super.getHandlers().map((entry) => ({
+      ...entry,
+      toolDefinition: isBackgroundTool(entry.toolDefinition.name)
+        ? withoutBackgroundParameter(entry.toolDefinition)
+        : entry.toolDefinition,
+      call: (context, args) => this.admitted(entry, context, args),
     }));
   }
 }
@@ -345,6 +402,47 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
   includeData?: boolean;
 
   /**
+   * Include the abapGit tools. Off unless stated, like `includeData`:
+   * `true` hands out every abapGit tool (as `fullToolSet`), `'reads'` the
+   * reads alone (as `fullReadOnlyToolSet`); denied actions apply as to any
+   * tool. On the exporter's own paths — the entries of
+   * `getHandlerEntries()`, the tools `registerOnServer()` registers, and a
+   * script run's calls through either — every call is admitted as the
+   * server admits it (`admitAbapGitCall`, the same steps in the same order:
+   * the raw refusals, the system's discovery listing
+   * `/sap/bc/adt/abapgit/repos` (else `abapgit_not_served`), the repository
+   * pre-read, the package check through `accessChecks`, the run-log
+   * pairing, the endpoint binding with `abapGitEndpoints`), on the call's
+   * connection and before the handler runs; a refused call sends nothing
+   * but what its admission read. A script run's `admit` still decides each
+   * call first. Link, pull and push are handed out without `background`:
+   * the exporter keeps no background runs. A server given `createRegistry()`
+   * admits the calls itself, with its own endpoints and restrictions; this
+   * exporter's do not apply there.
+   * @default false
+   */
+  includeAbapGit?: boolean | 'reads';
+
+  /**
+   * The approved git endpoints of the exporter's own paths (as
+   * `EmbeddableMcpServer`'s `abapGitEndpoints`): a call whose remote is one
+   * of them, or one of its trusted aliases, goes to SAP with that
+   * endpoint's credential; any other goes without one. Checked once, here:
+   * an entry that cannot be an endpoint makes the constructor throw an
+   * `ApprovedEndpointError` naming its place (`abapGitEndpoints: endpoint
+   * <n>`), never a value. Absent: none — no call carries a credential.
+   */
+  abapGitEndpoints?: readonly ApprovedEndpointConfig[] | undefined;
+
+  /**
+   * Which access restrictions the host configured, for the abapGit
+   * admission on the exporter's own paths: with an allowed-packages or
+   * allowed-requests entry, link and pull are refused
+   * `abapgit_import_not_allowed`. Absent: none.
+   */
+  abapGitRestrictions?: AbapGitRestrictionSignal | undefined;
+
+  /**
    * The SAP system kind the exporter's own paths serve: the kind every
    * handler `getHandlerEntries()` hands out runs on, the variant a plain
    * registration (`registerOnServer`, `createRegistry().registerAllTools(mcpServer)`)
@@ -461,6 +559,19 @@ export class HandlerExporter {
   private readonly access:
     | { readonly checks: IAccessChecks; readonly readOnly: ReadonlySet<string> }
     | undefined;
+  /** The approved git endpoints of the exporter's own paths (`abapGitEndpoints`). */
+  private readonly abapGitEndpoints: readonly ApprovedEndpoint[];
+  /** The access restrictions the abapGit admission reads (`abapGitRestrictions`). */
+  private readonly abapGitRestrictions: AbapGitRestrictionSignal;
+  /**
+   * Each abapGit tool handed out, its schema on the exporter's kind: what
+   * a denied compact action is read from (`deniedActionIn`), as the server
+   * reads it.
+   */
+  private readonly abapGitSchemas: ReadonlyMap<
+    string,
+    ReturnType<typeof schemaOn>
+  >;
   /** The script runs given, with the read-only tool names their map reads. */
   private readonly scriptRuns: ExporterScriptRuns | undefined;
   /** The script-run tools handed out: none without `scriptRuns`, the denied removed. */
@@ -488,6 +599,12 @@ export class HandlerExporter {
       options?.accessChecks === undefined
         ? undefined
         : { checks: options.accessChecks, readOnly: readOnlyToolNames() };
+    this.abapGitEndpoints =
+      options?.abapGitEndpoints === undefined
+        ? []
+        : parseApprovedEndpoints(options.abapGitEndpoints, 'abapGitEndpoints');
+    this.abapGitRestrictions =
+      options?.abapGitRestrictions ?? NO_ABAPGIT_RESTRICTIONS;
 
     // Create dummy context for group instantiation. A call's real context
     // is given by the server instance (BaseMcpServer.registerHandlers(), via
@@ -548,10 +665,29 @@ export class HandlerExporter {
     if (options?.includeData === true) {
       this.handlerGroups.push(new DataHandlersGroup(dummyContext));
     }
+    // abapGit, opt-in: only when stated. Its calls are checked by their
+    // admission (the package check among its steps), not by the plain
+    // registration's access check: its group states no `accessChecks`.
+    const includeAbapGit = options?.includeAbapGit;
+    if (includeAbapGit === true || includeAbapGit === 'reads') {
+      const { accessChecks: _admitted, ...admittedContext } = dummyContext;
+      this.handlerGroups.push(
+        new ExportedAbapGitHandlersGroup(
+          admittedContext,
+          includeAbapGit === true ? 'all' : 'reads',
+          (entry, context, args) =>
+            this.admittedAbapGitCall(entry, context, args),
+        ),
+      );
+    }
+    // A server given the registry runs the run tools with `background` and
+    // admits the abapGit calls itself: the plain groups there.
     const registryGroups = this.handlerGroups.map((group) =>
       group instanceof ExportedRuntimeRunHandlersGroup
         ? new RuntimeRunHandlersGroup(dummyContext)
-        : group,
+        : group instanceof ExportedAbapGitHandlersGroup
+          ? new AbapGitHandlersGroup(dummyContext, group.abapGitScope)
+          : group,
     );
     // The tool policy also applies to groups a server adds to an exported registry.
     this.filterImplicitGroups = (groups) =>
@@ -566,6 +702,16 @@ export class HandlerExporter {
       registryGroups,
       options?.deniedActions ?? [],
       options,
+    );
+    const abapGitKind = this.abapGitRawKind();
+    this.abapGitSchemas = new Map(
+      this.handlerGroups
+        .flatMap((group) => group.getHandlers())
+        .filter((entry) => isAbapGitTool(entry.toolDefinition.name))
+        .map((entry) => [
+          entry.toolDefinition.name,
+          schemaOn(entry.toolDefinition, abapGitKind),
+        ]),
     );
 
     // The script-run tools, in a group of their own: `getHandlerEntries()`
@@ -928,8 +1074,11 @@ export class HandlerExporter {
   ): HandlerEntry {
     const original = entry.call;
     const access = this.access;
+    // An abapGit call is checked by its admission (`admittedAbapGitCall`),
+    // its package check among its steps — as on the server.
+    const abapGitTool = isAbapGitTool(entry.toolDefinition.name);
     const checked =
-      access === undefined
+      access === undefined || abapGitTool
         ? undefined
         : checkedArgumentsOf(entry.toolDefinition, access.readOnly);
     return {
@@ -939,6 +1088,17 @@ export class HandlerExporter {
         // model's direct call (a signal that never aborts).
         const requestSignal =
           currentRequestSignal() ?? new AbortController().signal;
+        // An abapGit call's raw refusals first, on the arguments as they
+        // came — before the schema, as the server's seam runs them (spec
+        // §4.4); its admission runs them again.
+        if (abapGitTool) {
+          const raw = rawAbapGitRefusal(
+            { tool: entry.toolDefinition.name, args },
+            this.abapGitRestrictions,
+            this.abapGitRawContext(),
+          );
+          if (raw !== undefined) return Promise.resolve(return_error(raw));
+        }
         // The tool's schema first — the one check of a call, the SDK's parse
         // on the other paths: a refused call reaches no scope, no resolver,
         // no access check and no handler. Read on the kind this exporter
@@ -984,6 +1144,67 @@ export class HandlerExporter {
           },
         );
       },
+    };
+  }
+
+  /**
+   * One abapGit call on the exporter's own paths: admitted as the server
+   * admits it (`admitAbapGitCall`, spec §4.3–§4.5, §5.1) on the call's
+   * connection — the raw steps again, availability by the system's
+   * discovery (kept by its system key, `exporterSystemKey`), the R1
+   * pre-read, the package check through `accessChecks`, the run-log
+   * pairing, the endpoint binding with `abapGitEndpoints` — then the
+   * handler, given the admission as `abapGitAdmission` (one the caller's
+   * context carried is replaced). A refusal is the call's answer, in the
+   * words the server answers it; the handler does not run.
+   */
+  private async admittedAbapGitCall(
+    entry: HandlerEntry,
+    context: HandlerContext,
+    args: ToolArgs,
+  ): ReturnType<HandlerEntry['call']> {
+    const signal = currentRequestSignal() ?? new AbortController().signal;
+    const logger = context.logger;
+    const verdict = await admitAbapGitCall(
+      { tool: entry.toolDefinition.name, args },
+      this.abapGitRestrictions,
+      {
+        ...this.abapGitRawContext(),
+        connection: async () => context.connection,
+        served: async (connection) =>
+          abapGitServed(
+            connection,
+            await exporterSystemKey(connection),
+            logger,
+          ),
+        endpoints: () => endpointsOfCall(this.abapGitEndpoints),
+        accessChecks: this.access?.checks,
+        packageReader: () =>
+          lazyPackageReader(async () => context.connection, logger, signal),
+        logger,
+      },
+    );
+    if ('refused' in verdict) return return_error(verdict.refused);
+    // A stop during the admission never invokes the handler.
+    throwIfRequestAborted(signal);
+    return entry.call({ ...context, abapGitAdmission: verdict.admitted }, args);
+  }
+
+  /** The kind the abapGit admission reads: the exporter's `systemType`. */
+  private abapGitRawKind(): 'onprem' | 'cloud' | undefined {
+    const environment = statedEnvironment(this.systemType);
+    return environment === 'cloud'
+      ? 'cloud'
+      : environment === 'onprem'
+        ? 'onprem'
+        : undefined;
+  }
+
+  /** What the abapGit admission's raw steps read of the exporter. */
+  private abapGitRawContext(): RawAdmissionContext {
+    return {
+      kind: this.abapGitRawKind(),
+      deniedAction: deniedActionIn(this.abapGitSchemas),
     };
   }
 

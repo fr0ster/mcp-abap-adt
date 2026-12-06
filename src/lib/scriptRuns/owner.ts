@@ -271,10 +271,10 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * resolves once each ended.
    */
   cutBy(instance: object, by: ScriptRunStoppedBy): Promise<void> {
-    const ends = [...this.runs.values()]
-      .filter((run) => run.instance === instance)
-      .map((run) => (run.stoppable ? run.stop(by) : run.ended));
-    return Promise.all(ends).then(() => undefined);
+    return this.cut(
+      [...this.runs.values()].filter((run) => run.instance === instance),
+      by,
+    );
   }
 
   /**
@@ -284,10 +284,28 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * ended.
    */
   cutSession(key: SessionKey, by: ScriptRunStoppedBy): Promise<void> {
-    const ends = [...this.runs.values()]
-      .filter((run) => run.runs.key === key)
-      .map((run) => (run.stoppable ? run.stop(by) : run.ended));
-    return Promise.all(ends).then(() => undefined);
+    return this.cut(
+      [...this.runs.values()].filter((run) => run.runs.key === key),
+      by,
+    );
+  }
+
+  /**
+   * Stops each of `runs` a stop still changes, joins the others, and once
+   * each ended lets go of those the owner still holds — a record the store
+   * refused to keep (`store_failure`): its session is over, so nothing of it
+   * stays.
+   */
+  private async cut(
+    runs: readonly ScriptRun[],
+    by: ScriptRunStoppedBy,
+  ): Promise<void> {
+    await Promise.all(
+      runs.map((run) => (run.stoppable ? run.stop(by) : run.ended)),
+    );
+    for (const run of runs) {
+      if (this.runs.get(run.handle) === run) this.runs.delete(run.handle);
+    }
   }
 
   /**

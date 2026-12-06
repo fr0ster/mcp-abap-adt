@@ -152,6 +152,29 @@ describe("a run's cleanup", () => {
     assert.equal(await s.owner.get(handle, s.runs), undefined);
   });
 
+  it('the end of its session lets go of a run the store refused to keep: nothing of the session stays in the owner', async () => {
+    for (const end of ['instance', 'session'] as const) {
+      const s = stand();
+      s.store.finishAnswer = 'refused';
+      const mine = { name: 'mine' };
+      const { child } = await running(s, mine);
+      child.done({ n: 1 });
+      await until(() => s.store.finished.length === 1);
+      await turns();
+      assert.equal(s.owner.heldRuns(), 1, `${end}: held with store_failure`);
+      const key = s.runs.key;
+      assert.ok(key !== undefined);
+      await (end === 'instance'
+        ? s.owner.cutBy(mine, 'session_closed')
+        : s.owner.cutSession(key, 'session_closed'));
+      assert.equal(
+        s.owner.heldRuns(),
+        0,
+        `${end}: let go at the session's end`,
+      );
+    }
+  });
+
   it('a refused discard leaves the run readable, owned and discardable again', async () => {
     const s = stand();
     const { handle, child } = await running(s);

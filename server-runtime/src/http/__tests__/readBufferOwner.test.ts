@@ -7,10 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  DEFAULT_READ_BUFFER_MB,
-  InstanceReadBuffer,
-} from '@mcp-abap-adt/lib/embeddable';
+import { InstanceReadBuffer } from '@mcp-abap-adt/lib/embeddable';
 import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
 import { StreamableHttpServer } from '../StreamableHttpServer.js';
 
@@ -30,14 +27,14 @@ const boundOf = (buffer: InstanceReadBuffer | undefined) =>
 const MB = 1024 * 1024;
 
 describe('the read buffer of the pool', () => {
-  it('absent gives one per instance, with the default bound; two instances never share one', () => {
+  it('absent gives one per instance, unbounded; two instances never share one', () => {
     const server = new StreamableHttpServer(new CompositeHandlersRegistry([]));
     const first = instanceOf(server).readBuffer;
     const second = instanceOf(server).readBuffer;
     assert.ok(first instanceof InstanceReadBuffer);
     assert.ok(second instanceof InstanceReadBuffer);
     assert.notEqual(first, second);
-    assert.equal(boundOf(first), DEFAULT_READ_BUFFER_MB * MB);
+    assert.equal(boundOf(first), Number.POSITIVE_INFINITY);
   });
 
   it('the bound given is each instance’s', () => {

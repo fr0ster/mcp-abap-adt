@@ -73,7 +73,7 @@ const isCompact = (kind: ToolSetKind) =>
 const PURPOSE_WORDS =
   "Begins recording the calls of the tools that allow it, ends the recording and sends the recorded calls to SAP together, reads each recorded call's answer by its number.";
 const HANDLE_WORDS =
-  'Over Streamable HTTP the state_handle it gives goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).';
+  'Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).';
 const RECORDABLE_TAIL =
   'recordable: in batch mode a call is recorded under the next number, and its answer comes back under that number after the batch ends.';
 const ELIGIBLE_WORDS = `Recordable: ${RECORDABLE_TAIL.slice('recordable: '.length)}`;

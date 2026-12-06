@@ -206,6 +206,15 @@ export interface CallSite {
       signal: AbortSignal,
     ): Promise<ToolResultLike>;
   };
+  /**
+   * The long session's admission (spec §1.2), before anything is sent: the
+   * answer of a call that may not run where it came — one that creates
+   * state outside a long session, one whose handle names no open long
+   * session —, `undefined` when it runs. Only a Streamable HTTP instance
+   * refuses anything: on stdio and SSE, and in a script run, every call is
+   * inside its long session.
+   */
+  sessionAdmission(entry: HandlerEntry, args: ToolArgs): CallAnswer | undefined;
   /** A tool that works on no connection (`connectionless`). */
   runConnectionless(
     call: HandlerEntry['call'],
@@ -375,6 +384,14 @@ function execute(
 ): Promise<CallAnswer> {
   const declared = tool.stateHandleDeclared;
   return site.track(name, async (signal): Promise<CallAnswer> => {
+    // Outside a long session a call that creates state is refused, and a
+    // handle that names none is not run as a call without one (spec §1.2):
+    // before anything else, a connection included.
+    const outside = site.sessionAdmission(
+      tool.entry,
+      declared ? withoutStateHandle(args) : args,
+    );
+    if (outside !== undefined) return outside;
     if (name === 'ExecuteReadEnvelope') {
       const reserved = site.envelopes.reserve(args.envelope_handle);
       if ('refused' in reserved) {

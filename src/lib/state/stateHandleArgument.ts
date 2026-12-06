@@ -9,7 +9,7 @@ import type { ToolArgs } from '../handlers/interfaces.js';
 
 /** The declared argument's description (spec §1). */
 export const STATE_HANDLE_ARGUMENT_WORDS =
-  'The state_handle a long session, a lock or a batch answered: the call runs on the server instance that holds that state. Without it the call runs on a new instance.';
+  'The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.';
 
 /**
  * The arguments a tool that does not declare `state_handle` receives: those

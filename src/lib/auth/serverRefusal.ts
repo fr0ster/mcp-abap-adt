@@ -27,6 +27,7 @@ export type ServerRefusalCode =
   | 'resource_store_unavailable'
   | 'resource_not_available'
   | 'resource_kind_mismatch'
+  | 'resource_too_large'
   | 'script_owner_unknown'
   | 'script_tool_name_conflict'
   | 'script_tools_unavailable'
@@ -56,6 +57,8 @@ export type ServerRefusalCode =
   | 'envelope_not_recordable'
   | 'envelope_node_structure'
   | 'long_session_unavailable'
+  | 'long_session_required'
+  | 'state_unavailable'
   | 'connection_provider_failed'
   | 'no_connection'
   | 'abapgit_not_served'
@@ -196,31 +199,24 @@ export const BACKGROUND_RUNS_UNAVAILABLE_WORDS =
   'background runs are not available here: the host gave this server no store for them';
 
 /**
- * `background_runs_unavailable` on an injected connection that answers no
- * URL (RFC) when the host stated no `system`: a run is kept only for a
- * caller whose system is known.
- */
-export const BACKGROUND_RUNS_NO_SYSTEM_WORDS =
-  'background runs are not available here: the connection the host gave answers no URL, and the host stated no `system` (EmbeddableMcpServerOptions.system) to identify the system a run is kept for';
-
-/**
- * A `run_handle` that names no background run of the caller's: unknown or
- * someone else's — the same words for each.
+ * A `run_handle` that names no background run of the caller's long session:
+ * unknown or another session's — the same words for each.
  */
 export const BACKGROUND_RUN_NOT_AVAILABLE_WORDS =
-  'no background run of yours with this run_handle is available';
+  'no background run of this session with this run_handle is available';
 
 /** A discard of a run still running: it cannot be stopped. */
 export const BACKGROUND_RUN_RUNNING_WORDS =
   'this background run is still running and cannot be discarded here: a started code run runs to its end; discard it once it has finished';
 
 /**
- * A script run whose owner has no system (spec §5.1): an injected connection
- * that answers no URL while the host stated no `system`, or no connection at
- * all — a run is kept only for a known system. Nothing was reserved.
+ * A script run whose starting connection names no system (spec §2.2, §5):
+ * an injected connection that answers no URL while the host stated no
+ * `system`, or no connection at all — the run's connection identity cannot
+ * be established. Nothing was reserved.
  */
 export const SCRIPT_RUNS_UNAVAILABLE_WORDS =
-  'script runs are not available here: the system a run would be kept for is not known (the connection the host gave answers no URL and the host stated no system, or there is no connection); nothing was reserved';
+  'script runs are not available here: the system of the connection a run would start from is not known (the connection the host gave answers no URL and the host stated no system, or there is no connection); nothing was reserved';
 
 /**
  * `fresh_connection_unavailable` on the exporter paths (spec §8.1): the
@@ -239,30 +235,46 @@ export const SCRIPT_TOOLS_UNAVAILABLE_WORDS =
   "the embedder's tools could not be listed, or a name is empty or repeated; the run did not start";
 
 /**
- * A script run whose owner has no user (spec §5.1): the SAP user the session
- * authenticates as could not be established, or the embedder stated no
- * principal for the session. Nothing was reserved.
+ * A script run whose starting connection names no SAP user (spec §2.2, §5):
+ * the user the session authenticates as could not be established, so the
+ * run's own connection could not be checked against it. Nothing was
+ * reserved.
  */
 export const SCRIPT_OWNER_UNKNOWN_WORDS =
-  'script runs are kept only for a known user: the SAP user this session authenticates as could not be established (or the host stated no principal for this session); nothing was reserved';
+  "script runs start only from a known SAP user: the SAP user this session authenticates as could not be established, so the run's own connection could not be checked against it; nothing was reserved";
 
 /**
- * A handle that names no script run of the caller's: unknown, someone
- * else's or no handle at all — the same words for each.
+ * A handle that names no script run of the caller's long session: unknown,
+ * another session's or no handle at all — the same words for each.
  */
 export const SCRIPT_RUN_NOT_AVAILABLE_WORDS =
-  'no script run of yours with this handle is available';
+  'no script run of this session with this handle is available';
 
 /** A discard of an ended script run the store refused: nothing changed. */
 export const SCRIPT_RUN_DISCARD_FAILED_WORDS =
   'the store refused to discard this script run: it stays readable and can be discarded again';
 
 /**
- * A script run beyond the caller's limit (reserved, starting, running and
- * kept): the limit, and the tool that discards an ended run.
+ * A resource whose text is larger than the store's bound of one resource
+ * (spec §3.3): the bound in MiB and the setting that raises it.
  */
-export function scriptRunLimitWords(limit: number, stopTool: string): string {
-  return `script run refused: you hold ${limit} script runs (starting, running and kept), the limit; discard an ended one with ${stopTool} first; nothing was reserved`;
+export function resourceTooLargeWords(maxMegabytes: number): string {
+  return `the resource text is larger than ${maxMegabytes} MiB, the bound of one resource; the server's operator raises it with --resource-max-mb (MCP_RESOURCE_MAX_MB, YAML resources.max-mb); nothing was stored`;
+}
+
+/**
+ * The words of a run refused at its session's limit (spec §5): the runs of
+ * one long session that are executing — a script run from its reservation
+ * until it ends, a background run from its start until its finish — in one
+ * store. Kept answers count nothing.
+ */
+function runLimitWords(limit: number): string {
+  return `${limit} runs are executing in this session; wait for one to end or stop one`;
+}
+
+/** A script run beyond its session's limit (`script_run_limit`). */
+export function scriptRunLimitWords(limit: number): string {
+  return runLimitWords(limit);
 }
 
 /**
@@ -307,15 +319,9 @@ export const SYSTEM_USER_UNKNOWN_WORDS =
 export const INSTANCE_CLOSED_WORDS =
   'the server instance is closed: no new connection is opened for it';
 
-/**
- * A background run beyond the caller's limit (running plus kept): the
- * limit, and the tool that removes a finished run's answer.
- */
-export function backgroundRunLimitWords(
-  limit: number,
-  discardTool: string,
-): string {
-  return `background run refused: you hold ${limit} background runs (running and kept), the limit; discard a finished one with ${discardTool} first`;
+/** A background run beyond its session's limit (`background_run_limit`). */
+export function backgroundRunLimitWords(limit: number): string {
+  return runLimitWords(limit);
 }
 
 /**
@@ -339,6 +345,13 @@ export const VARIANT_NOT_SERVED_WORDS =
 /** The batch tools on an instance whose host gave it no batch owner (`batch`). */
 export const BATCH_MODE_UNAVAILABLE_WORDS =
   'batch mode is not available here: the host gave this server none';
+
+/**
+ * A call that creates caller-visible state, made over Streamable HTTP
+ * without a long session's handle (spec §1.2): refused, nothing sent.
+ */
+export const LONG_SESSION_REQUIRED_WORDS =
+  'open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle';
 
 /**
  * The session tools on an instance whose host keeps no long session for it
@@ -504,6 +517,7 @@ type WordedCode =
   | 'destination_refused'
   | 'background_run_limit'
   | 'script_run_limit'
+  | 'resource_too_large'
   | 'batch_not_recordable'
   | 'batch_other_kind'
   | 'batch_parts_mismatch'
@@ -550,6 +564,13 @@ export function noConnectionWords(cause: ConnectionCauseCode): string {
   return noConnectionText(cause);
 }
 
+/**
+ * A store operation under a session key that is not live (spec §2.3, §2.4):
+ * its long session has ended — above all a run's own call after the session
+ * that started it ended.
+ */
+export const STATE_ENDED_WORDS = 'the session this run belonged to has ended';
+
 const WORDS: Readonly<Record<FixedCode, string>> = {
   inspection_only: INSPECTION_ONLY_WORDS,
   fresh_connection_unavailable: FRESH_CONNECTION_UNAVAILABLE_WORDS,
@@ -562,7 +583,7 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   script_runs_unavailable: SCRIPT_RUNS_UNAVAILABLE_WORDS,
   resource_store_unavailable:
     'resource storage is unavailable or refused the operation',
-  resource_not_available: 'no resource of yours is available at this URI',
+  resource_not_available: 'no resource is available to you at this URI',
   resource_kind_mismatch: 'script_uri must name a resource of kind script',
   script_owner_unknown: SCRIPT_OWNER_UNKNOWN_WORDS,
   script_tool_name_conflict: SCRIPT_TOOL_NAME_CONFLICT_WORDS,
@@ -585,6 +606,8 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   envelopes_unavailable: ENVELOPES_UNAVAILABLE_WORDS,
   envelope_unavailable: ENVELOPE_UNAVAILABLE_WORDS,
   long_session_unavailable: LONG_SESSION_UNAVAILABLE_WORDS,
+  long_session_required: LONG_SESSION_REQUIRED_WORDS,
+  state_unavailable: STATE_ENDED_WORDS,
   connection_provider_failed: CONNECTION_PROVIDER_FAILED_WORDS,
   abapgit_not_served: ABAPGIT_NOT_SERVED_WORDS,
   support_read_not_served: SUPPORT_READ_NOT_SERVED_WORDS,
@@ -620,7 +643,8 @@ export class ServerRefusal extends Error {
    * `destination_refused` in vetted words: a parameter's label and the
    * user's own input (a path they gave) — never a file's content.
    * `background_run_limit` in `backgroundRunLimitWords`;
-   * `script_run_limit` in `scriptRunLimitWords`.
+   * `script_run_limit` in `scriptRunLimitWords`;
+   * `resource_too_large` in `resourceTooLargeWords`.
    * `batch_not_recordable` in `batchNotRecordableWords` or
    * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
@@ -630,11 +654,6 @@ export class ServerRefusal extends Error {
    * refusal in `accessRefusalWords`.
    */
   constructor(code: WordedCode, words: string);
-  /** `background_runs_unavailable` for an injected connection with no system known. */
-  constructor(
-    code: 'background_runs_unavailable',
-    words: typeof BACKGROUND_RUNS_NO_SYSTEM_WORDS,
-  );
   /** `fresh_connection_unavailable` on the exporter paths, in their own words. */
   constructor(
     code: 'fresh_connection_unavailable',
@@ -646,13 +665,12 @@ export class ServerRefusal extends Error {
     const text =
       code === 'no_connection'
         ? noConnectionText(words ?? '')
-        : ((code === 'background_runs_unavailable' ||
-              code === 'fresh_connection_unavailable') &&
-              words !== undefined) ||
+        : (code === 'fresh_connection_unavailable' && words !== undefined) ||
             code === 'destination_refused' ||
             code === 'system_type_conflict' ||
             code === 'background_run_limit' ||
             code === 'script_run_limit' ||
+            code === 'resource_too_large' ||
             code === 'batch_not_recordable' ||
             code === 'batch_other_kind' ||
             code === 'batch_parts_mismatch' ||

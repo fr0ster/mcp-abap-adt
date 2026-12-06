@@ -131,8 +131,8 @@ async function following<T, U>(
 
 /**
  * The one-line success builder every combinator in this file that manufactures
- * its own `IAdtResponse` needs — `pair` for its joined tuple, `newTraceAfter`
- * (`newTrace.ts`) for the id it found or the `undefined` it didn't. Lifted out
+ * its own `IAdtResponse` needs — `pair` for its joined tuple, the class run for its
+ * answer. Lifted out
  * here rather than writing a third copy: the failing `getError` sentinel is
  * the one thing worth keeping identical across every caller.
  */

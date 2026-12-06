@@ -19,7 +19,6 @@ import {
 } from '../../../lib/scriptRuns/run';
 import {
   type FakeChild,
-  OWNER,
   realRunner,
   type Stand,
   stand,
@@ -59,7 +58,7 @@ describe('a script run ends', () => {
     const started = await s.owner.start(s.input('while (true) {}'));
     assert.ok('handle' in started);
     assert.equal(started.state, 'running');
-    const stopped = await s.owner.stop(started.handle, OWNER, 'stop');
+    const stopped = await s.owner.stop(started.handle, s.runs, 'stop');
     assert.deepEqual(stopped, { handle: started.handle, state: 'stopped' });
     // Its exit was seen: the owner owns no child.
     assert.equal(s.owner.liveChildren(), 0);
@@ -69,7 +68,7 @@ describe('a script run ends', () => {
       () => process.kill(pid, 0),
       (error: NodeJS.ErrnoException) => error.code === 'ESRCH',
     );
-    const kept = await s.owner.get(started.handle, OWNER);
+    const kept = await s.owner.get(started.handle, s.runs);
     assert.equal(kept?.state, 'stopped');
     assert.equal(kept?.stopped_by, 'stop');
   });
@@ -77,12 +76,12 @@ describe('a script run ends', () => {
   it('a stop in running kills the child and records stopped', async () => {
     const s = stand();
     const { handle, child } = await running(s);
-    assert.deepEqual(await s.owner.stop(handle, OWNER, 'stop'), {
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
       handle,
       state: 'stopped',
     });
     assert.deepEqual(child.kills, ['SIGKILL']);
-    const kept = await s.owner.get(handle, OWNER);
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'stopped');
     assert.equal('result' in (kept ?? {}), false);
   });
@@ -91,14 +90,14 @@ describe('a script run ends', () => {
     const s = stand();
     const { handle, child } = await running(s);
     child.windowsKill = true;
-    assert.deepEqual(await s.owner.stop(handle, OWNER, 'stop'), {
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
       handle,
       state: 'stopped',
     });
     // One kill taken; the cleanup awaited the exit instead of killing again.
     assert.deepEqual(child.kills, ['SIGKILL']);
     assert.equal(s.owner.liveChildren(), 0);
-    const kept = await s.owner.get(handle, OWNER);
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'stopped');
     assert.equal('cleanup_failures' in (kept ?? {}), false);
   });
@@ -111,7 +110,7 @@ describe('a script run ends', () => {
     const signal = s.seen[0]?.signal;
     assert.ok(signal !== undefined);
     assert.equal(signal.aborted, false);
-    const stopped = await s.owner.stop(handle, OWNER, 'stop');
+    const stopped = await s.owner.stop(handle, s.runs, 'stop');
     assert.deepEqual(stopped, { handle, state: 'stopped' });
     // Its signal aborted: cut where the admission function can cut it.
     assert.equal(signal.aborted, true);
@@ -136,11 +135,11 @@ describe('a script run ends', () => {
     await until(() => child.exitCode !== null);
     // Finishing: the in-flight call holds the cleanup.
     assert.equal(s.store.finished.length, 0);
-    assert.deepEqual(await s.owner.stop(handle, OWNER, 'stop'), {
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
       handle,
       state: 'stopped',
     });
-    const kept = await s.owner.get(handle, OWNER);
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'stopped');
     assert.deepEqual(kept?.result, { answer: 42 });
     assert.deepEqual(kept?.log, ['last line']);
@@ -159,7 +158,7 @@ describe('a script run ends', () => {
     assert.equal(s.store.finished.length, 0);
     s.gate.resolve();
     await until(() => s.store.finished.length === 1);
-    const kept = await s.owner.get(handle, OWNER);
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'finished');
     assert.equal(kept?.result, 'result');
     assert.equal(kept?.calls, 1);
@@ -175,16 +174,16 @@ describe('a script run ends', () => {
     const first = stand();
     const a = await running(first);
     a.child.done(7);
-    const joined = await first.owner.stop(a.handle, OWNER, 'stop');
+    const joined = await first.owner.stop(a.handle, first.runs, 'stop');
     assert.deepEqual(joined, { handle: a.handle, state: 'finished' });
-    assert.equal((await first.owner.get(a.handle, OWNER))?.result, 7);
+    assert.equal((await first.owner.get(a.handle, first.runs))?.result, 7);
     // The stop first: the end that follows changes nothing.
     const second = stand();
     const b = await running(second);
-    const stopping = second.owner.stop(b.handle, OWNER, 'stop');
+    const stopping = second.owner.stop(b.handle, second.runs, 'stop');
     b.child.say({ type: 'done', result: 7, log: [] });
     assert.deepEqual(await stopping, { handle: b.handle, state: 'stopped' });
-    const kept = await second.owner.get(b.handle, OWNER);
+    const kept = await second.owner.get(b.handle, second.runs);
     assert.equal(kept?.state, 'stopped');
     assert.equal('result' in (kept ?? {}), false);
   });
@@ -192,14 +191,14 @@ describe('a script run ends', () => {
   it('a second stop joins the first: one record, the first stop decides stopped_by', async () => {
     const s = stand();
     const { handle } = await running(s);
-    const one = s.owner.stop(handle, OWNER, 'stop');
+    const one = s.owner.stop(handle, s.runs, 'stop');
     const two = s.owner.cutBy(s.instance, 'session_closed');
-    const three = s.owner.stop(handle, OWNER, 'stop');
+    const three = s.owner.stop(handle, s.runs, 'stop');
     assert.deepEqual(await one, { handle, state: 'stopped' });
     await two;
     assert.deepEqual(await three, { handle, state: 'stopped' });
     assert.equal(s.store.finished.length, 1);
-    assert.equal((await s.owner.get(handle, OWNER))?.stopped_by, 'stop');
+    assert.equal((await s.owner.get(handle, s.runs))?.stopped_by, 'stop');
   });
 
   it('a crash of the child ends the run failed, naming its exit', async () => {
@@ -207,7 +206,7 @@ describe('a script run ends', () => {
     const { handle, child } = await running(s);
     child.exit(null, 'SIGSEGV');
     await until(() => s.store.finished.length === 1);
-    const kept = await s.owner.get(handle, OWNER);
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'failed');
     assert.deepEqual(kept?.error, {
       message: childEndedWords(null, 'SIGSEGV'),
@@ -219,7 +218,7 @@ describe('a script run ends', () => {
     const { handle, child } = await running(s);
     child.say({ type: 'call', id: 1, name: 'Echo' });
     await until(() => s.store.finished.length === 1);
-    const kept = await s.owner.get(handle, OWNER);
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'failed');
     assert.deepEqual(kept?.error, { message: MALFORMED_CHILD_MESSAGE_WORDS });
     assert.deepEqual(child.kills, ['SIGKILL']);
@@ -232,7 +231,7 @@ describe('a script run ends', () => {
     await until(() => s.events.includes('tool Wait'));
     child.call(2, 'Echo', { text: 'two' });
     await until(() => s.store.finished.length === 1);
-    assert.deepEqual((await s.owner.get(handle, OWNER))?.error, {
+    assert.deepEqual((await s.owner.get(handle, s.runs))?.error, {
       message: MALFORMED_CHILD_MESSAGE_WORDS,
     });
     assert.equal(s.events.includes('tool Echo two'), false);
@@ -251,13 +250,13 @@ describe('a script run ends', () => {
         content: [{ type: 'text', text: 'hello' }],
       },
     });
-    const answer = await s.owner.get(handle, OWNER);
+    const answer = await s.owner.get(handle, s.runs);
     assert.equal(answer?.state, 'running');
     assert.equal(answer?.calls, 1);
     assert.deepEqual(answer?.log, ['before the call']);
     child.done();
     await until(() => s.store.finished.length === 1);
-    const kept = await s.owner.get(handle, OWNER);
+    const kept = await s.owner.get(handle, s.runs);
     assert.equal(kept?.state, 'finished');
     assert.equal('result' in (kept ?? {}), false);
   });

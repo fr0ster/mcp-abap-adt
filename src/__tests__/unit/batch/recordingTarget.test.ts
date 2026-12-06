@@ -21,6 +21,7 @@ import {
   type RecordingTarget,
 } from '../../../lib/batch/recorder';
 import type { SessionKind } from '../../../lib/batch/sessionKind';
+import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import { rejectionOf } from '../../helpers/assertions';
 
 /** A target that keeps every request as a pending part, answered by `answer`. */
@@ -127,7 +128,7 @@ describe('the recorder over a RecordingTarget', () => {
 
   it("an envelope's record lives on the envelope itself, not beside it", () => {
     const owner = new InstanceEnvelopes({ keepRawParts: false });
-    const envelope = owner.create({ context: {} });
+    const envelope = owner.create(new LiveSessionKeys().begin());
     assert.equal(recordOf(envelope), envelope.record);
   });
 });

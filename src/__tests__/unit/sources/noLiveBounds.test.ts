@@ -76,6 +76,9 @@ const RETRY_REMAINDER = [
 const FEED_REMAINDER = [
   'src/__tests__/integration/readOnly/system/RuntimeProfilingAndDumpsHandlers.test.ts#delay',
   'src/__tests__/integration/readOnly/system/RuntimeProfilingAndDumpsHandlers.test.ts#runs the shared program under the profiler and gets the id of its trace (on-prem)',
+  // The class run's trace, found by its object name (owner, 2026-12-06): SAP
+  // writes it after the run, as for the program.
+  'src/__tests__/integration/readOnly/system/RuntimeProfilingAndDumpsHandlers.test.ts#runs the shared class under the profiler and finds its trace by the object name',
   'src/__tests__/integration/readOnly/system/RuntimeProfilingAndDumpsHandlers.test.ts#should create dump by division by zero and read/analyze created dump',
 ];
 /**

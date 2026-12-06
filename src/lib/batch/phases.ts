@@ -16,12 +16,15 @@
  *   recorded by a header-taking call (`withAdtHeaders`) goes in with the
  *   system's kept pair, else the operation's default. Right after the
  *   envelope answered, before any answer reaches its read, the parts SAP
- *   answered `406`/`415` go in one envelope of their own — only those parts,
+ *   answered `415`, or `406` to a `GET`/`HEAD` (the method the part's
+ *   failure carries), go in one envelope of their own — only those parts,
  *   each recorded again by the same member call with the corrected pair
- *   (`correctedPair`), kept for the system. One round: what the correction
- *   envelope answers is the call's answer, whatever it is. A `406`/`415`
- *   naming nothing, or naming what the part sent, is the part's answer; so
- *   is a part no header-taking call recorded.
+ *   (`headerCorrection`), kept for the system. One round: what the
+ *   correction envelope answers is the call's answer, whatever it is. A
+ *   `406` to any other method, or to a part whose failure carries none,
+ *   is the part's answer, its corrected pair kept. A `406`/`415` naming
+ *   nothing, or naming what the part sent, is the part's answer; so is a
+ *   part no header-taking call recorded.
  * - Each item records through its own view of the batch connection, which
  *   signals its first request; the envelope is sent once every item has
  *   recorded or settled without recording. A request recorded once the
@@ -58,7 +61,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { HandlerContext } from '../../handlers/interfaces';
 import { adtCallScope, type HeaderInvocation } from '../adtHeaders/scope';
-import { correctedPair } from '../adtHeaders/withAdtHeaders';
+import { headerCorrection, thrownMethod } from '../adtHeaders/withAdtHeaders';
 import { appendAll } from '../appendAll';
 import { failureOf, readOwn } from '../auth/failures';
 import {
@@ -296,10 +299,12 @@ function settledOf(answer: Promise<IAdtWireResponse>): Promise<PartAnswer> {
 
 /**
  * The format correction of a phase whose envelope answered: every call one
- * of whose parts SAP answered `406`/`415` naming what its pair did not send
- * is recorded again — the same member call, with the corrected pair (kept
- * for the system) — in one envelope of its own; that call's answer there is
- * its answer (`HeaderInvocation.redo`). One round; nothing else is sent.
+ * of whose parts SAP answered `415`, or `406` to a `GET`/`HEAD`, naming what
+ * its pair did not send is recorded again — the same member call, with the
+ * corrected pair (kept for the system) — in one envelope of its own; that
+ * call's answer there is its answer (`HeaderInvocation.redo`). A `406` to
+ * another method, or to none, keeps its pair and is the part's answer. One
+ * round; nothing else is sent.
  */
 async function correctPhaseParts(
   context: HandlerContext,
@@ -316,10 +321,20 @@ async function correctPhaseParts(
   firsts.forEach((first, at) => {
     const invocation = parts[at]?.invocation;
     if (invocation === undefined || first.ok || seen.has(invocation)) return;
-    const pair = correctedPair(first.error, invocation.sent);
-    if (pair === undefined) return;
+    // The part's failure carries its own request (adt-clients 49.1.1).
+    const correction = headerCorrection(
+      first.error,
+      thrownMethod(first.error),
+      invocation.sent,
+    );
+    if (correction === undefined) return;
+    if (!correction.resend) {
+      // Kept for the system; the part's answer is the call's answer.
+      invocation.port?.remember(invocation.operation, correction.pair);
+      return;
+    }
     seen.add(invocation);
-    corrected.push({ invocation, pair });
+    corrected.push({ invocation, pair: correction.pair });
   });
   if (corrected.length === 0) return { answers: [] };
   // The corrected calls' requests, recorded first and sent only once their

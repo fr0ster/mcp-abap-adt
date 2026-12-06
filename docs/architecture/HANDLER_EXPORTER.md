@@ -303,19 +303,33 @@ const server = new EmbeddableMcpServer({
 
 ## Script runs
 
-New in 26.3.0. `scriptRuns` (`{ owner, tools, freshConnection? }`) makes `getHandlerEntries()` hand
+New in 26.3.0. `scriptRuns` (`{ owner, tools, freshConnection?, keys? }`) makes `getHandlerEntries()` hand
 out `RunScript`, `StopScript` and `GetScriptRun`, `registerOnServer()` register them, and a server
 instance given `createRegistry()` serve them; absent, none of these carries a script tool, as before.
 A script's calls go through the same wrapped entries a model's call does, behind the library's
-exclusions and the strategy (`tools`: `admit`, optionally the embedder's own tools). Runs are bound
-to no session: they end by their result, `StopScript` or the host's `owner.killAll()`.
+exclusions and the strategy (`tools`: `admit`, optionally the embedder's own tools).
+
+**Sessions (26.5.1).** Each `registerOnServer(server)` and each `getHandlerEntries()` call is one
+long session, with a session key minted in `keys` (a `LiveSessionKeys` the embedder gives, which
+must hold `owner.store` and `owner.resources`; absent, the exporter makes its own over them). The
+runs started through that server or entry list are that session's alone: no other server, entry
+list or SAP user sees them, and the 16 counts the runs executing in it. The session ends when the
+server closes (its protocol's `onclose`, chained after one set before; an `onclose` set later
+replaces the hook) or at `exporter.endSession(server | entries)`: its key is retired — every run
+call of it is refused `state_unavailable` from then on —, its executing runs stopped
+(`stopped_by: 'session_closed'`), then every record of it dropped. `endSession` is idempotent and
+never rejects; a second `registerOnServer` on the same server reuses its key. Entries from
+`getHandlerEntries()` live until `endSession(entries)`: call it when the consumer's session ends,
+or their runs and records stay until `owner.killAll()`. Before 26.5.1 runs were bound to no
+session and any channel of the same owner read them.
 `createRegistry().registerAllTools()` on a plain `McpServer` registers none. Everything else — the
 strategy's contract, the embedder's tools, the owner, the connection factory, the shutdown, the
 migration from `EmbeddableMcpServer`'s deprecated option — is in
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 
-An `EmbeddableMcpServer` can serve `ReadResource` and `WriteResource` when its script owner
-has an `IResourceStore` from `@mcp-abap-adt/lib/resources`. See the
+An `EmbeddableMcpServer` can serve `ReadResource`, `WriteResource`, `ListResources` and
+`DiscardResource` when its script owner has an `IResourceStore` from
+`@mcp-abap-adt/lib/resources`. See the
 [resource contract](../../src/embeddable/docs/ARCHITECTURE.md#script-resources) for how to supply a store.
 
 ## SearchSource's strategies
@@ -422,9 +436,13 @@ nothing is passed, and adt-clients sends CRLF, which every release reads
 An embedder that serves the core sets gives each instance its own owner of
 the read envelopes: `EmbeddableMcpServer`'s `envelopes` option, `new
 InstanceEnvelopes({ keepRawParts, openEnvelopes })` — never shared between
-instances. `openEnvelopes` is the consumer's bound on the envelopes one
-instance holds open (a positive whole number, else the owner's constructor
-throws; absent, no bound). Without an owner the envelope tools, and every
+instances. An envelope belongs to the long session that created it, by its
+session key alone (26.5.1; the credential-header digest is gone), and
+`CreateReadEnvelope` outside a long session is refused
+`long_session_required` — an embedder whose instance has a `LongSession`
+opens it (`SessionOpen`) first. `openEnvelopes` is the consumer's bound on the
+envelopes one long session holds open (a positive whole number, else the
+owner's constructor throws; absent, no bound). Without an owner the envelope tools, and every
 read given an `envelope_handle`, answer `envelopes_unavailable`. See
 [Envelopes in the core binaries](../user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 
@@ -452,7 +470,7 @@ import {
   InstanceReadBuffer,
 } from "@mcp-abap-adt/lib/embeddable";
 
-// Once per long session (one SAP user's):
+// Once per long session (one SAP user's); without maxMegabytes it is unbounded:
 const sessionBuffer = new InstanceReadBuffer({ maxMegabytes: 64 });
 const sessionScope = sessionBuffer.scope(sessionKey);
 

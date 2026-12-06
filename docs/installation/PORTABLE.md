@@ -115,8 +115,8 @@ loaded, and start without the line a second copy stops them with.
 
 **No script runs.** A portable build lists no `RunScript` / `HandlerScriptRun` tool: a script runs in a
 child process of its own from a runner file and a QuickJS module on disk, which one executable does not
-carry. The server says so once on stderr at start. The associated `WriteResource` and `ReadResource`
-tools are also absent in this build. Install the server from npm to run scripts
+carry. The server says so once on stderr at start. The associated resource tools
+(`WriteResource`, `ReadResource`, `ListResources`, `DiscardResource`) are also absent in this build. Install the server from npm to run scripts
 ([Script runs](../user-guide/SCRIPT_RUNS.md)).
 
 Unpack the archive anywhere and start it as an MCP client would start the npm server:

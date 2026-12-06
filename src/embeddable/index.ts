@@ -25,15 +25,14 @@ export {
 } from '../lib/adtHeaders/AdtHeaderPairs.js';
 /**
  * Background runs of the code-running tools and the listed long reads: the strategy's contract
- * (`IBackgroundRuns`) — where runs and their answers are kept, checked
- * against the caller. lib ships no implementation: a host hands its
+ * (`IBackgroundRuns`) — where runs and their answers are kept, by the key of
+ * the long session that started them (spec §2.2). lib ships no implementation: a host hands its
  * instances its own, or `@mcp-abap-adt/background-runs-memory`'s
  * (`backgroundRuns`). Without one, a code run's `background: true` is
  * refused, and a listed long tool answers its result in the call.
  */
 export type {
   BackgroundRunAnswer,
-  BackgroundRunCaller,
   BackgroundRunDiscarded,
   BackgroundRunListing,
   BackgroundRunRecord,
@@ -63,10 +62,7 @@ export {
   type RawPart,
   type RecordedCall,
 } from '../lib/batch/InstanceBatch.js';
-export {
-  InstanceEnvelopes,
-  type SessionKey,
-} from '../lib/batch/InstanceEnvelopes.js';
+export { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes.js';
 /**
  * Closing an embedder's own instance when its client closed: the latch of that instance, its connections logged off at once and
  * its calls interrupted in the same tick — no running tool awaited —, its
@@ -97,17 +93,39 @@ export {
   runWithRequestSignal,
   throwIfRequestAborted,
 } from '../lib/requestSignal.js';
-export type {
-  IResourceStore,
-  ResourceInput,
-  ResourceKind,
-  ResourceOwner,
-  ResourceRecord,
-  ResourceReference,
+/**
+ * The resource store's contract (spec §2.2, §3), keyed by the long
+ * session's key, and what a store checks and computes: the input domain,
+ * the bound of one resource and the largest global record on disk.
+ */
+export {
+  DEFAULT_RESOURCE_MAX_MB,
+  type IResourceStore,
+  isResourceMaxMb,
+  MIME_TYPE_MAX_LENGTH,
+  mimeTypeOf,
+  OPERATOR_SCRIPT_URI_PREFIX,
+  RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
+  RESOURCE_KINDS,
+  RESOURCE_MAX_MB_LIMIT,
+  RESOURCE_SCOPES,
+  RESOURCE_URI_LENGTH,
+  RESOURCE_URI_PREFIX,
+  type ResourceInput,
+  type ResourceKind,
+  type ResourceRecord,
+  type ResourceReference,
+  type ResourceScope,
+  type ResourceTooLarge,
+  recordMaxBytes,
+  resourceInputProblem,
+  resourceMaxBytes,
+  resourceMaxMbRefusal,
 } from '../lib/resources/index.js';
 /**
  * Script runs of `RunScript`: the strategy's contract (`IScriptRuns`) — where
- * runs and their answers are kept, checked against the owner — and the
+ * runs and their answers are kept, by the key of the long session that
+ * started them (spec §2.2) — and the
  * runner's (`ScriptRunner`): how a run's child is launched and its messages
  * read. lib ships neither implementation: `@mcp-abap-adt/script-runs` ships
  * both. The host creates one `ScriptRunOwner` from them, hands it to every
@@ -128,7 +146,6 @@ export type {
   ScriptRunDiscarded,
   ScriptRunListing,
   ScriptRunner,
-  ScriptRunOwnerKey,
   ScriptRunOwnerOptions,
   ScriptRunReserved,
   ScriptRunState,
@@ -178,11 +195,9 @@ export { shippedCodeAnalyzer } from '../lib/sourceParts/codeAnalyzer.js';
  * one `InstanceReadBuffer` per long session and hands its scope
  * (`ReadBufferScope`, `buffer.scope(<ReadBufferScopeKey>)`) to every
  * `EmbeddableMcpServer` of the session as `readBuffer`; the binaries'
- * hosts give each instance its own, `DEFAULT_READ_BUFFER_MB` the bound it
- * takes and `readBufferMaker` their maker of it.
+ * hosts give each instance its own, `readBufferMaker` their maker of it.
  */
 export {
-  DEFAULT_READ_BUFFER_MB,
   InstanceReadBuffer,
   type ReadBufferScope,
   type ReadBufferScopeKey,
@@ -193,9 +208,22 @@ export type {
   CodeAnalyzer,
   CodeAnalyzerFactory,
 } from '../lib/sourceParts/types.js';
+/**
+ * The registry of live session keys an embedder creates beside the stores it
+ * shares and hands to its instances (`liveSessionKeys`): each instance's long
+ * session gets a key there, and its close ends that key's state in each store.
+ */
+export {
+  LiveSessionKeys,
+  type LiveSessionKeysOptions,
+  type RetiredSession,
+  type SessionKey,
+  type SessionScopedStore,
+} from '../lib/state/sessionKeys.js';
 export * from './BaseMcpServer.js';
 export * from './ConnectionContext.js';
 export * from './EmbeddableMcpServer.js';
 export * from './IHttpApplication.js';
 export * from './IServerConfig.js';
 export * from './MockAbapConnection.js';
+export { type SessionStoresOf, sessionStoresOf } from './sessionStores.js';

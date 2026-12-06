@@ -129,7 +129,7 @@ const loggedOff = (): (string | undefined)[] =>
  * on ABAP Cloud, its system lookup are that request's waits.
  */
 async function pooled(id: string): Promise<string> {
-  const held = await s.call('HoldState', { id });
+  const held = await s.holdState(id);
   assert.equal(held.isError, false);
   await loseMainSession(held.text);
   return held.text;

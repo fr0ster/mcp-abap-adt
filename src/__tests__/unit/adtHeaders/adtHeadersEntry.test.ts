@@ -76,6 +76,8 @@ describe('the one-shot correction through the subpath', () => {
         headers: {},
         data: `<exc:exception><message>The message content is not acceptable. Accepted content types: ${NEWER}</message></exc:exception>`,
       },
+      // A read: a `406` to a `GET` is answered once more (spec §8).
+      request: { method: 'GET', url: '/sap/bc/adt/read' },
     });
 
   it('a 406 is answered once more with the type SAP named, and the system keeps it, keyed as the server keys it', async () => {

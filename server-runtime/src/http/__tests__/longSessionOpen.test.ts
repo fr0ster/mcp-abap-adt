@@ -4,8 +4,8 @@
  * long session open and answers its `state_handle`; the pool keeps the
  * instance because it now holds state. A call carrying the handle runs on
  * that instance and its held SAP connection: no new connection, no second
- * `systeminformation`, no logoff. Opening on an instance that already holds
- * state (a lock) answers that instance's handle and keeps what it holds.
+ * `systeminformation`, no logoff. A lock is taken inside the session and
+ * answers the session's handle; the session outlives its UNLOCK.
  * Every call goes over real HTTP to the ADT stand-in.
  */
 
@@ -108,16 +108,17 @@ it('opening an open session answers its handle again', async () => {
 
 const LOCK = { object_type: 'CLASS', object_name: 'ZCL_LOCKED' };
 
-it('SessionOpen carrying the handle of an instance holding a lock answers that handle and keeps the lock; the session outlives the UNLOCK', async () => {
-  const locked = await s.call('HandlerLock', LOCK);
+it("a lock taken inside the session answers the session's handle and keeps the lock; the session outlives the UNLOCK", async () => {
+  const session = handleOf((await s.call('SessionOpen', {})).text);
+  const locked = await s.call('HandlerLock', {
+    ...LOCK,
+    state_handle: session,
+  });
   assert.equal(locked.isError, false);
   const { lock_handle: lockHandle, state_handle: stateHandle } = JSON.parse(
     locked.text,
   ) as { lock_handle: string; state_handle: string };
-
-  const opened = await s.call('SessionOpen', { state_handle: stateHandle });
-  assert.equal(opened.isError, false);
-  assert.equal(handleOf(opened.text), stateHandle);
+  assert.equal(stateHandle, session);
   assert.equal(poolSize(), 1);
 
   const unlocked = await s.call('HandlerLock', {

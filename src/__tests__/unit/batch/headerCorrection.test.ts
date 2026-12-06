@@ -7,7 +7,10 @@
  *
  * Real `AdtBatchConnection` and real adt-clients members (`getWhereUsed`);
  * only the connection is a fake, answering every request — an envelope's
- * part or a request outside a batch — from one model of SAP.
+ * part or a request outside a batch — from one model of SAP. A where-used
+ * read is a `POST`, so its `406` is never resent (spec §8): the model here
+ * refuses with `415`, resent whatever the method; the table by method is
+ * `adtHeaders/headerTable.test.ts`.
  */
 
 import assert from 'node:assert/strict';
@@ -41,10 +44,10 @@ import { withinTurns } from '../../helpers/withinTurns';
 
 const OP = 'utils.getWhereUsed';
 const DEFAULT = DEFAULT_ADT_HEADERS[OP];
-const NEWER =
-  'application/vnd.sap.adt.repository.usagereferences.result.v2+xml';
 const NEWER_BODY =
   'application/vnd.sap.adt.repository.usagereferences.request.v2+xml';
+const OTHER_BODY =
+  'application/vnd.sap.adt.repository.usagereferences.request.v3+xml';
 const ITEMS = ['ITEM_A', 'ITEM_B', 'ITEM_C'] as const;
 
 const notAcceptable = (types: string): PartAnswer => ({
@@ -60,10 +63,18 @@ type Sap = (
   contentType: string | undefined,
 ) => PartAnswer;
 
-/** `item_b` serves only `NEWER` as the Accept; every other item any. */
-const acceptsNewer: Sap = (item, accept) =>
-  item === 'item_b' && accept !== NEWER
-    ? notAcceptable(NEWER)
+/** SAP's `415` naming `types` as the Content-Type it takes. */
+const unsupported = (types: string): PartAnswer => ({
+  status: 415,
+  statusText: 'Unsupported Media Type',
+  headers: SAP_EXCEPTION_HEADERS,
+  body: unsupportedMediaTypeBody(types),
+});
+
+/** `item_b` takes only `NEWER_BODY` as the Content-Type; every other item any. */
+const takesNewerBody: Sap = (item, _accept, contentType) =>
+  item === 'item_b' && contentType !== NEWER_BODY
+    ? unsupported(NEWER_BODY)
     : { status: 200, statusText: 'OK', body: `references of ${item}` };
 
 const headerOf = (
@@ -168,7 +179,7 @@ describe("the consumer's bound and a failed correction envelope", () => {
       // The correction envelope (the second request) fails as a whole.
       if (envelopes === 2) throw statusError(500, 'Internal Server Error');
       return partByPart((inner) =>
-        acceptsNewer(
+        takesNewerBody(
           itemOf(inner.url),
           inner.headers.accept,
           inner.headers['content-type'],
@@ -203,7 +214,7 @@ describe("the consumer's bound and a failed correction envelope", () => {
 
 describe('a correction envelope keeps the bound', () => {
   it('bound 1: the corrected call records two parts — nothing past the bound is sent, the answer names both numbers', async () => {
-    const fake = system(acceptsNewer);
+    const fake = system(takesNewerBody);
     const context: HandlerContext = {
       connection: fake.connection,
       logger: undefined,
@@ -222,7 +233,7 @@ describe('a correction envelope keeps the bound', () => {
             { headers },
           );
         // The first round records one part; the redone round two.
-        if (headers.accept === NEWER) {
+        if (headers.contentType === NEWER_BODY) {
           const [a] = await Promise.all([ask(), ask()]);
           return a;
         }
@@ -253,7 +264,7 @@ describe('a corrected part answering 401', () => {
       return partByPart((inner) =>
         envelopes === 2
           ? { status: 401, statusText: 'Unauthorized', body: '' }
-          : acceptsNewer(
+          : takesNewerBody(
               itemOf(inner.url),
               inner.headers.accept,
               inner.headers['content-type'],
@@ -282,8 +293,8 @@ describe('a corrected part answering 401', () => {
 });
 
 describe('the format correction of an internal batch phase', () => {
-  it('only the 406 part is recorded again, by its member with the corrected Accept, in one envelope', async () => {
-    const fake = system(acceptsNewer);
+  it('only the 415 part is recorded again, by its member with the corrected Content-Type, in one envelope', async () => {
+    const fake = system(takesNewerBody);
     const port = new AdtHeaderPairs().forSystem('S1');
     const results = await phase(fake, port);
 
@@ -293,7 +304,7 @@ describe('the format correction of an internal batch phase', () => {
         ['item_b', DEFAULT.accept, DEFAULT.contentType],
         ['item_c', DEFAULT.accept, DEFAULT.contentType],
       ],
-      [['item_b', NEWER, DEFAULT.contentType]],
+      [['item_b', DEFAULT.accept, NEWER_BODY]],
     ]);
     assert.equal(fake.directs.length, 0);
     assert.deepStrictEqual(
@@ -303,10 +314,10 @@ describe('the format correction of an internal batch phase', () => {
   });
 
   it('the answers equal the sequential answers for the same SAP', async () => {
-    const batched = system(acceptsNewer);
+    const batched = system(takesNewerBody);
     const results = await phase(batched, new AdtHeaderPairs().forSystem('S1'));
 
-    const sequential = system(acceptsNewer);
+    const sequential = system(takesNewerBody);
     const context = contextOn(sequential, new AdtHeaderPairs().forSystem('S1'));
     const values: unknown[] = [];
     for (const item of ITEMS) {
@@ -324,45 +335,45 @@ describe('the format correction of an internal batch phase', () => {
   });
 
   it('the corrected pair is kept for the system; a later phase sends it directly', async () => {
-    const fake = system(acceptsNewer);
+    const fake = system(takesNewerBody);
     const port = new AdtHeaderPairs().forSystem('S1');
     await phase(fake, port);
     assert.deepStrictEqual(port.pairFor(OP), {
-      accept: NEWER,
-      contentType: DEFAULT.contentType,
+      accept: DEFAULT.accept,
+      contentType: NEWER_BODY,
     });
 
     await phase(fake, port);
     assert.deepStrictEqual(envelopeParts(fake).slice(2), [
       [
-        ['item_a', NEWER, DEFAULT.contentType],
-        ['item_b', NEWER, DEFAULT.contentType],
-        ['item_c', NEWER, DEFAULT.contentType],
+        ['item_a', DEFAULT.accept, NEWER_BODY],
+        ['item_b', DEFAULT.accept, NEWER_BODY],
+        ['item_c', DEFAULT.accept, NEWER_BODY],
       ],
     ]);
   });
 
   it('a pair corrected outside a batch is sent by a batched part, and one corrected in a batch outside it', async () => {
-    const first = system(acceptsNewer);
+    const first = system(takesNewerBody);
     const port = new AdtHeaderPairs().forSystem('S1');
     await whereUsed(contextOn(first, port))(
       'ITEM_B',
       first.connection as unknown as IAbapConnection,
     );
     assert.deepStrictEqual(
-      first.directs.map((r) => headerOf(r.headers as never, 'accept')),
-      [DEFAULT.accept, NEWER],
+      first.directs.map((r) => headerOf(r.headers as never, 'content-type')),
+      [DEFAULT.contentType, NEWER_BODY],
     );
     await phase(first, port);
     assert.deepStrictEqual(envelopeParts(first), [
       [
-        ['item_a', NEWER, DEFAULT.contentType],
-        ['item_b', NEWER, DEFAULT.contentType],
-        ['item_c', NEWER, DEFAULT.contentType],
+        ['item_a', DEFAULT.accept, NEWER_BODY],
+        ['item_b', DEFAULT.accept, NEWER_BODY],
+        ['item_c', DEFAULT.accept, NEWER_BODY],
       ],
     ]);
 
-    const second = system(acceptsNewer);
+    const second = system(takesNewerBody);
     const other = new AdtHeaderPairs().forSystem('S1');
     await phase(second, other);
     await whereUsed(contextOn(second, other))(
@@ -370,8 +381,8 @@ describe('the format correction of an internal batch phase', () => {
       second.connection as unknown as IAbapConnection,
     );
     assert.deepStrictEqual(
-      second.directs.map((r) => headerOf(r.headers as never, 'accept')),
-      [NEWER],
+      second.directs.map((r) => headerOf(r.headers as never, 'content-type')),
+      [NEWER_BODY],
     );
   });
 
@@ -417,12 +428,10 @@ describe('the format correction of an internal batch phase', () => {
     assert.deepStrictEqual(port.pairFor(OP), DEFAULT);
   });
 
-  it('the correction envelope’s answer is the call’s answer, a second 406 included: one round', async () => {
-    const fake = system((item, accept) =>
+  it('the correction envelope’s answer is the call’s answer, a second 415 included: one round', async () => {
+    const fake = system((item, _accept, contentType) =>
       item === 'item_b'
-        ? {
-            ...notAcceptable(accept === NEWER ? 'application/xml' : NEWER),
-          }
+        ? unsupported(contentType === NEWER_BODY ? OTHER_BODY : NEWER_BODY)
         : { status: 200, statusText: 'OK', body: item },
     );
     const results = await phase(fake, new AdtHeaderPairs().forSystem('S1'));
@@ -432,10 +441,10 @@ describe('the format correction of an internal batch phase', () => {
       value: { ok: boolean; status?: number; data?: string };
     };
     assert.equal(second.value.ok, false);
-    assert.equal(second.value.status, 406);
+    assert.equal(second.value.status, 415);
     // The correction's answer, not the first one.
     const { data } = second.value;
     assert.ok(typeof data === 'string');
-    assert.ok(data.includes('application/xml'));
+    assert.ok(data.includes(OTHER_BODY));
   });
 });

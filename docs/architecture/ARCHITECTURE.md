@@ -368,7 +368,8 @@ injected connection has them made by its first call (`systemBeforeTool`), inside
   lock's ABAP context stays in the session (its `sap-contextid` cookie is kept), the
   calls between run stateless and outside it, and the `UNLOCK` reaches it. At the
   latest the instance's logoff ends it: a logoff releases the session's locks. Over
-  Streamable HTTP the lock is the pooled instance's state: a request on its
+  Streamable HTTP the lock is taken inside a long session (`SessionOpen`; without a
+  `state_handle` it is refused `long_session_required`) and is that session's state: a request on its
   `state_handle` — the `state_handle` argument, or the `x-mcp-state-handle` header — reaches
   the held connection — with that request's credential, in the same SAP session — until the
   `UNLOCK`, until the instance's logoff (a long session's close — `SessionClose`, compact
@@ -498,10 +499,27 @@ saying how a call of it behaves in batch mode: "Recordable: …", "When <argumen
 | Transport | Package | Class | Connection Model | Session Management |
 |:---|:---|:---|:---|:---|
 | stdio | core | `StdioServer` | Kept while the destination's provider is the same | Single persistent session |
-| HTTP | http | `StreamableHttpServer` | Per request, from its headers | Stateless; held state in pooled instances by `state_handle` |
+| HTTP | http | `StreamableHttpServer` | Per request, from its headers | Stateless outside a long session; state only inside one (`SessionOpen`), its pooled instance reached by `state_handle` |
 | SSE | sse | `SseServer` | Per connection, from its opening `GET` | Map by session ID |
 
 All transports extend `BaseMcpServer` which handles handler registration, connection context management, and per-request context injection.
+
+**The long session and its key (26.5.1).** Every instance serves calls in a long session: stdio's
+process, an SSE connection's session, a Streamable HTTP pooled instance from its `SessionOpen` to
+its `SessionClose` or idle bound, an embedder's instance. When it begins the instance takes a
+session key (`SessionKey`, 128 random bits, never shown to a caller, never reused) from the
+host's one live-key registry (`LiveSessionKeys`, `src/lib/state/sessionKeys.ts`, handed to every
+instance as the stores are). Caller-visible state is stored under the key: locks, read envelopes
+(`InstanceEnvelopes`), the debug session, session resources (`IResourceStore`), script runs
+(`IScriptRuns`) and background runs (`IBackgroundRuns`). Every store call goes through the
+registry's one port (`operate`), which refuses a key that is not live (`state_unavailable`) and
+counts the call in flight. The session's end retires the key first, stops its runs, waits for
+store calls in flight, then calls `endSession(key)` on every store; the locks, envelopes and
+debug session end as before. A redraw of `InstanceState`'s handle, or the end of one part (an
+unlock, a debug stop), keeps the key. Over Streamable HTTP each handler entry declares which of
+its calls create state (`createsState`), and the dispatch refuses such a call without a long
+session's handle (`long_session_required`) before anything is sent; the pool keeps an instance
+only while its long session is open.
 
 **The read buffer** (`InstanceReadBuffer`, `src/lib/sourceParts/readBuffer.ts`) keeps — per
 instance in the binaries, per long session for an embedder (the table below) — what the source-parts reads fetched (`GetSourcePart`, `GetObjectOutline`, compact
@@ -520,7 +538,7 @@ the lock SAP's text is the authority its hash is compared with.
 |:---|:---|:---|
 | stdio | one buffer, made at start | the process |
 | SSE | one per SSE connection's instance | the connection |
-| Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
+| Streamable HTTP | one per pooled instance, made with it (the routing server holds none); a call reads through it only while its instance holds state at the call's start — in practice, inside a long session (`readBufferOnlyWhileHolding`) | the kept instance: a long session's calls on one `state_handle`; a one-request call reads whole, with no class metadata request, as in 26.0.0 |
 | embedder | the embedder: one `InstanceReadBuffer` per long session, its scope (`buffer.scope(<session key>)`) handed to every instance of the session as `EmbeddableMcpServer`'s `readBuffer` (or to every call as `HandlerContext.readBuffer`); absent, no buffer | the long session, whatever instances and connections its calls use |
 
 - **One scope per instance, or the session's.** A call reads through `HandlerContext.readBuffer`:
@@ -534,9 +552,11 @@ the lock SAP's text is the authority its hash is compared with.
 - **Only the call's own HTTP connection.** The members factory buffers only `context.connection`
   when it is not RFC; the analyzer's navigation `$batch`, an envelope, batch mode's and read
   envelopes' recorded calls read whole.
-- **No timer, no expiry.** It is not a `StatePart`, so it never keeps an instance alive; a bound in
-  megabytes (`--read-buffer-mb`, default 64; an entry weighs its text, key and `ETag` × 2 bytes plus 256)
-  drops the entries used longest ago first. In the binaries the bound is per instance: N instances
+- **No timer, no expiry.** It is not a `StatePart`, so it never keeps an instance alive. Not
+  set, it has no bound and drops nothing (since 26.5.1; `InstanceReadBuffer`'s `maxMegabytes` is
+  optional, and `DEFAULT_READ_BUFFER_MB` is gone); a bound in megabytes (`--read-buffer-mb`; an
+  entry weighs its text, key and `ETag` × 2 bytes plus 256) drops the entries used longest ago
+  first. In the binaries the bound is per instance: N instances
   (SSE connections, kept HTTP instances) hold up to N times it. `--read-buffer=false` gives the hosts
   `false`: none. An embedder's bound is its session buffer's (`maxMegabytes`), shared by the
   session's scopes in it.
@@ -554,15 +574,24 @@ A model's JavaScript program runs outside the server's event loop and calls the 
 through the same admission as the model's own calls
 ([Script runs](../user-guide/SCRIPT_RUNS.md)).
 
-`@mcp-abap-adt/lib/resources` exposes `IResourceStore`. The standalone server runtime
-implements it with in-memory transfer resources and optional disk persistence for scripts
-and checkpoints. The same owner scope applies when the model reads a resource directly or
-when a script reads it through `mcp.call`.
+`@mcp-abap-adt/lib/resources` exposes `IResourceStore` (26.5.1: `write(key, input)`,
+`read(key | undefined, uri)`, `list(key | undefined)`, `discard(key | undefined, uri)`,
+`endSession(key)`; answers carry `scope`). server-runtime implements it:
+`MemoryResourceStore` keeps session resources under the session key, with no TTL, count or total;
+`FileResourceStore(directory)` keeps global ones (scripts and checkpoints when `MCP_RESOURCE_DIR`
+is set) in `scripts/` and `checkpoints/`, every file opened only after its subdirectory's device
+and inode are checked against those recorded at start, with `O_NOFOLLOW`, and its descriptor
+compared with the entry (`fstat` = `lstat`), read no further than `RECORD_MAX(bound)`;
+`standaloneResourceStore` joins the two with the operator's `MCP_SCRIPT_DIR` (scope `operator`,
+read-only). One resource is bounded by `--resource-max-mb` (default 4, at least 4). The tools reach
+a store only through `resourceTools` (`src/lib/resources/port.ts`), bound to the call's session key:
+the model's direct call and a script's `mcp.call` act under the same key; a run's calls under the
+key captured at its start.
 
 | Part | Where | What it does |
 |:---|:---|:---|
-| The tools and the run | lib, `src/lib/scriptRuns/` (`RunScript` / `GetScriptRun` / `StopScript` in `src/handlers/script_run/`, compact `HandlerScript*` in `src/lib/compact/scriptRuns/`) | `ScriptRunOwner` holds every run of the process from its reservation until the store kept its final record, its children, and the per-owner limit through the store (`IScriptRuns`); one state machine per run (`starting` → `running` → `finishing` → cleanup → `finished` / `failed` / `stopped`, a stop winning at every phase before cleanup) |
-| The store and the runner | `@mcp-abap-adt/script-runs` (`script-runs/`) | `InMemoryScriptRuns` (16 per owner, no TTL); the launch (`launchConfiguration`, resolved once at start); the runner module that runs in the child |
+| The tools and the run | lib, `src/lib/scriptRuns/` (`RunScript` / `GetScriptRun` / `StopScript` in `src/handlers/script_run/`, compact `HandlerScript*` in `src/lib/compact/scriptRuns/`) | `ScriptRunOwner` holds every run of the process from its reservation until the store kept its final record, its children, and the per-session limit through the store (`IScriptRuns`, reached through `sessionScriptRuns`, bound to the run's session key); one state machine per run (`starting` → `running` → `finishing` → cleanup → `finished` / `failed` / `stopped`, a stop winning at every phase before cleanup) |
+| The store and the runner | `@mcp-abap-adt/script-runs` (`script-runs/`) | `InMemoryScriptRuns` (keyed by session key; 16 executing per session, `SCRIPT_RUNS_PER_SESSION`, a kept answer counting nothing; no TTL); the launch (`launchConfiguration`, resolved once at start); the runner module that runs in the child |
 | The hosts | server-runtime's launchers, `EmbeddableMcpServer` | one owner per process (`scriptRunOwner()`), handed to every instance and to the shutdown, which kills every child at its start and again when forced |
 
 - **The child process.** `child_process.fork` of the runner with `execArgv` set explicitly to
@@ -597,8 +626,8 @@ when a script reads it through `mcp.call`.
   tool of every set.
 - **Connections.** From its reservation the run is a connection owner (`runAsOwner(run, …)`):
   its main connection, opened from the starting session's settings (`openFreshConnection`), and
-  every connection a handler opens for it. An HTTP instance's eviction does not reach them; the
-  session-ending close (`closeInstance` → `cutScriptRuns`) and the shutdown do. At its end the run
+  every connection a handler opens for it. The end of its long session (`closeInstance` →
+  `cutScriptRuns`, or a Streamable HTTP long session's idle end) and the shutdown reach them. At its end the run
   latches new connections, logs every owned one off and tracks each logoff to its completion; one
   that did not complete stays owned, for `forceClose` to reach.
 
@@ -613,8 +642,9 @@ execution — the library's exclusions, then the embedder's strategy (`IScriptTo
 narrow) — and both route a name the strategy's embedder part listed to the embedder. The request
 signal in scope is the call's: a stop during a pending `admit`, system-context resolution or access
 check invokes no handler (`wrapEntry` checks it right before the handler, and its package reader
-follows it). The exporter paths bind runs to no session, so no close ends them and the host's
-`owner.killAll()` does. See [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
+follows it). On the exporter paths each `registerOnServer(server)` and each `getHandlerEntries()`
+call is one long session (26.5.1): its runs end when that server closes or at
+`exporter.endSession(server | entries)`, and the host's `owner.killAll()` ends them all. See [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 
 ---
 

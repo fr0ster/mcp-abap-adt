@@ -23,11 +23,16 @@
 import type { SqlLineBreak } from '@mcp-abap-adt/interfaces-adt';
 import { isJsonObject, type JsonValue, jsonAt } from '../json';
 import {
+  DEFAULT_RESOURCE_MAX_MB,
+  isResourceMaxMb,
+  RESOURCE_MAX_MB_LIMIT,
+  resourceMaxMbRefusal,
+} from '../resources/index.js';
+import {
   DEFAULT_SESSION_KEEP_ALIVE_MINUTES,
   MAX_SESSION_KEEP_ALIVE_MINUTES,
   parseSessionKeepAliveMinutes,
 } from '../sessionKeepAlive';
-import { DEFAULT_READ_BUFFER_MB } from '../sourceParts/readBuffer.js';
 import {
   DEFAULT_STATE_IDLE_MINUTES,
   MAX_STATE_IDLE_MINUTES,
@@ -1135,8 +1140,8 @@ export function openEnvelopesOf(value: number, name: string): number {
 
 /**
  * `--batch-open-envelopes` / `MCP_BATCH_OPEN_ENVELOPES` / YAML
- * `batch.openEnvelopes`: the consumer's bound on the envelopes one owner
- * holds open (the core and core-ro binaries' read envelopes). No default:
+ * `batch.openEnvelopes`: the consumer's bound on the envelopes one long
+ * session holds open (the core and core-ro binaries' read envelopes). No default:
  * not given (or blank), the server sets no bound. In every binary's table.
  */
 export const BATCH_OPEN_ENVELOPES_ROW: Parameter = {
@@ -1148,7 +1153,7 @@ export const BATCH_OPEN_ENVELOPES_ROW: Parameter = {
   parse: parseOpenEnvelopes,
   valueHint: '=<envelopes>',
   section: 'BATCH MODE',
-  help: 'The most envelopes one server instance holds open at once (the core and core-ro binaries: CreateReadEnvelope collects read calls under an envelope_handle, sent together by ExecuteReadEnvelope). A create at the bound is refused, and nothing is evicted: execute or discard one first. A positive whole number. Default (not given or blank): no bound.',
+  help: 'The most envelopes one long session holds open at once (the core and core-ro binaries: CreateReadEnvelope collects read calls under an envelope_handle, sent together by ExecuteReadEnvelope). A create at the bound is refused, and nothing is evicted: execute or discard one first. A positive whole number. Default (not given or blank): no bound.',
 };
 
 export const READ_BUFFER_CLI = '--read-buffer';
@@ -1203,7 +1208,7 @@ export function parseReadBufferMb(raw: JsonValue, name: string): number {
 /**
  * `--read-buffer-mb` / `MCP_READ_BUFFER_MB` / YAML `read-buffer.mb`: the
  * most megabytes of sources and class outlines one instance's read buffer holds. A whole number
- * from 1, default 64. Given while the buffer is off it is refused
+ * from 1, no default (not given: the buffer is unbounded). Given while the buffer is off it is refused
  * (`readBufferSettings`). In every binary's table.
  */
 export const READ_BUFFER_MB_ROW: Parameter = {
@@ -1214,9 +1219,8 @@ export const READ_BUFFER_MB_ROW: Parameter = {
   kind: 'custom',
   parse: parseReadBufferMb,
   valueHint: '=<megabytes>',
-  default: DEFAULT_READ_BUFFER_MB,
   section: 'OPTIONS',
-  help: 'The most megabytes of sources and class outlines one instance keeps in the read buffer; when a new entry does not fit, the least recently used are dropped. A whole number from 1. Default (not given or blank): 64. Refused when the buffer is off (--read-buffer=false).',
+  help: 'The most megabytes of sources and class outlines one instance keeps in the read buffer; when a new entry does not fit, the least recently used are dropped. A whole number from 1. Not given or blank: the buffer is unbounded and drops nothing. Refused when the buffer is off (--read-buffer=false).',
 };
 
 /**
@@ -1230,7 +1234,7 @@ export function readBufferSettings(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
   yaml?: YamlConfig | null,
-): { maxMegabytes: number } | false {
+): { maxMegabytes?: number | undefined } | false {
   if (values.readBuffer === false) {
     const bound = parameterSource(table, 'readBufferMb', argv, env, yaml);
     if (bound !== undefined) {
@@ -1244,10 +1248,51 @@ export function readBufferSettings(
     return false;
   }
   const mb = values.readBufferMb;
-  return {
-    maxMegabytes: typeof mb === 'number' ? mb : DEFAULT_READ_BUFFER_MB,
-  };
+  return typeof mb === 'number' ? { maxMegabytes: mb } : {};
 }
+
+export const RESOURCE_MAX_MB_CLI = '--resource-max-mb';
+export const RESOURCE_MAX_MB_ENV = 'MCP_RESOURCE_MAX_MB';
+export const RESOURCE_MAX_MB_YAML = 'resources.max-mb';
+
+/**
+ * `--resource-max-mb`'s value (spec §3.3): a whole number of MiB from 4 to
+ * the largest representable bound (`RESOURCE_MAX_MB_LIMIT`), read by plain
+ * code — ASCII digits as a string, or a YAML integer. Any other value is
+ * refused in fixed words, never repeated.
+ */
+export function parseResourceMaxMb(raw: JsonValue, name: string): number {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : isDigits(text)
+        ? Number.parseInt(text, 10)
+        : Number.NaN;
+  if (!isResourceMaxMb(value)) {
+    throw new ParameterRefusal(resourceMaxMbRefusal(name));
+  }
+  return value;
+}
+
+/**
+ * `--resource-max-mb` / `MCP_RESOURCE_MAX_MB` / YAML `resources.max-mb`: the
+ * bound of one resource's text, in MiB — at least 4 (the default; the
+ * owner's exception lets it be raised, not lowered). In the table of every
+ * binary that serves script runs and their resources.
+ */
+export const RESOURCE_MAX_MB_ROW: Parameter = {
+  key: 'resourceMaxMb',
+  cli: RESOURCE_MAX_MB_CLI,
+  env: RESOURCE_MAX_MB_ENV,
+  yaml: RESOURCE_MAX_MB_YAML,
+  kind: 'custom',
+  parse: parseResourceMaxMb,
+  valueHint: '=<megabytes>',
+  default: DEFAULT_RESOURCE_MAX_MB,
+  section: 'OPTIONS',
+  help: `The largest text one resource (WriteResource) may hold, in megabytes; a larger write is refused. A whole number from ${DEFAULT_RESOURCE_MAX_MB} to ${RESOURCE_MAX_MB_LIMIT}. Default (not given or blank): ${DEFAULT_RESOURCE_MAX_MB}.`,
+};
 
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';
 export const ENABLE_DATA_TOOLS_ENV = 'MCP_ENABLE_DATA_TOOLS';

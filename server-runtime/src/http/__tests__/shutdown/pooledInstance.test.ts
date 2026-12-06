@@ -63,7 +63,7 @@ const indexOfStop = (id: string) =>
 
 it("SIGTERM: a pooled instance's connections — its own and its held state's — are logged off at once under its held tool; no undo is sent; a late call with its handle reaches no tool", async () => {
   s = await httpStand();
-  const held = await s.call('HoldState', { id: 'P' });
+  const held = await s.holdState('P');
   const handle = held.text;
   const hold = s.standIn.hold((r) => isUpdateOf('P1')(r.url));
   void s
@@ -102,7 +102,7 @@ it("SIGTERM: a pooled instance's connections — its own and its held state's �
 
 it('an instance emptied by its stop tool leaves the pool with its connections disconnected', async () => {
   s = await httpStand();
-  const held = await s.call('HoldState', { id: 'P' });
+  const held = await s.holdState('P');
   const stopped = await s.call('StopState', { state_handle: held.text });
   assertMatchObject(stopped, { text: 'stopped', isError: false });
   await until(() => ownedConnections().length === 0);
@@ -119,11 +119,7 @@ describe('the idle bound (fake time)', () => {
     // over the real HTTP stand while fake time follows it, 1 fake ms per real
     // turn, up to IDLE_HORIZON — past it, an unsettled call fails naming it.
     useFakeTimers({ apis: ['setTimeout', 'setInterval', 'Date'] });
-    const held = await advanceWithRealTime(
-      s.call('HoldState', { id: 'P' }),
-      IDLE_HORIZON,
-      1,
-    );
+    const held = await advanceWithRealTime(s.holdState('P'), IDLE_HORIZON, 1);
     assert.equal(poolSize(), 1);
     mock.timers.tick(30 * 60_000);
     useRealTimers();
@@ -146,11 +142,7 @@ describe('the idle bound (fake time)', () => {
     s = await httpStand({ stateIdleMinutes: 30 });
     // As above: fake time follows the call, up to IDLE_HORIZON.
     useFakeTimers({ apis: ['setTimeout', 'setInterval', 'Date'] });
-    await advanceWithRealTime(
-      s.call('HoldState', { id: 'P' }),
-      IDLE_HORIZON,
-      1,
-    );
+    await advanceWithRealTime(s.holdState('P'), IDLE_HORIZON, 1);
     s.standIn.answer((r) => r.url.startsWith(stopUrl('P')), 500);
     mock.timers.tick(30 * 60_000);
     useRealTimers();

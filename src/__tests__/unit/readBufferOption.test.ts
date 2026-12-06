@@ -55,14 +55,13 @@ const refusal = (
   return assert.fail('not refused');
 };
 
-describe('the read buffer: on, with 64 megabytes, unless told otherwise', () => {
-  it('not given: on, 64', () => {
-    assert.deepEqual(settings([]), { maxMegabytes: 64 });
+describe('the read buffer: on and unbounded unless told otherwise', () => {
+  it('not given: on, no bound', () => {
+    assert.deepEqual(settings([]), {});
     assert.equal(READ_BUFFER_ROW.default, true);
-    assert.equal(READ_BUFFER_MB_ROW.default, 64);
-    assert.deepEqual(settings([], { MCP_READ_BUFFER: '' }), {
-      maxMegabytes: 64,
-    });
+    assert.equal(READ_BUFFER_MB_ROW.default, undefined);
+    assert.deepEqual(settings([], { MCP_READ_BUFFER: '' }), {});
+    assert.deepEqual(settings([], { MCP_READ_BUFFER_MB: '' }), {});
   });
 
   it('the bound is read from the CLI, the environment and YAML; the CLI beats the environment, which beats YAML', () => {
@@ -78,16 +77,14 @@ describe('the read buffer: on, with 64 megabytes, unless told otherwise', () => 
   it('the switch: CLI beats environment beats YAML', () => {
     const yaml = { 'read-buffer': { enabled: false } };
     assert.equal(settings([], {}, yaml), false);
-    assert.deepEqual(settings([], { MCP_READ_BUFFER: 'true' }, yaml), {
-      maxMegabytes: 64,
-    });
+    assert.deepEqual(settings([], { MCP_READ_BUFFER: 'true' }, yaml), {});
     assert.equal(
       settings(['--read-buffer=false'], { MCP_READ_BUFFER: 'true' }, null),
       false,
     );
     assert.deepEqual(
       settings(['--read-buffer'], { MCP_READ_BUFFER: 'false' }, yaml),
-      { maxMegabytes: 64 },
+      {},
     );
   });
 

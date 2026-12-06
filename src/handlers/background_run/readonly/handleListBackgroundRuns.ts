@@ -10,7 +10,7 @@ export const TOOL_DEFINITION = {
     runParts({
       tag: 'read-only',
       purpose: purpose(
-        "Lists the caller's background runs, running, finished and cancelled.",
+        "Lists this session's background runs, running, finished and cancelled.",
       ),
     }),
   ),

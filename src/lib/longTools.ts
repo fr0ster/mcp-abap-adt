@@ -110,11 +110,11 @@ export const LONG_TOOL_IN_CALL_ADVICE =
 
 /** The `background` property of a listed full tool. */
 export const LONG_BACKGROUND_DESCRIPTION =
-  'Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself.';
+  'Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself. Over Streamable HTTP without the state_handle of a long session the default is false, and true is refused.';
 
 /** The `background` property of a listed compact tool. */
 export const COMPACT_LONG_BACKGROUND_DESCRIPTION =
-  'Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. false: the call answers the result itself.';
+  'Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. false: the call answers the result itself. Over Streamable HTTP without the state_handle of a long session the default is false, and true is refused.';
 
 /** The `background` field of a listed full tool's zod input schema. */
 export const LONG_BACKGROUND_FIELD = z

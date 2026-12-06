@@ -34,7 +34,6 @@ import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { JsonObject } from '../../../lib/json';
 import { ownedConnections } from '../../../lib/ownedConnections';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
-import type { ScriptRunOwnerKey } from '../../../lib/scriptRuns/contract';
 import {
   scriptArgumentWords,
   scriptExcludedWords,
@@ -44,6 +43,10 @@ import {
   type IScriptTools,
   type ScriptToolAnswer,
 } from '../../../lib/scriptRuns/scriptTools';
+import {
+  LiveSessionKeys,
+  type SessionKey,
+} from '../../../lib/state/sessionKeys';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import { clientOf } from '../backgroundRuns/harness';
@@ -87,8 +90,8 @@ interface Setup {
 /** One channel of an exporter's script runs, driven alike on every path. */
 interface Channel {
   readonly path: PathName;
-  /** Whose runs the channel's starts are (spec §6.1). */
-  readonly owner: ScriptRunOwnerKey;
+  /** The long session whose runs the channel's starts are (spec §2.2, §5). */
+  key(): SessionKey;
   /** The run's connections, as the run-connection factory made them. */
   readonly made: FakeConnection[];
   /** The names the channel offers: its map (spec §4.0). */
@@ -140,10 +143,20 @@ async function channel(
 ): Promise<Channel> {
   const made: FakeConnection[] = [];
   const startingDefault = sapConnection('from', 'RUN_USER');
-  const exporterKey: ScriptRunOwnerKey = {
-    system: SYSTEM,
-    client: '',
-    user: 'RUN_USER',
+  // The exporter's sessions, minted in a registry of the test's: each
+  // registration and each entry list is one.
+  const keys = new LiveSessionKeys({ stores: [s.store] });
+  const minted: SessionKey[] = [];
+  const begin = keys.begin.bind(keys);
+  keys.begin = () => {
+    const key = begin();
+    minted.push(key);
+    return key;
+  };
+  const exporterKey = (): SessionKey => {
+    const key = minted[0];
+    assert.ok(key !== undefined, 'the channel began a session');
+    return key;
   };
   if (path === 'createRegistry()') {
     const exporter = new HandlerExporter({
@@ -154,7 +167,6 @@ async function channel(
       connection: startingDefault,
       freshConnection: factory(s, made),
       systemType: 'onprem',
-      scriptRunPrincipal: 'ALICE',
       handlersRegistry: exporter.createRegistry(),
       ...(setup.accessChecks !== undefined
         ? { accessChecks: setup.accessChecks }
@@ -165,7 +177,11 @@ async function channel(
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
     return {
       path,
-      owner: { system: SYSTEM, client: '', user: 'ALICE' },
+      key: () => {
+        const key = server.sessionKey;
+        assert.ok(key !== undefined);
+        return key;
+      },
       made,
       names: async () =>
         (await client.listTools()).tools.map((tool) => tool.name),
@@ -187,13 +203,14 @@ async function channel(
       owner: s.owner,
       tools: setup.tools,
       freshConnection: factory(s, made),
+      keys,
     },
   });
   if (path === 'getHandlerEntries()') {
     const entries = exporter.getHandlerEntries();
     return {
       path,
-      owner: exporterKey,
+      key: exporterKey,
       made,
       names: async () => entries.map((entry) => entry.toolDefinition.name),
       tool: async (name, args, from = startingDefault, signal) => {
@@ -225,7 +242,7 @@ async function channel(
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   return {
     path,
-    owner: exporterKey,
+    key: exporterKey,
     made,
     names: async () =>
       (await client.listTools()).tools.map((tool) => tool.name),
@@ -498,7 +515,6 @@ describe('one table of script calls answers alike on the three channels', () => 
       connection: sapConnection('from', 'RUN_USER'),
       freshConnection: async () => sapConnection('run', 'RUN_USER'),
       systemType: 'onprem',
-      scriptRunPrincipal: 'ALICE',
       scriptRuns: { owner: s.owner, tools: 'full', scope: 'all' },
     });
     const client = await clientOf(server);
@@ -608,7 +624,7 @@ describe('an embedder tool that starts a run', () => {
         const outer = await startOn(s, on);
         // Fourteen more: fifteen of the owner's sixteen held.
         for (let i = 0; i < 14; i += 1) await startOn(s, on);
-        assert.equal(s.store.inner.list(on.owner).length, 15);
+        assert.equal(s.store.inner.list(on.key()).length, 15);
         const before = s.runner.children.length;
         outer.child.call(1, 'StartAnother', {});
         await until(() => s.runner.children.length === before + 1);
@@ -626,7 +642,7 @@ describe('an embedder tool that starts a run', () => {
         assert.deepEqual(second, {
           content: [{ type: 'text', text: JSON.stringify(refused) }],
         });
-        assert.equal(s.store.inner.list(on.owner).length, 16);
+        assert.equal(s.store.inner.list(on.key()).length, 16);
         // The outer run goes on: it reads as running.
         assert.equal((await runOf(on, outer.handle)).state, 'running', path);
       } finally {
@@ -636,7 +652,7 @@ describe('an embedder tool that starts a run', () => {
   }
 });
 
-describe('the owner key differs by connection kind', () => {
+describe('connection identity is not ownership', () => {
   /** A connection the library built, at `recordingConnection`'s URL, whose session is `RUN_USER`. */
   function libBuilt(): IAbapConnection {
     const built = createAbapConnection(
@@ -658,7 +674,7 @@ describe('the owner key differs by connection kind', () => {
   }
 
   for (const path of ['getHandlerEntries()', 'registerOnServer()'] as const) {
-    it(`${path}: a run started over a lib-built connection is not available over an injected one of the same URL and user`, async (t: TestContext) => {
+    it(`${path}: a run started over a lib-built connection is the session's: an injected connection of the same session reaches it`, async (t: TestContext) => {
       // The refusals' stderr line (answerRead), not this case's subject.
       t.mock.method(process.stderr, 'write', () => true);
       const s = stand();
@@ -671,20 +687,15 @@ describe('the owner key differs by connection kind', () => {
         assert.equal(await injected.getBaseUrl(), 'https://example.com');
         const { handle } = await startOn(s, on, built);
         assert.equal((await runOf(on, handle, built)).state, 'running');
-        for (const [tool, args] of [
-          ['GetScriptRun', { handle }],
-          ['StopScript', { handle }],
-        ] as const) {
-          assert.deepEqual(
-            await on.tool(tool, args, injected),
-            { refused: 'script_run_not_available' },
-            `${path}: ${tool}`,
-          );
-        }
+        assert.equal((await runOf(on, handle, injected)).state, 'running');
         const listed = await on.tool('GetScriptRun', {}, injected);
         assert.ok('document' in listed);
-        assert.deepEqual(listed.document.runs, []);
-        assert.equal((await runOf(on, handle, built)).state, 'running');
+        assert.deepEqual(
+          (listed.document.runs as Array<{ handle: string }>).map(
+            (run) => run.handle,
+          ),
+          [handle],
+        );
       } finally {
         await on.close();
       }

@@ -28,6 +28,7 @@ import {
   type SapAnswerStrategy,
   type ScriptRunOwner,
   sessionKeepAliveMsOf,
+  sessionStoresOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import type {
   IHandlersRegistry,
@@ -51,6 +52,7 @@ import {
 } from '@mcp-abap-adt/lib/request-context';
 import {
   HeldLocks,
+  LiveSessionKeys,
   LongSession,
   STATE_UNAVAILABLE_WORDS,
   type StateLogger,
@@ -107,8 +109,8 @@ export interface StreamableHttpServerOptions {
    * The read buffer of each pooled instance (ARCHITECTURE.md "Transport Servers"): its bound in
    * megabytes, made with the instance (beside its long session), never
    * shared; an instance that lasts one request ends with its buffer.
-   * `false`: none, every read is whole. Absent: on, with
-   * `DEFAULT_READ_BUFFER_MB`. A bound that is not a positive whole number
+   * `false`: none, every read is whole. Absent: on,
+   * unbounded. A bound that is not a positive whole number
    * is refused at construction.
    */
   readBuffer?: ReadBufferSettings | undefined;
@@ -170,11 +172,22 @@ export interface StreamableHttpServerOptions {
   /**
    * The owner of the process's script runs, handed to every instance (the
    * launcher's: lib's `ScriptRunOwner` over `@mcp-abap-adt/script-runs`):
-   * a run is read and stopped from any instance of its owner. An
-   * instance's long-session close stops the runs it started; its eviction
-   * does not. Absent: no script-run tool is listed.
+   * a run belongs to the long session that started it and is read and
+   * stopped only inside that session; another session's handle answers as
+   * an unknown one. The end of the long session — its close, the idle
+   * bound, the shutdown — stops its runs and drops their records. Absent:
+   * no script-run tool is listed.
    */
   scriptRunOwner?: ScriptRunOwner | undefined;
+  /**
+   * The registry of live session keys (spec §2.3), handed to every
+   * instance: created by the host beside its stores (the launcher's), the
+   * one port to them. Absent: this server makes its own over the stores
+   * it is given (`sessionStoresOf`: the script-run owner's resource and run
+   * stores, the background-run store). A
+   * registry given here must hold every store the instances are given.
+   */
+  liveSessionKeys?: LiveSessionKeys | undefined;
   /**
    * The access checks every call of this server is checked by (spec
    * §3.2); one strategy for every instance it makes. Absent: none.
@@ -223,6 +236,8 @@ interface PerRequestServerApi extends Poolable {
   idle(): Promise<void>;
   /** The request's own source (its `x-sap-*` headers), set on every request. */
   useConnectionContext(context: ConnectionContext): void;
+  /** Whether the request carried a `state_handle`, set on every request (spec §1.2). */
+  useRequestHandle(carried: boolean): void;
 }
 
 /** Whether a request body is, or holds, a `tools/call`: a JSON-RPC batch counts by its elements. */
@@ -306,6 +321,12 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly stateLogger: StateLogger;
   private readonly backgroundRunsStore: IBackgroundRuns | undefined;
   private readonly instanceScriptRunOwner: ScriptRunOwner | undefined;
+  /**
+   * The live session keys, shared by every pooled instance: a long
+   * session's key is minted at its `SessionOpen` and retired at its end
+   * (`SessionClose`, the idle bound).
+   */
+  private readonly instanceSessionKeys: LiveSessionKeys;
   private readonly instanceAccessChecks: IAccessChecks | undefined;
   private readonly instanceAbapGitRestrictions:
     | AbapGitRestrictionSignal
@@ -340,6 +361,9 @@ export class StreamableHttpServer extends BaseMcpServer {
       stateLogger: stateLoggerOf(opts ?? {}),
       // The routing server reads nothing: each pooled instance holds its own.
       readBuffer: false,
+      // The routing server is no long session: each pooled instance's
+      // `SessionOpen` begins one.
+      beginsLongSession: false,
       // The responsible rules, once per connection, when it is created.
       systemContextResolver: defaultSystemContextResolver,
       systemContextRules: responsibleRules,
@@ -353,6 +377,15 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.stateLogger = stateLoggerOf(opts ?? {});
     this.backgroundRunsStore = opts?.backgroundRuns;
     this.instanceScriptRunOwner = opts?.scriptRunOwner;
+    this.instanceSessionKeys =
+      opts?.liveSessionKeys ??
+      new LiveSessionKeys({
+        logger: this.stateLogger,
+        stores: sessionStoresOf({
+          scriptRunOwner: opts?.scriptRunOwner,
+          backgroundRuns: opts?.backgroundRuns,
+        }),
+      });
     this.instanceAccessChecks = opts?.accessChecks;
     this.instanceAbapGitRestrictions = opts?.abapGitRestrictions;
     this.sapAnswerStrategy = opts?.sapAnswerStrategy;
@@ -469,6 +502,9 @@ export class StreamableHttpServer extends BaseMcpServer {
               // The request's own credentials, every time — also on a kept
               // instance: its tool calls build their connections from them.
               if (context) server.useConnectionContext(context);
+              // Whether its calls carry a handle: outside a long session a
+              // call that creates state is refused (spec §1.2).
+              server.useRequestHandle(handle !== undefined);
 
               await server.connect(new SdkTransport(transport));
               // Scope what the request states — x-sap-language, x-sap-responsible,
@@ -720,6 +756,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           envelopes?: InstanceEnvelopes;
           heldLocks?: HeldLocks;
           longSession?: LongSession;
+          liveSessionKeys: LiveSessionKeys;
           readBuffer: InstanceReadBuffer | false;
           adtHeaderPairs?: AdtHeaderPairs;
         },
@@ -749,6 +786,10 @@ export class StreamableHttpServer extends BaseMcpServer {
 
       public useConnectionContext(context: ConnectionContext): void {
         this.setConnectionContext(context);
+      }
+
+      public useRequestHandle(carried: boolean): void {
+        this.setRequestHandle(carried);
       }
 
       /**
@@ -824,15 +865,17 @@ export class StreamableHttpServer extends BaseMcpServer {
           // The read envelopes: this instance's own, never shared.
           envelopes: new InstanceEnvelopes(this.batchSettings),
         }),
-        // An instance lasts one request unless it holds state: a lock taken
-        // here is kept as state, so the write and the unlock under it reach
-        // this instance (and its SAP session) by its state_handle.
-        // routed by the state_handle: the refusal names it.
+        // An instance lasts one request unless its long session is open: a
+        // lock is taken only inside one (spec §1.2), so the write and the
+        // unlock under it reach this instance (and its SAP session) by the
+        // session's state_handle; the refusal names it.
         heldLocks: new HeldLocks({ routedByStateHandle: true }),
-        // The long session the model opens: held state while open, so this
-        // instance and its SAP connection serve every call carrying its
-        // state_handle.
+        // The long session the model opens: while open the pool keeps this
+        // instance, and its SAP connection serves every call carrying its
+        // state_handle; outside it no call creates state.
         longSession: new LongSession(),
+        // The live session keys: this server's, shared by every instance.
+        liveSessionKeys: this.instanceSessionKeys,
         // The read buffer: this pooled instance's own, made with it; it
         // serves only the calls made while the instance holds state (a long
         // session, a handle-routed kept instance) and ends with it.

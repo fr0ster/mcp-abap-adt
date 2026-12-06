@@ -52,9 +52,12 @@ import { captureScriptTools } from '../scriptRuns/front.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
 import { type ScriptRunTools, scriptRunTools } from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
+import { sessionScriptRuns } from '../scriptRuns/sessionRuns.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
 import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
+import { stateLoggerOf } from '../state/InstanceState.js';
+import { LiveSessionKeys, type SessionKey } from '../state/sessionKeys.js';
 import { statedSystemKind } from '../systemKind.js';
 import { plainToolAnswer } from '../toolResult.js';
 import { readOnlyToolNames } from '../toolSet.js';
@@ -165,6 +168,15 @@ export interface HandlerExporterScriptRuns {
   readonly freshConnection?:
     | ((from: IAbapConnection) => Promise<IAbapConnection>)
     | undefined;
+  /**
+   * The registry of live session keys the runs' sessions are minted in
+   * (spec §2.3): each `registerOnServer(server)` and each
+   * `getHandlerEntries()` call is one long session, its key taken here. A
+   * registry given here must hold `owner.store` (and `owner.resources`), so
+   * a session's end drops its records. Absent: the exporter makes its own
+   * over them.
+   */
+  readonly keys?: LiveSessionKeys | undefined;
 }
 
 /**
@@ -193,6 +205,8 @@ interface ExporterScriptRuns {
   readonly embedderTools: IScriptTools['embedderTools'];
   /** The tools that change nothing (`readOnlyToolNames`): `readOnly` of a script's call. */
   readonly readOnly: ReadonlySet<string>;
+  /** The registry the sessions' keys are minted in (`keys`, else the exporter's own). */
+  readonly keys: LiveSessionKeys;
 }
 
 /**
@@ -358,8 +372,12 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * every tool of the path is read-only and the strategy offers no
    * `embedderTools`. `createRegistry().registerAllTools()` registers none. The strategy's `embedderTools` are taken at
    * construction (ones set later are not); its `admit` is read at each
-   * run's start. `deniedActions` apply to the three as to any tool. Runs are bound to no session: they
-   * end by their result, `StopScript`, or the host's `owner.killAll()`.
+   * run's start. `deniedActions` apply to the three as to any tool. Runs
+   * are bound to the long session of the server they were registered on
+   * (`registerOnServer`) or of the entry list they came with
+   * (`getHandlerEntries`): only that session sees them, and they end by
+   * their result, `StopScript`, the session's end (the server's close,
+   * `endSession`), or the host's `owner.killAll()`.
    * Absent: no script tool.
    */
   scriptRuns?: HandlerExporterScriptRuns | undefined;
@@ -550,6 +568,15 @@ export class HandlerExporter {
           ),
         embedderTools,
         readOnly,
+        keys:
+          scriptRuns.keys ??
+          new LiveSessionKeys({
+            logger: stateLoggerOf({ logger: this.statedLogger }),
+            stores:
+              scriptRuns.owner.resources === undefined
+                ? [scriptRuns.owner.store]
+                : [scriptRuns.owner.store, scriptRuns.owner.resources],
+          }),
       };
       this.scriptRunGroups = this.scriptRuns.groupsOf(
         this.scriptRunScope(this.libraryEntries(), this.scriptRuns),
@@ -569,24 +596,59 @@ export class HandlerExporter {
    * `systemContextRules`) before it runs — a credential failure or a
    * refusal of the rules is thrown, and the handler does not run. An
    * embedder calls an entry as `entry.call(context, args)`.
+   *
+   * With `scriptRuns`, each call of it is one long session (spec §1.1): the
+   * script runs started through the entries it answers are that session's,
+   * by a key minted here, and only those entries see them. The session
+   * lasts until `endSession(entries)` — its executing runs stopped, its
+   * records dropped; nothing else ends it.
    */
   getHandlerEntries(): HandlerEntry[] {
-    return this.handedOut().map((entry) => this.wrapEntry(entry));
+    const scriptRuns = this.scriptRuns;
+    const key = scriptRuns?.keys.begin();
+    const entries = this.handedOut(key).map((entry) => this.wrapEntry(entry));
+    if (key !== undefined) this.sessions.set(entries, key);
+    return entries;
   }
 
   /**
-   * The entries `getHandlerEntries()` hands out, before the wrapping: the
-   * script runs' map on that path (spec §4.0).
+   * Ends the long session a `registerOnServer(server)` or a
+   * `getHandlerEntries()` call began (`of`: that server, or the array that
+   * call answered): its key retired — every run call of it refused
+   * `state_unavailable` from here on —, its executing script runs stopped
+   * (`stopped_by: 'session_closed'`), then every record of it dropped
+   * (spec §2.4). A server's own close ends its session the same way. A
+   * second call, or one for a session this exporter did not begin, does
+   * nothing. Never rejects.
    */
-  private handedOut(): HandlerEntry[] {
+  endSession(of: McpServer | readonly HandlerEntry[]): Promise<void> {
+    const key = this.sessions.get(of);
+    const scriptRuns = this.scriptRuns;
+    if (key === undefined || scriptRuns === undefined) return Promise.resolve();
+    this.sessions.delete(of);
+    const retired = scriptRuns.keys.retire(key);
+    if (retired === undefined) return Promise.resolve();
+    return retired.end(() =>
+      scriptRuns.config.owner.cutSession(key, 'session_closed'),
+    );
+  }
+
+  /** The long session each registration or entry list began, by what began it. */
+  private readonly sessions = new WeakMap<object, SessionKey>();
+
+  /**
+   * The entries `getHandlerEntries()` hands out, before the wrapping: the
+   * script runs' map on that path (spec §4.0), their port bound to `key`.
+   */
+  private handedOut(key: SessionKey | undefined): HandlerEntry[] {
     const entries = this.libraryEntries();
     const scriptRuns = this.scriptRuns;
     if (scriptRuns !== undefined) {
       const map: RunMap = () =>
-        this.scriptRunMap(this.handedOut(), scriptRuns.readOnly);
+        this.scriptRunMap(this.handedOut(key), scriptRuns.readOnly);
       for (const group of this.scriptRunGroups) {
         for (const entry of group.getHandlers()) {
-          entries.push(this.withScriptRunPort(entry, scriptRuns, map));
+          entries.push(this.withScriptRunPort(entry, scriptRuns, map, key));
         }
       }
     }
@@ -638,6 +700,7 @@ export class HandlerExporter {
     entry: HandlerEntry,
     scriptRuns: ExporterScriptRuns,
     map: RunMap,
+    key: SessionKey | undefined,
   ): HandlerEntry {
     const original = entry.call;
     return {
@@ -646,7 +709,7 @@ export class HandlerExporter {
         original(
           {
             ...context,
-            scriptRuns: this.scriptRunPort(scriptRuns, context, map),
+            scriptRuns: this.scriptRunPort(scriptRuns, context, map, key),
           },
           args,
         ),
@@ -663,23 +726,22 @@ export class HandlerExporter {
    * signal is the request's in scope, else one that never aborts.
    */
   private scriptRunPort(
-    { config, embedderTools }: ExporterScriptRuns,
+    { config, embedderTools, keys }: ExporterScriptRuns,
     context: HandlerContext,
     map: RunMap,
+    key: SessionKey | undefined,
   ): ScriptRunTools {
     const connection = context.connection;
     const logger = context.logger;
     const signal = currentRequestSignal() ?? new AbortController().signal;
     return scriptRunTools({
       owner: config.owner,
-      // No session: the exporter is the start key, and no close latches it.
+      // No instance close latches the exporter: a run's session ends by
+      // `endSession` (or its server's close), which cuts its runs by key.
       instance: this,
-      // Raced with the call's signal as the start's resolution is: a
-      // cancelled read, list or stop answers at once, a late read ignored.
-      caller: async () => {
-        throwIfRequestAborted(signal);
-        return raceRequestSignal(exporterCaller(connection), signal);
-      },
+      // The runs of the session this registration or entry list began: a
+      // read, a list and a stop resolve nothing and send nothing.
+      runs: sessionScriptRuns({ store: config.owner.store, keys, key }),
       source: async () => {
         if (
           siblingRecordOf(connection) === undefined &&
@@ -702,13 +764,12 @@ export class HandlerExporter {
         const strategy = config.tools;
         const scripted = await captureScriptTools(
           { admit: strategy.admit.bind(strategy), embedderTools },
-          resolved.caller,
+          resolved,
           entries,
           signal,
         );
         if ('refused' in scripted) return scripted;
         return {
-          owner: resolved.owner,
           scripted,
           context: exporterRunContext({
             entries,
@@ -918,7 +979,13 @@ export class HandlerExporter {
    *
    * With `scriptRuns`, it then registers `RunScript`, `StopScript` and
    * `GetScriptRun` (`registerScriptTools`); a name the server already has
-   * makes it throw, the other tools registered.
+   * makes it throw, the other tools registered. The server is one long
+   * session (spec §1.1): the runs started through it are that session's,
+   * by a key minted here — no other server, no entry list and no SAP user
+   * sees them —, and the session ends when the server closes (its protocol's
+   * `onclose`, chained after one set before; an `onclose` set later replaces
+   * the hook) or at `endSession(server)`: its executing runs stopped, its
+   * records dropped.
    *
    * It registers no prompt. The prompts of the common ABAP work are an
    * opt-in: `registerAbapPrompts(server, registry)`
@@ -974,12 +1041,19 @@ export class HandlerExporter {
       (entry) => listedTool(entry.toolDefinition, kind).listed,
     );
     const scope = this.scriptRunScope(library, scriptRuns);
+    // This server is one long session (spec §1.1): its runs live under a
+    // key of their own until the server closes or `endSession(server)`.
+    // Registered again on the same server: the same session, no new key.
+    const existing = this.sessions.get(server);
+    const sessionKey = existing ?? scriptRuns.keys.begin();
     let recorded: ReadonlyMap<string, RunEntry> = new Map();
     const map: RunMap = () => recorded;
     const scripts = scriptRuns
       .groupsOf(scope)
       .flatMap((group) => group.getHandlers())
-      .map((entry) => this.withScriptRunPort(entry, scriptRuns, map));
+      .map((entry) =>
+        this.withScriptRunPort(entry, scriptRuns, map, sessionKey),
+      );
     recorded = this.scriptRunMap([...library, ...scripts], scriptRuns.readOnly);
     const registered: RegisteredTool[] = [];
     for (const entry of scripts) {
@@ -1010,9 +1084,26 @@ export class HandlerExporter {
         );
       } catch {
         for (const tool of registered) tool.remove();
+        // No script tool registered: a session begun here holds nothing.
+        if (existing === undefined) {
+          scriptRuns.keys.retire(sessionKey)?.end(() => Promise.resolve());
+        }
         throw new Error(SCRIPT_TOOL_NAME_TAKEN_WORDS);
       }
     }
+    if (existing !== undefined) return;
+    this.sessions.set(server, sessionKey);
+    // The server's close ends its session; an `onclose` set before is
+    // chained (its throw does not skip the end), one set later replaces this
+    // hook (then `endSession(server)`).
+    const previousOnClose = server.server.onclose;
+    server.server.onclose = () => {
+      try {
+        previousOnClose?.();
+      } finally {
+        void this.endSession(server);
+      }
+    };
   }
 
   /**

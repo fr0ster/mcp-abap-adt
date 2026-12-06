@@ -12,26 +12,14 @@ import { BACKGROUND_FIELD } from '../../../lib/backgroundRuns/tools';
  * 19.0.0 ... a caller who wants the old member writes `scheduleTrace`, then
  * `runWithProfiler` with the id it answered."
  *
- * **This family does not stop there, unlike the program one.** 19 also
- * dropped `traceId` from the run itself — `IAdtExecutors.d.ts`: "`traceId` is
- * gone because a run cannot promise a trace that may not exist yet, may never
- * exist, and may be read a week later. Reading a trace is `IProfiler.list()`
- * and `read()`, whenever the caller is ready." Both class tools here still
- * advertise `trace_id`, and the repository owner ruled (task 24) that the
- * work of finding it moves onto this repository rather than off the
- * contract: snapshot the profiler feed before scheduling, run, then poll
- * `IProfiler.list()` for an id that was not in the snapshot — by SET
- * DIFFERENCE, never by position and never by a text sort of `recordedAt`. See
- * `newTrace.ts` for the search itself and its own reasoning.
- *
- * `max_trace_attempts`/`trace_retry_delay_ms` keep their pre-migration
- * meaning under this search. `trace_lookup_uris` does not survive it —
- * `IProfilerListOptions` is `{ user?: string }`, the whole interface, so
- * there is nowhere to put a URI. It is accepted and ignored, per the same
- * ruling, rather than rebuilt with raw requests below `IProfiler` — going
- * underneath the library's own abstraction to replace a capability it
- * dropped puts this repository back in the business of speaking ADT
- * directly, which is the boundary the two packages exist to keep.
+ * **This family does not look for the trace.** 19 also dropped `traceId` from
+ * the run itself — `IAdtExecutors.d.ts`: "a run cannot promise a trace that
+ * may not exist yet, may never exist, and may be read a week later." With
+ * `profile` the handler schedules the trace, runs the class and answers the
+ * profiler id and the object name SAP gives the run's trace entries
+ * (`classPoolName`); it reads no trace list, before or after. The consumer
+ * finds the trace with `RuntimeListProfilerTraceFiles` (resource-store spec
+ * §9).
  *
  * `run_status`/`trace_requests_status` are gone in every case: `run` and
  * `runWithProfiler` answer `IAdtResponse<string>` and `ClassExecutor` takes no
@@ -39,7 +27,7 @@ import { BACKGROUND_FIELD } from '../../../lib/backgroundRuns/tools';
  * from. See CHANGELOG.md.
  */
 
-import { AdtExecutor, AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
+import { AdtExecutor } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { answer } from '../../../lib/answer';
@@ -47,11 +35,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { profilerTraceParameters } from '../../../lib/profilerTraceParameters';
-import { newTraceAfter } from '../../../lib/strategies/newTrace';
-import {
-  ourClassExecutor,
-  ourProfiler,
-} from '../../../lib/strategies/resultSets';
+import { ourClassExecutor } from '../../../lib/strategies/resultSets';
 import { terseClassRun } from '../../../lib/strategies/runProjections';
 import { sequence, succeededWith } from '../../../lib/strategies/sequence';
 import { atStep } from '../../../lib/strategies/step';
@@ -74,7 +58,7 @@ export const TOOL_DEFINITION = {
       .boolean()
       .optional()
       .describe(
-        'When true, run with the profiler and search the profiler feed for the resulting traceId. Default false.',
+        "When true, schedules a profiler trace and runs the class under it; the answer carries profiler_id (the scheduled trace parameters) and object_name (the name SAP gives the run's trace entries). SAP writes the trace after the run, and a trace entry carries no profiler id: the run's trace is the newest entry of RuntimeListProfilerTraceFiles for that object_name and your user that appeared after this call. Another run of the same class by the same user in between cannot be told apart. Read the trace with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. No timestamp is answered. Default false.",
       ),
     description: z
       .string()
@@ -93,28 +77,6 @@ export const TOOL_DEFINITION = {
     max_size_for_trace_file: z.number().optional(),
     amdp_trace: z.boolean().optional(),
     max_time_for_tracing: z.number().optional(),
-    max_trace_attempts: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe(
-        'Max attempts to poll the profiler feed for the trace this run produced (default 5). Only used when profile=true.',
-      ),
-    trace_retry_delay_ms: z
-      .number()
-      .int()
-      .min(0)
-      .optional()
-      .describe(
-        'Delay in ms between profiler-feed polling attempts (default 2000). Only used when profile=true.',
-      ),
-    trace_lookup_uris: z
-      .array(z.string())
-      .optional()
-      .describe(
-        'Accepted for backward compatibility; no longer affects trace lookup. adt-clients 19 lists the profiler feed as one endpoint, optionally filtered by user — there is nowhere to put a URI.',
-      ),
   }),
 } as const;
 
@@ -144,39 +106,12 @@ export async function handleRuntimeRunClass(
     );
   }
 
-  const maxTraceAttempts =
-    typeof args.max_trace_attempts === 'number' &&
-    Number.isFinite(args.max_trace_attempts) &&
-    args.max_trace_attempts >= 1
-      ? Math.trunc(args.max_trace_attempts)
-      : 5;
-  const traceRetryDelayMs =
-    typeof args.trace_retry_delay_ms === 'number' &&
-    Number.isFinite(args.trace_retry_delay_ms) &&
-    args.trace_retry_delay_ms >= 0
-      ? Math.trunc(args.trace_retry_delay_ms)
-      : 2000;
-
   const profilerParameters = profilerTraceParameters(args);
-
-  const profiler = new AdtRuntimeClient(connection, logger).getProfiler(
-    ourProfiler,
-  );
 
   return answer(
     { tool: 'RuntimeRunClass', detail: 'terse' },
     async () => {
-      // 1. The snapshot. A refused feed read is a refusal, not an empty feed —
-      // reported as-is, before scheduling or running anything.
-      const snapshot = await atStep('list traces', () =>
-        profiler.list({ analyse: analyseException }),
-      )();
-      if (!snapshot.ok) return snapshot;
-      const before = new Set(
-        snapshot.getResult().value.map((entry) => entry.id),
-      );
-
-      // 2. Schedule, then run. `sequence` hands the id to the next step and
+      // Schedule, then run. `sequence` hands the id to the next step and
       // then forgets it, so it is captured here — the projection needs it and
       // cannot reach back into a finished sequence.
       let profilerId = '';
@@ -200,21 +135,10 @@ export async function handleRuntimeRunClass(
       );
       if (!ran.ok) return ran;
 
-      // 3. The search. A run that succeeded with no trace written yet is
-      // still a successful run: the id is absent, not an error.
-      const found = await atStep('find trace', () =>
-        newTraceAfter(profiler, before, {
-          attempts: maxTraceAttempts,
-          delayMs: traceRetryDelayMs,
-        }),
-      )();
-      if (!found.ok) return found;
-
       return succeededWith({
         className,
         output: ran.getResult().value,
         profilerId,
-        traceId: found.getResult().value,
       });
     },
     terseClassRun,
@@ -226,8 +150,7 @@ export async function handleRuntimeRunClass(
  * ADT request per tool call).
  *
  * With `profiler_id`: the one `POST /oo/classrun/{name}?profilerId=…` under
- * the trace the caller scheduled — no feed snapshot, no schedule, no trace
- * search. Without it: the one plain `POST /oo/classrun/{name}`. An empty
+ * the trace the caller scheduled — no schedule, no trace list. Without it: the one plain `POST /oo/classrun/{name}`. An empty
  * `profiler_id` is refused before any request; a failure is the method's
  * error plus `step`.
  */

@@ -6,17 +6,24 @@
  * - The pair sent is the system's kept one (`context.adtHeaders`,
  *   `AdtHeaderPairs`), else the operation's default (`DEFAULT_ADT_HEADERS`).
  * - The format correction, the server's own: an answer `406` names the
- *   types SAP serves (`extractSupportedAccept`) — the call is made once more
- *   with them as the Accept, the Content-Type as sent; an answer `415` names
- *   the Content-Type (`extractSupportedContentType`, its first) — the call is
- *   made once more with it, the Accept as sent. The corrected pair is kept
- *   for the system. A `406`/`415` that names nothing, or names what was
- *   sent, is the call's answer; the second call's answer is the call's
- *   answer, whatever it is.
+ *   types SAP serves (`extractSupportedAccept`) — the corrected pair is
+ *   them as the Accept, the Content-Type as sent; an answer `415` names the
+ *   Content-Type (`extractSupportedContentType`, its first) — the corrected
+ *   pair is it, the Accept as sent. The corrected pair is kept for the
+ *   system in every case. Whether the call is made once more with it
+ *   depends on the method of the request the failure carries
+ *   (`IAdtError.request.method`, filled by adt-clients 49.1.1 — never
+ *   guessed): a `415` is made again whatever the method (SAP refused the
+ *   body before using it); a `406` only when the method is `GET` or `HEAD`
+ *   (compared without case) — a `406` to any other method, or to a request
+ *   whose method the failure does not carry, is the call's answer. A
+ *   `406`/`415` that names nothing, or names what was sent, is the call's
+ *   answer; the second call's answer is the call's answer, whatever it is.
  * - Inside an internal batch phase (`runPhase`) the phase corrects: right
- *   after its envelope answered, the parts SAP answered `406`/`415` are
- *   recorded again in one envelope of their own, each by this same call with
- *   the corrected pair (`correctPhaseParts`, `src/lib/batch/phases.ts`).
+ *   after its envelope answered, the parts the rule above makes again (the
+ *   method read from the part's failure) are recorded again in one envelope
+ *   of their own, each by this same call with the corrected pair
+ *   (`correctPhaseParts`, `src/lib/batch/phases.ts`).
  * - Inside a call recorded in batch mode (the batch begin … the batch end) the call
  *   is made once: a `406`/`415` part is that call's answer.
  */
@@ -44,14 +51,30 @@ export interface AdtHeadersContext {
 }
 
 /**
- * The corrected pair for a failure (`406` or `415`) of a request sent with
- * `sent`; `undefined` when the failure is neither, names nothing, or names
- * what was sent.
+ * What a failure of a request sent with `sent` calls for: the corrected pair,
+ * kept for the system in every case, and whether the call is made once more
+ * with it (`resend`).
  */
-export function correctedPair(
+export interface HeaderCorrection {
+  readonly pair: IAdtHeaders;
+  readonly resend: boolean;
+}
+
+/** The methods whose `406` is made again: a read changes nothing on SAP. */
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
+
+/**
+ * The correction a failure (`406` or `415`) of a request sent with `sent`
+ * by `method` calls for; `undefined` when the failure is neither, names
+ * nothing, or names what was sent. A `415` is resent whatever `method`; a
+ * `406` only when `method` is `GET` or `HEAD`, without case — absent, it is
+ * not (fails closed).
+ */
+export function headerCorrection(
   failure: unknown,
+  method: string | undefined,
   sent: IAdtHeaders,
-): IAdtHeaders | undefined {
+): HeaderCorrection | undefined {
   const status = readSafely(readSafely(failure, 'response'), 'status');
   if (status === NOT_ACCEPTABLE) {
     let types: string[];
@@ -63,7 +86,10 @@ export function correctedPair(
     if (types.length === 0) return undefined;
     const accept = types.join(', ');
     if (accept === sent.accept) return undefined;
-    return { accept, contentType: sent.contentType };
+    return {
+      pair: { accept, contentType: sent.contentType },
+      resend: method !== undefined && READ_METHODS.has(method.toUpperCase()),
+    };
   }
   if (status === UNSUPPORTED_MEDIA_TYPE) {
     let types: string[];
@@ -76,9 +102,19 @@ export function correctedPair(
     if (contentType === undefined || contentType === sent.contentType) {
       return undefined;
     }
-    return { accept: sent.accept, contentType };
+    return { pair: { accept: sent.accept, contentType }, resend: true };
   }
   return undefined;
+}
+
+/**
+ * The method of the request a thrown value failed (`request.method`, as
+ * adt-clients writes it on a refusal and a batch part's failure): a string,
+ * else `undefined`.
+ */
+export function thrownMethod(thrown: unknown): string | undefined {
+  const method = readSafely(readSafely(thrown, 'request'), 'method');
+  return typeof method === 'string' ? method : undefined;
 }
 
 /**
@@ -100,8 +136,27 @@ function failureOfAnswer(answer: AdtAnswer): IAdtError | undefined {
 /** The failure of a settled call: its answer's, or what it threw. */
 type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
 
-function failureOf<T extends AdtAnswer>(settled: Settled<T>): unknown {
-  return settled.ok ? failureOfAnswer(settled.value) : settled.error;
+/** A settled call's failure and the method of the request it failed. */
+interface Failed {
+  readonly failure: unknown;
+  readonly method: string | undefined;
+}
+
+/**
+ * The failure of a settled call: its answer's (`IAdtError`, its typed
+ * `request.method`), or what it threw (`thrownMethod`); `undefined` for a
+ * success.
+ */
+function failureOf<T extends AdtAnswer>(
+  settled: Settled<T>,
+): Failed | undefined {
+  if (!settled.ok) {
+    return { failure: settled.error, method: thrownMethod(settled.error) };
+  }
+  const error = failureOfAnswer(settled.value);
+  return error === undefined
+    ? undefined
+    : { failure: error, method: error.request?.method };
 }
 
 async function settle<T>(work: () => Promise<T>): Promise<Settled<T>> {
@@ -173,8 +228,10 @@ async function correctOnce<T extends AdtAnswer>(
   first: Settled<T>,
   call: (headers: IAdtHeaders) => Promise<T>,
 ): Promise<T> {
-  const corrected = correctedPair(failureOf(first), sent);
-  if (corrected === undefined) return unwrap(first);
-  port?.remember(operation, corrected);
-  return call(corrected);
+  const failed = failureOf(first);
+  if (failed === undefined) return unwrap(first);
+  const correction = headerCorrection(failed.failure, failed.method, sent);
+  if (correction === undefined) return unwrap(first);
+  port?.remember(operation, correction.pair);
+  return correction.resend ? call(correction.pair) : unwrap(first);
 }

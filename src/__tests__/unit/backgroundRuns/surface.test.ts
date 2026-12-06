@@ -123,14 +123,9 @@ describe('an embedder', () => {
         });
         return read.payload.state === 'finished';
       });
-      assert.equal(
-        strategy.list({
-          system: JSON.stringify(['http', standIn.url, '']),
-          client: '',
-          user: 'EMBEDDED_USER',
-        }).length,
-        1,
-      );
+      const key = server.sessionKey;
+      assert.ok(key !== undefined);
+      assert.equal(strategy.list(key).length, 1);
     } finally {
       if (previousType === undefined) delete process.env.SAP_SYSTEM_TYPE;
       else process.env.SAP_SYSTEM_TYPE = previousType;

@@ -69,7 +69,7 @@ export function refuseOtherKind(
 
 /**
  * The instance's debugger for this call. `opens`: the tool may open the debug
- * state — without a handle while the instance holds none; a handle given is
+ * state — without a handle while the debugger holds none; a handle given is
  * checked as on every other call.
  */
 export function debuggerFor(
@@ -80,7 +80,10 @@ export function debuggerFor(
 ): DebuggerInstance {
   let d: DebuggerInstance;
   if (args.state_handle === undefined && opens) {
-    if (context.state?.holdsState())
+    // The debugger's own state, not the instance's: a long session holds
+    // state too (Streamable HTTP), and a call in it carrying its handle in
+    // the header opens the debug state here.
+    if (context.debugger?.().holdsState())
       throw new Error(
         'state_handle: this server holds a debug state; the call takes its handle, and HandlerDebugSession operation end ends that state',
       );

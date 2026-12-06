@@ -45,8 +45,6 @@ const RuntimeParams = z.looseObject({
   dump_view: z.enum(['default', 'summary', 'formatted']).optional(),
   profiled_class_name: z.string().optional(),
   profiled_program_name: z.string().optional(),
-  profiled_run_max_trace_attempts: z.number().optional(),
-  profiled_run_trace_retry_delay_ms: z.number().optional(),
   trace_feed_retries: z.number().optional(),
   trace_feed_retry_delay_ms: z.number().optional(),
   trace_id_or_uri: z.string().optional(),
@@ -191,7 +189,7 @@ describe('Runtime Profiling and Dumps Handlers Integration', () => {
     return parseTextPayload(listed).entries ?? [];
   };
 
-  it('runs the shared class under the profiler and gets the id of its trace', async () => {
+  it('runs the shared class under the profiler and finds its trace by the object name', async () => {
     await tester.run(async (context: LambdaTesterContext) => {
       const className = String(
         readCaseParams(
@@ -210,28 +208,13 @@ describe('Runtime Profiling and Dumps Handlers Integration', () => {
           `profiled_class_name ${className} is not a shared class (shared_dependencies.classes): point it at the profiled class shared:setup creates — see the template`,
         );
       }
+      // The run answers the object name SAP gives its trace entries and no
+      // trace id: the trace is the entry with that name that is new since the call.
+      const before = new Set((await listTraces(context)).map((t) => t.id));
       const args = {
         class_name: className,
         profile: true,
         description: `MCP_RUNTIME_CLASS_${Date.now()}`,
-        max_trace_attempts:
-          toPositiveInt(
-            readCaseParams(
-              context.params,
-              RuntimeParams,
-              'runtime_readonly_handlers',
-            ).profiled_run_max_trace_attempts,
-            0,
-          ) || undefined,
-        trace_retry_delay_ms:
-          toPositiveInt(
-            readCaseParams(
-              context.params,
-              RuntimeParams,
-              'runtime_readonly_handlers',
-            ).profiled_run_trace_retry_delay_ms,
-            0,
-          ) || undefined,
       };
       const run = await tester.invokeToolOrHandler(
         'RuntimeRunClass',
@@ -245,12 +228,36 @@ describe('Runtime Profiling and Dumps Handlers Integration', () => {
       assert.equal(run.isError, false);
       const data = parseTextPayload(run);
       assert.equal(data.success, true);
-      const traceId = data.profile?.trace_id;
-      if (!traceId) {
-        throw new Error(
-          `the run of ${className} answered no trace id: ${JSON.stringify(data)}`,
-        );
+      const objectName = data.profile?.object_name;
+      assert.ok(data.profile?.profiler_id !== undefined);
+      assert.equal(objectName, `${className.toUpperCase().padEnd(30, '=')}CP`);
+      const attempts = toPositiveInt(
+        readCaseParams(
+          context.params,
+          RuntimeParams,
+          'runtime_readonly_handlers',
+        ).trace_feed_retries,
+        6,
+      );
+      const waitMs = Math.max(
+        100,
+        toPositiveInt(
+          readCaseParams(
+            context.params,
+            RuntimeParams,
+            'runtime_readonly_handlers',
+          ).trace_feed_retry_delay_ms,
+          1000,
+        ),
+      );
+      let traceId: string | undefined;
+      for (let attempt = 1; attempt <= attempts && !traceId; attempt += 1) {
+        traceId = (await listTraces(context)).find(
+          (t) => !before.has(t.id) && t.objectName === objectName,
+        )?.id;
+        if (!traceId && attempt < attempts) await delay(waitMs);
       }
+      assert.ok(traceId, `no trace entry named ${objectName} appeared`);
       createdTraceIds.add(String(traceId).toUpperCase());
       logger?.info(`class ${className} traced: ${traceId}`);
     });

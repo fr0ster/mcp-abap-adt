@@ -1,8 +1,8 @@
 /**
  * The owner of one MCP server instance's read envelopes (spec §3): each
  * envelope a collection of recorded read calls, named by an explicit handle
- * of 128 random bits and valid only in the session that created it (its
- * `SessionKey`).
+ * of 128 random bits and valid only in the long session that created it
+ * (its `SessionKey`; never a request's headers).
  *
  * Created by the host and handed to the instance (`BaseMcpServer`'s
  * `envelopes` option), like the batch owner: nothing here is a module
@@ -14,69 +14,29 @@
  * The owner sends nothing. An envelope ends by its claim (execution), a
  * discard, or the owner's disposal; a claim takes it out of the owner in
  * one synchronous step, so a handle is executed once. The consumer's bound
- * (`openEnvelopes`) counts every open envelope of the owner, whatever its
- * key: at the bound a create is refused and nothing is evicted.
+ * (`openEnvelopes`) counts the open envelopes of one long session (its key):
+ * at the bound a create is refused and nothing is evicted. Each long session
+ * gets an owner of its own from its host; the count per key keeps the bound
+ * per long session for an owner given to more than one.
  */
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { AdtBatchConnection } from '@mcp-abap-adt/adt-clients';
 import { envelopeLimitWords, ServerRefusal } from '../auth/serverRefusal';
 import { openEnvelopesOf } from '../config/authParameters';
 import type { StatePart } from '../state/InstanceState';
+import type { SessionKey } from '../state/sessionKeys';
 import type { BatchAnswer } from './InstanceBatch';
 import type { Pending } from './phases';
 
 /**
- * Who may name an envelope (spec §4): the session that created it — the
- * instance's connection context, by identity, and over Streamable HTTP the
- * state handle the call ran under and a digest of its destination and
- * credential headers. Built from the instance and the request alone:
- * nothing is read from SAP.
+ * Whether `call` is the long session `owner` names (spec §6): the session
+ * key alone. A call outside any long session (`undefined`) names none.
+ * Nothing of the request — its credential headers, its connection context —
+ * takes part: the same long session's calls are accepted whatever headers
+ * they carry.
  */
-export interface SessionKey {
-  /** The instance's connection context, compared by identity. */
-  readonly context: object;
-  /** The state handle the call ran under (Streamable HTTP). */
-  readonly stateHandle?: string | undefined;
-  /** SHA-256 of the request's destination and credential headers (Streamable HTTP). */
-  readonly digest?: Buffer | undefined;
-}
-
-/**
- * The session key of a call (spec §4.1). Over Streamable HTTP
- * (`transport: 'http'`) the instance gets a fresh connection context on every
- * request, so the key is the instance, its state handle and the context's
- * header digest; on stdio and SSE it is the connection context itself, set
- * once for the instance or the connection. Nothing is read from SAP.
- */
-export function sessionKeyOf(call: {
-  readonly transport: 'http' | 'other';
-  readonly instance: object;
-  readonly stateHandle?: string | undefined;
-  readonly context: { readonly sessionDigest?: Buffer | undefined } | null;
-}): SessionKey {
-  if (call.transport === 'http') {
-    return {
-      context: call.instance,
-      stateHandle: call.stateHandle,
-      digest: call.context?.sessionDigest,
-    };
-  }
-  return { context: call.context ?? call.instance };
-}
-
-/** Whether two digests are both absent, or both present and equal, compared in constant time. */
-function sameDigest(a: Buffer | undefined, b: Buffer | undefined): boolean {
-  if (a === undefined || b === undefined) return a === b;
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-/** Whether `call` is the session `owner` names. */
-export function sameSession(owner: SessionKey, call: SessionKey): boolean {
-  return (
-    owner.context === call.context &&
-    owner.stateHandle === call.stateHandle &&
-    sameDigest(owner.digest, call.digest)
-  );
+function sameSession(owner: SessionKey, call: SessionKey | undefined): boolean {
+  return call !== undefined && owner === call;
 }
 
 /** 32 upper-case hex characters, 128 random bits. */
@@ -201,13 +161,17 @@ export class InstanceEnvelopes implements StatePart {
   }
 
   /**
-   * A new envelope of the session `key`: refused `envelope_limit` when the
-   * consumer's bound is set and the owner holds that many open envelopes,
-   * whatever their keys; nothing is evicted.
+   * A new envelope of the long session `key`: refused `envelope_limit` when
+   * the consumer's bound is set and that session holds that many open
+   * envelopes; nothing is evicted. Outside a long session (no key) refused
+   * `long_session_required`.
    */
-  create(key: SessionKey): Envelope {
+  create(key: SessionKey | undefined): Envelope {
+    if (key === undefined) {
+      throw new ServerRefusal('long_session_required');
+    }
     const bound = this.openEnvelopes;
-    if (bound !== undefined && this.open.size >= bound) {
+    if (bound !== undefined && this.list(key).length >= bound) {
       throw new ServerRefusal('envelope_limit', envelopeLimitWords(bound));
     }
     const envelope = new Envelope(
@@ -220,10 +184,11 @@ export class InstanceEnvelopes implements StatePart {
   }
 
   /**
-   * The open envelope `handle` names in the session `key`; an unknown handle
-   * and another session's are refused alike, `envelope_unavailable`.
+   * The open envelope `handle` names in the long session `key`; an unknown
+   * handle, another session's and any outside a long session are refused
+   * alike, `envelope_unavailable`.
    */
-  find(handle: string, key: SessionKey): Envelope {
+  find(handle: string, key: SessionKey | undefined): Envelope {
     const envelope = this.lookUp(handle, key);
     if (envelope.reserved) throw new ServerRefusal('envelope_unavailable');
     return envelope;
@@ -236,7 +201,7 @@ export class InstanceEnvelopes implements StatePart {
    * execution waits for its connection. `release` gives it back when the
    * execution ends before its claim.
    */
-  reserve(handle: string, key: SessionKey): Envelope {
+  reserve(handle: string, key: SessionKey | undefined): Envelope {
     const envelope = this.find(handle, key);
     envelope.reserved = true;
     this.changed();
@@ -251,7 +216,7 @@ export class InstanceEnvelopes implements StatePart {
   }
 
   /** The open envelope `handle` names in the session `key`, reserved or not. */
-  private lookUp(handle: string, key: SessionKey): Envelope {
+  private lookUp(handle: string, key: SessionKey | undefined): Envelope {
     const envelope = this.open.get(handle);
     if (envelope === undefined || !sameSession(envelope.key, key)) {
       throw new ServerRefusal('envelope_unavailable');
@@ -264,7 +229,7 @@ export class InstanceEnvelopes implements StatePart {
    * step: from here on its handle is not available. Its calls are not
    * aborted: its execution answers them.
    */
-  claim(handle: string, key: SessionKey): Envelope {
+  claim(handle: string, key: SessionKey | undefined): Envelope {
     // The execution that reserved it claims it.
     const envelope = this.lookUp(handle, key);
     this.open.delete(handle);
@@ -274,7 +239,7 @@ export class InstanceEnvelopes implements StatePart {
   }
 
   /** As `claim`, then the envelope and every call are let go: nothing is sent. */
-  discard(handle: string, key: SessionKey): Envelope {
+  discard(handle: string, key: SessionKey | undefined): Envelope {
     this.find(handle, key);
     const envelope = this.claim(handle, key);
     envelope.letGo();
@@ -282,7 +247,7 @@ export class InstanceEnvelopes implements StatePart {
   }
 
   /** The open envelopes of the session `key`, in creation order. */
-  list(key: SessionKey): Envelope[] {
+  list(key: SessionKey | undefined): Envelope[] {
     return [...this.open.values()].filter((envelope) =>
       sameSession(envelope.key, key),
     );

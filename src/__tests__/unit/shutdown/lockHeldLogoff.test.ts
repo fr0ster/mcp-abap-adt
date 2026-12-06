@@ -82,7 +82,7 @@ it("http per-request, at the pool's eviction after the request: logged off befor
 it('http pooled, at shutdown: the kept instance’s session is logged off after its LOCK', async () => {
   const s = await httpStand();
   try {
-    const held = await s.call('HoldState', { id: 'S' });
+    const held = await s.holdState('S');
     s.standIn.answer((r) => isUnlockOf('B')(r.url), 500);
     assert.equal(
       (await s.call('LockedUpdate', { id: 'B', state_handle: held.text }))

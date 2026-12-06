@@ -30,10 +30,10 @@ import {
 } from '../../../lib/sourceParts/codeAnalyzer';
 import {
   bufferedMembers,
-  DEFAULT_READ_BUFFER_MB,
   ENTRY_OVERHEAD_BYTES,
   InstanceReadBuffer,
   type ReadBufferScope,
+  readBufferMaker,
 } from '../../../lib/sourceParts/readBuffer';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
@@ -232,7 +232,7 @@ function textOf(answer: IAdtResponse<IAdtWireResponse>): string {
 }
 
 /** A buffer as one scope (ARCHITECTURE.md "Transport Servers"), as a call reads it. */
-const buffer = (maxMegabytes = DEFAULT_READ_BUFFER_MB) =>
+const buffer = (maxMegabytes = 64) =>
   new InstanceReadBuffer({ maxMegabytes }).scope('test-scope');
 
 describe('the instance read buffer', () => {
@@ -973,11 +973,54 @@ describe('the instance read buffer', () => {
     );
   });
 
+  it('without a bound the buffer keeps everything: nothing is evicted', async () => {
+    const fake = fakes();
+    const unbounded = new InstanceReadBuffer().scope('test-scope');
+    // The same entries a 1 MB bound evicts (see the empty-texts case).
+    const count = 4_096;
+    for (let index = 0; index < count; index += 1)
+      script(fake, 'include', ok('', `e${index}`));
+    script(fake, 'include', notModified('e0'));
+    const members = bufferedMembers(fake.members, unbounded, fake.metadata);
+    const read = (index: number) =>
+      members.sources.include.read({ includeName: `ZI${index}` }, undefined);
+    for (let index = 0; index < count; index += 1) await read(index);
+    await read(0);
+    assert.equal(fake.calls.include?.at(-1)?.ifNoneMatch, 'e0');
+  });
+
+  it('an entry heavier than the former 64 MB default is kept without a bound', async () => {
+    const fake = fakes();
+    const unbounded = new InstanceReadBuffer().scope('test-scope');
+    script(
+      fake,
+      'program', // 33.6 million characters weigh 67.2 MB: over 64 MB.
+      ok('x'.repeat(33_600_000), 'e1'),
+      notModified('e1'),
+    );
+    const members = bufferedMembers(fake.members, unbounded, fake.metadata);
+    await members.sources.program.read({ programName: 'ZBIG' }, undefined);
+    await members.sources.program.read({ programName: 'ZBIG' }, undefined);
+    assert.deepStrictEqual(
+      fake.calls.program?.map((call) => call.ifNoneMatch),
+      [undefined, 'e1'],
+    );
+  });
+
+  it('the maker: no settings and {} make unbounded buffers, a bound is checked, false makes none', () => {
+    assert.ok(readBufferMaker(undefined)() instanceof InstanceReadBuffer);
+    assert.ok(readBufferMaker({})() instanceof InstanceReadBuffer);
+    assert.ok(
+      readBufferMaker({ maxMegabytes: 8 })() instanceof InstanceReadBuffer,
+    );
+    assert.equal(readBufferMaker(false)(), false);
+    assert.throws(() => readBufferMaker({ maxMegabytes: 0 }));
+  });
+
   it('the constructor refuses 0, -1 and 1.5', () => {
     for (const maxMegabytes of [0, -1, 1.5, Number.NaN])
       assert.throws(() => new InstanceReadBuffer({ maxMegabytes }));
     assert.doesNotThrow(() => new InstanceReadBuffer({ maxMegabytes: 1 }));
-    assert.equal(DEFAULT_READ_BUFFER_MB, 64);
   });
 });
 

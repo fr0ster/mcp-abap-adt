@@ -81,7 +81,7 @@ it('core, at shutdown: no undo sent, every connection logged off, exit 0', async
 it('http, at shutdown: no undo sent, every connection logged off, exit 0', async () => {
   const s = await httpStand();
   try {
-    await s.call('HoldState', { id: 'S' });
+    await s.holdState('S');
     refusesStop(s.standIn);
     s.processLike.emit('SIGTERM');
     assert.equal(await s.exited, 0);
@@ -97,7 +97,7 @@ it('http, at shutdown: no undo sent, every connection logged off, exit 0', async
 it('http, a failed undo when the pool would let the instance go: kept for a retry with its sessions open, then logged off once at shutdown', async () => {
   const s = await httpStand();
   try {
-    const held = await s.call('HoldState', { id: 'S' });
+    const held = await s.holdState('S');
     refusesStop(s.standIn);
     // Its stop tool: the undo fails, so the instance has not left the pool.
     const stopped = await s.call('StopState', { state_handle: held.text });
@@ -123,11 +123,7 @@ it("http, at the idle bound's stop: a state-logger line, every connection logged
     // turn, up to a horizon of the idle bound's 30 minutes plus one minute of
     // margin — past it, an unsettled call fails naming the horizon.
     useFakeTimers({ apis: ['setTimeout', 'setInterval', 'Date'] });
-    await advanceWithRealTime(
-      s.call('HoldState', { id: 'S' }),
-      30 * 60_000 + 60_000,
-      1,
-    );
+    await advanceWithRealTime(s.holdState('S'), 30 * 60_000 + 60_000, 1);
     refusesStop(s.standIn);
     mock.timers.tick(30 * 60_000);
     useRealTimers();

@@ -24,7 +24,6 @@ const server = new EmbeddableMcpServer({
   ...(scriptRuns !== undefined && {
     scriptRuns: { owner: scriptRuns, tools: 'full', scope: 'all' },
   }),
-  scriptRunPrincipal, // the principal you state for this session
 });
 
 // At the process's shutdown: every run stopped, every child killed.
@@ -33,9 +32,12 @@ scriptRuns?.killAll();
 
 - **`scriptRunOwner(options?)`** — the owner of a process's runs over `InMemoryScriptRuns` and
   this package's runner, its launch configuration resolved once. **`InMemoryScriptRuns`** — the
-  `IScriptRuns` store alone: each owner's runs and their answers in the process's memory, 16 per
-  owner (reserved, running and kept), until discarded or the process ends; the handle is the
-  `prefix` and 128 random bits; another owner's handle reads exactly as an unknown one.
+  `IScriptRuns` store alone: each long session's runs and their answers in the process's memory,
+  under the session key lib hands it (26.5.1; before, per owner), until discarded, the session
+  ends (`endSession`) or the process ends; 16 executing per session (`SCRIPT_RUNS_PER_SESSION`,
+  26.5.0's `SCRIPT_RUNS_PER_OWNER`: from the reservation until the run ends; a kept answer counts
+  nothing); the handle is the `prefix` and 128 random bits; another session's handle reads
+  exactly as an unknown one.
   **`scriptRunner(launchConfiguration())`** — the runner alone, for an owner over a store of your
   own.
 - **The child** is forked with `--permission`, `--allow-worker` and a read grant of this package

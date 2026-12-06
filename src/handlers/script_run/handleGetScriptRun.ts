@@ -8,7 +8,7 @@ export const GET_SCRIPT_RUN_SCHEMA = z.object({
     .string()
     .optional()
     .describe(
-      "The handle a script run was started with; without it, the caller's script runs are listed.",
+      "The handle a script run was started with; without it, this session's script runs are listed.",
     ),
 });
 
@@ -17,7 +17,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      "Reads one of the caller's script runs by its handle, with its state and result, or lists the caller's script runs.",
+      "Reads one of this session's script runs by its handle, with its state and result, or lists this session's script runs.",
     ),
   }),
   inputSchema: GET_SCRIPT_RUN_SCHEMA,

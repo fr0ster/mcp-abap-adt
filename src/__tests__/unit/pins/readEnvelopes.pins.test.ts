@@ -2,6 +2,9 @@
  * The read envelopes, pinned (#392): the four tools through the server's
  * dispatch (`pinServer`, its envelope owner), on each variant.
  *
+ * Each case opens a long session first (`SessionOpen`): an envelope is the
+ * long session's state (26.5.1 spec §2.1, §6).
+ *
  * - `CreateReadEnvelope`, `ListReadEnvelopes`, `DiscardReadEnvelope` send
  *   nothing: each case asserts what it answered.
  * - `ExecuteReadEnvelope` sends the one ADT batch envelope of the read a
@@ -26,7 +29,10 @@ function member(value: unknown, key: string): unknown {
     : undefined;
 }
 
-const HANDLE = { envelope_handle: { from: 0, field: 'envelope_handle' } };
+const HANDLE = { envelope_handle: { from: 1, field: 'envelope_handle' } };
+
+/** An envelope is state of the long session: it is opened first (spec §2.1, §6). */
+const OPEN = { tool: 'SessionOpen', args: {} };
 
 /** A new envelope's handle: 32 upper-case hex characters. */
 function expectHandle(answer: McpResult): void {
@@ -54,6 +60,7 @@ describe('onprem', () => {
       tool: 'CreateReadEnvelope',
       variant: 'onprem',
       stand: 'server',
+      before: [OPEN],
       args: {},
       expected: 'none',
       ran: expectHandle,
@@ -62,7 +69,7 @@ describe('onprem', () => {
       tool: 'ListReadEnvelopes',
       variant: 'onprem',
       stand: 'server',
-      before: [{ tool: 'CreateReadEnvelope', args: {} }],
+      before: [OPEN, { tool: 'CreateReadEnvelope', args: {} }],
       args: {},
       expected: 'none',
       ran: expectOneListed,
@@ -71,7 +78,7 @@ describe('onprem', () => {
       tool: 'DiscardReadEnvelope',
       variant: 'onprem',
       stand: 'server',
-      before: [{ tool: 'CreateReadEnvelope', args: {} }],
+      before: [OPEN, { tool: 'CreateReadEnvelope', args: {} }],
       bind: HANDLE,
       args: {},
       expected: 'none',
@@ -82,6 +89,7 @@ describe('onprem', () => {
       variant: 'onprem',
       stand: 'server',
       before: [
+        OPEN,
         { tool: 'CreateReadEnvelope', args: {} },
         { tool: 'GetClass', args: { class_name: 'CLAS_A' }, bind: HANDLE },
       ],
@@ -94,10 +102,10 @@ describe('onprem', () => {
           headers: {
             accept: 'multipart/mixed',
             'content-type':
-              'multipart/mixed; boundary=batch_3ce7751f-90bc-4f3e-ac9b-826d32d60f11',
+              'multipart/mixed; boundary=batch_5f2a8b37-3d30-4cd2-a042-2beaf48ee94f',
             'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'b9888ce1-ca1b-4748-ac0c-dbd1a6162467',
-            'sap-adt-request-id': '5f2a8b373d304cd2a0422beaf48ee94f',
+            'sap-adt-connection-id': '2de09fd9-8405-4c95-af0f-ae5a2539dce3',
+            'sap-adt-request-id': '3f2b6c12accd4ba3a32d09e0a947b66d',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'x-csrf-token': 'csrf-placeholder',
@@ -110,7 +118,7 @@ describe('onprem', () => {
             host: '127.0.0.1:<stand-in>',
             connection: 'keep-alive',
           },
-          body: '--batch_3ce7751f-90bc-4f3e-ac9b-826d32d60f11\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/oo/classes/clas_a/source/main?version=active HTTP/1.1\r\nAccept: text/plain\r\n\r\n\r\n\r\n--batch_3ce7751f-90bc-4f3e-ac9b-826d32d60f11--\r\n',
+          body: '--batch_5f2a8b37-3d30-4cd2-a042-2beaf48ee94f\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/oo/classes/clas_a/source/main?version=active HTTP/1.1\r\nAccept: text/plain\r\n\r\n\r\n\r\n--batch_5f2a8b37-3d30-4cd2-a042-2beaf48ee94f--\r\n',
         },
       ],
     },
@@ -123,6 +131,7 @@ describe('cloud', () => {
       tool: 'CreateReadEnvelope',
       variant: 'cloud',
       stand: 'server',
+      before: [OPEN],
       args: {},
       expected: 'none',
       ran: expectHandle,
@@ -131,7 +140,7 @@ describe('cloud', () => {
       tool: 'ListReadEnvelopes',
       variant: 'cloud',
       stand: 'server',
-      before: [{ tool: 'CreateReadEnvelope', args: {} }],
+      before: [OPEN, { tool: 'CreateReadEnvelope', args: {} }],
       args: {},
       expected: 'none',
       ran: expectOneListed,
@@ -140,7 +149,7 @@ describe('cloud', () => {
       tool: 'DiscardReadEnvelope',
       variant: 'cloud',
       stand: 'server',
-      before: [{ tool: 'CreateReadEnvelope', args: {} }],
+      before: [OPEN, { tool: 'CreateReadEnvelope', args: {} }],
       bind: HANDLE,
       args: {},
       expected: 'none',
@@ -151,6 +160,7 @@ describe('cloud', () => {
       variant: 'cloud',
       stand: 'server',
       before: [
+        OPEN,
         { tool: 'CreateReadEnvelope', args: {} },
         { tool: 'GetClass', args: { class_name: 'CLAS_A' }, bind: HANDLE },
       ],
@@ -163,11 +173,11 @@ describe('cloud', () => {
           headers: {
             accept: 'multipart/mixed',
             'content-type':
-              'multipart/mixed; boundary=batch_92fb6172-b611-499e-a07a-090cf41ff42d',
+              'multipart/mixed; boundary=batch_b3d11ac1-27f6-4c84-ae35-9a72aa177c4c',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
-            'sap-adt-connection-id': 'b0e74d2b-58d6-4cae-add2-85e06375e63c',
-            'sap-adt-request-id': 'b3d11ac127f64c84ae359a72aa177c4c',
+            'sap-adt-connection-id': '7ac364e8-2f26-4505-af9f-b09501d10c2a',
+            'sap-adt-request-id': '5b59b8998d574d66a2ae64a755f48042',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'x-csrf-token': 'csrf-placeholder',
@@ -180,7 +190,7 @@ describe('cloud', () => {
             host: '127.0.0.1:<stand-in>',
             connection: 'keep-alive',
           },
-          body: '--batch_92fb6172-b611-499e-a07a-090cf41ff42d\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/oo/classes/clas_a/source/main?version=active HTTP/1.1\r\nAccept: text/plain\r\n\r\n\r\n\r\n--batch_92fb6172-b611-499e-a07a-090cf41ff42d--\r\n',
+          body: '--batch_b3d11ac1-27f6-4c84-ae35-9a72aa177c4c\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/oo/classes/clas_a/source/main?version=active HTTP/1.1\r\nAccept: text/plain\r\n\r\n\r\n\r\n--batch_b3d11ac1-27f6-4c84-ae35-9a72aa177c4c--\r\n',
         },
       ],
     },

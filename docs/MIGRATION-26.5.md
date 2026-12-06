@@ -109,8 +109,7 @@ are the long session, and every call is inside it. No `SessionOpen` there.
   reads the profiler's trace list (26.5.0 read it up to 5 times, 2 s apart).
 - **The profile answer** carries `profiler_id` (the scheduled trace parameters) and `object_name`;
   `trace_id` is gone. `object_name` is the class name padded with `=` to 30 characters, then `CP`
-  — a rule inferred from the repository's recorded SAP answers, not yet measured against a live
-  run. SAP writes the trace after the run and a trace entry carries no profiler id: the run's trace
+  — measured on an on-premise system on 2026-12-06: the run's new trace carries that name. SAP writes the trace after the run and a trace entry carries no profiler id: the run's trace
   is the newest entry of `RuntimeListProfilerTraceFiles` for that object name and your user that
   appeared after the call; another run of the same class by the same user in between cannot be
   told apart. Read it with `RuntimeGetProfilerTraceData` or `RuntimeAnalyzeProfilerTrace`. No

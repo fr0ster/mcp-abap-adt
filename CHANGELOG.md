@@ -45,8 +45,9 @@ it and ends with it. What a consumer on 26.5.0 changes: [Migration to 26.5.1](do
   one long session, ended by the server's close or `exporter.endSession(…)`.
 - **`RuntimeRunClass` no longer searches for its trace.** `max_trace_attempts`,
   `trace_retry_delay_ms` and `trace_lookup_uris` are gone; with `profile` the answer carries
-  `profiler_id` and `object_name` (the class name padded with `=` to 30 characters, then `CP` — an
-  inferred rule, not yet measured live), and the trace is read with `RuntimeListProfilerTraceFiles`.
+  `profiler_id` and `object_name` (the class name padded with `=` to 30 characters, then `CP`,
+  measured on an on-premise system on 2026-12-06: the new trace carries that name), and the trace is read with
+  `RuntimeListProfilerTraceFiles`.
 - **A `406` to a request other than `GET` / `HEAD` is not resent** (SAP has usually run the write);
   a `415`, and a `406` to a read, are resent once as before, and the corrected pair is kept in every
   case. The method is read from the failure (adt-clients 49.1.1, which also puts

@@ -13,7 +13,9 @@
 #
 # In this fixed order:
 # 1. refuse unless the PR is open, not a draft, from this repository, into
-#    the default branch, and mergeable (no conflict) — nothing is changed;
+#    the default branch, and mergeable (no conflict), and unless it adds a
+#    task's change documents (docs/superpowers/<name>-goal.md, -spec.md,
+#    -plan.md: AGENTS.md, "Change documents") — nothing is changed;
 # 2. if auto-merge is already enabled, disable it, so that nothing merges
 #    while the branch moves and enabling it again is a new event;
 # 3. when the branch is behind its base, bring it up to date
@@ -93,6 +95,16 @@ done
 if [ "$mergeable" != MERGEABLE ]; then
   fail "PR #$pr is not mergeable ($mergeable): resolve the conflict with its base first."
 fi
+
+# The files the PR adds: status `added`, and for `renamed` the new filename.
+# The decision is scripts/ci/change-documents.ts, fed the names on stdin.
+added=$(gh api "repos/$repo/pulls/$pr/files" --paginate \
+  --jq '.[] | select(.status == "added" or .status == "renamed") | .filename') ||
+  fail "gh could not read the files of PR #$pr: nothing was changed."
+root=$(cd "$(dirname "$0")/../.." && pwd)
+printf '%s\n' "$added" |
+  (cd "$root" && NODE_NO_WARNINGS=1 node -e "import('./scripts/ci/change-documents.ts').then((check) => check.main())") ||
+  fail "PR #$pr was refused: nothing was changed."
 
 auto=$(gh pr view "$pr" --json autoMergeRequest --jq '.autoMergeRequest != null') ||
   fail "gh could not read whether auto-merge is enabled on PR #$pr: nothing was changed."

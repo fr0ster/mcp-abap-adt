@@ -83,7 +83,10 @@ check, the approved git endpoints); without it every call is refused `abapgit_no
 exporter hands out no abapGit tool (`ListAbapGitRepos` … `GetAbapGitErrorLog`, compact
 `HandlerAbapGitGet` / `HandlerAbapGit`) on `getHandlerEntries()`, `getToolNames()`,
 `createRegistry()` or `registerOnServer`. Serve them with `EmbeddableMcpServer`, adding
-`AbapGitHandlersGroup` from `@mcp-abap-adt/lib/handlers` to its registry.
+`AbapGitHandlersGroup` from `@mcp-abap-adt/lib/handlers` to its registry, and giving the instance
+its git credentials with `abapGitEndpoints` (since 26.5.3; without it every abapGit call goes
+without a credential, so only public repositories are reached) and the host's restrictions with
+`abapGitRestrictions` ([AUTHENTICATION](../user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)).
 
 ### Prompts
 

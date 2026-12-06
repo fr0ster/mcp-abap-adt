@@ -33,8 +33,8 @@ done
 # --dry-run checks the clean tree only and says what it skipped. This guards
 # against an accidental publication, not a deliberate `npm publish` by hand.
 # --disable-warning: node reads the .ts as an ES module after trying CommonJS
-# (the root package.json states no type, and must not: dist is CommonJS); the
-# note it prints about that is silenced, nothing else.
+# (the root package.json states no type: dist ships as CommonJS, so it cannot
+# be "module"); the note it prints about that is silenced, nothing else.
 if ! node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "import('./scripts/ci/publish-gate.ts').then((gate) => gate.main(process.argv.slice(1)))" -- $DRY; then
   echo "Publish refused: not a verified release (see above)." >&2
   exit 1

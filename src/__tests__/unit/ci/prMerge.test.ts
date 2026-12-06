@@ -189,6 +189,7 @@ describe('pr:merge against a scripted gh', {
     { status: string; filename: string }[],
   ][] = [
     ['an added plan', [file('modified', 'src/a.ts'), file('added', planPath)]],
+    ['a plan copied into docs/superpowers', [file('copied', planPath)]],
     [
       'a spec renamed into docs/superpowers',
       [file('renamed', 'docs/superpowers/2026-12-05-x-spec.md')],
@@ -200,9 +201,30 @@ describe('pr:merge against a scripted gh', {
       assert.equal(status, 1);
       assert.match(stderr, /adds change documents: docs\/superpowers\//);
       assert.match(stderr, /nothing was changed/);
+      assert.equal(stderr.split('adds change documents').length - 1, 1);
+      assert.equal(stderr.split('nothing was changed').length - 1, 1);
+      assert.equal(stderr.split('adds change documents').length - 1, 1);
       assert.deepStrictEqual(mutating(calls), []);
     });
   }
+
+  it('reads every page of the PR file list', () => {
+    const { calls } = prMerge(ready());
+    const listing = calls.filter((call) =>
+      call.startsWith('api repos/owner/repo/pulls/7/files'),
+    );
+    assert.equal(listing.length, 1);
+    assert.ok(listing[0]?.includes('--paginate'));
+  });
+
+  it('reads every page of the PR file list', () => {
+    const { calls } = prMerge(ready());
+    const listing = calls.filter((call) =>
+      call.startsWith('api repos/owner/repo/pulls/7/files'),
+    );
+    assert.equal(listing.length, 1);
+    assert.ok(listing[0]?.includes('--paginate'));
+  });
 
   it('passes a research note, a removed plan and a modified plan', () => {
     const { status, calls } = prMerge(

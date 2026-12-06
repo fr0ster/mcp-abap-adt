@@ -3,6 +3,10 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { Logger } from '@mcp-abap-adt/logger';
 import type { HandlerContext } from '../handlers/interfaces.js';
 import type { AbapGitRestrictionSignal } from '../lib/abapGit/admission.js';
+import {
+  type ApprovedEndpointConfig,
+  parseApprovedEndpoints,
+} from '../lib/abapGit/approvedEndpoints.js';
 import type { IAccessChecks } from '../lib/access/accessChecks.js';
 import type { AdtHeaderPairs } from '../lib/adtHeaders/AdtHeaderPairs.js';
 import type { IBackgroundRuns } from '../lib/backgroundRuns/contract.js';
@@ -152,6 +156,18 @@ export interface EmbeddableMcpServerBaseOptions {
    * the host states it. Absent: none.
    */
   abapGitRestrictions?: AbapGitRestrictionSignal | undefined;
+  /**
+   * The approved git endpoints of this instance (spec §5.1, §5.2): each
+   * remote URL with the user and the token SAP's abapGit is to send it, and
+   * its trusted aliases — what stdio's endpoints file holds. A call whose
+   * remote is one of them, exactly, goes with its credential; any other goes
+   * without one. Checked when the instance is created: a URL or alias with
+   * userinfo, a query or a fragment, or an empty user or token, throws
+   * `ApprovedEndpointError`, naming the entry by its place, never a value.
+   * One list for the instance: give each of your users an instance with
+   * theirs. Absent: none — every abapGit call goes without a credential.
+   */
+  abapGitEndpoints?: readonly ApprovedEndpointConfig[] | undefined;
 
   /**
    * The system the injected connection reaches, as a key of your choosing,
@@ -464,6 +480,12 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       }),
       ...(options.abapGitRestrictions !== undefined && {
         abapGitRestrictions: options.abapGitRestrictions,
+      }),
+      ...(options.abapGitEndpoints !== undefined && {
+        abapGitEndpoints: parseApprovedEndpoints(
+          options.abapGitEndpoints,
+          'abapGitEndpoints',
+        ),
       }),
       ...(options.accessChecks !== undefined && {
         accessChecks: options.accessChecks,

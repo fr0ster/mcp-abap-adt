@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.2] - 2026-12-06
+
+### Fixed
+
+- **`HandlerExporter` serves the resource tools when the script-run owner has a resource store**
+  (`scriptRuns.owner.resources`), as a server instance does. `getHandlerEntries()` hands out and
+  `registerOnServer()` registers `ReadResource`, `WriteResource`, `ListResources` and
+  `DiscardResource` (denied actions apply), each call bound to the long session that entry list or
+  server began; a registered one asks no connection provider. Where `ReadResource` is served,
+  `RunScript` takes `script_uri` (a `script` resource; another kind is refused
+  `resource_kind_mismatch`), and a script's resource calls reach the store under its run's session.
+  Before, the exporter counted the store in its session registry but served none of it: no resource
+  tools, `script_uri` refused `resource_not_available`, and a script's resource call answered
+  `<tool> is not a tool of this channel; nothing was sent`, as the tools were not in the run's map. A server given `createRegistry()` already added the tools itself
+  and is unchanged; without a store nothing changes.
+
 ## [26.5.1] - 2026-12-06
 
 A patch that fixes 26.5.0's design of server state, and **breaks the contract in places, by the

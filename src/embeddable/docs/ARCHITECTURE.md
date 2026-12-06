@@ -559,7 +559,12 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 ### Script resources
 
 Supply a store to `scriptRunOwner({ resources: store })` and use that owner in
-`HandlerExporterOptions.scriptRuns` for an `EmbeddableMcpServer`. The `IResourceStore` contract
+`HandlerExporterOptions.scriptRuns`. An `EmbeddableMcpServer` given `createRegistry()` then serves
+the four resource tools; since 26.5.2 so do the exporter's own paths — `getHandlerEntries()` hands
+them out and `registerOnServer()` registers them (asking no connection provider), each call bound
+to the long session that entry list or server began, `RunScript` takes `script_uri` where
+`ReadResource` is served, and a script's resource calls reach the store under its run's session.
+The `IResourceStore` contract
 (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`; keyed by session since
 26.5.1, 26.5.0's `ResourceOwner` gone) is:
 
@@ -630,7 +635,8 @@ const exporter = new HandlerExporter({
 ```
 
 Given, `getHandlerEntries()` hands out `RunScript`, `StopScript` and `GetScriptRun` (full names;
-the exporter has no compact groups), `registerOnServer(server, connectionProvider)` registers them,
+the exporter has no compact groups) — and, with `owner.resources`, the four resource tools
+([Script resources](#script-resources)) —, `registerOnServer(server, connectionProvider)` registers them,
 and `createRegistry()` carries the configuration (`scriptRunConfiguration()`), so an
 `EmbeddableMcpServer` given that registry serves them with this owner and strategy.
 `createRegistry().registerAllTools(mcpServer)` on a plain `McpServer` registers none: it has no
@@ -639,8 +645,12 @@ apply to the three as to any tool; a denied `RunScript` leaves `GetScriptRun` an
 read and end runs started elsewhere. `RunScript` is `[read-only]` when every tool of the path is
 read-only and the strategy has no `embedderTools`, else scope `all`; the other two are
 `[read-only]` everywhere. `registerOnServer` throws `a script tool could not be registered: the
-server already has a tool of its name` when the server has a tool of one of the three names, after
-removing the script tools it had registered in that step.
+server already has a tool of its name` when the server has a tool of one of the three names — or,
+with `owner.resources`, of one of the four resource tools' names (registered first) —, after
+removing the resource and script tools it had registered in that step; a session key minted for
+that registration is retired. A second `registerOnServer` on the same server meets its own first
+registration's names: it throws the same way (with the library tools listed, the SDK's duplicate-name
+error first), keeps the first registration's session and leaves its tools and resources in place.
 
 - **The strategy** (`IScriptTools`, `@mcp-abap-adt/lib/embeddable`). `admit(call,
   { signal })` answers `{ allowed: true }` or `{ allowed: false, words }` for **a library tool the

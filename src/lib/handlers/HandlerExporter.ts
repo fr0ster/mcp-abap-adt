@@ -43,6 +43,9 @@ import {
   type SystemContextResolver,
   type SystemContextRules,
 } from '../requestSystemResolution.js';
+import { READ_RESOURCE, ResourceHandlersGroup } from '../resources/group.js';
+import type { IResourceStore } from '../resources/index.js';
+import { resourceTools } from '../resources/port.js';
 import {
   exporterCaller,
   exporterRunContext,
@@ -207,6 +210,19 @@ interface ExporterScriptRuns {
   readonly readOnly: ReadonlySet<string>;
   /** The registry the sessions' keys are minted in (`keys`, else the exporter's own). */
   readonly keys: LiveSessionKeys;
+  /**
+   * The resource store (`owner.resources`) and the four resource tools the
+   * exporter's own paths serve over it, the denied removed; none without a
+   * store.
+   */
+  readonly resources:
+    | {
+        readonly store: IResourceStore;
+        readonly entries: readonly HandlerEntry[];
+        /** Whether `ReadResource` is served: RunScript then takes `script_uri`. */
+        readonly readsScripts: boolean;
+      }
+    | undefined;
 }
 
 /**
@@ -378,6 +394,15 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * (`getHandlerEntries`): only that session sees them, and they end by
    * their result, `StopScript`, the session's end (the server's close,
    * `endSession`), or the host's `owner.killAll()`.
+   * With a resource store (`owner.resources`), `getHandlerEntries()` and
+   * `registerOnServer()` also serve `ReadResource`, `WriteResource`,
+   * `ListResources` and `DiscardResource` (denied actions apply), each call
+   * bound to the long session of that entry list or server (a registered
+   * one asks no connection provider); a server given `createRegistry()`
+   * adds them itself.
+   * Where `ReadResource` is served, `RunScript` takes `script_uri` (a
+   * `script` resource; another kind is refused `resource_kind_mismatch`),
+   * and a script's resource calls reach the store under its run's session.
    * Absent: no script tool.
    */
   scriptRuns?: HandlerExporterScriptRuns | undefined;
@@ -558,6 +583,17 @@ export class HandlerExporter {
       // `admit` is read at each run's start (spec §2.3).
       const embedderTools = scriptRuns.tools.embedderTools;
       const denied = options?.deniedActions ?? [];
+      const store = scriptRuns.owner.resources;
+      // The resource tools, as a server serves them beside an owner with a
+      // store: subject to the same denied actions as any group.
+      const resourceEntries =
+        store === undefined
+          ? []
+          : withoutDenied(
+              [new ResourceHandlersGroup(dummyContext)],
+              denied,
+              options,
+            ).flatMap((group) => group.getHandlers());
       this.scriptRuns = {
         config: { ...scriptRuns },
         groupsOf: (scope) =>
@@ -577,6 +613,16 @@ export class HandlerExporter {
                 ? [scriptRuns.owner.store]
                 : [scriptRuns.owner.store, scriptRuns.owner.resources],
           }),
+        resources:
+          store === undefined
+            ? undefined
+            : {
+                store,
+                entries: resourceEntries,
+                readsScripts: resourceEntries.some(
+                  (entry) => entry.toolDefinition.name === READ_RESOURCE,
+                ),
+              },
       };
       this.scriptRunGroups = this.scriptRuns.groupsOf(
         this.scriptRunScope(this.libraryEntries(), this.scriptRuns),
@@ -638,12 +684,14 @@ export class HandlerExporter {
 
   /**
    * The entries `getHandlerEntries()` hands out, before the wrapping: the
-   * script runs' map on that path (spec §4.0), their port bound to `key`.
+   * script runs' map on that path (spec §4.0), their port bound to `key`,
+   * and the resource tools' port bound to the same key.
    */
   private handedOut(key: SessionKey | undefined): HandlerEntry[] {
     const entries = this.libraryEntries();
     const scriptRuns = this.scriptRuns;
     if (scriptRuns !== undefined) {
+      entries.push(...this.resourceEntries(scriptRuns, key));
       const map: RunMap = () =>
         this.scriptRunMap(this.handedOut(key), scriptRuns.readOnly);
       for (const group of this.scriptRunGroups) {
@@ -653,6 +701,39 @@ export class HandlerExporter {
       }
     }
     return entries;
+  }
+
+  /**
+   * The resource tools of a path (none without a store), each call given
+   * the store through the live-key port bound to `key` — the long session
+   * the path began, a run's own calls included —, with the request's signal
+   * in scope, else one that never aborts (spec §4).
+   */
+  private resourceEntries(
+    { resources, keys }: ExporterScriptRuns,
+    key: SessionKey | undefined,
+  ): HandlerEntry[] {
+    if (resources === undefined) return [];
+    const { store } = resources;
+    return resources.entries.map((entry) => {
+      const original = entry.call;
+      return {
+        ...entry,
+        call: (context, args) =>
+          original(
+            {
+              ...context,
+              resources: resourceTools({
+                store,
+                keys,
+                key,
+                signal: currentRequestSignal() ?? new AbortController().signal,
+              }),
+            },
+            args,
+          ),
+      };
+    });
   }
 
   /**
@@ -726,7 +807,7 @@ export class HandlerExporter {
    * signal is the request's in scope, else one that never aborts.
    */
   private scriptRunPort(
-    { config, embedderTools, keys }: ExporterScriptRuns,
+    { config, embedderTools, keys, resources }: ExporterScriptRuns,
     context: HandlerContext,
     map: RunMap,
     key: SessionKey | undefined,
@@ -735,6 +816,24 @@ export class HandlerExporter {
     const logger = context.logger;
     const signal = currentRequestSignal() ?? new AbortController().signal;
     return scriptRunTools({
+      // A saved script by URI where the path serves ReadResource, read as
+      // the server reads it: a `script` resource only.
+      ...(resources?.readsScripts === true
+        ? {
+            readScript: async (uri: string) => {
+              const record = await resourceTools({
+                store: resources.store,
+                keys,
+                key,
+                signal,
+              }).read(uri);
+              if (record.kind !== 'script') {
+                throw new ServerRefusal('resource_kind_mismatch');
+              }
+              return record.text;
+            },
+          }
+        : {}),
       owner: config.owner,
       // No instance close latches the exporter: a run's session ends by
       // `endSession` (or its server's close), which cuts its runs by key.
@@ -798,7 +897,13 @@ export class HandlerExporter {
     return new Map(
       entries.map((entry) => [
         entry.toolDefinition.name,
-        { entry, readOnly: readOnly.has(entry.toolDefinition.name) },
+        {
+          entry,
+          // A resource tool changes no SAP object, as on the server.
+          readOnly:
+            entry.scriptResource === true ||
+            readOnly.has(entry.toolDefinition.name),
+        },
       ]),
     );
   }
@@ -964,7 +1069,8 @@ export class HandlerExporter {
    * The listing is a plain registration's (`createRegistry().registerAllTools`)
    * for the stated `systemType`: that variant's tools, descriptions, schemas
    * and search members; none stated, the definitions as they are. Each call
-   * awaits the provider, then runs the entry's call on what it returned, on
+   * — but a resource tool's (below), which works on no connection and asks
+   * the provider nothing — awaits the provider, then runs the entry's call on what it returned, on
    * the stated kind (none stated: refused `system_type_required` before
    * anything is sent; `SAP_SYSTEM_TYPE` is not read), and with the
    * `systemContextResolver` / `systemContextRules` when given, as
@@ -978,8 +1084,10 @@ export class HandlerExporter {
    * provider to return the same connection.
    *
    * With `scriptRuns`, it then registers `RunScript`, `StopScript` and
-   * `GetScriptRun` (`registerScriptTools`); a name the server already has
-   * makes it throw, the other tools registered. The server is one long
+   * `GetScriptRun` (`registerScriptTools`), and with `owner.resources` the
+   * four resource tools before them; a name the server already has makes it
+   * throw, the resource and script tools of that step removed, the other
+   * tools registered. The server is one long
    * session (spec §1.1): the runs started through it are that session's,
    * by a key minted here — no other server, no entry list and no SAP user
    * sees them —, and the session ends when the server closes (its protocol's
@@ -1028,8 +1136,11 @@ export class HandlerExporter {
    * scope is read from it. Each call runs in the SDK's request signal
    * (`extra.signal`), asks the provider for its connection, and runs the
    * entry wrapped as `getHandlerEntries()` wraps it; a run's own calls never
-   * ask the provider. A name the server already has removes the script
-   * tools registered here and throws; the other tools stay.
+   * ask the provider. With a resource store (`owner.resources`) the four
+   * resource tools are registered here too, in the run's map, bound to this
+   * server's session; their calls ask no provider. A name the server
+   * already has removes the tools registered here and throws; the other
+   * tools stay.
    */
   private registerScriptTools(
     server: McpServer,
@@ -1054,12 +1165,28 @@ export class HandlerExporter {
       .map((entry) =>
         this.withScriptRunPort(entry, scriptRuns, map, sessionKey),
       );
-    recorded = this.scriptRunMap([...library, ...scripts], scriptRuns.readOnly);
+    // The resource tools, bound to this server's session: in the run's map
+    // and registered beside the script tools.
+    const resources = this.resourceEntries(scriptRuns, sessionKey);
+    recorded = this.scriptRunMap(
+      [...library, ...resources, ...scripts],
+      scriptRuns.readOnly,
+    );
     const registered: RegisteredTool[] = [];
-    for (const entry of scripts) {
+    for (const entry of [...resources, ...scripts]) {
       const listed = listedTool(entry.toolDefinition, kind);
       if (!listed.listed) continue;
       const wrapped = this.wrapEntry(entry);
+      // A resource tool works on no connection (`connectionless`): the
+      // provider is not asked, and its call runs as the entry runs it.
+      const answer: (args: ToolArgs) => ReturnType<HandlerEntry['call']> =
+        entry.scriptResource === true
+          ? (args) =>
+              entry.call(
+                { connection: noConnection, logger: this.logger },
+                args,
+              )
+          : async (args) => wrapped.call(await callContext(), args);
       try {
         registered.push(
           server.registerTool(
@@ -1072,10 +1199,7 @@ export class HandlerExporter {
             (args: ToolArgs, extra) =>
               runWithRequestSignal(extra.signal, async () => {
                 try {
-                  const context = await callContext();
-                  return plainToolAnswer({
-                    result: await wrapped.call(context, args),
-                  });
+                  return plainToolAnswer({ result: await answer(args) });
                 } catch (thrown) {
                   return plainToolAnswer({ thrown });
                 }

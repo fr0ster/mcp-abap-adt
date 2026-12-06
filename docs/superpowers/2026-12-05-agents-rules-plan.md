@@ -3,10 +3,10 @@
 Spec: `AGENTS.md` (owner-approved 2026-12-05), section "Enforced by CI". PR #434.
 
 Every check is a node:test test under `src/__tests__/unit/agentsRules/`, so it runs in `npm test`
-in every cell and `merge-ready` rests on it — except check 4, which needs the PR's diff and runs
-as a step of the `merge-ready` job. Every check has fixtures under
-`src/__tests__/unit/agentsRules/__fixtures__/` that it refuses, each by the one rule it breaks.
-Lists the owner keeps live in `tools/agents-rules/`. Sources are parsed with TypeScript (as
+in every cell and `merge-ready` rests on it — except check 4, which needs the PR's file list and
+runs in the merge command (`npm run pr:merge`), before auto-merge is enabled. Every check has
+fixtures under `src/__tests__/unit/agentsRules/__fixtures__/` that it refuses, each by the one rule
+it breaks. Lists the owner keeps live in `tools/agents-rules/`. Sources are parsed with TypeScript (as
 `noReadDeadlines.test.ts` does), so comments and strings neither hide nor fake a site.
 
 ## Task 1 — timers and time-based expiry
@@ -48,16 +48,20 @@ Lists the owner keeps live in `tools/agents-rules/`. Sources are parsed with Typ
 
 ## Task 4 — change documents
 
-- `scripts/ci/change-documents.mjs <base> <head>`: lists the files the PR's diff adds
-  (`git diff --diff-filter=A --name-only <base>...<head>`) and fails when one matches
-  `docs/superpowers/*-goal.md`, `*-spec.md` or `*-plan.md`; `*-research.md` passes.
-- A step of `merge-ready` in a full run on a pull request runs it against the PR's base; a
-  light run prints a notice only.
-- Its decision is a function with a unit test over lists of names (fixtures as data).
+- `scripts/ci/change-documents.ts` decides over a list of names: `checkChangeDocuments(added)`
+  fails when one is `docs/superpowers/<name>-goal.md`, `-spec.md` or `-plan.md`; `-research.md`
+  and nested paths pass. Its unit test runs it over lists of names (fixtures as data).
+- `scripts/ci/pr-merge.sh` reads the files the PR adds — status `added`, or `renamed` into a new
+  path — from GitHub's file list of the PR, and refuses with the decision's message before it
+  changes anything (with the other refusals: not open, a draft, another repository, another base,
+  not mergeable). The workflows do not change.
+- `prMerge.test.ts` (the stub `gh`) proves the refusal for an added plan and a renamed spec, and
+  that a research note and a deleted plan pass.
 
 ## Task 6 — docs
 
-- `AGENTS.md` "Enforced by CI" names each test file and list; `docs/development/` gets a short
+- `AGENTS.md` "Enforced by CI" names each test file and list, and the change-document check
+  moves under the merge command; `docs/development/` gets a short
   page on adding a site or a contract (each change to a list needs the owner's
   approval).
 - This plan is deleted before the final merge-ready run.
@@ -68,9 +72,3 @@ The current code breaks checks 1 and 2 where 26.5.1 changes it (the resource sto
 expiry, ownership by SAP user, runs counted with kept answers, envelopes by credential digest).
 So PR #434 merges after 26.5.1, and its checks run green on 26.5.1's code. Checks 3 and 4 do not
 depend on it.
-
-## Open for the owner
-
-1. `RuntimeRunClass` searches for the trace it wrote with a poll the server chose: 5 attempts,
-   2 s apart, unless the call passes `max_trace_attempts` / `trace_retry_delay_ms`
-   (`src/handlers/system/high/handleRuntimeRunClass.ts:147`). Not an exception yet.

@@ -254,7 +254,7 @@ describe('publish-all.sh runs the gate before any publish', () => {
 
   it('refuses and exits non-zero when the gate refuses, before the first npm publish', () => {
     const gate = script.indexOf(
-      `if ! node -e "import('./scripts/ci/publish-gate.ts').then((gate) => gate.main(process.argv.slice(1)))" -- $DRY; then`,
+      `if ! node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "import('./scripts/ci/publish-gate.ts').then((gate) => gate.main(process.argv.slice(1)))" -- $DRY; then`,
     );
     assert.ok(gate >= 0);
     assert.deepStrictEqual(script.slice(gate + 1, gate + 4), [

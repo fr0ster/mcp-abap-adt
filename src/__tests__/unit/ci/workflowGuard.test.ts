@@ -187,6 +187,6 @@ it('the pre-push hook runs the guard, and nothing else', () => {
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'));
   assert.deepStrictEqual(hook, [
-    `node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.prePushMain())"`,
+    `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.prePushMain())"`,
   ]);
 });

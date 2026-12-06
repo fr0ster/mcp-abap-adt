@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instance with theirs. Before, an embedder serving the abapGit tools (`AbapGitHandlersGroup` in its
   registry) could hand them no credential — the option was `BaseMcpServer`'s alone, and the
   `x-abapgit-*` headers are read only by the server's own transports — so every call went without
-  one: a private repository and every push failed at the git host. `ApprovedEndpointConfig`,
+  one: a remote the git host serves only with a credential (a private repository; a push, as hosts
+  commonly require) could not be reached. `ApprovedEndpointConfig`,
   `ApprovedEndpointError` and `AbapGitRestrictionSignal` are exported from
   `@mcp-abap-adt/lib/embeddable`. `HandlerExporter` still hands out no abapGit tool
   ([HANDLER_EXPORTER](docs/architecture/HANDLER_EXPORTER.md),

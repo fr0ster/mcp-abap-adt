@@ -616,7 +616,8 @@ operation is offered where that system's abapGit serves it:
   endpoint is an exact remote URL with its user and token, and its optional aliases: over stdio
   the destination's `<name>.abapgit.yaml` beside its `<name>.env`; over Streamable HTTP the
   request's `x-abapgit-remote`, `x-abapgit-user` and `x-abapgit-token` headers, for that request
-  only; over SSE the same headers on the stream's opening `GET`, for that stream. A credential is
+  only; over SSE the same headers on the stream's opening `GET`, for that stream; an embedder's
+  `EmbeddableMcpServer` takes them as its `abapGitEndpoints` option, for that instance. A credential is
   attached only to the remote that matches exactly; any other remote is sent without one. The
   credential reaches SAP's abapGit request and nothing else: no log line, no answer, no error, no
   background-run record. See

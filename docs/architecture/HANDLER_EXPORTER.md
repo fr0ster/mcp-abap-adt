@@ -85,7 +85,7 @@ exporter hands out no abapGit tool (`ListAbapGitRepos` … `GetAbapGitErrorLog`,
 `createRegistry()` or `registerOnServer`. Serve them with `EmbeddableMcpServer`, adding
 `AbapGitHandlersGroup` from `@mcp-abap-adt/lib/handlers` to its registry, and giving the instance
 its git credentials with `abapGitEndpoints` (since 26.5.3; without it every abapGit call goes
-without a credential, so only public repositories are reached) and the host's restrictions with
+without a credential, so a remote the git host serves only with one is not reached) and the host's restrictions with
 `abapGitRestrictions` ([AUTHENTICATION](../user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)).
 
 ### Prompts

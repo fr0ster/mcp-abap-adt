@@ -117,7 +117,10 @@ See [PROMPTS.md](../user-guide/PROMPTS.md) for what each binary lists.
 ## Connection Provider
 
 The `connectionProvider` (`ConnectionProvider`: `() => IAbapConnection | Promise<IAbapConnection>`,
-exported from `@mcp-abap-adt/lib/handlers`) is called for **each tool call**. It returns a
+exported from `@mcp-abap-adt/lib/handlers`) is called for **each tool call** — except a call of a
+resource tool (`ReadResource`, `WriteResource`, `ListResources`, `DiscardResource`, registered with
+a resource store: [Script runs](#script-runs)), which works on no connection and asks the provider
+nothing; the steps below do not apply to it. It returns a
 connection you already connected and hold — one per system and user, say — chosen for the
 request from what you hold; the call runs on it.
 
@@ -337,7 +340,8 @@ adds them itself. `deniedActions` apply to the four as to any tool. Where `ReadR
 `resource_kind_mismatch`), and a script's own resource calls reach the store under its run's
 session. Without a store none of this changes. Before 26.5.2 only a server instance served them:
 on `getHandlerEntries()` and `registerOnServer()` there were no resource tools, `script_uri` was
-refused `resource_not_available` and a script's resource call `resource_store_unavailable`. See the
+refused `resource_not_available` and a script's resource call answered `<tool> is not a tool of
+this channel; nothing was sent` (the tools were not in the run's map). See the
 [resource contract](../../src/embeddable/docs/ARCHITECTURE.md#script-resources) for how to supply a store.
 
 ## SearchSource's strategies

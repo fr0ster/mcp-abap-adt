@@ -645,8 +645,12 @@ apply to the three as to any tool; a denied `RunScript` leaves `GetScriptRun` an
 read and end runs started elsewhere. `RunScript` is `[read-only]` when every tool of the path is
 read-only and the strategy has no `embedderTools`, else scope `all`; the other two are
 `[read-only]` everywhere. `registerOnServer` throws `a script tool could not be registered: the
-server already has a tool of its name` when the server has a tool of one of the three names, after
-removing the script tools it had registered in that step.
+server already has a tool of its name` when the server has a tool of one of the three names — or,
+with `owner.resources`, of one of the four resource tools' names (registered first) —, after
+removing the resource and script tools it had registered in that step; a session key minted for
+that registration is retired. A second `registerOnServer` on the same server meets its own first
+registration's names: it throws the same way (with the library tools listed, the SDK's duplicate-name
+error first), keeps the first registration's session and leaves its tools and resources in place.
 
 - **The strategy** (`IScriptTools`, `@mcp-abap-adt/lib/embeddable`). `admit(call,
   { signal })` answers `{ allowed: true }` or `{ allowed: false, words }` for **a library tool the

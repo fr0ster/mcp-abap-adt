@@ -1069,7 +1069,8 @@ export class HandlerExporter {
    * The listing is a plain registration's (`createRegistry().registerAllTools`)
    * for the stated `systemType`: that variant's tools, descriptions, schemas
    * and search members; none stated, the definitions as they are. Each call
-   * awaits the provider, then runs the entry's call on what it returned, on
+   * — but a resource tool's (below), which works on no connection and asks
+   * the provider nothing — awaits the provider, then runs the entry's call on what it returned, on
    * the stated kind (none stated: refused `system_type_required` before
    * anything is sent; `SAP_SYSTEM_TYPE` is not read), and with the
    * `systemContextResolver` / `systemContextRules` when given, as
@@ -1083,8 +1084,10 @@ export class HandlerExporter {
    * provider to return the same connection.
    *
    * With `scriptRuns`, it then registers `RunScript`, `StopScript` and
-   * `GetScriptRun` (`registerScriptTools`); a name the server already has
-   * makes it throw, the other tools registered. The server is one long
+   * `GetScriptRun` (`registerScriptTools`), and with `owner.resources` the
+   * four resource tools before them; a name the server already has makes it
+   * throw, the resource and script tools of that step removed, the other
+   * tools registered. The server is one long
    * session (spec §1.1): the runs started through it are that session's,
    * by a key minted here — no other server, no entry list and no SAP user
    * sees them —, and the session ends when the server closes (its protocol's

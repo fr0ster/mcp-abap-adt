@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `RunScript` takes `script_uri` (a `script` resource; another kind is refused
   `resource_kind_mismatch`), and a script's resource calls reach the store under its run's session.
   Before, the exporter counted the store in its session registry but served none of it: no resource
-  tools, `script_uri` refused `resource_not_available`, and a script's resource call
-  `resource_store_unavailable`. A server given `createRegistry()` already added the tools itself
+  tools, `script_uri` refused `resource_not_available`, and a script's resource call answered
+  `<tool> is not a tool of this channel; nothing was sent`, as the tools were not in the run's map. A server given `createRegistry()` already added the tools itself
   and is unchanged; without a store nothing changes.
 
 ## [26.5.1] - 2026-12-06

@@ -172,10 +172,11 @@ export interface StreamableHttpServerOptions {
   /**
    * The owner of the process's script runs, handed to every instance (the
    * launcher's: lib's `ScriptRunOwner` over `@mcp-abap-adt/script-runs`):
-   * a run is read and stopped from any instance of its owner. The end of
-   * an instance's long session — its close, the idle bound, the shutdown —
-   * stops the runs it started; the eviction of an instance with no long
-   * session does not. Absent: no script-run tool is listed.
+   * a run belongs to the long session that started it and is read and
+   * stopped only inside that session; another session's handle answers as
+   * an unknown one. The end of the long session — its close, the idle
+   * bound, the shutdown — stops its runs and drops their records. Absent:
+   * no script-run tool is listed.
    */
   scriptRunOwner?: ScriptRunOwner | undefined;
   /**

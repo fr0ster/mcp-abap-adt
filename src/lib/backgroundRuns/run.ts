@@ -19,9 +19,11 @@
  *   (`closeInstance` — an SSE stream that closed, stdio's transport, an
  *   embedder's session-ending transport) logs it off at once with the
  *   instance's own, in the same tick, which cuts it. A run of another
- *   instance is untouched. An HTTP instance is never closed that way (its
- *   transport close ends no session): its runs go on — neither a dropped
- *   request nor the pool's eviction cuts them. The process's end (stdio's client close, a signal) logs every
+ *   instance is untouched. Over Streamable HTTP a run exists only inside a
+ *   long session, and that session's end — `SessionClose` or its idle
+ *   bound — closes its instance the same way, which cuts the run; a dropped
+ *   request ends no session and cuts nothing. The process's end (stdio's
+ *   client close, a signal) logs every
  *   run's connection off at once (`logOffAtOnce`), and the forced close
  *   names it among what was still running. A cut run ends in the store the
  *   same way either way: by its own end below, once its request settled —

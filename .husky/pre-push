@@ -1,1 +1,1 @@
-node -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.prePushMain())"
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON -e "import('./scripts/ci/workflow-guard.ts').then((guard) => guard.prePushMain())"

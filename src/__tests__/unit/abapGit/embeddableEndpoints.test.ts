@@ -46,6 +46,16 @@ const isDiscovery = (request: StandInRequest): boolean =>
 const isExternalRepoInfo = (request: StandInRequest): boolean =>
   pathOf(request) === '/sap/bc/adt/abapgit/externalrepoinfo';
 
+/** The body's credential elements, as SAP's external repository check reads them. */
+const CREDENTIAL =
+  '<abapgitexternalrepo:user>git-user</abapgitexternalrepo:user>' +
+  '<abapgitexternalrepo:password>git-token</abapgitexternalrepo:password>';
+
+/** Whether the body carries any credential element at all. */
+const carriesCredential = (body: string): boolean =>
+  body.includes('<abapgitexternalrepo:user>') ||
+  body.includes('<abapgitexternalrepo:password>');
+
 const APPROVED: readonly ApprovedEndpointConfig[] = [
   { url: REPO, user: 'git-user', token: 'git-token', aliases: [ALIAS] },
 ];
@@ -125,8 +135,8 @@ describe('EmbeddableMcpServer: the approved git endpoints of its instance', () =
       serverFor(connection, APPROVED),
       REPO,
     );
-    assert.ok(body.includes('git-user'), 'the user reaches SAP');
-    assert.ok(body.includes(REPO));
+    assert.ok(body.includes(CREDENTIAL), 'the user and the token reach SAP');
+    assert.ok(body.includes(`<abapgitexternalrepo:url>${REPO}<`));
   });
 
   it('a trusted alias sends the configured URL with its credential', async () => {
@@ -135,8 +145,8 @@ describe('EmbeddableMcpServer: the approved git endpoints of its instance', () =
       serverFor(connection, APPROVED),
       ALIAS,
     );
-    assert.ok(body.includes('git-user'), 'the user reaches SAP');
-    assert.ok(body.includes(REPO));
+    assert.ok(body.includes(CREDENTIAL), 'the user and the token reach SAP');
+    assert.ok(body.includes(`<abapgitexternalrepo:url>${REPO}<`));
     assert.ok(!body.includes(ALIAS), 'the alias itself is not sent');
   });
 
@@ -146,7 +156,7 @@ describe('EmbeddableMcpServer: the approved git endpoints of its instance', () =
       serverFor(connection, APPROVED),
       'https://git.example/org/other',
     );
-    assert.ok(!body.includes('git-user'));
+    assert.ok(!carriesCredential(body), 'no user, no token');
     assert.ok(body.includes('https://git.example/org/other'));
   });
 
@@ -156,15 +166,57 @@ describe('EmbeddableMcpServer: the approved git endpoints of its instance', () =
       serverFor(connection, undefined),
       REPO,
     );
-    assert.ok(!body.includes('git-user'));
+    assert.ok(!carriesCredential(body), 'no user, no token');
     assert.ok(body.includes(REPO));
   });
 
   it('an entry that cannot be an endpoint refuses the instance, naming its place', () => {
+    // Every value distinctive, so none of them can hide in the words.
+    const values = [
+      'cfg-user',
+      'cfg-token',
+      'secret-word',
+      'secret-host.example',
+      'cfg-path',
+      'cfg-alias',
+    ];
     const refusals: ReadonlyArray<readonly ApprovedEndpointConfig[]> = [
-      [{ url: 'https://u:secret-word@git.example/r', user: 'u', token: 't' }],
-      [{ url: REPO, user: 'git-user', token: '' }],
-      [{ url: REPO, user: '', token: 'secret-word' }],
+      [
+        {
+          url: 'https://cfg-user:secret-word@secret-host.example/cfg-path',
+          user: 'cfg-user',
+          token: 'cfg-token',
+        },
+      ],
+      [
+        {
+          url: 'https://secret-host.example/cfg-path?q=secret-word',
+          user: 'cfg-user',
+          token: 'cfg-token',
+        },
+      ],
+      [
+        {
+          url: 'https://secret-host.example/cfg-path',
+          user: 'cfg-user',
+          token: 'cfg-token',
+          aliases: ['https://secret-host.example/cfg-alias#secret-word'],
+        },
+      ],
+      [
+        {
+          url: 'https://secret-host.example/cfg-path',
+          user: 'cfg-user',
+          token: '',
+        },
+      ],
+      [
+        {
+          url: 'https://secret-host.example/cfg-path',
+          user: '',
+          token: 'cfg-token',
+        },
+      ],
     ];
     for (const config of refusals) {
       assert.throws(
@@ -172,7 +224,7 @@ describe('EmbeddableMcpServer: the approved git endpoints of its instance', () =
         (error: unknown) =>
           error instanceof ApprovedEndpointError &&
           error.message.startsWith('abapGitEndpoints: endpoint 1') &&
-          !error.message.includes('secret-word'),
+          values.every((value) => !error.message.includes(value)),
       );
     }
   });

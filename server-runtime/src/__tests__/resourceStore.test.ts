@@ -605,7 +605,13 @@ describe('confinement within one operation', () => {
     await assert.rejects(store.read(ref.uri));
   });
 
-  it('a discard removes nothing when the entry was replaced after its validation', async (t) => {
+  // The validation keeps the entry open until the discard ends, and Windows
+  // refuses to replace a file held open: there the replacement cannot happen.
+  it('a discard removes nothing when the entry was replaced after its validation', {
+    skip:
+      process.platform === 'win32' &&
+      'Windows refuses to replace a file held open',
+  }, async (t) => {
     const store = new FileResourceStore(root);
     const ref = written(
       await store.write({ kind: 'script', text: 'return 1' }),

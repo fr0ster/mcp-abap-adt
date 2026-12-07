@@ -235,9 +235,9 @@ branches.
   changes `.github/workflows/` fails the run. Every run is the full run: four
   cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for what differs between
   operating systems, Linux for what differs between Node versions — each with `npm ci
-  --ignore-scripts`, Biome lint (root and each package's `lint:check`), build, the type-checks
-  (root and each package's `test:check`), `npm test` and `npm run test:install`; once, in
-  `release-checks` (Ubuntu / Node 22),
+  --ignore-scripts`, build, `npm test` and `npm run test:install`; once, in `static-checks`
+  (Ubuntu / Node 22), Biome lint (root and each package's `lint:check`) and the type-checks (root
+  and each package's `test:check`); once, in `release-checks` (Ubuntu / Node 22),
   `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of
   all nineteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
   twelve bins' `--version` and `--help`, and the twelve Docker images built from those tarballs

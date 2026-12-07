@@ -24,6 +24,7 @@ import {
   Expressions,
   LanguageVersion,
   MemoryFile,
+  type Nodes,
   Release,
   Statements,
 } from '@abaplint/core';
@@ -48,10 +49,19 @@ const UNNAMED_READS = [
   Expressions.SQLPathSegment,
   Expressions.SQLPathForEntity,
   Expressions.SQLPathForColumn,
-  // `USING CLIENTS IN T000` reads T000 for the client list; no `USING`
-  // addition is read for its tables, so each is refused.
-  Expressions.SQLClient,
 ];
+
+/**
+ * Whether the statement carries a `USING` client addition: `USING CLIENTS
+ * IN T000` reads T000 for the client list, and no `USING` addition is read
+ * for its tables, so each is refused. `CLIENT SPECIFIED`, the same
+ * expression in abaplint's grammar, reads only the tables named.
+ */
+function usesClients(statement: Nodes.StatementNode): boolean {
+  return statement
+    .findAllExpressionsRecursive(Expressions.SQLClient)
+    .some((node) => node.getFirstToken().getStr().toUpperCase() === 'USING');
+}
 
 /**
  * The query with every CR LF and lone CR made LF: the ADT client sends a
@@ -66,11 +76,15 @@ function withLineFeeds(query: string): string {
 export function sqlTablesOf(query: string): SqlTables {
   const file = new MemoryFile(
     'zq.prog.abap',
-    `REPORT zq.\n${withLineFeeds(query)} INTO TABLE @DATA(r).`,
+    // The completion on a line of its own: a comment closing the query ends
+    // at that line, so it never swallows the completion, and a query that
+    // brings its own INTO and period leaves the completion a statement of
+    // its own, refused by the count.
+    `REPORT zq.\n${withLineFeeds(query)}\nINTO TABLE @DATA(r).`,
   );
   const parsed = new ABAPParser(PARSER_OPTIONS).parse([file]).output[0];
   if (parsed === undefined) return UNREADABLE;
-  // A comment ended by a line break is no statement of the query.
+  // A comment is no statement of the query.
   const statements = parsed
     .getStatements()
     .filter((node) => !(node.get() instanceof Comment));
@@ -87,7 +101,10 @@ export function sqlTablesOf(query: string): SqlTables {
   if (!(kind instanceof Statements.Select || kind instanceof Statements.With)) {
     return UNREADABLE;
   }
-  if (statement.findAllExpressionsMulti(UNNAMED_READS, true).length > 0) {
+  if (
+    statement.findAllExpressionsMulti(UNNAMED_READS, true).length > 0 ||
+    usesClients(statement)
+  ) {
     return UNREADABLE;
   }
   const tables = statement

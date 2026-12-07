@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   anything is sent. A query that does not parse as one `SELECT` / `WITH` in the data-preview
   shape (no `INTO`, no period), names no table, has a dynamic source, reads through an
   association path or carries a `USING` client addition (`USING CLIENTS IN T000` reads `T000`)
-  is refused the same way; a comment ended by a line break and a lone carriage return (a line
+  is refused the same way (`CLIENT SPECIFIED` is not); a comment and a lone carriage return (a line
   break, as the ADT client sends it) are read as SAP reads them. The same check runs on every path: an MCP call,
   the compact tool, a script's `mcp.call`, `HandlerExporter`. `HandlerGetData` given both
   `sql_query` and `object_name` runs the query, so the query's tables are checked and the unread

@@ -44,6 +44,17 @@ describe('sqlTablesOf', () => {
     ['a namespaced table', 'SELECT * FROM /abc/ztab', ['/ABC/ZTAB']],
     ['lines broken by a lone CR', 'SELECT matnr\rFROM mara', ['MARA']],
     ['lines broken by CR LF', 'SELECT matnr\r\nFROM mara', ['MARA']],
+    ['a trailing comment', 'SELECT * FROM mara " comment', ['MARA']],
+    [
+      'a trailing comment ended by a line break',
+      'SELECT * FROM mara " comment\n',
+      ['MARA'],
+    ],
+    [
+      'the obsolete CLIENT SPECIFIED',
+      'SELECT * FROM mara CLIENT SPECIFIED',
+      ['MARA'],
+    ],
     [
       'a comment ended by a line break',
       'SELECT matnr FROM mara " material\n WHERE matnr IS NOT NULL',
@@ -74,7 +85,10 @@ describe('sqlTablesOf', () => {
       'a statement other than SELECT',
       'OPEN CURSOR @DATA(c) FOR SELECT * FROM mara',
     ],
-    ['a trailing comment', 'SELECT * FROM mara " comment'],
+    [
+      'its own INTO and period, a comment after them',
+      'SELECT matnr FROM mara INTO TABLE @DATA(x). " material',
+    ],
     ['a dynamic source', 'SELECT * FROM (lv_tab)'],
     [
       'client handling through T000',

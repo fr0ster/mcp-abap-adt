@@ -10,7 +10,7 @@
  * the run itself is the check that the changed workflow runs. Any other
  * change, a test, a helper or a document included, is `full`: the whole
  * run, as before. A change to ci.yml is `ci` only when every changed line
- * that runs lies in a job a CI-only run runs (`workflowKind`).
+ * lies in a job a CI-only run runs (`workflowKind`).
  *
  * ci.yml's first job (`workflows-from-main`) runs it with the base's copy of
  * this file, as it runs the workflow guard, so a pull request cannot change
@@ -90,26 +90,32 @@ export const RUN_IN_CI_KIND: readonly string[] = [
 ];
 
 /**
- * The job a line of ci.yml (1-based) belongs to: the id of the last job
- * header (`  <id>:`, two spaces, under `jobs:`) at or above it; `''` for a
- * line of the top level (before `jobs:`, or with no job yet). Plain line
- * reading, no YAML parser and no regex.
+ * The job a line of ci.yml (1-based) belongs to: the id of the job header
+ * (`  <id>:`, two spaces) it falls under inside `jobs:`; `''` for a line of
+ * the top level — before `jobs:`, or under any other top-level key, also one
+ * after the jobs (a workflow `env:` or `defaults:` there reaches every job).
+ * Read top-down; plain line reading, no YAML parser and no regex.
  */
 export function jobOfLine(text: readonly string[], line: number): string {
-  const jobsAt = text.indexOf('jobs:');
-  if (jobsAt === -1 || line - 1 <= jobsAt) return '';
-  for (let at = line - 1; at > jobsAt; at -= 1) {
+  let inJobs = false;
+  let job = '';
+  for (let at = 0; at < line && at < text.length; at += 1) {
     const row = text[at] ?? '';
-    if (
+    if (row !== '' && !row.startsWith(' ') && !row.startsWith('#')) {
+      inJobs = row === 'jobs:';
+      job = '';
+    } else if (
+      inJobs &&
       row.startsWith('  ') &&
       !row.startsWith('   ') &&
+      !row.startsWith('  #') &&
       row.endsWith(':') &&
-      !row.includes(' ', 2) &&
-      !row.startsWith('  #')
-    )
-      return row.slice(2, -1);
+      !row.includes(' ', 2)
+    ) {
+      job = row.slice(2, -1);
+    }
   }
-  return '';
+  return inJobs ? job : '';
 }
 
 /** The lines a `git diff -U0` hunk header names: `@@ -a[,b] +c[,d] @@`. */
@@ -150,16 +156,12 @@ export function changedLines(
   return { removed, added };
 }
 
-/** Whether a line is blank or a comment: it changes nothing that runs. */
-const inert = (row: string): boolean => {
-  const text = row.trim();
-  return text === '' || text.startsWith('#');
-};
-
 /**
- * The kind of a change to ci.yml: `ci` when every changed line that is not
- * a comment or blank is inside a job the CI-only run runs; `full` when one
- * is at the top level (the trigger, the permissions) or in any other job.
+ * The kind of a change to ci.yml: `ci` when every changed line is inside a
+ * job the CI-only run runs; `full` when one is at the top level (the
+ * trigger, the permissions, a workflow `env:`) or in any other job. A
+ * comment or blank line counts too: inside a block scalar (a `run: |`
+ * script) it is part of what runs.
  */
 export function workflowKind(
   base: readonly string[],
@@ -173,7 +175,6 @@ export function workflowKind(
     ...changed.added.map((line) => ({ text: merged, line })),
   ];
   for (const { text, line } of touches) {
-    if (inert(text[line - 1] ?? '')) continue;
     if (!RUN_IN_CI_KIND.includes(jobOfLine(text, line))) return 'full';
   }
   return 'ci';

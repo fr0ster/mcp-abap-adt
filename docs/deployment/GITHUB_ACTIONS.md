@@ -76,11 +76,12 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
   `ci-tests` (the CI's own tests, Ubuntu / Node 22), `release-checks` (which runs the CI's release
   scripts: the pack, the install, the images) and `merge-ready`, with no development test:
   it leaves every tested object as main has it, and the run itself checks that the changed
-  workflow runs. A change to `ci.yml` itself is `ci` only when every changed line that is not a
-  comment or blank lies inside a job such a run runs (`workflows-from-main`, `static-checks`,
-  `ci-tests`, `release-checks`, `merge-ready`): a line at the top level (the trigger, the
-  permissions), in a cell, in `meaning-vectors` or in a new job would go unexercised, so it makes
-  the run `full`. Anything else — code, any other test or helper, any other document — is `full`.
+  workflow runs. A change to `ci.yml` itself is `ci` only when every changed line — a comment or a
+  blank one too, since inside a `run: |` script it is part of what runs — lies inside a job such a
+  run runs (`workflows-from-main`, `static-checks`, `ci-tests`, `release-checks`, `merge-ready`): a
+  line at the top level (the trigger, the permissions, a workflow `env:` before or after the jobs),
+  in a cell, in `meaning-vectors` or in a new job would go unexercised, so it makes the run
+  `full`. Anything else — code, any other test or helper, any other document — is `full`.
   A `ci` merge carries no cell's `Run tests`, so the release gate refuses a tag on it: tag the
   merge of a `full` pull request.
 - **The full run:** the four cells, each with install, build, `npm test` and `npm run test:install`;

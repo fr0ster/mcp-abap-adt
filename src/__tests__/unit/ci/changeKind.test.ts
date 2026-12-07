@@ -259,18 +259,32 @@ describe('workflowKind: ci only when every changed line runs in a CI-only run', 
     );
   });
 
-  it('ignores a comment or a blank line, also inside a skipped job', () => {
+  it('counts a comment or a blank line too: inside a run block it is part of the script', () => {
     const comment = changed(11, '    # The cells run here.');
     assert.equal(
       workflowKind(WORKFLOW, comment, '@@ -11 +11 @@\n-x\n+y\n'),
-      'ci',
+      'full',
     );
     const blank = [...WORKFLOW.slice(0, 10), '', ...WORKFLOW.slice(10)];
-    assert.equal(workflowKind(WORKFLOW, blank, '@@ -10,0 +11 @@\n+\n'), 'ci');
-    // A changed line that runs, in the same job, is not ignored.
-    const cell = changed(10, '    runs-on: macos-15');
+    assert.equal(workflowKind(WORKFLOW, blank, '@@ -10,0 +11 @@\n+\n'), 'full');
+    // In a job the CI-only run runs, a comment is ci like any line.
+    const inGuard = [...WORKFLOW.slice(0, 7), '    # x', ...WORKFLOW.slice(7)];
+    assert.equal(workflowKind(WORKFLOW, inGuard, '@@ -7,0 +8 @@\n+x\n'), 'ci');
+  });
+
+  it('is full for a top-level key after the jobs, and for what is under it', () => {
+    const merged = [
+      ...WORKFLOW,
+      'env:',
+      '  MEANING_REQUIRED: bge-m3',
+      '  FLAG:',
+    ];
+    assert.deepStrictEqual(
+      [14, 15, 16].map((line) => jobOfLine(merged, line)),
+      ['', '', ''],
+    );
     assert.equal(
-      workflowKind(WORKFLOW, cell, '@@ -10 +10 @@\n-x\n+y\n'),
+      workflowKind(WORKFLOW, merged, '@@ -13,0 +14,3 @@\n+a\n+b\n+c\n'),
       'full',
     );
   });

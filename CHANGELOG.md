@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.5] - 2026-12-07
+
+### Fixed
+
+- **The table lists also check a free SQL query** (`GetSqlQuery`, compact `HandlerGetData`'s
+  `sql_query`) (#443). While `denied-tables` or `allowed-tables` is configured, the query is
+  parsed with `@abaplint/core` (new dependency) and every table it reads — `FROM`, joins,
+  subqueries, `WITH` bodies, `UNION` branches, CDS view names alike — is checked: one denied
+  table, or one outside the allowed list, refuses the whole query `table_not_allowed`, before
+  anything is sent. A query that does not parse as one `SELECT` / `WITH` in the data-preview
+  shape (no `INTO`, no period), names no table, has a dynamic source or reads through an
+  association path is refused the same way. The same check runs on every path: an MCP call,
+  the compact tool, a script's `mcp.call`, `HandlerExporter`. With no table list nothing is
+  parsed and nothing changes. Before, the query was not analysed, so the lists could be
+  bypassed by stating the same read as SQL, and the only control was denying the action.
+
 ## [26.5.4] - 2026-12-07
 
 ### Fixed

@@ -12,7 +12,7 @@
  * run, as before. A change to ci.yml is `ci` only when every changed line
  * lies in a job a CI-only run runs (`workflowKind`).
  *
- * ci.yml's first job (`workflows-from-main`) runs it with the base's copy of
+ * ci.yml's job `change-kind` (after `workflows-from-main`) runs it with the base's copy of
  * this file, as it runs the workflow guard, so a pull request cannot change
  * the logic that judges it; only when the base has no such file yet (the
  * pull request that adds it) does the pull request's own copy run, and the
@@ -83,6 +83,7 @@ export const CI_WORKFLOW = '.github/workflows/ci.yml';
  */
 export const RUN_IN_CI_KIND: readonly string[] = [
   'workflows-from-main',
+  'change-kind',
   'static-checks',
   'ci-tests',
   'release-checks',

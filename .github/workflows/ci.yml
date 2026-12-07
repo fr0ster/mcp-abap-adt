@@ -9,7 +9,7 @@ on:
   # merges once `merge-ready` is green on the head; a push after the run
   # leaves the new head without merge-ready, so nothing merges until the next
   # `pr:merge`. What runs follows what the pull request changes
-  # (scripts/ci/change-kind.ts, in workflows-from-main): one that changes
+  # (scripts/ci/change-kind.ts, in the job change-kind): one that changes
   # anything but the CI gets the full run — four cells (Ubuntu on Node 22 and
   # 24, macOS and Windows on Node 22), lint and the type-checks once
   # (static-checks), the release work once (release-checks), the meaning
@@ -57,9 +57,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-    # What the pull request changes: `ci` or `full`. Every other job reads it.
-    outputs:
-      kind: ${{ steps.kind.outputs.kind }}
     steps:
       - name: Checkout the merge commit and its base
         uses: actions/checkout@v4
@@ -94,6 +91,33 @@ jobs:
           GUARD: ${{ steps.guard.outputs.path }}
         run: node -e "import(process.env.GUARD).then((guard) => guard.atMergeMain())"
 
+  # What the pull request changes, `ci` or `full` (scripts/ci/change-kind.ts):
+  # a job of its own, after the guard, so the run's graph shows it and every
+  # job that depends on the kind hangs from it.
+  change-kind:
+    name: change-kind
+    needs: workflows-from-main
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      kind: ${{ steps.kind.outputs.kind }}
+    steps:
+      - name: Checkout the merge commit and its base
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Node 24 runs the TypeScript script as it is (type stripping); it
+      # needs no dependency, so nothing is installed.
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       # The change kind is judged as the guard is: by the base's copy, the
       # pull request's own only when the base has none yet.
       - name: Take the change kind from the base
@@ -118,8 +142,8 @@ jobs:
 
   build-and-test:
     name: build-and-test (${{ matrix.os }}, ${{ matrix.node-version }})
-    needs: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.workflows-from-main.outputs.kind == 'full'
+    needs: change-kind
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.change-kind.outputs.kind == 'full'
     permissions:
       contents: read
     # A hung test is capped here instead of by GitHub's 6-hour default. The
@@ -381,8 +405,8 @@ jobs:
   # changes only the CI; a full run runs them in every cell's npm test.
   ci-tests:
     name: ci-tests
-    needs: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.workflows-from-main.outputs.kind == 'ci'
+    needs: change-kind
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.change-kind.outputs.kind == 'ci'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -564,8 +588,8 @@ jobs:
   # only; merge-ready needs it.
   meaning-vectors:
     name: meaning-vectors
-    needs: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.workflows-from-main.outputs.kind == 'full'
+    needs: change-kind
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.change-kind.outputs.kind == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -661,7 +685,7 @@ jobs:
   # of the pull request.
   merge-ready:
     name: merge-ready
-    needs: [workflows-from-main, build-and-test, static-checks, ci-tests, release-checks, meaning-vectors]
+    needs: [workflows-from-main, change-kind, build-and-test, static-checks, ci-tests, release-checks, meaning-vectors]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -688,7 +712,8 @@ jobs:
       - name: Require the full matrix, every job successful
         env:
           WORKFLOWS: ${{ needs.workflows-from-main.result }}
-          KIND: ${{ needs.workflows-from-main.outputs.kind }}
+          KINDJOB: ${{ needs.change-kind.result }}
+          KIND: ${{ needs.change-kind.outputs.kind }}
           CI_TESTS: ${{ needs.ci-tests.result }}
           MATRIX: ${{ needs.build-and-test.result }}
           STATIC: ${{ needs.static-checks.result }}
@@ -700,7 +725,10 @@ jobs:
           # that changes only the CI needs the guard, static-checks, ci-tests
           # and release-checks, and the development jobs skipped. No kind (the guard's
           # job failed before it) passes nothing.
-          if [ "$KIND" = full ]; then
+          if [ "$KINDJOB" != success ]; then
+            echo "::error::workflows-from-main: $WORKFLOWS, change-kind: $KINDJOB — no change kind, nothing passes"
+            exit 1
+          elif [ "$KIND" = full ]; then
             if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ] || [ "$CI_TESTS" != skipped ]; then
               echo "::error::full run — workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, static-checks: $STATIC, release-checks: $RELEASE, meaning-vectors: $MEANING, ci-tests: $CI_TESTS — every job must succeed, ci-tests skipped"
               exit 1

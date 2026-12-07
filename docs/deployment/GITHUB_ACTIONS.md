@@ -81,7 +81,9 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
   run runs (`workflows-from-main`, `static-checks`, `ci-tests`, `release-checks`, `merge-ready`): a
   line at the top level (the trigger, the permissions, a workflow `env:` before or after the jobs),
   in a cell, in `meaning-vectors` or in a new job would go unexercised, so it makes the run
-  `full`. Anything else — code, any other test or helper, any other document — is `full`.
+  `full`. The line reading needs `ci.yml` written in block form: a job header in flow style
+  (`  <id>: {…}`) or a YAML anchor or alias (`&name`, `*name`, `<<:`) in either version makes any
+  change to it `full` (`lineReadable`). Anything else — code, any other test or helper, any other document — is `full`.
   A `ci` merge carries no cell's `Run tests`, so the release gate refuses a tag on it: tag the
   merge of a `full` pull request.
 - **The full run:** the four cells, each with install, build, `npm test` and `npm run test:install`;

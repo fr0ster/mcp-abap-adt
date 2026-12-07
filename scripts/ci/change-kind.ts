@@ -157,6 +157,40 @@ export function changedLines(
 }
 
 /**
+ * Whether ci.yml is written so that its lines can be read one by one: every
+ * job header inside `jobs:` is a block header (`  <id>:` alone, no flow
+ * value such as `  <id>: {runs-on: …}`, which `jobOfLine` would not see), and
+ * no value is a YAML anchor or alias (`&name`, `*name`, `<<:`), through
+ * which a change on one job's line reaches another job. A workflow that is
+ * not is judged `full` on any change.
+ */
+export function lineReadable(text: readonly string[]): boolean {
+  let inJobs = false;
+  for (const row of text) {
+    if (row !== '' && !row.startsWith(' ') && !row.startsWith('#'))
+      inJobs = row === 'jobs:';
+    const trimmed = row.trim();
+    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    if (
+      inJobs &&
+      row.startsWith('  ') &&
+      !row.startsWith('   ') &&
+      !(row.endsWith(':') && !row.includes(' ', 2))
+    )
+      return false;
+    const item = trimmed.startsWith('- ') ? trimmed.slice(2).trim() : trimmed;
+    if (item.startsWith('&') || item.startsWith('*') || item.startsWith('<<:'))
+      return false;
+    const colon = item.indexOf(': ');
+    if (colon !== -1) {
+      const value = item.slice(colon + 2).trim();
+      if (value.startsWith('&') || value.startsWith('*')) return false;
+    }
+  }
+  return true;
+}
+
+/**
  * The kind of a change to ci.yml: `ci` when every changed line is inside a
  * job the CI-only run runs; `full` when one is at the top level (the
  * trigger, the permissions, a workflow `env:`) or in any other job. A
@@ -168,6 +202,7 @@ export function workflowKind(
   merged: readonly string[],
   diff: string,
 ): ChangeKind {
+  if (!lineReadable(base) || !lineReadable(merged)) return 'full';
   const changed = changedLines(diff);
   if (changed === undefined) return 'full';
   const touches = [

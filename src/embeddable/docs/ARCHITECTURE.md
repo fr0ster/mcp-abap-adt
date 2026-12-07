@@ -998,7 +998,11 @@ server.useRequestHandle(handle !== undefined);
     state);
   - after the request, once `idle()` resolved: an instance whose `closeAsked()` is `true` leaves
     the routing at once and is closed (`closeInstance(server)`); one that is `inLongSession()` is
-    kept under its `stateHandle`; any other is let go (`closeInstance(server)`).
+    kept under its `stateHandle`; any other is let go (`closeInstance(server)`);
+  - gives each instance its own injected connection — the long session's SAP session — and ends it
+    itself: `closeInstance` never closes an injected connection (it is the host's), so after closing
+    an instance the host logs that connection off (`disconnect()`), which ends the SAP session and
+    with it anything SAP still holds on it (a lock left by a failed unlock included).
 - **`HeldLocks({ routedByStateHandle: true })`.** Give each instance its own: a lock refusal then
   tells the caller to send the session's `state_handle`, as the `http` transport's instances do.
 

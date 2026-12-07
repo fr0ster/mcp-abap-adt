@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.7] - 2026-12-08
+
+### Fixed
+
+- **An embedder can turn the idle bound off** (#453). `BaseMcpServer` took
+  `stateIdleMinutes: NO_IDLE_BOUND` (no idle timer: held state ends only through its stop tool,
+  `dispose()` / `shutdownState()`, or the system), but `EmbeddableMcpServer` declared the option
+  as a number, so `NO_IDLE_BOUND` was a type error and an embedder that keeps an instance as long
+  as a session of its own lost the instance's read envelopes and lock handles after 30 idle
+  minutes, while its injected connection — and the SAP lock on it — stayed open. The option is now
+  `StateIdleBound | undefined`, passed as given; absent, the 30-minute bound stays. `NO_IDLE_BOUND`
+  and `StateIdleBound` are exported from the embeddable entry.
+
 ## [26.5.6] - 2026-12-07
 
 ### Fixed

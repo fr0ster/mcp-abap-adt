@@ -414,8 +414,8 @@ export interface EmbeddableMcpServerBaseOptions {
    * `SessionClose`, compact `HandlerSession`: the `http` transport's tool
    * sets). `SessionOpen` opens it and answers the instance's `stateHandle`;
    * a call that creates state is admitted only when the host stated that
-   * its request carried a handle (`setRequestHandle(true)`, from a subclass,
-   * before the request is dispatched), else refused `long_session_required`,
+   * its request carried a handle (`useRequestHandle(true)`, before the
+   * request is dispatched), else refused `long_session_required`,
    * nothing sent; `SessionClose` asks for the instance's close
    * (`closeAsked()`). Keeping the instance while its session is open,
    * routing each call carrying the handle to it, answering an unknown handle
@@ -594,6 +594,20 @@ export class EmbeddableMcpServer extends BaseMcpServer {
     registerFreshConnectionFactory(options.connection, options.freshConnection);
 
     this.registerHandlers(registry);
+  }
+
+  /**
+   * Whether the request this instance serves now carried a `state_handle` —
+   * in a header (`x-mcp-state-handle`) or as the `tools/call` argument:
+   * called by the host before it dispatches each request, as the `http`
+   * transport's pool does for its instances. Read only on an instance given
+   * `stateHandleArgument: true` and a `longSession`: `true` admits a call
+   * that creates state while the long session is open (`state is not
+   * available` when it is not); `false` (the default) refuses it
+   * `long_session_required`, nothing sent.
+   */
+  useRequestHandle(carried: boolean): void {
+    this.setRequestHandle(carried);
   }
 }
 

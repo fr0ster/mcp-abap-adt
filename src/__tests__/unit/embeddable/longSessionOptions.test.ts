@@ -9,8 +9,10 @@
  *   tools (the compact set on `http`): `HandlerSession` open answers the
  *   instance's `state_handle`; a lock without a handle is refused
  *   `long_session_required` and sends nothing; the same lock on a request
- *   the host states carried the handle is admitted and sent; close asks for
- *   the instance's close (`closeAsked()`).
+ *   the host states carried the handle (`useRequestHandle(true)`, public:
+ *   no subclass) is admitted and sent, and refused again once the host
+ *   states the next request carried none; close asks for the instance's
+ *   close (`closeAsked()`).
  *
  * Without the options an embedder behaves as before: the existing
  * `transportCloseEndsSessionOption.test.ts`, `dataTools.test.ts` and
@@ -66,13 +68,6 @@ const declaringOwn = (registry: ReturnType<typeof httpRegistry>) =>
     )
     .map((entry) => entry.toolDefinition.name)
     .sort();
-
-/** An embedder's host: states per request whether it carried a handle. */
-class HostedServer extends EmbeddableMcpServer {
-  carries(handle: boolean): void {
-    this.setRequestHandle(handle);
-  }
-}
 
 let clients: Client[] = [];
 
@@ -158,10 +153,10 @@ describe('longSession', () => {
     return content.map((item) => item.text ?? '').join('');
   };
 
-  it('opens, refuses a lock without a handle, admits it with one, and asks for the close', async () => {
+  it('opens, refuses a lock without a handle, admits it with one (useRequestHandle, no subclass), and asks for the close', async () => {
     const connection = recordingConnection();
     const longSession = new LongSession();
-    const server = new HostedServer({
+    const server = new EmbeddableMcpServer({
       ...baseOptions(),
       connection,
       stateHandleArgument: true,
@@ -171,7 +166,7 @@ describe('longSession', () => {
     const client = await clientOf(server);
 
     // Open: the instance's handle, nothing sent.
-    server.carries(false);
+    server.useRequestHandle(false);
     const opened = await client.callTool({
       name: 'HandlerSession',
       arguments: { action: 'open' },
@@ -196,7 +191,7 @@ describe('longSession', () => {
     assert.deepStrictEqual(connection.requests, []);
 
     // The same lock on a request that carried the handle: admitted, sent.
-    server.carries(true);
+    server.useRequestHandle(true);
     const locked = await client.callTool({
       name: 'HandlerLock',
       arguments: { ...LOCK, state_handle: handle },
@@ -211,6 +206,20 @@ describe('longSession', () => {
       ),
       'the lock reached the connection',
     );
+
+    // The next request carried none: the lock refused again, nothing more sent.
+    server.useRequestHandle(false);
+    const sentBefore = connection.requests.length;
+    const refusedAgain = await client.callTool({
+      name: 'HandlerLock',
+      arguments: { ...LOCK, object_name: 'ZCL_OTHER' },
+    });
+    assert.equal(refusedAgain.isError, true);
+    assert.ok(
+      textOf(refusedAgain).includes(LONG_SESSION_REQUIRED_WORDS),
+      textOf(refusedAgain),
+    );
+    assert.equal(connection.requests.length, sentBefore);
 
     // Close: the instance's close asked, for the host to run.
     assert.equal(server.closeAsked(), false);

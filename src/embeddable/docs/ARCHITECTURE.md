@@ -159,7 +159,7 @@ the run owner's and the strategy's; add your `IResourceStore`). **Admission by t
 an instance given `stateHandleArgument: true` and a `LongSession` (the `http` transport's pooled
 instances; an `EmbeddableMcpServer` given both options, since 26.5.6) refuses a call that creates
 state (each `HandlerEntry` declares it: `createsState`) when its host stated that the request
-carried no handle (`setRequestHandle(false)`, the default) — `long_session_required`, nothing sent;
+carried no handle (`useRequestHandle(false)`, the default) — `long_session_required`, nothing sent;
 a call whose request carried one reaches it only while its long session is open, else it is
 answered `state is not available`, nothing sent. An instance given a `LongSession` without
 `stateHandleArgument` admits every call, but opens its session (`SessionOpen`) before
@@ -961,14 +961,7 @@ import {
 } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet, registryOf } from '@mcp-abap-adt/lib/tool-set';
 
-class SessionInstance extends EmbeddableMcpServer {
-  // The host states, before each request is dispatched, whether it carried a handle.
-  carries(handle: boolean): void {
-    this.setRequestHandle(handle);
-  }
-}
-
-const server = new SessionInstance({
+const server = new EmbeddableMcpServer({
   connection,
   systemType: 'onprem',
   // The registry must hold the session tools: the `http` tool sets carry
@@ -979,6 +972,10 @@ const server = new SessionInstance({
   heldLocks: new HeldLocks({ routedByStateHandle: true }), // its refusals name `state_handle`
   transportCloseEndsSession: false,                       // a transport per request
 });
+
+// Before each request is dispatched: whether it carried a handle
+// (the `x-mcp-state-handle` header, or the `tools/call`'s `state_handle`).
+server.useRequestHandle(handle !== undefined);
 ```
 
 - **What the instance does.** `stateHandleArgument: true` adds an optional string `state_handle` to
@@ -997,7 +994,8 @@ const server = new SessionInstance({
     call whose handle names none is answered by the host itself as a tool error, `state is not
     available`, with no instance made; one request at a time per instance;
   - states on the instance, before the request is dispatched, whether it carried a handle
-    (`setRequestHandle(handle !== undefined)`, protected: from a subclass, as above);
+    (`useRequestHandle(handle !== undefined)`; `false`, the default, refuses a call that creates
+    state);
   - after the request, once `idle()` resolved: an instance whose `closeAsked()` is `true` leaves
     the routing at once and is closed (`closeInstance(server)`); one that is `inLongSession()` is
     kept under its `stateHandle`; any other is let go (`closeInstance(server)`).

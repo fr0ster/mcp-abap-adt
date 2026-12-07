@@ -1,7 +1,8 @@
 /**
  * `EmbeddableMcpServer`'s constructor takes `stateHandleArgument` and
  * `longSession` (#451), each reachable from the embeddable entry, and
- * refuses a value of another type. Checked by `test:check`; never emitted.
+ * refuses a value of another type; `useRequestHandle` is callable on the
+ * public type, no subclass. Checked by `test:check`; never emitted.
  * Without the options the accepted call is TS2353 and the directives are
  * unused, so `test:check` fails.
  */
@@ -22,6 +23,13 @@ export const accepted = new EmbeddableMcpServer({
   longSession: new LongSession(),
   heldLocks: new HeldLocks({ routedByStateHandle: true }),
 });
+
+// The host states, before each request, whether it carried a handle: public.
+accepted.useRequestHandle(true);
+accepted.useRequestHandle(false);
+
+// @ts-expect-error the flag is a boolean
+accepted.useRequestHandle('yes');
 
 export const notGiven: EmbeddableMcpServerBaseOptions = {
   connection,

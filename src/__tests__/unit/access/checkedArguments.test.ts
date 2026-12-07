@@ -346,6 +346,24 @@ describe('the checked SQL queries (#443)', () => {
         packageCreate: false,
       },
     );
+
+    // Both stated: the query is what HandlerGetData reads, so its tables are
+    // checked and object_name, left unread, is not named.
+    assert.deepEqual(
+      accessCallOf('HandlerGetData', checked, {
+        sql_query: 'SELECT * FROM mara',
+        object_name: 'marc',
+      }),
+      {
+        tool: 'HandlerGetData',
+        dispatch: undefined,
+        packages: [],
+        requests: [],
+        tables: [],
+        queries: [{ argument: 'sql_query', value: 'SELECT * FROM mara' }],
+        packageCreate: false,
+      },
+    );
   });
 });
 

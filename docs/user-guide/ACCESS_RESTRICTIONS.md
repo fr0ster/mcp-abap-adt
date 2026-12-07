@@ -255,7 +255,8 @@ parser knows), one that reads no table, one with a dynamic source, one with a pa
 (`\_assoc`), whose association target no table name in the query states, and one with a `USING`
 client addition (`USING CLIENTS IN T000` reads `T000`). A comment ended by a line break is
 allowed; a lone carriage return counts as a line break, as the ADT client sends it. With no table list
-configured, a query is not parsed and nothing changes; to refuse free SQL whole, deny it as an
+configured, a query is not parsed and nothing changes. `HandlerGetData` given both `sql_query` and
+`object_name` runs the query, so the query's tables are checked and `object_name` is not. To refuse free SQL whole, deny it as an
 action (`GetSqlQuery`, `HandlerGetData.sql`).
 
 ## abapGit

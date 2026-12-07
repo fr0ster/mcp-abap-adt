@@ -692,6 +692,54 @@ describe('a free SQL query on every path', () => {
     });
   }
 
+  // HandlerGetData with both: the handler runs sql_query, so its tables are
+  // checked and the unread object_name is not.
+  const compactOf = (connection: RecordingConnection) =>
+    sqlInstance(
+      connection,
+      new CompositeHandlersRegistry([
+        new CompactDataHandlersGroup({
+          connection,
+          logger: noopLogger,
+          systemType: 'onprem',
+        }),
+      ]),
+    );
+
+  it('HandlerGetData with both: refuses the query by its tables, whatever object_name says', async () => {
+    const connection = recordingConnection();
+    const client = await clientOf(compactOf(connection));
+    const answer = await client.call('HandlerGetData', {
+      object_name: 'MARA',
+      sql_query: REFUSED_QUERY,
+      max_rows: 5,
+      background: false,
+    });
+    await client.close();
+    assert.equal(answer.body.error, 'table_not_allowed');
+    assert.equal(answer.body.message, WORDS);
+    assert.equal(connection.requests.length, 0);
+  });
+
+  it('HandlerGetData with both: sends an admitted query, the unread object_name unchecked', async () => {
+    const connection = recordingConnection();
+    const client = await clientOf(compactOf(connection));
+    const answer = await client.call('HandlerGetData', {
+      object_name: 'MARC',
+      sql_query: ALLOWED_QUERY,
+      max_rows: 5,
+      background: false,
+    });
+    await client.close();
+    assert.notEqual(answer.body.error, 'table_not_allowed');
+    const sent = previewed(connection);
+    assert.equal(sent.length, 1, JSON.stringify(answer));
+    assert.ok(
+      String(sent[0]?.data).includes(ALLOWED_QUERY),
+      String(sent[0]?.data),
+    );
+  });
+
   it('with no table list, sends a query it could not parse as given', async () => {
     const connection = recordingConnection();
     const client = await clientOf(

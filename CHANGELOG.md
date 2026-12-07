@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   association path or carries a `USING` client addition (`USING CLIENTS IN T000` reads `T000`)
   is refused the same way; a comment ended by a line break and a lone carriage return (a line
   break, as the ADT client sends it) are read as SAP reads them. The same check runs on every path: an MCP call,
-  the compact tool, a script's `mcp.call`, `HandlerExporter`. With no table list nothing is
+  the compact tool, a script's `mcp.call`, `HandlerExporter`. `HandlerGetData` given both
+  `sql_query` and `object_name` runs the query, so the query's tables are checked and the unread
+  `object_name` no longer is (before, it refused a call for a name it never read). With no table list nothing is
   parsed and nothing changes. Before, the query was not analysed, so the lists could be
   bypassed by stating the same read as SQL, and the only control was denying the action.
 

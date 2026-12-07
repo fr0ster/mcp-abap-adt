@@ -434,9 +434,13 @@ export function accessCallOf(
     packages.push(...namedValues(args, [checked.packageObject]));
   }
   const requests = namedValues(args, checked.requests);
-  const tables =
-    checked.table === undefined ? [] : namedValues(args, [checked.table]);
   const queries = queryValues(args, checked.sql);
+  // A stated query is what `HandlerGetData` reads, its `object_name` left
+  // unread: the query's tables are checked, the unread name is not.
+  const tables =
+    checked.table === undefined || queries.length > 0
+      ? []
+      : namedValues(args, [checked.table]);
   if (
     packages.length === 0 &&
     requests.length === 0 &&

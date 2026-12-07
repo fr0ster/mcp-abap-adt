@@ -9,7 +9,8 @@
  * type-checks (`static-checks`), and the CI's own tests (`ci-tests`) — and
  * the run itself is the check that the changed workflow runs. Any other
  * change, a test, a helper or a document included, is `full`: the whole
- * run, as before.
+ * run, as before. A change to ci.yml is `ci` only when every changed line
+ * that runs lies in a job a CI-only run runs (`workflowKind`).
  *
  * ci.yml's first job (`workflows-from-main`) runs it with the base's copy of
  * this file, as it runs the workflow guard, so a pull request cannot change
@@ -72,10 +73,117 @@ const lines = (output: string): string[] =>
     .map((line) => line.trim())
     .filter((line) => line !== '');
 
+/** The workflow whose jobs a CI-only run may skip. */
+export const CI_WORKFLOW = '.github/workflows/ci.yml';
+
+/**
+ * The jobs of ci.yml a CI-only run runs: a change inside any other job (the
+ * cells, meaning-vectors, a new job) would go unexercised, so it makes the
+ * run full.
+ */
+export const RUN_IN_CI_KIND: readonly string[] = [
+  'workflows-from-main',
+  'static-checks',
+  'ci-tests',
+  'release-checks',
+  'merge-ready',
+];
+
+/**
+ * The job a line of ci.yml (1-based) belongs to: the id of the last job
+ * header (`  <id>:`, two spaces, under `jobs:`) at or above it; `''` for a
+ * line of the top level (before `jobs:`, or with no job yet). Plain line
+ * reading, no YAML parser and no regex.
+ */
+export function jobOfLine(text: readonly string[], line: number): string {
+  const jobsAt = text.indexOf('jobs:');
+  if (jobsAt === -1 || line - 1 <= jobsAt) return '';
+  for (let at = line - 1; at > jobsAt; at -= 1) {
+    const row = text[at] ?? '';
+    if (
+      row.startsWith('  ') &&
+      !row.startsWith('   ') &&
+      row.endsWith(':') &&
+      !row.includes(' ', 2) &&
+      !row.startsWith('  #')
+    )
+      return row.slice(2, -1);
+  }
+  return '';
+}
+
+/** The lines a `git diff -U0` hunk header names: `@@ -a[,b] +c[,d] @@`. */
+function hunkRange(field: string): { start: number; count: number } {
+  const comma = field.indexOf(',');
+  const start = Number(comma === -1 ? field : field.slice(0, comma));
+  const count = comma === -1 ? 1 : Number(field.slice(comma + 1));
+  return { start, count };
+}
+
+/**
+ * The removed lines (of the base's file) and the added lines (of the merge
+ * commit's), 1-based, of a `git diff -U0` of one file; undefined for a
+ * header it cannot read.
+ */
+export function changedLines(
+  diff: string,
+): { removed: number[]; added: number[] } | undefined {
+  const removed: number[] = [];
+  const added: number[] = [];
+  for (const row of diff.split('\n')) {
+    if (!row.startsWith('@@ ')) continue;
+    const [, oldField = '', newField = ''] = row.split(' ');
+    if (!oldField.startsWith('-') || !newField.startsWith('+'))
+      return undefined;
+    const before = hunkRange(oldField.slice(1));
+    const after = hunkRange(newField.slice(1));
+    if (
+      !Number.isInteger(before.start) ||
+      !Number.isInteger(before.count) ||
+      !Number.isInteger(after.start) ||
+      !Number.isInteger(after.count)
+    )
+      return undefined;
+    for (let n = 0; n < before.count; n += 1) removed.push(before.start + n);
+    for (let n = 0; n < after.count; n += 1) added.push(after.start + n);
+  }
+  return { removed, added };
+}
+
+/** Whether a line is blank or a comment: it changes nothing that runs. */
+const inert = (row: string): boolean => {
+  const text = row.trim();
+  return text === '' || text.startsWith('#');
+};
+
+/**
+ * The kind of a change to ci.yml: `ci` when every changed line that is not
+ * a comment or blank is inside a job the CI-only run runs; `full` when one
+ * is at the top level (the trigger, the permissions) or in any other job.
+ */
+export function workflowKind(
+  base: readonly string[],
+  merged: readonly string[],
+  diff: string,
+): ChangeKind {
+  const changed = changedLines(diff);
+  if (changed === undefined) return 'full';
+  const touches = [
+    ...changed.removed.map((line) => ({ text: base, line })),
+    ...changed.added.map((line) => ({ text: merged, line })),
+  ];
+  for (const { text, line } of touches) {
+    if (inert(text[line - 1] ?? '')) continue;
+    if (!RUN_IN_CI_KIND.includes(jobOfLine(text, line))) return 'full';
+  }
+  return 'ci';
+}
+
 /**
  * The kind of the pull request's merge commit (HEAD, checked out with its
  * parents): what it changes against its first parent, the base. A rename
- * counts both its paths.
+ * counts both its paths; a change to ci.yml is judged by the jobs it
+ * touches (`workflowKind`).
  */
 export function atMerge(run: Run): ChangeKind {
   const diff = run('git', [
@@ -86,7 +194,23 @@ export function atMerge(run: Run): ChangeKind {
     'HEAD',
   ]);
   if (diff === undefined) return 'full';
-  return decide(lines(diff));
+  const changed = lines(diff);
+  if (decide(changed) === 'full') return 'full';
+  if (!changed.includes(CI_WORKFLOW)) return 'ci';
+  const base = run('git', ['show', `HEAD^1:${CI_WORKFLOW}`]);
+  const merged = run('git', ['show', `HEAD:${CI_WORKFLOW}`]);
+  const hunks = run('git', [
+    'diff',
+    '-U0',
+    '--no-renames',
+    'HEAD^1',
+    'HEAD',
+    '--',
+    CI_WORKFLOW,
+  ]);
+  if (base === undefined || merged === undefined || hunks === undefined)
+    return 'full';
+  return workflowKind(base.split('\n'), merged.split('\n'), hunks);
 }
 
 const execRun: Run = (program, args) => {

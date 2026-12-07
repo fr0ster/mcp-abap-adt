@@ -13,9 +13,12 @@ import { describe, it } from 'node:test';
 import {
   atMerge,
   atMergeMain,
+  changedLines,
   decide,
   isCiPath,
+  jobOfLine,
   type Run,
+  workflowKind,
 } from '../../../../scripts/ci/change-kind';
 
 describe('isCiPath: the CI, its tests and its documents', () => {
@@ -100,7 +103,7 @@ const DIFF = 'git diff --name-only --no-renames HEAD^1 HEAD';
 describe('atMerge: the merge commit against its base', () => {
   it('reads the whole diff, renames as both paths, and decides on it', () => {
     const ci = scripted({
-      [DIFF]: '.github/workflows/ci.yml\nscripts/ci/change-kind.ts\n',
+      [DIFF]: '.github/workflows/release.yml\nscripts/ci/change-kind.ts\n',
     });
     assert.equal(atMerge(ci.run), 'ci');
     assert.deepStrictEqual(ci.calls, [DIFF]);
@@ -154,5 +157,166 @@ describe('atMergeMain: the kind ci.yml reads', () => {
     assert.equal(atMergeMain(git.run, ''), 1);
     assert.deepStrictEqual(git.calls, []);
     process.exitCode = previous;
+  });
+});
+
+/** A small ci.yml: a top level, then three jobs, comments between them. */
+const WORKFLOW = [
+  'name: CI', // 1
+  'on:', // 2
+  '  pull_request:', // 3
+  'permissions: {}', // 4
+  'jobs:', // 5
+  '  workflows-from-main:', // 6
+  '    runs-on: ubuntu-latest', // 7
+  '  # The matrix.', // 8
+  '  build-and-test:', // 9
+  '    runs-on: macos-latest', // 10
+  '', // 11
+  '  merge-ready:', // 12
+  '    needs: [workflows-from-main, build-and-test]', // 13
+];
+
+describe('jobOfLine: the job a line of ci.yml is in', () => {
+  it('names the job of each line; the top level is the empty name', () => {
+    assert.deepStrictEqual(
+      WORKFLOW.map((_, at) => jobOfLine(WORKFLOW, at + 1)),
+      [
+        '',
+        '',
+        '',
+        '',
+        '',
+        'workflows-from-main',
+        'workflows-from-main',
+        'workflows-from-main',
+        'build-and-test',
+        'build-and-test',
+        'build-and-test',
+        'merge-ready',
+        'merge-ready',
+      ],
+    );
+  });
+});
+
+describe('changedLines: the lines a -U0 diff names', () => {
+  it('reads removed and added lines, a count left out being one', () => {
+    assert.deepStrictEqual(
+      changedLines(
+        'diff --git a/x b/x\n@@ -3,2 +3 @@ jobs\n-a\n-b\n+c\n@@ -10,0 +11,2 @@\n+d\n+e\n',
+      ),
+      { removed: [3, 4], added: [3, 11, 12] },
+    );
+  });
+
+  it('refuses a header it cannot read', () => {
+    assert.equal(changedLines('@@ x y @@\n'), undefined);
+    assert.equal(changedLines('@@ -a,1 +1 @@\n'), undefined);
+  });
+});
+
+describe('workflowKind: ci only when every changed line runs in a CI-only run', () => {
+  const changed = (line: number, text: string): string[] =>
+    WORKFLOW.map((row, at) => (at + 1 === line ? text : row));
+
+  it('is ci for a change inside a job the CI-only run runs', () => {
+    const merged = changed(7, '    runs-on: ubuntu-24.04');
+    assert.equal(workflowKind(WORKFLOW, merged, '@@ -7 +7 @@\n-x\n+y\n'), 'ci');
+    const ready = changed(13, '    needs: [workflows-from-main]');
+    assert.equal(
+      workflowKind(WORKFLOW, ready, '@@ -13 +13 @@\n-x\n+y\n'),
+      'ci',
+    );
+  });
+
+  it('is full for a change inside a skipped job, or at the top level', () => {
+    const cell = changed(10, '    runs-on: macos-15');
+    assert.equal(
+      workflowKind(WORKFLOW, cell, '@@ -10 +10 @@\n-x\n+y\n'),
+      'full',
+    );
+    const trigger = changed(3, '  push:');
+    assert.equal(
+      workflowKind(WORKFLOW, trigger, '@@ -3 +3 @@\n-x\n+y\n'),
+      'full',
+    );
+  });
+
+  it('is full for a line removed from a skipped job, judged in the base', () => {
+    const merged = WORKFLOW.filter((_, at) => at + 1 !== 10);
+    assert.equal(
+      workflowKind(WORKFLOW, merged, '@@ -10 +9,0 @@\n-x\n'),
+      'full',
+    );
+  });
+
+  it('is full for a new job the CI-only run does not run', () => {
+    const merged = [...WORKFLOW, '  new-job:', '    runs-on: ubuntu-latest'];
+    assert.equal(
+      workflowKind(WORKFLOW, merged, '@@ -13,0 +14,2 @@\n+a\n+b\n'),
+      'full',
+    );
+  });
+
+  it('ignores a comment or a blank line, also inside a skipped job', () => {
+    const comment = changed(11, '    # The cells run here.');
+    assert.equal(
+      workflowKind(WORKFLOW, comment, '@@ -11 +11 @@\n-x\n+y\n'),
+      'ci',
+    );
+    const blank = [...WORKFLOW.slice(0, 10), '', ...WORKFLOW.slice(10)];
+    assert.equal(workflowKind(WORKFLOW, blank, '@@ -10,0 +11 @@\n+\n'), 'ci');
+    // A changed line that runs, in the same job, is not ignored.
+    const cell = changed(10, '    runs-on: macos-15');
+    assert.equal(
+      workflowKind(WORKFLOW, cell, '@@ -10 +10 @@\n-x\n+y\n'),
+      'full',
+    );
+  });
+});
+
+describe('atMerge: a change to ci.yml is judged by the jobs it touches', () => {
+  const NAMES = DIFF;
+  const SHOW_BASE = 'git show HEAD^1:.github/workflows/ci.yml';
+  const SHOW_MERGED = 'git show HEAD:.github/workflows/ci.yml';
+  const HUNKS =
+    'git diff -U0 --no-renames HEAD^1 HEAD -- .github/workflows/ci.yml';
+  const text = WORKFLOW.join('\n');
+
+  it('is ci for a change in a job the CI-only run runs, full for one in a cell', () => {
+    const inGuard = scripted({
+      [NAMES]: '.github/workflows/ci.yml\n',
+      [SHOW_BASE]: text,
+      [SHOW_MERGED]: text.replace('ubuntu-latest', 'ubuntu-24.04'),
+      [HUNKS]: '@@ -7 +7 @@\n-x\n+y\n',
+    });
+    assert.equal(atMerge(inGuard.run), 'ci');
+    const inCell = scripted({
+      [NAMES]: '.github/workflows/ci.yml\n',
+      [SHOW_BASE]: text,
+      [SHOW_MERGED]: text.replace('macos-latest', 'macos-15'),
+      [HUNKS]: '@@ -10 +10 @@\n-x\n+y\n',
+    });
+    assert.equal(atMerge(inCell.run), 'full');
+  });
+
+  it('is full when the file or its diff cannot be read', () => {
+    assert.equal(
+      atMerge(
+        scripted({
+          [NAMES]: '.github/workflows/ci.yml\n',
+          [SHOW_MERGED]: text,
+          [HUNKS]: '@@ -7 +7 @@\n',
+        }).run,
+      ),
+      'full',
+    );
+  });
+
+  it('reads no file when ci.yml is not among the changes', () => {
+    const git = scripted({ [NAMES]: 'scripts/ci/pr-merge.sh\n' });
+    assert.equal(atMerge(git.run), 'ci');
+    assert.deepStrictEqual(git.calls, [NAMES]);
   });
 });

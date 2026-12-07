@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.4] - 2026-12-07
+
+### Fixed
+
+- **`HandlerExporter` hands out the abapGit tools when asked** (`includeAbapGit: true`, or
+  `'reads'` for the read tools alone; off unless stated), on every path of its own:
+  `getHandlerEntries()`, `getToolNames()`, `registerOnServer` and a script run's calls. Each call
+  is admitted exactly as on the server, before the handler runs, with the same refusals:
+  - the denied compact actions;
+  - the import refusal under `abapGitRestrictions`;
+  - the package;
+  - availability by discovery;
+  - the package's access check;
+  - the remote's endpoint.
+
+  The exporter takes `abapGitEndpoints` (the entries of an endpoints file as objects, checked at
+  construction: `ApprovedEndpointError` names the entry, never a value) and `abapGitRestrictions`.
+  In a script run, the strategy's `admit` still decides first. A `createRegistry()` registry
+  handed to a server is admitted by that server, once, with its endpoints. Before, the exporter
+  handed out no abapGit tool, so a host that composes its tools from the exporter, script runs
+  included, could not reach abapGit at all
+  ([HANDLER_EXPORTER](docs/architecture/HANDLER_EXPORTER.md),
+  [AUTHENTICATION](docs/user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)).
+- **`RunScript` and compact `HandlerScriptRun` take `args`**: a JSON object the program reads as
+  the global `args` (`{}` when absent), with `script` or `script_uri`, on the server and the
+  exporter alike. Before, a stored script (`script_uri`) could take no input, so a script meant to
+  run with other values had to be written again for each. `args` is not recorded with the run, as
+  the script is not; no size limit is set ([SCRIPT_RUNS](docs/user-guide/SCRIPT_RUNS.md)).
+
 ## [26.5.3] - 2026-12-06
 
 ### Fixed

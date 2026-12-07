@@ -69,6 +69,16 @@ export const TABLE_ARGUMENTS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The tools that send a free SQL query, and the argument holding it (#443):
+ * while a table list is configured, the tables the query reads are checked
+ * like a named table.
+ */
+export const SQL_ARGUMENTS: ReadonlyMap<string, string> = new Map([
+  ['GetSqlQuery', 'sql_query'],
+  ['HandlerGetData', 'sql_query'],
+]);
+
+/**
  * The tools that take an ABAP Unit run target, and the argument holding it:
  * a target of kind `package` names a package in its `name`, checked as
  * `<argument>.name`. The named package alone is checked, not the
@@ -127,6 +137,8 @@ export interface CheckedArguments {
   readonly packageTarget: string | undefined;
   readonly requests: readonly string[];
   readonly table: string | undefined;
+  /** The argument holding a free SQL query (`SQL_ARGUMENTS`). */
+  readonly sql: string | undefined;
   readonly dispatch: string | undefined;
   /**
    * The argument naming the object of a call whose `object_type` is
@@ -219,11 +231,17 @@ export function checkedArgumentsOf(
     tableArgument !== undefined && declared.has(tableArgument)
       ? tableArgument
       : undefined;
+  const sqlArgument = SQL_ARGUMENTS.get(definition.name);
+  const sql =
+    sqlArgument !== undefined && declared.has(sqlArgument)
+      ? sqlArgument
+      : undefined;
   if (
     packages.length === 0 &&
     packageTarget === undefined &&
     requests.length === 0 &&
     table === undefined &&
+    sql === undefined &&
     packageObject === undefined &&
     activation === undefined &&
     transportEntries === undefined
@@ -235,6 +253,7 @@ export function checkedArgumentsOf(
     packageTarget,
     requests,
     table,
+    sql,
     dispatch: DISPATCH_ARGUMENTS.find((argument) => declared.has(argument)),
     packageObject,
     activation,
@@ -360,6 +379,22 @@ function transportEntryValues(
 }
 
 /**
+ * The free SQL query `args[argument]` sends, trimmed and otherwise as given:
+ * a string that is not blank, the one `HandlerGetData` reads before its
+ * `object_name` (`stated`).
+ */
+function queryValues(
+  args: ToolArgs,
+  argument: string | undefined,
+): NamedValue[] {
+  if (argument === undefined) return [];
+  const value = args[argument];
+  if (typeof value !== 'string') return [];
+  const query = value.trim();
+  return query.length === 0 ? [] : [{ argument, value: query }];
+}
+
+/**
  * Whether the call creates the package `package_name` under
  * `super_package`: `CreatePackage`, or `HandlerCreate` with `object_type`
  * `PACKAGE`. No other call: `CheckPackage` declares `super_package` and never
@@ -401,7 +436,13 @@ export function accessCallOf(
   const requests = namedValues(args, checked.requests);
   const tables =
     checked.table === undefined ? [] : namedValues(args, [checked.table]);
-  if (packages.length === 0 && requests.length === 0 && tables.length === 0) {
+  const queries = queryValues(args, checked.sql);
+  if (
+    packages.length === 0 &&
+    requests.length === 0 &&
+    tables.length === 0 &&
+    queries.length === 0
+  ) {
     return undefined;
   }
   const dispatchValue =
@@ -412,6 +453,7 @@ export function accessCallOf(
     packages,
     requests,
     tables,
+    queries,
     packageCreate,
   };
 }

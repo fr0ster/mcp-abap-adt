@@ -4,7 +4,7 @@
  * refusal words.
  */
 import assert from 'node:assert/strict';
-import { describe, it, mock } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import type {
   AccessCall,
   IPackageReader,
@@ -19,6 +19,7 @@ import {
   listedAccessChecks,
   refusalOf,
 } from '../../../lib/access/listedAccessChecks';
+import * as sqlTables from '../../../lib/access/sqlTables';
 import { serverRefusalOf } from '../../../lib/auth/serverRefusal';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 
@@ -201,6 +202,125 @@ describe('listedAccessChecks', () => {
         error.words ===
           'allowed-packages: a subtree entry needs the package tree strategy: ZFOO/**',
     );
+  });
+});
+
+/**
+ * A free SQL query (#443): while a table list is configured, every table the
+ * query reads is checked as a named table, and one denied or outside the
+ * allowed list refuses the whole query, whichever of its tables it is; a
+ * query whose tables cannot be read is refused; with no table list the query
+ * is not parsed.
+ */
+describe('listedAccessChecks on a free SQL query', () => {
+  afterEach(() => mock.restoreAll());
+
+  const queryCall = (value: string) =>
+    call({
+      tool: 'GetSqlQuery',
+      queries: [{ argument: 'sql_query', value }],
+    });
+  const denied = listedAccessChecks({
+    deniedTables: [parseTableEntry('MARC', NAME)],
+  });
+  const allowed = listedAccessChecks({
+    allowedTables: [parseTableEntry('MARA', NAME)],
+  });
+  const refusedFor = (value: string) => ({
+    allowed: false,
+    code: 'table_not_allowed',
+    argument: 'sql_query',
+    value,
+  });
+
+  // The second table is the one the list refuses, in every shape a query
+  // can name more than one table.
+  const SECOND: ReadonlyArray<readonly [string, string]> = [
+    [
+      'a join',
+      'SELECT a~matnr FROM mara AS a INNER JOIN marc AS b ON a~matnr = b~matnr',
+    ],
+    [
+      'a subquery',
+      'SELECT * FROM mara WHERE matnr IN ( SELECT matnr FROM marc )',
+    ],
+    ['a UNION branch', 'SELECT matnr FROM mara UNION SELECT matnr FROM marc'],
+    [
+      'a CTE body',
+      'WITH +x AS ( SELECT matnr FROM marc ) SELECT * FROM mara WHERE matnr IN ( SELECT matnr FROM +x )',
+    ],
+  ];
+  for (const [what, query] of SECOND) {
+    it(`refuses a query whose second table, in ${what}, is denied`, async () => {
+      const { sap } = reader();
+      assert.deepEqual(
+        await denied.check(queryCall(query), sap),
+        refusedFor('MARC'),
+      );
+    });
+    it(`refuses a query whose second table, in ${what}, is outside the allowed tables`, async () => {
+      const { sap } = reader();
+      assert.deepEqual(
+        await allowed.check(queryCall(query), sap),
+        refusedFor('MARC'),
+      );
+    });
+  }
+
+  it('refuses a query on a denied table, in any case, and a CDS view like a table', async () => {
+    const { sap } = reader();
+    assert.deepEqual(
+      await denied.check(queryCall('select * from MaRc'), sap),
+      refusedFor('MARC'),
+    );
+    const cds = listedAccessChecks({
+      deniedTables: [parseTableEntry('I_COUNTRY', NAME)],
+    });
+    assert.deepEqual(
+      await cds.check(queryCall('SELECT * FROM i_country'), sap),
+      refusedFor('I_COUNTRY'),
+    );
+  });
+
+  it('passes a query whose every table the list admits', async () => {
+    const { sap } = reader();
+    assert.deepEqual(await denied.check(queryCall('SELECT * FROM mara'), sap), {
+      allowed: true,
+    });
+    assert.deepEqual(
+      await allowed.check(
+        queryCall(
+          'SELECT * FROM mara WHERE matnr IN ( SELECT matnr FROM Mara )',
+        ),
+        sap,
+      ),
+      { allowed: true },
+    );
+  });
+
+  it('refuses a query it cannot read while a table list is configured, naming the query', async () => {
+    const { sap } = reader();
+    const query = 'SELEC * FROM mara';
+    for (const checks of [denied, allowed]) {
+      assert.deepEqual(
+        await checks.check(queryCall(query), sap),
+        refusedFor(query),
+      );
+    }
+  });
+
+  it('parses nothing and refuses nothing with no table list', async () => {
+    const parsed = mock.method(sqlTables, 'sqlTablesOf');
+    const { sap } = reader();
+    const none = listedAccessChecks({
+      allowedPackages: [parsePackageEntry('Z*', NAME)],
+    });
+    assert.deepEqual(await none.check(queryCall('SELEC * FROM mara'), sap), {
+      allowed: true,
+    });
+    assert.equal(parsed.mock.callCount(), 0);
+    await denied.check(queryCall('SELECT * FROM mara'), sap);
+    assert.equal(parsed.mock.callCount(), 1);
   });
 });
 

@@ -294,6 +294,61 @@ describe('the checked tables', () => {
   });
 });
 
+describe('the checked SQL queries (#443)', () => {
+  it('GetSqlQuery and HandlerGetData by sql_query, and no other tool', () => {
+    const queries = new Map<string, string>();
+    for (const set of [fullToolSet, compactToolSet]) {
+      for (const [name, entry] of entriesOf(set)) {
+        const sql = checkedArgumentsOf(entry.toolDefinition, READ_ONLY)?.sql;
+        if (sql !== undefined) queries.set(name, sql);
+      }
+    }
+    assert.deepEqual(Object.fromEntries(queries), {
+      GetSqlQuery: 'sql_query',
+      HandlerGetData: 'sql_query',
+    });
+  });
+
+  it('names the query trimmed and as written, never upper-cased; a blank one not at all', () => {
+    const checked: CheckedArguments = {
+      packages: [],
+      packageTarget: undefined,
+      requests: [],
+      table: 'object_name',
+      sql: 'sql_query',
+      dispatch: undefined,
+      packageObject: undefined,
+      activation: undefined,
+      transportEntries: undefined,
+    };
+    assert.deepEqual(
+      accessCallOf('HandlerGetData', checked, {
+        sql_query: ' select * from mara ',
+      })?.queries,
+      [{ argument: 'sql_query', value: 'select * from mara' }],
+    );
+    assert.equal(
+      accessCallOf('HandlerGetData', checked, { sql_query: '  ' }),
+      undefined,
+    );
+    assert.deepEqual(
+      accessCallOf('HandlerGetData', checked, {
+        sql_query: ' ',
+        object_name: 'mara',
+      }),
+      {
+        tool: 'HandlerGetData',
+        dispatch: undefined,
+        packages: [],
+        requests: [],
+        tables: [{ argument: 'object_name', value: 'MARA' }],
+        queries: [],
+        packageCreate: false,
+      },
+    );
+  });
+});
+
 describe('isPackageCreate', () => {
   it('is true for exactly CreatePackage and HandlerCreate with PACKAGE', () => {
     assert.equal(isPackageCreate('CreatePackage', {}), true);
@@ -323,6 +378,7 @@ describe('accessCallOf', () => {
     packageTarget: undefined,
     requests: ['transport_request'],
     table: undefined,
+    sql: undefined,
     dispatch: 'object_type',
     packageObject: undefined,
     activation: undefined,
@@ -333,6 +389,7 @@ describe('accessCallOf', () => {
     packageTarget: undefined,
     requests: [],
     table: undefined,
+    sql: undefined,
     dispatch: 'object_type',
     packageObject: 'object_name',
     activation: undefined,
@@ -387,6 +444,7 @@ describe('accessCallOf', () => {
         ],
         requests: [{ argument: 'transport_request', value: 'A4HK900123' }],
         tables: [],
+        queries: [],
         packageCreate: true,
       },
     );
@@ -410,6 +468,7 @@ describe('accessCallOf on a run target', () => {
     packageTarget: 'target',
     requests: [],
     table: undefined,
+    sql: undefined,
     dispatch: undefined,
     packageObject: undefined,
     activation: undefined,

@@ -21,6 +21,7 @@ import {
   objectNameCharacters,
   type PackageEntry,
 } from './accessLists.js';
+import { sqlTablesOf } from './sqlTables.js';
 
 /** Whether a name or prefix entry names `value`. */
 export function entryNames(
@@ -55,16 +56,32 @@ export function requestsAndTables(
   // A table argument is read as `SELECT * FROM <table>`: while a table list
   // is configured, a value that is not one table name (an alias, a join, a
   // list of tables) is refused, since the list cannot speak for it.
-  if (lists.deniedTables !== undefined || lists.allowedTables !== undefined) {
-    const notOneName = call.tables.find(
-      (named) => !objectNameCharacters(named.value),
-    );
-    if (notOneName !== undefined) {
-      return { allowed: false, code: 'table_not_allowed', ...notOneName };
+  if (lists.deniedTables === undefined && lists.allowedTables === undefined) {
+    return ALLOWED;
+  }
+  const notOneName = call.tables.find(
+    (named) => !objectNameCharacters(named.value),
+  );
+  if (notOneName !== undefined) {
+    return { allowed: false, code: 'table_not_allowed', ...notOneName };
+  }
+  // A free SQL query (#443) is parsed only here, while a table list is
+  // configured: every table it reads is checked as a named table — one
+  // denied or outside the allowed list refuses the whole query — and a query
+  // whose tables cannot be read is refused, naming the query as `notOneName`
+  // names its value.
+  const tables: NamedValue[] = [...call.tables];
+  for (const query of call.queries ?? []) {
+    const read = sqlTablesOf(query.value);
+    if (!read.readable) {
+      return { allowed: false, code: 'table_not_allowed', ...query };
+    }
+    for (const table of read.tables) {
+      tables.push({ argument: query.argument, value: table });
     }
   }
   if (lists.deniedTables !== undefined) {
-    const denied = call.tables.find((named) =>
+    const denied = tables.find((named) =>
       (lists.deniedTables ?? []).some((entry) =>
         entryNames(entry, named.value),
       ),
@@ -74,7 +91,7 @@ export function requestsAndTables(
     }
   }
   if (lists.allowedTables !== undefined) {
-    const outside = firstOutside(call.tables, lists.allowedTables);
+    const outside = firstOutside(tables, lists.allowedTables);
     if (outside !== undefined) {
       return { allowed: false, code: 'table_not_allowed', ...outside };
     }

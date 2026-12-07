@@ -12,6 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
+import { CompactDataHandlersGroup } from '../../../../compact-readonly-entries/src/group';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IAccessChecks } from '../../../lib/access/accessChecks';
 import {
@@ -596,5 +597,127 @@ describe('path 5: an exporter’s raw entries', () => {
         error.message.startsWith('Input validation error'),
     );
     assert.equal(connection.requests.length, 0);
+  });
+});
+
+/**
+ * A free SQL query (#443) is checked on every path while a table list is
+ * configured: refused when any table it reads is denied — the second one
+ * here — before anything is sent; allowed when the list admits every table,
+ * and then sent as given.
+ */
+describe('a free SQL query on every path', () => {
+  const denied = () =>
+    listedAccessChecks({ deniedTables: [parseTableEntry('MARC', NAME)] });
+  const REFUSED_QUERY =
+    'SELECT a~matnr FROM mara AS a INNER JOIN marc AS b ON a~matnr = b~matnr';
+  const ALLOWED_QUERY = 'SELECT * FROM mara';
+  const WORDS = 'the data of MARC is not readable through this server';
+  const previewed = (connection: RecordingConnection) =>
+    connection.requests.filter((request) =>
+      request.url.includes('/datapreview/'),
+    );
+
+  /**
+   * A server instance with the denied list, serving `registry` (default: the
+   * full read and data tools); a long read runs in the call on a session of
+   * its own, here the same recording connection.
+   */
+  function sqlInstance(
+    connection: RecordingConnection,
+    registry?: CompositeHandlersRegistry,
+  ) {
+    return new EmbeddableMcpServer({
+      connection,
+      freshConnection: async () => connection,
+      systemType: 'onprem',
+      logger: noopLogger,
+      accessChecks: denied(),
+      ...(registry !== undefined
+        ? { handlersRegistry: registry }
+        : { exposition: ['readonly', 'data'] }),
+    });
+  }
+
+  const SERVED: ReadonlyArray<
+    readonly [
+      string,
+      (connection: RecordingConnection) => EmbeddableMcpServer,
+      string,
+      (query: string) => Record<string, unknown>,
+    ]
+  > = [
+    [
+      'the MCP path, GetSqlQuery',
+      (connection) => sqlInstance(connection),
+      'GetSqlQuery',
+      (query) => ({ sql_query: query, row_number: 5, background: false }),
+    ],
+    [
+      'the compact path, HandlerGetData',
+      (connection) =>
+        sqlInstance(
+          connection,
+          new CompositeHandlersRegistry([
+            new CompactDataHandlersGroup({
+              connection,
+              logger: noopLogger,
+              systemType: 'onprem',
+            }),
+          ]),
+        ),
+      'HandlerGetData',
+      (query) => ({ sql_query: query, max_rows: 5, background: false }),
+    ],
+  ];
+  for (const [path, build, tool, args] of SERVED) {
+    it(`${path}: refuses a query with a denied table, sending nothing`, async () => {
+      const connection = recordingConnection();
+      const client = await clientOf(build(connection));
+      const answer = await client.call(tool, args(REFUSED_QUERY));
+      await client.close();
+      assert.equal(answer.body.error, 'table_not_allowed');
+      assert.equal(answer.body.message, WORDS);
+      assert.equal(connection.requests.length, 0);
+    });
+
+    it(`${path}: sends a query whose every table is admitted`, async () => {
+      const connection = recordingConnection();
+      const client = await clientOf(build(connection));
+      const answer = await client.call(tool, args(ALLOWED_QUERY));
+      await client.close();
+      assert.notEqual(answer.body.error, 'table_not_allowed');
+      assert.equal(previewed(connection).length, 1, JSON.stringify(answer));
+    });
+  }
+
+  it('the exporter path: refuses before the handler, sends an admitted query', async () => {
+    const exporter = new HandlerExporter({
+      accessChecks: denied(),
+      systemType: 'onprem',
+      includeData: true,
+    });
+    const entry = exporter
+      .getHandlerEntries()
+      .find((each) => each.toolDefinition.name === 'GetSqlQuery');
+    assert.ok(entry !== undefined);
+    const refusedOn = recordingConnection();
+    const refused = answerOf(
+      Object(
+        await entry.call(
+          { connection: refusedOn, logger: noopLogger },
+          { sql_query: REFUSED_QUERY, row_number: 5 },
+        ),
+      ),
+    );
+    assert.equal(refused.body.error, 'table_not_allowed');
+    assert.equal(refused.body.message, WORDS);
+    assert.equal(refusedOn.requests.length, 0);
+    const allowedOn = recordingConnection();
+    await entry.call(
+      { connection: allowedOn, logger: noopLogger },
+      { sql_query: ALLOWED_QUERY, row_number: 5 },
+    );
+    assert.equal(previewed(allowedOn).length, 1);
   });
 });

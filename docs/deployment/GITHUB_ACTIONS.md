@@ -69,7 +69,22 @@ check would count as passing — and its first step fails such a pull request in
 Node 22 (the lowest supported version). What differs between operating systems (paths, shells,
 process handling) needs each OS; what differs between Node versions is checked on Linux. A
 fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
-- **The run:** the four cells, each with install, build, `npm test` and `npm run test:install`;
+- **What runs follows what the pull request changes** (`scripts/ci/change-kind.ts`, the base's
+  copy, in `workflows-from-main`, as the workflow guard): a pull request that changes only the CI —
+  `.github/workflows/`, `scripts/ci/`, `src/__tests__/unit/ci/`, this document and
+  `docs/deployment/RELEASE.md` — is `ci`, and its run is `workflows-from-main`, `static-checks`,
+  `ci-tests` (the CI's own tests, Ubuntu / Node 22), `release-checks` (which runs the CI's release
+  scripts: the pack, the install, the images) and `merge-ready`, with no development test:
+  it leaves every tested object as main has it, and the run itself checks that the changed
+  workflow runs. A change to `ci.yml` itself is `ci` only when every changed line — a comment or a
+  blank one too, since inside a `run: |` script it is part of what runs — lies inside a job such a
+  run runs (`workflows-from-main`, `static-checks`, `ci-tests`, `release-checks`, `merge-ready`): a
+  line at the top level (the trigger, the permissions, a workflow `env:` before or after the jobs),
+  in a cell, in `meaning-vectors` or in a new job would go unexercised, so it makes the run
+  `full`. Anything else — code, any other test or helper, any other document — is `full`.
+  A `ci` merge carries no cell's `Run tests`, so the release gate refuses a tag on it: tag the
+  merge of a `full` pull request.
+- **The full run:** the four cells, each with install, build, `npm test` and `npm run test:install`;
   lint (root and each package) and the type-checks (root and each package's `test:check`) once,
   in `static-checks`, since they answer the same on every OS and Node; the release work once, in
   `release-checks`; `meaning-vectors`; `merge-ready`. On the PR's merge
@@ -77,15 +92,17 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
 
 **Check names:** `workflows-from-main`, `build-and-test (ubuntu-latest, 22)`, `build-and-test (ubuntu-latest, 24)`,
 `build-and-test (macos-latest, 22)`, `build-and-test (windows-latest, 22)`, `static-checks`,
-`release-checks`, `meaning-vectors` and `merge-ready`. **The ruleset requires `merge-ready` only.**
+`ci-tests`, `release-checks`, `meaning-vectors` and `merge-ready`. **The ruleset requires `merge-ready` only.**
 
 **No concurrency block, so no run is ever cancelled:** runs start only by `pr:merge`, so a group
 would buy nothing, and a group's queued run replacing a pending one shows as cancelled — a run to
 delete by hand.
 
-**`merge-ready`** (`needs: [workflows-from-main, build-and-test, static-checks, release-checks,
-meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required check counts as
-passing). It succeeds only when every needed job succeeded, so a pull request merges only after
+**`merge-ready`** (`needs: [workflows-from-main, build-and-test, static-checks, ci-tests,
+release-checks, meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required check
+counts as passing). In a `full` run it succeeds only when every needed job but `ci-tests` succeeded
+(`ci-tests` skipped); in a `ci` run only when `workflows-from-main`, `static-checks`, `ci-tests` and
+`release-checks` succeeded and the development jobs were skipped; with no kind, never. So a pull request merges only after
 the run passed on its head. When it succeeds it records the tree the cells
 tested — that of `github.sha`, the commit they checked out (for a pull request GitHub's merge
 commit, not the PR head) — as an artifact named `tested-tree-<tree sha>`, kept for 90 days from the run (the `retention-days` it asks for; a

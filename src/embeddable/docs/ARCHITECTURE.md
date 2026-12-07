@@ -133,9 +133,12 @@ same way.
 An instance holds state between tool calls, such as a debug session, in `state` (`InstanceState`),
 named by its handle (`stateHandle`). Held state ends after `stateIdleMinutes` without a tool call
 (default 30 when the option is absent, so an embedder that passes nothing keeps the bound). The
-option `NO_IDLE_BOUND` (`@mcp-abap-adt/lib/state`) states none: no timer is ever armed — the stdio
-server states it, because its life and its state are the client's (Streamable HTTP and SSE keep
-their bound). It also ends through its own stop tool, `dispose()` / `shutdownState()`, or the
+option `NO_IDLE_BOUND` (exported from `@mcp-abap-adt/lib/embeddable` and `@mcp-abap-adt/lib/state`)
+states none: no timer is ever armed — the stdio server states it, because its life and its state are
+the client's (Streamable HTTP and SSE keep their bound). An embedder states it the same way
+(`new EmbeddableMcpServer({ connection, stateIdleMinutes: NO_IDLE_BOUND })`, 26.5.7) when it keeps
+an instance as long as a session of its own: the instance's state then lasts as long as the
+embedder keeps it, and ends when the embedder closes the instance. It also ends through its own stop tool, `dispose()` / `shutdownState()`, or the
 system. `idle()` resolves when every tool call of the instance has settled.
 
 **The long session and its key (26.5.1).** Every instance serves its calls in a long session —

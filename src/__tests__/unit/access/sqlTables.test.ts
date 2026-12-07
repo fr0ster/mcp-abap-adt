@@ -59,6 +59,14 @@ describe('sqlTablesOf', () => {
     ['a query ending with a period', 'SELECT * FROM mara.'],
     ['a query with its own INTO', 'SELECT * FROM mara INTO TABLE @DATA(x)'],
     ['two statements', 'SELECT * FROM mara; SELECT * FROM marc'],
+    [
+      'a second statement after its own INTO and period',
+      'SELECT * FROM mara INTO TABLE @DATA(x). SELECT * FROM marc',
+    ],
+    [
+      'a statement other than SELECT',
+      'OPEN CURSOR @DATA(c) FOR SELECT * FROM mara',
+    ],
     ['a trailing comment', 'SELECT * FROM mara " comment'],
     ['a dynamic source', 'SELECT * FROM (lv_tab)'],
     ['an association path', 'SELECT * FROM I_Product\\_Text AS t'],

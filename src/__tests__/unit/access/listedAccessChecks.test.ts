@@ -247,7 +247,7 @@ describe('listedAccessChecks on a free SQL query', () => {
     ['a UNION branch', 'SELECT matnr FROM mara UNION SELECT matnr FROM marc'],
     [
       'a CTE body',
-      'WITH +x AS ( SELECT matnr FROM marc ) SELECT * FROM mara WHERE matnr IN ( SELECT matnr FROM +x )',
+      'WITH +x AS ( SELECT matnr FROM mara ), +y AS ( SELECT matnr FROM marc ) SELECT * FROM +x WHERE matnr IN ( SELECT matnr FROM +y )',
     ],
   ];
   for (const [what, query] of SECOND) {

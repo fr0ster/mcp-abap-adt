@@ -24,6 +24,7 @@ import * as checkedArguments from '../../../lib/access/checkedArguments';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { listedAccessChecks } from '../../../lib/access/listedAccessChecks';
 import { packageTreeAccessChecks } from '../../../lib/access/packageTreeAccessChecks';
+import * as sqlTables from '../../../lib/access/sqlTables';
 import { withoutDenied } from '../../../lib/access/withoutDenied';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { CompactBatchHandlersGroup } from '../../../lib/compact/batch/group';
@@ -690,6 +691,33 @@ describe('a free SQL query on every path', () => {
       assert.equal(previewed(connection).length, 1, JSON.stringify(answer));
     });
   }
+
+  it('with no table list, sends a query it could not parse as given', async () => {
+    const connection = recordingConnection();
+    const client = await clientOf(
+      new EmbeddableMcpServer({
+        connection,
+        freshConnection: async () => connection,
+        systemType: 'onprem',
+        logger: noopLogger,
+        accessChecks: allowedPackages('Z*'),
+        exposition: ['readonly', 'data'],
+      }),
+    );
+    const parsed = mock.method(sqlTables, 'sqlTablesOf');
+    const query = 'SELEC * FROM mara';
+    const answer = await client.call('GetSqlQuery', {
+      sql_query: query,
+      row_number: 5,
+      background: false,
+    });
+    await client.close();
+    assert.notEqual(answer.body.error, 'table_not_allowed');
+    assert.equal(parsed.mock.callCount(), 0);
+    const sent = previewed(connection);
+    assert.equal(sent.length, 1, JSON.stringify(answer));
+    assert.ok(String(sent[0]?.data).includes(query), String(sent[0]?.data));
+  });
 
   it('the exporter path: refuses before the handler, sends an admitted query', async () => {
     const exporter = new HandlerExporter({

@@ -262,6 +262,76 @@ describe('args on the server path', () => {
   }
 });
 
+/** A JSON object with a member named `__proto__`, at the top and nested, as JSON.parse makes it. */
+const PROTO_TEXT =
+  '{"__proto__":{"x":1},"nested":{"__proto__":2,"y":[{"__proto__":null}]}}';
+const protoArgs = (): Record<string, unknown> => JSON.parse(PROTO_TEXT);
+
+/** Whether `value` holds the members of `PROTO_TEXT` as its own, at every level. */
+function holdsProtoMembers(value: unknown): boolean {
+  return JSON.stringify(value) === PROTO_TEXT;
+}
+
+describe('args: members named __proto__, and the listed schema', () => {
+  it('the exporter path keeps a member named __proto__, top level and nested', async () => {
+    const s = stand();
+    const call = caller(exporterOf(s).getHandlerEntries());
+    const { child } = await started(s.runner.children, () =>
+      call('RunScript', { script: 'return args', args: protoArgs() }),
+    );
+    const start = child.sent[0];
+    assert.ok(start?.type === 'start');
+    assert.ok(holdsProtoMembers(start.args), JSON.stringify(start.args));
+    child.done(1);
+  });
+
+  it('the server path keeps them too (RunScript through MCP)', async () => {
+    const stand = ownerStand();
+    const client = await clientOf(embedded(stand.owner, 'full'));
+    try {
+      const { child } = await started(stand.runner.children, () =>
+        client.call('RunScript', { script: 'return args', args: protoArgs() }),
+      );
+      const start = child.sent[0];
+      assert.ok(start?.type === 'start');
+      assert.ok(holdsProtoMembers(start.args), JSON.stringify(start.args));
+      child.done(1);
+    } finally {
+      stand.owner.killAll();
+      await client.close();
+    }
+  });
+
+  for (const [tools, name] of [
+    ['full', 'RunScript'],
+    ['compact', 'HandlerScriptRun'],
+  ] as const) {
+    it(`${name} lists args as an open object, no $ref`, async () => {
+      const stand = ownerStand();
+      const client = await clientOf(embedded(stand.owner, tools));
+      try {
+        const tool = (await client.list()).tools.find((t) => t.name === name);
+        assert.ok(tool !== undefined);
+        const schema = JSON.stringify(tool.inputSchema);
+        assert.ok(!schema.includes('$ref'), schema);
+        assert.ok(!schema.includes('definitions'), schema);
+        const listed = tool.inputSchema.properties?.args;
+        assert.deepEqual(
+          listed !== null && typeof listed === 'object'
+            ? [
+                Reflect.get(listed, 'type'),
+                Reflect.get(listed, 'additionalProperties'),
+              ]
+            : listed,
+          ['object', true],
+        );
+      } finally {
+        await client.close();
+      }
+    });
+  }
+});
+
 describe('args end to end, on the real runner', () => {
   /** Runs `script` with `args` through an exporter's entries; the run's result. */
   async function resultOf(start: Record<string, unknown>): Promise<unknown> {
@@ -294,5 +364,19 @@ describe('args end to end, on the real runner', () => {
 
   it('absent: args is {}', async () => {
     assert.deepEqual(await resultOf({ script: 'return args' }), {});
+  });
+
+  it('a member named __proto__ reaches the program as a member, top level and nested', async () => {
+    const result = await resultOf({
+      script:
+        'return [Object.keys(args), Object.keys(args.nested), Object.getPrototypeOf(args) === Object.prototype, args.__proto__.x];',
+      args: protoArgs(),
+    });
+    assert.deepEqual(result, [
+      ['__proto__', 'nested'],
+      ['__proto__', 'y'],
+      true,
+      1,
+    ]);
   });
 });

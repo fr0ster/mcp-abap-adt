@@ -30,6 +30,12 @@ export const RUN_SCRIPT_SCHEMA = z
         'The URI of a resource of kind script. Supply either script or script_uri.',
       )
       .optional(),
+    args: z
+      .record(z.string(), z.json())
+      .describe(
+        'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
+      )
+      .optional(),
   })
   .refine(
     ({ script, script_uri }) =>

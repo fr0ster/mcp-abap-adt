@@ -44,7 +44,7 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
 import { latch, registerActiveTool } from '../activeTools';
 import { ServerRefusal } from '../auth/serverRefusal';
-import type { JsonValue } from '../json';
+import type { JsonObject, JsonValue } from '../json';
 import {
   closeOwnedConnections,
   ownedConnections,
@@ -58,7 +58,12 @@ export type ScriptRunStoppedBy = NonNullable<ScriptRunAnswer['stopped_by']>;
 
 /** What the server sends the runner (the runner's wire, spec §3.4). */
 export type RunnerParentMessage =
-  | { readonly type: 'start'; readonly script: string }
+  | {
+      readonly type: 'start';
+      readonly script: string;
+      /** The program's global `args` (RunScript's `args`); absent, the runner gives `{}`. */
+      readonly args?: JsonObject;
+    }
   | {
       readonly type: 'answer';
       readonly id: number;
@@ -426,15 +431,19 @@ export class ScriptRun {
   }
 
   /**
-   * Step 6: the script handed to the child; the run is `running`. `false`
+   * Step 6: the script handed to the child, with its `args` when the start
+   * gave them (never recorded: they travel only here); the run is `running`. `false`
    * when the submission failed at once (the IPC channel refused it): the run
    * then entered cleanup, `failed` (`START_NOT_SENT_WORDS`), and the start
    * answers that. A failure the channel reports later fails the run as any
    * message that could not be sent.
    */
-  sendStart(script: string): boolean {
+  sendStart(script: string, args?: JsonObject): boolean {
     this.phase = 'running';
-    return this.sendToChild({ type: 'start', script }, START_NOT_SENT_WORDS);
+    return this.sendToChild(
+      { type: 'start', script, ...(args !== undefined ? { args } : {}) },
+      START_NOT_SENT_WORDS,
+    );
   }
 
   /** A startup failure after the reservation: recorded `failed`, its step named. */

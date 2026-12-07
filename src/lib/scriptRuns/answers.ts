@@ -9,6 +9,7 @@ import type { HandlerContext } from '../../handlers/interfaces';
 import { shutdownRefusalAnswer } from '../activeTools';
 import type { FailureAnswer } from '../auth/answerFailure';
 import { ServerRefusal, scriptRunLimitWords } from '../auth/serverRefusal';
+import type { JsonObject } from '../json';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import type { ScriptRunTools } from './port';
 import type { StartAnswer } from './start';
@@ -81,7 +82,11 @@ export function runListDocument(runs: readonly ScriptRunListing[]) {
 export async function answerScriptStarted(
   context: HandlerContext,
   source:
-    | { script?: string | undefined; script_uri?: string | undefined }
+    | {
+        script?: string | undefined;
+        script_uri?: string | undefined;
+        args?: JsonObject | undefined;
+      }
     | string,
 ): Promise<ScriptRunToolAnswer | FailureAnswer> {
   const port = portOf(context);
@@ -93,7 +98,8 @@ export async function answerScriptStarted(
     }
     script = await port.readScript(uri);
   }
-  const started = await port.start(script);
+  const args = typeof source === 'string' ? undefined : source.args;
+  const started = await port.start(script, args);
   if ('refused' in started) {
     if (started.refused === 'shutdown') return shutdownRefusalAnswer();
     throw new ServerRefusal(

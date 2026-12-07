@@ -220,6 +220,16 @@ export type {
   CodeAnalyzerFactory,
 } from '../lib/sourceParts/types.js';
 /**
+ * The owners of an instance's locks (`heldLocks`) and of its long session
+ * (`longSession`), created by the host for each instance alone. A host whose
+ * instances last one request each and that routes by `state_handle` gives
+ * every instance `new HeldLocks({ routedByStateHandle: true })` and
+ * `new LongSession()` beside `stateHandleArgument: true`, as the `http`
+ * transport does (ARCHITECTURE.md, "EmbeddableMcpServer": the long session).
+ */
+export { HeldLocks, type HeldLocksOptions } from '../lib/state/heldLocks.js';
+export { LongSession } from '../lib/state/longSession.js';
+/**
  * The registry of live session keys an embedder creates beside the stores it
  * shares and hands to its instances (`liveSessionKeys`): each instance's long
  * session gets a key there, and its close ends that key's state in each store.

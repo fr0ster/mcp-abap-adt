@@ -70,15 +70,17 @@ Node 22 (the lowest supported version). What differs between operating systems (
 process handling) needs each OS; what differs between Node versions is checked on Linux. A
 fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
 - **What runs follows what the pull request changes** (`scripts/ci/change-kind.ts`, the base's
-  copy, in `workflows-from-main`, as the workflow guard): a pull request that changes only the CI —
+  copy, as the workflow guard is, in the job `change-kind` after `workflows-from-main`, so the run's
+  graph shows it): a pull request that changes only the CI —
   `.github/workflows/`, `scripts/ci/`, `src/__tests__/unit/ci/`, this document and
-  `docs/deployment/RELEASE.md` — is `ci`, and its run is `workflows-from-main`, `static-checks`,
+  `docs/deployment/RELEASE.md` — is `ci`, and its run is `workflows-from-main`, `change-kind`, `static-checks`,
   `ci-tests` (the CI's own tests, Ubuntu / Node 22), `release-checks` (which runs the CI's release
   scripts: the pack, the install, the images) and `merge-ready`, with no development test:
   it leaves every tested object as main has it, and the run itself checks that the changed
   workflow runs. A change to `ci.yml` itself is `ci` only when every changed line — a comment or a
   blank one too, since inside a `run: |` script it is part of what runs — lies inside a job such a
-  run runs (`workflows-from-main`, `static-checks`, `ci-tests`, `release-checks`, `merge-ready`): a
+  run runs (`workflows-from-main`, `change-kind`, `static-checks`, `ci-tests`, `release-checks`,
+  `merge-ready`): a
   line at the top level (the trigger, the permissions, a workflow `env:` before or after the jobs),
   in a cell, in `meaning-vectors` or in a new job would go unexercised, so it makes the run
   `full`. The line reading needs `ci.yml` written in block form: a job header in flow style
@@ -92,7 +94,7 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
   `release-checks`; `meaning-vectors`; `merge-ready`. On the PR's merge
   commit (`github.sha`), after `workflows-from-main`.
 
-**Check names:** `workflows-from-main`, `build-and-test (ubuntu-latest, 22)`, `build-and-test (ubuntu-latest, 24)`,
+**Check names:** `workflows-from-main`, `change-kind`, `build-and-test (ubuntu-latest, 22)`, `build-and-test (ubuntu-latest, 24)`,
 `build-and-test (macos-latest, 22)`, `build-and-test (windows-latest, 22)`, `static-checks`,
 `ci-tests`, `release-checks`, `meaning-vectors` and `merge-ready`. **The ruleset requires `merge-ready` only.**
 
@@ -100,10 +102,10 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
 would buy nothing, and a group's queued run replacing a pending one shows as cancelled — a run to
 delete by hand.
 
-**`merge-ready`** (`needs: [workflows-from-main, build-and-test, static-checks, ci-tests,
+**`merge-ready`** (`needs: [workflows-from-main, change-kind, build-and-test, static-checks, ci-tests,
 release-checks, meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required check
 counts as passing). In a `full` run it succeeds only when every needed job but `ci-tests` succeeded
-(`ci-tests` skipped); in a `ci` run only when `workflows-from-main`, `static-checks`, `ci-tests` and
+(`ci-tests` skipped); in a `ci` run only when `workflows-from-main`, `change-kind`, `static-checks`, `ci-tests` and
 `release-checks` succeeded and the development jobs were skipped; with no kind, never. So a pull request merges only after
 the run passed on its head. When it succeeds it records the tree the cells
 tested — that of `github.sha`, the commit they checked out (for a pull request GitHub's merge

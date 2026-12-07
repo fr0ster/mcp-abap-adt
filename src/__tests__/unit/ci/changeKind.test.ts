@@ -17,6 +17,7 @@ import {
   decide,
   isCiPath,
   jobOfLine,
+  lineReadable,
   type Run,
   workflowKind,
 } from '../../../../scripts/ci/change-kind';
@@ -332,5 +333,76 @@ describe('atMerge: a change to ci.yml is judged by the jobs it touches', () => {
     const git = scripted({ [NAMES]: 'scripts/ci/pr-merge.sh\n' });
     assert.equal(atMerge(git.run), 'ci');
     assert.deepStrictEqual(git.calls, [NAMES]);
+  });
+});
+
+/**
+ * The forms the line reading cannot follow: a job written in flow style on
+ * one line, and a YAML anchor or alias. A workflow holding one is judged
+ * full on any change; ci.yml holds none (workflowInventory keeps it so).
+ */
+describe('lineReadable: a workflow the line reading can follow', () => {
+  it("takes the block form, the test workflow and the repository's ci.yml", () => {
+    assert.equal(lineReadable(WORKFLOW), true);
+    assert.equal(
+      lineReadable(
+        readFileSync(
+          join(process.cwd(), '.github/workflows/ci.yml'),
+          'utf8',
+        ).split('\n'),
+      ),
+      true,
+    );
+  });
+
+  it('refuses a job in flow style, or with any value on its header line', () => {
+    for (const header of [
+      '  docs-check: {runs-on: ubuntu-latest, steps: [{run: echo docs}]}',
+      '  docs-check: {}',
+      '  docs-check:   # a comment after it',
+    ])
+      assert.equal(lineReadable([...WORKFLOW, header]), false, header);
+  });
+
+  it('refuses an anchor, an alias and a merge key, in a value or a list item', () => {
+    for (const row of [
+      '    runs-on: &runner ubuntu-latest',
+      '    runs-on: *runner',
+      '      - *step',
+      '      - &step',
+      '    <<: *defaults',
+      '      - name: *name',
+    ])
+      assert.equal(
+        lineReadable([...WORKFLOW.slice(0, 7), row, ...WORKFLOW.slice(7)]),
+        false,
+        row,
+      );
+  });
+
+  it('takes what only looks like one: a glob or && in a command, a comment', () => {
+    for (const row of [
+      "          find . -name '*.ips' -newer package.json",
+      '        if: ${{ a && b }}',
+      '        run: ls *.ips',
+      '    # runs-on: *runner',
+    ])
+      assert.equal(
+        lineReadable([...WORKFLOW.slice(0, 7), row, ...WORKFLOW.slice(7)]),
+        true,
+        row,
+      );
+  });
+
+  it('makes any change to such a workflow full, even in a job the CI-only run runs', () => {
+    const merged = [
+      ...WORKFLOW.slice(0, 6),
+      '    runs-on: &runner ubuntu-24.04',
+      ...WORKFLOW.slice(7),
+    ];
+    assert.equal(
+      workflowKind(WORKFLOW, merged, '@@ -7 +7 @@\n-x\n+y\n'),
+      'full',
+    );
   });
 });

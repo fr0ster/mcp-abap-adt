@@ -43,6 +43,7 @@ import type { ReadBufferScope } from '../lib/sourceParts/readBuffer.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import type { HeldLocks } from '../lib/state/heldLocks.js';
 import type { StateLogger } from '../lib/state/InstanceState.js';
+import type { LongSession } from '../lib/state/longSession.js';
 import type { LiveSessionKeys } from '../lib/state/sessionKeys.js';
 import type { IAdtSystemContext } from '../lib/systemContext.js';
 import { BaseMcpServer } from './BaseMcpServer.js';
@@ -395,6 +396,36 @@ export interface EmbeddableMcpServerBaseOptions {
   transportCloseEndsSession?: boolean;
 
   /**
+   * Whether every tool's input schema declares an optional string
+   * `state_handle` (a tool declaring its own keeps it as declared): stated by
+   * a host whose instances last one request each and that routes a call to
+   * the instance holding its long session by that argument, so a client that
+   * sets no header can send it. The argument routes the call and reaches no
+   * handler that did not declare it. Routing is the host's: this instance
+   * only declares the argument. Absent: the schemas as the tools declare
+   * them.
+   */
+  stateHandleArgument?: boolean | undefined;
+
+  /**
+   * The long session of this instance, created by the host for this
+   * instance alone — `new LongSession()` — beside `stateHandleArgument: true`
+   * and a registry holding the session tools (`SessionOpen` /
+   * `SessionClose`, compact `HandlerSession`: the `http` transport's tool
+   * sets). `SessionOpen` opens it and answers the instance's `stateHandle`;
+   * a call that creates state is admitted only when the host stated that
+   * its request carried a handle (`useRequestHandle(true)`, before the
+   * request is dispatched), else refused `long_session_required`,
+   * nothing sent; `SessionClose` asks for the instance's close
+   * (`closeAsked()`). Keeping the instance while its session is open,
+   * routing each call carrying the handle to it, answering an unknown handle
+   * and closing the instance after `SessionClose` are the host's
+   * (ARCHITECTURE.md, "EmbeddableMcpServer": the long session). Absent: the
+   * instance is its long session, as before.
+   */
+  longSession?: LongSession | undefined;
+
+  /**
    * Where the state's lifecycle lines go: the idle bound's end of a state, a
    * cleanup that failed, an observer that threw. Never a state handle.
    * @default stderr, always on
@@ -478,6 +509,12 @@ export class EmbeddableMcpServer extends BaseMcpServer {
       ...(options.transportCloseEndsSession !== undefined && {
         transportCloseEndsSession: options.transportCloseEndsSession,
       }),
+      ...(options.stateHandleArgument !== undefined && {
+        stateHandleArgument: options.stateHandleArgument,
+      }),
+      ...(options.longSession !== undefined && {
+        longSession: options.longSession,
+      }),
       ...(options.abapGitRestrictions !== undefined && {
         abapGitRestrictions: options.abapGitRestrictions,
       }),
@@ -557,6 +594,20 @@ export class EmbeddableMcpServer extends BaseMcpServer {
     registerFreshConnectionFactory(options.connection, options.freshConnection);
 
     this.registerHandlers(registry);
+  }
+
+  /**
+   * Whether the request this instance serves now carried a `state_handle` —
+   * in a header (`x-mcp-state-handle`) or as the `tools/call` argument:
+   * called by the host before it dispatches each request, as the `http`
+   * transport's pool does for its instances. Read only on an instance given
+   * `stateHandleArgument: true` and a `longSession`: `true` admits a call
+   * that creates state while the long session is open (`state is not
+   * available` when it is not); `false` (the default) refuses it
+   * `long_session_required`, nothing sent.
+   */
+  useRequestHandle(carried: boolean): void {
+    this.setRequestHandle(carried);
   }
 }
 

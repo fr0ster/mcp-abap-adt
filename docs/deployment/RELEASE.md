@@ -233,8 +233,8 @@ branches.
   auto-merge, the `auto_merge_enabled` event — never on a push, never on `main`, only for this
   repository's pull requests). First `workflows-from-main`: a PR from a branch not `ci/*` that
   changes `.github/workflows/` fails the run. A pull request that changes only the CI
-  (`scripts/ci/change-kind.ts`) runs `static-checks`, the CI's own tests (`ci-tests`) and
-  `merge-ready`, no development test — and its merge cannot be tagged (no cell ran `Run tests`):
+  (`scripts/ci/change-kind.ts`) runs `static-checks`, the CI's own tests (`ci-tests`),
+  `release-checks` and `merge-ready`, no development test — and its merge cannot be tagged (no cell ran `Run tests`):
   tag the merge of a pull request that changes anything else, which gets the full run: four
   cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for what differs between
   operating systems, Linux for what differs between Node versions — each with `npm ci

@@ -15,8 +15,9 @@ on:
   # (static-checks), the release work once (release-checks), the meaning
   # checks, merge-ready; one that changes only the CI, its tests and its
   # documents gets the CI's checks — static-checks, the CI's own tests
-  # (ci-tests), merge-ready — and no development test, since it leaves every
-  # tested object as main has it. Under `pull_request`
+  # (ci-tests), the release work (release-checks, which runs the CI's
+  # release scripts), merge-ready — and no development test, since it leaves
+  # every tested object as main has it. Under `pull_request`
   # github.sha is GitHub's merge commit of the PR into its base (main + PR),
   # the tree the merge will carry; every job checks it out.
   #
@@ -406,8 +407,7 @@ jobs:
         run: npm run test:build
 
       - name: Run the CI tests
-        shell: bash
-        run: node tools/run-tests.mjs --concurrency 2 src/__tests__/unit/ci/*.test.ts
+        run: node tools/run-tests.mjs --concurrency 2 --root src/__tests__/unit/ci
 
   # The release work, once per full run: what is the release's own and not
   # the platform's — the audit, `npm pack` of every package, the install of
@@ -418,7 +418,7 @@ jobs:
   release-checks:
     name: release-checks
     needs: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.workflows-from-main.outputs.kind == 'full'
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -697,8 +697,8 @@ jobs:
         shell: bash
         run: |
           # A full run needs every job but ci-tests; a run of a pull request
-          # that changes only the CI needs the guard, static-checks and
-          # ci-tests, and the development jobs skipped. No kind (the guard's
+          # that changes only the CI needs the guard, static-checks, ci-tests
+          # and release-checks, and the development jobs skipped. No kind (the guard's
           # job failed before it) passes nothing.
           if [ "$KIND" = full ]; then
             if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ] || [ "$CI_TESTS" != skipped ]; then
@@ -707,11 +707,11 @@ jobs:
             fi
             echo "The four cells, static-checks, release-checks and meaning-vectors passed."
           elif [ "$KIND" = ci ]; then
-            if [ "$WORKFLOWS" != success ] || [ "$STATIC" != success ] || [ "$CI_TESTS" != success ] || [ "$MATRIX" != skipped ] || [ "$RELEASE" != skipped ] || [ "$MEANING" != skipped ]; then
-              echo "::error::CI-only run — workflows-from-main: $WORKFLOWS, static-checks: $STATIC, ci-tests: $CI_TESTS, build-and-test: $MATRIX, release-checks: $RELEASE, meaning-vectors: $MEANING — the CI's checks must succeed, the development jobs skipped"
+            if [ "$WORKFLOWS" != success ] || [ "$STATIC" != success ] || [ "$CI_TESTS" != success ] || [ "$RELEASE" != success ] || [ "$MATRIX" != skipped ] || [ "$MEANING" != skipped ]; then
+              echo "::error::CI-only run — workflows-from-main: $WORKFLOWS, static-checks: $STATIC, ci-tests: $CI_TESTS, release-checks: $RELEASE, build-and-test: $MATRIX, meaning-vectors: $MEANING — the CI's checks must succeed, the development jobs skipped"
               exit 1
             fi
-            echo "The pull request changes only the CI: workflows-from-main, static-checks and ci-tests passed."
+            echo "The pull request changes only the CI: workflows-from-main, static-checks, ci-tests and release-checks passed."
           else
             echo "::error::workflows-from-main: $WORKFLOWS, no change kind — nothing passes"
             exit 1

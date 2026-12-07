@@ -73,7 +73,8 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
   copy, in `workflows-from-main`, as the workflow guard): a pull request that changes only the CI —
   `.github/workflows/`, `scripts/ci/`, `src/__tests__/unit/ci/`, this document and
   `docs/deployment/RELEASE.md` — is `ci`, and its run is `workflows-from-main`, `static-checks`,
-  `ci-tests` (the CI's own tests, Ubuntu / Node 22) and `merge-ready`, with no development test:
+  `ci-tests` (the CI's own tests, Ubuntu / Node 22), `release-checks` (which runs the CI's release
+  scripts: the pack, the install, the images) and `merge-ready`, with no development test:
   it leaves every tested object as main has it, and the run itself checks that the changed
   workflow runs. Anything else — code, any other test or helper, any other document — is `full`.
   A `ci` merge carries no cell's `Run tests`, so the release gate refuses a tag on it: tag the
@@ -95,8 +96,8 @@ delete by hand.
 **`merge-ready`** (`needs: [workflows-from-main, build-and-test, static-checks, ci-tests,
 release-checks, meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required check
 counts as passing). In a `full` run it succeeds only when every needed job but `ci-tests` succeeded
-(`ci-tests` skipped); in a `ci` run only when `workflows-from-main`, `static-checks` and `ci-tests`
-succeeded and the development jobs were skipped; with no kind, never. So a pull request merges only after
+(`ci-tests` skipped); in a `ci` run only when `workflows-from-main`, `static-checks`, `ci-tests` and
+`release-checks` succeeded and the development jobs were skipped; with no kind, never. So a pull request merges only after
 the run passed on its head. When it succeeds it records the tree the cells
 tested — that of `github.sha`, the commit they checked out (for a pull request GitHub's merge
 commit, not the PR head) — as an artifact named `tested-tree-<tree sha>`, kept for 90 days from the run (the `retention-days` it asks for; a

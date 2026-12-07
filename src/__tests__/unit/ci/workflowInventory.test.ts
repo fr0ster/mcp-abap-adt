@@ -245,7 +245,7 @@ const SAME_REPOSITORY =
   'github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch';
 
 /** The jobs of a full run only, and of a CI-only run only (change-kind.ts). */
-const FULL_ONLY = ['build-and-test', 'release-checks', 'meaning-vectors'];
+const FULL_ONLY = ['build-and-test', 'meaning-vectors'];
 const CI_ONLY = ['ci-tests'];
 const whenKind = (kind: string): string =>
   `${SAME_REPOSITORY} && needs.workflows-from-main.outputs.kind == '${kind}'`;
@@ -532,7 +532,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       step(job, 'Run the CI tests')
         .map((line) => line.trim())
         .includes(
-          'run: node tools/run-tests.mjs --concurrency 2 src/__tests__/unit/ci/*.test.ts',
+          'run: node tools/run-tests.mjs --concurrency 2 --root src/__tests__/unit/ci',
         ),
     );
   });
@@ -609,7 +609,7 @@ describe('merge-ready passes only a full run in which every job passed', () => {
       'if [ "$KIND" = full ]; then',
       'if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ] || [ "$CI_TESTS" != skipped ]; then',
       'elif [ "$KIND" = ci ]; then',
-      'if [ "$WORKFLOWS" != success ] || [ "$STATIC" != success ] || [ "$CI_TESTS" != success ] || [ "$MATRIX" != skipped ] || [ "$RELEASE" != skipped ] || [ "$MEANING" != skipped ]; then',
+      'if [ "$WORKFLOWS" != success ] || [ "$STATIC" != success ] || [ "$CI_TESTS" != success ] || [ "$RELEASE" != success ] || [ "$MATRIX" != skipped ] || [ "$MEANING" != skipped ]; then',
       'else',
     ])
       assert.ok(results.includes(line), line);

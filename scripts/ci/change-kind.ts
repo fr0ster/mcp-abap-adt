@@ -100,21 +100,28 @@ const execRun: Run = (program, args) => {
   }
 };
 
-/** ci.yml's entry: the kind to `$GITHUB_OUTPUT`, and to the log. */
-export function atMergeMain(): void {
-  const kind = atMerge(execRun);
-  const output = process.env.GITHUB_OUTPUT;
+/**
+ * ci.yml's entry: the kind to `$GITHUB_OUTPUT` (`output`, the path the
+ * runner gives), and to the log. `run` and `output` default to git and the
+ * environment; the tests give their own. Returns the exit code.
+ */
+export function atMergeMain(
+  run: Run = execRun,
+  output: string | undefined = process.env.GITHUB_OUTPUT,
+): number {
   if (output === undefined || output === '') {
     process.stderr.write(
       'GITHUB_OUTPUT is not set: the kind has nowhere to go.\n',
     );
     process.exitCode = 1;
-    return;
+    return 1;
   }
+  const kind = atMerge(run);
   appendFileSync(output, `kind=${kind}\n`);
   process.stdout.write(
     kind === 'ci'
       ? 'The pull request changes only the CI: the development tests do not run.\n'
       : 'The pull request changes more than the CI: the full run.\n',
   );
+  return 0;
 }

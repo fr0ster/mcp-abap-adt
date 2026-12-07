@@ -6,9 +6,13 @@
  */
 
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   atMerge,
+  atMergeMain,
   decide,
   isCiPath,
   type Run,
@@ -109,5 +113,46 @@ describe('atMerge: the merge commit against its base', () => {
   it('is full when git cannot answer, or answers nothing', () => {
     assert.equal(atMerge(scripted({}).run), 'full');
     assert.equal(atMerge(scripted({ [DIFF]: '\n' }).run), 'full');
+  });
+});
+
+/**
+ * The entry ci.yml runs: the base's copy judges a pull request, so an entry
+ * that wrote no kind would fail every pull request after it merged. This
+ * runs the entry itself on a scripted git and a file standing for
+ * `$GITHUB_OUTPUT`.
+ */
+describe('atMergeMain: the kind ci.yml reads', () => {
+  it('appends kind=ci or kind=full to the output file, keeping what it held', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'change-kind-'));
+    try {
+      const output = join(dir, 'output');
+      writeFileSync(output, 'path=/x\n');
+      assert.equal(
+        atMergeMain(
+          scripted({ [DIFF]: 'scripts/ci/pr-merge.sh\n' }).run,
+          output,
+        ),
+        0,
+      );
+      assert.equal(
+        atMergeMain(scripted({ [DIFF]: 'src/lib/json.ts\n' }).run, output),
+        0,
+      );
+      assert.equal(
+        readFileSync(output, 'utf8'),
+        'path=/x\nkind=ci\nkind=full\n',
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails, writing nothing, with no output to write to', () => {
+    const previous = process.exitCode;
+    const git = scripted({ [DIFF]: 'scripts/ci/pr-merge.sh\n' });
+    assert.equal(atMergeMain(git.run, ''), 1);
+    assert.deepStrictEqual(git.calls, []);
+    process.exitCode = previous;
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/lib",
-  "version": "26.5.4",
+  "version": "26.5.5",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -256,6 +256,7 @@
     "typescript": "^6.0.2"
   },
   "dependencies": {
+    "@abaplint/core": "^2.120.136",
     "@mcp-abap-adt/adt-clients": "^49.1.1",
     "@mcp-abap-adt/adt-code-analyzer": "^0.1.1",
     "@mcp-abap-adt/adt-strategies": "^0.30.3",

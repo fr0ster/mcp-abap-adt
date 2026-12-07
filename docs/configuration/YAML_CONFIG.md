@@ -53,8 +53,8 @@ mcp-abap-adt-http --conf=http.yaml --port=8080 --system-type=<onprem|cloud>
 | `restrictions.deny-actions` | string list | — | Tools and values not registered at start (`*`, `Tool`, `Prefix*`, `Tool.value`, `Tool.CODE`, `Tool.prefix*`); see [Access restrictions](../user-guide/ACCESS_RESTRICTIONS.md). Also `--deny-actions`, `MCP_DENY_ACTIONS` |
 | `restrictions.allowed-packages` | string list | — | A call naming a package runs only when it matches (`ZFOO`, `Z*`, `ZFOO/**`). Also `--allowed-packages`, `MCP_ALLOWED_PACKAGES` |
 | `restrictions.allowed-requests` | string list | — | A call naming a transport request runs only when it matches (a number or a prefix). Also `--allowed-requests`, `MCP_ALLOWED_REQUESTS` |
-| `restrictions.denied-tables` | string list | — | The data tools refuse these tables (names or prefixes); not with `restrictions.allowed-tables`. Also `--denied-tables`, `MCP_DENIED_TABLES` |
-| `restrictions.allowed-tables` | string list | — | The data tools read only these tables; not with `restrictions.denied-tables`. Also `--allowed-tables`, `MCP_ALLOWED_TABLES` |
+| `restrictions.denied-tables` | string list | — | The data tools refuse these tables (names or prefixes), by name and inside a free SQL query; not with `restrictions.allowed-tables`. Also `--denied-tables`, `MCP_DENIED_TABLES` |
+| `restrictions.allowed-tables` | string list | — | The data tools read only these tables, by name and inside a free SQL query; not with `restrictions.denied-tables`. Also `--allowed-tables`, `MCP_ALLOWED_TABLES` |
 | `shutdown-timeout` | number | — | Seconds after which a shutdown is forced, 1-86400; no default: a shutdown logs off every ADT session at once and interrupts the running tools — it waits for no tool —, then waits for the logoffs to be written and (stdio) the session writes. Forced, it waits only for the logoffs' writes and exits `1`; a session write may be lost. See [CLI options: Shutdown](../user-guide/CLI_OPTIONS.md#shutdown) |
 
 `transport` is gone: the key, with any value, stops every binary naming the binary to run.

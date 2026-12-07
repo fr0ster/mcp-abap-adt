@@ -23,6 +23,13 @@ export interface AccessCall {
   readonly packages: readonly NamedValue[];
   readonly requests: readonly NamedValue[];
   readonly tables: readonly NamedValue[];
+  /**
+   * The free SQL queries the call sends (`GetSqlQuery`, `HandlerGetData`'s
+   * `sql_query`), each trimmed and otherwise as given — not upper-cased.
+   * While a table list is configured, the tables each reads are checked like
+   * `tables` (#443). Absent on a call that sends none.
+   */
+  readonly queries?: readonly NamedValue[] | undefined;
   /** Whether the call creates the package `package_name` under `super_package`. */
   readonly packageCreate: boolean;
 }

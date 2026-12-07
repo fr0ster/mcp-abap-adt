@@ -17,10 +17,15 @@ import { describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import * as z from 'zod';
 import type { CallSite } from '../../../embeddable/admission/admitAndExecute';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import type { IAccessChecks } from '../../../lib/access/accessChecks';
+import { parseTableEntry } from '../../../lib/access/accessLists';
+import { listedAccessChecks } from '../../../lib/access/listedAccessChecks';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import { noopLogger } from '../../../lib/handlerLogger';
+import { defineTool } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { endConnection } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
@@ -62,6 +67,7 @@ class Instance extends BaseMcpServer {
     connection: IAbapConnection,
     backgroundRuns?: IBackgroundRuns,
     sqlLineBreak?: 'crlf' | 'lf',
+    accessChecks?: IAccessChecks,
   ) {
     super({
       name: 'dispatcher',
@@ -70,6 +76,7 @@ class Instance extends BaseMcpServer {
       scriptRunPrincipal: 'principal',
       ...(backgroundRuns !== undefined && { backgroundRuns }),
       ...(sqlLineBreak !== undefined && { sqlLineBreak }),
+      ...(accessChecks !== undefined && { accessChecks }),
     });
     this.setConnectionContext({ kind: 'injected', connection });
   }
@@ -403,5 +410,70 @@ describe("a script's call", () => {
     } finally {
       await standIn.close();
     }
+  });
+});
+
+/**
+ * A script's `mcp.call` of a free SQL query (#443) is checked as the model's
+ * is: with a table list configured, a query reading a denied table — the
+ * second one here — is refused and never reaches the handler; one whose
+ * every table is admitted runs.
+ */
+describe("a script's free SQL query", () => {
+  function sqlWorld() {
+    const sent: string[] = [];
+    const starting = sapConnection('starting', 'EMB');
+    registerFreshConnectionFactory(starting, async () =>
+      sapConnection('fresh', 'EMB'),
+    );
+    const instance = new Instance(
+      starting,
+      undefined,
+      undefined,
+      listedAccessChecks({ deniedTables: [parseTableEntry('MARC', 'test')] }),
+    );
+    instance.serve(
+      new TestGroup([
+        defineTool(
+          {
+            name: 'GetSqlQuery',
+            description: 'a stand-in recording the query it is sent',
+            inputSchema: z.object({ sql_query: z.string() }),
+          },
+          async (_context, args) => {
+            sent.push(args.sql_query);
+            return {
+              isError: false,
+              content: [{ type: 'text' as const, text: 'rows' }],
+            };
+          },
+        ),
+      ]),
+    );
+    return { instance, sent };
+  }
+
+  it('refuses a query with a denied table, running no handler; runs an admitted one', async () => {
+    const w = sqlWorld();
+    const source = await w.instance.source();
+    assert.ok('snapshot' in source);
+    const { site, context } = detachedContext(source.snapshot, {});
+    await context.connect();
+    const refused = await dispatchScriptCall(site, 'GetSqlQuery', {
+      sql_query: 'SELECT * FROM mara UNION SELECT * FROM marc',
+    });
+    assert.equal(refused.isError, true);
+    assert.ok(textOf(refused).includes('table_not_allowed'), textOf(refused));
+    assert.ok(
+      textOf(refused).includes(
+        'the data of MARC is not readable through this server',
+      ),
+    );
+    assert.deepEqual(w.sent, []);
+    const allowed = await dispatchScriptCall(site, 'GetSqlQuery', {
+      sql_query: 'SELECT * FROM mara',
+    });
+    assert.equal(textOf(allowed), 'rows');
+    assert.deepEqual(w.sent, ['SELECT * FROM mara']);
   });
 });

@@ -306,7 +306,9 @@ per session, with no timeout. The installed servers serve the tools on Node 22.1
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
 Use `WriteResource` and `ReadResource` to pass data between requests and scripts by URI, and
 `ListResources` and `DiscardResource` to find and end what is kept.
-To run saved source, pass `script_uri` in place of inline `script`.
+To run saved source, pass `script_uri` in place of inline `script`. Either takes `args`, a JSON
+object the program reads as its global `args` (`{}` when absent), so one saved script runs for
+many inputs.
 See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 
 An application embedding the library (`@mcp-abap-adt/lib`) serves script runs on every channel it

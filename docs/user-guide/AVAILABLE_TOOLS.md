@@ -4793,6 +4793,7 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
 **Parameters:**
+- `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.
 - `script` (string, optional) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
 - `script_uri` (string, optional) - The URI of a resource of kind script. Supply either script or script_uri.
 
@@ -6468,4 +6469,4 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 ---
 
-*Last updated: 2026-12-06*
+*Last updated: 2026-12-07*

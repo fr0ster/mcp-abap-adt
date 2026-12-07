@@ -45,6 +45,26 @@ export async function basicUsage(): Promise<McpServer> {
   return mcpServer;
 }
 
+// The abapGit tools on the exporter's own paths (26.5.4): opt-in, admitted
+// with the exporter's approved git endpoints
+export function abapGitOnTheExporter(
+  mcpServer: McpServer,
+  connection: IAbapConnection,
+): void {
+  const exporter = new HandlerExporter({
+    systemType: 'onprem',
+    includeAbapGit: true,
+    abapGitEndpoints: [
+      {
+        url: 'https://git.example/org/repo',
+        user: 'git-user',
+        token: process.env.GIT_TOKEN ?? '',
+      },
+    ],
+  });
+  exporter.registerOnServer(mcpServer, () => connection);
+}
+
 // The provider's type, as exported
 export const given =
   (connection: IAbapConnection): ConnectionProvider =>

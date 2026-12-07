@@ -17,6 +17,7 @@ import {
 } from '../lib/abapGit/admission.js';
 import type { ApprovedEndpoint } from '../lib/abapGit/approvedEndpoints.js';
 import { abapGitServed } from '../lib/abapGit/availability.js';
+import { deniedActionIn } from '../lib/abapGit/deniedAction.js';
 import {
   type CallEndpoints,
   endpointsOfCall,
@@ -140,7 +141,6 @@ import {
   type HandlerEntry,
   type IHandlerGroup,
   type IHandlersRegistry,
-  invalidArgumentsWords,
   type SapEnvironment,
   schemaOn,
   type ToolArgs,
@@ -4066,30 +4066,6 @@ export abstract class BaseMcpServer extends McpServer {
       },
     });
   }
-}
-
-/**
- * A compact abapGit call's denied action, read from `schemas` (each
- * registered abapGit tool's schema on the instance's kind): the schema
- * refusing its `action`, in the words a narrowed call answers; `undefined`
- * otherwise.
- */
-function deniedActionIn(
-  schemas: ReadonlyMap<string, ReturnType<typeof schemaOn>>,
-): (call: AbapGitCall) => string | undefined {
-  return (call) => {
-    if (!('action' in call.args)) return undefined;
-    const schema = schemas.get(call.tool);
-    if (schema === undefined) return undefined;
-    const parsed = schema.safeParse(call.args);
-    if (parsed.success) return undefined;
-    const issues = parsed.error.issues.filter(
-      (issue) => issue.path[0] === 'action',
-    );
-    return issues.length === 0
-      ? undefined
-      : invalidArgumentsWords(call.tool, issues);
-  };
 }
 
 /**

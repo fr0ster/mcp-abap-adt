@@ -99,27 +99,36 @@ export type EntryInvoke = (
 export async function exporterCaller(
   connection: IAbapConnection,
 ): Promise<ScriptCaller | { readonly refused: ScriptOwnerRefusal }> {
-  let system: string;
-  let client: string;
+  const system = await exporterSystemKey(connection);
+  if (system === undefined) return { refused: 'script_runs_unavailable' };
   const record = siblingRecordOf(connection);
-  if (record !== undefined) {
-    system = adtSystemKey(record.settings);
-    client = (record.settings.client ?? '').trim();
-  } else {
-    let url: string | undefined;
-    try {
-      url = await connection.getBaseUrl();
-    } catch {
-      return { refused: 'script_runs_unavailable' };
-    }
-    const trimmed = url === undefined ? '' : withoutTrailingSlashes(url.trim());
-    if (trimmed === '') return { refused: 'script_runs_unavailable' };
-    system = JSON.stringify(['http', trimmed, '']);
-    client = '';
-  }
+  const client =
+    record === undefined ? '' : (record.settings.client ?? '').trim();
   const user = await sapUserOf(connection);
   if (user === undefined) return { refused: 'script_owner_unknown' };
   return { system, client, user };
+}
+
+/**
+ * The key of the system a connection on an exporter path reaches: a
+ * connection the library built by its destination key (`adtSystemKey`); any
+ * other by its URL, `["http", <URL>, ""]`; `undefined` when it answers no
+ * URL (none, empty, or a throw). The caller's system (`exporterCaller`) and
+ * the key abapGit's availability is kept by (`abapGitServed`).
+ */
+export async function exporterSystemKey(
+  connection: IAbapConnection,
+): Promise<string | undefined> {
+  const record = siblingRecordOf(connection);
+  if (record !== undefined) return adtSystemKey(record.settings);
+  let url: string | undefined;
+  try {
+    url = await connection.getBaseUrl();
+  } catch {
+    return undefined;
+  }
+  const trimmed = url === undefined ? '' : withoutTrailingSlashes(url.trim());
+  return trimmed === '' ? undefined : JSON.stringify(['http', trimmed, '']);
 }
 
 /**

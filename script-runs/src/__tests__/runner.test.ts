@@ -339,12 +339,71 @@ describe('the script runner', () => {
     await inbox.exited;
   });
 
+  describe("the start's args", () => {
+    /** Runs `script` started with `start`'s extra fields to its end. */
+    async function endOf(
+      script: string,
+      extra: Record<string, unknown>,
+    ): Promise<End> {
+      const inbox = forkRunner();
+      assert.deepEqual(await inbox.next(), { type: 'ready' });
+      inbox.send({ type: 'start', script, ...extra });
+      const end = (await inbox.next()) as End;
+      assert.equal(await inbox.exited, 0);
+      return end;
+    }
+
+    it('the program reads them as the global args', async () => {
+      const args = {
+        name: 'ZCL_X',
+        list: [1, 2.5, null, true],
+        deep: { a: 'b' },
+      };
+      assert.deepEqual(await endOf('return args;', { args }), {
+        type: 'done',
+        result: args,
+        log: [],
+      });
+    });
+
+    it('absent: args is {}', async () => {
+      assert.deepEqual(await endOf('return args;', {}), {
+        type: 'done',
+        result: {},
+        log: [],
+      });
+    });
+
+    it('a plain object of the guest realm, set before the body runs', async () => {
+      assert.deepEqual(
+        await endOf(
+          'return [typeof args, Object.getPrototypeOf(args) === Object.prototype, args.n + 1];',
+          { args: { n: 41 } },
+        ),
+        { type: 'done', result: ['object', true, 42], log: [] },
+      );
+    });
+  });
+
   describe('a malformed message from the parent', () => {
     const malformed: Array<[string, unknown]> = [
       ['a string', 'start'],
       ['an unknown type', { type: 'begin', script: 'return 1;' }],
       ['a start without a script', { type: 'start' }],
       ['a start with a field more', { type: 'start', script: '', x: 1 }],
+      [
+        'a start with args and a field more',
+        { type: 'start', script: '', args: {}, x: 1 },
+      ],
+      [
+        'a start whose args is an array',
+        { type: 'start', script: '', args: [] },
+      ],
+      ['a start whose args is null', { type: 'start', script: '', args: null }],
+      [
+        'a start whose args is a string',
+        { type: 'start', script: '', args: '{}' },
+      ],
       ['an answer before start', { type: 'answer', id: 1, result: text('') }],
     ];
     for (const [kind, message] of malformed) {

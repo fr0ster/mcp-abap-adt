@@ -22,9 +22,17 @@ export type McpResult = { readonly [key: string]: JsonValue } & {
   readonly structuredContent?: { [key: string]: JsonValue };
 };
 
+/** A JSON object: the script's `args`. */
+export type JsonObject = { [key: string]: JsonValue };
+
 /** Parent → child. */
 export type ParentToChild =
-  | { readonly type: 'start'; readonly script: string }
+  | {
+      readonly type: 'start';
+      readonly script: string;
+      /** The program's global `args`; absent, `{}`. */
+      readonly args?: JsonObject;
+    }
   | {
       readonly type: 'answer';
       readonly id: number;
@@ -117,6 +125,11 @@ function isJsonValue(value: unknown): value is JsonValue {
   }
 }
 
+/** A JSON object: a plain object whose every member is a JSON value. */
+function isJsonObject(value: unknown): value is JsonObject {
+  return isRecord(value) && isJsonValue(value);
+}
+
 /** An MCP result: `content` an array, `isError` a boolean, `structuredContent` an object. */
 function isMcpResult(value: unknown): value is McpResult {
   if (!isRecord(value) || !isJsonValue(value)) return false;
@@ -136,9 +149,15 @@ function isMcpResult(value: unknown): value is McpResult {
 export function readParentMessage(raw: unknown): ParentToChild | undefined {
   if (!isRecord(raw)) return undefined;
   if (raw.type === 'start') {
-    if (!hasExactKeys(raw, ['type', 'script'])) return undefined;
-    return typeof raw.script === 'string'
-      ? { type: 'start', script: raw.script }
+    const { script, args } = raw;
+    if (typeof script !== 'string') return undefined;
+    if (args === undefined) {
+      return hasExactKeys(raw, ['type', 'script'])
+        ? { type: 'start', script }
+        : undefined;
+    }
+    return hasExactKeys(raw, ['type', 'script', 'args']) && isJsonObject(args)
+      ? { type: 'start', script, args }
       : undefined;
   }
   if (raw.type === 'answer') {

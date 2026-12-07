@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/background-runs-memory",
-  "version": "26.5.3",
+  "version": "26.5.4",
   "description": "The in-memory store of the MCP ABAP ADT server's background runs: an IBackgroundRuns of @mcp-abap-adt/lib keeping each long session's runs and their answers in the process's memory, 16 running per session, until discarded, the session ends or the process ends.",
   "license": "Apache-2.0",
   "publishConfig": {
@@ -47,10 +47,10 @@
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
-    "@mcp-abap-adt/lib": "^26.5.3"
+    "@mcp-abap-adt/lib": "^26.5.4"
   },
   "devDependencies": {
-    "@mcp-abap-adt/lib": "^26.5.3",
+    "@mcp-abap-adt/lib": "^26.5.4",
     "@types/node": "*",
     "typescript": "*"
   }

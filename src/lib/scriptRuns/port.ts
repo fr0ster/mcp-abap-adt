@@ -17,6 +17,7 @@ import {
   type NO_RUN_CONNECTION_SOURCE_WORDS,
   ServerRefusal,
 } from '../auth/serverRefusal';
+import type { JsonObject } from '../json';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import type { ScriptRunSnapshot } from './dispatcher';
 import type { ScriptOwnerRefusal } from './identity';
@@ -32,8 +33,11 @@ export interface StoppedScriptRun {
 }
 
 export interface ScriptRunTools {
-  /** Starts a run of `script` in the caller's session; refused with nothing reserved. */
-  start(script: string): Promise<StartAnswer | StartRefusal>;
+  /**
+   * Starts a run of `script` in the caller's session, its global `args`
+   * given (absent: `{}`); refused with nothing reserved.
+   */
+  start(script: string, args?: JsonObject): Promise<StartAnswer | StartRefusal>;
   /** Resolves a saved script where the host serves resource reading. */
   readScript?: (uri: string) => Promise<string>;
   /** The session's run `handle`; refused `script_run_not_available` otherwise. */
@@ -73,7 +77,7 @@ export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
   const runs = from.runs;
   return {
     ...(from.readScript !== undefined ? { readScript: from.readScript } : {}),
-    start: async (script) => {
+    start: async (script, args) => {
       // Outside a long session nothing is reserved, nothing resolved.
       if (runs.key === undefined) {
         throw new ServerRefusal('long_session_required');
@@ -93,6 +97,7 @@ export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
           instance: from.instance,
           runs,
           script,
+          ...(args !== undefined ? { args } : {}),
           context: source.context,
           ...(source.scripted !== undefined
             ? { scripted: source.scripted }
@@ -103,6 +108,7 @@ export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
         instance: from.instance,
         runs,
         script,
+        ...(args !== undefined ? { args } : {}),
         snapshot: source.snapshot,
       });
     },

@@ -77,16 +77,56 @@ registry handed to a server runs its run tools as the server's own: with `backgr
 given `backgroundRuns` (24.0.0) (its options have no
 `includeDebug`). A server instance (`EmbeddableMcpServer`) serves them.
 
-abapGit tools are served by the MCP server only. Every abapGit call goes through `BaseMcpServer`'s
-admission (the import refusal, the system's discovery, the repository-list pre-read, the package
-check, the approved git endpoints); without it every call is refused `abapgit_not_admitted`. So the
-exporter hands out no abapGit tool (`ListAbapGitRepos` … `GetAbapGitErrorLog`, compact
-`HandlerAbapGitGet` / `HandlerAbapGit`) on `getHandlerEntries()`, `getToolNames()`,
-`createRegistry()` or `registerOnServer`. Serve them with `EmbeddableMcpServer`, adding
-`AbapGitHandlersGroup` from `@mcp-abap-adt/lib/handlers` to its registry, and giving the instance
-its git credentials with `abapGitEndpoints` (since 26.5.3; without it every abapGit call goes
-without a credential, so a remote the git host serves only with one is not reached) and the host's restrictions with
-`abapGitRestrictions` ([AUTHENTICATION](../user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)).
+The abapGit tools are an opt-in, like the data tools: `includeAbapGit: true` hands out every
+full abapGit tool (`ListAbapGitRepos` … `GetAbapGitErrorLog`, as `fullToolSet` carries them),
+`includeAbapGit: 'reads'` the reads alone (as `fullReadOnlyToolSet`), on every path —
+`getHandlerEntries()`, `getToolNames()`, `registerOnServer` and `createRegistry()`; absent or
+`false`, none (since 26.5.4; before it the exporter handed out no abapGit tool). Denied actions
+remove them as any tool. The compact `HandlerAbapGitGet` / `HandlerAbapGit` are not the exporter's.
+
+Every abapGit call on the exporter's own paths — an entry of `getHandlerEntries()`, a tool
+`registerOnServer` registered, and a script run's call through either — is admitted as the server
+admits it, by the same function (`admitAbapGitCall`) and in the same order, on the call's
+connection, before the handler runs: the raw refusals (an undeclared `background` or `overwrite`,
+the import refusal, a blank package), the system's discovery listing `/sap/bc/adt/abapgit/repos`
+(else `abapgit_not_served`), the repository-list pre-read for a key-addressed call, the package
+check through the exporter's `accessChecks`, the run-log pairing, and the endpoint binding. The
+admission is handed to the handler as `abapGitAdmission`; one a caller's context carries is never
+taken. A refused call is answered with the server's refusal and sends nothing but what its
+admission read. A script run's strategy (`IScriptTools.admit`) still decides each call first.
+On `getHandlerEntries()` the raw refusals come before the schema, as at the server's seam; a tool
+`registerOnServer` registered gets the SDK's validation first (an undeclared argument is stripped
+there, as on any plain `McpServer`).
+
+The exporter's own paths take the host's git credentials and restrictions as options:
+
+- `abapGitEndpoints` — the approved git endpoints, as `EmbeddableMcpServer`'s: a call whose remote
+  is one of them, or one of its trusted aliases, goes to SAP with that endpoint's credential; any
+  other goes without one. As at `EmbeddableMcpServer`, a remote the request context carries comes
+  first (`x-abapgit-*` on a request of the server's own HTTP or SSE transport, when the exporter
+  is called inside one); without one, this list. Checked once, at construction: an
+  entry that cannot be an endpoint throws `ApprovedEndpointError` naming its place
+  (`abapGitEndpoints: endpoint <n>`), never a value.
+- `abapGitRestrictions` — whether the host configured allowed packages or requests: with either,
+  link and pull are refused `abapgit_import_not_allowed`. Absent: none.
+
+Link, pull and push are handed out without `background` (the exporter keeps no background runs).
+A `createRegistry()` registry handed to a server (`EmbeddableMcpServer`, `BaseMcpServer`) carries
+the plain `AbapGitHandlersGroup`: that server admits every call itself, once, with its own
+`abapGitEndpoints` and `abapGitRestrictions`, and lists `background` as it lists its own; the
+exporter's options do not apply there
+([AUTHENTICATION](../user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)).
+
+```typescript
+const exporter = new HandlerExporter({
+  systemType: "onprem",
+  includeAbapGit: true,
+  abapGitEndpoints: [
+    { url: "https://git.example/org/repo", user: "git-user", token: process.env.GIT_TOKEN ?? "" },
+  ],
+});
+exporter.registerOnServer(mcpServer, () => connection);
+```
 
 ### Prompts
 

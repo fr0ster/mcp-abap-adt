@@ -27,6 +27,7 @@
  */
 
 import { isLatched } from '../activeTools';
+import type { JsonObject } from '../json';
 import type { ScriptRunAnswer } from './contract';
 import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
 import {
@@ -63,12 +64,16 @@ export type ScriptRunStartInput =
       readonly instance: object;
       readonly runs: SessionScriptRuns;
       readonly script: string;
+      /** The program's global `args`; absent, `{}`. Handed to the child, never recorded. */
+      readonly args?: JsonObject | undefined;
       readonly snapshot: ScriptRunSnapshot;
     }
   | {
       readonly instance: object;
       readonly runs: SessionScriptRuns;
       readonly script: string;
+      /** The program's global `args`; absent, `{}`. Handed to the child, never recorded. */
+      readonly args?: JsonObject | undefined;
       /** Builds the run's context once the run is held (spec §1). */
       readonly context: (run: object) => RunContext;
       readonly scripted?: ScriptedRun;
@@ -250,6 +255,6 @@ export async function startScriptRun(
 
   // 6. The script handed over: a submission the channel refused at once
   // failed the run, and the start answers so.
-  if (!started.sendStart(input.script)) return ended();
+  if (!started.sendStart(input.script, input.args)) return ended();
   return { handle: started.handle, state: 'running', started_at: startedAt };
 }

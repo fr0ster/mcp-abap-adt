@@ -1594,6 +1594,7 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
 **Parameters:**
+- `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.
 - `script` (string, optional) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
 - `script_uri` (string, optional) - The URI of a resource of kind script. Supply either script or script_uri.
 
@@ -2433,4 +2434,4 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 ---
 
-*Last updated: 2026-12-05*
+*Last updated: 2026-12-07*

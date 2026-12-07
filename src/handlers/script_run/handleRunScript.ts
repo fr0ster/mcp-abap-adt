@@ -4,6 +4,7 @@ import {
   scriptCallableTools,
   toolDescription,
 } from '../../lib/description';
+import { isStrictJsonObject } from '../../lib/json';
 import { answerScriptStarted } from '../../lib/scriptRuns/answers';
 import type { HandlerContext } from '../interfaces';
 
@@ -28,6 +29,17 @@ export const RUN_SCRIPT_SCHEMA = z
       .min(1)
       .describe(
         'The URI of a resource of kind script. Supply either script or script_uri.',
+      )
+      .optional(),
+    // Checked as it is by the JSON rule (`isStrictJsonObject`: plain
+    // objects, finite numbers, no cycle) and listed as an open object: no
+    // `$ref` in the tool's schema, and a member named `__proto__` kept.
+    args: z
+      .unknown()
+      .refine(isStrictJsonObject, { message: 'args must be a JSON object' })
+      .meta({ type: 'object', additionalProperties: true })
+      .describe(
+        'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
       )
       .optional(),
   })

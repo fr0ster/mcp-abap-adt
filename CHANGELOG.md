@@ -15,8 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   subqueries, `WITH` bodies, `UNION` branches, CDS view names alike — is checked: one denied
   table, or one outside the allowed list, refuses the whole query `table_not_allowed`, before
   anything is sent. A query that does not parse as one `SELECT` / `WITH` in the data-preview
-  shape (no `INTO`, no period), names no table, has a dynamic source or reads through an
-  association path is refused the same way. The same check runs on every path: an MCP call,
+  shape (no `INTO`, no period), names no table, has a dynamic source, reads through an
+  association path or carries a `USING` client addition (`USING CLIENTS IN T000` reads `T000`)
+  is refused the same way; a comment ended by a line break and a lone carriage return (a line
+  break, as the ADT client sends it) are read as SAP reads them. The same check runs on every path: an MCP call,
   the compact tool, a script's `mcp.call`, `HandlerExporter`. With no table list nothing is
   parsed and nothing changes. Before, the query was not analysed, so the lists could be
   bypassed by stating the same read as SQL, and the only control was denying the action.

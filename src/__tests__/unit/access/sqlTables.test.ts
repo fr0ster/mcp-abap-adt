@@ -42,6 +42,13 @@ describe('sqlTablesOf', () => {
       ['I_COUNTRY'],
     ],
     ['a namespaced table', 'SELECT * FROM /abc/ztab', ['/ABC/ZTAB']],
+    ['lines broken by a lone CR', 'SELECT matnr\rFROM mara', ['MARA']],
+    ['lines broken by CR LF', 'SELECT matnr\r\nFROM mara', ['MARA']],
+    [
+      'a comment ended by a line break',
+      'SELECT matnr FROM mara " material\n WHERE matnr IS NOT NULL',
+      ['MARA'],
+    ],
     [
       'a string holding a period',
       "SELECT * FROM mara WHERE matnr = 'A.B'",
@@ -69,6 +76,11 @@ describe('sqlTablesOf', () => {
     ],
     ['a trailing comment', 'SELECT * FROM mara " comment'],
     ['a dynamic source', 'SELECT * FROM (lv_tab)'],
+    [
+      'client handling through T000',
+      'SELECT * FROM mara USING CLIENTS IN t000',
+    ],
+    ['another client', "SELECT * FROM mara USING CLIENT '001'"],
     ['an association path', 'SELECT * FROM I_Product\\_Text AS t'],
     ['no table at all', 'SELECT * FROM @itab AS i'],
     ['not SQL', 'WRITE 1'],

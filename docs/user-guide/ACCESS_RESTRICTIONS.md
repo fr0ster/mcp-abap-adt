@@ -251,8 +251,10 @@ name. If any one table is denied or outside the allowed list, the whole query is
 `table_not_allowed`, naming that table, and nothing is sent. A query the server cannot read is
 refused `table_not_allowed`, naming the query: one that does not parse as exactly one `SELECT` /
 `WITH` (a syntax error, a second statement, its own `INTO` or a closing period, SQL newer than the
-parser knows), one that reads no table, one with a dynamic source, and one with a path expression
-(`\_assoc`), whose association target no table name in the query states. With no table list
+parser knows), one that reads no table, one with a dynamic source, one with a path expression
+(`\_assoc`), whose association target no table name in the query states, and one with a `USING`
+client addition (`USING CLIENTS IN T000` reads `T000`). A comment ended by a line break is
+allowed; a lone carriage return counts as a line break, as the ADT client sends it. With no table list
 configured, a query is not parsed and nothing changes; to refuse free SQL whole, deny it as an
 action (`GetSqlQuery`, `HandlerGetData.sql`).
 

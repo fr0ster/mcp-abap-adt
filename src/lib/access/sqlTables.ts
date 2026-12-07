@@ -20,6 +20,7 @@
  */
 import {
   ABAPParser,
+  Comment,
   Expressions,
   LanguageVersion,
   MemoryFile,
@@ -47,17 +48,32 @@ const UNNAMED_READS = [
   Expressions.SQLPathSegment,
   Expressions.SQLPathForEntity,
   Expressions.SQLPathForColumn,
+  // `USING CLIENTS IN T000` reads T000 for the client list; no `USING`
+  // addition is read for its tables, so each is refused.
+  Expressions.SQLClient,
 ];
+
+/**
+ * The query with every CR LF and lone CR made LF: the ADT client sends a
+ * CR as a line break, while abaplint's lexer drops it, so both read the
+ * same lines.
+ */
+function withLineFeeds(query: string): string {
+  return query.split('\r\n').join('\n').split('\r').join('\n');
+}
 
 /** The tables `query` reads, or `{ readable: false }`. */
 export function sqlTablesOf(query: string): SqlTables {
   const file = new MemoryFile(
     'zq.prog.abap',
-    `REPORT zq.\n${query} INTO TABLE @DATA(r).`,
+    `REPORT zq.\n${withLineFeeds(query)} INTO TABLE @DATA(r).`,
   );
   const parsed = new ABAPParser(PARSER_OPTIONS).parse([file]).output[0];
   if (parsed === undefined) return UNREADABLE;
-  const statements = parsed.getStatements();
+  // A comment ended by a line break is no statement of the query.
+  const statements = parsed
+    .getStatements()
+    .filter((node) => !(node.get() instanceof Comment));
   if (statements.length !== 2) return UNREADABLE;
   const [report, statement] = statements;
   if (

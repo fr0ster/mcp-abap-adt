@@ -228,6 +228,15 @@ export type {
  * transport does (ARCHITECTURE.md, "EmbeddableMcpServer": the long session).
  */
 export { HeldLocks, type HeldLocksOptions } from '../lib/state/heldLocks.js';
+/**
+ * The idle bound an instance's held state takes (`stateIdleMinutes`): minutes,
+ * or `NO_IDLE_BOUND` for none — for a host that keeps the instance as long as
+ * a session of its own (ARCHITECTURE.md, "Held state").
+ */
+export {
+  NO_IDLE_BOUND,
+  type StateIdleBound,
+} from '../lib/state/idleBound.js';
 export { LongSession } from '../lib/state/longSession.js';
 /**
  * The registry of live session keys an embedder creates beside the stores it

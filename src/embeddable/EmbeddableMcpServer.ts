@@ -43,6 +43,7 @@ import type { ReadBufferScope } from '../lib/sourceParts/readBuffer.js';
 import type { CodeAnalyzerFactory } from '../lib/sourceParts/types.js';
 import type { HeldLocks } from '../lib/state/heldLocks.js';
 import type { StateLogger } from '../lib/state/InstanceState.js';
+import type { StateIdleBound } from '../lib/state/idleBound.js';
 import type { LongSession } from '../lib/state/longSession.js';
 import type { LiveSessionKeys } from '../lib/state/sessionKeys.js';
 import type { IAdtSystemContext } from '../lib/systemContext.js';
@@ -379,10 +380,14 @@ export interface EmbeddableMcpServerBaseOptions {
    * The idle bound on held state (a debug session): it ends after this many
    * minutes without a tool call on this instance. A call in flight pauses
    * it; a listener's own background re-poll does not count. A whole number,
-   * at least 30; anything else is refused at construction.
+   * at least 30; anything else is refused at construction. `NO_IDLE_BOUND`
+   * (exported from the embeddable entry): none — no timer is ever armed, and
+   * held state ends only through its stop tool, `dispose()` /
+   * `shutdownState()`, or the system; for a host that keeps the instance as
+   * long as a session of its own.
    * @default 30
    */
-  stateIdleMinutes?: number;
+  stateIdleMinutes?: StateIdleBound | undefined;
 
   /**
    * Whether the transport's close ends this instance's session — it is then

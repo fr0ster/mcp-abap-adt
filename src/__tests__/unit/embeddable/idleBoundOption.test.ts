@@ -2,7 +2,8 @@
  * `EmbeddableMcpServer` takes `stateIdleMinutes: NO_IDLE_BOUND` (#453): the
  * value reaches the instance's state as given, no idle timer is ever armed,
  * and held state survives a day without a tool call. A number keeps today's
- * bound: held state ends after it. `NO_IDLE_BOUND` is reached from the
+ * bound: held state lasts until it and ends at it; without the option the
+ * bound is 30 minutes, as before. `NO_IDLE_BOUND` is reached from the
  * embeddable entry.
  *
  * Runs in `npm test`; no system: a recording connection, fake timers.
@@ -68,7 +69,7 @@ const heldPart = () => {
   };
 };
 
-const serverWith = (stateIdleMinutes: StateIdleBound) =>
+const serverWith = (stateIdleMinutes: StateIdleBound | undefined) =>
   new EmbeddableMcpServer({
     connection: recordingConnection(),
     systemType: 'onprem',
@@ -97,18 +98,27 @@ describe('stateIdleMinutes on EmbeddableMcpServer', () => {
     assert.equal(server.holdsState(), true);
   });
 
-  it('a number keeps the bound: held state ends after it', async () => {
-    const server = serverWith(45);
-    assert.equal(server.state.idleMinutes, 45);
-    const held = heldPart();
-    server.state.attach(held.part);
-    server.state.callStarted();
-    held.hold();
-    server.state.callEnded();
-    assert.equal(getTimerCount(), 1);
-    mock.timers.tick(45 * MINUTE);
-    await flush();
-    assert.equal(held.dispose.mock.callCount(), 1);
-    assert.equal(server.holdsState(), false);
-  });
+  for (const [given, minutes] of [
+    [45, 45],
+    [undefined, 30],
+  ] as const) {
+    it(`${given ?? 'not given'}: held state lasts ${minutes} minutes and ends at them`, async () => {
+      const server = serverWith(given);
+      assert.equal(server.state.idleMinutes, minutes);
+      const held = heldPart();
+      server.state.attach(held.part);
+      server.state.callStarted();
+      held.hold();
+      server.state.callEnded();
+      assert.equal(getTimerCount(), 1);
+      mock.timers.tick(minutes * MINUTE - 1);
+      await flush();
+      assert.equal(held.dispose.mock.callCount(), 0);
+      assert.equal(server.holdsState(), true);
+      mock.timers.tick(1);
+      await flush();
+      assert.equal(held.dispose.mock.callCount(), 1);
+      assert.equal(server.holdsState(), false);
+    });
+  }
 });

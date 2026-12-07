@@ -182,6 +182,17 @@ jobs:
 
 
     steps:
+      # **Windows: no real-time scan of the job's files.** The runner's
+      # Defender scans every file read, written or started; the cell's test
+      # step took 28-36 minutes against Linux's 10-20 (2026-12-07), its slowest
+      # files those that read the sources or start processes, and the cell
+      # came within a minute of its 45-minute cap. The runner is a throwaway
+      # VM that runs only this job's code.
+      - name: Turn off Defender's real-time scan (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
       - name: Checkout code
         uses: actions/checkout@v4
         with:

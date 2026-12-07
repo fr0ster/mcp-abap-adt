@@ -115,7 +115,9 @@ repository or organization setting may shorten it): the release gate's binding o
 **Every job is capped by `timeout-minutes`** (45 for a test job, 30 for `static-checks`, 10 for the release job), so a
 hung test ends the run instead of GitHub's 6-hour default.
 
-**Steps, on every cell:**
+**Steps, on every cell** (on Windows first `Set-MpPreference -DisableRealtimeMonitoring $true`:
+the runner's Defender scanned every file the tests read or started, and the cell came within a
+minute of its 45-minute cap):
 1. `npm ci --ignore-scripts` — no dependency's install script runs (see "Install scripts" below)
 2. `npm run build`
 3. `npm test` — every package's suites, once: the test build, then the node:test runner

@@ -15,7 +15,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 
 | Full set | Compact set | Arguments | What it does |
 |---|---|---|---|
-| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri` | starts a run and answers its handle |
+| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional) | starts a run and answers its handle |
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
@@ -93,8 +93,8 @@ callers allowed to use `ReadResource`.
 
 To run saved source, pass either URI to `RunScript({ script_uri: uri })` or
 `HandlerScriptRun({ script_uri: uri })`. Use `{ script: "..." }` for inline source.
-Both forms use the same runner and tool policy. A saved run requires access to
-`ReadResource` on its channel.
+Both forms use the same runner and tool policy, and both take `args`
+([The script](#the-script)). A saved run requires access to `ReadResource` on its channel.
 The four resource tools are read-only with respect to SAP and open no SAP connection. Resource
 writes store content on the MCP host.
 
@@ -199,7 +199,13 @@ readable and can be discarded again.
 
 ## The script
 
-The `script` argument is the body of an async function. Two names reach outside it:
+The `script` argument is the body of an async function. Three names reach outside it:
+
+- **`args`** is the call's `args` argument (since 26.5.4): a JSON object, given with either
+  `script` or `script_uri` — `RunScript({ script_uri: uri, args: { object_name: 'ZCL_X' } })` —,
+  and read by the program as a plain object; absent, `args` is `{}`. It is checked by the tool's
+  schema (a non-object is refused, nothing started) and by the JSON rule below, and handed to the
+  run's process with the script; like the script, it is not kept in the run's record.
 
 - **`mcp.call(name, args)`** calls a tool of this session and resolves to the tool's MCP result
   as it is: `{ content, isError?, structuredContent? }`, every content entry included. A tool's
@@ -213,7 +219,7 @@ The `script` argument is the body of an async function. Two names reach outside 
 one. A throw ends the run `failed`, with the error's message and the script's stack.
 
 There is nothing else: no `require` or `import`, no timers, no files, no network, no processes,
-no environment, no host globals — only the language and the two names above.
+no environment, no host globals — only the language and the three names above.
 
 The run ends when its top-level promise settles. A call the script made but did not await, still
 queued at that moment, is not started; a call already sent completes in SAP and is counted.
@@ -297,7 +303,9 @@ The tools above are what a model sees on every binary. An application embedding 
 out the three tools, `registerOnServer()` registers them on its own `McpServer`, and a server
 instance given the exporter's registry serves them. A script's calls meet what a model's calls meet
 on that channel — the same wrapping, access checks and denied actions — behind the library's
-exclusions and the application's strategy. How to configure them, the strategy's contract, the
+exclusions and the application's strategy; an abapGit tool the exporter hands out
+(`includeAbapGit`, since 26.5.4) is admitted as the server admits it, with the exporter's
+`abapGitEndpoints` and `abapGitRestrictions`. How to configure them, the strategy's contract, the
 application's tools, whose run it is on each channel and what the application must provide is in
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 The 26.2.0 option of `EmbeddableMcpServer` is deprecated in favour of it.

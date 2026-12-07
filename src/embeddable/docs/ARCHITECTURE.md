@@ -1026,6 +1026,11 @@ export async function handleCreatePackage(context: HandlerContext, args: CreateP
   `compact`, `system`, `search`, and `data` for the data tools, which no default names), or takes
   `handlersRegistry`. `HandlerExporter` hands the data tools out only with `includeData: true`;
   `CompactReadOnlyHandlersGroup` serves no `HandlerGetData`, `CompactDataHandlersGroup` does.
+  `HandlerExporter` hands out the abapGit tools only with `includeAbapGit` (`true`: all,
+  `'reads'`: the reads; since 26.5.4), and admits every call on its own paths with the server's
+  admission (`admitAbapGitCall`), its `abapGitEndpoints` and `abapGitRestrictions` options; a
+  `createRegistry()` registry handed to a server is admitted by that server
+  ([HANDLER_EXPORTER](../../../docs/architecture/HANDLER_EXPORTER.md#what-is-listed)).
 - **Availability.** A tool is registered only if its `available_in` includes the instance's
   system type: the `systemType` option, else `SAP_SYSTEM_TYPE` — not required by lib (an
   embedder or `HandlerExporter` constructs without one); the binaries require it

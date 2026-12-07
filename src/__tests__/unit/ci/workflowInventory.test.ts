@@ -252,10 +252,7 @@ const whenKind = (kind: string): string =>
   `${SAME_REPOSITORY} && needs.change-kind.outputs.kind == '${kind}'`;
 
 /** The step conditions a matrix cell may carry: only the macOS crash report. */
-const MATRIX_STEP_CONDITIONS = [
-  "if: failure() && runner.os == 'macOS'",
-  "if: runner.os == 'Windows'",
-];
+const MATRIX_STEP_CONDITIONS = ["if: failure() && runner.os == 'macOS'"];
 
 /** The release work, once per full run, in release-checks. */
 const ONCE_STEPS = [
@@ -516,21 +513,6 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       ...ONCE_STEPS,
     ])
       assert.ok(!text.includes(once), once);
-  });
-
-  it("turns off Defender's real-time scan first, on Windows only", () => {
-    const name = "Turn off Defender's real-time scan (Windows)";
-    assert.equal(stepNames(matrixJob)[0], name);
-    assert.deepStrictEqual(
-      step(matrixJob, name)
-        .map((line) => line.trim())
-        .filter((line) => line !== '' && !line.startsWith('#')),
-      [
-        "if: runner.os == 'Windows'",
-        'shell: pwsh',
-        'run: Set-MpPreference -DisableRealtimeMonitoring $true',
-      ],
-    );
   });
 
   it('lints and type-checks once, in static-checks, on ubuntu-latest + Node 22', () => {

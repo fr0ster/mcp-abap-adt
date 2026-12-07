@@ -232,12 +232,15 @@ branches.
 - `ci.yml` (CI runs only when a PR is put to merge — `npm run pr:merge -- <n>` enables
   auto-merge, the `auto_merge_enabled` event — never on a push, never on `main`, only for this
   repository's pull requests). First `workflows-from-main`: a PR from a branch not `ci/*` that
-  changes `.github/workflows/` fails the run. Every run is the full run: four
+  changes `.github/workflows/` fails the run. A pull request that changes only the CI
+  (`scripts/ci/change-kind.ts`) runs `static-checks`, the CI's own tests (`ci-tests`),
+  `release-checks` and `merge-ready`, no development test — and its merge cannot be tagged (no cell ran `Run tests`):
+  tag the merge of a pull request that changes anything else, which gets the full run: four
   cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for what differs between
   operating systems, Linux for what differs between Node versions — each with `npm ci
-  --ignore-scripts`, Biome lint (root and each package's `lint:check`), build, the type-checks
-  (root and each package's `test:check`), `npm test` and `npm run test:install`; once, in
-  `release-checks` (Ubuntu / Node 22),
+  --ignore-scripts`, build, `npm test` and `npm run test:install`; once, in `static-checks`
+  (Ubuntu / Node 22), Biome lint (root and each package's `lint:check`) and the type-checks (root
+  and each package's `test:check`); once, in `release-checks` (Ubuntu / Node 22),
   `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of
   all nineteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
   twelve bins' `--version` and `--help`, and the twelve Docker images built from those tarballs

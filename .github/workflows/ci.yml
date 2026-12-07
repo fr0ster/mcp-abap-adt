@@ -8,9 +8,16 @@ on:
   # on opening, pushing to, reopening or marking a pull request ready. GitHub
   # merges once `merge-ready` is green on the head; a push after the run
   # leaves the new head without merge-ready, so nothing merges until the next
-  # `pr:merge`. Every run is the full one: four cells (Ubuntu on Node 22 and
-  # 24, macOS and Windows on Node 22), the release work once
-  # (release-checks), the meaning checks, merge-ready. Under `pull_request`
+  # `pr:merge`. What runs follows what the pull request changes
+  # (scripts/ci/change-kind.ts, in the job change-kind): one that changes
+  # anything but the CI gets the full run — four cells (Ubuntu on Node 22 and
+  # 24, macOS and Windows on Node 22), lint and the type-checks once
+  # (static-checks), the release work once (release-checks), the meaning
+  # checks, merge-ready; one that changes only the CI, its tests and its
+  # documents gets the CI's checks — static-checks, the CI's own tests
+  # (ci-tests), the release work (release-checks, which runs the CI's
+  # release scripts), merge-ready — and no development test, since it leaves
+  # every tested object as main has it. Under `pull_request`
   # github.sha is GitHub's merge commit of the PR into its base (main + PR),
   # the tree the merge will carry; every job checks it out.
   #
@@ -84,10 +91,59 @@ jobs:
           GUARD: ${{ steps.guard.outputs.path }}
         run: node -e "import(process.env.GUARD).then((guard) => guard.atMergeMain())"
 
-  build-and-test:
-    name: build-and-test (${{ matrix.os }}, ${{ matrix.node-version }})
+  # What the pull request changes, `ci` or `full` (scripts/ci/change-kind.ts):
+  # a job of its own, after the guard, so the run's graph shows it and every
+  # job that depends on the kind hangs from it.
+  change-kind:
+    name: change-kind
     needs: workflows-from-main
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      kind: ${{ steps.kind.outputs.kind }}
+    steps:
+      - name: Checkout the merge commit and its base
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Node 24 runs the TypeScript script as it is (type stripping); it
+      # needs no dependency, so nothing is installed.
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # The change kind is judged as the guard is: by the base's copy, the
+      # pull request's own only when the base has none yet.
+      - name: Take the change kind from the base
+        id: kindscript
+        shell: bash
+        run: |
+          script="$RUNNER_TEMP/change-kind.ts"
+          if git cat-file -e 'HEAD^1:scripts/ci/change-kind.ts' 2>/dev/null; then
+            git show 'HEAD^1:scripts/ci/change-kind.ts' > "$script"
+            echo "The change kind is the base's scripts/ci/change-kind.ts (HEAD^1)."
+          else
+            cp scripts/ci/change-kind.ts "$script"
+            echo "::notice::The base has no scripts/ci/change-kind.ts yet (bootstrap): the pull request's own copy judges it."
+          fi
+          echo "path=$script" >> "$GITHUB_OUTPUT"
+
+      - name: Read what the pull request changes
+        id: kind
+        env:
+          KIND: ${{ steps.kindscript.outputs.path }}
+        run: node -e "import(process.env.KIND).then((kind) => kind.atMergeMain())"
+
+  build-and-test:
+    name: build-and-test (${{ matrix.os }}, ${{ matrix.node-version }})
+    needs: change-kind
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.change-kind.outputs.kind == 'full'
     permissions:
       contents: read
     # A hung test is capped here instead of by GitHub's 6-hour default. The
@@ -148,6 +204,98 @@ jobs:
       # install script is needed to lint, build or test — `allowScripts` denies
       # every one of them. It also skips the root's own `prepare` (husky), which
       # CI has no use for.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build project
+        run: npm run build
+
+      # No `continue-on-error` here. It was on this step from the day the
+      # workflow was written, so the suite ran on six platform/Node
+      # combinations and its verdict was thrown away on all six: a red
+      # `packageEntryPoints` sat inside green runs until `release.yml`, which
+      # has no such line, gated a tag on it. Tests that do not gate are a
+      # report nobody reads.
+      # The runner has no default concurrency: each cell passes its own
+      # (the matrix above); after the script's own value, the last one wins.
+      - name: Run tests
+        run: npm test -- --concurrency ${{ matrix.test-concurrency }}
+
+      # The suites that pack and install the release (`npm run test:install`:
+      # installMatrix, binSmoke) are a run of their own (D27, step 15): the
+      # unit run reaches no outside service. 
+      - name: Run install tests
+        run: npm run test:install
+        env:
+          # The install matrix (installMatrix.test.ts: ~100 s and ~20 npm
+          # installs on Linux) runs on the always-active cell, ubuntu-latest
+          # + Node 22; every other active cell skips it, and the suite says
+          # so. On windows-latest
+          # both cells hung for 40+ minutes in the test step with it (cause not
+          # established), so Windows is not covered by it in CI.
+          SKIP_INSTALL_MATRIX: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true' }}
+
+      # **macOS: a test process may die on SIGSEGV** — exit 139, at a
+      # different test file each time, and a rerun passes (seen on Node 24,
+      # which the macOS cell no longer runs; the steps stay for any crash). Every file runs in
+      # a `node --test` process of its own, and a process that dies says
+      # nothing, so the only record is the system's crash report. These two
+      # steps put its summary (process, parent, signal, faulting thread) in the
+      # log and keep the full reports as an artifact.
+      - name: Summarise macOS crash reports
+        if: failure() && runner.os == 'macOS'
+        run: |
+          sw_vers
+          # Only reports written during this job: the image ships older ones
+          # (a JetsamEvent from when it was built), which say nothing here.
+          # The report lands a few seconds after the crash (measured: 6 s), so
+          # this step, which starts at once, waits for it — up to 30 s.
+          mkdir -p "$RUNNER_TEMP/crash-reports"
+          for i in 1 2 3 4 5 6; do
+            find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name '*.ips' -newer package.json \
+              -exec cp {} "$RUNNER_TEMP/crash-reports/" \; 2>/dev/null || true
+            files=$(ls "$RUNNER_TEMP"/crash-reports/*.ips 2>/dev/null || true)
+            [ -n "$files" ] && break
+            sleep 5
+          done
+          if [ -z "$files" ]; then echo "no crash report written"; exit 0; fi
+          node scripts/ci/ips-summary.cjs $files
+
+      - name: Keep macOS crash reports
+        if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-reports-node${{ matrix.node-version }}
+          path: ${{ runner.temp }}/crash-reports/*.ips
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What does not depend on the platform, once per run: Biome lint and the
+  # type-checks answer the same on every OS and Node, so they run here, on
+  # ubuntu-latest + Node 22, not in each cell (2026-12-07; the root
+  # type-check, about 2.6 GB, had hit the macOS runner's memory ceiling).
+  # merge-ready needs it.
+  static-checks:
+    name: static-checks
+    needs: workflows-from-main
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          check-latest: true
+          cache: 'npm'
+
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
@@ -215,6 +363,7 @@ jobs:
       - name: Run Biome lint (compact-sse-ro)
         run: npm --prefix compact-sse-ro run lint:check
 
+      # The packages' type-checks read the built root.
       - name: Build project
         run: npm run build
 
@@ -225,67 +374,7 @@ jobs:
       - name: Type-check tests
         run: npm run test:check
 
-      # No `continue-on-error` here. It was on this step from the day the
-      # workflow was written, so the suite ran on six platform/Node
-      # combinations and its verdict was thrown away on all six: a red
-      # `packageEntryPoints` sat inside green runs until `release.yml`, which
-      # has no such line, gated a tag on it. Tests that do not gate are a
-      # report nobody reads.
-      # The runner has no default concurrency: each cell passes its own
-      # (the matrix above); after the script's own value, the last one wins.
-      - name: Run tests
-        run: npm test -- --concurrency ${{ matrix.test-concurrency }}
-
-      # The suites that pack and install the release (`npm run test:install`:
-      # installMatrix, binSmoke) are a run of their own (D27, step 15): the
-      # unit run reaches no outside service. 
-      - name: Run install tests
-        run: npm run test:install
-        env:
-          # The install matrix (installMatrix.test.ts: ~100 s and ~20 npm
-          # installs on Linux) runs on the always-active cell, ubuntu-latest
-          # + Node 22; every other active cell skips it, and the suite says
-          # so. On windows-latest
-          # both cells hung for 40+ minutes in the test step with it (cause not
-          # established), so Windows is not covered by it in CI.
-          SKIP_INSTALL_MATRIX: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true' }}
-
-      # **macOS: a test process may die on SIGSEGV** — exit 139, at a
-      # different test file each time, and a rerun passes (seen on Node 24,
-      # which the macOS cell no longer runs; the steps stay for any crash). Every file runs in
-      # a `node --test` process of its own, and a process that dies says
-      # nothing, so the only record is the system's crash report. These two
-      # steps put its summary (process, parent, signal, faulting thread) in the
-      # log and keep the full reports as an artifact.
-      - name: Summarise macOS crash reports
-        if: failure() && runner.os == 'macOS'
-        run: |
-          sw_vers
-          # Only reports written during this job: the image ships older ones
-          # (a JetsamEvent from when it was built), which say nothing here.
-          # The report lands a few seconds after the crash (measured: 6 s), so
-          # this step, which starts at once, waits for it — up to 30 s.
-          mkdir -p "$RUNNER_TEMP/crash-reports"
-          for i in 1 2 3 4 5 6; do
-            find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name '*.ips' -newer package.json \
-              -exec cp {} "$RUNNER_TEMP/crash-reports/" \; 2>/dev/null || true
-            files=$(ls "$RUNNER_TEMP"/crash-reports/*.ips 2>/dev/null || true)
-            [ -n "$files" ] && break
-            sleep 5
-          done
-          if [ -z "$files" ]; then echo "no crash report written"; exit 0; fi
-          node scripts/ci/ips-summary.cjs $files
-
-      - name: Keep macOS crash reports
-        if: failure() && runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: crash-reports-node${{ matrix.node-version }}
-          path: ${{ runner.temp }}/crash-reports/*.ips
-          if-no-files-found: ignore
-          retention-days: 14
-
-      # These six packages' tests run in the root `npm test` above (one
+      # These packages' tests run in the cells' root `npm test` (one
       # runner, whose walk reaches every package's `src`); only their types
       # are checked here, each against its own tsconfig.test.json. Since 19.2.0 the
       # transports' launch code and its suites live in server-runtime; server,
@@ -310,6 +399,39 @@ jobs:
 
       - name: Type-check responsible-rules tests
         run: npm --prefix responsible-rules run test:check
+
+  # The CI's own tests (src/__tests__/unit/ci: the workflows, the guard, the
+  # change kind, the gates, pr:merge), in a run of a pull request that
+  # changes only the CI; a full run runs them in every cell's npm test.
+  ci-tests:
+    name: ci-tests
+    needs: change-kind
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.change-kind.outputs.kind == 'ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          check-latest: true
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build the tests
+        run: npm run test:build
+
+      - name: Run the CI tests
+        run: node tools/run-tests.mjs --concurrency 2 --root src/__tests__/unit/ci
 
   # The release work, once per full run: what is the release's own and not
   # the platform's — the audit, `npm pack` of every package, the install of
@@ -466,8 +588,8 @@ jobs:
   # only; merge-ready needs it.
   meaning-vectors:
     name: meaning-vectors
-    needs: workflows-from-main
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
+    needs: change-kind
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.change-kind.outputs.kind == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -563,7 +685,7 @@ jobs:
   # of the pull request.
   merge-ready:
     name: merge-ready
-    needs: [workflows-from-main, build-and-test, release-checks, meaning-vectors]
+    needs: [workflows-from-main, change-kind, build-and-test, static-checks, ci-tests, release-checks, meaning-vectors]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -590,16 +712,38 @@ jobs:
       - name: Require the full matrix, every job successful
         env:
           WORKFLOWS: ${{ needs.workflows-from-main.result }}
+          KINDJOB: ${{ needs.change-kind.result }}
+          KIND: ${{ needs.change-kind.outputs.kind }}
+          CI_TESTS: ${{ needs.ci-tests.result }}
           MATRIX: ${{ needs.build-and-test.result }}
+          STATIC: ${{ needs.static-checks.result }}
           RELEASE: ${{ needs.release-checks.result }}
           MEANING: ${{ needs.meaning-vectors.result }}
         shell: bash
         run: |
-          if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then
-            echo "::error::workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, release-checks: $RELEASE, meaning-vectors: $MEANING — every job must succeed"
+          # A full run needs every job but ci-tests; a run of a pull request
+          # that changes only the CI needs the guard, static-checks, ci-tests
+          # and release-checks, and the development jobs skipped. No kind (the guard's
+          # job failed before it) passes nothing.
+          if [ "$KINDJOB" != success ]; then
+            echo "::error::workflows-from-main: $WORKFLOWS, change-kind: $KINDJOB — no change kind, nothing passes"
+            exit 1
+          elif [ "$KIND" = full ]; then
+            if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ] || [ "$CI_TESTS" != skipped ]; then
+              echo "::error::full run — workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, static-checks: $STATIC, release-checks: $RELEASE, meaning-vectors: $MEANING, ci-tests: $CI_TESTS — every job must succeed, ci-tests skipped"
+              exit 1
+            fi
+            echo "The four cells, static-checks, release-checks and meaning-vectors passed."
+          elif [ "$KIND" = ci ]; then
+            if [ "$WORKFLOWS" != success ] || [ "$STATIC" != success ] || [ "$CI_TESTS" != success ] || [ "$RELEASE" != success ] || [ "$MATRIX" != skipped ] || [ "$MEANING" != skipped ]; then
+              echo "::error::CI-only run — workflows-from-main: $WORKFLOWS, static-checks: $STATIC, ci-tests: $CI_TESTS, release-checks: $RELEASE, build-and-test: $MATRIX, meaning-vectors: $MEANING — the CI's checks must succeed, the development jobs skipped"
+              exit 1
+            fi
+            echo "The pull request changes only the CI: workflows-from-main, static-checks, ci-tests and release-checks passed."
+          else
+            echo "::error::workflows-from-main: $WORKFLOWS, no change kind — nothing passes"
             exit 1
           fi
-          echo "The four cells, release-checks and meaning-vectors passed."
 
       # The binding the release gate reads (scripts/ci/release-gate.ts): the
       # tree the cells TESTED — the commit they checked out, github.sha, which

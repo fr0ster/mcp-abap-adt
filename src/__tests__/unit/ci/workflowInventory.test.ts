@@ -165,7 +165,10 @@ function step(lines: string[], name: string): string[] {
 /** The jobs of ci.yml, in order. */
 const CI_JOBS = [
   'workflows-from-main',
+  'change-kind',
   'build-and-test',
+  'static-checks',
+  'ci-tests',
   'release-checks',
   'meaning-vectors',
   'merge-ready',
@@ -187,14 +190,23 @@ const stepNames = (job: string[]): string[] =>
     .map((line) => line.trim().slice('- name: '.length));
 
 /**
- * What every cell does, unconditionally: install, lint, build, the
- * type-checks and `npm test`. The cell's `test:install` is its own step;
- * nothing of the release.
+ * What every cell does, unconditionally: install, build and `npm test`. The
+ * cell's `test:install` is its own step; nothing of the release, and no lint
+ * or type-check (static-checks).
  */
 const CELL_STEPS = [
   'Checkout code',
   `Setup Node.js ${expression('matrix.node-version')}`,
   'Show the runtime',
+  'Install dependencies',
+  'Build project',
+  'Run tests',
+];
+
+/** Lint and the type-checks, once per run, in static-checks. */
+const STATIC_STEPS = [
+  'Checkout code',
+  'Setup Node.js 22',
   'Install dependencies',
   'Run Biome lint',
   'Run Biome lint (server)',
@@ -217,7 +229,6 @@ const CELL_STEPS = [
   'Run Biome lint (compact-sse-ro)',
   'Build project',
   'Type-check tests',
-  'Run tests',
   'Type-check server-runtime tests',
   'Type-check server tests',
   'Type-check http tests',
@@ -233,6 +244,12 @@ const CELL_STEPS = [
  */
 const SAME_REPOSITORY =
   'github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch';
+
+/** The jobs of a full run only, and of a CI-only run only (change-kind.ts). */
+const FULL_ONLY = ['build-and-test', 'meaning-vectors'];
+const CI_ONLY = ['ci-tests'];
+const whenKind = (kind: string): string =>
+  `${SAME_REPOSITORY} && needs.change-kind.outputs.kind == '${kind}'`;
 
 /** The step conditions a matrix cell may carry: only the macOS crash report. */
 const MATRIX_STEP_CONDITIONS = ["if: failure() && runner.os == 'macOS'"];
@@ -250,7 +267,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
   const lines = read('ci.yml');
   const matrixJob = jobLines(lines, 'build-and-test');
 
-  it('has exactly its five jobs', () => {
+  it('has exactly its eight jobs', () => {
     assert.deepStrictEqual(
       lines
         .slice(lines.indexOf('jobs:') + 1)
@@ -301,7 +318,11 @@ describe('CI runs every job and every cell, whenever it runs', () => {
         jobLines(lines, id).filter((line) => line.startsWith('    if:')),
         id === 'merge-ready'
           ? ['    if: always()']
-          : [`    if: ${SAME_REPOSITORY}`],
+          : FULL_ONLY.includes(id)
+            ? [`    if: ${whenKind('full')}`]
+            : CI_ONLY.includes(id)
+              ? [`    if: ${whenKind('ci')}`]
+              : [`    if: ${SAME_REPOSITORY}`],
         id,
       );
     const fork = step(
@@ -363,6 +384,11 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       'Take the guard from the base',
       'Refuse a change to the workflows from a branch not ci/*',
     ]);
+    assert.ok(
+      !job.some(
+        (line) => !line.trim().startsWith('#') && line.includes('change-kind'),
+      ),
+    );
     // The base's copy judges; the PR's own only when the base has none yet.
     const take = step(job, 'Take the guard from the base').map((line) =>
       line.trim(),
@@ -385,25 +411,59 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       'Refuse a change to the workflows from a branch not ci/*',
     )
       .map((line) => line.trim())
-      .filter((line) => line !== '');
+      .filter((line) => line !== '' && !line.startsWith('#'));
     assert.deepStrictEqual(guard, [
       'env:',
       `HEAD_REF: ${expression('github.head_ref')}`,
       `GUARD: ${expression('steps.guard.outputs.path')}`,
       `run: node -e "import(process.env.GUARD).then((guard) => guard.atMergeMain())"`,
     ]);
-    for (const id of ['build-and-test', 'release-checks', 'meaning-vectors'])
+    for (const id of ['change-kind', 'static-checks', 'release-checks'])
       assert.ok(
         jobLines(lines, id).includes('    needs: workflows-from-main'),
         id,
       );
+    // The jobs that read the kind hang from change-kind, which needs the guard.
+    for (const id of ['build-and-test', 'ci-tests', 'meaning-vectors'])
+      assert.ok(jobLines(lines, id).includes('    needs: change-kind'), id);
+  });
+
+  it("reads the change kind in a job of its own, the base's copy, and outputs it", () => {
+    const job = jobLines(lines, 'change-kind');
+    assert.deepStrictEqual(stepNames(job), [
+      'Checkout the merge commit and its base',
+      'Setup Node.js 24',
+      'Take the change kind from the base',
+      'Read what the pull request changes',
+    ]);
+    assert.ok(job.some((line) => line.trim() === 'fetch-depth: 2'));
+    assert.ok(job.includes('    outputs:'));
+    assert.ok(
+      job.includes(`      kind: ${expression('steps.kind.outputs.kind')}`),
+    );
+    const kind = step(job, 'Take the change kind from the base').map((line) =>
+      line.trim(),
+    );
+    for (const line of [
+      "if git cat-file -e 'HEAD^1:scripts/ci/change-kind.ts' 2>/dev/null; then",
+      `git show 'HEAD^1:scripts/ci/change-kind.ts' > "$script"`,
+      'cp scripts/ci/change-kind.ts "$script"',
+    ])
+      assert.ok(kind.includes(line), line);
+    assert.ok(
+      step(job, 'Read what the pull request changes')
+        .map((line) => line.trim())
+        .includes(
+          `run: node -e "import(process.env.KIND).then((kind) => kind.atMergeMain())"`,
+        ),
+    );
   });
 
   it("checks out the run's merge commit (github.sha) everywhere, never persisting the token", () => {
     const checkouts = lines
       .map((line, at) => ({ line: line.trim(), at }))
       .filter(({ line }) => line.startsWith('uses: actions/checkout@'));
-    assert.equal(checkouts.length, 5);
+    assert.equal(checkouts.length, 8);
     for (const { at } of checkouts) {
       assert.equal(lines[at + 1]?.trim(), 'with:', String(at));
       const rest = lines.slice(at + 2);
@@ -433,17 +493,12 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     );
   });
 
-  it('a cell does install, lint, build, the type-checks, npm test and test:install, and nothing of the release', () => {
+  it('a cell does install, build, npm test and test:install: no lint, no type-check, nothing of the release', () => {
     const ungated = stepNames(matrixJob).filter(
       (name) =>
         !step(matrixJob, name).some((line) => line.trim().startsWith('if:')),
     );
-    const at = CELL_STEPS.indexOf('Run tests') + 1;
-    assert.deepStrictEqual(ungated, [
-      ...CELL_STEPS.slice(0, at),
-      'Run install tests',
-      ...CELL_STEPS.slice(at),
-    ]);
+    assert.deepStrictEqual(ungated, [...CELL_STEPS, 'Run install tests']);
     // Its commands, not its comments (the next job's opening comment is
     // read here too).
     const text = matrixJob
@@ -458,6 +513,38 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       ...ONCE_STEPS,
     ])
       assert.ok(!text.includes(once), once);
+  });
+
+  it('lints and type-checks once, in static-checks, on ubuntu-latest + Node 22', () => {
+    const job = jobLines(lines, 'static-checks');
+    assert.deepStrictEqual(stepNames(job), STATIC_STEPS);
+    assert.ok(job.includes('    runs-on: ubuntu-latest'));
+    assert.ok(job.includes('          node-version: 22'));
+    assert.ok(!job.some((line) => line.includes('matrix.')));
+    assert.deepStrictEqual(
+      job.filter((line) => line.startsWith('        if:')),
+      [],
+    );
+  });
+
+  it("runs the CI's own tests in ci-tests, on ubuntu-latest + Node 22", () => {
+    const job = jobLines(lines, 'ci-tests');
+    assert.deepStrictEqual(stepNames(job), [
+      'Checkout code',
+      'Setup Node.js 22',
+      'Install dependencies',
+      'Build the tests',
+      'Run the CI tests',
+    ]);
+    assert.ok(job.includes('    runs-on: ubuntu-latest'));
+    assert.ok(job.includes('          node-version: 22'));
+    assert.ok(
+      step(job, 'Run the CI tests')
+        .map((line) => line.trim())
+        .includes(
+          'run: node tools/run-tests.mjs --concurrency 2 --root src/__tests__/unit/ci',
+        ),
+    );
   });
 
   it('does the release work once, in release-checks: audit, pack, install, images', () => {
@@ -497,12 +584,12 @@ describe('merge-ready passes only a full run in which every job passed', () => {
   const job = lines.slice(lines.indexOf('  merge-ready:'));
   const text = job.join('\n');
 
-  it('needs the cells, the release work and the meaning checks, and is never skipped', () => {
+  it('needs the cells, the static checks, the release work and the meaning checks, and is never skipped', () => {
     assert.ok(
       lines.indexOf('  merge-ready:') > lines.indexOf('  meaning-vectors:'),
     );
     assert.deepStrictEqual(job.slice(2, 4), [
-      '    needs: [workflows-from-main, build-and-test, release-checks, meaning-vectors]',
+      '    needs: [workflows-from-main, change-kind, build-and-test, static-checks, ci-tests, release-checks, meaning-vectors]',
       // A skipped required check counts as passing.
       '    if: always()',
     ]);
@@ -511,7 +598,11 @@ describe('merge-ready passes only a full run in which every job passed', () => {
   it('reads every result', () => {
     for (const line of [
       `WORKFLOWS: ${expression('needs.workflows-from-main.result')}`,
+      `KINDJOB: ${expression('needs.change-kind.result')}`,
+      `KIND: ${expression('needs.change-kind.outputs.kind')}`,
+      `CI_TESTS: ${expression('needs.ci-tests.result')}`,
       `MATRIX: ${expression('needs.build-and-test.result')}`,
+      `STATIC: ${expression('needs.static-checks.result')}`,
       `RELEASE: ${expression('needs.release-checks.result')}`,
       `MEANING: ${expression('needs.meaning-vectors.result')}`,
     ])
@@ -521,20 +612,23 @@ describe('merge-ready passes only a full run in which every job passed', () => {
       );
   });
 
-  it('fails on any job not successful, and nowhere else', () => {
-    assert.ok(
-      text.includes(
-        'if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then',
-      ),
-    );
-    // One exit 1 for the results, two for a fork's or another base's PR.
-    assert.equal(text.split('exit 1').length - 1, 3);
-    assert.equal(
-      step(job, 'Require the full matrix, every job successful')
-        .join('\n')
-        .split('exit 1').length - 1,
-      1,
-    );
+  it('fails a full run on any job not successful, a CI-only run unless its checks passed and the rest was skipped, and a run with no kind', () => {
+    const results = step(job, 'Require the full matrix, every job successful')
+      .map((line) => line.trim())
+      .filter((line) => !line.startsWith('#'));
+    for (const line of [
+      'if [ "$KINDJOB" != success ]; then',
+      'elif [ "$KIND" = full ]; then',
+      'if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ] || [ "$CI_TESTS" != skipped ]; then',
+      'elif [ "$KIND" = ci ]; then',
+      'if [ "$WORKFLOWS" != success ] || [ "$STATIC" != success ] || [ "$CI_TESTS" != success ] || [ "$RELEASE" != success ] || [ "$MATRIX" != skipped ] || [ "$MEANING" != skipped ]; then',
+      'else',
+    ])
+      assert.ok(results.includes(line), line);
+    // Four exits for the results (no kind job, full, ci, no kind), two for a
+    // fork's or another base's PR.
+    assert.equal(text.split('exit 1').length - 1, 6);
+    assert.equal(results.filter((line) => line === 'exit 1').length, 4);
   });
 });
 
@@ -560,10 +654,22 @@ describe('every run reports the real check names, merge-ready among them', () =>
       `build-and-test (${expression('matrix.os')}, ${expression('matrix.node-version')})`,
     );
     assert.deepStrictEqual(
-      ['release-checks', 'meaning-vectors', 'merge-ready'].map((id) =>
-        rawOf(id, 'name'),
-      ),
-      ['release-checks', 'meaning-vectors', 'merge-ready'],
+      [
+        'change-kind',
+        'static-checks',
+        'ci-tests',
+        'release-checks',
+        'meaning-vectors',
+        'merge-ready',
+      ].map((id) => rawOf(id, 'name')),
+      [
+        'change-kind',
+        'static-checks',
+        'ci-tests',
+        'release-checks',
+        'meaning-vectors',
+        'merge-ready',
+      ],
     );
     assert.deepStrictEqual(
       [...requiredJobs(), 'release-checks', 'meaning-vectors', 'merge-ready'],

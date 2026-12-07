@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`HandlerExporter` hands out the abapGit tools when asked** (`includeAbapGit: true`, or
   `'reads'` for the read tools alone; off unless stated), on every path of its own:
-  `getHandlerEntries()`, `getToolNames()`, `registerOnServer` and a script run's calls. Each call
-  is admitted exactly as on the server, before the handler runs, with the same refusals:
+  `getHandlerEntries()`, `getToolNames()`, `registerOnServer` and a script run's calls (#440).
+  Each call goes through the server's abapGit admission (`admitAbapGitCall`) before the handler
+  runs:
   - the denied compact actions;
   - the import refusal under `abapGitRestrictions`;
   - the package;
@@ -20,8 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - the package's access check;
   - the remote's endpoint.
 
-  The exporter takes `abapGitEndpoints` (the entries of an endpoints file as objects, checked at
-  construction: `ApprovedEndpointError` names the entry, never a value) and `abapGitRestrictions`.
+  A tool `registerOnServer` registered gets the SDK's validation first, as on any plain
+  `McpServer`: an undeclared argument is stripped there, not refused. The exporter takes `abapGitEndpoints` (the entries of an endpoints file as objects, checked at
+  construction: `ApprovedEndpointError` names the entry, never a value; a remote the request
+  context carries comes first, as at `EmbeddableMcpServer`) and `abapGitRestrictions`.
   In a script run, the strategy's `admit` still decides first. A `createRegistry()` registry
   handed to a server is admitted by that server, once, with its endpoints. Before, the exporter
   handed out no abapGit tool, so a host that composes its tools from the exporter, script runs
@@ -30,9 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [AUTHENTICATION](docs/user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)).
 - **`RunScript` and compact `HandlerScriptRun` take `args`**: a JSON object the program reads as
   the global `args` (`{}` when absent), with `script` or `script_uri`, on the server and the
-  exporter alike. Before, a stored script (`script_uri`) could take no input, so a script meant to
-  run with other values had to be written again for each. `args` is not recorded with the run, as
-  the script is not; no size limit is set ([SCRIPT_RUNS](docs/user-guide/SCRIPT_RUNS.md)).
+  exporter alike (#441). Before, a stored script (`script_uri`) could take no input, so a script
+  meant to run with other values had to be written again for each. `args` is checked by the JSON
+  rule and listed as an open object; like the script, it is not kept in the run's record, and no
+  size limit is set ([SCRIPT_RUNS](docs/user-guide/SCRIPT_RUNS.md#the-script)).
 
 ## [26.5.3] - 2026-12-06
 

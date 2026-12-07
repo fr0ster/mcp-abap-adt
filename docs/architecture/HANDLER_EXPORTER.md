@@ -102,7 +102,9 @@ The exporter's own paths take the host's git credentials and restrictions as opt
 
 - `abapGitEndpoints` — the approved git endpoints, as `EmbeddableMcpServer`'s: a call whose remote
   is one of them, or one of its trusted aliases, goes to SAP with that endpoint's credential; any
-  other, and every call without the option, goes without one. Checked once, at construction: an
+  other goes without one. As at `EmbeddableMcpServer`, a remote the request context carries comes
+  first (`x-abapgit-*` on a request of the server's own HTTP or SSE transport, when the exporter
+  is called inside one); without one, this list. Checked once, at construction: an
   entry that cannot be an endpoint throws `ApprovedEndpointError` naming its place
   (`abapGitEndpoints: endpoint <n>`), never a value.
 - `abapGitRestrictions` — whether the host configured allowed packages or requests: with either,

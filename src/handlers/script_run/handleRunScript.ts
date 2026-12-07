@@ -4,7 +4,7 @@ import {
   scriptCallableTools,
   toolDescription,
 } from '../../lib/description';
-import { isJsonObject, type JsonObject, jsonOf } from '../../lib/json';
+import { isStrictJsonObject } from '../../lib/json';
 import { answerScriptStarted } from '../../lib/scriptRuns/answers';
 import type { HandlerContext } from '../interfaces';
 
@@ -31,11 +31,12 @@ export const RUN_SCRIPT_SCHEMA = z
         'The URI of a resource of kind script. Supply either script or script_uri.',
       )
       .optional(),
-    // Checked by the JSON rule (`jsonOf`) and listed as an open object: no
+    // Checked as it is by the JSON rule (`isStrictJsonObject`: plain
+    // objects, finite numbers, no cycle) and listed as an open object: no
     // `$ref` in the tool's schema, and a member named `__proto__` kept.
     args: z
       .unknown()
-      .refine(isArgsObject, { message: 'args must be a JSON object' })
+      .refine(isStrictJsonObject, { message: 'args must be a JSON object' })
       .meta({ type: 'object', additionalProperties: true })
       .describe(
         'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
@@ -49,12 +50,6 @@ export const RUN_SCRIPT_SCHEMA = z
       message: 'Supply exactly one of script and script_uri',
     },
   );
-
-/** Whether `value` is a JSON object, every member a JSON value ({@link jsonOf}). */
-function isArgsObject(value: unknown): value is JsonObject {
-  const json = jsonOf(value);
-  return json !== undefined && isJsonObject(json);
-}
 
 /** RunScript in the sets that change the system. */
 export const TOOL_DEFINITION = {

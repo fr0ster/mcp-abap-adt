@@ -302,6 +302,30 @@ describe('args: members named __proto__, and the listed schema', () => {
     }
   });
 
+  it('a value JSON cannot carry as it is, inside args, is refused; nothing starts', async () => {
+    const s = stand();
+    const call = caller(exporterOf(s).getHandlerEntries());
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    for (const args of [
+      { n: Number.NaN },
+      { n: Number.POSITIVE_INFINITY },
+      { deep: { f: () => 1 } },
+      { list: [undefined] },
+      { when: new Date(0) },
+      new Date(0),
+      cyclic,
+      new Map(),
+    ]) {
+      await assert.rejects(
+        call('RunScript', { script: 'return args', args }),
+        (error: unknown) =>
+          error instanceof Error && error.message.includes('args'),
+      );
+    }
+    assert.equal(s.runner.children.length, 0);
+  });
+
   for (const [tools, name] of [
     ['full', 'RunScript'],
     ['compact', 'HandlerScriptRun'],

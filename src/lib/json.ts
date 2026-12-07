@@ -75,6 +75,64 @@ export function jsonOf(value: unknown): JsonValue | undefined {
 }
 
 /**
+ * Whether `value` is a JSON object as it is, by the JSON rule a script's
+ * values cross by: a plain object (its prototype `Object.prototype` or
+ * none) whose every member, at any depth, is a string, a finite number, a
+ * boolean, `null`, an array or such an object — no `undefined`, function,
+ * symbol, bigint, NaN, ±Infinity, other object or cycle. Nothing is copied:
+ * a member named `__proto__` stays the member it is. Iterative, so a value
+ * of any depth is read without growing the stack.
+ */
+export function isStrictJsonObject(value: unknown): value is JsonObject {
+  if (!isPlainObject(value)) return false;
+  // Each entry: a value to read, or the container whose members are done.
+  const work: Array<{ readonly read: unknown } | { readonly leave: object }> = [
+    { read: value },
+  ];
+  const open = new Set<object>();
+  for (;;) {
+    const item = work.pop();
+    if (item === undefined) return true;
+    if ('leave' in item) {
+      open.delete(item.leave);
+      continue;
+    }
+    const current = item.read;
+    if (current === null) continue;
+    switch (typeof current) {
+      case 'string':
+      case 'boolean':
+        continue;
+      case 'number':
+        if (!Number.isFinite(current)) return false;
+        continue;
+      case 'object': {
+        if (!Array.isArray(current) && !isPlainObject(current)) return false;
+        if (open.has(current)) return false;
+        open.add(current);
+        work.push({ leave: current });
+        const members: readonly unknown[] = Array.isArray(current)
+          ? current
+          : Object.values(current);
+        for (const member of members) work.push({ read: member });
+        continue;
+      }
+      default:
+        return false;
+    }
+  }
+}
+
+/** A plain object: not null, not an array, of `Object.prototype` or no prototype. */
+function isPlainObject(value: unknown): value is object {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/**
  * A parsed document's node as a JSON value, built afresh: a text value as it
  * is, a list and an element member by member; no document (`null`) is
  * `null`. Typed both sides, so nothing is checked.

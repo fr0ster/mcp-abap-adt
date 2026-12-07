@@ -414,7 +414,10 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * pre-read, the package check through `accessChecks`, the run-log
    * pairing, the endpoint binding with `abapGitEndpoints`), on the call's
    * connection and before the handler runs; a refused call sends nothing
-   * but what its admission read. A script run's `admit` still decides each
+   * but what its admission read. A tool `registerOnServer()` registered gets
+   * the SDK's validation first, as on any plain `McpServer`: an undeclared
+   * argument (`overwrite`, `background`) is stripped there before the raw
+   * refusals see it. A script run's `admit` still decides each
    * call first. Link, pull and push are handed out without `background`:
    * the exporter keeps no background runs. A server given `createRegistry()`
    * admits the calls itself, with its own endpoints and restrictions; this
@@ -430,7 +433,10 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * endpoint's credential; any other goes without one. Checked once, here:
    * an entry that cannot be an endpoint makes the constructor throw an
    * `ApprovedEndpointError` naming its place (`abapGitEndpoints: endpoint
-   * <n>`), never a value. Absent: none — no call carries a credential.
+   * <n>`), never a value. As at `EmbeddableMcpServer`, a remote the
+   * request context carries (the server's own HTTP or SSE transport, when
+   * the exporter is called inside one of its requests) replaces this list
+   * for that call. Absent: no endpoint.
    */
   abapGitEndpoints?: readonly ApprovedEndpointConfig[] | undefined;
 

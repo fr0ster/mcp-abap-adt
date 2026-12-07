@@ -375,7 +375,9 @@ whatever the host takes), and optional `aliases`:
 - **The exporter** (`HandlerExporter` with `includeAbapGit`, since 26.5.4): the same
   `abapGitEndpoints` option, one list per exporter, for every call on its own paths — the entries
   of `getHandlerEntries()`, the tools of `registerOnServer`, and a script run's calls through
-  either; checked at construction the same way. Absent: no endpoint. A `createRegistry()`
+  either; checked at construction the same way. Absent: no endpoint. A remote the request context
+  carries (the exporter called inside a request of the server's own HTTP or SSE transport) replaces
+  the list for that call, as for the embedder. A `createRegistry()`
   registry handed to a server takes that server's endpoints, not the exporter's
   ([HANDLER_EXPORTER](../architecture/HANDLER_EXPORTER.md#what-is-listed)).
 - Headers that state no endpoint that can be one (a URL refused as above, a user or token

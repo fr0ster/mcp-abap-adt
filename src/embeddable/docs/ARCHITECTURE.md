@@ -155,12 +155,16 @@ holds (`stores`; a failure is logged in fixed words and does not skip the others
 envelopes and debug session end as before. A redraw of the instance's `stateHandle`, or the end of
 one part (an unlock, a debug stop), keeps the key; a new session inherits nothing. A registry you
 pass must hold every store of yours (`sessionStoresOf({ scriptRunOwner, backgroundRuns })` lists
-the run owner's and the strategy's; add your `IResourceStore`). **Admission over Streamable HTTP:**
-an instance that routes by `state_handle` (`stateHandleArgument` and a `LongSession`) refuses a call
-that creates state (each `HandlerEntry` declares it: `createsState`) when the request carried no
-handle — `long_session_required`, nothing sent; an embedder serving a `LongSession` without
-`stateHandleArgument` opens it (`SessionOpen`) before `CreateReadEnvelope` or a run, since outside
-the session there is no key.
+the run owner's and the strategy's; add your `IResourceStore`). **Admission by the long session:**
+an instance given `stateHandleArgument: true` and a `LongSession` (the `http` transport's pooled
+instances; an `EmbeddableMcpServer` given both options, since 26.5.6) refuses a call that creates
+state (each `HandlerEntry` declares it: `createsState`) when its host stated that the request
+carried no handle (`setRequestHandle(false)`, the default) — `long_session_required`, nothing sent;
+a call whose request carried one reaches it only while its long session is open, else it is
+answered `state is not available`, nothing sent. An instance given a `LongSession` without
+`stateHandleArgument` admits every call, but opens its session (`SessionOpen`) before
+`CreateReadEnvelope` or a run, since outside the session there is no key. What the host does
+around these instances: [EmbeddableMcpServer → The long session](#the-long-session-statehandleargument-and-longsession).
 
 ### How an instance ends
 
@@ -942,6 +946,63 @@ credential, wrap the connection or call `connect()` on it, and every tool call w
 consumer that gives credentials per request builds an `EmbeddableMcpServer` per request with its
 connection. Alternatively it mounts `StreamableHttpServer` or `SseServer` on its own app (the `app`
 option), where the header rules above hold.
+
+#### The long session (`stateHandleArgument` and `longSession`)
+
+An embedder whose instances last one request each — its own Streamable HTTP host, say — gives the
+model the long session as the `http` transport does for its pooled instances (26.5.6):
+
+```typescript
+import {
+  closeInstance,
+  EmbeddableMcpServer,
+  HeldLocks,
+  LongSession,
+} from '@mcp-abap-adt/lib/embeddable';
+import { fullToolSet, registryOf } from '@mcp-abap-adt/lib/tool-set';
+
+class SessionInstance extends EmbeddableMcpServer {
+  // The host states, before each request is dispatched, whether it carried a handle.
+  carries(handle: boolean): void {
+    this.setRequestHandle(handle);
+  }
+}
+
+const server = new SessionInstance({
+  connection,
+  systemType: 'onprem',
+  // The registry must hold the session tools: the `http` tool sets carry
+  // SessionOpen / SessionClose (compact: HandlerSession).
+  handlersRegistry: registryOf(fullToolSet, 'http', { dataTools: false }),
+  stateHandleArgument: true,                              // every tool declares `state_handle`
+  longSession: new LongSession(),                         // this instance's alone
+  heldLocks: new HeldLocks({ routedByStateHandle: true }), // its refusals name `state_handle`
+  transportCloseEndsSession: false,                       // a transport per request
+});
+```
+
+- **What the instance does.** `stateHandleArgument: true` adds an optional string `state_handle` to
+  every tool's input schema (a tool declaring its own keeps it as declared); it reaches no handler
+  that did not declare it. With a `LongSession`, `SessionOpen` (compact `HandlerSession`
+  `action: 'open'`) opens the session and answers the instance's `state_handle` (`stateHandle`); a
+  call that creates state on a request that carried no handle is refused `long_session_required`,
+  nothing sent; `SessionClose` asks for the instance's close (`closeAsked()`). Absent, both options
+  change nothing: the instance is its long session, as before.
+- **What the host does** — the instance routes nothing, as the `http` transport's pool does it for
+  its own:
+  - reads the request's handle: the `x-mcp-state-handle` header first, else the `tools/call`'s
+    `state_handle` argument;
+  - routes a request with a handle to the instance whose `stateHandle` is that handle and which is
+    `inLongSession()`, re-checked at its turn (the handle may rotate when the state ends); a tool
+    call whose handle names none is answered by the host itself as a tool error, `state is not
+    available`, with no instance made; one request at a time per instance;
+  - states on the instance, before the request is dispatched, whether it carried a handle
+    (`setRequestHandle(handle !== undefined)`, protected: from a subclass, as above);
+  - after the request, once `idle()` resolved: an instance whose `closeAsked()` is `true` leaves
+    the routing at once and is closed (`closeInstance(server)`); one that is `inLongSession()` is
+    kept under its `stateHandle`; any other is let go (`closeInstance(server)`).
+- **`HeldLocks({ routedByStateHandle: true })`.** Give each instance its own: a lock refusal then
+  tells the caller to send the session's `state_handle`, as the `http` transport's instances do.
 
 #### Fresh connections
 

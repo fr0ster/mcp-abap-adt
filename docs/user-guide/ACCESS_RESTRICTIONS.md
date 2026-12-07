@@ -235,13 +235,26 @@ list. A call that names several is refused whole when one is outside.
 
 ## Denied tables, allowed tables
 
-Apply to the data tools (`GetTableContents`, compact `HandlerGetData`'s table read), served
-only with `--enable-data-tools`. Either a list of tables whose data cannot be read, or a list of
-the only tables whose data can be: never both. Entries are exact names or prefixes. While
-either list is configured, a table argument must be one table name (ASCII letters, digits, `_`,
-`/` and `$`): an alias, a join or a list of tables is refused `table_not_allowed`. A free SQL
-query (`GetSqlQuery`, `HandlerGetData`'s `sql_query`) is not analysed: deny it as an action
-(`GetSqlQuery`, `HandlerGetData.sql`).
+Apply to the data tools (`GetTableContents`, `GetSqlQuery`, compact `HandlerGetData`'s table
+read and `sql_query`), served only with `--enable-data-tools`. Either a list of tables whose data
+cannot be read, or a list of the only tables whose data can be: never both. Entries are exact
+names or prefixes, matched in any case. While either list is configured, a table argument must be
+one table name (ASCII letters, digits, `_`, `/` and `$`): an alias, a join or a list of tables is
+refused `table_not_allowed`.
+
+A free SQL query (`GetSqlQuery`'s and `HandlerGetData`'s `sql_query`) is checked against the
+same list while either list is configured. The query is parsed as the data preview takes it — one
+`SELECT` or `WITH`, with no `INTO` and no closing period — and every table it reads is checked as a
+named table: the `FROM` source, each join, subquery, `UNION` branch and `WITH` (CTE) body; a CTE's
+own name (`+x`) is not a table. A CDS view named in `FROM` counts as a table name, checked by its
+name. If any one table is denied or outside the allowed list, the whole query is refused
+`table_not_allowed`, naming that table, and nothing is sent. A query the server cannot read is
+refused `table_not_allowed`, naming the query: one that does not parse as exactly one `SELECT` /
+`WITH` (a syntax error, a second statement, its own `INTO` or a closing period, SQL newer than the
+parser knows), one that reads no table, one with a dynamic source, and one with a path expression
+(`\_assoc`), whose association target no table name in the query states. With no table list
+configured, a query is not parsed and nothing changes; to refuse free SQL whole, deny it as an
+action (`GetSqlQuery`, `HandlerGetData.sql`).
 
 ## abapGit
 

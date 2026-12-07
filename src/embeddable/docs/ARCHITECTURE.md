@@ -113,7 +113,8 @@ same way.
    (`systeminformation`, on ABAP Cloud and on-premise), over anything configured; the destination's
    `.env` and the request's headers only where an on-premise system gives no information.
    **The access checks.** With an `accessChecks` option (`IAccessChecks`), a call that names a
-   checked package, request or table is checked once, after the SDK's parse and before
+   checked package, request or table — or a free SQL query, whose tables are read while a table list
+   is configured — is checked once, after the SDK's parse and before
    `getConnection` — so a refused call takes no connection, sends nothing, starts no background
    run and takes no batch number. A strategy that reads (the package tree) is handed a lazy
    `IPackageReader` whose first read takes the call's connection and its turn in the main flow,

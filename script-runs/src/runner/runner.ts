@@ -109,6 +109,7 @@ class Runner {
       this.toGuest({
         kind: 'start',
         script: message.script,
+        argsText: jsonText(message.args ?? {}),
         recordedPpid,
       });
     } else if (this.inFlight === undefined || this.inFlight !== message.id) {

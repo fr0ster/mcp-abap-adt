@@ -9,6 +9,9 @@
  * its call's deferred and pumps again. A promise that stays pending with
  * nothing queued and no call in flight waits: nothing detects it.
  *
+ * The program's global `args` is the start's JSON object (`{}` when the
+ * start gave none), parsed in the guest realm before the body runs.
+ *
  * `mcp.call(name, args)` converts `args` by the one JSON rule (a refusal
  * rejects with a TypeError naming the path, nothing sent; args omitted or
  * `undefined` at the top are `{}`) and queues the
@@ -73,8 +76,22 @@ export class ScriptPump {
     return this.log.slice();
   }
 
-  /** Evaluates `script` as the body of an async function, then pumps. */
-  start(script: string): void {
+  /**
+   * Sets the global `args` — `argsText`, the start's JSON object, brought
+   * in by the guest's own `JSON.parse` (a throw there fails the run with the
+   * guest's error) —, then evaluates `script` as the body of an async
+   * function, and pumps.
+   */
+  start(script: string, argsText: string): void {
+    const text = this.context.newString(argsText);
+    const args = this.realm.call('parse', text);
+    text.dispose();
+    if ('thrown' in args) {
+      this.fail(args.thrown);
+      return;
+    }
+    this.context.setProp(this.context.global, 'args', args.value);
+    args.value.dispose();
     const body = this.context.newString(script);
     const started = this.realm.call('run', body);
     body.dispose();

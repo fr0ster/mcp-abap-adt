@@ -43,7 +43,7 @@ class Guest {
     if (this.over) return;
     try {
       if (message.kind === 'start') {
-        this.start(message.script, message.recordedPpid);
+        this.start(message.script, message.argsText, message.recordedPpid);
       } else if (!this.pump?.answer(message.id, message.resultText)) {
         this.fault(RUNNER_FAULT);
       }
@@ -54,7 +54,7 @@ class Guest {
     }
   }
 
-  private start(script: string, recordedPpid: number): void {
+  private start(script: string, argsText: string, recordedPpid: number): void {
     const runtime = this.module.newRuntime();
     runtime.setMaxStackSize(GUEST_STACK_BYTES);
     runtime.setInterruptHandler(() => {
@@ -73,7 +73,7 @@ class Guest {
         post({ kind: 'end', text: jsonText(message) });
       },
     });
-    this.pump.start(script);
+    this.pump.start(script, argsText);
   }
 
   private fault(words: string): void {

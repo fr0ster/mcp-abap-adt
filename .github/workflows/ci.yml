@@ -9,8 +9,9 @@ on:
   # merges once `merge-ready` is green on the head; a push after the run
   # leaves the new head without merge-ready, so nothing merges until the next
   # `pr:merge`. Every run is the full one: four cells (Ubuntu on Node 22 and
-  # 24, macOS and Windows on Node 22), the release work once
-  # (release-checks), the meaning checks, merge-ready. Under `pull_request`
+  # 24, macOS and Windows on Node 22), lint and the type-checks once
+  # (static-checks), the release work once (release-checks), the meaning
+  # checks, merge-ready. Under `pull_request`
   # github.sha is GitHub's merge commit of the PR into its base (main + PR),
   # the tree the merge will carry; every job checks it out.
   #
@@ -151,6 +152,98 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      - name: Build project
+        run: npm run build
+
+      # No `continue-on-error` here. It was on this step from the day the
+      # workflow was written, so the suite ran on six platform/Node
+      # combinations and its verdict was thrown away on all six: a red
+      # `packageEntryPoints` sat inside green runs until `release.yml`, which
+      # has no such line, gated a tag on it. Tests that do not gate are a
+      # report nobody reads.
+      # The runner has no default concurrency: each cell passes its own
+      # (the matrix above); after the script's own value, the last one wins.
+      - name: Run tests
+        run: npm test -- --concurrency ${{ matrix.test-concurrency }}
+
+      # The suites that pack and install the release (`npm run test:install`:
+      # installMatrix, binSmoke) are a run of their own (D27, step 15): the
+      # unit run reaches no outside service. 
+      - name: Run install tests
+        run: npm run test:install
+        env:
+          # The install matrix (installMatrix.test.ts: ~100 s and ~20 npm
+          # installs on Linux) runs on the always-active cell, ubuntu-latest
+          # + Node 22; every other active cell skips it, and the suite says
+          # so. On windows-latest
+          # both cells hung for 40+ minutes in the test step with it (cause not
+          # established), so Windows is not covered by it in CI.
+          SKIP_INSTALL_MATRIX: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true' }}
+
+      # **macOS: a test process may die on SIGSEGV** — exit 139, at a
+      # different test file each time, and a rerun passes (seen on Node 24,
+      # which the macOS cell no longer runs; the steps stay for any crash). Every file runs in
+      # a `node --test` process of its own, and a process that dies says
+      # nothing, so the only record is the system's crash report. These two
+      # steps put its summary (process, parent, signal, faulting thread) in the
+      # log and keep the full reports as an artifact.
+      - name: Summarise macOS crash reports
+        if: failure() && runner.os == 'macOS'
+        run: |
+          sw_vers
+          # Only reports written during this job: the image ships older ones
+          # (a JetsamEvent from when it was built), which say nothing here.
+          # The report lands a few seconds after the crash (measured: 6 s), so
+          # this step, which starts at once, waits for it — up to 30 s.
+          mkdir -p "$RUNNER_TEMP/crash-reports"
+          for i in 1 2 3 4 5 6; do
+            find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name '*.ips' -newer package.json \
+              -exec cp {} "$RUNNER_TEMP/crash-reports/" \; 2>/dev/null || true
+            files=$(ls "$RUNNER_TEMP"/crash-reports/*.ips 2>/dev/null || true)
+            [ -n "$files" ] && break
+            sleep 5
+          done
+          if [ -z "$files" ]; then echo "no crash report written"; exit 0; fi
+          node scripts/ci/ips-summary.cjs $files
+
+      - name: Keep macOS crash reports
+        if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-reports-node${{ matrix.node-version }}
+          path: ${{ runner.temp }}/crash-reports/*.ips
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What does not depend on the platform, once per run: Biome lint and the
+  # type-checks answer the same on every OS and Node, so they run here, on
+  # ubuntu-latest + Node 22, not in each cell (2026-12-07; the root
+  # type-check, about 2.6 GB, had hit the macOS runner's memory ceiling).
+  # merge-ready needs it.
+  static-checks:
+    name: static-checks
+    needs: workflows-from-main
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          check-latest: true
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
       - name: Run Biome lint
         run: npm run lint:check -- --diagnostic-level=error
 
@@ -215,6 +308,7 @@ jobs:
       - name: Run Biome lint (compact-sse-ro)
         run: npm --prefix compact-sse-ro run lint:check
 
+      # The packages' type-checks read the built root.
       - name: Build project
         run: npm run build
 
@@ -225,67 +319,7 @@ jobs:
       - name: Type-check tests
         run: npm run test:check
 
-      # No `continue-on-error` here. It was on this step from the day the
-      # workflow was written, so the suite ran on six platform/Node
-      # combinations and its verdict was thrown away on all six: a red
-      # `packageEntryPoints` sat inside green runs until `release.yml`, which
-      # has no such line, gated a tag on it. Tests that do not gate are a
-      # report nobody reads.
-      # The runner has no default concurrency: each cell passes its own
-      # (the matrix above); after the script's own value, the last one wins.
-      - name: Run tests
-        run: npm test -- --concurrency ${{ matrix.test-concurrency }}
-
-      # The suites that pack and install the release (`npm run test:install`:
-      # installMatrix, binSmoke) are a run of their own (D27, step 15): the
-      # unit run reaches no outside service. 
-      - name: Run install tests
-        run: npm run test:install
-        env:
-          # The install matrix (installMatrix.test.ts: ~100 s and ~20 npm
-          # installs on Linux) runs on the always-active cell, ubuntu-latest
-          # + Node 22; every other active cell skips it, and the suite says
-          # so. On windows-latest
-          # both cells hung for 40+ minutes in the test step with it (cause not
-          # established), so Windows is not covered by it in CI.
-          SKIP_INSTALL_MATRIX: ${{ (matrix.os == 'ubuntu-latest' && matrix.node-version == 22) && 'false' || 'true' }}
-
-      # **macOS: a test process may die on SIGSEGV** — exit 139, at a
-      # different test file each time, and a rerun passes (seen on Node 24,
-      # which the macOS cell no longer runs; the steps stay for any crash). Every file runs in
-      # a `node --test` process of its own, and a process that dies says
-      # nothing, so the only record is the system's crash report. These two
-      # steps put its summary (process, parent, signal, faulting thread) in the
-      # log and keep the full reports as an artifact.
-      - name: Summarise macOS crash reports
-        if: failure() && runner.os == 'macOS'
-        run: |
-          sw_vers
-          # Only reports written during this job: the image ships older ones
-          # (a JetsamEvent from when it was built), which say nothing here.
-          # The report lands a few seconds after the crash (measured: 6 s), so
-          # this step, which starts at once, waits for it — up to 30 s.
-          mkdir -p "$RUNNER_TEMP/crash-reports"
-          for i in 1 2 3 4 5 6; do
-            find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name '*.ips' -newer package.json \
-              -exec cp {} "$RUNNER_TEMP/crash-reports/" \; 2>/dev/null || true
-            files=$(ls "$RUNNER_TEMP"/crash-reports/*.ips 2>/dev/null || true)
-            [ -n "$files" ] && break
-            sleep 5
-          done
-          if [ -z "$files" ]; then echo "no crash report written"; exit 0; fi
-          node scripts/ci/ips-summary.cjs $files
-
-      - name: Keep macOS crash reports
-        if: failure() && runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: crash-reports-node${{ matrix.node-version }}
-          path: ${{ runner.temp }}/crash-reports/*.ips
-          if-no-files-found: ignore
-          retention-days: 14
-
-      # These six packages' tests run in the root `npm test` above (one
+      # These packages' tests run in the cells' root `npm test` (one
       # runner, whose walk reaches every package's `src`); only their types
       # are checked here, each against its own tsconfig.test.json. Since 19.2.0 the
       # transports' launch code and its suites live in server-runtime; server,
@@ -563,7 +597,7 @@ jobs:
   # of the pull request.
   merge-ready:
     name: merge-ready
-    needs: [workflows-from-main, build-and-test, release-checks, meaning-vectors]
+    needs: [workflows-from-main, build-and-test, static-checks, release-checks, meaning-vectors]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -591,15 +625,16 @@ jobs:
         env:
           WORKFLOWS: ${{ needs.workflows-from-main.result }}
           MATRIX: ${{ needs.build-and-test.result }}
+          STATIC: ${{ needs.static-checks.result }}
           RELEASE: ${{ needs.release-checks.result }}
           MEANING: ${{ needs.meaning-vectors.result }}
         shell: bash
         run: |
-          if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then
-            echo "::error::workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, release-checks: $RELEASE, meaning-vectors: $MEANING — every job must succeed"
+          if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then
+            echo "::error::workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, static-checks: $STATIC, release-checks: $RELEASE, meaning-vectors: $MEANING — every job must succeed"
             exit 1
           fi
-          echo "The four cells, release-checks and meaning-vectors passed."
+          echo "The four cells, static-checks, release-checks and meaning-vectors passed."
 
       # The binding the release gate reads (scripts/ci/release-gate.ts): the
       # tree the cells TESTED — the commit they checked out, github.sha, which

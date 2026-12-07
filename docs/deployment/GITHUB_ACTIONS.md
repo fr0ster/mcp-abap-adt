@@ -69,20 +69,21 @@ check would count as passing — and its first step fails such a pull request in
 Node 22 (the lowest supported version). What differs between operating systems (paths, shells,
 process handling) needs each OS; what differs between Node versions is checked on Linux. A
 fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
-- **The run:** the four cells, each with install, lint (root and each package), build, the
-  type-checks (root and each package's `test:check`), `npm test` and `npm run test:install`; the
-  release work once, in `release-checks`; `meaning-vectors`; `merge-ready`. On the PR's merge
+- **The run:** the four cells, each with install, build, `npm test` and `npm run test:install`;
+  lint (root and each package) and the type-checks (root and each package's `test:check`) once,
+  in `static-checks`, since they answer the same on every OS and Node; the release work once, in
+  `release-checks`; `meaning-vectors`; `merge-ready`. On the PR's merge
   commit (`github.sha`), after `workflows-from-main`.
 
 **Check names:** `workflows-from-main`, `build-and-test (ubuntu-latest, 22)`, `build-and-test (ubuntu-latest, 24)`,
-`build-and-test (macos-latest, 22)`, `build-and-test (windows-latest, 22)`, `release-checks`,
-`meaning-vectors` and `merge-ready`. **The ruleset requires `merge-ready` only.**
+`build-and-test (macos-latest, 22)`, `build-and-test (windows-latest, 22)`, `static-checks`,
+`release-checks`, `meaning-vectors` and `merge-ready`. **The ruleset requires `merge-ready` only.**
 
 **No concurrency block, so no run is ever cancelled:** runs start only by `pr:merge`, so a group
 would buy nothing, and a group's queued run replacing a pending one shows as cancelled — a run to
 delete by hand.
 
-**`merge-ready`** (`needs: [workflows-from-main, build-and-test, release-checks,
+**`merge-ready`** (`needs: [workflows-from-main, build-and-test, static-checks, release-checks,
 meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required check counts as
 passing). It succeeds only when every needed job succeeded, so a pull request merges only after
 the run passed on its head. When it succeeds it records the tree the cells
@@ -90,23 +91,29 @@ tested — that of `github.sha`, the commit they checked out (for a pull request
 commit, not the PR head) — as an artifact named `tested-tree-<tree sha>`, kept for 90 days from the run (the `retention-days` it asks for; a
 repository or organization setting may shorten it): the release gate's binding of the run to the tree the merge carries (below).
 
-**Every job is capped by `timeout-minutes`** (45 for a test job, 10 for the release job), so a
+**Every job is capped by `timeout-minutes`** (45 for a test job, 30 for `static-checks`, 10 for the release job), so a
 hung test ends the run instead of GitHub's 6-hour default.
 
 **Steps, on every cell:**
 1. `npm ci --ignore-scripts` — no dependency's install script runs (see "Install scripts" below)
+2. `npm run build`
+3. `npm test` — every package's suites, once: the test build, then the node:test runner
+   (`tools/run-tests.mjs`), whose walk finds every `….test.ts` under a `__tests__` directory of the root
+   `src` and every package's `src` — `script-runs/src` among them, so the script runner's launch
+   tests run on Linux, macOS and Windows 
+4. `npm run test:install` — bin smoke tests on all four cells; the install-layout
+   matrix on Ubuntu / Node 22 only
+
+**Once per run, in `static-checks`** (Ubuntu / Node 22; lint and the type-checks answer the same on
+every OS and Node — since 26.5.5 they no longer run in each cell, where the root type-check, about
+2.6 GB, had hit the macOS runner's memory ceiling):
+1. `npm ci --ignore-scripts`
 2. Biome lint: `npm run lint:check -- --diagnostic-level=error`, then each package's `lint:check`
    (`server`, `http`, `sse`, `compact`, `compact-readonly-entries`, `compact-modify`, `background-runs-memory`,
    `script-runs`, `responsible-rules`, `server-runtime`, `compact-http`, `compact-sse` and the six `-ro` packages)
 3. `npm run build`
 4. Test type-check: `npm run test:check`
-5. `npm test` — every package's suites, once: the test build, then the node:test runner
-   (`tools/run-tests.mjs`), whose walk finds every `….test.ts` under a `__tests__` directory of the root
-   `src` and every package's `src` — `script-runs/src` among them, so the script runner's launch
-   tests run on Linux, macOS and Windows 
-6. `npm run test:install` — bin smoke tests on all four cells; the install-layout
-   matrix on Ubuntu / Node 22 only
-7. The server-runtime, server, http, sse, background-runs-memory, script-runs and responsible-rules test type-check:
+5. The server-runtime, server, http, sse, background-runs-memory, script-runs and responsible-rules test type-check:
    `npm --prefix <dir> run test:check` (since 19.2.0 the transports' launch code and its suites live in `server-runtime`;
    `server`, `http` and `sse` keep the test of their own entry points)
 

@@ -166,6 +166,7 @@ function step(lines: string[], name: string): string[] {
 const CI_JOBS = [
   'workflows-from-main',
   'build-and-test',
+  'static-checks',
   'release-checks',
   'meaning-vectors',
   'merge-ready',
@@ -187,14 +188,23 @@ const stepNames = (job: string[]): string[] =>
     .map((line) => line.trim().slice('- name: '.length));
 
 /**
- * What every cell does, unconditionally: install, lint, build, the
- * type-checks and `npm test`. The cell's `test:install` is its own step;
- * nothing of the release.
+ * What every cell does, unconditionally: install, build and `npm test`. The
+ * cell's `test:install` is its own step; nothing of the release, and no lint
+ * or type-check (static-checks).
  */
 const CELL_STEPS = [
   'Checkout code',
   `Setup Node.js ${expression('matrix.node-version')}`,
   'Show the runtime',
+  'Install dependencies',
+  'Build project',
+  'Run tests',
+];
+
+/** Lint and the type-checks, once per run, in static-checks. */
+const STATIC_STEPS = [
+  'Checkout code',
+  'Setup Node.js 22',
   'Install dependencies',
   'Run Biome lint',
   'Run Biome lint (server)',
@@ -217,7 +227,6 @@ const CELL_STEPS = [
   'Run Biome lint (compact-sse-ro)',
   'Build project',
   'Type-check tests',
-  'Run tests',
   'Type-check server-runtime tests',
   'Type-check server tests',
   'Type-check http tests',
@@ -250,7 +259,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
   const lines = read('ci.yml');
   const matrixJob = jobLines(lines, 'build-and-test');
 
-  it('has exactly its five jobs', () => {
+  it('has exactly its six jobs', () => {
     assert.deepStrictEqual(
       lines
         .slice(lines.indexOf('jobs:') + 1)
@@ -392,7 +401,12 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       `GUARD: ${expression('steps.guard.outputs.path')}`,
       `run: node -e "import(process.env.GUARD).then((guard) => guard.atMergeMain())"`,
     ]);
-    for (const id of ['build-and-test', 'release-checks', 'meaning-vectors'])
+    for (const id of [
+      'build-and-test',
+      'static-checks',
+      'release-checks',
+      'meaning-vectors',
+    ])
       assert.ok(
         jobLines(lines, id).includes('    needs: workflows-from-main'),
         id,
@@ -403,7 +417,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     const checkouts = lines
       .map((line, at) => ({ line: line.trim(), at }))
       .filter(({ line }) => line.startsWith('uses: actions/checkout@'));
-    assert.equal(checkouts.length, 5);
+    assert.equal(checkouts.length, 6);
     for (const { at } of checkouts) {
       assert.equal(lines[at + 1]?.trim(), 'with:', String(at));
       const rest = lines.slice(at + 2);
@@ -433,17 +447,12 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     );
   });
 
-  it('a cell does install, lint, build, the type-checks, npm test and test:install, and nothing of the release', () => {
+  it('a cell does install, build, npm test and test:install: no lint, no type-check, nothing of the release', () => {
     const ungated = stepNames(matrixJob).filter(
       (name) =>
         !step(matrixJob, name).some((line) => line.trim().startsWith('if:')),
     );
-    const at = CELL_STEPS.indexOf('Run tests') + 1;
-    assert.deepStrictEqual(ungated, [
-      ...CELL_STEPS.slice(0, at),
-      'Run install tests',
-      ...CELL_STEPS.slice(at),
-    ]);
+    assert.deepStrictEqual(ungated, [...CELL_STEPS, 'Run install tests']);
     // Its commands, not its comments (the next job's opening comment is
     // read here too).
     const text = matrixJob
@@ -458,6 +467,18 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       ...ONCE_STEPS,
     ])
       assert.ok(!text.includes(once), once);
+  });
+
+  it('lints and type-checks once, in static-checks, on ubuntu-latest + Node 22', () => {
+    const job = jobLines(lines, 'static-checks');
+    assert.deepStrictEqual(stepNames(job), STATIC_STEPS);
+    assert.ok(job.includes('    runs-on: ubuntu-latest'));
+    assert.ok(job.includes('          node-version: 22'));
+    assert.ok(!job.some((line) => line.includes('matrix.')));
+    assert.deepStrictEqual(
+      job.filter((line) => line.startsWith('        if:')),
+      [],
+    );
   });
 
   it('does the release work once, in release-checks: audit, pack, install, images', () => {
@@ -497,12 +518,12 @@ describe('merge-ready passes only a full run in which every job passed', () => {
   const job = lines.slice(lines.indexOf('  merge-ready:'));
   const text = job.join('\n');
 
-  it('needs the cells, the release work and the meaning checks, and is never skipped', () => {
+  it('needs the cells, the static checks, the release work and the meaning checks, and is never skipped', () => {
     assert.ok(
       lines.indexOf('  merge-ready:') > lines.indexOf('  meaning-vectors:'),
     );
     assert.deepStrictEqual(job.slice(2, 4), [
-      '    needs: [workflows-from-main, build-and-test, release-checks, meaning-vectors]',
+      '    needs: [workflows-from-main, build-and-test, static-checks, release-checks, meaning-vectors]',
       // A skipped required check counts as passing.
       '    if: always()',
     ]);
@@ -512,6 +533,7 @@ describe('merge-ready passes only a full run in which every job passed', () => {
     for (const line of [
       `WORKFLOWS: ${expression('needs.workflows-from-main.result')}`,
       `MATRIX: ${expression('needs.build-and-test.result')}`,
+      `STATIC: ${expression('needs.static-checks.result')}`,
       `RELEASE: ${expression('needs.release-checks.result')}`,
       `MEANING: ${expression('needs.meaning-vectors.result')}`,
     ])
@@ -524,7 +546,7 @@ describe('merge-ready passes only a full run in which every job passed', () => {
   it('fails on any job not successful, and nowhere else', () => {
     assert.ok(
       text.includes(
-        'if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then',
+        'if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ]; then',
       ),
     );
     // One exit 1 for the results, two for a fork's or another base's PR.
@@ -560,10 +582,10 @@ describe('every run reports the real check names, merge-ready among them', () =>
       `build-and-test (${expression('matrix.os')}, ${expression('matrix.node-version')})`,
     );
     assert.deepStrictEqual(
-      ['release-checks', 'meaning-vectors', 'merge-ready'].map((id) =>
-        rawOf(id, 'name'),
+      ['static-checks', 'release-checks', 'meaning-vectors', 'merge-ready'].map(
+        (id) => rawOf(id, 'name'),
       ),
-      ['release-checks', 'meaning-vectors', 'merge-ready'],
+      ['static-checks', 'release-checks', 'meaning-vectors', 'merge-ready'],
     );
     assert.deepStrictEqual(
       [...requiredJobs(), 'release-checks', 'meaning-vectors', 'merge-ready'],

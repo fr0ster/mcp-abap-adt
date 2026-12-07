@@ -6,12 +6,12 @@
     "url": "https://github.com/fr0ster/mcp-abap-adt",
     "source": "github"
   },
-  "version": "26.5.5",
+  "version": "26.5.6",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@mcp-abap-adt/compact",
-      "version": "26.5.5",
+      "version": "26.5.6",
       "transport": {
         "type": "stdio"
       },

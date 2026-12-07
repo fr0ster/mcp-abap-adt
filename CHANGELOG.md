@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.6] - 2026-12-07
+
+### Fixed
+
+- **An embedder can serve the long session over a transport of its own** (#451).
+  `BaseMcpServer` took `stateHandleArgument` (every tool declares an optional `state_handle`)
+  and `longSession` (`SessionOpen` / `SessionClose`), but `EmbeddableMcpServer` neither declared
+  nor passed them, so only the `http` transport's own instances could use them
+  (`stateHandleArgument: true` was a TS2353 error), while the embedder's guide described them.
+  `EmbeddableMcpServer` now takes both and passes them as given (absent: nothing changes), and
+  gains `useRequestHandle(carried)`: the host calls it before each request, `true` when the
+  request carried a `state_handle` (header or argument), as the `http` transport's pool does —
+  a state-creating call is then admitted inside the open session, and refused
+  `long_session_required` without a handle. `LongSession` and `HeldLocks` are exported from the
+  embeddable entry. Routing a call to the instance that holds its session stays the host's; the
+  embedder's guide (`src/embeddable/docs/ARCHITECTURE.md`) says what the host does.
+
 ## [26.5.5] - 2026-12-07
 
 ### Fixed

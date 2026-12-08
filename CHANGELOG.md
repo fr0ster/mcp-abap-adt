@@ -38,14 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   owner with its resource store) and the check reads them too. The HTTP and SSE launchers create
   that owner before the start line, so a refused resource directory stops the start before it.
 
-- **Search texts that find the read tools again.** As tools were added, six read tools fell out
-  of the top ten of the vector retrieval check (`npm run test:retrieval`, run by hand, not in CI)
-  for their own questions: `SearchObject`, `GetDdl`, `GetObjectOutline`, `GetFunctionModule`,
-  `GetClass`, `GetProgram`. Their `semantic` sentences (`tools/tool-search.json`, served under
-  `_meta["mcp-abap-adt/search"]`) now name what those questions ask (a name prefix, a CDS entity,
-  the lines that hold a method, reading a source to fix it); the check passes on all five local
-  models, its baseline unchanged.
-
 ## [26.5.7] - 2026-12-08
 
 ### Fixed

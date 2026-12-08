@@ -678,6 +678,31 @@ describe('a denied resource tool is not in the run map', () => {
       await served.close();
     }
   });
+
+  it('registerOnServer: a denied WriteScript is not registered, and a script calling it is refused, nothing written', async () => {
+    const r = recorded();
+    const served = await onServer(
+      exporterOf(r.s, {
+        deniedActions: [parseDeniedEntry('WriteScript', 'test')],
+        keys: r.keys,
+      }),
+    );
+    try {
+      assert.equal((await served.names()).includes('WriteScript'), false);
+      const child = await started(r.s, () =>
+        served.call('RunScript', { script: 'return 1' }),
+      );
+      child.call(1, 'WriteScript', { script: 'x' });
+      assert.deepEqual(
+        await answerTo(child, 1),
+        NOT_A_TOOL_OF_THIS_CHANNEL('WriteScript'),
+      );
+      assert.deepEqual(r.calls, []);
+      child.done(1);
+    } finally {
+      await served.close();
+    }
+  });
 });
 
 describe('registerOnServer with a resource store: a name the server already has', () => {

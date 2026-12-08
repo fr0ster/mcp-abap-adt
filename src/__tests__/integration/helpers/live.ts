@@ -54,6 +54,7 @@ import type { McpResult } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { isStrictJsonObject } from '../../../lib/json';
 import { HeldLocks } from '../../../lib/state/heldLocks';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { fullToolSet } from '../../../lib/toolSet';
@@ -211,6 +212,12 @@ export function liveAnswerOf(value: unknown): LiveAnswer {
     isError: answer.isError === true,
     content,
     text: content.map((item) => item.text).join('\n'),
+    ...(typeof value === 'object' &&
+    value !== null &&
+    'structuredContent' in value &&
+    isStrictJsonObject(value.structuredContent)
+      ? { structuredContent: value.structuredContent }
+      : {}),
   };
 }
 

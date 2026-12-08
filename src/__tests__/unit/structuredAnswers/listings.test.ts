@@ -62,6 +62,151 @@ const nodeDocument =
   '<?xml version="1.0"?><asx:abap xmlns:asx="http://www.sap.com/abapxml"><asx:values><DATA><TREE_CONTENT/></DATA></asx:values></asx:abap>';
 
 describe('structured listing contracts', () => {
+  it('where-used resolves owners and packages from SAP nodes, retaining only genuinely absent fields as null', async () => {
+    // Sanitized shapes measured on premise: methods with no type, typed
+    // references without packageRef, and a WEBI mapping error without a name
+    // or package. Additional linked nodes exercise transitive recovery.
+    const rows: Array<{
+      uri: string;
+      parent?: string;
+      type?: string;
+      name?: string;
+      pkg?: string;
+      usage?: boolean;
+    }> = [
+      { uri: '/package', type: 'DEVC/K', name: 'PACKAGE', pkg: 'PACKAGE' },
+      {
+        uri: '/class',
+        parent: '/package',
+        type: 'CLAS/OC',
+        name: 'CLASS',
+        pkg: 'PACKAGE',
+      },
+      {
+        uri: '/class#method',
+        parent: '/class',
+        name: 'METHOD',
+        pkg: 'PACKAGE',
+        usage: true,
+      },
+      { uri: '/interface', type: 'INTF/OI', name: 'INTERFACE', pkg: 'PACKAGE' },
+      {
+        uri: '/interface#method',
+        parent: '/interface',
+        name: 'METHOD',
+        usage: true,
+      },
+      { uri: '/group', type: 'FUGR/F', name: 'GROUP' },
+      {
+        uri: '/group/module',
+        parent: '/group',
+        type: 'FUGR/FF',
+        name: 'MODULE',
+        usage: true,
+      },
+      { uri: '/program', type: 'PROG/P', name: 'PROGRAM', usage: true },
+      { uri: '/doc', type: 'SE61/DC', name: 'DOCUMENT', usage: true },
+      { uri: '/application', type: 'WAPA/WO', name: 'APPLICATION' },
+      {
+        uri: '/application/page',
+        parent: '/application',
+        type: 'WAPA/WG',
+        name: 'PAGE',
+        usage: true,
+      },
+      { uri: '/test', type: 'ECAT/GE', name: 'TEST', usage: true },
+      { uri: '/uri/mapping/error/WEBI/3I/', type: 'WEBI/3I', usage: true },
+      {
+        uri: '/linked-group',
+        parent: '/package',
+        type: 'FUGR/F',
+        name: 'LINKED_GROUP',
+      },
+      {
+        uri: '/linked-group/module',
+        parent: '/linked-group',
+        type: 'FUGR/FF',
+        name: 'LINKED_MODULE',
+        usage: true,
+      },
+      {
+        uri: '/linked-class',
+        parent: '/package',
+        type: 'CLAS/OC',
+        name: 'LINKED_CLASS',
+      },
+      {
+        uri: '/linked-class/section',
+        parent: '/linked-class',
+        name: 'SECTION',
+      },
+      {
+        uri: '/linked-class#method',
+        parent: '/linked-class/section',
+        name: 'METHOD',
+        usage: true,
+      },
+    ];
+    const document = `<usagereferences:usageReferenceResult numberOfResults="10" xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:referencedObjects>${rows
+      .map(
+        (row) =>
+          `<usagereferences:referencedObject uri="${row.uri}"${row.parent ? ` parentUri="${row.parent}"` : ''}${row.usage ? ' usageInformation="gradeDirect,includeProductive"' : ''}><usagereferences:adtObject xmlns:adtcore="http://www.sap.com/adt/core"${row.type ? ` adtcore:type="${row.type}"` : ''}${row.name ? ` adtcore:name="${row.name}"` : ''}>${row.pkg ? `<adtcore:packageRef adtcore:name="${row.pkg}" adtcore:type="DEVC/K"/>` : ''}</usagereferences:adtObject></usagereferences:referencedObject>`,
+      )
+      .join(
+        '',
+      )}</usagereferences:referencedObjects></usagereferences:usageReferenceResult>`;
+    const expected = [
+      ['/class#method', 'CLAS/OC', 'CLASS', 'PACKAGE'],
+      ['/interface#method', 'INTF/OI', 'INTERFACE', 'PACKAGE'],
+      ['/group/module', 'FUGR/FF', 'MODULE', null],
+      ['/program', 'PROG/P', 'PROGRAM', null],
+      ['/doc', 'SE61/DC', 'DOCUMENT', null],
+      ['/application/page', 'WAPA/WG', 'PAGE', null],
+      ['/test', 'ECAT/GE', 'TEST', null],
+      ['/uri/mapping/error/WEBI/3I/', 'WEBI/3I', null, null],
+      ['/linked-group/module', 'FUGR/FF', 'LINKED_MODULE', 'PACKAGE'],
+      ['/linked-class#method', 'CLAS/OC', 'LINKED_CLASS', 'PACKAGE'],
+    ];
+    for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
+      const ctx = context([{ data: document }]);
+      const result = await handleGetWhereUsed(ctx, {
+        object_name: 'TARGET',
+        object_type: 'CLAS/OC',
+        detail,
+      });
+      assert.equal(result.isError, false);
+      const { answer } = await checkedAnswer(WhereUsed.outputSchema, result);
+      assert.equal(ctx.connection.requests.length, 1);
+      if (detail === 'raw') {
+        assert.equal(answer.kind, 'raw');
+        assert.deepEqual(answer.data.responses, [
+          { status: 200, body: document },
+        ]);
+        continue;
+      }
+      assert.equal(answer.kind, 'answer');
+      const query = answer.data.queries[0];
+      assert.ok(query);
+      const usages = query.items.filter((row) => row.role === 'result');
+      assert.deepEqual(
+        usages.map((row) => [
+          row.reference_uri,
+          row.object_type,
+          row.object_name,
+          row.package,
+        ]),
+        expected,
+      );
+      assert.equal(query.totals.usage_rows, expected.length);
+      const method = usages.find(
+        (row) => row.reference_uri === '/linked-class#method',
+      );
+      assert.equal(method?.uri, '/linked-class');
+      assert.equal(method?.parent_uri, '/linked-class/section');
+      assert.equal(method?.element, 'METHOD');
+    }
+  });
+
   it('SearchObject preserves canonical hits and the whole document, with one read', async () => {
     const hits = [];
     for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {

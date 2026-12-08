@@ -4,6 +4,27 @@ export const Code = z.string().min(1);
 export const Name = z.string().min(1);
 export const Count = z.number().int().nonnegative();
 export const Line = z.number().int().positive();
+
+/** Lowercase hexadecimal digits only, checked character by character. */
+function isLowerHex(text: string): boolean {
+  for (const character of text) {
+    const digit = character >= '0' && character <= '9';
+    const letter = character >= 'a' && character <= 'f';
+    if (!digit && !letter) return false;
+  }
+  return true;
+}
+
+/**
+ * A SHA-256 in lowercase hex. Published with standard keywords only
+ * (length and pattern): a nonstandard `format` makes a strict JSON Schema
+ * validator refuse the whole schema.
+ */
+export const Sha256 = z
+  .string()
+  .length(64)
+  .refine(isLowerHex, { message: 'a lowercase hexadecimal SHA-256' })
+  .meta({ pattern: '^[0-9a-f]{64}$' });
 export const Detail = z.enum(['terse', 'medium', 'full', 'raw']);
 export type Code = z.infer<typeof Code>;
 export type Name = z.infer<typeof Name>;
@@ -42,12 +63,9 @@ export const SourcePart = z.object({
   include: z.string(),
   first_line: Line.nullable().describe('Inclusive first line in the include.'),
   last_line: Line.nullable().describe('Inclusive last line in the include.'),
-  source_hash: z
-    .hash('sha256')
-    .length(64)
-    .lowercase()
-    .nullable()
-    .describe('SHA-256 of the entire include as received.'),
+  source_hash: Sha256.nullable().describe(
+    'SHA-256 of the entire include as received.',
+  ),
   text: z.string(),
 });
 export type SourcePart = z.infer<typeof SourcePart>;

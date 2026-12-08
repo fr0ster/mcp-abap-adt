@@ -74,6 +74,7 @@ import {
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import type { McpResult } from '../../../../lib/answer';
+import { isStrictJsonObject } from '../../../../lib/json';
 import { clientTransport } from '../../../helpers/clientTransport';
 import { repositoryRoot } from '../../../helpers/repoRoot';
 import { getTestDestination } from '../authHelpers';
@@ -385,6 +386,9 @@ export class McpSession {
     );
     return {
       isError: result.isError === true,
+      ...(isStrictJsonObject(result.structuredContent)
+        ? { structuredContent: result.structuredContent }
+        : {}),
       content: result.content.flatMap((item) =>
         item.type === 'text'
           ? [{ type: 'text' as const, text: item.text }]
@@ -942,13 +946,21 @@ function parentLogOn(kind: ConfiguredSystemKind): () => Promise<void> {
 export async function createHardModeClient(
   set: HardModeSet,
   cfg: TestConfig = loadTestConfig(),
+  stdioFlags: readonly string[] = [],
 ): Promise<HardModeClient> {
   const hard = getHardModeConfig(cfg);
   const kind = launchKind(cfg);
   const logOn = parentLogOn(kind);
   if (hard.transport === 'stdio') {
-    return launchStdio({ set, kind, args: destinationArgs(hard, cfg), logOn });
+    return launchStdio({
+      set,
+      kind,
+      args: [...destinationArgs(hard, cfg), ...stdioFlags],
+      logOn,
+    });
   }
+  if (stdioFlags.length !== 0)
+    throw new Error('Launch flags require stdio hard mode');
   if (hard.transport === 'http' && hard.launch_http) {
     return launchHttp({
       set,

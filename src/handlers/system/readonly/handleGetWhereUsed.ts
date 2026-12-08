@@ -544,6 +544,26 @@ interface WhereUsedRead {
   args: WhereUsedArgs;
 }
 
+type ReferenceNode = Pick<
+  WhereUsedListResult['references'][number],
+  'type' | 'name' | 'package_name' | 'parent_uri' | 'uri'
+>;
+
+/** Follow SAP's own links, not the spelling of a reference URI. */
+function* referenceAncestors(
+  uri: string | undefined,
+  nodeAt: (uri: string) => ReferenceNode | undefined,
+): Generator<ReferenceNode, void, undefined> {
+  const seen = new Set<string>();
+  while (uri && !seen.has(uri)) {
+    seen.add(uri);
+    const node = nodeAt(uri);
+    if (node === undefined) return;
+    yield node;
+    uri = node.parent_uri;
+  }
+}
+
 /** Project the original references before the listing writer groups their rows. */
 function queryOf(
   read: WhereUsedRead,
@@ -555,25 +575,27 @@ function queryOf(
   for (const node of result.references) {
     if (node.uri && !nodes.has(node.uri)) nodes.set(node.uri, node);
   }
+  const nodeAt = (uri: string): ReferenceNode | undefined => {
+    const original = result.referenceNodes?.get(uri);
+    return original === undefined
+      ? nodes.get(uri)
+      : {
+          type: original.type ?? original.unknownType,
+          name: original.name,
+          package_name: original.packageName,
+          parent_uri: original.parentUri,
+          uri: original.uri,
+        };
+  };
   const items: z.infer<typeof WhereUsedRecord>[] = result.references.flatMap(
     (reference) => {
       const role =
         reference.usage_information === undefined ? 'container' : 'result';
       if (level === 'terse' && role === 'container') return [];
-      const original =
+      const node =
         reference.parent_uri === undefined
           ? undefined
-          : result.referenceNodes?.get(reference.parent_uri);
-      const node =
-        original === undefined
-          ? reference.parent_uri === undefined
-            ? undefined
-            : nodes.get(reference.parent_uri)
-          : {
-              type: original.type ?? original.unknownType,
-              name: original.name,
-              package_name: original.packageName,
-            };
+          : nodeAt(reference.parent_uri);
       const parent =
         reference.parent_uri === undefined
           ? null
@@ -587,34 +609,74 @@ function queryOf(
             };
       const rows =
         level === 'full' ? [usingObject(reference)] : usageRows(reference);
+      // An untyped usage is an element, not a repository object in its own
+      // right. The first named object above it owns the usage. A package is
+      // a grouping node, never a substitute for a missing object identity.
+      // A typed usage can omit its packageRef while its container names
+      // the package. Stop at the nearest evidence; never guess from a URI.
+      let owner: ReferenceNode | undefined;
+      let ancestorPackage: string | undefined;
+      let withinObject = true;
+      if (role === 'result') {
+        for (const ancestor of referenceAncestors(
+          reference.parent_uri,
+          nodeAt,
+        )) {
+          if (ancestor.type === PACKAGE_CODE) withinObject = false;
+          if (
+            reference.type === '' &&
+            withinObject &&
+            owner === undefined &&
+            ancestor.type &&
+            ancestor.name
+          )
+            owner = ancestor;
+          ancestorPackage ||=
+            ancestor.type === PACKAGE_CODE
+              ? ancestor.name || ancestor.package_name
+              : ancestor.package_name;
+          if (
+            ancestorPackage &&
+            (reference.type !== '' || owner || !withinObject)
+          )
+            break;
+        }
+      }
       return rows.map((row, index) => ({
         ...identity(
-          row.type,
-          row.name,
+          owner?.type ?? row.type,
+          owner?.name ?? row.name,
           containingPackage(
-            row.type,
-            row.name,
-            reference.element === undefined
-              ? row.package_name
-              : (node?.package_name ?? row.package_name),
-          ),
+            owner?.type ?? row.type,
+            owner?.name ?? row.name,
+            owner?.package_name ||
+              (reference.element === undefined
+                ? row.package_name
+                : node?.package_name || row.package_name),
+          ) || (role === 'result' ? ancestorPackage : undefined),
         ),
         parent,
         role,
         uri:
-          reference.element !== undefined
+          owner?.uri ??
+          (reference.element !== undefined
             ? reference.parent_uri
-            : reference.uri,
+            : reference.uri),
         reference_uri: reference.uri,
         reference_name:
-          row.name !== reference.name ? reference.name : undefined,
+          (owner?.name ?? row.name) !== reference.name
+            ? reference.name
+            : undefined,
         reference_type:
-          row.type !== reference.type ? reference.type : undefined,
+          (owner?.type ?? row.type) !== reference.type
+            ? reference.type
+            : undefined,
         parent_uri: reference.parent_uri,
         parent_type: node?.type ?? reference.parent_type,
         parent_name: node?.name ?? reference.parent_name,
         parent_package: node?.package_name ?? reference.parent_package,
-        element: row.element,
+        element:
+          owner === undefined ? row.element : reference.name || row.element,
         responsible: reference.responsible,
         usage_information: reference.usage_information,
         object_identifier: reference.object_identifier,

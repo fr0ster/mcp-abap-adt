@@ -78,7 +78,7 @@ export const CI_WORKFLOW = '.github/workflows/ci.yml';
 
 /**
  * The jobs of ci.yml a CI-only run runs: a change inside any other job (the
- * cells, meaning-vectors, a new job) would go unexercised, so it makes the
+ * cells, a new job) would go unexercised, so it makes the
  * run full.
  */
 export const RUN_IN_CI_KIND: readonly string[] = [

@@ -127,7 +127,7 @@ the tests needs Node 22.15 or later (CI takes the latest 22 and 24).
   process ends. The slowest file measured in CI was 194.5 s
   (`unknownSweep.test.ts`, macOS, 2026-11-23); change the bound with
   `npm test -- --file-timeout <seconds>` (the last one wins). Without the option there is no
-  bound, so the other scripts (`test:install`, `test:retrieval`, …) run unbounded unless given
+  bound, so the other scripts (`test:install`, …) run unbounded unless given
   it; the runner refuses it under a live npm script and for any file under
   `__tests__/integration` or `__tests__/admin`, by its place on disk.
 - **Variables without a shell.** `--env NAME=VALUE` sets a variable for the run on every
@@ -142,7 +142,7 @@ the tests needs Node 22.15 or later (CI takes the latest 22 and 24).
   live npm script (`npm run test:integration`, `test:high`, …): `npm test` leaves them out, and a
   root or a named file reaching them outside a live script is refused.
 - **Runs of their own.** `tools/separate-runs.json` names the suites that reach a service outside
-  the repository (`test:install`, `test:retrieval`); the runner leaves them out of every
+  the repository (`test:install`); the runner leaves them out of every
   selection that does not name them.
 - **Fixture repositories.** `--repo <dir>` (the runner's own tests) walks, builds and runs
   `<dir>`'s tests, so a fixture's run reaches nothing of this repository's suite.

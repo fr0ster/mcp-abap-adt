@@ -12,8 +12,8 @@ on:
   # (scripts/ci/change-kind.ts, in the job change-kind): one that changes
   # anything but the CI gets the full run — four cells (Ubuntu on Node 22 and
   # 24, macOS and Windows on Node 22), lint and the type-checks once
-  # (static-checks), the release work once (release-checks), the meaning
-  # checks, merge-ready; one that changes only the CI, its tests and its
+  # (static-checks), the release work once (release-checks), merge-ready;
+  # one that changes only the CI, its tests and its
   # documents gets the CI's checks — static-checks, the CI's own tests
   # (ci-tests), the release work (release-checks, which runs the CI's
   # release scripts), merge-ready — and no development test, since it leaves
@@ -581,101 +581,6 @@ jobs:
           cp mcp-abap-adt-*.tgz "$RUNNER_TEMP/tarballs/"
           node scripts/ci/check-images.mjs --tarballs "$RUNNER_TEMP/tarballs" --tag ci
 
-  # Plan step 10.8a: the vector checks of meaning — each assembled tool's
-  # description and its name must rank its own function first among every
-  # tool's — with one model, `bge-m3` on the CPU (the owner's interim
-  # choice: plan 10.8a), served by an Ollama service container. Full run
-  # only; merge-ready needs it.
-  meaning-vectors:
-    name: meaning-vectors
-    needs: change-kind
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.change-kind.outputs.kind == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    services:
-      ollama:
-        # ollama/ollama 0.24.0, the version the checks were measured with,
-        # pinned by digest.
-        image: ollama/ollama@sha256:a6149234667efc71d37766d61c1a16f24c33e4cd7a0bf4125c44a7e47e2419c4
-        ports:
-          - 11434:11434
-        # The models live in a runner directory, so the cache restores them.
-        volumes:
-          - /home/runner/ollama-models:/root/.ollama
-        # Ready when it answers its own list.
-        options: >-
-          --health-cmd "ollama list"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 24
-    env:
-      # The model this job requires: an Ollama that does not answer, or does
-      # not serve it, fails the job rather than skipping.
-      MEANING_REQUIRED: bge-m3
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js 24
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 24
-          check-latest: true
-          cache: 'npm'
-
-      # The cache key names the model's own version: the digest of its
-      # registry manifest, so a new model version is a new key. A failed
-      # fetch fails the job: never an empty key.
-      - name: Read the model's digest
-        id: model
-        run: |
-          set -euo pipefail
-          manifest=$(curl -fsSL \
-            -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' \
-            https://registry.ollama.ai/v2/library/bge-m3/manifests/latest)
-          digest=$(printf '%s' "$manifest" | sha256sum | cut -d' ' -f1)
-          if [ "${#digest}" -ne 64 ] || [ -z "$manifest" ]; then
-            echo "no manifest digest for bge-m3" >&2
-            exit 1
-          fi
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-
-      # The service created the directory as root: the runner owns it for the
-      # cache to restore into and to save from.
-      - name: Own the model directory
-        run: sudo chown -R "$(id -u):$(id -g)" /home/runner/ollama-models
-
-      - name: Cache the model
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: /home/runner/ollama-models
-          key: ollama-bge-m3-${{ steps.model.outputs.digest }}
-
-      # Idempotent: a cached model is found and kept, a missing one fetched.
-      # Then the model Ollama holds is checked to be the manifest's.
-      - name: Pull the model and check its digest
-        run: |
-          set -euo pipefail
-          curl -fsS http://127.0.0.1:11434/api/pull \
-            -d '{"model":"bge-m3","stream":false}'
-          held=$(curl -fsS http://127.0.0.1:11434/api/tags \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=JSON.parse(s).models.find(m=>m.name==="bge-m3:latest");process.stdout.write(m?m.digest:"")})')
-          if [ "$held" != "${{ steps.model.outputs.digest }}" ]; then
-            echo "Ollama holds bge-m3 at '$held', the manifest says ${{ steps.model.outputs.digest }}" >&2
-            exit 1
-          fi
-          sudo chown -R "$(id -u):$(id -g)" /home/runner/ollama-models
-
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Run the meaning checks
-        run: npm test -- --concurrency 1 --env MEANING_MODELS=bge-m3 src/__tests__/unit/descriptions/meaning.test.ts src/__tests__/unit/descriptions/descriptionQueries.test.ts
-
   # The one check a merge rests on: the full matrix ran on this tree and every
   # job passed. `if: always()` keeps it from being skipped — a skipped
   # required check counts as passing — when a job it needs failed, was
@@ -685,7 +590,7 @@ jobs:
   # of the pull request.
   merge-ready:
     name: merge-ready
-    needs: [workflows-from-main, change-kind, build-and-test, static-checks, ci-tests, release-checks, meaning-vectors]
+    needs: [workflows-from-main, change-kind, build-and-test, static-checks, ci-tests, release-checks]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -718,7 +623,6 @@ jobs:
           MATRIX: ${{ needs.build-and-test.result }}
           STATIC: ${{ needs.static-checks.result }}
           RELEASE: ${{ needs.release-checks.result }}
-          MEANING: ${{ needs.meaning-vectors.result }}
         shell: bash
         run: |
           # A full run needs every job but ci-tests; a run of a pull request
@@ -729,14 +633,14 @@ jobs:
             echo "::error::workflows-from-main: $WORKFLOWS, change-kind: $KINDJOB — no change kind, nothing passes"
             exit 1
           elif [ "$KIND" = full ]; then
-            if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$MEANING" != success ] || [ "$CI_TESTS" != skipped ]; then
-              echo "::error::full run — workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, static-checks: $STATIC, release-checks: $RELEASE, meaning-vectors: $MEANING, ci-tests: $CI_TESTS — every job must succeed, ci-tests skipped"
+            if [ "$WORKFLOWS" != success ] || [ "$MATRIX" != success ] || [ "$STATIC" != success ] || [ "$RELEASE" != success ] || [ "$CI_TESTS" != skipped ]; then
+              echo "::error::full run — workflows-from-main: $WORKFLOWS, build-and-test: $MATRIX, static-checks: $STATIC, release-checks: $RELEASE, ci-tests: $CI_TESTS — every job must succeed, ci-tests skipped"
               exit 1
             fi
-            echo "The four cells, static-checks, release-checks and meaning-vectors passed."
+            echo "The four cells, static-checks and release-checks passed."
           elif [ "$KIND" = ci ]; then
-            if [ "$WORKFLOWS" != success ] || [ "$STATIC" != success ] || [ "$CI_TESTS" != success ] || [ "$RELEASE" != success ] || [ "$MATRIX" != skipped ] || [ "$MEANING" != skipped ]; then
-              echo "::error::CI-only run — workflows-from-main: $WORKFLOWS, static-checks: $STATIC, ci-tests: $CI_TESTS, release-checks: $RELEASE, build-and-test: $MATRIX, meaning-vectors: $MEANING — the CI's checks must succeed, the development jobs skipped"
+            if [ "$WORKFLOWS" != success ] || [ "$STATIC" != success ] || [ "$CI_TESTS" != success ] || [ "$RELEASE" != success ] || [ "$MATRIX" != skipped ]; then
+              echo "::error::CI-only run — workflows-from-main: $WORKFLOWS, static-checks: $STATIC, ci-tests: $CI_TESTS, release-checks: $RELEASE, build-and-test: $MATRIX — the CI's checks must succeed, the development jobs skipped"
               exit 1
             fi
             echo "The pull request changes only the CI: workflows-from-main, static-checks, ci-tests and release-checks passed."

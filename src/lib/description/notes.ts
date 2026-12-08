@@ -83,6 +83,15 @@ export const scriptCallableTools: Note = new Note(
   'In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools.',
 );
 
+/**
+ * RunScript: a program that may run again is saved once as a resource and
+ * run by its uri, not sent through the context again (#455).
+ */
+export const scriptSavedRun: Note = new Note(
+  minted,
+  'Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
+);
+
 /** Whether and how `tool` runs in batch mode. */
 export function batchable(tool: string): Note {
   return new Note(minted, batchSentence(tool));

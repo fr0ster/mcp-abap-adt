@@ -306,7 +306,8 @@
         "UpdateTypeGroup",
         "UpdateUnitTest",
         "ValidateServiceBinding",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {
         "GetIncludesList.object_type": [
@@ -576,7 +577,8 @@
         "SearchSource",
         "StopScript",
         "ValidateServiceBinding",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {
         "GetIncludesList.object_type": [
@@ -739,7 +741,8 @@
         "HandlerValidate",
         "ListResources",
         "ReadResource",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {
         "HandlerActivate.object_type": [
@@ -1230,7 +1233,8 @@
         "HandlerValidate",
         "ListResources",
         "ReadResource",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {
         "HandlerCheckRun.object_type": [
@@ -1699,7 +1703,8 @@
         "UpdateTextElements",
         "UpdateUnitTest",
         "ValidateServiceBinding",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {
         "GetIncludesList.object_type": [
@@ -1971,7 +1976,8 @@
         "SearchSource",
         "StopScript",
         "ValidateServiceBinding",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {
         "GetIncludesList.object_type": [
@@ -2134,7 +2140,8 @@
         "HandlerValidate",
         "ListResources",
         "ReadResource",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {
         "HandlerActivate.object_type": [
@@ -2593,7 +2600,8 @@
         "HandlerValidate",
         "ListResources",
         "ReadResource",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {
         "HandlerCheckRun.object_type": [
@@ -2790,7 +2798,8 @@
         "RunScript",
         "StopScript",
         "UnlinkAbapGitRepo",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {},
       "argumentDescriptions": {},
@@ -2814,7 +2823,8 @@
         "ReadResource",
         "RunScript",
         "StopScript",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {},
       "argumentDescriptions": {},
@@ -2837,7 +2847,8 @@
         "HandlerScriptStop",
         "ListResources",
         "ReadResource",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {},
       "argumentDescriptions": {},
@@ -2858,7 +2869,8 @@
         "HandlerScriptStop",
         "ListResources",
         "ReadResource",
-        "WriteResource"
+        "WriteResource",
+        "WriteScript"
       ],
       "members": {},
       "argumentDescriptions": {},

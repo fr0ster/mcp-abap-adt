@@ -282,9 +282,10 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   // runtime files: nothing is asked of SAP (`BaseMcpServer.leftoverCaller`).
   'ListLeftoverSessions',
   'HandlerLeftoverSessionList',
-  // The four resource tools: the store alone, no SAP user resolved
-  // (spec §4, 26.5.1).
+  // The resource tools: the store alone, no SAP user resolved
+  // (spec §4, 26.5.1; WriteScript 26.5.8).
   'WriteResource',
+  'WriteScript',
   'ReadResource',
   'ListResources',
   'DiscardResource',

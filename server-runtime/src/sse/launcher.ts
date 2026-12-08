@@ -166,17 +166,6 @@ export async function launch(
     deps.exit(1);
     return undefined;
   }
-  // The access restrictions: the denied actions applied to the registry,
-  // one strategy for every instance, and the start line, once per process.
-  const restricted = restrictedStart(
-    options.toolSet,
-    'sse',
-    // The data tools only when the start parameters turn them on; no
-    // request header does.
-    { dataTools: config.enableDataTools === true },
-    config.accessRestrictions,
-  );
-  deps.stderr(restricted.startLine);
   // The process's script runs: one owner for every instance and the
   // shutdown, which kills every run's child (spec §5.5).
   const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr, {
@@ -187,6 +176,19 @@ export async function launch(
     deps.exit(1);
     return undefined;
   }
+  // The access restrictions: the denied actions applied to the registry,
+  // one strategy for every instance, and the start line, once per process.
+  const restricted = restrictedStart(
+    options.toolSet,
+    'sse',
+    // The data tools only when the start parameters turn them on; no
+    // request header does.
+    { dataTools: config.enableDataTools === true },
+    config.accessRestrictions,
+    // The resource tools, attached where the script runs have an owner.
+    scriptRuns !== undefined,
+  );
+  deps.stderr(restricted.startLine);
   const server = new SseServer(restricted.registry, {
     // The kind resolved here, passed explicitly: nothing is written into
     // the process environment.

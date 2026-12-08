@@ -978,7 +978,8 @@ for (const transportName of [
         // UpdateSourcePart (26.1.0): one more.
         // The script runs and the two resource tools: five more.
         // ListResources and DiscardResource (26.5.1): two more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 303 : 301);
+        // WriteScript (26.5.8): one more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 304 : 302);
         {
           const actual = full.tools;
           for (const expected of [
@@ -1009,7 +1010,8 @@ for (const transportName of [
         // The ABAP keyword documentation (24.3.0): one more.
         // The script runs and the two resource tools: five more.
         // ListResources and DiscardResource (26.5.1): two more.
-        assert.equal(fullRo.tools.length, onStdio ? 146 : onHttp ? 147 : 145);
+        // WriteScript (26.5.8): one more.
+        assert.equal(fullRo.tools.length, onStdio ? 147 : onHttp ? 148 : 146);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',
@@ -1069,10 +1071,10 @@ for (const transportName of [
         // stdio the leftover-session list and logoff (no set serves a resume);
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
         // HandlerAbapGitGet and HandlerAbapGit, always listed; the three
-        // script-run tools and the four resource tools.
+        // script-run tools and the five resource tools (WriteScript 26.5.8).
         assert.equal(
           compact.tools.length,
-          28 + 4 + 1 + 3 + 1 + 2 + 7 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          28 + 4 + 1 + 3 + 1 + 2 + 8 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -1089,10 +1091,10 @@ for (const transportName of [
         // tools of the long reads, HandlerBatch, and on stdio the
         // leftover-session list; without --enable-data-tools, not
         // HandlerGetData: 16 of the 17; HandlerAbapGitGet, always listed;
-        // the three script-run tools and the four resource tools.
+        // the three script-run tools and the five resource tools (WriteScript 26.5.8).
         assert.equal(
           compactRo.tools.length,
-          16 + 3 + 1 + 1 + 7 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
+          16 + 3 + 1 + 1 + 8 + (onStdio ? 1 : 0) + (onHttp ? 1 : 0),
         );
         assert.ok(compactRo.tools.includes('HandlerBackgroundRunGet'));
         assert.ok(compactRo.tools.includes('HandlerGet'));
@@ -1111,6 +1113,7 @@ for (const transportName of [
         ]) {
           assert.ok(tools.includes('ReadResource'));
           assert.ok(tools.includes('WriteResource'));
+          assert.ok(tools.includes('WriteScript'));
           assert.deepStrictEqual(
             tools.filter((n) => n.startsWith('Batch')),
             [],

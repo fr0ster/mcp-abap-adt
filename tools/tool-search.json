@@ -2316,7 +2316,7 @@
       "line numbers",
       "visibility"
     ],
-    "semantic": "List what a class, interface, program or function group defines — its methods, attributes, types, events, forms or modules — with their visibility and the source lines each occupies."
+    "semantic": "List what a class, interface, program or function group defines — its methods, attributes, types, events, forms or modules; for a class or an interface, with their visibility and the source lines each occupies."
   },
   "GetSourcePart": {
     "keywords": [
@@ -5240,5 +5240,15 @@
       "checkpoint"
     ],
     "semantic": "Save text such as a script, transfer payload or checkpoint and receive its resource URI."
+  },
+  "WriteScript": {
+    "keywords": [
+      "write script",
+      "save script",
+      "script URI",
+      "reuse script",
+      "QuickJS script"
+    ],
+    "semantic": "Save a QuickJS script once and receive the URI that runs it again with other arguments."
   }
 }

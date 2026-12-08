@@ -101,6 +101,7 @@ import {
   expositionGroups,
   noConnectionContext,
 } from './handlers/registry/expositionRegistry';
+import { ResourceHandlersGroup } from './resources/group';
 import {
   STATE_HANDLE_ARGUMENT_WORDS,
   withStateHandle,
@@ -645,15 +646,24 @@ export interface RestrictedStart {
 /**
  * The registry, the strategy and the start line of a launcher serving
  * `toolSet` on `transport` under `restrictions` (none: as without them).
+ * `resourceTools`: the launcher serves the resource tools beside the set
+ * (it holds a resource store, which the server attaches outside the set's
+ * groups), so an entry naming one of them matches something here.
  */
 export function restrictedStart(
   toolSet: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
+  resourceTools = false,
 ): RestrictedStart {
   const unmatched = unmatchedEntries(
-    toolSet.groups(noConnectionContext(), transport, served),
+    [
+      ...toolSet.groups(noConnectionContext(), transport, served),
+      ...(resourceTools
+        ? [new ResourceHandlersGroup(noConnectionContext())]
+        : []),
+    ],
     restrictions.deniedActions,
   );
   const tree =

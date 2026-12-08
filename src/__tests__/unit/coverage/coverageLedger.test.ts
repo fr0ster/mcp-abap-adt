@@ -152,7 +152,8 @@ describe('the coverage ledger guard', () => {
     // The script runs: three full tools and three compact ones, six more.
     // Both resource tools are shared by all sets, two more.
     // ListResources and DiscardResource (26.5.1), shared too: two more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 356);
+    // WriteScript (26.5.8), shared too: one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 357);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

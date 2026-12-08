@@ -10,6 +10,7 @@ export const READ_RESOURCE = 'ReadResource';
 export const WRITE_RESOURCE = 'WriteResource';
 export const LIST_RESOURCES = 'ListResources';
 export const DISCARD_RESOURCE = 'DiscardResource';
+export const WRITE_SCRIPT = 'WriteScript';
 
 function port(context: HandlerContext) {
   if (context.resources === undefined) {
@@ -81,7 +82,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             .enum(RESOURCE_KINDS)
             .default('transfer')
             .describe(
-              'transfer: data kept for this session only; script (JavaScript) or checkpoint (saved results): kept on the server for every caller where its operator configured a resource directory (scope global), else for this session.',
+              'transfer: data kept for this session only; script (JavaScript, run by its uri as script_uri) or checkpoint (saved results): kept on the server for every caller where its operator configured a resource directory (scope global), else for this session.',
             ),
           text: z.string().describe('The text to store.'),
           mime_type: z
@@ -94,6 +95,31 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
       },
       async (context, input) => {
         const reference = await port(context).write(input);
+        return { content: [{ type: 'json', json: referenceOf(reference) }] };
+      },
+    );
+    const writeScript = defineTool(
+      {
+        name: WRITE_SCRIPT,
+        description: toolDescription({
+          tag: 'read-only',
+          purpose: purpose(
+            'Writes a QuickJS script for later runs by its uri.',
+          ),
+        }),
+        inputSchema: z.object({
+          script: z
+            .string()
+            .describe(
+              "The program's body, run as an async function when its uri is passed as script_uri.",
+            ),
+        }),
+      },
+      async (context, { script }) => {
+        const reference = await port(context).write({
+          kind: 'script',
+          text: script,
+        });
         return { content: [{ type: 'json', json: referenceOf(reference) }] };
       },
     );
@@ -138,12 +164,16 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         return { content: [{ type: 'json', json: { discarded } }] };
       },
     );
-    return [read, { ...write, createsState: true as const }, list, discard].map(
-      (entry) => ({
-        ...entry,
-        connectionless: true,
-        scriptResource: true,
-      }),
-    );
+    return [
+      read,
+      { ...write, createsState: true as const },
+      { ...writeScript, createsState: true as const },
+      list,
+      discard,
+    ].map((entry) => ({
+      ...entry,
+      connectionless: true,
+      scriptResource: true,
+    }));
   }
 }

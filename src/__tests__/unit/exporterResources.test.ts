@@ -1,6 +1,6 @@
 /**
  * `HandlerExporterOptions.scriptRuns` with a resource store
- * (`owner.resources`): the exporter serves the four resource tools as a
+ * (`owner.resources`): the exporter serves the resource tools as a
  * server does — on `getHandlerEntries()` and `registerOnServer()`, each
  * call bound to the long session that entry list or registration began;
  * RunScript takes `script_uri` where ReadResource is served; a script's
@@ -47,6 +47,7 @@ const RESOURCE_TOOLS = [
   'ListResources',
   'ReadResource',
   'WriteResource',
+  'WriteScript',
 ];
 
 const admitAll: IScriptTools = { admit: () => ({ allowed: true }) };
@@ -205,7 +206,7 @@ describe('getHandlerEntries with a resource store', () => {
   const names = (exporter: HandlerExporter) =>
     exporter.getHandlerEntries().map((e) => e.toolDefinition.name);
 
-  it('hands out the four resource tools with a store, none without', () => {
+  it('hands out the resource tools with a store, none without', () => {
     const without = names(exporterOf(stand()));
     for (const name of RESOURCE_TOOLS) {
       assert.equal(without.includes(name), false);
@@ -292,6 +293,29 @@ describe('getHandlerEntries with a resource store', () => {
     child.done(42);
   });
 
+  it('WriteScript saves a script that RunScript starts by its uri, args with it (#455)', async () => {
+    const s = withStore();
+    const call = caller(exporterOf(s).getHandlerEntries());
+    const saved = documentOf(
+      await call('WriteScript', { script: 'return args.n * 2' }),
+    );
+    assert.equal(saved.kind, 'script');
+    assert.equal(saved.mime_type, 'text/javascript');
+    assert.equal(
+      documentOf(await call('ReadResource', { uri: saved.uri })).text,
+      'return args.n * 2',
+    );
+    const child = await started(s, () =>
+      call('RunScript', { script_uri: saved.uri, args: { n: 21 } }),
+    );
+    assert.deepEqual(child.sent[0], {
+      type: 'start',
+      script: 'return args.n * 2',
+      args: { n: 21 },
+    });
+    child.done(42);
+  });
+
   it("a script's resource calls reach the store under the run's session", async () => {
     const s = withStore();
     const call = caller(exporterOf(s).getHandlerEntries());
@@ -332,7 +356,14 @@ describe('getHandlerEntries with a resource store', () => {
     );
     child.call(1, 'WriteResource', { kind: 'transfer', text: 'x' });
     await answerTo(child, 1);
-    assert.deepEqual(seen, [{ name: 'WriteResource', readOnly: true }]);
+    child.call(2, 'WriteScript', { script: 'return 2' });
+    const saved = await answerTo(child, 2);
+    assert.notEqual(saved.isError, true, saved.content[0]?.text);
+    assert.equal(JSON.parse(saved.content[0]?.text ?? '{}').kind, 'script');
+    assert.deepEqual(seen, [
+      { name: 'WriteResource', readOnly: true },
+      { name: 'WriteScript', readOnly: true },
+    ]);
     child.done(1);
   });
 });
@@ -365,7 +396,7 @@ async function onServer(
 }
 
 describe('registerOnServer with a resource store', () => {
-  it('registers the four resource tools with a store, none without; a denied one is not registered', async () => {
+  it('registers the resource tools with a store, none without; a denied one is not registered', async () => {
     const plain = await onServer(exporterOf(stand()));
     const full = await onServer(exporterOf(withStore()));
     const denied = await onServer(
@@ -604,6 +635,29 @@ describe('a denied resource tool is not in the run map', () => {
     child.done(1);
   });
 
+  it('getHandlerEntries: a denied WriteScript is not handed out, and a script calling it is refused, nothing written', async () => {
+    const r = recorded();
+    const entries = exporterOf(r.s, {
+      deniedActions: [parseDeniedEntry('WriteScript', 'test')],
+      keys: r.keys,
+    }).getHandlerEntries();
+    assert.equal(
+      entries.some((entry) => entry.toolDefinition.name === 'WriteScript'),
+      false,
+    );
+    const call = caller(entries);
+    const child = await started(r.s, () =>
+      call('RunScript', { script: 'return 1' }),
+    );
+    child.call(1, 'WriteScript', { script: 'x' });
+    assert.deepEqual(
+      await answerTo(child, 1),
+      NOT_A_TOOL_OF_THIS_CHANNEL('WriteScript'),
+    );
+    assert.deepEqual(r.calls, []);
+    child.done(1);
+  });
+
   it('registerOnServer: a script calling a denied WriteResource is refused, nothing written', async () => {
     const r = recorded();
     const served = await onServer(
@@ -617,6 +671,31 @@ describe('a denied resource tool is not in the run map', () => {
       assert.deepEqual(
         await answerTo(child, 1),
         NOT_A_TOOL_OF_THIS_CHANNEL('WriteResource'),
+      );
+      assert.deepEqual(r.calls, []);
+      child.done(1);
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('registerOnServer: a denied WriteScript is not registered, and a script calling it is refused, nothing written', async () => {
+    const r = recorded();
+    const served = await onServer(
+      exporterOf(r.s, {
+        deniedActions: [parseDeniedEntry('WriteScript', 'test')],
+        keys: r.keys,
+      }),
+    );
+    try {
+      assert.equal((await served.names()).includes('WriteScript'), false);
+      const child = await started(r.s, () =>
+        served.call('RunScript', { script: 'return 1' }),
+      );
+      child.call(1, 'WriteScript', { script: 'x' });
+      assert.deepEqual(
+        await answerTo(child, 1),
+        NOT_A_TOOL_OF_THIS_CHANNEL('WriteScript'),
       );
       assert.deepEqual(r.calls, []);
       child.done(1);

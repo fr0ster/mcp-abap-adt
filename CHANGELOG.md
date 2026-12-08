@@ -5,6 +5,52 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.8] - 2026-12-08
+
+### Fixed
+
+- **The model saves a script that may run again and runs it by its uri** (#455). The model sent a
+  program inline to `RunScript` (compact `HandlerScriptRun`) again for every rerun or variant,
+  carrying its whole text through the context each time: saving it was possible only through
+  `WriteResource` with `kind: script`, and no description said so.
+  - **`WriteScript`** (new, the same name in the full and compact sets, beside the resource tools):
+    `{ script }` saves a QuickJS script and answers its reference (`uri`, `kind: script`, `scope`,
+    `mime_type`, `bytes`) — a resource of kind `script` in the same store, scope as
+    `WriteResource` gives it. Listed where the resource tools are (a resource store), callable from
+    a script, `read-only` in the access policy (it changes nothing in SAP and opens no SAP
+    connection); over Streamable HTTP it needs a long session, like `WriteResource`.
+  - `RunScript` / `HandlerScriptRun` say, where the resource tools are available, that a program
+    that may run again is better saved once as a script and run by its uri as `script_uri`, `args`
+    carrying what changes; `script_uri` names where its uri comes from (`WriteScript`, a resource of
+    kind script, an operator script); `WriteResource`'s `kind` says a script runs by its uri.
+  - **Access lists:** a list naming the resource tools one by one does not name `WriteScript`. A
+    deny list that names `WriteResource` to keep scripts off the server must add `WriteScript` (or
+    a prefix such as `Write*`); under `default-action: deny`, an allow list (exact names only)
+    admits it only once it names `WriteScript`.
+  - Docs: `SCRIPT_RUNS.md`, `ACCESS_RESTRICTIONS.md`, `HANDLERS_MANAGEMENT.md`, `PORTABLE.md`,
+    the README and the embedder's guide; the tool pages regenerated.
+
+- **The start line no longer calls a denied resource tool unmatched.** A `--deny-actions` entry
+  naming a resource tool (`WriteResource`, `WriteScript`, `ReadResource`, `ListResources`,
+  `DiscardResource`, or a prefix reaching only them) was denied as configured, but the start line
+  said `matching nothing here: …`: the server attaches the resource tools beside the tool set, and
+  the check read the set alone. Each launcher now states whether it serves them (it holds a script
+  owner with its resource store) and the check reads them too. The HTTP and SSE launchers create
+  that owner before the start line, so a refused resource directory stops the start before it.
+
+- **`GetObjectOutline`'s search sentence promises visibility and source lines only where SAP gives
+  them** — a class's and an interface's components; a program's and a function group's outline
+  names its components without them (`_meta["mcp-abap-adt/search"]`).
+
+### Removed
+
+- **The tool-retrieval ranking checks** (#457): the CI job `meaning-vectors`, `npm run
+  test:retrieval` and `toolRetrieval.test.ts`, with their query sets, baselines and harness. They
+  ranked the texts with chosen embedding models and a chosen BM25 on queries written here; how a
+  client searches is the client's, and tuning to them bent the texts away from what the tools do.
+  The checks of the texts themselves stay (the description rules and the search table).
+  `docs/user-guide/TOOL_SEARCH.md` no longer prescribes how to build an index.
+
 ## [26.5.7] - 2026-12-08
 
 ### Fixed

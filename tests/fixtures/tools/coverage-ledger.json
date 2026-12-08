@@ -2141,5 +2141,12 @@
       "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
     }
+  },
+  "WriteScript": {
+    "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/scriptRuns.live.test.ts"
+    }
   }
 }

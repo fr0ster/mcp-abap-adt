@@ -400,10 +400,11 @@ ones it leaves; it needs no new entry for that, since a script reaches only what
 A list meant to keep programs the model writes off the server adds `RunScript`
 (`HandlerScriptRun`).
 
-The same action lists apply to `WriteResource`, `ReadResource`, `ListResources` and
+The same action lists apply to `WriteResource`, `WriteScript` (26.5.8), `ReadResource`, `ListResources` and
 `DiscardResource` on servers with a [script resource store](SCRIPT_RUNS.md#resources-for-scripts)
 (the last two new in 26.5.1, so a list written before names them only through a prefix:
-`List*`, `Discard*`). All four are `read-only` in the policy: they change no SAP object and open
+`List*`, `Discard*`; a deny list reaches `WriteScript` by its name or a prefix such as `Write*`,
+an allow list — exact names only — by its name). All five are `read-only` in the policy: they change no SAP object and open
 no SAP connection. The lists apply alike to an MCP call, to `mcp.call` inside a script and to a
 call stating `background: true`: the three reach the same verdict. Denying `ReadResource` also
 prevents starting a script by `script_uri`. Writing or discarding a resource affects the MCP

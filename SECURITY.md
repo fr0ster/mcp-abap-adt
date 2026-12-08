@@ -144,8 +144,8 @@ http:            # or sse:
   digest of those headers is gone, so whoever holds the session's
   `state_handle` reaches its envelopes. An unknown handle and another
   session's answer the same. Nothing is read from SAP to decide it.
-- **Resources** (`WriteResource`, `ReadResource`, `ListResources`,
-  `DiscardResource`) are kept on the MCP host. A session resource lives in
+- **Resources** (`WriteResource`, `WriteScript`, `ReadResource`,
+  `ListResources`, `DiscardResource`) are kept on the MCP host. A session resource lives in
   memory and belongs to its long session. A global resource — a script or
   checkpoint when `MCP_RESOURCE_DIR` is set — lives on disk and is read,
   listed and discarded by **every caller who can reach the server**: naming

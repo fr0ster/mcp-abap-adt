@@ -304,7 +304,8 @@ could — the same admission, tool policy and access lists — and never the ses
 debugger, background-run or script tools. Runs are their long session's, 16 executing at once
 per session, with no timeout. The installed servers serve the tools on Node 22.13 or later; a portable
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
-Use `WriteResource` and `ReadResource` to pass data between requests and scripts by URI, and
+Use `WriteScript` to save a script once and run it by its URI (`script_uri`) with other `args`,
+`WriteResource` and `ReadResource` to pass data between requests and scripts by URI, and
 `ListResources` and `DiscardResource` to find and end what is kept.
 To run saved source, pass `script_uri` in place of inline `script`. Either takes `args`, a JSON
 object the program reads as its global `args` (`{}` when absent), so one saved script runs for

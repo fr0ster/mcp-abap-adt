@@ -46,7 +46,7 @@ premise only; `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects` and `GetAbapGi
 `HandlerGetData` (the 31st, the 18th) to compact and compact-ro; and without the script and resource
 tools added by a launcher on Node 22.13 or later. Core and core-ro add `RunScript`, `StopScript`
 and `GetScriptRun`. Compact and compact-ro add `HandlerScriptRun`, `HandlerScriptStop` and
-`HandlerScriptGet`. All four sets add `WriteResource`, `ReadResource`, `ListResources` and `DiscardResource` ([Script runs](SCRIPT_RUNS.md#resources-for-scripts); the last two new in 26.5.1).
+`HandlerScriptGet`. All four sets add `WriteResource`, `WriteScript`, `ReadResource`, `ListResources` and `DiscardResource` ([Script runs](SCRIPT_RUNS.md#resources-for-scripts); `ListResources` and `DiscardResource` new in 26.5.1, `WriteScript` in 26.5.8).
 stdio adds the leftover-session tools — list and logoff in the full sets, the
 list alone in the read-only ones; Streamable HTTP
 adds the long session instead — `SessionOpen` and `SessionClose` in the full sets, `HandlerSession`

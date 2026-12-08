@@ -29,7 +29,7 @@ export const RUN_SCRIPT_SCHEMA = z
       .string()
       .min(1)
       .describe(
-        'The uri of a resource of kind script (WriteResource with kind script gives one, ListResources lists them), or of an operator script (mcp-abap://scripts/<name>.js). Supply either script or script_uri.',
+        'The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them), or of an operator script (mcp-abap://scripts/<name>.js). Supply either script or script_uri.',
       )
       .optional(),
     // Checked as it is by the JSON rule (`isStrictJsonObject`: plain

@@ -29,12 +29,13 @@ Each answer is one JSON document in a text content entry.
 
 ### Resources for scripts
 
-The standalone binaries serve four resource tools under the same names in the full and compact
+The standalone binaries serve five resource tools under the same names in the full and compact
 sets. Call them from an MCP client or through `mcp.call` in a script.
 
 | Tool | Arguments | Answer |
 |---|---|---|
 | `WriteResource` | `text`, optional `kind` and `mime_type` | `uri`, `kind`, `scope`, `mime_type` and `bytes` |
+| `WriteScript` (new in 26.5.8) | `script` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
 | `ReadResource` | `uri` | The same fields and the original `text` |
 | `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `kind`, `scope`, `mime_type` and `bytes` of each resource you can reach |
 | `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |
@@ -91,11 +92,13 @@ Set `MCP_SCRIPT_DIR` to a directory managed by the server operator and place a U
 The server reads the file on each access. These files are shared with authenticated
 callers allowed to use `ReadResource`.
 
+A program that may run again is saved once — `WriteScript({ script })`, or `WriteResource` with
+`kind: script` — and run by its URI with other `args` each time, instead of sending its text again.
 To run saved source, pass either URI to `RunScript({ script_uri: uri })` or
 `HandlerScriptRun({ script_uri: uri })`. Use `{ script: "..." }` for inline source.
 Both forms use the same runner and tool policy, and both take `args`
 ([The script](#the-script)). A saved run requires access to `ReadResource` on its channel.
-The four resource tools are read-only with respect to SAP and open no SAP connection. Resource
+The resource tools are read-only with respect to SAP and open no SAP connection. Resource
 writes store content on the MCP host.
 
 Tool calls return their regular answers. The run store keeps the value returned by the

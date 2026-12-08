@@ -9,16 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **The descriptions lead the model to save a script that may run again as a resource and run it by its uri** (#455).
-  The model sent a program inline to `RunScript` (compact `HandlerScriptRun`) again for every rerun
-  or variant, carrying its whole text through the context each time: no description said that a
-  script is saved once as a resource (`WriteResource`, `kind: script`, whatever its scope) and run
-  by its uri (`script_uri`), with `args` for what changes. `RunScript` / `HandlerScriptRun` now say
-  so in a note (where the resource tools are available), `script_uri` names where its uri comes
-  from (a resource of kind script: `WriteResource` with `kind: script` gives one, `ListResources`
-  lists them; or an operator script), and `WriteResource`'s `kind` says a script runs by its uri as
-  `script_uri`. No behaviour change; the tool pages (`docs/user-guide/AVAILABLE_TOOLS*.md`) are
-  regenerated.
+- **The model saves a script that may run again and runs it by its uri** (#455). The model sent a
+  program inline to `RunScript` (compact `HandlerScriptRun`) again for every rerun or variant,
+  carrying its whole text through the context each time: saving it was possible only through
+  `WriteResource` with `kind: script`, and no description said so.
+  - **`WriteScript`** (new, the same name in the full and compact sets, beside the resource tools):
+    `{ script }` saves a QuickJS script and answers its reference (`uri`, `kind: script`, `scope`,
+    `mime_type`, `bytes`) — a resource of kind `script` in the same store, scope as
+    `WriteResource` gives it. Listed where the resource tools are (a resource store), callable from
+    a script, `read-only` in the access policy (it changes nothing in SAP and opens no SAP
+    connection); over Streamable HTTP it needs a long session, like `WriteResource`.
+  - `RunScript` / `HandlerScriptRun` say, where the resource tools are available, that a program
+    that may run again is better saved once as a script and run by its uri as `script_uri`, `args`
+    carrying what changes; `script_uri` names where its uri comes from (`WriteScript`, a resource of
+    kind script, an operator script); `WriteResource`'s `kind` says a script runs by its uri.
+  - **Access lists:** a list naming the resource tools one by one does not name `WriteScript`; an
+    allow list admits it only once it names it (or `Write*`), and a deny list that names
+    `WriteResource` to keep scripts off the server must add `WriteScript` too.
+  - Docs: `SCRIPT_RUNS.md`, `ACCESS_RESTRICTIONS.md`, `HANDLERS_MANAGEMENT.md`, `PORTABLE.md`,
+    the README and the embedder's guide; the tool pages regenerated.
 
 ## [26.5.7] - 2026-12-08
 

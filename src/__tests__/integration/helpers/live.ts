@@ -79,7 +79,7 @@ import {
   sourcePathOf,
 } from '../coverageReport/reportFormat';
 import { getTestDestination } from './authHelpers';
-import { configuredSystemKind } from './configHelpers';
+import { configuredSystemKind, loadTestConfig } from './configHelpers';
 import { NO_KIND_STATED } from './configuredSystemKind';
 import { heldLocksOf, leavesALock } from './heldLiveLocks';
 import { closeEvery } from './launchedServers';
@@ -335,12 +335,20 @@ function hardRunner(
   system: SystemKind,
   user: string,
   connection: IAbapConnection,
+  structuredStdio: boolean,
 ): LiveRunner {
   const launches = new Map<HardModeSet, Promise<HardModeClient>>();
   const launchOf = (set: HardModeSet): Promise<HardModeClient> => {
     const known = launches.get(set);
     if (known !== undefined) return known;
-    const launched = createHardModeClient(set);
+    const launched = structuredStdio
+      ? createHardModeClient(
+          set,
+          loadTestConfig(),
+          ['--structured-content'],
+          'stdio',
+        )
+      : createHardModeClient(set);
     launches.set(set, launched);
     return launched;
   };
@@ -388,7 +396,10 @@ export function fileRunConnection(
 }
 
 /** The runner of a live run on the configured destination. */
-async function liveRunner(system: SystemKind): Promise<LiveRunner> {
+async function liveRunner(
+  system: SystemKind,
+  structuredStdio: boolean,
+): Promise<LiveRunner> {
   const destination = await getTestDestination();
   if (destination === null) {
     throw new Error('the test config names no destination');
@@ -406,7 +417,8 @@ async function liveRunner(system: SystemKind): Promise<LiveRunner> {
     await primeSystemContext(connection);
     return connection;
   };
-  if (isHardModeEnabled()) return hardRunner(system, user, await logOn());
+  if (isHardModeEnabled())
+    return hardRunner(system, user, await logOn(), structuredStdio);
   // Soft mode: one run connection per file (#394), every suite's; its
   // registry sees its wire from the first request on.
   const connection = await fileRunConnection(system, async () => {
@@ -450,12 +462,14 @@ function placeOf(
 
 /**
  * A suite of live cases on `systems`. Without a config, or on a system it
- * does not name, it skips and logs the reason.
+ * does not name, it skips and logs the reason. A suite that inspects typed
+ * answers can request structured stdio in hard mode; soft mode is unchanged.
  */
 export function liveSuite(
   systems: readonly SystemKind[],
   title: string,
   body: () => void,
+  options: { structuredStdio?: boolean } = {},
 ): void {
   const place = placeOf(systems);
   if ('skipped' in place) {
@@ -466,7 +480,7 @@ export function liveSuite(
   const { kind } = place;
   liveDescribe(
     title,
-    () => liveRunner(kind),
+    () => liveRunner(kind, options.structuredStdio === true),
     async (ending) => {
       await ending.close();
       // Soft mode: the file's one run connection is logged off by the

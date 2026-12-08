@@ -365,11 +365,25 @@
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
     }
   },
+  "GetClass#metadata": {
+    "unit": "src/__tests__/unit/pins/structuredAnswers.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/readOnly/structuredAnswers.test.ts",
+      "cloud": "src/__tests__/integration/readOnly/structuredAnswers.test.ts"
+    }
+  },
   "GetClass#size": {
     "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetClass#source": {
+    "unit": "src/__tests__/unit/pins/structuredAnswers.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/readOnly/structuredAnswers.test.ts",
+      "cloud": "src/__tests__/integration/readOnly/structuredAnswers.test.ts"
     }
   },
   "GetClassVersionDiff": {
@@ -811,6 +825,13 @@
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
     }
   },
+  "GetPackageContents": {
+    "unit": "src/__tests__/unit/pins/structuredAnswers.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/readOnly/structuredAnswers.test.ts",
+      "cloud": "src/__tests__/integration/readOnly/structuredAnswers.test.ts"
+    }
+  },
   "GetProgram#size": {
     "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
     "live": {
@@ -951,11 +972,25 @@
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
     }
   },
+  "GetTable#metadata": {
+    "unit": "src/__tests__/unit/pins/structuredAnswers.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/readOnly/structuredAnswers.test.ts",
+      "cloud": "src/__tests__/integration/readOnly/structuredAnswers.test.ts"
+    }
+  },
   "GetTable#size": {
     "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "GetTable#source": {
+    "unit": "src/__tests__/unit/pins/structuredAnswers.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/readOnly/structuredAnswers.test.ts",
+      "cloud": "src/__tests__/integration/readOnly/structuredAnswers.test.ts"
     }
   },
   "GetTableSettings": {
@@ -2018,6 +2053,13 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/unitTests.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
+    }
+  },
+  "SearchObject": {
+    "unit": "src/__tests__/unit/pins/structuredAnswers.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/readOnly/structuredAnswers.test.ts",
+      "cloud": "src/__tests__/integration/readOnly/structuredAnswers.test.ts"
     }
   },
   "SearchSource": {

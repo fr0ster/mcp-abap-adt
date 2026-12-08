@@ -941,17 +941,19 @@ function parentLogOn(kind: ConfiguredSystemKind): () => Promise<void> {
  * The hard-mode server of the test config, always guarded: the stdio binary
  * of `set`, the Streamable HTTP binary of `set` (`launch_http`), or a server
  * already running (`http_url`, `sse_url`) whose answers are read the same
- * way.
+ * way. A contract test of stdio launch flags may explicitly select stdio
+ * independently of the configured transport.
  */
 export async function createHardModeClient(
   set: HardModeSet,
   cfg: TestConfig = loadTestConfig(),
   stdioFlags: readonly string[] = [],
+  transportOverride?: 'stdio',
 ): Promise<HardModeClient> {
   const hard = getHardModeConfig(cfg);
   const kind = launchKind(cfg);
   const logOn = parentLogOn(kind);
-  if (hard.transport === 'stdio') {
+  if (transportOverride === 'stdio' || hard.transport === 'stdio') {
     return launchStdio({
       set,
       kind,

@@ -1013,11 +1013,15 @@ function isExportedHandlerParameter(
   );
 }
 
-/** Calls to `answer(...)`. */
+/** Calls to the ordinary adapter and its structured wrapper, which forwards
+ * the context and legacy projection to answer() (projection.ts). */
 function answerCallsIn(source: ts.SourceFile): ts.CallExpression[] {
   const calls: ts.CallExpression[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && node.expression.getText() === 'answer') {
+    if (
+      ts.isCallExpression(node) &&
+      ['answer', 'answerWithStructure'].includes(node.expression.getText())
+    ) {
       calls.push(node);
     }
     ts.forEachChild(node, visit);

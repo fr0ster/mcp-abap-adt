@@ -2496,5 +2496,5 @@ structured_answers:
         package_name: ""        # Shared test package
         class_name: ""          # Shared class with an implemented method
         table_name: ""          # Shared table
-        where_used_name: ""     # Existing object with usages and containers
-        where_used_type: "CLAS/OC"
+        where_used_name: ""     # Existing class with usages and containers
+        where_used_type: "CLAS/OC" # Fixed coverage argument for the structured suite

@@ -35,16 +35,13 @@ import {
   loadTestConfig,
 } from '../helpers/configHelpers';
 import {
+  type LiveAnswer,
   liveCall,
   liveConnection,
   liveSuite,
   type ToolArgs,
 } from '../helpers/live';
-import { servedSuite } from '../helpers/servedHere';
-import {
-  createHardModeClient,
-  getHardModeConfig,
-} from '../helpers/testers/hardMode';
+import { createHardModeClient } from '../helpers/testers/hardMode';
 
 function configured(key: string): string {
   const value = getTestCase('structured_answers', 'read_objects')?.params?.[
@@ -72,11 +69,11 @@ async function handlerContent(tool: string, args: ToolArgs) {
   return result.content;
 }
 
-async function read<S extends z.ZodObject>(
+async function checkRead<S extends z.ZodObject>(
   definition: Definition<S>,
+  result: LiveAnswer,
   args: ToolArgs,
 ) {
-  const result = await liveCall(definition.name, args);
   assert.equal(result.isError, false, `${definition.name}: live read failed`);
   const parsed = await checkedAnswer(definition.outputSchema, result);
   assert.deepEqual(
@@ -103,17 +100,6 @@ async function classPackage(): Promise<string> {
   assert.equal(owner, configured('package_name'), 'Configured class package');
   return owner;
 }
-
-const tools = [
-  GetWhereUsed,
-  GetPackageContents,
-  SearchObject,
-  GetObjectsByType,
-  GetTable,
-  GetClass,
-  GetObjectOutline,
-  GetSourcePart,
-];
 
 /** Wire attributes, read independently of the where-used projection. */
 function rawReferences(document: string) {
@@ -183,282 +169,390 @@ function rawOwners(documents: readonly string[]) {
     });
 }
 
-liveSuite(['onprem', 'cloud'], 'Structured answers', () => {
-  servedSuite(tools.map((tool) => tool.name))(
-    'Read-only structured contracts',
-    () => {
-      it('GetWhereUsed at every detail preserves each owner field SAP supplies', async () => {
-        const args = {
-          object_name: configured('where_used_name'),
-          object_type: configured('where_used_type'),
-        };
-        const raw = await liveCall(GetWhereUsed.name, {
-          ...args,
-          detail: 'raw',
+liveSuite(
+  ['onprem', 'cloud'],
+  'Structured answers',
+  () => {
+    it('GetWhereUsed at every detail preserves each owner field SAP supplies', async () => {
+      const object_name = configured('where_used_name');
+      assert.equal(
+        configured('where_used_type'),
+        'CLAS/OC',
+        'Use a class with usages',
+      );
+      const raw = await liveCall('GetWhereUsed', {
+        object_name,
+        object_type: 'CLAS/OC',
+        detail: 'raw',
+      });
+      assert.equal(raw.isError, false);
+      const { answer: wire } = await checkedAnswer(
+        GetWhereUsed.outputSchema,
+        raw,
+      );
+      assert.equal(wire.kind, 'raw');
+      const expected = rawOwners(
+        wire.data.responses.map((response) => response.body),
+      );
+      assert.ok(
+        expected.length > 0,
+        'The configured target must have references',
+      );
+      const terse = await liveCall('GetWhereUsed', {
+        object_name,
+        object_type: 'CLAS/OC',
+        detail: 'terse',
+      });
+      const medium = await liveCall('GetWhereUsed', {
+        object_name,
+        object_type: 'CLAS/OC',
+        detail: 'medium',
+      });
+      const full = await liveCall('GetWhereUsed', {
+        object_name,
+        object_type: 'CLAS/OC',
+        detail: 'full',
+      });
+      for (const [detail, result] of [
+        ['terse', terse],
+        ['medium', medium],
+        ['full', full],
+      ] as const) {
+        const { answer } = await checkRead(GetWhereUsed, result, {
+          object_name,
+          object_type: 'CLAS/OC',
+          detail,
         });
-        assert.equal(raw.isError, false);
-        const { answer: wire } = await checkedAnswer(
-          GetWhereUsed.outputSchema,
-          raw,
-        );
-        assert.equal(wire.kind, 'raw');
-        const expected = rawOwners(
-          wire.data.responses.map((response) => response.body),
+        assert.equal(answer.kind, 'answer');
+        assert.equal(answer.detail, detail);
+        assert.equal(answer.data.queries.length, 1);
+        const query = answer.data.queries[0];
+        assert.ok(query);
+        const usage = query.items.filter((row) => row.role === 'result');
+        const containers = query.items.filter(
+          (row) => row.role === 'container',
         );
         assert.ok(
-          expected.length > 0,
+          usage.length > 0,
           'The configured target must have references',
         );
-        for (const detail of ['terse', 'medium', 'full'] as const) {
-          const { answer } = await read(GetWhereUsed, { ...args, detail });
-          assert.equal(answer.kind, 'answer');
-          assert.equal(answer.detail, detail);
-          assert.equal(answer.data.queries.length, 1);
-          const query = answer.data.queries[0];
-          assert.ok(query);
-          const usage = query.items.filter((row) => row.role === 'result');
-          const containers = query.items.filter(
-            (row) => row.role === 'container',
-          );
+        assert.equal(
+          usage.length,
+          expected.length,
+          `${detail}: all SAP usages retained`,
+        );
+        const byUri = new Map<string, typeof expected>();
+        for (const owner of expected) {
+          const matches = byUri.get(owner.uri);
+          if (matches) matches.push(owner);
+          else byUri.set(owner.uri, [owner]);
+        }
+        for (const row of usage) {
+          assert.notEqual(row.usage_information, undefined);
+          assert.ok(row.reference_uri, `${detail}: reference address retained`);
+          const owner = byUri.get(row.reference_uri)?.shift();
+          assert.ok(owner, `${detail}: no SAP usage at ${row.reference_uri}`);
+          for (const field of [
+            'object_type',
+            'object_name',
+            'package',
+          ] as const)
+            assert.equal(
+              row[field],
+              owner[field],
+              `${detail}: ${field} at ${row.reference_uri}`,
+            );
+        }
+        for (const matches of byUri.values()) assert.equal(matches.length, 0);
+        assert.equal(query.totals.items, usage.length);
+        assert.equal(query.totals.usage_rows, usage.length);
+        assert.equal(query.totals.containers, containers.length);
+        assert.equal(typeof query.totals.references_sap, 'number');
+        assert.equal(typeof query.totals.references_returned, 'number');
+        if (detail === 'terse') assert.equal(containers.length, 0);
+        else
           assert.ok(
-            usage.length > 0,
-            'The configured target must have references',
+            containers.length > 0,
+            'Medium/full retain container records',
           );
-          assert.equal(
-            usage.length,
-            expected.length,
-            `${detail}: all SAP usages retained`,
-          );
-          const byUri = new Map<string, typeof expected>();
-          for (const owner of expected) {
-            const matches = byUri.get(owner.uri);
-            if (matches) matches.push(owner);
-            else byUri.set(owner.uri, [owner]);
-          }
-          for (const row of usage) {
-            assert.notEqual(row.usage_information, undefined);
-            assert.ok(
-              row.reference_uri,
-              `${detail}: reference address retained`,
-            );
-            const owner = byUri.get(row.reference_uri)?.shift();
-            assert.ok(owner, `${detail}: no SAP usage at ${row.reference_uri}`);
-            for (const field of [
-              'object_type',
-              'object_name',
-              'package',
-            ] as const)
-              assert.equal(
-                row[field],
-                owner[field],
-                `${detail}: ${field} at ${row.reference_uri}`,
-              );
-          }
-          for (const matches of byUri.values()) assert.equal(matches.length, 0);
-          assert.equal(query.totals.items, usage.length);
-          assert.equal(query.totals.usage_rows, usage.length);
-          assert.equal(query.totals.containers, containers.length);
-          assert.equal(typeof query.totals.references_sap, 'number');
-          assert.equal(typeof query.totals.references_returned, 'number');
-          if (detail === 'terse') assert.equal(containers.length, 0);
-          else
-            assert.ok(
-              containers.length > 0,
-              'Medium/full retain container records',
-            );
-        }
-      });
-
-      it('GetPackageContents lists the configured class in its package', async () => {
-        const package_name = await classPackage();
-        const { answer } = await read(GetPackageContents, {
-          package_name,
-          detail: 'terse',
-        });
-        assert.equal(answer.kind, 'answer');
-        const pkg = answer.data.packages.find(
-          (item) => item.package_name === package_name,
-        );
-        assert.ok(pkg);
-        assert.ok(
-          pkg.items.some(
-            (item) =>
-              item.object_name === configured('class_name') &&
-              item.package === package_name,
-          ),
-        );
-      });
-
-      it('SearchObject returns the named class', async () => {
-        const { answer } = await read(SearchObject, {
-          object_name: configured('class_name'),
-          object_type: 'CLAS/OC',
-          detail: 'terse',
-        });
-        assert.equal(answer.kind, 'answer');
-        assert.ok(
-          answer.data.items.some(
-            (item) => item.object_name === configured('class_name'),
-          ),
-        );
-      });
-
-      it('GetObjectsByType returns the class folder items', async () => {
-        const parent_name = await classPackage();
-        const parent_type = 'DEVC/K';
-        // The low-level root reader is not a served core tool. Discover the
-        // node ID through the suite's own connection, then call the served tool.
-        const { answer: root } = await checkedAnswer(
-          GetNodeStructure.outputSchema,
-          await handleGetNodeStructure(
-            { connection: liveConnection() },
-            { parent_name, parent_type, detail: 'terse' },
-          ),
-        );
-        assert.equal(root.kind, 'answer');
-        const folder = root.data.items.find(
-          (item) =>
-            item.object_type === 'CLAS/OC' && item.node_id !== undefined,
-        );
-        assert.ok(folder?.node_id, 'The package must have a class folder');
-        const { answer } = await read(GetObjectsByType, {
-          parent_name,
-          parent_tech_name: parent_name,
-          parent_type,
-          node_id: folder.node_id,
-        });
-        assert.equal(answer.kind, 'answer');
-        assert.ok(
-          answer.data.items.some(
-            (item) =>
-              item.object_name === configured('class_name') &&
-              item.role === 'result',
-          ),
-        );
-      });
-
-      for (const [definition, key] of [
-        [GetTable, 'table_name'],
-        [GetClass, 'class_name'],
-      ] as const) {
-        it(`${definition.name} source, metadata and size`, async () => {
-          const args = { [key]: configured(key) };
-          // The two schemas have identical source/metadata/size discriminants.
-          const source =
-            definition.name === 'GetClass'
-              ? (await read(GetClass, { ...args, part: 'source' })).answer
-              : (await read(GetTable, { ...args, part: 'source' })).answer;
-          const metadata =
-            definition.name === 'GetClass'
-              ? (await read(GetClass, { ...args, part: 'metadata' })).answer
-              : (await read(GetTable, { ...args, part: 'metadata' })).answer;
-          const size =
-            definition.name === 'GetClass'
-              ? (await read(GetClass, { ...args, part: 'size' })).answer
-              : (await read(GetTable, { ...args, part: 'size' })).answer;
-          assert.equal(source.kind, 'answer');
-          assert.equal(source.data.part, 'source');
-          assert.equal(metadata.kind, 'answer');
-          assert.equal(metadata.data.part, 'metadata');
-          assert.ok(metadata.data.metadata.length > 0);
-          assert.equal(size.kind, 'answer');
-          assert.equal(size.data.part, 'size');
-          assert.equal(
-            size.data.bytes,
-            Buffer.byteLength(source.data.source_part.text, 'utf8'),
-          );
-          assert.equal(
-            size.data.source_hash,
-            source.data.source_part.source_hash,
-          );
-          assert.equal(size.data.lines, source.data.line_count);
-        });
       }
+    });
 
-      it('GetObjectOutline standard/kinds/parts and GetSourcePart round-trip', async () => {
-        const class_name = configured('class_name');
-        const object = { object_type: 'CLAS/OC', object_name: class_name };
-        const { answer: source } = await read(GetClass, { class_name });
-        assert.equal(source.kind, 'answer');
-        assert.equal(source.data.part, 'source');
-        const whole = source.data.source_part;
-        const { answer: standard } = await read(GetObjectOutline, object);
-        assert.equal(standard.kind, 'answer');
-        assert.equal(standard.data.view, 'standard');
-        assert.ok(standard.data.items.length > 0);
-        const { answer: kinds } = await read(GetObjectOutline, {
-          ...object,
-          view: 'kinds',
-        });
-        assert.equal(kinds.kind, 'answer');
-        assert.equal(kinds.data.view, 'kinds');
-        assert.ok(kinds.data.kinds.length > 0);
-        const { answer: parts } = await read(GetObjectOutline, {
-          ...object,
-          view: 'parts',
-        });
-        assert.equal(parts.kind, 'answer');
-        assert.equal(parts.data.view, 'parts');
-        const member = parts.data.elements.find(
+    it('GetPackageContents lists the configured class in its package', async () => {
+      const package_name = await classPackage();
+      const result = await liveCall('GetPackageContents', {
+        package_name,
+        detail: 'terse',
+      });
+      const { answer } = await checkRead(GetPackageContents, result, {
+        package_name,
+        detail: 'terse',
+      });
+      assert.equal(answer.kind, 'answer');
+      const pkg = answer.data.packages.find(
+        (item) => item.package_name === package_name,
+      );
+      assert.ok(pkg);
+      assert.ok(
+        pkg.items.some(
           (item) =>
-            item.readable &&
-            item.ref !== undefined &&
-            item.address?.side === 'implementation' &&
-            item.include === whole.include,
-        );
-        assert.ok(
-          member?.ref && member.address,
-          'A readable implementation in the main source is required',
-        );
-        const { answer } = await read(GetSourcePart, {
-          ...object,
-          targets: [{ ref: member.ref }],
-        });
-        assert.equal(answer.kind, 'answer');
-        assert.equal(answer.data.errors.length, 0);
-        assert.equal(answer.data.parts.length, 1);
-        const located = answer.data.parts[0];
-        assert.ok(located);
-        assert.deepEqual(located.address, member.address);
-        assert.equal(located.include, whole.include);
-        assert.equal(located.source_hash, whole.source_hash);
-      });
+            item.object_name === configured('class_name') &&
+            item.package === package_name,
+        ),
+      );
+    });
 
-      it('stdio publishes structured answers only with --structured-content', async (t) => {
-        const cfg = loadTestConfig();
-        if (getHardModeConfig(cfg).transport !== 'stdio') {
-          t.skip('Structured-content launch flag requires stdio hard mode');
-          return;
-        }
-        const args = { class_name: configured('class_name'), part: 'source' };
-        const content = await handlerContent(GetClass.name, args);
-        for (const enabled of [false, true]) {
-          const server = await createHardModeClient(
-            'full',
-            cfg,
-            enabled ? ['--structured-content'] : [],
-          );
-          try {
-            const tool = (await server.listTools()).find(
-              (item) => item.name === GetClass.name,
-            );
-            assert.ok(tool);
-            assert.equal(tool.outputSchema !== undefined, enabled);
-            const result = await server.call(GetClass.name, args);
-            assert.equal(result.isError, false);
-            assert.deepEqual(result.content, content);
-            assert.equal(result.structuredContent !== undefined, enabled);
-            if (enabled) {
-              // The actual listing may additionally include deferred-answer arms.
-              assert.ok(tool.outputSchema);
-              await checkedAnswer(GetClass.outputSchema, result);
-              await checkedPublishedAnswer(tool, result);
-            }
-          } finally {
-            await server.close();
-          }
-        }
+    it('SearchObject returns the named class', async () => {
+      const result = await liveCall('SearchObject', {
+        object_name: configured('class_name'),
+        object_type: 'CLAS/OC',
+        detail: 'terse',
       });
-    },
-  );
-});
+      const { answer } = await checkRead(SearchObject, result, {
+        object_name: configured('class_name'),
+        object_type: 'CLAS/OC',
+        detail: 'terse',
+      });
+      assert.equal(answer.kind, 'answer');
+      assert.ok(
+        answer.data.items.some(
+          (item) => item.object_name === configured('class_name'),
+        ),
+      );
+    });
+
+    it('GetObjectsByType returns the class folder items', async () => {
+      const parent_name = await classPackage();
+      const parent_type = 'DEVC/K';
+      // The low-level root reader is not a served core tool. Discover the
+      // node ID through the suite's own connection, then call the served tool.
+      const { answer: root } = await checkedAnswer(
+        GetNodeStructure.outputSchema,
+        await handleGetNodeStructure(
+          { connection: liveConnection() },
+          { parent_name, parent_type, detail: 'terse' },
+        ),
+      );
+      assert.equal(root.kind, 'answer');
+      const folder = root.data.items.find(
+        (item) => item.object_type === 'CLAS/OC' && item.node_id !== undefined,
+      );
+      assert.ok(folder?.node_id, 'The package must have a class folder');
+      const result = await liveCall('GetObjectsByType', {
+        parent_name,
+        parent_tech_name: parent_name,
+        parent_type,
+        node_id: folder.node_id,
+      });
+      const { answer } = await checkRead(GetObjectsByType, result, {
+        parent_name,
+        parent_tech_name: parent_name,
+        parent_type,
+        node_id: folder.node_id,
+      });
+      assert.equal(answer.kind, 'answer');
+      assert.ok(
+        answer.data.items.some(
+          (item) =>
+            item.object_name === configured('class_name') &&
+            item.role === 'result',
+        ),
+      );
+    });
+
+    it('GetTable source, metadata and size', async () => {
+      const table_name = configured('table_name');
+      const sourceResult = await liveCall('GetTable', {
+        table_name,
+        part: 'source',
+      });
+      const { answer: source } = await checkRead(GetTable, sourceResult, {
+        table_name,
+        part: 'source',
+      });
+      const metadataResult = await liveCall('GetTable', {
+        table_name,
+        part: 'metadata',
+      });
+      const { answer: metadata } = await checkRead(GetTable, metadataResult, {
+        table_name,
+        part: 'metadata',
+      });
+      const sizeResult = await liveCall('GetTable', {
+        table_name,
+        part: 'size',
+      });
+      const { answer: size } = await checkRead(GetTable, sizeResult, {
+        table_name,
+        part: 'size',
+      });
+      assert.equal(source.kind, 'answer');
+      assert.equal(source.data.part, 'source');
+      assert.equal(metadata.kind, 'answer');
+      assert.equal(metadata.data.part, 'metadata');
+      assert.ok(metadata.data.metadata.length > 0);
+      assert.equal(size.kind, 'answer');
+      assert.equal(size.data.part, 'size');
+      assert.equal(
+        size.data.bytes,
+        Buffer.byteLength(source.data.source_part.text, 'utf8'),
+      );
+      assert.equal(size.data.source_hash, source.data.source_part.source_hash);
+      assert.equal(size.data.lines, source.data.line_count);
+    });
+
+    it('GetClass source, metadata and size', async () => {
+      const class_name = configured('class_name');
+      const sourceResult = await liveCall('GetClass', {
+        class_name,
+        part: 'source',
+      });
+      const { answer: source } = await checkRead(GetClass, sourceResult, {
+        class_name,
+        part: 'source',
+      });
+      const metadataResult = await liveCall('GetClass', {
+        class_name,
+        part: 'metadata',
+      });
+      const { answer: metadata } = await checkRead(GetClass, metadataResult, {
+        class_name,
+        part: 'metadata',
+      });
+      const sizeResult = await liveCall('GetClass', {
+        class_name,
+        part: 'size',
+      });
+      const { answer: size } = await checkRead(GetClass, sizeResult, {
+        class_name,
+        part: 'size',
+      });
+      assert.equal(source.kind, 'answer');
+      assert.equal(source.data.part, 'source');
+      assert.equal(metadata.kind, 'answer');
+      assert.equal(metadata.data.part, 'metadata');
+      assert.ok(metadata.data.metadata.length > 0);
+      assert.equal(size.kind, 'answer');
+      assert.equal(size.data.part, 'size');
+      assert.equal(
+        size.data.bytes,
+        Buffer.byteLength(source.data.source_part.text, 'utf8'),
+      );
+      assert.equal(size.data.source_hash, source.data.source_part.source_hash);
+      assert.equal(size.data.lines, source.data.line_count);
+    });
+
+    it('GetObjectOutline standard/kinds/parts and GetSourcePart round-trip', async () => {
+      const class_name = configured('class_name');
+      const object = { object_type: 'CLAS/OC', object_name: class_name };
+      const sourceResult = await liveCall('GetClass', {
+        class_name,
+        part: 'source',
+      });
+      const { answer: source } = await checkRead(GetClass, sourceResult, {
+        class_name,
+        part: 'source',
+      });
+      assert.equal(source.kind, 'answer');
+      assert.equal(source.data.part, 'source');
+      const whole = source.data.source_part;
+      const standardResult = await liveCall('GetObjectOutline', {
+        object_type: 'CLAS/OC',
+        object_name: class_name,
+      });
+      const { answer: standard } = await checkRead(
+        GetObjectOutline,
+        standardResult,
+        object,
+      );
+      assert.equal(standard.kind, 'answer');
+      assert.equal(standard.data.view, 'standard');
+      assert.ok(standard.data.items.length > 0);
+      const kindsResult = await liveCall('GetObjectOutline', {
+        object_type: 'CLAS/OC',
+        object_name: class_name,
+        view: 'kinds',
+      });
+      const { answer: kinds } = await checkRead(GetObjectOutline, kindsResult, {
+        ...object,
+        view: 'kinds',
+      });
+      assert.equal(kinds.kind, 'answer');
+      assert.equal(kinds.data.view, 'kinds');
+      assert.ok(kinds.data.kinds.length > 0);
+      const partsResult = await liveCall('GetObjectOutline', {
+        object_type: 'CLAS/OC',
+        object_name: class_name,
+        view: 'parts',
+      });
+      const { answer: parts } = await checkRead(GetObjectOutline, partsResult, {
+        ...object,
+        view: 'parts',
+      });
+      assert.equal(parts.kind, 'answer');
+      assert.equal(parts.data.view, 'parts');
+      const member = parts.data.elements.find(
+        (item) =>
+          item.readable &&
+          item.ref !== undefined &&
+          item.address?.side === 'implementation' &&
+          item.include === whole.include,
+      );
+      assert.ok(
+        member?.ref && member.address,
+        'A readable implementation in the main source is required',
+      );
+      const result = await liveCall('GetSourcePart', {
+        object_type: 'CLAS/OC',
+        object_name: class_name,
+        targets: [{ ref: member.ref }],
+      });
+      const { answer } = await checkRead(GetSourcePart, result, {
+        ...object,
+        targets: [{ ref: member.ref }],
+      });
+      assert.equal(answer.kind, 'answer');
+      assert.equal(answer.data.errors.length, 0);
+      assert.equal(answer.data.parts.length, 1);
+      const located = answer.data.parts[0];
+      assert.ok(located);
+      assert.deepEqual(located.address, member.address);
+      assert.equal(located.include, whole.include);
+      assert.equal(located.source_hash, whole.source_hash);
+    });
+
+    it('stdio publishes structured answers only with --structured-content', async () => {
+      const cfg = loadTestConfig();
+      const args = { class_name: configured('class_name'), part: 'source' };
+      const content = await handlerContent(GetClass.name, args);
+      for (const enabled of [false, true]) {
+        const server = await createHardModeClient(
+          'full',
+          cfg,
+          enabled ? ['--structured-content'] : [],
+          'stdio',
+        );
+        try {
+          const tool = (await server.listTools()).find(
+            (item) => item.name === GetClass.name,
+          );
+          assert.ok(tool);
+          assert.equal(tool.outputSchema !== undefined, enabled);
+          const result = await server.call(GetClass.name, args);
+          assert.equal(result.isError, false);
+          assert.deepEqual(result.content, content);
+          assert.equal(result.structuredContent !== undefined, enabled);
+          if (enabled) {
+            // The actual listing may additionally include deferred-answer arms.
+            assert.ok(tool.outputSchema);
+            await checkedAnswer(GetClass.outputSchema, result);
+            await checkedPublishedAnswer(tool, result);
+          }
+        } finally {
+          await server.close();
+        }
+      }
+    });
+  },
+  { structuredStdio: true },
+);

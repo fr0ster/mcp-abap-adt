@@ -689,7 +689,7 @@ describe('the descriptions (spec §8)', () => {
       const { name, description, inputSchema } = entry.toolDefinition;
       assert.ok(
         description.includes(
-          'Where the resource tools are available, a program that may run again is better saved once as a resource of kind script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
+          'Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
         ),
         name,
       );
@@ -700,7 +700,7 @@ describe('the descriptions (spec §8)', () => {
       ).properties?.script_uri?.description;
       assert.ok(
         scriptUri?.includes(
-          'The uri of a resource of kind script (WriteResource with kind script gives one, ListResources lists them)',
+          'The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them)',
         ),
         `${name}: script_uri says where its uri comes from`,
       );

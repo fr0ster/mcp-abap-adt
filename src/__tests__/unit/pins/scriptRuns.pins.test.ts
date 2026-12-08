@@ -61,7 +61,7 @@ function payloadOf(answer: McpResult): Record<string, unknown> {
   return JSON.parse(answer.content[0]?.text ?? '{}');
 }
 
-/** WriteResource: the reference of a session script (no directory here). */
+/** WriteResource / WriteScript: the reference of a session script (no directory here). */
 function writtenScript(answer: McpResult): void {
   const payload = payloadOf(answer);
   assert.equal(payload.kind, 'script');
@@ -108,6 +108,15 @@ describe('onprem', () => {
       stand: 'server',
       before: [{ tool: 'SessionOpen', args: {} }],
       args: { kind: 'script', text: SCRIPT },
+      expected: 'none',
+      ran: writtenScript,
+    },
+    {
+      tool: 'WriteScript',
+      variant: 'onprem',
+      stand: 'server',
+      before: [{ tool: 'SessionOpen', args: {} }],
+      args: { script: SCRIPT },
       expected: 'none',
       ran: writtenScript,
     },
@@ -475,6 +484,15 @@ describe('cloud', () => {
       stand: 'server',
       before: [{ tool: 'SessionOpen', args: {} }],
       args: { kind: 'script', text: SCRIPT },
+      expected: 'none',
+      ran: writtenScript,
+    },
+    {
+      tool: 'WriteScript',
+      variant: 'cloud',
+      stand: 'server',
+      before: [{ tool: 'SessionOpen', args: {} }],
+      args: { script: SCRIPT },
       expected: 'none',
       ran: writtenScript,
     },

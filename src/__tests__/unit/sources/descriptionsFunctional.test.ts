@@ -210,6 +210,7 @@ function startsWithWord(name: string, word: string): boolean {
 const READ_ONLY_BY_NAME: ReadonlySet<string> = new Set([
   'CreateReadEnvelope',
   'WriteResource',
+  'WriteScript',
 ]);
 
 /** Whether the tool named `name` changes a repository object. */

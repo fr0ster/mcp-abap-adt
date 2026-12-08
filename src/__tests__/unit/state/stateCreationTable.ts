@@ -51,6 +51,7 @@ export const STATE_CREATING: Readonly<Record<string, StateCreation>> = {
   CreateReadEnvelope: true,
   // Resources.
   WriteResource: true,
+  WriteScript: true,
   // Runs.
   RunScript: true,
   HandlerScriptRun: true,

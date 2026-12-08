@@ -1,6 +1,6 @@
 /**
  * `HandlerExporterOptions.scriptRuns` with a resource store
- * (`owner.resources`): the exporter serves the four resource tools as a
+ * (`owner.resources`): the exporter serves the resource tools as a
  * server does — on `getHandlerEntries()` and `registerOnServer()`, each
  * call bound to the long session that entry list or registration began;
  * RunScript takes `script_uri` where ReadResource is served; a script's
@@ -47,6 +47,7 @@ const RESOURCE_TOOLS = [
   'ListResources',
   'ReadResource',
   'WriteResource',
+  'WriteScript',
 ];
 
 const admitAll: IScriptTools = { admit: () => ({ allowed: true }) };
@@ -205,7 +206,7 @@ describe('getHandlerEntries with a resource store', () => {
   const names = (exporter: HandlerExporter) =>
     exporter.getHandlerEntries().map((e) => e.toolDefinition.name);
 
-  it('hands out the four resource tools with a store, none without', () => {
+  it('hands out the resource tools with a store, none without', () => {
     const without = names(exporterOf(stand()));
     for (const name of RESOURCE_TOOLS) {
       assert.equal(without.includes(name), false);
@@ -292,6 +293,29 @@ describe('getHandlerEntries with a resource store', () => {
     child.done(42);
   });
 
+  it('WriteScript saves a script that RunScript starts by its uri, args with it (#455)', async () => {
+    const s = withStore();
+    const call = caller(exporterOf(s).getHandlerEntries());
+    const saved = documentOf(
+      await call('WriteScript', { script: 'return args.n * 2' }),
+    );
+    assert.equal(saved.kind, 'script');
+    assert.equal(saved.mime_type, 'text/javascript');
+    assert.equal(
+      documentOf(await call('ReadResource', { uri: saved.uri })).text,
+      'return args.n * 2',
+    );
+    const child = await started(s, () =>
+      call('RunScript', { script_uri: saved.uri, args: { n: 21 } }),
+    );
+    assert.deepEqual(child.sent[0], {
+      type: 'start',
+      script: 'return args.n * 2',
+      args: { n: 21 },
+    });
+    child.done(42);
+  });
+
   it("a script's resource calls reach the store under the run's session", async () => {
     const s = withStore();
     const call = caller(exporterOf(s).getHandlerEntries());
@@ -365,7 +389,7 @@ async function onServer(
 }
 
 describe('registerOnServer with a resource store', () => {
-  it('registers the four resource tools with a store, none without; a denied one is not registered', async () => {
+  it('registers the resource tools with a store, none without; a denied one is not registered', async () => {
     const plain = await onServer(exporterOf(stand()));
     const full = await onServer(exporterOf(withStore()));
     const denied = await onServer(

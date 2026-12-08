@@ -574,6 +574,40 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     });
   });
 
+  it('WriteScript saves a script that RunScript runs by its uri', async () => {
+    if (!scriptRunsHere()) return;
+    const written = await liveCall('WriteScript', {
+      script: 'return args.n * 2;',
+    });
+    const writtenPayload = payloadOf(succeeded('WriteScript', written));
+    const uri = member(writtenPayload, 'uri');
+    assert.equal(typeof uri, 'string');
+    assert.equal(member(writtenPayload, 'kind'), 'script');
+    const started = await livePrepare('RunScript', {
+      script_uri: uri,
+      args: { n: 21 },
+    });
+    const handle = startedHandle('RunScript', started);
+    try {
+      await runs().ended(handle);
+      const answer = await livePrepare('GetScriptRun', { handle });
+      assertEquals(
+        finishedResult(runRead('GetScriptRun', answer, handle), 0),
+        42,
+      );
+    } finally {
+      discardedBy(
+        'StopScript',
+        await livePrepare('StopScript', { handle }),
+        handle,
+      );
+    }
+    const discarded = await liveCall('DiscardResource', { uri });
+    assertEquals(payloadOf(succeeded('DiscardResource', discarded)), {
+      discarded: uri,
+    });
+  });
+
   it("RunScript: a script searches the shared package, reads two classes' outlines and returns their method counts", async () => {
     if (!scriptRunsHere()) return;
     const named = outlineCase();

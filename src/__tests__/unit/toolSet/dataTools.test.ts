@@ -39,6 +39,7 @@ import {
   LIST_RESOURCES,
   READ_RESOURCE,
   WRITE_RESOURCE,
+  WRITE_SCRIPT,
 } from '../../../lib/resources/group';
 import {
   compactReadOnlyToolSetOf,
@@ -132,6 +133,7 @@ function fixtureNames(transport: ServedTransport, kind: ToolSetKind): string[] {
     WRITE_RESOURCE,
     LIST_RESOURCES,
     DISCARD_RESOURCE,
+    WRITE_SCRIPT,
   ];
   return names.filter((name) => !resources.includes(name));
 }

@@ -5240,5 +5240,15 @@
       "checkpoint"
     ],
     "semantic": "Save text such as a script, transfer payload or checkpoint and receive its resource URI."
+  },
+  "WriteScript": {
+    "keywords": [
+      "write script",
+      "save script",
+      "script URI",
+      "reuse script",
+      "QuickJS script"
+    ],
+    "semantic": "Save a QuickJS script once and receive the URI that runs it again with other arguments."
   }
 }

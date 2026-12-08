@@ -16,13 +16,15 @@ import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { McpResult } from '../answer';
 import { cutSource } from '../handlers/sourceRange';
-import type { AnswerObject } from '../json';
+import type { AnswerObject, JsonObject } from '../json';
 import {
-  addressFields,
-  failedAnswer,
-  failedEntry,
-  refusalAnswer,
-} from './answers';
+  identity,
+  outlineElements,
+  outlineStructure,
+  sourceObjectRecord,
+  structuredLocatedFailure,
+} from '../structuredAnswers';
+import { addressFields, failedEntry, refusalAnswer } from './answers';
 import type {
   CodeAnalyzer,
   ElementInterface,
@@ -121,7 +123,7 @@ export function keptElements(
 }
 
 /** The `kinds` view: each type with its count, each include with its count. */
-export function kindsView(outline: SourceOutline): AnswerObject {
+export function kindsView(outline: SourceOutline) {
   const types = new Map<string, number>();
   const includes = new Map<string, number>();
   for (const element of outline.elements) {
@@ -190,6 +192,8 @@ export interface OutlineIndexArgs extends OutlineViewArgs {
 
 /** The requested index window over the filtered outline, without reading interfaces. */
 export function outlineIndexAnswer(
+  object: SourceObject,
+  version: AdtReadVersion,
   outline: SourceOutline,
   args: OutlineIndexArgs,
   head: AnswerObject,
@@ -197,14 +201,29 @@ export function outlineIndexAnswer(
   const kept = keptElements(outline.elements, args);
   const offset = args.offset ?? 0;
   const end = Math.min(kept.length, offset + (args.limit ?? kept.length));
-  return answered({
-    ...head,
+  const window = kept.slice(offset, end);
+  const { elements, errors, totals } = outlineElements(object, outline, window);
+  const structured = outlineStructure({
+    object: sourceObjectRecord(object),
+    version,
     view: 'index',
-    total: kept.length,
+    elements,
+    errors,
+    totals: { ...totals, elements: kept.length },
     offset,
-    elements: kept.slice(offset, end).map(elementFields),
     ...(end < kept.length ? { next_offset: end } : {}),
   });
+  return answered(
+    {
+      ...head,
+      view: 'index',
+      total: kept.length,
+      offset,
+      elements: kept.slice(offset, end).map(elementFields),
+      ...(end < kept.length ? { next_offset: end } : {}),
+    },
+    structured,
+  );
 }
 
 /** The `parts` view of the kept elements, with the interfaces answered for them. */
@@ -254,8 +273,18 @@ export async function outlineViewAnswer(
   version: AdtReadVersion,
   head: AnswerObject,
 ): Promise<McpResult> {
-  if (args.view === 'kinds')
-    return answered({ ...head, view: 'kinds', ...kindsView(outline) });
+  if (args.view === 'kinds') {
+    const kinds = kindsView(outline);
+    const structured = outlineStructure({
+      object: sourceObjectRecord(object),
+      version,
+      view: 'kinds',
+      ...kinds,
+      totals: { items: 0, containers: 0, elements: outline.elements.length },
+      errors: [],
+    });
+    return answered({ ...head, view: 'kinds', ...kinds }, structured);
+  }
   const kept = keptElements(outline.elements, args);
   // An element with no interface (an event, a function module, most
   // informational ones) adds no request: the analyzer's interfaces sequence.
@@ -263,16 +292,35 @@ export async function outlineViewAnswer(
     version,
     outline,
   });
-  if (interfaces.kind !== 'ok') return failedAnswer(interfaces);
-  return answered({
-    ...head,
+  if (interfaces.kind !== 'ok')
+    return structuredLocatedFailure(
+      interfaces,
+      identity(object.type, object.name),
+    );
+  const projected = outlineElements(object, outline, kept, interfaces.value);
+  const structured = outlineStructure({
+    object: sourceObjectRecord(object),
+    version,
     view: 'parts',
-    ...partsView(kept, interfaces.value),
+    ...projected,
+    totals: { ...projected.totals, elements: kept.length },
   });
+  return answered(
+    {
+      ...head,
+      view: 'parts',
+      ...partsView(kept, interfaces.value),
+    },
+    structured,
+  );
 }
 
-function answered(payload: AnswerObject): McpResult {
+function answered(
+  payload: AnswerObject,
+  structuredContent: JsonObject,
+): McpResult {
   return {
+    structuredContent,
     isError: false,
     content: [{ type: 'text', text: JSON.stringify(payload) }],
   };

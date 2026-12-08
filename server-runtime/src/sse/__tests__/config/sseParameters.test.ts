@@ -494,6 +494,7 @@ describe('the YAML template and validation come from the table', () => {
         'shutdown-timeout',
         'sql-line-break',
         'state-idle-minutes',
+        'structured-content',
         'system-type',
       ].sort(),
     );
@@ -555,5 +556,69 @@ describe('the YAML template and validation come from the table', () => {
       assert.deepStrictEqual(exits, [1]);
       assert.equal(served, 0);
     });
+  });
+});
+
+describe('structured content startup option', () => {
+  it('defaults off and resolves CLI, environment and YAML in order', () => {
+    assert.equal(readSseConfig([], {}).structuredContent, false);
+    assert.equal(
+      readSseConfig(['--structured-content'], {}).structuredContent,
+      true,
+    );
+    assert.equal(
+      readSseConfig([], { MCP_STRUCTURED_CONTENT: 'true' }).structuredContent,
+      true,
+    );
+    assert.equal(
+      readSseConfig([], {}, { 'structured-content': true }).structuredContent,
+      true,
+    );
+    assert.equal(
+      readSseConfig(
+        ['--structured-content=false'],
+        { MCP_STRUCTURED_CONTENT: 'true' },
+        { 'structured-content': true },
+      ).structuredContent,
+      false,
+    );
+    assert.equal(
+      readSseConfig(
+        [],
+        { MCP_STRUCTURED_CONTENT: 'false' },
+        { 'structured-content': true },
+      ).structuredContent,
+      false,
+    );
+    assert.equal(
+      readSseConfig(
+        ['--structured-content='],
+        { MCP_STRUCTURED_CONTENT: '' },
+        { 'structured-content': true },
+      ).structuredContent,
+      true,
+    );
+    assert.equal(
+      readSseConfig([], {}, { 'structured-content': null }).structuredContent,
+      false,
+    );
+  });
+  it('refuses malformed flags and advertises their forms', () => {
+    assert.throws(
+      () => readSseConfig(['--structured-content=bad'], {}),
+      ParameterRefusal,
+    );
+    assert.throws(
+      () => readSseConfig([], { MCP_STRUCTURED_CONTENT: 'bad' }),
+      ParameterRefusal,
+    );
+    assert.throws(
+      () => readSseConfig([], {}, { 'structured-content': 'bad' }),
+      ParameterRefusal,
+    );
+    assert.ok(sseHelp().includes('--structured-content'));
+    assert.ok(
+      generateYamlConfigTemplate(SSE_PARAMETERS).includes('structured-content'),
+    );
   });
 });

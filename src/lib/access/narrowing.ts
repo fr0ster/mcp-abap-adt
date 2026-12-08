@@ -96,6 +96,7 @@ import {
 } from '../compact/sourceParts';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import type { VariantToolDefinition } from '../handlers/interfaces';
+import { compactGetOutputSchema } from '../structuredAnswers/compact';
 
 /** How a deny list narrows one compact tool. */
 export interface Narrowing {
@@ -139,6 +140,7 @@ function fixed(
   build: (values: readonly string[]) => {
     readonly description: string;
     readonly inputSchema: VariantToolDefinition['inputSchema'];
+    readonly outputSchema?: NonNullable<VariantToolDefinition['outputSchema']>;
   },
 ): Narrowing {
   return {
@@ -221,6 +223,13 @@ const NARROWING_LIST: readonly Narrowing[] = [
           coded: codes?.length !== 0,
           unnamed: allowUnnamed !== false,
         }),
+        outputSchema: compactGetOutputSchema(
+          members,
+          keptOf(COMPACT_MAIN_PROGRAMS[variant], values),
+          keptOf(HANDLER_GET_DRAFT_TYPES[variant], values),
+          codes ?? TABLE_CODES[variant],
+          allowUnnamed !== false,
+        ),
         inputSchema: compactGetSchemaFor(
           members,
           keptOf(COMPACT_MAIN_PROGRAMS[variant], values),

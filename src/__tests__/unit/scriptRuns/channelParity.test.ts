@@ -20,6 +20,7 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import * as z from 'zod';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type {
   AccessVerdict,
@@ -30,7 +31,9 @@ import { resetProcessLatchForTests, settled } from '../../../lib/activeTools';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { noopLogger } from '../../../lib/handlerLogger';
+import { HighLevelHandlersGroup } from '../../../lib/handlers/groups/HighLevelHandlersGroup';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import { defineTool } from '../../../lib/handlers/interfaces';
 import type { JsonObject } from '../../../lib/json';
 import { ownedConnections } from '../../../lib/ownedConnections';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
@@ -47,6 +50,11 @@ import {
   LiveSessionKeys,
   type SessionKey,
 } from '../../../lib/state/sessionKeys';
+import {
+  answerArm,
+  answerEnvelope,
+  projectedAnswer,
+} from '../../../lib/structuredAnswers';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import { clientOf } from '../backgroundRuns/harness';
@@ -55,6 +63,7 @@ import {
   deferred,
   type FakeChild,
   type FakeConnection,
+  realRunner,
   type Stand,
   sapConnection,
   stand,
@@ -82,6 +91,7 @@ type Outcome =
   | { readonly refused: string };
 
 interface Setup {
+  readonly structuredContent?: boolean;
   readonly tools: IScriptTools;
   /** The exporter's on its paths; the hosting server's on `createRegistry()`. */
   readonly accessChecks?: IAccessChecks;
@@ -161,12 +171,14 @@ async function channel(
   if (path === 'createRegistry()') {
     const exporter = new HandlerExporter({
       systemType: 'onprem',
+      structuredContent: setup.structuredContent ?? false,
       scriptRuns: { owner: s.owner, tools: setup.tools },
     });
     const server = new EmbeddableMcpServer({
       connection: startingDefault,
       freshConnection: factory(s, made),
       systemType: 'onprem',
+      structuredContent: setup.structuredContent ?? false,
       handlersRegistry: exporter.createRegistry(),
       ...(setup.accessChecks !== undefined
         ? { accessChecks: setup.accessChecks }
@@ -196,6 +208,7 @@ async function channel(
   }
   const exporter = new HandlerExporter({
     systemType: 'onprem',
+    structuredContent: setup.structuredContent ?? false,
     ...(setup.accessChecks !== undefined
       ? { accessChecks: setup.accessChecks }
       : {}),
@@ -976,6 +989,75 @@ describe('an embedder tool that never settles: no timeout, and the run never dep
         assert.equal(s.runner.children.length, 0, path);
       } finally {
         await on.close();
+      }
+    });
+  }
+});
+
+describe('structured library answers reach script IPC on every channel', () => {
+  for (const enabled of [false, true]) {
+    it('MCP switch ' + enabled, async (t) => {
+      const entry = defineTool(
+        {
+          name: 'GetClass',
+          description: 'Read a test value.',
+          inputSchema: z.object({ value: z.string() }),
+          outputSchema: answerEnvelope(
+            answerArm(z.object({ value: z.string() })),
+          ),
+        },
+        async (_context, args) =>
+          projectedAnswer(
+            args,
+            ({ value }) => ({
+              isError: false,
+              content: [{ type: 'text', text: value }],
+            }),
+            ({ value }) => ({ answer: { kind: 'answer', data: { value } } }),
+          ),
+      );
+      t.mock.method(HighLevelHandlersGroup.prototype, 'getHandlers', () => [
+        entry,
+      ]);
+      const value = 'text with escapes: \n"';
+      for (const path of PATHS) {
+        const s = stand({ runner: realRunner() });
+        const finished = new Promise<void>((resolve) => {
+          const finish = s.store.finish.bind(s.store);
+          s.store.finish = (key, handle, answer) => {
+            const kept = finish(key, handle, answer);
+            resolve();
+            return kept;
+          };
+        });
+        const on = await channel(path, s, {
+          tools: defaultScriptTools(),
+          structuredContent: enabled,
+        });
+        try {
+          const started = await on.tool('RunScript', {
+            script: 'return await mcp.call("GetClass", args);',
+            args: { value },
+          });
+          assert.ok('document' in started, JSON.stringify(started));
+          const handle = started.document.handle;
+          assert.equal(typeof handle, 'string');
+          await finished;
+          const result = await runOf(on, String(handle));
+          assert.equal(result.state, 'finished', JSON.stringify(result));
+          assert.deepEqual(
+            result.result,
+            {
+              content: [{ type: 'text', text: value }],
+              structuredContent: {
+                answer: { kind: 'answer', data: { value } },
+              },
+            },
+            path,
+          );
+        } finally {
+          await on.close();
+        }
       }
     });
   }

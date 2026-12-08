@@ -242,6 +242,7 @@ export async function launch(
     }),
     // --read-buffer, --read-buffer-mb: the buffer's bound, or none.
     readBuffer: config.readBuffer,
+    structuredContent: config.structuredContent,
     // --requests-in-flight: the consumer's bound; absent, one at a time.
     ...(config.requestsInFlight !== undefined && {
       requestsInFlight: config.requestsInFlight,

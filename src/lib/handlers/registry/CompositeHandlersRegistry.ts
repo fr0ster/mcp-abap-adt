@@ -7,6 +7,7 @@ import { listedTool } from '../../listedTool.js';
 import { isLongTool } from '../../longTools.js';
 import type { ListedPromptTool } from '../../prompts/types.js';
 import { isScriptRunTool } from '../../scriptRuns/tools.js';
+import type { StructuredContentOptions } from '../../structuredAnswers/registration';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import type {
   HandlerEntry,
@@ -84,8 +85,11 @@ export class CompositeHandlersRegistry<
    * It registers no prompt: `registerAbapPrompts(server, registry)` is the
    * opt-in.
    */
-  registerAllTools(server: McpServer): void {
-    this.registerGroups((group) => group.registerHandlers(server));
+  registerAllTools(
+    server: McpServer,
+    options: StructuredContentOptions = {},
+  ): void {
+    this.registerGroups((group) => group.registerHandlers(server, options));
   }
 
   /**
@@ -98,9 +102,10 @@ export class CompositeHandlersRegistry<
     this: CompositeHandlersRegistry<BaseHandlerGroup>,
     server: McpServer,
     callContext: CallContext,
+    options: StructuredContentOptions = {},
   ): void {
     this.registerGroups((group) =>
-      group.registerHandlersOnCall(server, callContext),
+      group.registerHandlersOnCall(server, callContext, options),
     );
   }
 
@@ -187,7 +192,11 @@ export class CompositeHandlersRegistry<
    * registry holds, which has no context to run on.
    * Note: This method is provided for compatibility, but it's recommended to use handler groups
    */
-  registerTool(server: McpServer, entry: HandlerEntry): void {
+  registerTool(
+    server: McpServer,
+    entry: HandlerEntry,
+    options: StructuredContentOptions = {},
+  ): void {
     const toolName = entry.toolDefinition.name;
     this.refuseDifferentVariants();
     const holder = this.handlerGroups.find((group) =>
@@ -198,7 +207,7 @@ export class CompositeHandlersRegistry<
     if (!(holder instanceof BaseHandlerGroup)) {
       throw new Error(REGISTER_TOOL_UNHELD_WORDS(toolName));
     }
-    holder.registerOneTool(server, entry);
+    holder.registerOneTool(server, entry, undefined, options);
   }
 
   /**

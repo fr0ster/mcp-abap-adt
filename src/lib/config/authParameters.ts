@@ -1319,6 +1319,17 @@ export const ENABLE_DATA_TOOLS_ROW: Parameter = {
   help: "Serves the tools that read business data: GetSqlQuery and GetTableContents (compact: HandlerGetData). true or false; off by default (an empty value counts as not given). SAP API Policy FAQ v1.3 (June 2026), Q33, says ADT APIs are not intended for reading application tables, exporting business data or running SQL against SAP systems. Whether to turn this on is the customer's decision.",
 };
 
+export const STRUCTURED_CONTENT_ROW: Parameter = {
+  key: 'structuredContent',
+  cli: '--structured-content',
+  env: 'MCP_STRUCTURED_CONTENT',
+  yaml: 'structured-content',
+  kind: 'flag',
+  default: false,
+  section: 'STRUCTURED CONTENT',
+  help: 'List output schemas and deliver structured tool answers over MCP. true or false; off by default.',
+};
+
 export const SQL_LINE_BREAK_CLI = '--sql-line-break';
 export const SQL_LINE_BREAK_ENV = 'SAP_SQL_LINE_BREAK';
 export const SQL_LINE_BREAK_YAML = 'sql-line-break';

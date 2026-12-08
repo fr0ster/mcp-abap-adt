@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import {
-  handleGetWhereUsed,
+  handleGetWhereUsed as readGetWhereUsed,
   TOOL_DEFINITION,
 } from '../../handlers/system/readonly/handleGetWhereUsed';
 import { DEFAULT_ADT_HEADERS } from '../../lib/adtHeaders/defaultPairs';
@@ -30,6 +30,12 @@ import * as clients from '../../lib/clients';
 import { okResponse, reading, whereUsedAnswer } from '../helpers/fakeClient';
 import { jsonAt, listedJson } from '../helpers/listedJson';
 import { stateSystemKind } from '../helpers/systemKind';
+import { checkedHandler } from './structuredAnswers/checkAnswer';
+
+const handleGetWhereUsed = checkedHandler(
+  TOOL_DEFINITION.outputSchema,
+  readGetWhereUsed,
+);
 
 /**
  * The where-used answer these cases assert is the one before `detail`:

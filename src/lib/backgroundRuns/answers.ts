@@ -7,12 +7,14 @@
 import type { HandlerContext } from '../../handlers/interfaces';
 import type { IAnswerSerializer } from '../answerSerializer';
 import { ServerRefusal } from '../auth/serverRefusal';
+import type { BackgroundStartedArm } from '../structuredAnswers/schemas';
 import type { BackgroundRunListing } from './contract';
 import type { BackgroundRunTools } from './port';
 import type { StartedBackgroundRun } from './run';
 import { runToolsOf } from './tools';
 
 export interface BackgroundAnswer {
+  structuredContent?: import('../json').JsonObject;
   isError?: true;
   content: Array<{ type: 'text'; text: string }>;
 }
@@ -39,9 +41,9 @@ export function answerBackgroundStarted(
   started: StartedBackgroundRun,
 ): BackgroundAnswer {
   const names = runToolsOf(started.tool);
-  return answers.json({
+  const data: BackgroundStartedArm['data'] = {
     run_handle: started.run_handle,
-    state: 'running',
+    state: 'running' as const,
     tool: started.tool,
     object: started.object,
     started_at: started.started_at,
@@ -49,7 +51,11 @@ export function answerBackgroundStarted(
       started.kind === 'read'
         ? `Started in the background on an ABAP session of its own; it runs until SAP answers. Read its answer with ${names.get} (run_handle): it is answered once, then removed. ${names.discard} cancels it while it runs.`
         : `Started in the background on an ABAP session of its own; it runs until SAP answers and cannot be stopped. Read its answer with ${names.get} (run_handle); it is kept until you remove it with ${names.discard}.`,
-  });
+  };
+  return {
+    ...answers.json(data),
+    structuredContent: { answer: { kind: 'background_started', data } },
+  };
 }
 
 /**
@@ -82,6 +88,9 @@ export async function answerBackgroundGet(
   return {
     ...(record.answer.isError === true ? { isError: true as const } : {}),
     content: [...header.content, ...record.answer.content],
+    ...(record.answer.structuredContent === undefined
+      ? {}
+      : { structuredContent: record.answer.structuredContent }),
   };
 }
 

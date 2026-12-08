@@ -103,6 +103,7 @@ export interface SseServerOptions {
    * is not a positive whole number is refused at construction.
    */
   readBuffer?: ReadBufferSettings | undefined;
+  structuredContent?: boolean | undefined;
   /**
    * Host to bind to (refused beside an external app)
    * @default "127.0.0.1"
@@ -294,6 +295,7 @@ export class SseServer {
   /** The corrected header pairs: the process's, shared by every stream's instance. */
   private readonly adtHeaderPairs = new AdtHeaderPairs();
   /** Makes each stream's instance its own read buffer (or none). */
+  private readonly structuredAnswersEnabled: boolean;
   private readonly makeReadBuffer: () => InstanceReadBuffer | false;
 
   constructor(
@@ -359,6 +361,7 @@ export class SseServer {
           };
     // The bound is refused here, at startup, rather than at a stream's GET.
     this.makeReadBuffer = readBufferMaker(opts?.readBuffer);
+    this.structuredAnswersEnabled = opts?.structuredContent === true;
   }
 
   /**
@@ -552,6 +555,7 @@ export class SseServer {
           envelopes?: InstanceEnvelopes;
           heldLocks: HeldLocks;
           readBuffer: InstanceReadBuffer | false;
+          structuredContent: boolean;
           adtHeaderPairs?: AdtHeaderPairs;
         },
       ) {
@@ -630,6 +634,7 @@ export class SseServer {
       heldLocks: new HeldLocks(),
       // The read buffer: this connection's instance's own, never shared.
       readBuffer: this.makeReadBuffer(),
+      structuredContent: this.structuredAnswersEnabled,
       adtHeaderPairs: this.adtHeaderPairs,
     });
   }

@@ -25,7 +25,6 @@ import { cutSource } from '../../../lib/handlers/sourceRange';
 import type { AnswerObject } from '../../../lib/json';
 import {
   addressFields,
-  failedAnswer,
   failedEntry,
   refusalAnswer,
 } from '../../../lib/sourceParts/answers';
@@ -39,6 +38,16 @@ import type {
   SourceObject,
   Target,
 } from '../../../lib/sourceParts/types';
+import {
+  GetSourcePartSchema,
+  type ItemError,
+  type LocatedSourcePart,
+  listingStructure,
+  locatedError,
+  sourceObjectRecord,
+  structuredLocatedFailure,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
@@ -50,6 +59,7 @@ export const TOOL_DEFINITION = {
     notes: [sourcePartTargets],
   }),
   inputSchema: z.object(SOURCE_PART_SHAPE),
+  outputSchema: GetSourcePartSchema,
 } as const;
 
 export type GetSourcePartArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
@@ -90,7 +100,7 @@ function targetOf(target: GetSourcePartArgs['targets'][number]): Target {
 function partEntry(
   part: LocatedPart,
   range: { start: number | undefined; end: number | undefined } | undefined,
-): AnswerObject | 'outside' {
+): Omit<z.infer<typeof LocatedSourcePart>, 'target_index'> | 'outside' {
   const count = part.lastLine - part.firstLine + 1;
   const start = range?.start ?? 1;
   const end = range?.end ?? count;
@@ -102,7 +112,7 @@ function partEntry(
   if (cut instanceof Error) return 'outside';
   return {
     kind: 'part',
-    address: addressFields(part.address),
+    address: { ...part.address, scope: [...part.address.scope] },
     include: part.include,
     text: cut.text,
     first_line: cut.start_line,
@@ -126,9 +136,25 @@ function partsAnswer(
       ? undefined
       : { start: args.start_line, end: args.end_line };
   const entries: AnswerObject[] = [];
-  for (const located of parts) {
+  const successes: z.infer<typeof LocatedSourcePart>[] = [];
+  const errors: ItemError[] = [];
+  const identity = sourceObjectRecord(object);
+  for (const [target_index, located] of parts.entries()) {
     if (located.kind !== 'ok') {
       entries.push(failedEntry(located));
+      const target = args.targets[target_index];
+      errors.push(
+        locatedError(
+          located,
+          {
+            object_type: identity.object_type,
+            object_name: identity.object_name,
+            ...(identity.parent === null ? {} : { parent: identity.parent }),
+            target_index,
+          },
+          target === undefined ? {} : target,
+        ),
+      );
       continue;
     }
     const entry = partEntry(located.value, range);
@@ -140,9 +166,24 @@ function partsAnswer(
         line_count: located.value.lastLine - located.value.firstLine + 1,
       });
     }
-    entries.push(entry);
+    successes.push({ ...entry, target_index });
+    entries.push({ ...entry, address: addressFields(located.value.address) });
   }
   return {
+    structuredContent: listingStructure({
+      answer: {
+        kind: 'answer',
+        data: {
+          object: identity,
+          version: args.version ?? 'active',
+          ...(object.type === 'FUGR/FF'
+            ? { function_group: object.group }
+            : {}),
+          parts: successes,
+          errors,
+        },
+      },
+    }),
     isError: false,
     content: [
       {
@@ -162,7 +203,7 @@ function partsAnswer(
   };
 }
 
-export async function handleGetSourcePart(
+async function readSourcePart(
   context: HandlerContext,
   args: GetSourcePartArgs,
 ) {
@@ -200,9 +241,37 @@ export async function handleGetSourcePart(
       args.targets.map(targetOf),
       { version: args.version ?? 'active' },
     );
-    if (located.kind !== 'ok') return failedAnswer(located);
+    if (located.kind !== 'ok')
+      return structuredLocatedFailure(located, {
+        object_type: object.type,
+        object_name: object.name,
+        ...(object.type === 'FUGR/FF'
+          ? { parent: sourceObjectRecord(object).parent ?? undefined }
+          : {}),
+      });
     return partsAnswer(args, object, located.value);
   } catch (thrown) {
     return answerThrown(thrown, ctx);
   }
+}
+
+export async function handleGetSourcePart(
+  context: HandlerContext,
+  args: GetSourcePartArgs,
+) {
+  const object = sourceObjectOf(args);
+  const target =
+    object instanceof Error
+      ? {
+          object_type: args.object_type,
+          object_name: args.object_name.toUpperCase() || null,
+        }
+      : sourceObjectRecord(object);
+  return withStructuredFailure(await readSourcePart(context, args), {
+    object_type: target.object_type,
+    object_name: target.object_name,
+    ...('parent' in target && target.parent !== null
+      ? { parent: target.parent }
+      : {}),
+  });
 }

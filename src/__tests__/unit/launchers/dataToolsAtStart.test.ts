@@ -21,6 +21,11 @@ import {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import {
+  CallToolResultSchema,
+  ListToolsResultSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+import * as z from 'zod';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
@@ -29,6 +34,12 @@ import { launch as launchSse } from '../../../../server-runtime/src/sse/launcher
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import {
+  BaseHandlerGroup,
+  defineTool,
+  type HandlerContext,
+} from '../../../lib/handlers';
+import { answerArm, answerEnvelope } from '../../../lib/structuredAnswers';
 import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 
@@ -100,14 +111,79 @@ const sapHeaders = () => ({
   'x-sap-password': PASSWORD,
 });
 
+const FRAME_TOOL = 'StructuredTest';
+class StructuredGroup extends BaseHandlerGroup {
+  protected groupName = 'StructuredTest';
+  getHandlers() {
+    return [
+      defineTool(
+        {
+          name: FRAME_TOOL,
+          description: 'Read a test value.',
+          inputSchema: z.object({}),
+          outputSchema: answerEnvelope(
+            answerArm(z.object({ value: z.string() })),
+          ),
+        },
+        async () => ({
+          content: [{ type: 'text', text: 'value' }],
+          structuredContent: {
+            answer: { kind: 'answer', data: { value: 'value' } },
+          },
+        }),
+      ),
+    ];
+  }
+}
+function withStructuredTool(set: ToolSet): ToolSet {
+  return {
+    ...set,
+    groups(context: HandlerContext, transport, served) {
+      return [
+        ...set.groups(context, transport, served),
+        new StructuredGroup(context),
+      ];
+    },
+  };
+}
+function checkStructured(
+  listed: ReturnType<typeof ListToolsResultSchema.parse>,
+  enabled: boolean | undefined,
+) {
+  if (enabled === undefined) return;
+  const tool = listed.tools.find((item) => item.name === FRAME_TOOL);
+  assert.ok(tool);
+  assert.equal(tool.outputSchema !== undefined, enabled);
+}
+
+function checkFrameCall(
+  result: ReturnType<typeof CallToolResultSchema.parse>,
+  enabled: boolean,
+) {
+  assert.notEqual(result.isError, true, JSON.stringify(result));
+  assert.deepEqual(result.content, [{ type: 'text', text: 'value' }]);
+  assert.equal('structuredContent' in result, enabled);
+  if (enabled)
+    assert.deepEqual(result.structuredContent, {
+      answer: { kind: 'answer', data: { value: 'value' } },
+    });
+}
+
 /** stdio: the launcher over an in-memory transport; the tool names it lists. */
-async function stdioNames(toolSet: ToolSet, flag: boolean): Promise<string[]> {
+async function stdioNames(
+  toolSet: ToolSet,
+  flag: boolean,
+  structured?: boolean,
+): Promise<string[]> {
   const config = readCoreConfig(
     [
       `--env-path=${envFile}`,
       `--auth-broker-path=${root}`,
       '--system-type=onprem',
       ...(flag ? [FLAG] : []),
+      ...(structured === undefined
+        ? []
+        : ['--structured-content=' + structured]),
     ],
     process.env,
     null,
@@ -120,7 +196,7 @@ async function stdioNames(toolSet: ToolSet, flag: boolean): Promise<string[]> {
   await launchStdio(
     config,
     {
-      toolSet,
+      toolSet: structured === undefined ? toolSet : withStructuredTool(toolSet),
       program: 'mcp-abap-adt',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/core',
@@ -140,7 +216,16 @@ async function stdioNames(toolSet: ToolSet, flag: boolean): Promise<string[]> {
   const client = new Client({ name: 'data-tools', version: '1' });
   await client.connect(clientSide);
   try {
-    return (await client.listTools()).tools.map((tool) => tool.name);
+    const listed = await client.listTools();
+    checkStructured(listed, structured);
+    if (structured !== undefined)
+      checkFrameCall(
+        CallToolResultSchema.parse(
+          await client.callTool({ name: FRAME_TOOL, arguments: {} }),
+        ),
+        structured,
+      );
+    return listed.tools.map((tool) => tool.name);
   } finally {
     await client.close().catch(() => undefined);
     edges.stdin.emit('end');
@@ -152,13 +237,20 @@ async function stdioNames(toolSet: ToolSet, flag: boolean): Promise<string[]> {
 }
 
 /** Streamable HTTP: the launcher on a free port; the tool names `tools/list` answers. */
-async function httpNames(flag: boolean): Promise<string[]> {
+async function httpNames(
+  flag: boolean,
+  structured?: boolean,
+  toolSet: ToolSet = fullToolSet,
+): Promise<string[]> {
   const config = readHttpConfig(
     [
       '--system-type=onprem',
       '--host=127.0.0.1',
       `--port=0`,
       ...(flag ? [FLAG] : []),
+      ...(structured === undefined
+        ? []
+        : ['--structured-content=' + structured]),
     ],
     process.env,
     null,
@@ -167,7 +259,7 @@ async function httpNames(flag: boolean): Promise<string[]> {
   const server = await launchHttp(
     config,
     {
-      toolSet: fullToolSet,
+      toolSet: structured === undefined ? toolSet : withStructuredTool(toolSet),
       program: 'mcp-abap-adt-http',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/http',
@@ -181,48 +273,87 @@ async function httpNames(flag: boolean): Promise<string[]> {
   assert.ok(server !== undefined, `the HTTP launcher exited: ${exits}`);
   const port = boundPort(server);
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/mcp/stream/http`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        ...sapHeaders(),
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
-    });
-    const raw = await response.text();
-    assert.equal(response.status, 200, raw);
-    const json = raw.startsWith('{')
-      ? raw
-      : (raw
-          .split('\n')
-          .find((line) => line.startsWith('data: '))
-          ?.slice('data: '.length) ?? '');
-    const body: unknown = JSON.parse(json);
-    assert.ok(typeof body === 'object' && body !== null && 'result' in body);
-    const result: unknown = body.result;
-    assert.ok(
-      typeof result === 'object' && result !== null && 'tools' in result,
-    );
-    const tools: unknown = result.tools;
-    assert.ok(Array.isArray(tools));
-    return tools.map((tool: unknown) => {
-      assert.ok(typeof tool === 'object' && tool !== null && 'name' in tool);
-      return String(tool.name);
-    });
+    const rpc = async (method: string, params?: object, handle?: string) => {
+      const response = await fetch(
+        'http://127.0.0.1:' + port + '/mcp/stream/http',
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            ...sapHeaders(),
+            ...(handle === undefined ? {} : { 'x-mcp-state-handle': handle }),
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        },
+      );
+      const raw = await response.text();
+      assert.equal(response.status, 200, raw);
+      const json = raw.startsWith('{')
+        ? raw
+        : (raw
+            .split('\n')
+            .find((line) => line.startsWith('data: '))
+            ?.slice('data: '.length) ?? '');
+      return z.object({ result: z.json() }).parse(JSON.parse(json)).result;
+    };
+    const listed = ListToolsResultSchema.parse(await rpc('tools/list'));
+    checkStructured(listed, structured);
+    if (structured !== undefined) {
+      checkFrameCall(
+        CallToolResultSchema.parse(
+          await rpc('tools/call', { name: FRAME_TOOL, arguments: {} }),
+        ),
+        structured,
+      );
+      const open = listed.tools.some((tool) => tool.name === 'HandlerSession')
+        ? { name: 'HandlerSession', arguments: { action: 'open' } }
+        : { name: 'SessionOpen', arguments: {} };
+      const opened = CallToolResultSchema.parse(await rpc('tools/call', open));
+      assert.notEqual(opened.isError, true);
+      const header = opened.content[0];
+      assert.ok(header?.type === 'text');
+      const { state_handle } = z
+        .object({ state_handle: z.string() })
+        .parse(JSON.parse(header.text));
+      checkStructured(
+        ListToolsResultSchema.parse(
+          await rpc('tools/list', undefined, state_handle),
+        ),
+        structured,
+      );
+      checkFrameCall(
+        CallToolResultSchema.parse(
+          await rpc(
+            'tools/call',
+            { name: FRAME_TOOL, arguments: {} },
+            state_handle,
+          ),
+        ),
+        structured,
+      );
+    }
+    return listed.tools.map((tool) => tool.name);
   } finally {
     await server.stop();
   }
 }
 
 /** SSE: the launcher on a free port; the tool names its stream lists. */
-async function sseNames(flag: boolean): Promise<string[]> {
+async function sseNames(
+  flag: boolean,
+  structured?: boolean,
+  toolSet: ToolSet = fullToolSet,
+): Promise<string[]> {
   const config = readSseConfig(
     [
       '--system-type=onprem',
       '--sse-host=127.0.0.1',
       `--sse-port=0`,
       ...(flag ? [FLAG] : []),
+      ...(structured === undefined
+        ? []
+        : ['--structured-content=' + structured]),
     ],
     process.env,
     null,
@@ -231,7 +362,7 @@ async function sseNames(flag: boolean): Promise<string[]> {
   const server = await launchSse(
     config,
     {
-      toolSet: fullToolSet,
+      toolSet: structured === undefined ? toolSet : withStructuredTool(toolSet),
       program: 'mcp-abap-adt-sse',
       version: '0.0.0-test',
       packageName: '@mcp-abap-adt/sse',
@@ -259,7 +390,16 @@ async function sseNames(flag: boolean): Promise<string[]> {
         },
       }),
     );
-    return (await client.listTools()).tools.map((tool) => tool.name);
+    const listed = await client.listTools();
+    checkStructured(listed, structured);
+    if (structured !== undefined)
+      checkFrameCall(
+        CallToolResultSchema.parse(
+          await client.callTool({ name: FRAME_TOOL, arguments: {} }),
+        ),
+        structured,
+      );
+    return listed.tools.map((tool) => tool.name);
   } finally {
     await client.close().catch(() => undefined);
     await server.stop();
@@ -316,4 +456,23 @@ describe('the SSE launcher', () => {
   it('serves none of them without it', async () => {
     assert.deepEqual(dataIn(await sseNames(false), FULL_DATA), []);
   });
+});
+
+describe('structured content launcher wiring', () => {
+  for (const [name, toolSet] of [
+    ['full', fullToolSet],
+    ['compact', compactToolSet],
+  ] as const) {
+    for (const enabled of [false, true]) {
+      it(name + ' stdio ' + enabled, async () => {
+        await stdioNames(toolSet, false, enabled);
+      });
+      it(name + ' HTTP ' + enabled, async () => {
+        await httpNames(false, enabled, toolSet);
+      });
+      it(name + ' SSE ' + enabled, async () => {
+        await sseNames(false, enabled, toolSet);
+      });
+    }
+  }
 });

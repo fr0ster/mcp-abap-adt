@@ -25,6 +25,7 @@
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { type AnswerContext, answer, type McpResult } from '../answer';
+import type { JsonObject } from '../json';
 import type { AdtReading } from '../strategies/reading';
 import { return_error } from '../utils';
 import type { ReadPart } from './readPart';
@@ -156,18 +157,27 @@ export async function answerSourceRead<R>(
   range: SourceRange | undefined,
   call: () => Promise<IAdtResponse<AdtReading<string>, IAdtError>>,
   answerOf: (source: string, cut: SourceCut | undefined) => R,
+  structure?: (raw: string, cut: SourceCut | undefined) => JsonObject,
 ): Promise<McpResult> {
   let outside: Error | undefined;
+  let structuredContent: JsonObject | undefined;
   const answered = await answer(ctx, call, (reading) => {
-    if (range === undefined) return answerOf(reading.raw, undefined);
+    if (range === undefined) {
+      structuredContent = structure?.(reading.raw, undefined);
+      return answerOf(reading.raw, undefined);
+    }
     const cut = cutSource(reading.raw, range);
     if (cut instanceof Error) {
       outside = cut;
       return cut.message;
     }
+    structuredContent = structure?.(reading.raw, cut);
     return answerOf(cut.text, cut);
   });
-  return outside === undefined ? answered : return_error(outside);
+  if (outside !== undefined) return return_error(outside);
+  return answered.isError || structuredContent === undefined
+    ? answered
+    : { ...answered, structuredContent };
 }
 
 /** The range answered beside the lines: nothing when the whole source was asked. */

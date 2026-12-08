@@ -115,3 +115,19 @@ describe('embedderAnswer', () => {
     assert.deepEqual(Object.keys(answer.content[0] ?? {}), ['type', 'text']);
   });
 });
+
+it('embedder answer keeps a structured JSON object and refuses invalid fields', () => {
+  const answer = {
+    content: [{ type: 'text', text: 'legacy' }],
+    structuredContent: { records: [{ count: 1, text: 'a' }] },
+  };
+  assert.deepEqual(embedderAnswer('t', answer), answer);
+  assert.deepEqual(
+    embedderAnswer('t', { ...answer, structuredContent: { count: Infinity } }),
+    refusalOf('t'),
+  );
+  assert.deepEqual(
+    embedderAnswer('t', { ...answer, structuredContent: [] }),
+    refusalOf('t'),
+  );
+});

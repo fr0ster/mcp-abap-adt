@@ -283,6 +283,7 @@ export interface EmbeddableMcpServerBaseOptions {
    * user's instances. Absent: no buffer, every read is whole.
    */
   readBuffer?: ReadBufferScope;
+  structuredContent?: boolean;
 
   /**
    * Logger instance
@@ -576,6 +577,7 @@ export class EmbeddableMcpServer extends BaseMcpServer {
         liveSessionKeys: options.liveSessionKeys,
       }),
       // The session's scope when the embedder gives one; else no buffer.
+      structuredContent: options.structuredContent,
       ...(options.readBuffer !== undefined
         ? { readBufferScope: options.readBuffer }
         : { readBuffer: false as const }),

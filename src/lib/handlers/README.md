@@ -209,3 +209,32 @@ class McpServer {
 - Support for handler group plugins
 - Handler group validation and conflict detection
 - Performance metrics per handler group
+
+## Structured answers
+
+A tool may declare an optional Zod 4 object `outputSchema` beside its input schema. A variant may override it. The root (`@mcp-abap-adt/lib`) and handlers (`@mcp-abap-adt/lib/handlers`) exports
+provide shared answer schemas, `answerArm`, `answerEnvelope`, `outputJsonSchema`
+(output-side draft-7), `scriptEligible` (existing script-call eligibility, not
+changed by the output contract), and paired projection helpers. Inspect
+`entry.toolDefinition.outputSchema` on a public handler entry; if present,
+`outputJsonSchema(schema)` produces the JSON Schema without private dist imports. Direct entries and script calls retain `structuredContent` independently of MCP delivery.
+
+Use `projectedAnswer` or `answerWithStructure` with two projections of the same typed reading; never derive records from serialized content. `typedFailurePayload` retrieves a safe failure's original payload and `itemError` / `structuredFailure` construct the error arm. Uncoded plain failures use `read_failed`. The frame alone does not project individual ADT tools.
+Success is `{ answer: { kind: "answer", data: ... } }`; raw-capable tools have
+a `kind: "raw"` arm for original document text or ordered wire responses.
+Whole-call failures keep `isError: true` with `kind: "error"` and typed errors;
+partial failures remain in the success data's errors with target indices as
+applicable. SDK failures before the callback may remain content-only. Use the
+[record and total semantics](../../../docs/user-guide/AVAILABLE_TOOLS.md#structured-answers)
+for listings rather than interpreting rendered text.
+
+For plain registration pass `{ structuredContent: true }` to the registry or group; for `HandlerExporter.registerOnServer` use the exporter's constructor option. A registry passed to an embeddable server uses that server's option. All default to false. With delivery off neither the standard output schema nor structured content is exposed through MCP. With it on, the SDK validates the paired schema and successful answer. Recorded and background acknowledgments have explicit arms; retrieval tools retain associated structured results without changing legacy text.
+
+The compact read contracts add an `operation` literal to the inner answer. It
+is the action for `HandlerSystem`, the dispatched member and part (such as
+`TABLE.source`) or address/run part for `HandlerGet`, and `targets`, `kinds`,
+`parts` or `index` for `HandlerGetPartial`. Successful routes outside the
+structured migration carry only `kind: 'unstructured'` and their operation;
+their text is still the substantive answer. The listed union is narrowed with
+the served routes. A background or recording acknowledgment retains its own
+kind and payload; the completed read carries the operation.

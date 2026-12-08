@@ -46,6 +46,7 @@ export type RawPart = {
 
 /** The answer of one recorded call, by its number: the tool's answer its handler built from its parts. */
 export type BatchAnswer = {
+  structuredContent?: import('../json').JsonObject;
   number: number;
   content: CallToolResult['content'];
   isError?: true;
@@ -55,6 +56,7 @@ export type BatchAnswer = {
 
 /** The batch end's own error, as it answered it: what every number of its batch answers. */
 export type BatchFailure = {
+  structuredContent?: import('../json').JsonObject;
   content: CallToolResult['content'];
   isError?: boolean;
 };
@@ -318,10 +320,11 @@ export class InstanceBatch implements StatePart {
     if (kept === undefined) return undefined;
     if ('numbers' in kept) {
       if (!kept.numbers.has(n)) return undefined;
-      const { content, isError } = kept.failure;
+      const { content, isError, structuredContent } = kept.failure;
       return Promise.resolve({
         number: n,
         content,
+        ...(structuredContent === undefined ? {} : { structuredContent }),
         ...(isError === true ? { isError: true as const } : {}),
       });
     }

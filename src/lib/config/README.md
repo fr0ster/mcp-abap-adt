@@ -89,3 +89,13 @@ the validator refuses a secret- or session-looking key.
 The launcher of `@mcp-abap-adt/core` maps a `CoreConfig` to an `IAuthBrokerFactoryConfig`
 (`factoryConfigFrom`), passing the browser strategy explicitly. See
 `server-runtime/src/stdio/auth/brokerFactory/UNIFIED_BROKER_LOGIC.md`.
+
+`STRUCTURED_CONTENT_ROW` is shared by all transport parameter tables:
+`--structured-content` / `MCP_STRUCTURED_CONTENT` / `structured-content`, a flag
+defaulting to false. CLI wins over environment, then YAML; explicit false wins,
+blank/null count as not given and malformed values refuse startup. The generated
+help and YAML template come from this row (no separate static copies). The readers
+resolve it to `structuredContent` and launchers pass it to the MCP registration
+boundary. Off omits both the listed output schema and the structured MCP result;
+direct and script calls retain structured answers. It is not a destination or a
+session setting.

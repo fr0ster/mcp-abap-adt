@@ -79,6 +79,7 @@ import type { SapAnswerStrategy } from '../search-source/readFailure.js';
 import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
 import { stateLoggerOf } from '../state/InstanceState.js';
 import { LiveSessionKeys, type SessionKey } from '../state/sessionKeys.js';
+import { registerStructuredTool } from '../structuredAnswers/registration';
 import { statedSystemKind } from '../systemKind.js';
 import { plainToolAnswer } from '../toolResult.js';
 import { readOnlyToolNames } from '../toolSet.js';
@@ -286,6 +287,7 @@ interface ExporterScriptRuns {
  * Options for creating handler exporter
  */
 export interface HandlerExporterOptions extends ToolActionPolicy {
+  structuredContent?: boolean;
   /**
    * The logger of the handlers' context: the handlers `getHandlerEntries()`
    * hands out run with it, over the embedder's context logger, and a plain
@@ -540,6 +542,7 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
  * ```
  */
 export class HandlerExporter {
+  private readonly structuredContent: boolean;
   private readonly logger: Logger;
   private readonly filterImplicitGroups: (
     groups: IHandlerGroup[],
@@ -584,6 +587,7 @@ export class HandlerExporter {
   private readonly scriptRunGroups: BaseHandlerGroup[];
 
   constructor(options?: HandlerExporterOptions) {
+    this.structuredContent = options?.structuredContent === true;
     this.logger = options?.logger ?? noopLogger;
     this.statedLogger = options?.logger;
     this.sapAnswerStrategy = options?.sapAnswerStrategy;
@@ -1349,6 +1353,7 @@ export class HandlerExporter {
     new CompositeHandlersRegistry(this.handlerGroups).registerAllToolsOnCall(
       server,
       callContext,
+      { structuredContent: this.structuredContent },
     );
     if (this.scriptRuns !== undefined) {
       this.registerScriptTools(server, callContext, this.scriptRuns);
@@ -1416,13 +1421,16 @@ export class HandlerExporter {
           : async (args) => wrapped.call(await callContext(), args);
       try {
         registered.push(
-          server.registerTool(
+          registerStructuredTool(
+            server,
             entry.toolDefinition.name,
             {
               description: listed.description,
               inputSchema: listed.inputSchema,
+              outputSchema: listed.outputSchema,
               ...listed.search,
             },
+            this.structuredContent,
             (args: ToolArgs, extra) =>
               runWithRequestSignal(extra.signal, async () => {
                 try {

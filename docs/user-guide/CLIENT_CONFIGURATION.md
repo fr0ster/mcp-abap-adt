@@ -571,6 +571,20 @@ where it shows server prompts:
 The prompt's answer is an instruction for the model; the model then calls the tools of the same
 binary. A client with no prompt support lists the tools as before. See [PROMPTS.md](PROMPTS.md).
 
+## Structured answer delivery
+
+Use the server-start flag `--structured-content`, environment variable
+`MCP_STRUCTURED_CONTENT=true`, or YAML `structured-content: true` to enable
+standard MCP output schemas and their paired structured answers. The default is
+false: neither `outputSchema` is listed nor `structuredContent` sent over MCP.
+CLI takes precedence over environment, which takes precedence over YAML. Explicit
+false disables delivery; blank/null count as not given, and malformed values refuse
+startup. The option is common to all transports and tool sets, not a header or
+session override. Direct library calls and scripts retain structured answers
+independently of this option; the legacy content is unchanged in either mode.
+
+See [the covered tools and compact routes](AVAILABLE_TOOLS.md#structured-answers).
+
 ## Related Documentation
 
 - [Installation Guide](../installation/INSTALLATION.md)

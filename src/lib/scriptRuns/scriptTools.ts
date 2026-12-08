@@ -3,7 +3,7 @@
  * default, and the check of an embedder tool's answer (spec §2).
  */
 import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
-import type { JsonObject, JsonValue } from '../json';
+import { isStrictJsonObject, type JsonObject, type JsonValue } from '../json';
 import { readSafely } from '../readSafely';
 import type { Awaitable } from './contract';
 
@@ -104,7 +104,13 @@ export function embedderAnswer(tool: string, raw: unknown): ScriptToolAnswer {
     entries.push({ type: 'text', text });
   }
   const isError = readSafely(raw, 'isError');
-  if (isError === true) return { content: entries, isError: true };
-  if (isError !== undefined) return refusal(tool);
-  return { content: entries };
+  if (isError !== undefined && isError !== true) return refusal(tool);
+  const structured = readSafely(raw, 'structuredContent');
+  if (structured !== undefined && !isStrictJsonObject(structured))
+    return refusal(tool);
+  return {
+    content: entries,
+    ...(isError === true ? { isError: true as const } : {}),
+    ...(structured === undefined ? {} : { structuredContent: structured }),
+  };
 }

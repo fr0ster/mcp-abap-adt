@@ -52,6 +52,7 @@ import type { SessionKey, SessionScopedStore } from '../state/sessionKeys';
  * content then the fixed words of the cancel).
  */
 export interface BackgroundRunAnswer {
+  readonly structuredContent?: import('../json').JsonObject;
   readonly content: ReadonlyArray<{ type: 'text'; text: string }>;
   readonly isError?: true;
   readonly cancelled?: true;

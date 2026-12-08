@@ -74,6 +74,7 @@ import {
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import type { McpResult } from '../../../../lib/answer';
+import { isStrictJsonObject } from '../../../../lib/json';
 import { clientTransport } from '../../../helpers/clientTransport';
 import { repositoryRoot } from '../../../helpers/repoRoot';
 import { getTestDestination } from '../authHelpers';
@@ -385,6 +386,9 @@ export class McpSession {
     );
     return {
       isError: result.isError === true,
+      ...(isStrictJsonObject(result.structuredContent)
+        ? { structuredContent: result.structuredContent }
+        : {}),
       content: result.content.flatMap((item) =>
         item.type === 'text'
           ? [{ type: 'text' as const, text: item.text }]
@@ -937,18 +941,28 @@ function parentLogOn(kind: ConfiguredSystemKind): () => Promise<void> {
  * The hard-mode server of the test config, always guarded: the stdio binary
  * of `set`, the Streamable HTTP binary of `set` (`launch_http`), or a server
  * already running (`http_url`, `sse_url`) whose answers are read the same
- * way.
+ * way. A contract test of stdio launch flags may explicitly select stdio
+ * independently of the configured transport.
  */
 export async function createHardModeClient(
   set: HardModeSet,
   cfg: TestConfig = loadTestConfig(),
+  stdioFlags: readonly string[] = [],
+  transportOverride?: 'stdio',
 ): Promise<HardModeClient> {
   const hard = getHardModeConfig(cfg);
   const kind = launchKind(cfg);
   const logOn = parentLogOn(kind);
-  if (hard.transport === 'stdio') {
-    return launchStdio({ set, kind, args: destinationArgs(hard, cfg), logOn });
+  if (transportOverride === 'stdio' || hard.transport === 'stdio') {
+    return launchStdio({
+      set,
+      kind,
+      args: [...destinationArgs(hard, cfg), ...stdioFlags],
+      logOn,
+    });
   }
+  if (stdioFlags.length !== 0)
+    throw new Error('Launch flags require stdio hard mode');
   if (hard.transport === 'http' && hard.launch_http) {
     return launchHttp({
       set,

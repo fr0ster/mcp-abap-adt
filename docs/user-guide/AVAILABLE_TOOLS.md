@@ -22,6 +22,18 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 - read envelopes (collect independent read calls under an `envelope_handle`, send them together, get every result by its number; see [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)): `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope` and `ListReadEnvelopes`, in every binary on this page; each read an envelope admits declares the optional `envelope_handle` and its description ends with one sentence about it. Compact batch mode (`HandlerBatch`) is the compact binaries'. The debugger batch of the full binaries is in the [Debug Group](#debug-group): `DebugBatchBegin`, `DebugBatchEnd`, and `DebugBatchAnswers`, which reads its answers
 - compact -> [the compact package](../../compact/README.md): `mcp-abap-adt-compact` and `mcp-abap-adt-compact-ro` (and `-compact-http`, `-compact-sse`, each with its `-ro`)
 
+## Structured answers
+
+The tools marked **Structured answer** below have a public Zod output schema. Direct handler calls and scripts always receive their structured value alongside unchanged legacy `content`. For MCP clients, opt in at server start with `--structured-content` (`MCP_STRUCTURED_CONTENT=true`, YAML `structured-content: true`). Default false: neither `outputSchema` is listed nor `structuredContent` sent over MCP. When enabled, both are delivered together for the covered tools. See [SCRIPT_RUNS.md](SCRIPT_RUNS.md) and [CLI_OPTIONS.md](CLI_OPTIONS.md).
+
+Read `structuredContent.answer`: `kind: "answer"` has typed `data`; `kind: "error"` has `errors` and the call fails as before. Partial failures stay in the data's `errors` (with per-target indices where applicable). SDK protocol failures may be content-only. Where supported, `kind: "raw"` carries the original `data.document` or ordered `data.responses` (status and body), not normalized records. Background and recording acknowledgments have their own kinds; the completed result retains its data.
+
+Listing records have `object_type` (the returned ADT code, not a search alias), `object_name`, `package` (containing package), `parent` (immediate known enclosing identity), `role` and optional `uri` and `tech_name`. Unknown identity fields are null, not guessed. Compare type, name, package and parent, using URI/technical name where needed; prefer resolved URI. Occurrences may repeat an identity. `role: "result"` identifies an actual returned item; `role: "container"` identifies a grouping or unloaded node, not another result. A package found in a search is a result. Node IDs are not object names.
+
+`totals.items` counts emitted result records, not distinct objects; `totals.containers` counts emitted container records. Optional totals are absent when unknown/not applicable: `references_sap` is SAP's reported count; `references_returned` counts selected references before snippet expansion; `usage_rows` counts emitted usage rows; `snippets_absent` counts requested references omitted by SAP; `not_loaded` counts unloaded nodes, not objects; `elements` counts selected outline elements before paging. Keep totals per query/package, not a sum of distinct objects.
+
+**Compact parity:** `HandlerSystem.search_object` / `where_used`, `HandlerGet` TABLE/CLASS `source`, `metadata`, `size`, PACKAGE `contents`, and `node_structure` (shared node listing with `GetNodeStructureLow`), and `HandlerGetPartial` `targets` / `kinds` / `parts` / `index` expose equivalent structured data for the corresponding reads. The inner answer adds an `operation` identifying the dispatched route (such as `TABLE.source`). Other successful mixed-tool routes have `kind: "unstructured"` and `operation`; their substantive answer remains the legacy content. Schemas reflect the served variant and allowed routes.
+
 ## Navigation
 
 - [Read-Only Group](#read-only-group)
@@ -691,6 +703,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Source:** `src/handlers/class/high/handleGetClass.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Structured answer:** `data.object`, `class_name`, `version` and `part` identify the read. Source returns `source_part` and whole-include `line_count`; metadata retains the XML and package when known; size returns include, bytes, lines, hash and optional ETag, without source text. Source ranges have inclusive one-based lines in the include; empty or unknown bounds are null. The SHA-256 hash covers the whole include exactly as received, even for a range.
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
@@ -1686,6 +1700,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 **Source:** `src/handlers/package/readonly/handleGetPackageContents.ts`
 
+**Structured answer:** `data.packages` preserves requested package order; each listing carries actual containing packages, parent identities, descriptions when requested and unloaded nodes marked as containers. Walks do not invent objects for traversal-only packages.
+
 **Parameters:**
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself. Over Streamable HTTP without the state_handle of a long session the default is false, and true is refused.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
@@ -1813,6 +1829,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 **Source:** `src/handlers/search/readonly/handleGetObjectsByType.ts`
 
+**Structured answer:** `data.parent`, `node_id`, `items`, `totals` and `errors` describe the requested node. Both parsed and backward-compatible raw formats have the same structured listing; child and unloaded nodes are containers; actual objects, including nameless entries, are results without invented identities.
+
 **Parameters:**
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `format` (string, optional) - [read-only] Output format: 'parsed' (default). 'raw' is accepted for backward compatibility and answers the same TSV.
@@ -1846,6 +1864,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Description:** [read-only] Finds ABAP repository objects by name or name pattern, of any type or of one: classes (CLAS), programs (PROG), tables (TABL), interfaces (INTF) and every other kind. Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/search/readonly/handleSearchObject.ts`
+
+**Structured answer:** `data.query`, `items`, `totals` and `errors` describe returned hits, including package hits. Medium/full also retain the whole parsed document (or original text), not just the canonical hits; raw retains the original document.
 
 **Parameters:**
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself. Over Streamable HTTP without the state_handle of a long session the default is false, and true is refused.
@@ -1933,6 +1953,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view.
 
 **Source:** `src/handlers/source/readonly/handleGetSourcePart.ts`
+
+**Structured answer:** `data.object`, `version`, `parts` and `errors` retain the root and per-target results. Pass an outline's exact ref or address (one per target); each part contains `target_index` (zero-based), address, include, inclusive one-based absolute bounds, text, whole-include line count and SHA-256 hash, sharing information and optional ETag. Relative `start_line`/`end_line` are separate from absolute bounds. Per-target errors preserve indices; failures do not produce synthetic parts.
 
 **Parameters:**
 - `end_line` (integer, optional) - Inclusive last element-relative line.
@@ -2092,6 +2114,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 
 **Source:** `src/handlers/system/readonly/handleGetObjectOutline.ts`
 
+**Structured answer:** `data.object`, `version`, `view`, totals and errors identify the outline. Standard items carry element type/name, enclosing scope, parent and source positions; lines are one-based, columns zero-based, end positions exclusive. Full also retains the whole outline. The `kinds` view counts types and includes; `parts` returns elements and interface entries; `index` returns paged elements with offsets. Readable elements can supply the exact `ref` and/or `address` for GetSourcePart; keep scope, include, side and occurrence intact. Interface statements without the whole include have a null source hash.
+
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `element_name` (string, optional) - Exact element name or * mask, case ignored.
@@ -2188,8 +2212,10 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Answer:** `terse` (default) is TSV: a `# total N` line, then the tab-separated header `type name element uri usage` and one row per usage, grouped under `# package P` lines. Read the columns by the header, never by position: `element` (and, with `in_object`, `code`) were added in 24.2.1, and a column may be added again.
 - A usage inside a method or a section of a class (SAP lists it with no type, the class only as its `parentUri`) is written under a `# in TYPE NAME` line that names the class by its type (`CLAS/OC`) and name, once per class, after the plain rows of its package; each row under it carries the method or section in `element` and its `usage`. The line holds until the next `# in` or `# package` line. The class is the node of the same answer at that `parentUri`, by the type SAP lists it with; a reference SAP leaves unresolved keeps its plain row. A program's usage names the program: SAP names no FORM.
 - `uri` is filled only for a reference SAP lists without a name, or without a type and with no node of the answer at its `parentUri`: such a row is answered as SAP gave it, its type empty, its URI telling where it is.
-- **`in_object`** (type and name of one using object, as the answer names it) answers that object's usages only, each with the source line it is on in a `code` column, trimmed (`DATA: lv_test TYPE ZMCP_SHR_DTEL.`), one row per line, after a `# in_object TYPE NAME: N usage(s)` line (`0 usage(s)` when it uses nothing, no error). The lines are read with one `usageSnippets` request over exactly that object's usages, as Eclipse reads them for the node opened; where a line's position names a method and the usage names none, that method is its `element`; a usage not in code has no line; a usage SAP's answer leaves out is counted on a `# no_snippet_sent N usage(s)` line (`snippets_absent: true` at medium and full). The type and the name may not be blank. Call it once per using object whose code is wanted; it is taken with one object, not with `objects`, and is not recorded in batch mode. A refused or unreadable `usageSnippets` read is the call's failure (step `read where-used code lines`).
+- **`in_object`** (type and name of one using object, as the answer names it) answers that object's usages only, each with the source line it is on in a `code` column, trimmed (`DATA: lv_test TYPE <data_element>.`), one row per line, after a `# in_object TYPE NAME: N usage(s)` line (`0 usage(s)` when it uses nothing, no error). The lines are read with one `usageSnippets` request over exactly that object's usages, as Eclipse reads them for the node opened; where a line's position names a method and the usage names none, that method is its `element`; a usage not in code has no line; a usage SAP's answer leaves out is counted on a `# no_snippet_sent N usage(s)` line (`snippets_absent: true` at medium and full). The type and the name may not be blank. Call it once per using object whose code is wanted; it is taken with one object, not with `objects`, and is not recorded in batch mode. A refused or unreadable `usageSnippets` read is the call's failure (step `read where-used code lines`).
 - `medium` is JSON, one object per row: an element usage carries the class's `type` and `name` with `element` beside them, every row `package_name`, `responsible`, `usage_information` (and with `in_object` its `code`), and `uri` only where terse shows it. `full` keeps SAP's fields as they came (`name`, `type`, `uri`, …) and adds `parent_uri`, `object_identifier`, for an element usage `parent_type`, `parent_name`, `parent_package` and `element`, and with `in_object` SAP's `snippets` (each line's `uri` with its position, `content` as SAP sent it, `matches`).
+
+**Structured answer:** `data.queries` preserves requested target order with items, totals, errors and scope filters per query. Usage rows carry the resolved using object and separate `element`, original reference fields and `usage_information` where supplied (an empty value still marks a usage). Terse omits pure container nodes; medium includes them; both expand snippets when requested; full preserves one record per reference with snippets. SAP reference counts are not object counts.
 
 **Parameters:**
 - `background` (boolean, optional) - Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself. Over Streamable HTTP without the state_handle of a long session the default is false, and true is refused.
@@ -2372,6 +2398,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Source:** `src/handlers/table/high/handleGetTable.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Structured answer:** `data.object`, `table_name`, `version` and `part` identify the read. Source returns `source_part` and whole-include `line_count`; metadata retains the XML and package when known; size returns include, bytes, lines, hash and optional ETag, without source text. Source ranges have inclusive one-based lines in the include; empty or unknown bounds are null. The SHA-256 hash covers the whole include exactly as received, even for a range.
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
@@ -3071,6 +3099,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Source:** `src/handlers/class/high/handleGetClass.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Structured answer:** `data.object`, `class_name`, `version` and `part` identify the read. Source returns `source_part` and whole-include `line_count`; metadata retains the XML and package when known; size returns include, bytes, lines, hash and optional ETag, without source text. Source ranges have inclusive one-based lines in the include; empty or unknown bounds are null. The SHA-256 hash covers the whole include exactly as received, even for a range.
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
@@ -5317,6 +5347,8 @@ The binary fixes its tool set (19.0.0); there is no `--exposition`.
 **Source:** `src/handlers/table/high/handleGetTable.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Structured answer:** `data.object`, `table_name`, `version` and `part` identify the read. Source returns `source_part` and whole-include `line_count`; metadata retains the XML and package when known; size returns include, bytes, lines, hash and optional ETag, without source text. Source ranges have inclusive one-based lines in the include; empty or unknown bounds are null. The SHA-256 hash covers the whole include exactly as received, even for a range.
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.

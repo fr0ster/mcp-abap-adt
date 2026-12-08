@@ -1,0 +1,43 @@
+﻿import type { CompactObjectType } from './compactObjectTypes';
+
+/** Object members with metadata and size routes. */
+export const COMPACT_METADATA_MEMBERS = [
+  'PACKAGE',
+  'DOMAIN',
+  'DATA_ELEMENT',
+  'TABLE',
+  'STRUCTURE',
+  'TABLE_TYPE',
+  'DDL',
+  'SERVICE_DEFINITION',
+  'SERVICE_BINDING',
+  'CLASS',
+  'PROGRAM',
+  'INCLUDE',
+  'TYPE_GROUP',
+  'INTERFACE',
+  'FUNCTION_GROUP',
+  'FUNCTION_MODULE',
+  'BEHAVIOR_DEFINITION',
+  'BEHAVIOR_IMPLEMENTATION',
+  'METADATA_EXTENSION',
+  'TRANSPORT',
+] as const satisfies readonly CompactObjectType[];
+export const COMPACT_SIZE_MEMBERS = [
+  'CLASS',
+  'LOCAL_TYPES',
+  'LOCAL_DEFINITIONS',
+  'LOCAL_MACROS',
+  'LOCAL_TEST_CLASS',
+  'INTERFACE',
+  'PROGRAM',
+  'INCLUDE',
+  'FUNCTION_MODULE',
+  'DDL',
+  'BEHAVIOR_DEFINITION',
+  'BEHAVIOR_IMPLEMENTATION',
+  'SERVICE_DEFINITION',
+  'METADATA_EXTENSION',
+  'TABLE',
+  'STRUCTURE',
+] as const satisfies readonly CompactObjectType[];

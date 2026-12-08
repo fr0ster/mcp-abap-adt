@@ -3,7 +3,7 @@ import {
   handlerGetPartialDefinitionFor,
   partialOutlineViewOf,
 } from '@mcp-abap-adt/lib/compact-shared';
-import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import { compactAnswer, type HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import {
   handleGetObjectOutline,
   handleGetSourcePart,
@@ -26,14 +26,18 @@ export async function handleHandlerGetPartial(
   const objectType = COMPACT_SOURCE_PART_ADT_TYPES[args.object_type];
   const identity = { object_name: args.object_name, version: args.version };
   if (args.targets !== undefined) {
-    return handleGetSourcePart(context, {
-      ...identity,
-      object_type: objectType,
-      function_group: args.function_group_name,
-      targets: args.targets,
-      start_line: args.start_line,
-      end_line: args.end_line,
-    });
+    return compactAnswer(
+      await handleGetSourcePart(context, {
+        ...identity,
+        object_type: objectType,
+        function_group: args.function_group_name,
+        targets: args.targets,
+        start_line: args.start_line,
+        end_line: args.end_line,
+      }),
+      'targets',
+      true,
+    );
   }
   if (objectType === 'FUGR/FF') {
     return return_error(
@@ -48,7 +52,7 @@ export async function handleHandlerGetPartial(
     parent: args.parent,
   };
   const view = partialOutlineViewOf(args);
-  return view === 'index'
+  const result = await (view === 'index'
     ? handleGetObjectOutline(
         context,
         { ...outline, detail: 'terse' },
@@ -57,5 +61,6 @@ export async function handleHandlerGetPartial(
           offset: args.offset,
         },
       )
-    : handleGetObjectOutline(context, { ...outline, view, detail: 'terse' });
+    : handleGetObjectOutline(context, { ...outline, view, detail: 'terse' }));
+  return compactAnswer(result, view, true);
 }

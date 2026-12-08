@@ -450,5 +450,8 @@ export function servedDefinition(
     ...definition,
     description: stated.description,
     inputSchema: stated.inputSchema,
+    ...(stated.outputSchema === undefined
+      ? {}
+      : { outputSchema: stated.outputSchema }),
   };
 }

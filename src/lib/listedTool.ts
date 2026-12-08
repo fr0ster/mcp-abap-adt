@@ -63,6 +63,7 @@ export type ListedTool =
       readonly listed: true;
       readonly description: string;
       readonly inputSchema: ToolDefinition['inputSchema'];
+      readonly outputSchema?: ToolDefinition['outputSchema'];
       /** Its search `_meta`, spread into the registration's config. */
       readonly search: { _meta?: SearchMeta };
     }
@@ -86,6 +87,9 @@ export function listedTool(
       listed: true,
       description: definition.description,
       inputSchema: definition.inputSchema,
+      ...(definition.outputSchema === undefined
+        ? {}
+        : { outputSchema: definition.outputSchema }),
       search: searchMeta(definition.name, definition.members),
     };
   }
@@ -104,6 +108,9 @@ export function listedTool(
     listed: true,
     description: served.description,
     inputSchema: served.inputSchema,
+    ...(served.outputSchema === undefined
+      ? {}
+      : { outputSchema: served.outputSchema }),
     search: searchMeta(definition.name, definition.variants?.[variant].members),
   };
 }

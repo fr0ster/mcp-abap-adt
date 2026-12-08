@@ -28,7 +28,7 @@ import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import type { ServerOutlineCode } from '../../../lib/adtClientContract';
 import type { ProjectionVariant } from '../../../lib/adtProjections';
-import { answer, answerThrown } from '../../../lib/answer';
+import { answerThrown } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import {
   outlineViews,
@@ -56,7 +56,7 @@ import {
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
-import { failedAnswer } from '../../../lib/sourceParts/answers';
+import { jsonValueOf } from '../../../lib/json';
 import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import {
@@ -72,6 +72,17 @@ import {
   levelOf,
 } from '../../../lib/strategies/detail';
 import { ourUtils } from '../../../lib/strategies/resultSets';
+import {
+  answerWithStructure,
+  GetObjectOutlineSchema,
+  identity,
+  listingStructure,
+  type Parent,
+  recordTotals,
+  type StandardElement,
+  structuredLocatedFailure,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
 
@@ -105,6 +116,7 @@ export const OUTLINE_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectOutline',
+  outputSchema: GetObjectOutlineSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
     description: toolDescription({
@@ -417,14 +429,19 @@ async function outlineView(
     const analyzer = codeAnalyzerOf(context);
     const object = { type: objectType, name: objectName };
     const outline = await analyzer.outline(object, { version });
-    if (outline.kind !== 'ok') return failedAnswer(outline);
+    if (outline.kind !== 'ok')
+      return structuredLocatedFailure(
+        outline,
+        identity(objectType, objectName),
+      );
     const head = {
       success: true,
       object_type: objectType,
       object_name: objectName,
       version,
     };
-    if (view === 'index') return outlineIndexAnswer(outline.value, args, head);
+    if (view === 'index')
+      return outlineIndexAnswer(object, version, outline.value, args, head);
     return await outlineViewAnswer(
       analyzer,
       object,
@@ -438,7 +455,7 @@ async function outlineView(
   }
 }
 
-export async function handleGetObjectOutline(
+async function readObjectOutlineAnswer(
   context: HandlerContext,
   args: GetObjectOutlineArgs,
   indexPage?: Pick<OutlineIndexArgs, 'offset' | 'limit'>,
@@ -490,7 +507,7 @@ export async function handleGetObjectOutline(
   /** The outline the call read, for the projection: parsed once. */
   const read: { outline?: IObjectOutline | undefined } = {};
 
-  return answer(
+  return answerWithStructure(
     { tool: 'GetObjectOutline', detail },
     async () => {
       const response = await createAdtClient(connection, logger)
@@ -507,5 +524,79 @@ export async function handleGetObjectOutline(
       return response;
     },
     (document) => shown({ document, outline: read.outline }),
+    (document) =>
+      standardStructure(
+        { document, outline: read.outline },
+        object_type,
+        objectName,
+        version,
+        levelOf(args),
+      ),
+    identity(object_type, objectName),
+  );
+}
+
+function standardStructure(
+  read: OutlineRead,
+  type: OutlineType,
+  name: string,
+  version: AdtReadVersion,
+  detail: ReturnType<typeof levelOf>,
+) {
+  if (detail === 'raw')
+    return listingStructure({
+      answer: { kind: 'raw', detail, data: { document: read.document } },
+    });
+  const outline = read.outline;
+  if (outline?.root === undefined) throw new Error('Missing parsed outline');
+  const root = componentOf(outline.base, outline.root);
+  const items: z.infer<typeof StandardElement>[] = [];
+  function visit(
+    component: AnsweredComponent,
+    parent: Parent | null,
+    scope: string[],
+  ) {
+    const { children, links, ...fields } = component;
+    const definition = definitionOf(component);
+    const current = identity(component.type, component.name);
+    items.push({
+      ...current,
+      parent,
+      scope,
+      role: parent === null || component.name === '' ? 'container' : 'result',
+      ...fields,
+      include: fields.include ?? definition?.source,
+      definition: definition === undefined ? undefined : { ...definition },
+      ...(detail === 'terse' ? {} : { links }),
+    });
+    for (const child of children)
+      visit(child, current, [...scope, component.name]);
+  }
+  visit(root, null, []);
+  return listingStructure({
+    answer: {
+      kind: 'answer',
+      detail,
+      data: {
+        object: { ...identity(type, name), parent: null, role: 'result' },
+        version,
+        view: 'standard',
+        items,
+        totals: recordTotals(items),
+        errors: [],
+        ...(detail === 'full' ? { outline: jsonValueOf(outline) } : {}),
+      },
+    },
+  });
+}
+
+export async function handleGetObjectOutline(
+  context: HandlerContext,
+  args: GetObjectOutlineArgs,
+  indexPage?: Pick<OutlineIndexArgs, 'offset' | 'limit'>,
+) {
+  return withStructuredFailure(
+    await readObjectOutlineAnswer(context, args, indexPage),
+    identity(args.object_type, args.object_name.toUpperCase()),
   );
 }

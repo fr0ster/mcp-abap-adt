@@ -17,7 +17,12 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { XMLParser } from 'fast-xml-parser';
 import { answerFailure, type McpResult } from './answer';
-import { answerRead, type FailureAnswer } from './auth/answerFailure';
+import {
+  answerRead,
+  type FailureAnswer,
+  failureAnswerFromPayload,
+  failureAnswerFromText,
+} from './auth/answerFailure';
 import { failureOf } from './auth/failures';
 import {
   notifyConnectionResetListeners,
@@ -378,10 +383,7 @@ export function return_error(error: unknown): FailureAnswer {
   // A throw that carries its whole answer (several failures, each as it is).
   const payload = payloadCarriedBy(error);
   if (payload !== undefined) {
-    return {
-      isError: true,
-      content: [{ type: 'text', text: JSON.stringify(payload) }],
-    };
+    return failureAnswerFromPayload(payload);
   }
 
   // Safely extract error message to avoid circular reference issues
@@ -502,15 +504,7 @@ export function return_error(error: unknown): FailureAnswer {
   // error through here. Schema-validation errors are unaffected: the SDK
   // raises those before our code runs and never reaches return_error.
 
-  return {
-    isError: true,
-    content: [
-      {
-        type: 'text',
-        text: errorText,
-      },
-    ],
-  };
+  return failureAnswerFromText(errorText);
 }
 
 /**

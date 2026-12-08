@@ -29,6 +29,10 @@ import {
 import { runLongCall } from '../../longCall.js';
 import { isLongRead, isLongTool } from '../../longTools.js';
 import { isScriptRunTool } from '../../scriptRuns/tools.js';
+import {
+  registerStructuredTool,
+  type StructuredContentOptions,
+} from '../../structuredAnswers/registration';
 import { statedSystemKind, stateSystemKind } from '../../systemKind.js';
 import { plainToolAnswer, type ToolResultLike } from '../../toolResult.js';
 import { return_error } from '../../utils.js';
@@ -89,8 +93,15 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
    * out, the others carry its description, schema and search members. With
    * none stated, every definition as it is.
    */
-  registerHandlers(server: McpServer): void {
-    this.registerHandlersOnCall(server, () => Promise.resolve(this.context));
+  registerHandlers(
+    server: McpServer,
+    options: StructuredContentOptions = {},
+  ): void {
+    this.registerHandlersOnCall(
+      server,
+      () => Promise.resolve(this.context),
+      options,
+    );
   }
 
   /**
@@ -99,9 +110,13 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
    * connection above all), passed to the entry's call. A rejection of
    * `callContext` is the call's answer, and the handler does not run.
    */
-  registerHandlersOnCall(server: McpServer, callContext: CallContext): void {
+  registerHandlersOnCall(
+    server: McpServer,
+    callContext: CallContext,
+    options: StructuredContentOptions = {},
+  ): void {
     for (const entry of this.getHandlers()) {
-      this.registerOneTool(server, entry, callContext);
+      this.registerOneTool(server, entry, callContext, options);
     }
   }
 
@@ -117,6 +132,7 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
     server: McpServer,
     entry: HandlerEntry,
     callContext: CallContext = () => Promise.resolve(this.context),
+    options: StructuredContentOptions = {},
   ): void {
     // A group registered on its own keeps no background runs: no
     // background-run tool is listed, and a listed long tool is listed
@@ -149,6 +165,8 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
             checked: checkedArgumentsOf(entry.toolDefinition, access.readOnly),
           },
       entry.toolDefinition.variants !== undefined,
+      listed.outputSchema,
+      options,
     );
   }
 
@@ -174,14 +192,19 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
       readonly checked: CheckedArguments | undefined;
     },
     statedPerVariant = false,
+    outputSchema?: z.ZodObject,
+    options: StructuredContentOptions = {},
   ): void {
-    server.registerTool(
+    registerStructuredTool(
+      server,
       toolName,
       {
         description,
         inputSchema,
+        outputSchema,
         ...search,
       },
+      options.structuredContent === true,
       // The model's arguments, before any schema: input until checked.
       async (given: ToolArgs) => {
         try {

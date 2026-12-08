@@ -32,6 +32,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   handleGetWhereUsed,
+  TOOL_DEFINITION,
   WHERE_USED_LISTS,
 } from '../../../handlers/system/readonly/handleGetWhereUsed';
 import {
@@ -44,6 +45,8 @@ import { usageIn } from '../../../lib/strategies/whereUsedList';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { envelopeConnection, partByPart } from '../../helpers/batchEnvelope';
 import { recordingConnection } from '../../helpers/recordingConnection';
+
+import { checkedAnswer } from '../structuredAnswers/checkAnswer';
 
 const CLASS_URI = '/sap/bc/adt/oo/classes/zcl_ok_test';
 const OTHER_URI = '/sap/bc/adt/oo/classes/zcl_ok_other';
@@ -174,7 +177,7 @@ const TESTER_CLASS: InObject = {
 };
 
 async function whereUsed(
-  detail: 'terse' | 'medium' | 'full',
+  detail: 'terse' | 'medium' | 'full' | 'raw',
   inObject: InObject | undefined,
   snippets: { data: unknown; status?: number } = { data: SNIPPETS },
   references: string = REFERENCES,
@@ -190,6 +193,7 @@ async function whereUsed(
       ...(inObject === undefined ? {} : { in_object: inObject }),
     },
   );
+  await checkedAnswer(TOOL_DEFINITION.outputSchema, result);
   return { result, connection, text: result.content[0]?.text ?? '' };
 }
 
@@ -546,7 +550,7 @@ describe('in_object over several usages of one class', () => {
   });
 
   it('medium: the left-out identifier is marked, the line-less one not', async () => {
-    const { text } = await whereUsed(
+    const { result, text } = await whereUsed(
       'medium',
       multi,
       { data: snippets },
@@ -573,6 +577,16 @@ describe('in_object over several usages of one class', () => {
         { element: 'M4', code: undefined, snippets_absent: true },
       ],
     );
+    const structured = (
+      await checkedAnswer(TOOL_DEFINITION.outputSchema, result)
+    ).answer;
+    assert.equal(structured.kind, 'answer');
+    const query = structured.data.queries[0];
+    assert.equal(query?.totals.references_sap, 6);
+    assert.equal(query?.totals.references_returned, 4);
+    assert.equal(query?.totals.usage_rows, 5);
+    assert.equal(query?.totals.snippets_absent, 1);
+    assert.equal(query?.items.filter((item) => item.snippets_absent).length, 1);
   });
 });
 
@@ -756,4 +770,51 @@ describe('the # in line names only a resolved object', () => {
       'type\tname\telement\turi\tusage\n# package \n\tRUN\tRUN\t/sap/bc/adt/oo/classes/zcl_absent/source/main#name=RUN\tgradeElement',
     );
   });
+});
+
+it('structured snippets retain the reference identifier and owner before expansion', async () => {
+  for (const detail of ['terse', 'medium', 'full'] as const) {
+    const { result, connection } = await whereUsed(detail, TESTER_CLASS);
+    const { answer } = await checkedAnswer(
+      TOOL_DEFINITION.outputSchema,
+      result,
+    );
+    assert.equal(answer.kind, 'answer');
+    const query = answer.data.queries[0];
+    assert.ok(query);
+    assert.equal(query.totals.references_sap, 5);
+    assert.equal(query.totals.references_returned, 1);
+    assert.equal(query.totals.items, detail === 'full' ? 1 : 2);
+    assert.equal(query.totals.snippets_absent, 0);
+    for (const item of query.items) {
+      assert.equal(item.object_identifier, TESTER_ID);
+      assert.equal(item.object_name, TESTER_CLASS.object_name);
+      assert.equal(item.parent?.uri, CLASS_URI);
+    }
+    if (detail === 'full') assert.equal(query.items[0]?.snippets?.length, 2);
+    else
+      assert.equal(
+        query.items.every((i) => i.code !== undefined),
+        true,
+      );
+    assert.equal(connection.requests.length, 2);
+  }
+});
+
+it('raw success after a snippet parse failure carries only the recorded documents', async () => {
+  const malformed = '<html>not the snippet document</html>';
+  const full = await whereUsed('full', TESTER_CLASS, { data: malformed });
+  assert.equal(full.result.isError, true);
+  const raw = await whereUsed('raw', TESTER_CLASS, { data: malformed });
+  assert.equal(raw.result.isError, false);
+  const { answer } = await checkedAnswer(
+    TOOL_DEFINITION.outputSchema,
+    raw.result,
+  );
+  assert.equal(answer.kind, 'raw');
+  assert.deepEqual(answer.data.responses, [
+    { status: 200, body: REFERENCES },
+    { status: 200, body: malformed },
+  ]);
+  assert.deepEqual(raw.connection.requests, full.connection.requests);
 });

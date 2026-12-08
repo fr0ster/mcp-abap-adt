@@ -5,12 +5,14 @@
  * table serves. The server registers the declared variant's
  * (`servedDefinition`); with no variant declared, the on-premise one.
  */
+import type * as z from 'zod';
 import type { ProjectionVariant } from './adtProjections';
 
 /** What a tool states on one variant. */
 export interface StatedOnVariant<S> {
   readonly description: string;
   readonly inputSchema: S;
+  readonly outputSchema?: z.ZodObject;
   /** The members its `object_type` (or `target_type`) offers there. */
   readonly members?: readonly string[];
 }
@@ -20,17 +22,30 @@ export interface StatedOnVariant<S> {
  * the tool states on each variant: the on-premise statement is also the
  * definition's own.
  */
-export function byVariant<S>(
-  state: (variant: ProjectionVariant) => StatedOnVariant<S>,
-): {
+type VariantDefinition<S> = {
   readonly description: string;
   readonly inputSchema: S;
   readonly variants: { readonly [V in ProjectionVariant]: StatedOnVariant<S> };
-} {
+};
+
+export function byVariant<S>(
+  state: (
+    variant: ProjectionVariant,
+  ) => StatedOnVariant<S> & { readonly outputSchema: z.ZodObject },
+): VariantDefinition<S> & { readonly outputSchema: z.ZodObject };
+export function byVariant<S>(
+  state: (variant: ProjectionVariant) => StatedOnVariant<S>,
+): VariantDefinition<S>;
+export function byVariant<S>(
+  state: (variant: ProjectionVariant) => StatedOnVariant<S>,
+): VariantDefinition<S> & { readonly outputSchema?: z.ZodObject } {
   const onprem = state('onprem');
   return {
     description: onprem.description,
     inputSchema: onprem.inputSchema,
+    ...(onprem.outputSchema === undefined
+      ? {}
+      : { outputSchema: onprem.outputSchema }),
     variants: { onprem, cloud: state('cloud') },
   };
 }

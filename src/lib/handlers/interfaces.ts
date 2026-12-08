@@ -4,6 +4,7 @@ import type { HandlerContext } from '../../handlers/interfaces.js';
 import { systemKindOf } from '../connectionFactory.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
+import type { StructuredContentOptions } from '../structuredAnswers/registration';
 import type { AbapSystemKind } from '../systemKind.js';
 import type { ToolResultLike } from '../toolResult';
 
@@ -28,6 +29,7 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
   description: string;
   /** The tool's arguments: their type and the one check of a call's arguments. */
   inputSchema: S;
+  outputSchema?: z.ZodObject;
   /**
    * SAP environments where this tool is available.
    * If omitted, the tool is available in all environments.
@@ -55,6 +57,7 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
 export interface VariantToolDefinition<S extends z.ZodObject = z.ZodObject> {
   readonly description: string;
   readonly inputSchema: S;
+  readonly outputSchema?: z.ZodObject;
   /**
    * The members it offers there — the values of its `object_type`,
    * `target_type` or, for `HandlerSystem`, `action`: its search texts name
@@ -329,7 +332,7 @@ export interface IHandlerGroup {
    * Registers all handlers from this group on the MCP server
    * @param server - McpServer instance for tool registration
    */
-  registerHandlers(server: McpServer): void;
+  registerHandlers(server: McpServer, options?: StructuredContentOptions): void;
 }
 
 /**
@@ -341,14 +344,18 @@ export interface IHandlersRegistry {
    * Registers all tools on MCP server
    * @param server - McpServer instance for tool registration
    */
-  registerAllTools(server: McpServer): void;
+  registerAllTools(server: McpServer, options?: StructuredContentOptions): void;
 
   /**
    * Registers a single tool on server
    * @param server - McpServer instance
    * @param entry - the tool's definition and its call
    */
-  registerTool(server: McpServer, entry: HandlerEntry): void;
+  registerTool(
+    server: McpServer,
+    entry: HandlerEntry,
+    options?: StructuredContentOptions,
+  ): void;
 
   /**
    * Gets list of registered tools

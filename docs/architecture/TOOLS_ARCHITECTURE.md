@@ -277,3 +277,24 @@ See [tools/README.md](../../tools/README.md) for more details on available devel
 - Add automated validation to ensure handlers and descriptions stay aligned
 - Provide a CLI tool for generating new handlers from templates
 - Add unit tests for tool definition structure
+
+## Structured answers
+
+The shared structured-answer frame exposes optional Zod output schemas on tool
+definitions, discoverable through public handler entries; `outputJsonSchema` from
+the root or handlers package converts them with output-side draft-7 semantics.
+Variants may override the schema, and access restrictions narrow the served compact
+operation union. The public `scriptEligible` helper retains its existing meaning.
+
+Paired projections (`projectedAnswer`, `answerWithStructure`) use the same typed
+reading to produce legacy content and structured data, not a parse of rendered
+text and not an extra SAP read. Typed success, raw and error arms preserve existing
+failure semantics, and per-item failures keep their association with the result.
+Deferred and recorded acknowledgments have explicit arms; retrieval keeps the
+completed result's associated data.
+
+The final MCP registration switch controls both schema listing and structured
+delivery (default false: neither `outputSchema` nor `structuredContent` over MCP).
+Direct handlers and scripts always retain the structured value where a tool produces
+it. See [record fields, totals and covered compact routes](../user-guide/AVAILABLE_TOOLS.md#structured-answers)
+and [handler API](../../src/lib/handlers/README.md#structured-answers).

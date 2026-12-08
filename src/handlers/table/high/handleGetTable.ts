@@ -1,7 +1,7 @@
 import { tableDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
+import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
-import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { readerParts, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
@@ -27,6 +27,12 @@ import {
 import { readTableMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
+import {
+  answerWithStructure,
+  GetTableSchema,
+  sourceReadProjection,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
@@ -39,6 +45,7 @@ export const TOOL_DEFINITION = {
         'its source code, or its package, person responsible and description',
     }),
   ),
+  outputSchema: GetTableSchema,
   inputSchema: z.object({
     table_name: requiredText('table_name is required').describe('Table name.'),
     part: READ_PART_SIZED_FIELD,
@@ -57,6 +64,18 @@ export async function handleGetTable(
   const { table_name, version = 'active' } = args;
 
   const tableName = table_name.toUpperCase();
+  const target = { object_type: 'TABL/DT', object_name: tableName } satisfies {
+    object_type: AdtTypeCode;
+    object_name: string;
+  };
+  const address =
+    '/sap/bc/adt/ddic/tables/' + sourceSegment(tableName) + '/source/main';
+  const projection = sourceReadProjection(
+    'TABL/DT',
+    tableName,
+    version,
+    address,
+  );
   const client = createAdtClient(connection, logger);
   const obj = client.getTable(resultsFor(tableDocuments));
 
@@ -66,26 +85,30 @@ export async function handleGetTable(
       ...resultsFor(tableDocuments),
       source: wireItself,
     });
-    return (
-      sizeRefusal(context, args) ??
-      answerSizeRead(
-        { tool: 'GetTable', detail: 'terse' },
-        {
-          address: `/sap/bc/adt/ddic/tables/${sourceSegment(tableName)}/source/main`,
-          version,
-          fields: { table_name: tableName },
-        },
-        () => sized.read({ tableName }, version, { analyse: analyseException }),
-      )
+    return withStructuredFailure(
+      await (sizeRefusal(context, args) ??
+        answerSizeRead(
+          { tool: 'GetTable', detail: 'terse' },
+          {
+            address,
+            version,
+            fields: { table_name: tableName },
+          },
+          () =>
+            sized.read({ tableName }, version, { analyse: analyseException }),
+          projection.size,
+        )),
+      target,
     );
   }
   const part = readPartOf(args.part);
   const range = sourceRangeOf(args, part);
-  if (range instanceof Error) return return_error(range);
+  if (range instanceof Error)
+    return withStructuredFailure(return_error(range), target);
 
   // One request per call: the part asked for, and only it.
   if (part === 'metadata') {
-    return answer(
+    return answerWithStructure(
       { tool: 'GetTable', detail: 'terse' },
       () => readTableMetadata(client, { tableName }, version),
       (metadata: AdtReading<string>) => ({
@@ -94,19 +117,25 @@ export async function handleGetTable(
         part,
         metadata: metadata.raw,
       }),
+      (metadata) => projection.metadata(metadata.raw),
+      target,
     );
   }
-  return answerSourceRead(
-    { tool: 'GetTable', detail: 'terse' },
-    range,
-    () => obj.read({ tableName }, version, { analyse: analyseException }),
-    (source, cut) => ({
-      success: true,
-      table_name: tableName,
-      version,
-      part,
-      source,
-      ...rangeFields(cut),
-    }),
+  return withStructuredFailure(
+    await answerSourceRead(
+      { tool: 'GetTable', detail: 'terse' },
+      range,
+      () => obj.read({ tableName }, version, { analyse: analyseException }),
+      (source, cut) => ({
+        success: true,
+        table_name: tableName,
+        version,
+        part,
+        source,
+        ...rangeFields(cut),
+      }),
+      projection.source,
+    ),
+    target,
   );
 }

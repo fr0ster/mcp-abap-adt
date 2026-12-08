@@ -59,6 +59,7 @@ import type {
   IHandlerGroup,
 } from '../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../lib/handlers/registry/CompositeHandlersRegistry';
+import type { JsonObject } from '../../lib/json';
 import { registerFreshConnectionFactory } from '../../lib/packageSessions';
 import type { HeldLocks } from '../../lib/state/heldLocks';
 import {
@@ -80,6 +81,7 @@ export const LOCK_HANDLE_OF_XML = 'B92E65858E83454C783181344F429D4BFD8E395D';
 const silent = { info() {}, debug() {}, warn() {}, error() {} };
 
 export interface Answer {
+  structuredContent?: JsonObject;
   content?: Array<{ type: string; text?: string }>;
   isError?: boolean;
 }
@@ -181,6 +183,7 @@ class StandServer extends BaseMcpServer {
     extra: {
       backgroundRuns?: IBackgroundRuns;
       accessChecks?: IAccessChecks;
+      structuredContent?: boolean;
     } = {},
   ) {
     super({
@@ -189,6 +192,7 @@ class StandServer extends BaseMcpServer {
       logger: silent as never,
       systemType: 'onprem',
       batch: owner,
+      structuredContent: extra.structuredContent === true,
       ...(heldLocks !== undefined ? { heldLocks } : {}),
       ...(envelopes !== undefined ? { envelopes } : {}),
       ...(stateHandleArgument === true ? { stateHandleArgument: true } : {}),
@@ -212,6 +216,7 @@ class StandServer extends BaseMcpServer {
 }
 
 export interface Stand {
+  list: () => ReturnType<Client['listTools']>;
   owner: InstanceBatch;
   /** The server instance itself (its close, its state). */
   server: BaseMcpServer;
@@ -242,6 +247,7 @@ export interface Stand {
 }
 
 export interface StandOptions {
+  structuredContent?: boolean;
   tools: string[];
   /** How SAP answers each inner request (and each request outside a batch). */
   part: (inner: InnerRequest) => PartAnswer;
@@ -321,6 +327,7 @@ export async function batchStand(options: StandOptions): Promise<Stand> {
     options.envelopes,
     options.stateHandleArgument,
     {
+      structuredContent: options.structuredContent === true,
       ...(options.backgroundRuns !== undefined
         ? { backgroundRuns: options.backgroundRuns }
         : {}),
@@ -339,6 +346,7 @@ export async function batchStand(options: StandOptions): Promise<Stand> {
       .callTool({ name, arguments: args })
       .then((answer) => answer as Answer);
   return {
+    list: () => client.listTools(),
     owner,
     server,
     built,

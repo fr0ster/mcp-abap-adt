@@ -11,6 +11,7 @@
  */
 
 import { type LogFields, logFields } from '@mcp-abap-adt/auth-errors';
+import type { AnswerObject, JsonObject } from '../json';
 import type { ReadFailure } from './failures';
 
 /**
@@ -18,6 +19,7 @@ import type { ReadFailure } from './failures';
  * assignable where the SDK takes a result with an index signature.
  */
 export type FailureAnswer = {
+  structuredContent?: JsonObject;
   isError: true;
   content: Array<{ type: 'text'; text: string }>;
 };
@@ -35,12 +37,36 @@ export function failurePayload(read: ReadFailure): Record<string, string> {
   return payload;
 }
 
+const payloads = new WeakMap<object, AnswerObject>();
+
+/** The safe payload captured before the legacy answer was serialized. */
+export function typedFailurePayload(answer: object): AnswerObject | undefined {
+  return payloads.get(answer);
+}
+
+/** Render a safe payload and retain its typed value for opt-in projections. */
+export function failureAnswerFromPayload(payload: AnswerObject): FailureAnswer {
+  const answer: FailureAnswer = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify(payload) }],
+  };
+  payloads.set(answer, payload);
+  return answer;
+}
+
+/** Plain failures keep their original words without interpreting them as JSON. */
+export function failureAnswerFromText(message: string): FailureAnswer {
+  const answer: FailureAnswer = {
+    isError: true,
+    content: [{ type: 'text', text: message }],
+  };
+  payloads.set(answer, { message });
+  return answer;
+}
+
 /** The client's answer for `read`. */
 export function answerFailure(read: ReadFailure): FailureAnswer {
-  return {
-    isError: true,
-    content: [{ type: 'text', text: JSON.stringify(failurePayload(read)) }],
-  };
+  return failureAnswerFromPayload(failurePayload(read));
 }
 
 /**

@@ -11,6 +11,10 @@
 
 import { answerFailure, type McpResult } from '../answer';
 import {
+  failureAnswerFromPayload,
+  typedFailurePayload,
+} from '../auth/answerFailure';
+import {
   type AnswerObject,
   answerObjectOf,
   isJsonObject,
@@ -26,10 +30,7 @@ import type {
 
 /** A refusal as the tool's error answer: its code, its words, its payload as fields. */
 export function refusalAnswer(refusal: SourcePartsRefusal): McpResult {
-  return {
-    isError: true,
-    content: [{ type: 'text', text: JSON.stringify(refusalFields(refusal)) }],
-  };
+  return failureAnswerFromPayload(refusalFields(refusal));
 }
 
 /** The analyzer's data as plain answer JSON: what serialising it writes. */
@@ -43,10 +44,13 @@ export function addressFields(address: FullAddress): AnswerObject {
 }
 
 /** A dropped candidate as an answer carries it: its address and its answer flattened. */
-function droppedFields(dropped: DroppedCandidate): AnswerObject {
+function droppedFields(
+  dropped: DroppedCandidate,
+  fields: (failed: AnalyzerRefusal | SapAnswer) => AnswerObject,
+): AnswerObject {
   return {
     address: addressFields(dropped.address),
-    answer: failedEntry(dropped.answer),
+    answer: fields(dropped.answer),
   };
 }
 
@@ -101,7 +105,10 @@ function isUpdateCode(code: string): code is UpdateCode {
 }
 
 /** A refusal's fields: `not_found`'s dropped candidates flattened too. */
-export function refusalFields(refusal: SourcePartsRefusal): AnswerObject {
+export function refusalFields(
+  refusal: SourcePartsRefusal,
+  failureFields = failedEntry,
+): AnswerObject {
   const words = isUpdateCode(refusal.code)
     ? UPDATE_WORDS[refusal.code]
     : undefined;
@@ -110,9 +117,31 @@ export function refusalFields(refusal: SourcePartsRefusal): AnswerObject {
   }
   if (refusal.code === 'not_found' && refusal.dropped !== undefined) {
     const { dropped, ...rest } = refusal;
-    return { ...plainFields(rest), dropped: dropped.map(droppedFields) };
+    return {
+      ...plainFields(rest),
+      dropped: dropped.map((candidate) =>
+        droppedFields(candidate, failureFields),
+      ),
+    };
   }
   return plainFields(refusal);
+}
+
+/** A SAP failure's original safe payload, before text projection. */
+export function sapFailurePayload(answer: SapAnswer): AnswerObject | undefined {
+  return typedFailurePayload(answerFailure(answer.error));
+}
+
+/** Original safe failure fields, including nested rejected candidates, without reading legacy text. */
+export function typedLocatedFailurePayload(
+  failed: AnalyzerRefusal | SapAnswer,
+): AnswerObject {
+  return failed.kind === 'refusal'
+    ? refusalFields(failed.refusal, (nested) => ({
+        kind: nested.kind,
+        ...typedLocatedFailurePayload(nested),
+      }))
+    : (sapFailurePayload(failed) ?? {});
 }
 
 /** SAP's refusal of one request, as `answer()` gives a member's failure. */

@@ -432,6 +432,11 @@ for (const [fixture, declaring] of [
   ['declares-shorthand', ['FixtureShorthand']],
   ['declares-hardcoded-projection', ['FixtureHardcodedProjection']],
   ['declares-aliased-projection', ['FixtureAliasedProjection']],
+  ['declares-structured-fixed-context', ['FixtureStructuredFixedContext']],
+  [
+    'declares-structured-fixed-projection',
+    ['FixtureStructuredFixedProjection'],
+  ],
   // The emptiest case, and the last one a loop-based check can miss: no
   // `answer()` in the file, so there is nothing to iterate and nothing to
   // report — indistinguishable from correct.
@@ -454,6 +459,16 @@ for (const [fixture, declaring] of [
     );
   });
 }
+
+it('checks the context and legacy projection through answerWithStructure()', () => {
+  assert.deepStrictEqual(
+    detailWiring(
+      ['src/__tests__/fixtures/detail/declares-structured-wired.ts'],
+      new Set(['FixtureStructuredWired']),
+    ),
+    [],
+  );
+});
 
 it('accepts a tool without answer() whose handler selects its formatter by the level asked for', () => {
   assert.deepStrictEqual(

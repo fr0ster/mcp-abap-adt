@@ -16,7 +16,8 @@ import {
   withAdtHeaders,
 } from '../adtHeaders/withAdtHeaders';
 import type { XmlRead } from '../xml/tree';
-import type { AdtReading } from './reading';
+import { entries, localName } from '../xml/tree';
+import { type AdtReading, attributeOf, parseStructure } from './reading';
 import { atStep } from './step';
 import { succeeded } from './stepResponse';
 import {
@@ -197,6 +198,9 @@ export interface WhereUsedListResult {
 /** A where-used list as read, with the document SAP answered (`detail: 'raw'`). */
 export interface WhereUsedListRead extends WhereUsedListResult {
   document: string;
+  /** Original reference nodes, retained when a usage selection drops its containers. */
+  referenceNodes?: ReadonlyMap<string, IWhereUsedReference>;
+  reportedTotal?: number | undefined;
 }
 
 export interface WhereUsedFilter {
@@ -264,11 +268,25 @@ export const whereUsedListReading = (
           element: reference.name,
         };
   });
+  const document = rawOf(answer);
+  const root = entries(parseStructure(document)).find(
+    ([key]) => localName(key) === 'usageReferenceResult',
+  )?.[1];
+  const count = attributeOf(root, 'numberOfResults');
+  const reportedTotal =
+    count !== undefined &&
+    count.length > 0 &&
+    [...count].every((digit) => digit >= '0' && digit <= '9') &&
+    Number.isSafeInteger(Number(count))
+      ? Number(count)
+      : undefined;
   return {
     totalReferences: read.totalReferences,
     resultDescription: read.resultDescription || undefined,
     references,
-    document: rawOf(answer),
+    document,
+    referenceNodes: nodes,
+    reportedTotal,
   };
 };
 

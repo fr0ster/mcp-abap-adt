@@ -114,6 +114,7 @@ export interface StreamableHttpServerOptions {
    * is refused at construction.
    */
   readBuffer?: ReadBufferSettings | undefined;
+  structuredContent?: boolean | undefined;
   /**
    * Host to bind to (refused beside an external app)
    * @default "127.0.0.1"
@@ -341,6 +342,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     | { keepRawParts: boolean; openEnvelopes?: number | undefined }
     | undefined;
   /** Makes each pooled instance its own read buffer (or none). */
+  private readonly structuredAnswersEnabled: boolean;
   private readonly makeReadBuffer: () => InstanceReadBuffer | false;
 
   constructor(
@@ -361,6 +363,7 @@ export class StreamableHttpServer extends BaseMcpServer {
       stateLogger: stateLoggerOf(opts ?? {}),
       // The routing server reads nothing: each pooled instance holds its own.
       readBuffer: false,
+      structuredContent: opts?.structuredContent,
       // The routing server is no long session: each pooled instance's
       // `SessionOpen` begins one.
       beginsLongSession: false,
@@ -403,6 +406,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           };
     // The bound is refused here, at startup, rather than at an instance's birth.
     this.makeReadBuffer = readBufferMaker(opts?.readBuffer);
+    this.structuredAnswersEnabled = opts?.structuredContent === true;
     this.version = opts?.version ?? RUNTIME_VERSION;
     this.host = opts?.host ?? '127.0.0.1';
     this.port = opts?.port ?? 3000;
@@ -758,6 +762,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           longSession?: LongSession;
           liveSessionKeys: LiveSessionKeys;
           readBuffer: InstanceReadBuffer | false;
+          structuredContent: boolean;
           adtHeaderPairs?: AdtHeaderPairs;
         },
       ) {
@@ -880,6 +885,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         // serves only the calls made while the instance holds state (a long
         // session, a handle-routed kept instance) and ends with it.
         readBuffer: this.makeReadBuffer(),
+        structuredContent: this.structuredAnswersEnabled,
         // The corrected header pairs: the process's, shared by every
         // instance.
         adtHeaderPairs: this.adtHeaderPairs,

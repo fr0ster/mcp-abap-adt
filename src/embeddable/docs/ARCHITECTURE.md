@@ -1105,3 +1105,23 @@ export async function handleCreatePackage(context: HandlerContext, args: CreateP
   start without one, stdio's inspection-only mode included. A base server with none stated (an
   embedder's own transport host) filters nothing — every tool of its set is listed, no `cloud`
   default — and refuses every call that would reach the system (`system_type_required`).
+
+### Structured answer delivery
+
+`BaseMcpServer` and `EmbeddableMcpServer` accept `structuredContent?: boolean`
+(default false). The switch is applied at the SDK registration boundary: off
+omits both the listed `outputSchema` and returned `structuredContent` over MCP.
+On pairs the variant/access-narrowed schema with its structured result, including
+explicit background, envelope and batch acknowledgment arms where served. Admission,
+direct handler calls, recording, background storage and script dispatch keep both
+channels internally, preserving the legacy content and error flag. A registry
+exported by `HandlerExporter.createRegistry()` follows the receiving server's
+option; `HandlerExporter.registerOnServer` follows the exporter's option. Library
+hosts set these options explicitly, without an environment lookup.
+
+An entry from `getHandlerEntries()` exposes the intrinsic Zod `outputSchema`
+when defined, regardless of delivery; import `outputJsonSchema` and
+`scriptEligible` from `@mcp-abap-adt/lib/handlers` or the root package. A script
+receives `{ content, structuredContent?, isError? }` through the same admission
+and call path, not through SDK registration. See
+[handler contracts](../../lib/handlers/README.md#structured-answers).

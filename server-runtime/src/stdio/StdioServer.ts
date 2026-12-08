@@ -151,6 +151,7 @@ export interface StdioServerOptions {
    * is not a positive whole number is refused at construction.
    */
   readBuffer?: ReadBufferSettings | undefined;
+  structuredContent?: boolean | undefined;
   /**
    * `--deferred-logon`: the launcher calls no `connectAtStart`; the first
    * tool call that needs the connection makes it. Absent: `false`.
@@ -273,6 +274,7 @@ export class StdioServer extends BaseMcpServer {
       heldLocks: new HeldLocks(),
       // The read buffer: the process's one instance's own.
       readBuffer: readBufferMaker(opts?.readBuffer)(),
+      structuredContent: opts?.structuredContent,
       // The responsible rules, once, at the start (`connectAtStart`).
       systemContextResolver: defaultSystemContextResolver,
       systemContextRules: responsibleRules,

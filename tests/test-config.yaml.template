@@ -2484,3 +2484,17 @@ check_metadata_extension_high:
 # ============================================================================
 
 # Create Class (Low-Level Handler)
+
+# Live structured answers: existing shared objects and a where-used target
+# with both usage rows and container rows. The class has a readable method
+# implementation in its main source; the table and class belong to the package.
+structured_answers:
+  test_cases:
+    - name: "read_objects"
+      description: "Read typed answers alongside the unchanged content channel"
+      params:
+        package_name: ""        # Shared test package
+        class_name: ""          # Shared class with an implemented method
+        table_name: ""          # Shared table
+        where_used_name: ""     # Existing class with usages and containers
+        where_used_type: "CLAS/OC" # Fixed coverage argument for the structured suite

@@ -7,6 +7,18 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 - Level: High-Level
 - Total tools: 205
 
+## Structured answers
+
+The tools marked **Structured answer** below have a public Zod output schema. Direct handler calls and scripts always receive their structured value alongside unchanged legacy `content`. For MCP clients, opt in at server start with `--structured-content` (`MCP_STRUCTURED_CONTENT=true`, YAML `structured-content: true`). Default false: neither `outputSchema` is listed nor `structuredContent` sent over MCP. When enabled, both are delivered together for the covered tools. See [SCRIPT_RUNS.md](SCRIPT_RUNS.md) and [CLI_OPTIONS.md](CLI_OPTIONS.md).
+
+Read `structuredContent.answer`: `kind: "answer"` has typed `data`; `kind: "error"` has `errors` and the call fails as before. Partial failures stay in the data's `errors` (with per-target indices where applicable). SDK protocol failures may be content-only. Where supported, `kind: "raw"` carries the original `data.document` or ordered `data.responses` (status and body), not normalized records. Background and recording acknowledgments have their own kinds; the completed result retains its data.
+
+Listing records have `object_type` (the returned ADT code, not a search alias), `object_name`, `package` (containing package), `parent` (immediate known enclosing identity), `role` and optional `uri` and `tech_name`. Unknown identity fields are null, not guessed. Compare type, name, package and parent, using URI/technical name where needed; prefer resolved URI. Occurrences may repeat an identity. `role: "result"` identifies an actual returned item; `role: "container"` identifies a grouping or unloaded node, not another result. A package found in a search is a result. Node IDs are not object names.
+
+`totals.items` counts emitted result records, not distinct objects; `totals.containers` counts emitted container records. Optional totals are absent when unknown/not applicable: `references_sap` is SAP's reported count; `references_returned` counts selected references before snippet expansion; `usage_rows` counts emitted usage rows; `snippets_absent` counts requested references omitted by SAP; `not_loaded` counts unloaded nodes, not objects; `elements` counts selected outline elements before paging. Keep totals per query/package, not a sum of distinct objects.
+
+**Compact parity:** `HandlerSystem.search_object` / `where_used`, `HandlerGet` TABLE/CLASS `source`, `metadata`, `size`, PACKAGE `contents`, and `node_structure` (shared node listing with `GetNodeStructureLow`), and `HandlerGetPartial` `targets` / `kinds` / `parts` / `index` expose equivalent structured data for the corresponding reads. The inner answer adds an `operation` identifying the dispatched route (such as `TABLE.source`). Other successful mixed-tool routes have `kind: "unstructured"` and `operation`; their substantive answer remains the legacy content. Schemas reflect the served variant and allowed routes.
+
 ## Navigation
 
 - [High-Level Group](#high-level-group)
@@ -750,6 +762,8 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 **Source:** `src/handlers/class/high/handleGetClass.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Structured answer:** `data.object`, `class_name`, `version` and `part` identify the read. Source returns `source_part` and whole-include `line_count`; metadata retains the XML and package when known; size returns include, bytes, lines, hash and optional ETag, without source text. Source ranges have inclusive one-based lines in the include; empty or unknown bounds are null. The SHA-256 hash covers the whole include exactly as received, even for a range.
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
@@ -2996,6 +3010,8 @@ The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 **Source:** `src/handlers/table/high/handleGetTable.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
+**Structured answer:** `data.object`, `table_name`, `version` and `part` identify the read. Source returns `source_part` and whole-include `line_count`; metadata retains the XML and package when known; size returns include, bytes, lines, hash and optional ETag, without source text. Source ranges have inclusive one-based lines in the include; empty or unknown bounds are null. The SHA-256 hash covers the whole include exactly as received, even for a range.
 
 **Parameters:**
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.

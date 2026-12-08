@@ -60,6 +60,7 @@ const onprem =
       systemType: 'onprem',
       logger: noopLogger,
       exposition: ['readonly', 'high'],
+      structuredContent: true,
       ...(checks !== undefined ? { accessChecks: checks } : {}),
     });
 
@@ -74,6 +75,7 @@ const withRegistry =
       systemType,
       logger: noopLogger,
       handlersRegistry: registry(),
+      structuredContent: true,
     });
 
 /** The model's path: a client's `tools/call`, its result as the client reads it. */
@@ -204,6 +206,9 @@ describe('the model’s path and admitAndExecute answer alike', () => {
         ),
       );
       assert.ok(model.includes(decided), model);
+      if (what === 'an allowed call') {
+        assert.ok(model.includes('"structuredContent":'), model);
+      }
       assert.equal(site, model);
     });
   }

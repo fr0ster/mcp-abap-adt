@@ -118,7 +118,12 @@ describe('HandlerGet with object_type TRANSPORT', () => {
 
     assert.equal(compact.sent.length, 1);
     assert.deepStrictEqual(compact.sent, full.sent);
-    assert.deepStrictEqual(compactAnswer, fullAnswer);
+    assert.deepStrictEqual(compactAnswer, {
+      ...fullAnswer,
+      structuredContent: {
+        answer: { kind: 'unstructured', operation: 'TRANSPORT.source' },
+      },
+    });
     assert.equal(compactAnswer.isError, false);
     // Terse (the default): the entries as TSV, each with its position.
     const lines = (compactAnswer.content[0]?.text ?? '').split('\n');
@@ -140,7 +145,12 @@ describe('HandlerGet with object_type TRANSPORT', () => {
     });
 
     assert.equal(compact.sent.length, 1);
-    assert.deepStrictEqual(compactAnswer, fullAnswer);
+    assert.deepStrictEqual(compactAnswer, {
+      ...fullAnswer,
+      structuredContent: {
+        answer: { kind: 'unstructured', operation: 'TRANSPORT.source' },
+      },
+    });
     // Terse (the default): each task's entries under its task line, once.
     const text = compactAnswer.content[0]?.text ?? '';
     assert.ok(text.includes('# count 3'));
@@ -194,7 +204,12 @@ describe('HandlerGet with object_type TRANSPORT and part metadata', () => {
 
       assert.equal(compact.sent.length, 1);
       assert.deepStrictEqual(compact.sent, full.sent);
-      assert.deepStrictEqual(compactAnswer, fullAnswer);
+      assert.deepStrictEqual(compactAnswer, {
+        ...fullAnswer,
+        structuredContent: {
+          answer: { kind: 'unstructured', operation: 'TRANSPORT.metadata' },
+        },
+      });
       const body = JSON.parse(
         (compactAnswer as { content: { text: string }[] }).content[0]?.text ??
           '{}',
@@ -222,7 +237,12 @@ describe('HandlerGet TRANSPORT answers what the full reads answer at every detai
         transport_number: NUMBER,
         detail,
       });
-      assert.deepStrictEqual(compactAnswer, fullAnswer);
+      assert.deepStrictEqual(compactAnswer, {
+        ...fullAnswer,
+        structuredContent: {
+          answer: { kind: 'unstructured', operation: 'TRANSPORT.source' },
+        },
+      });
     });
 
     it(`the document (GetTransport) at detail ${detail}`, async () => {
@@ -239,7 +259,12 @@ describe('HandlerGet TRANSPORT answers what the full reads answer at every detai
         transport_number: TASK,
         detail,
       });
-      assert.deepStrictEqual(compactAnswer, fullAnswer);
+      assert.deepStrictEqual(compactAnswer, {
+        ...fullAnswer,
+        structuredContent: {
+          answer: { kind: 'unstructured', operation: 'TRANSPORT.metadata' },
+        },
+      });
     });
   }
 });
@@ -262,7 +287,12 @@ describe('HandlerGet part object_structure answers what GetObjectStructure answe
         objectname: 'ZCL_A',
         detail,
       });
-      assert.deepStrictEqual(compactAnswer, fullAnswer);
+      assert.deepStrictEqual(compactAnswer, {
+        ...fullAnswer,
+        structuredContent: {
+          answer: { kind: 'unstructured', operation: 'object_structure' },
+        },
+      });
     });
   }
 });

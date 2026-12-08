@@ -1,5 +1,5 @@
 import type { CallAnswer } from '../embeddable/admission/admitAndExecute';
-import type { AnswerValue } from './json';
+import type { AnswerValue, JsonObject } from './json';
 import { return_error } from './utils';
 
 /**
@@ -13,6 +13,7 @@ export interface ToolContentItem {
 }
 
 export interface ToolResultLike {
+  structuredContent?: JsonObject;
   isError?: boolean;
   content?: ToolContentItem[];
 }
@@ -54,6 +55,22 @@ export function plainToolAnswer(
   settled: { result: ToolResultLike } | { thrown: unknown },
 ): CallAnswer {
   if ('thrown' in settled) return return_error(settled.thrown);
-  const content = normalizeToolContent(settled.result);
-  return settled.result.isError ? { content, isError: true } : { content };
+  const result = settled.result;
+  return {
+    content: normalizeToolContent(result),
+    ...(result.isError ? { isError: true as const } : {}),
+    ...(result.structuredContent === undefined
+      ? {}
+      : { structuredContent: result.structuredContent }),
+  };
+}
+
+/** Final MCP delivery only; direct and scripted calls keep both channels. */
+export function mcpToolAnswer(
+  answer: CallAnswer,
+  structuredContent: boolean,
+): CallAnswer {
+  if (structuredContent) return answer;
+  const { structuredContent: _structured, ...legacy } = answer;
+  return legacy;
 }

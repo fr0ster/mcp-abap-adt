@@ -26,7 +26,10 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { handleGetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
+import {
+  TOOL_DEFINITION as GetWhereUsedDefinition,
+  handleGetWhereUsed as readGetWhereUsed,
+} from '../../../handlers/system/readonly/handleGetWhereUsed';
 import {
   createBatchAvailability,
   NO_BATCH_ENDPOINT_STATUS,
@@ -34,6 +37,15 @@ import {
 import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { terseOf, whereUsedRows } from '../../integration/helpers/terseAnswer';
+import {
+  checkedAnswer,
+  checkedHandler,
+} from '../structuredAnswers/checkAnswer';
+
+const handleGetWhereUsed = checkedHandler(
+  GetWhereUsedDefinition.outputSchema,
+  readGetWhereUsed,
+);
 
 const CLASS_URI = '/sap/bc/adt/oo/classes/zmcp_shr_dump_cls';
 const MAIN_URI = `${CLASS_URI}/source/main#type=CLAS%2FOM;name=IF_OO_ADT_CLASSRUN%7eMAIN`;
@@ -457,5 +469,108 @@ describe('GetWhereUsed: a usage inside an element of another object', () => {
       ],
       text,
     );
+  });
+});
+
+describe('where-used structured identity', () => {
+  it('retains owners and repeated names under distinct component parents at every semantic level', async () => {
+    const componentRows: Row[] = [
+      { uri: '/component/a', type: 'SWC', name: 'COMPONENT_A' },
+      { uri: '/component/b', type: 'SWC', name: 'COMPONENT_B' },
+      {
+        uri: '/component/a/group',
+        parentUri: '/component/a',
+        type: 'FUGR/F',
+        name: 'GROUP',
+      },
+      {
+        uri: '/component/b/group',
+        parentUri: '/component/b',
+        type: 'FUGR/F',
+        name: 'GROUP',
+      },
+      {
+        uri: '/component/a/group/module',
+        parentUri: '/component/a/group',
+        type: 'FUGR/FF',
+        name: 'MODULE',
+        usage: '',
+      },
+      {
+        uri: '/component/b/group/module',
+        parentUri: '/component/b/group',
+        type: 'FUGR/FF',
+        name: 'MODULE',
+        usage: 'gradeDirect',
+      },
+    ];
+    const document = documentOf([
+      ...ROWS,
+      ...componentRows,
+      {
+        uri: ORPHAN_URI,
+        parentUri: '/unresolved',
+        name: 'RUN',
+        usage: 'gradeElement',
+      },
+    ]).replace('numberOfResults="12"', 'numberOfResults="99"');
+    for (const detail of ['terse', 'medium', 'full'] as const) {
+      const connection = recordingConnection([{ data: document }]);
+      declareSystemKind(connection, 'cloud');
+      const result = await readGetWhereUsed(
+        { connection, logger: undefined, batchAvailability: noBatch() },
+        {
+          object_name: 'TARGET',
+          object_type: 'INTF/OI',
+          detail,
+        },
+      );
+      assert.equal(result.isError, false);
+      const { answer } = await checkedAnswer(
+        GetWhereUsedDefinition.outputSchema,
+        result,
+      );
+      assert.equal(answer.kind, 'answer');
+      const query = answer.data.queries[0];
+      assert.ok(query);
+      assert.equal(query.totals.references_sap, 99);
+      assert.equal(query.totals.items, 6);
+      assert.equal(query.totals.usage_rows, 6);
+      assert.equal(query.totals.references_returned, 6);
+      assert.equal(query.totals.containers, detail === 'terse' ? 0 : 6);
+      const usages = query.items.filter((i) => i.role === 'result');
+      const method = usages.find((i) => i.element === 'CONSTRUCTOR');
+      assert.deepEqual(
+        [method?.object_type, method?.object_name, method?.package],
+        ['CLAS/OC', ROWS[1].name, ROWS[1].pkg],
+      );
+      const modules = usages.filter((i) => i.object_name === 'MODULE');
+      assert.deepEqual(
+        modules.map((i) => i.parent?.uri),
+        ['/component/a/group', '/component/b/group'],
+      );
+      assert.equal(modules[0]?.usage_information, '');
+      const orphan = usages.find((i) => i.uri === ORPHAN_URI);
+      assert.equal(orphan?.object_type, null);
+      assert.equal(orphan?.parent?.uri, '/unresolved');
+      assert.equal(connection.requests.length, 1);
+    }
+  });
+
+  it('omits a reference total not reported by SAP', async () => {
+    const connection = recordingConnection([
+      { data: DOCUMENT.replace(' numberOfResults="5"', '') },
+    ]);
+    declareSystemKind(connection, 'cloud');
+    const result = await readGetWhereUsed(
+      { connection, logger: undefined },
+      { object_name: 'TARGET', object_type: 'INTF/OI' },
+    );
+    const { answer } = await checkedAnswer(
+      GetWhereUsedDefinition.outputSchema,
+      result,
+    );
+    assert.equal(answer.kind, 'answer');
+    assert.equal(answer.data.queries[0]?.totals.references_sap, undefined);
   });
 });

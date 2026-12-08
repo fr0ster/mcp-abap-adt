@@ -82,7 +82,7 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
   run runs (`workflows-from-main`, `change-kind`, `static-checks`, `ci-tests`, `release-checks`,
   `merge-ready`): a
   line at the top level (the trigger, the permissions, a workflow `env:` before or after the jobs),
-  in a cell, in `meaning-vectors` or in a new job would go unexercised, so it makes the run
+  in a cell or in a new job would go unexercised, so it makes the run
   `full`. The line reading needs `ci.yml` written in block form: a job header in flow style
   (`  <id>: {…}`) or a YAML anchor or alias (`&name`, `*name`, `<<:`) in either version makes any
   change to it `full` (`lineReadable`). Anything else — code, any other test or helper, any other document — is `full`.
@@ -91,19 +91,19 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
 - **The full run:** the four cells, each with install, build, `npm test` and `npm run test:install`;
   lint (root and each package) and the type-checks (root and each package's `test:check`) once,
   in `static-checks`, since they answer the same on every OS and Node; the release work once, in
-  `release-checks`; `meaning-vectors`; `merge-ready`. On the PR's merge
+  `release-checks`; `merge-ready`. On the PR's merge
   commit (`github.sha`), after `workflows-from-main`.
 
 **Check names:** `workflows-from-main`, `change-kind`, `build-and-test (ubuntu-latest, 22)`, `build-and-test (ubuntu-latest, 24)`,
 `build-and-test (macos-latest, 22)`, `build-and-test (windows-latest, 22)`, `static-checks`,
-`ci-tests`, `release-checks`, `meaning-vectors` and `merge-ready`. **The ruleset requires `merge-ready` only.**
+`ci-tests`, `release-checks` and `merge-ready`. **The ruleset requires `merge-ready` only.**
 
 **No concurrency block, so no run is ever cancelled:** runs start only by `pr:merge`, so a group
 would buy nothing, and a group's queued run replacing a pending one shows as cancelled — a run to
 delete by hand.
 
 **`merge-ready`** (`needs: [workflows-from-main, change-kind, build-and-test, static-checks, ci-tests,
-release-checks, meaning-vectors]`, `if: always()`, so it is never skipped — a skipped required check
+release-checks]`, `if: always()`, so it is never skipped — a skipped required check
 counts as passing). In a `full` run it succeeds only when every needed job but `ci-tests` succeeded
 (`ci-tests` skipped); in a `ci` run only when `workflows-from-main`, `change-kind`, `static-checks`, `ci-tests` and
 `release-checks` succeeded and the development jobs were skipped; with no kind, never. So a pull request merges only after

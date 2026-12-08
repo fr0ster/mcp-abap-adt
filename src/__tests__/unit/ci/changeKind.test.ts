@@ -274,12 +274,7 @@ describe('workflowKind: ci only when every changed line runs in a CI-only run', 
   });
 
   it('is full for a top-level key after the jobs, and for what is under it', () => {
-    const merged = [
-      ...WORKFLOW,
-      'env:',
-      '  MEANING_REQUIRED: bge-m3',
-      '  FLAG:',
-    ];
+    const merged = [...WORKFLOW, 'env:', '  SOME_SETTING: value', '  FLAG:'];
     assert.deepStrictEqual(
       [14, 15, 16].map((line) => jobOfLine(merged, line)),
       ['', '', ''],

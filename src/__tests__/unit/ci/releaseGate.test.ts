@@ -55,7 +55,6 @@ const mergeReady = (conclusion = 'success'): Job => ({
 
 const allPassed = (): Job[] => [
   ...requiredJobs().map((name) => cell(name)),
-  cell('meaning-vectors'),
   mergeReady(),
 ];
 

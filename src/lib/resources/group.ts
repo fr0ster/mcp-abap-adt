@@ -81,7 +81,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             .enum(RESOURCE_KINDS)
             .default('transfer')
             .describe(
-              'transfer: data kept for this session only; script (JavaScript) or checkpoint (saved results): kept on the server for every caller where its operator configured a resource directory (scope global), else for this session.',
+              'transfer: data kept for this session only; script (JavaScript, run by RunScript with the uri as script_uri) or checkpoint (saved results): kept on the server for every caller where its operator configured a resource directory (scope global), else for this session.',
             ),
           text: z.string().describe('The text to store.'),
           mime_type: z

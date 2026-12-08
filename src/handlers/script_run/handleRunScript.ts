@@ -2,6 +2,7 @@ import * as z from 'zod';
 import {
   purpose,
   scriptCallableTools,
+  scriptSavedRun,
   toolDescription,
 } from '../../lib/description';
 import { isStrictJsonObject } from '../../lib/json';
@@ -13,7 +14,7 @@ const RUN_SCRIPT_PARTS = {
   purpose: purpose(
     "Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available.",
   ),
-  notes: [scriptCallableTools],
+  notes: [scriptCallableTools, scriptSavedRun],
 } as const;
 
 export const RUN_SCRIPT_SCHEMA = z
@@ -28,7 +29,7 @@ export const RUN_SCRIPT_SCHEMA = z
       .string()
       .min(1)
       .describe(
-        'The URI of a resource of kind script. Supply either script or script_uri.',
+        'The uri WriteResource (kind script) or ListResources gave, or an operator script (mcp-abap://scripts/<name>.js). Supply either script or script_uri.',
       )
       .optional(),
     // Checked as it is by the JSON rule (`isStrictJsonObject`: plain

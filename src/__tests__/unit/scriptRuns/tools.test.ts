@@ -40,6 +40,7 @@ import { noopLogger } from '../../../lib/handlerLogger';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import { ResourceHandlersGroup } from '../../../lib/resources/group';
 import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import {
@@ -677,6 +678,48 @@ describe('the descriptions (spec §8)', () => {
     }
     // A JavaScript program is no ABAP program: no type code beside it.
     assert.equal(text.includes('(PROG)'), false);
+  });
+
+  it('a program that may run again: saved as a resource and run by its uri, in every set (#455)', () => {
+    const runs = entries.filter((entry) =>
+      ['RunScript', 'HandlerScriptRun'].includes(entry.toolDefinition.name),
+    );
+    assert.equal(runs.length, 4);
+    for (const entry of runs) {
+      const { name, description, inputSchema } = entry.toolDefinition;
+      assert.ok(
+        description.includes(
+          'A program that may run again is better saved once as a resource of kind script and run by its uri as script_uri than sent again through the context',
+        ),
+        name,
+      );
+      const scriptUri = (
+        inputSchema.toJSONSchema() as {
+          properties?: Record<string, { description?: string }>;
+        }
+      ).properties?.script_uri?.description;
+      assert.ok(
+        scriptUri?.includes('The uri WriteResource (kind script)'),
+        `${name}: script_uri says where its uri comes from`,
+      );
+    }
+  });
+
+  it('WriteResource says RunScript runs a script by its uri (#455)', () => {
+    const write = new ResourceHandlersGroup(noConnectionContext())
+      .getHandlers()
+      .find((entry) => entry.toolDefinition.name === 'WriteResource');
+    const kind = (
+      write?.toolDefinition.inputSchema.toJSONSchema() as
+        | { properties?: Record<string, { description?: string }> }
+        | undefined
+    )?.properties?.kind?.description;
+    assert.ok(
+      kind?.includes(
+        'script (JavaScript, run by RunScript with the uri as script_uri)',
+      ),
+      kind,
+    );
   });
 });
 

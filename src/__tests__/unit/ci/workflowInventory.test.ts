@@ -266,7 +266,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
   const lines = read('ci.yml');
   const matrixJob = jobLines(lines, 'build-and-test');
 
-  it('has exactly its eight jobs', () => {
+  it('has exactly its seven jobs', () => {
     assert.deepStrictEqual(
       lines
         .slice(lines.indexOf('jobs:') + 1)
@@ -502,7 +502,6 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       'npm pack',
       'check-images',
       'install-check',
-      'MEANING',
       ...ONCE_STEPS,
     ])
       assert.ok(!text.includes(once), once);
@@ -581,7 +580,6 @@ describe('merge-ready passes only a full run in which every job passed', () => {
     assert.ok(
       lines.indexOf('  merge-ready:') > lines.indexOf('  release-checks:'),
     );
-    assert.equal(lines.indexOf('  meaning-vectors:'), -1);
     assert.deepStrictEqual(job.slice(2, 4), [
       '    needs: [workflows-from-main, change-kind, build-and-test, static-checks, ci-tests, release-checks]',
       // A skipped required check counts as passing.

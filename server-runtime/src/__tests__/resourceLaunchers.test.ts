@@ -196,6 +196,10 @@ for (const [name, main, program, packageName, where, field] of LISTENERS) {
         assert.deepEqual(exits, [1]);
         assert.ok(stderr.includes(RESOURCE_DIRECTORY_REFUSED_LINE));
         assert.ok(stderr.every((line) => !line.includes(root)));
+        // The start stopped before its access line.
+        assert.ok(
+          stderr.every((line) => !line.includes('Access restrictions:')),
+        );
       } finally {
         await rm(root, { recursive: true, force: true });
       }

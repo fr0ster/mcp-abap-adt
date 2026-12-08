@@ -130,7 +130,8 @@ describe('the stdio launcher', () => {
         `--env-path=${envFile}`,
         `--auth-broker-path=${root}`,
         '--system-type=onprem',
-        '--deny-actions=DeleteClass,DebugStepX',
+        // WriteScript: a resource tool, attached beside the set, matches.
+        '--deny-actions=DeleteClass,DebugStepX,WriteScript',
         '--allowed-packages=Z*',
       ],
       process.env,
@@ -167,6 +168,8 @@ describe('the stdio launcher', () => {
     try {
       const names = (await client.listTools()).tools.map((tool) => tool.name);
       assert.equal(names.includes('DeleteClass'), false);
+      assert.equal(names.includes('WriteScript'), false);
+      assert.ok(names.includes('WriteResource'));
       assert.ok(names.includes('DeleteProgram'));
       assert.equal(
         errorOf(
@@ -182,7 +185,7 @@ describe('the stdio launcher', () => {
       edges.stdin.emit('end');
     }
     assert.deepEqual(startLines(lines), [
-      `${LINE} deny-actions 2 (matching nothing here: DebugStepX), allowed-packages 1`,
+      `${LINE} deny-actions 3 (matching nothing here: DebugStepX), allowed-packages 1`,
     ]);
   });
 });
@@ -297,7 +300,8 @@ describe('the SSE launcher', () => {
         '--system-type=onprem',
         '--sse-host=127.0.0.1',
         `--sse-port=${port}`,
-        '--deny-actions=DeleteClass',
+        // WriteScript: a resource tool, attached beside the set, matches.
+        '--deny-actions=DeleteClass,WriteScript',
       ],
       process.env,
       null,
@@ -332,12 +336,14 @@ describe('the SSE launcher', () => {
       );
       const names = (await client.listTools()).tools.map((tool) => tool.name);
       assert.equal(names.includes('DeleteClass'), false);
+      assert.equal(names.includes('WriteScript'), false);
+      assert.ok(names.includes('WriteResource'));
     } finally {
       await client.close().catch(() => undefined);
       await server.stop();
     }
     const lines = stderr.mock.calls.map((call) => String(call.arguments[0]));
-    assert.deepEqual(startLines(lines), [`${LINE} deny-actions 1`]);
+    assert.deepEqual(startLines(lines), [`${LINE} deny-actions 2`]);
   });
 
   it('writes none-line with nothing configured', async () => {

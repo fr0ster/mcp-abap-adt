@@ -89,7 +89,7 @@ export const scriptCallableTools: Note = new Note(
  */
 export const scriptSavedRun: Note = new Note(
   minted,
-  'A program that may run again is better saved once as a resource of kind script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
+  'Where the resource tools are available, a program that may run again is better saved once as a resource of kind script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
 );
 
 /** Whether and how `tool` runs in batch mode. */

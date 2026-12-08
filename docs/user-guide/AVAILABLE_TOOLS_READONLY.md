@@ -1589,14 +1589,14 @@ Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there 
 
 <a id="runscript-read-only-script-run"></a>
 #### RunScript (Read-Only / Script Run)
-**Description:** [read-only] Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools. A program that may run again is better saved once as a resource of kind script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.
+**Description:** [read-only] Runs JavaScript in QuickJS with access to the session's MCP tools, including resource tools when available. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools. Where the resource tools are available, a program that may run again is better saved once as a resource of kind script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
 **Parameters:**
 - `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.
 - `script` (string, optional) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
-- `script_uri` (string, optional) - The uri WriteResource (kind script) or ListResources gave, or an operator script (mcp-abap://scripts/<name>.js). Supply either script or script_uri.
+- `script_uri` (string, optional) - The uri of a resource of kind script (WriteResource with kind script gives one, ListResources lists them), or of an operator script (mcp-abap://scripts/<name>.js). Supply either script or script_uri.
 
 ---
 

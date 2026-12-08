@@ -689,7 +689,7 @@ describe('the descriptions (spec §8)', () => {
       const { name, description, inputSchema } = entry.toolDefinition;
       assert.ok(
         description.includes(
-          'A program that may run again is better saved once as a resource of kind script and run by its uri as script_uri than sent again through the context',
+          'Where the resource tools are available, a program that may run again is better saved once as a resource of kind script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
         ),
         name,
       );
@@ -699,13 +699,15 @@ describe('the descriptions (spec §8)', () => {
         }
       ).properties?.script_uri?.description;
       assert.ok(
-        scriptUri?.includes('The uri WriteResource (kind script)'),
+        scriptUri?.includes(
+          'The uri of a resource of kind script (WriteResource with kind script gives one, ListResources lists them)',
+        ),
         `${name}: script_uri says where its uri comes from`,
       );
     }
   });
 
-  it('WriteResource says RunScript runs a script by its uri (#455)', () => {
+  it('WriteResource says a script runs by its uri, naming no script tool of one set (#455)', () => {
     const write = new ResourceHandlersGroup(noConnectionContext())
       .getHandlers()
       .find((entry) => entry.toolDefinition.name === 'WriteResource');
@@ -715,9 +717,8 @@ describe('the descriptions (spec §8)', () => {
         | undefined
     )?.properties?.kind?.description;
     assert.ok(
-      kind?.includes(
-        'script (JavaScript, run by RunScript with the uri as script_uri)',
-      ),
+      kind?.includes('script (JavaScript, run by its uri as script_uri)') &&
+        !kind.includes('RunScript'),
       kind,
     );
   });

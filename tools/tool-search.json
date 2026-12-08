@@ -1689,7 +1689,7 @@
       "methods",
       "OO"
     ],
-    "semantic": "Show the source code of an ABAP class: its methods and attributes."
+    "semantic": "Read and show the source code of an ABAP class: its methods and attributes."
   },
   "GetClassVersionDiff": {
     "keywords": [
@@ -1790,7 +1790,7 @@
       "view entity",
       "core data services"
     ],
-    "semantic": "Show the DDL source of a CDS view: its fields, associations, joins and annotations."
+    "semantic": "Read and show the DDL source of a CDS view or CDS entity: its fields, associations, joins and annotations."
   },
   "GetDdlVersionDiff": {
     "keywords": [
@@ -1962,7 +1962,7 @@
       "remote-enabled function",
       "FUNC"
     ],
-    "semantic": "Show the source code of an ABAP function module (BAPI or RFC function): its parameters (importing, exporting, tables, exceptions) and logic."
+    "semantic": "Show the source code of an ABAP function module, such as a BAPI or an RFC function: its importing, exporting and tables parameters, its exceptions and its logic."
   },
   "GetFunctionModuleVersionDiff": {
     "keywords": [
@@ -2316,7 +2316,7 @@
       "line numbers",
       "visibility"
     ],
-    "semantic": "List what a class, interface, program or function group defines — its methods, attributes, types, events, forms or modules — with their visibility and the source lines each occupies."
+    "semantic": "List the methods, attributes, types, events, forms or modules a class, interface, program or function group defines, with their visibility and the source lines that hold each of them."
   },
   "GetSourcePart": {
     "keywords": [
@@ -2468,7 +2468,7 @@
       "PROG",
       "executable program"
     ],
-    "semantic": "Show the source code of an ABAP program (report): its logic."
+    "semantic": "Read and show the source code of an ABAP program (report): its logic, to understand or fix it."
   },
   "GetProgramVersionDiff": {
     "keywords": [
@@ -4196,7 +4196,7 @@
       "lookup",
       "object name"
     ],
-    "semantic": "Find repository objects (classes, programs, tables...) by their name or a name pattern with wildcards."
+    "semantic": "Find classes, programs, tables and other repository objects whose name matches a pattern, such as all classes whose name starts with a prefix."
   },
   "SearchSource": {
     "keywords": [

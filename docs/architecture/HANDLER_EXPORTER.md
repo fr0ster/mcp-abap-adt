@@ -161,7 +161,7 @@ See [PROMPTS.md](../user-guide/PROMPTS.md) for what each binary lists.
 
 The `connectionProvider` (`ConnectionProvider`: `() => IAbapConnection | Promise<IAbapConnection>`,
 exported from `@mcp-abap-adt/lib/handlers`) is called for **each tool call** — except a call of a
-resource tool (`ReadResource`, `WriteResource`, `ListResources`, `DiscardResource`, registered with
+resource tool (`ReadResource`, `WriteResource`, `WriteScript`, `ListResources`, `DiscardResource`, registered with
 a resource store: [Script runs](#script-runs)), which works on no connection and asks the provider
 nothing; the steps below do not apply to it. It returns a
 connection you already connected and hold — one per system and user, say — chosen for the
@@ -374,11 +374,11 @@ migration from `EmbeddableMcpServer`'s deprecated option — is in
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 
 **Resources (26.5.2).** When `scriptRuns.owner` has an `IResourceStore` (`owner.resources`, from
-`@mcp-abap-adt/lib/resources`), every path serves `ReadResource`, `WriteResource`, `ListResources`
-and `DiscardResource`, as a server instance does: `getHandlerEntries()` hands them out and
+`@mcp-abap-adt/lib/resources`), every path serves `ReadResource`, `WriteResource`, `WriteScript`
+(26.5.8), `ListResources` and `DiscardResource`, as a server instance does: `getHandlerEntries()` hands them out and
 `registerOnServer()` registers them (their calls ask no connection provider), each call bound to
 the long session that entry list or server began; an `EmbeddableMcpServer` given `createRegistry()`
-adds them itself. `deniedActions` apply to the four as to any tool. Where `ReadResource` is served,
+adds them itself. `deniedActions` apply to the five as to any tool. Where `ReadResource` is served,
 `RunScript` takes `script_uri` (a resource of kind `script`; another kind is refused
 `resource_kind_mismatch`), and a script's own resource calls reach the store under its run's
 session. Without a store none of this changes. Before 26.5.2 only a server instance served them:

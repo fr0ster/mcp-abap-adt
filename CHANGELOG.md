@@ -23,9 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     that may run again is better saved once as a script and run by its uri as `script_uri`, `args`
     carrying what changes; `script_uri` names where its uri comes from (`WriteScript`, a resource of
     kind script, an operator script); `WriteResource`'s `kind` says a script runs by its uri.
-  - **Access lists:** a list naming the resource tools one by one does not name `WriteScript`; an
-    allow list admits it only once it names it (or `Write*`), and a deny list that names
-    `WriteResource` to keep scripts off the server must add `WriteScript` too.
+  - **Access lists:** a list naming the resource tools one by one does not name `WriteScript`. A
+    deny list that names `WriteResource` to keep scripts off the server must add `WriteScript` (or
+    a prefix such as `Write*`); under `default-action: deny`, an allow list (exact names only)
+    admits it only once it names `WriteScript`.
   - Docs: `SCRIPT_RUNS.md`, `ACCESS_RESTRICTIONS.md`, `HANDLERS_MANAGEMENT.md`, `PORTABLE.md`,
     the README and the embedder's guide; the tool pages regenerated.
 

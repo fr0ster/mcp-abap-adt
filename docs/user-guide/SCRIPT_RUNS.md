@@ -83,7 +83,7 @@ owner and mode allow — the operator sets them —, and the files reached are t
 
 **Without a long session** (Streamable HTTP without a `state_handle`): `ReadResource` reaches
 global resources and operator scripts, `ListResources` and `DiscardResource` global resources
-only, and `WriteResource` is refused `long_session_required` — open a long session first
+only, and `WriteResource` and `WriteScript` are refused `long_session_required` — open a long session first
 (`SessionOpen`). On stdio and SSE every call is inside its long session.
 
 Set `MCP_SCRIPT_DIR` to a directory managed by the server operator and place a UTF-8

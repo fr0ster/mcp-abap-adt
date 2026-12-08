@@ -21,12 +21,14 @@ import {
   answerRead,
   failurePayload as chainFailurePayload,
   type FailureAnswer,
+  failureAnswerFromPayload,
 } from './auth/answerFailure';
 import { failureOf } from './auth/failures';
 import { callTransportRequest } from './callTransport';
 import {
   type AnswerObject,
   type AnswerValue,
+  type JsonObject,
   type JsonValue,
   jsonOrText,
   parseJson,
@@ -74,6 +76,7 @@ function withBeside(
 }
 
 export type McpResult = {
+  structuredContent?: JsonObject;
   isError: boolean;
   content: Array<{ type: 'text'; text: string }>;
 };
@@ -83,6 +86,7 @@ export type McpResult = {
  * each `json` item to text (`normalizeToolContent`).
  */
 export type JsonAnswer = {
+  structuredContent?: JsonObject;
   isError: boolean;
   content: Array<{ type: 'json'; json: JsonValue }>;
 };
@@ -116,16 +120,6 @@ function text(value: string, isError = false): McpResult {
 const answers: IAnswerSerializer<McpResult> = {
   json<P>(payload: P, isError = false): McpResult {
     return text(JSON.stringify(payload), isError);
-  },
-};
-
-/** A failure's payload as its answer: `isError` always. */
-const failures: IAnswerSerializer<FailureAnswer> = {
-  json<P>(payload: P): FailureAnswer {
-    return {
-      isError: true,
-      content: [{ type: 'text', text: JSON.stringify(payload) }],
-    };
   },
 };
 
@@ -217,7 +211,7 @@ function local(
   const step = stepOf(thrown);
   if (step !== undefined) payload.step = step;
 
-  return failures.json(withBeside(payload, ctx));
+  return failureAnswerFromPayload(withBeside(payload, ctx));
 }
 
 /**
@@ -527,7 +521,9 @@ export function answerFailure(
   if (ctx !== undefined && isSystemContextRefusal(error.message)) {
     return local('system_context_missing', ctx, error.message);
   }
-  return failures.json(withBeside(failurePayload(error, ctx?.detail), ctx));
+  return failureAnswerFromPayload(
+    withBeside(failurePayload(error, ctx?.detail), ctx),
+  );
 }
 
 /**

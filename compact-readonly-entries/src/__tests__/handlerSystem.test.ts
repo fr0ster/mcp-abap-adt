@@ -21,6 +21,7 @@ import {
   type HandlerContext,
   invalidArgumentsWords,
   type ToolArgs,
+  type ToolResultLike,
 } from '@mcp-abap-adt/lib/handlers';
 import {
   handleGetAbapKeywordDocumentation,
@@ -151,9 +152,9 @@ const MALFORMED: Readonly<Record<SystemAction, ToolArgs>> = {
 };
 
 /** What a call answered, thrown or returned, as text. */
-async function answerOf(work: Promise<unknown>): Promise<string> {
+async function answerOf(work: Promise<ToolResultLike>): Promise<string> {
   const answered = await work.then(
-    (value) => value,
+    ({ structuredContent: _structured, ...legacy }) => legacy,
     (thrown: unknown) => ({
       thrown: thrown instanceof Error ? thrown.message : String(thrown),
     }),
@@ -175,7 +176,7 @@ function boundaryFree(text: string): string {
 /** The requests and the answer of one call on a fresh recording connection. */
 async function run(
   variant: ProjectionVariant,
-  send: (context: HandlerContext) => Promise<unknown>,
+  send: (context: HandlerContext) => Promise<ToolResultLike>,
 ): Promise<{ requests: string; answered: string; sent: number }> {
   process.env.SAP_SYSTEM_TYPE = variant;
   const connection = recordingConnection();

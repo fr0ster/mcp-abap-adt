@@ -1,0 +1,56 @@
+{
+  "kinds": {
+    "isError": false,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"object_type\":\"PROG/P\",\"object_name\":\"ZPROG\",\"version\":\"active\",\"view\":\"kinds\",\"kinds\":[{\"type\":\"PROG/PN\",\"count\":1},{\"type\":\"PROG/PNM\",\"count\":1},{\"type\":\"PROG/PL\",\"count\":2},{\"type\":\"PROG/PLM\",\"count\":1},{\"type\":\"PROG/PLE\",\"count\":1},{\"type\":\"PROG/PD\",\"count\":1},{\"type\":\"PROG/PE\",\"count\":5},{\"type\":\"PROG/PU\",\"count\":2},{\"type\":\"PROG/PM\",\"count\":1},{\"type\":\"PROG/I\",\"count\":1}],\"includes\":[{\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"count\":13},{\"include\":\"/sap/bc/adt/programs/includes/zprog_i01/source/main\",\"count\":3}]}"
+      }
+    ]
+  },
+  "index": {
+    "isError": false,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"object_type\":\"PROG/P\",\"object_name\":\"ZPROG\",\"version\":\"active\",\"view\":\"index\",\"total\":5,\"offset\":1,\"elements\":[{\"type\":\"PROG/PE\",\"name\":\"END-OF-SELECTION\",\"scope\":[],\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"readable\":true,\"address\":{\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"type\":\"PROG/PE\",\"name\":\"END-OF-SELECTION\",\"scope\":[],\"side\":\"implementation\",\"occurrence\":1},\"ref\":\"eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9wcm9ncmFtcy9wcm9ncmFtcy96cHJvZy9zb3VyY2UvbWFpbiIsInR5cGUiOiJQUk9HL1BFIiwibmFtZSI6IkVORC1PRi1TRUxFQ1RJT04iLCJzY29wZSI6W10sInNpZGUiOiJpbXBsZW1lbnRhdGlvbiIsIm9jY3VycmVuY2UiOjF9LCJsaW5rIjoiL3NhcC9iYy9hZHQvcHJvZ3JhbXMvcHJvZ3JhbXMvenByb2cvc291cmNlL21haW4jdHlwZT1QUk9HJTJGUEU7bmFtZT1FTkQtT0YtU0VMRUNUSU9OIiwiaGFuZGxlcnMiOjIsImdldF9oYW5kbGVycyI6WyJHRVQgUEVSTlIiXX0\"},{\"type\":\"PROG/PE\",\"name\":\"END-OF-SELECTION\",\"scope\":[],\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"readable\":true,\"address\":{\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"type\":\"PROG/PE\",\"name\":\"END-OF-SELECTION\",\"scope\":[],\"side\":\"implementation\",\"occurrence\":2},\"ref\":\"eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9wcm9ncmFtcy9wcm9ncmFtcy96cHJvZy9zb3VyY2UvbWFpbiIsInR5cGUiOiJQUk9HL1BFIiwibmFtZSI6IkVORC1PRi1TRUxFQ1RJT04iLCJzY29wZSI6W10sInNpZGUiOiJpbXBsZW1lbnRhdGlvbiIsIm9jY3VycmVuY2UiOjJ9LCJsaW5rIjoiL3NhcC9iYy9hZHQvcHJvZ3JhbXMvcHJvZ3JhbXMvenByb2cvc291cmNlL21haW4jdHlwZT1QUk9HJTJGUEU7bmFtZT1FTkQtT0YtU0VMRUNUSU9OIiwiaGFuZGxlcnMiOjIsImdldF9oYW5kbGVycyI6WyJHRVQgUEVSTlIiXX0\"}],\"next_offset\":3}"
+      }
+    ]
+  },
+  "parts-refusal": {
+    "isError": false,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"object_type\":\"PROG/P\",\"object_name\":\"ZPROG\",\"version\":\"active\",\"view\":\"parts\",\"elements\":[{\"type\":\"PROG/PU\",\"name\":\"CALC\",\"scope\":[],\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"readable\":true,\"address\":{\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"type\":\"PROG/PU\",\"name\":\"CALC\",\"scope\":[],\"side\":\"implementation\"},\"ref\":\"eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9wcm9ncmFtcy9wcm9ncmFtcy96cHJvZy9zb3VyY2UvbWFpbiIsInR5cGUiOiJQUk9HL1BVIiwibmFtZSI6IkNBTEMiLCJzY29wZSI6W10sInNpZGUiOiJpbXBsZW1lbnRhdGlvbiJ9LCJsaW5rIjoiL3NhcC9iYy9hZHQvcHJvZ3JhbXMvcHJvZ3JhbXMvenByb2cvc291cmNlL21haW4jdHlwZT1QUk9HJTJGUFU7bmFtZT1DQUxDIn0\",\"interface\":0},{\"type\":\"PROG/PU\",\"name\":\"INC_FORM\",\"scope\":[],\"include\":\"/sap/bc/adt/programs/includes/zprog_i01/source/main\",\"readable\":true,\"address\":{\"include\":\"/sap/bc/adt/programs/includes/zprog_i01/source/main\",\"type\":\"PROG/PU\",\"name\":\"INC_FORM\",\"scope\":[],\"side\":\"implementation\"},\"ref\":\"eyJ2IjoxLCJhZGRyZXNzIjp7ImluY2x1ZGUiOiIvc2FwL2JjL2FkdC9wcm9ncmFtcy9pbmNsdWRlcy96cHJvZ19pMDEvc291cmNlL21haW4iLCJ0eXBlIjoiUFJPRy9QVSIsIm5hbWUiOiJJTkNfRk9STSIsInNjb3BlIjpbXSwic2lkZSI6ImltcGxlbWVudGF0aW9uIn0sImxpbmsiOiIvc2FwL2JjL2FkdC9wcm9ncmFtcy9pbmNsdWRlcy96cHJvZ19pMDEvc291cmNlL21haW4_Y29udGV4dD0lMmZzYXAlMmZiYyUyZmFkdCUyZnByb2dyYW1zJTJmcHJvZ3JhbXMlMmZ6cHJvZyN0eXBlPVBST0clMkZQVTtuYW1lPUlOQ19GT1JNIn0\",\"interface\":1}],\"interfaces\":[{\"id\":0,\"kind\":\"sap\",\"message\":\"Request failed with status code 400\",\"origin\":\"connection\",\"status\":400,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/navigation/target?uri=%2Fsap%2Fbc%2Fadt%2Fprograms%2Fprograms%2Fzprog%2Fsource%2Fmain%23type%3DPROG%252FPU%3Bname%3DCALC\"},\"raw_body\":\"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?><exc:exception xmlns:exc=\\\"http://www.sap.com/abapxml/types/communicationframework\\\"><namespace id=\\\"com.sap.adt\\\"/><type id=\\\"uriMappingError\\\"/><message lang=\\\"EN\\\">EU/061</message></exc:exception>\"},{\"id\":1,\"kind\":\"statement\",\"include\":\"/sap/bc/adt/programs/includes/zprog_i01/source/main\",\"first_line\":1,\"last_line\":1,\"text\":\"FORM inc_form.\"}]}"
+      }
+    ]
+  },
+  "whole-part": {
+    "isError": false,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"object_type\":\"PROG/P\",\"object_name\":\"ZPROG\",\"version\":\"active\",\"parts\":[{\"kind\":\"part\",\"address\":{\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"type\":\"PROG/PU\",\"name\":\"CALC\",\"scope\":[],\"side\":\"implementation\"},\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"text\":\"FORM calc USING iv TYPE i \\\" input\\n* comment\\n          CHANGING cv TYPE string.\\n  cv = 'x.y'.\\nENDFORM.\",\"first_line\":23,\"last_line\":27,\"line_count\":5,\"shares\":\"none\",\"source_hash\":\"c439933860addaf73eff6de98377bd181aab46f53ad79c60003b3433066f820c\",\"etag\":\"etag-zprog.abap.txt\"}]}"
+      }
+    ]
+  },
+  "range-part": {
+    "isError": false,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"object_type\":\"PROG/P\",\"object_name\":\"ZPROG\",\"version\":\"active\",\"parts\":[{\"kind\":\"part\",\"address\":{\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"type\":\"PROG/PU\",\"name\":\"CALC\",\"scope\":[],\"side\":\"implementation\"},\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"text\":\"* comment\\n          CHANGING cv TYPE string.\",\"first_line\":24,\"last_line\":25,\"line_count\":5,\"start_line\":2,\"end_line\":3,\"shares\":\"none\",\"source_hash\":\"c439933860addaf73eff6de98377bd181aab46f53ad79c60003b3433066f820c\",\"etag\":\"etag-zprog.abap.txt\"}]}"
+      }
+    ]
+  },
+  "mixed-targets": {
+    "isError": false,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true,\"object_type\":\"PROG/P\",\"object_name\":\"ZPROG\",\"version\":\"active\",\"parts\":[{\"kind\":\"sap\",\"message\":\"Request failed with status code 400\",\"origin\":\"connection\",\"status\":400,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/navigation/target?uri=%2Fsap%2Fbc%2Fadt%2Fprograms%2Fprograms%2Fzprog%2Fsource%2Fmain%23type%3DPROG%252FPM%3Bname%3DUSER_COMMAND\"},\"raw_body\":\"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?><exc:exception xmlns:exc=\\\"http://www.sap.com/abapxml/types/communicationframework\\\"><namespace id=\\\"com.sap.adt\\\"/><type id=\\\"uriMappingError\\\"/><message lang=\\\"EN\\\">EU/061</message></exc:exception>\"},{\"kind\":\"part\",\"address\":{\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"type\":\"PROG/PU\",\"name\":\"CALC\",\"scope\":[],\"side\":\"implementation\"},\"include\":\"/sap/bc/adt/programs/programs/zprog/source/main\",\"text\":\"FORM calc USING iv TYPE i \\\" input\\n* comment\\n          CHANGING cv TYPE string.\\n  cv = 'x.y'.\\nENDFORM.\",\"first_line\":23,\"last_line\":27,\"line_count\":5,\"shares\":\"none\",\"source_hash\":\"c439933860addaf73eff6de98377bd181aab46f53ad79c60003b3433066f820c\",\"etag\":\"etag-zprog.abap.txt\"},{\"kind\":\"refusal\",\"code\":\"not_found\",\"message\":\"No readable element matches PROG/PU NOWHERE\",\"target\":{\"address\":{\"type\":\"PROG/PU\",\"name\":\"NOWHERE\"}}}]}"
+      }
+    ]
+  }
+}

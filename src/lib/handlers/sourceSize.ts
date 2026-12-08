@@ -21,7 +21,7 @@ import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
 import { type AnswerContext, answer, type McpResult } from '../answer';
-import type { AnswerObject } from '../json';
+import type { AnswerObject, JsonObject } from '../json';
 import { refusalAnswer } from '../sourceParts/answers';
 import { legacyRefusal } from '../sourceParts/legacy';
 import { sourceHash } from '../sourceParts/sourceHash';
@@ -115,13 +115,23 @@ export function answerSizeRead(
   ctx: AnswerContext,
   read: { address: string; version: string; fields: AnswerObject },
   call: () => Promise<IAdtResponse<IAdtWireResponse, IAdtError>>,
+  structure?: (size: ReturnType<typeof sizeOf>) => JsonObject,
 ): Promise<McpResult> {
-  return answer(ctx, call, (wire) => ({
-    success: true,
-    ...read.fields,
-    version: read.version,
-    part: 'size',
-    source: read.address,
-    ...sizeOf(rawOf(wire), etagOf(wire)),
-  }));
+  let structuredContent: JsonObject | undefined;
+  return answer(ctx, call, (wire) => {
+    const size = sizeOf(rawOf(wire), etagOf(wire));
+    structuredContent = structure?.(size);
+    return {
+      success: true,
+      ...read.fields,
+      version: read.version,
+      part: 'size',
+      source: read.address,
+      ...size,
+    };
+  }).then((result) =>
+    result.isError || structuredContent === undefined
+      ? result
+      : { ...result, structuredContent },
+  );
 }

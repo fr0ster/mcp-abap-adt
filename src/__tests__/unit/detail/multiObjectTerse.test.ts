@@ -9,11 +9,17 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handleGetEnhancements } from '../../../handlers/enhancement/readonly/handleGetEnhancements';
 import { handleGetIncludesList } from '../../../handlers/include/readonly/handleGetIncludesList';
-import { handleGetObjectsByType } from '../../../handlers/search/readonly/handleGetObjectsByType';
+import {
+  TOOL_DEFINITION as GetObjectsByTypeDefinition,
+  handleGetObjectsByType as readGetObjectsByType,
+} from '../../../handlers/search/readonly/handleGetObjectsByType';
 import { handleGetObjectsList } from '../../../handlers/search/readonly/handleGetObjectsList';
 import { handleGetStructuresList } from '../../../handlers/structure/readonly/handleGetStructuresList';
 import { handleGetPackageTree } from '../../../handlers/system/high/handleGetPackageTree';
-import { handleGetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
+import {
+  TOOL_DEFINITION as GetWhereUsedDefinition,
+  handleGetWhereUsed as readGetWhereUsed,
+} from '../../../handlers/system/readonly/handleGetWhereUsed';
 import { handleRuntimeListFeeds } from '../../../handlers/system/readonly/handleRuntimeListFeeds';
 import {
   createBatchAvailability,
@@ -22,6 +28,19 @@ import {
 import { cellsOf } from '../../../lib/detail/tsvCells';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import {
+  checkedAnswer,
+  checkedHandler,
+} from '../structuredAnswers/checkAnswer';
+
+const handleGetWhereUsed = checkedHandler(
+  GetWhereUsedDefinition.outputSchema,
+  readGetWhereUsed,
+);
+const handleGetObjectsByType = checkedHandler(
+  GetObjectsByTypeDefinition.outputSchema,
+  readGetObjectsByType,
+);
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
@@ -208,6 +227,23 @@ describe('a list call at terse: every line through Written', () => {
         with_short_descriptions: true,
       } as never,
     );
+    const { answer } = await checkedAnswer(
+      GetObjectsByTypeDefinition.outputSchema,
+      result,
+    );
+    assert.equal(answer.kind, 'answer');
+    assert.deepEqual(answer.data.totals, {
+      items: 2,
+      containers: 2,
+      not_loaded: 2,
+    });
+    assert.equal(
+      answer.data.items.find(
+        (i) => i.object_name === null && i.role === 'result',
+      )?.uri,
+      '/sap/bc/adt/oo/classes/nameless',
+    );
+    assert.equal(connection.requests.length, 1);
     assert.equal(result.isError, false, result.content[0]?.text);
     assert.equal(
       result.content[0]?.text,
@@ -240,6 +276,16 @@ describe('a list call at terse: every line through Written', () => {
         with_short_descriptions: false,
       } as never,
     );
+    const { answer } = await checkedAnswer(
+      GetObjectsByTypeDefinition.outputSchema,
+      result,
+    );
+    assert.equal(answer.kind, 'answer');
+    assert.deepEqual(
+      answer.data.items.map((i) => [i.role, i.object_name, i.node_id]),
+      [['container', null, '000007']],
+    );
+    assert.equal(connection.requests.length, 1);
     assert.ok(
       (result.content[0]?.text ?? '')
         .split('\n')

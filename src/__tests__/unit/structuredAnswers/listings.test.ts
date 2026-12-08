@@ -1,0 +1,375 @@
+﻿import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import {
+  handleGetPackageContents,
+  TOOL_DEFINITION as PackageContents,
+} from '../../../handlers/package/readonly/handleGetPackageContents';
+import {
+  handleGetObjectsByType,
+  TOOL_DEFINITION as ObjectsByType,
+} from '../../../handlers/search/readonly/handleGetObjectsByType';
+import {
+  handleSearchObject,
+  TOOL_DEFINITION as SearchObject,
+} from '../../../handlers/search/readonly/handleSearchObject';
+import {
+  handleGetWhereUsed,
+  TOOL_DEFINITION as WhereUsed,
+} from '../../../handlers/system/readonly/handleGetWhereUsed';
+import {
+  createBatchAvailability,
+  NO_BATCH_ENDPOINT_STATUS,
+} from '../../../lib/batch/availability';
+import { BaseHandlerGroup, defineTool } from '../../../lib/handlers';
+import type {
+  HandlerContext,
+  HandlerEntry,
+} from '../../../lib/handlers/interfaces';
+import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import { declareSystemKind } from '../../../lib/systemKind';
+import { corpusBody } from '../../helpers/adtCorpus';
+import { recordingConnection } from '../../helpers/recordingConnection';
+import { checkedAnswer, rejectsAnswer } from './checkAnswer';
+
+function context(answers: { data: string; status?: number }[]) {
+  const connection = recordingConnection(answers);
+  declareSystemKind(connection, 'onprem');
+  const batchAvailability = createBatchAvailability();
+  batchAvailability.noteOuterStatus(NO_BATCH_ENDPOINT_STATUS);
+  return { connection, logger: undefined, batchAvailability };
+}
+
+const searchDocument = corpusBody(
+  'read-package-quick-search-mask--01-quick-search',
+);
+const references = corpusBody(
+  'read-where-used-list-structure--01-informationsystem-usagereferences',
+);
+const refused = {
+  status: 403,
+  data: '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionNotAuthorized"/><message lang="EN">no authorization</message></exc:exception>',
+};
+const nodeArgs = {
+  parent_name: 'PACKAGE',
+  parent_tech_name: 'PACKAGE',
+  parent_type: 'DEVC/K',
+  node_id: '29',
+};
+const nodeDocument =
+  '<?xml version="1.0"?><asx:abap xmlns:asx="http://www.sap.com/abapxml"><asx:values><DATA><TREE_CONTENT/></DATA></asx:values></asx:abap>';
+
+describe('structured listing contracts', () => {
+  it('SearchObject preserves canonical hits and the whole document, with one read', async () => {
+    const hits = [];
+    for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
+      const ctx = context([{ data: searchDocument }]);
+      const result = await handleSearchObject(ctx, {
+        object_name: 'Z*',
+        detail,
+      });
+      assert.equal(result.isError, false);
+      const { answer } = await checkedAnswer(SearchObject.outputSchema, result);
+      assert.equal(ctx.connection.requests.length, 1);
+      if (detail === 'raw') {
+        assert.equal(answer.kind, 'raw');
+        assert.equal(answer.data.document, searchDocument);
+      } else {
+        assert.equal(answer.kind, 'answer');
+        assert.equal(answer.data.totals.items, answer.data.items.length);
+        hits.push(answer.data.items);
+        if (answer.detail !== 'terse') assert.ok(answer.data.document);
+      }
+    }
+    assert.deepEqual(hits[0], hits[1]);
+    assert.deepEqual(hits[1], hits[2]);
+  });
+
+  it('SearchObject does not claim an unclassified whole document was an empty search', async () => {
+    const ctx = context([{ data: '<html><body>not a listing</body></html>' }]);
+    const result = await handleSearchObject(ctx, {
+      object_name: '*',
+      detail: 'full',
+    });
+    const { answer } = await checkedAnswer(SearchObject.outputSchema, result);
+    assert.equal(answer.kind, 'answer');
+    assert.equal(answer.detail, 'full');
+    assert.equal(answer.data.errors[0]?.code, 'search_document_unclassified');
+    assert.ok(answer.data.document);
+    assert.equal(ctx.connection.requests.length, 1);
+  });
+
+  it('GetObjectsByType accepts both formats with identical data and inconclusive empty note', async () => {
+    const results = [];
+    for (const format of ['parsed', 'raw']) {
+      const ctx = context([{ data: nodeDocument }]);
+      const result = await handleGetObjectsByType(ctx, { ...nodeArgs, format });
+      const { answer } = await checkedAnswer(
+        ObjectsByType.outputSchema,
+        result,
+      );
+      assert.equal(answer.kind, 'answer');
+      assert.match(answer.data.note ?? '', /cannot tell/);
+      assert.equal(ctx.connection.requests.length, 1);
+      results.push(result);
+    }
+    assert.deepEqual(results[0], results[1]);
+  });
+
+  it('whole failures have an error arm; invalid node ID reads nothing', async () => {
+    const invalid = context([]);
+    const invalidResult = await handleGetObjectsByType(invalid, {
+      ...nodeArgs,
+      node_id: 'invalid',
+    });
+    const invalidAnswer = (
+      await checkedAnswer(ObjectsByType.outputSchema, invalidResult)
+    ).answer;
+    assert.equal(invalidAnswer.kind, 'error');
+    assert.equal(invalidAnswer.errors[0]?.code, 'invalid_node_id');
+    assert.equal(invalid.connection.requests.length, 0);
+    for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
+      const search = context([refused]);
+      const searchResult = await handleSearchObject(search, {
+        object_name: 'TARGET',
+        detail,
+      });
+      assert.equal(searchResult.isError, true);
+      assert.equal(
+        (await checkedAnswer(SearchObject.outputSchema, searchResult)).answer
+          .kind,
+        'error',
+      );
+      assert.equal(search.connection.requests.length, 1);
+      const pkg = context([refused]);
+      const pkgResult = await handleGetPackageContents(pkg, {
+        package_name: 'PACKAGE',
+        detail,
+      });
+      assert.equal(pkgResult.isError, true);
+      assert.equal(
+        (await checkedAnswer(PackageContents.outputSchema, pkgResult)).answer
+          .kind,
+        'error',
+      );
+      assert.equal(pkg.connection.requests.length, 1);
+      const where = context([refused]);
+      const whereResult = await handleGetWhereUsed(where, {
+        object_name: 'TARGET',
+        object_type: 'TABL/DS',
+        detail,
+      });
+      assert.equal(whereResult.isError, true);
+      assert.equal(
+        (await checkedAnswer(WhereUsed.outputSchema, whereResult)).answer.kind,
+        'error',
+      );
+      assert.equal(where.connection.requests.length, 1);
+    }
+  });
+
+  it('where-used partial failure stays a query error at full and a call error at raw', async () => {
+    const args = {
+      objects: [
+        { object_name: 'FIRST', object_type: 'TABL/DS' },
+        { object_name: 'SECOND', object_type: 'TABL/DS' },
+      ],
+    };
+    const fullCtx = context([{ data: references }, refused]);
+    const full = await handleGetWhereUsed(fullCtx, { ...args, detail: 'full' });
+    assert.equal(full.isError, false);
+    const { answer } = await checkedAnswer(WhereUsed.outputSchema, full);
+    assert.equal(answer.kind, 'answer');
+    assert.equal(answer.data.queries.length, 2);
+    const failed = answer.data.queries[1];
+    assert.equal(failed?.totals.references_sap, undefined);
+    assert.equal(failed?.errors[0]?.object_name, 'SECOND');
+    assert.equal(failed?.errors[0]?.code, 'connection');
+    const rawCtx = context([{ data: references }, refused]);
+    const raw = await handleGetWhereUsed(rawCtx, { ...args, detail: 'raw' });
+    const parsed = await checkedAnswer(WhereUsed.outputSchema, raw);
+    assert.equal(parsed.answer.kind, 'error');
+    assert.equal(raw.isError, true);
+    assert.deepEqual(raw.content, full.content);
+    assert.deepEqual(parsed.answer.errors, failed?.errors);
+    assert.deepEqual(rawCtx.connection.requests, fullCtx.connection.requests);
+  });
+
+  it('a package walk failure is its package error, and raw keeps the full failure text', async () => {
+    const args = { package_names: ['FIRST', 'SECOND'] };
+    const fullCtx = context([{ data: nodeDocument }, refused]);
+    const full = await handleGetPackageContents(fullCtx, {
+      ...args,
+      detail: 'full',
+    });
+    assert.equal(full.isError, false);
+    const { answer } = await checkedAnswer(PackageContents.outputSchema, full);
+    assert.equal(answer.kind, 'answer');
+    assert.equal(answer.data.packages.length, 2);
+    const failed = answer.data.packages[1];
+    assert.equal(failed?.package_name, 'SECOND');
+    assert.equal(failed?.errors[0]?.object_type, 'DEVC/K');
+    assert.equal(failed?.errors[0]?.object_name, 'SECOND');
+    const rawCtx = context([{ data: nodeDocument }, refused]);
+    const raw = await handleGetPackageContents(rawCtx, {
+      ...args,
+      detail: 'raw',
+    });
+    const parsed = await checkedAnswer(PackageContents.outputSchema, raw);
+    assert.equal(parsed.answer.kind, 'error');
+    assert.equal(raw.isError, true);
+    assert.deepEqual(raw.content, full.content);
+    assert.deepEqual(parsed.answer.errors, failed?.errors);
+    assert.deepEqual(rawCtx.connection.requests, fullCtx.connection.requests);
+  });
+
+  it('a credential refusal stops subsequent sequential queries', async () => {
+    const args = {
+      objects: ['FIRST', 'SECOND', 'THIRD'].map((object_name) => ({
+        object_name,
+        object_type: 'TABL/DS',
+      })),
+    };
+    const ctx = context([
+      { data: references },
+      { ...refused, status: 401 },
+      { data: references },
+    ]);
+    const result = await handleGetWhereUsed(ctx, args);
+    assert.equal(result.isError, true);
+    const { answer } = await checkedAnswer(WhereUsed.outputSchema, result);
+    assert.equal(answer.kind, 'error');
+    assert.equal(answer.errors[0]?.object_name, 'SECOND');
+    assert.equal(answer.errors[0]?.details?.status, 401);
+    assert.equal(ctx.connection.requests.length, 2);
+  });
+
+  it('a returned unfamiliar code is preserved, not normalized to a search name', async () => {
+    const data =
+      '<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:objectReference adtcore:name="OBJECT" adtcore:type="FUTURE/TYPE" adtcore:packageName="PACKAGE"/></adtcore:objectReferences>';
+    for (const detail of ['terse', 'medium', 'full'] as const) {
+      const ctx = context([{ data }]);
+      const result = await handleSearchObject(ctx, {
+        object_name: '*',
+        detail,
+      });
+      const { answer } = await checkedAnswer(SearchObject.outputSchema, result);
+      assert.equal(answer.kind, 'answer');
+      assert.equal(answer.data.items[0]?.object_type, 'FUTURE/TYPE');
+      assert.equal(answer.data.items[0]?.package, 'PACKAGE');
+      assert.equal(ctx.connection.requests.length, 1);
+    }
+  });
+
+  it('all schemas reject missing fields and unserved arms in both validators', async () => {
+    for (const definition of [
+      SearchObject,
+      ObjectsByType,
+      PackageContents,
+      WhereUsed,
+    ]) {
+      const schema = definition.outputSchema;
+      await rejectsAnswer(schema, {});
+      await rejectsAnswer(schema, { answer: { kind: 'answer', data: {} } });
+      await rejectsAnswer(schema, { answer: { kind: 'error', errors: [] } });
+      await rejectsAnswer(schema, {
+        answer: { kind: 'unstructured', data: {} },
+      });
+    }
+    await rejectsAnswer(ObjectsByType.outputSchema, {
+      answer: { kind: 'raw', detail: 'raw', data: { document: '' } },
+    });
+  });
+});
+
+class ListingGroup extends BaseHandlerGroup {
+  protected groupName = 'StructuredListings';
+  constructor(
+    context: HandlerContext,
+    private readonly entry: HandlerEntry,
+  ) {
+    super(context);
+  }
+  getHandlers() {
+    return [this.entry];
+  }
+}
+
+it('the actual SDK lists and accepts each migrated schema only with structured delivery enabled', async () => {
+  for (const test of [
+    {
+      entry: defineTool(WhereUsed, handleGetWhereUsed),
+      args: { object_name: 'TARGET', object_type: 'TABL/DS' },
+      data: references,
+    },
+    {
+      entry: defineTool(PackageContents, handleGetPackageContents),
+      args: { package_name: 'PACKAGE' },
+      data: nodeDocument,
+    },
+    {
+      entry: defineTool(SearchObject, handleSearchObject),
+      args: { object_name: '*' },
+      data: searchDocument,
+    },
+    {
+      entry: defineTool(ObjectsByType, handleGetObjectsByType),
+      args: nodeArgs,
+      data: nodeDocument,
+    },
+  ]) {
+    let legacyContent: object | undefined;
+    for (const structuredContent of [false, true]) {
+      const ctx = context([{ data: test.data }]);
+      const fresh = context([{ data: test.data }]).connection;
+      registerFreshConnectionFactory(ctx.connection, async () => fresh);
+      const server = new McpServer({
+        name: 'structured-listings',
+        version: '1',
+      });
+      const client = new Client({
+        name: 'structured-listing-test',
+        version: '1',
+      });
+      new ListingGroup(
+        { ...ctx, systemType: 'onprem' },
+        test.entry,
+      ).registerHandlers(server, { structuredContent });
+      const [clientTransport, serverTransport] =
+        InMemoryTransport.createLinkedPair();
+      try {
+        await Promise.all([
+          client.connect(clientTransport),
+          server.connect(serverTransport),
+        ]);
+        const listed = (await client.listTools()).tools[0];
+        assert.ok(listed);
+        assert.equal(listed.name, test.entry.toolDefinition.name);
+        assert.equal(listed.outputSchema !== undefined, structuredContent);
+        const result = await client.callTool({
+          name: listed.name,
+          arguments: test.args,
+        });
+        assert.notEqual(result.isError, true, JSON.stringify(result));
+        assert.equal(ctx.connection.requests.length + fresh.requests.length, 1);
+        if (!structuredContent) {
+          assert.equal(result.structuredContent, undefined);
+          assert.ok(Array.isArray(result.content));
+          legacyContent = result.content;
+        } else {
+          assert.deepEqual(result.content, legacyContent);
+          assert.ok(
+            test.entry.toolDefinition.outputSchema?.safeParse(
+              result.structuredContent,
+            ).success,
+          );
+        }
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    }
+  }
+});

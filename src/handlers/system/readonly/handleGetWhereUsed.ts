@@ -36,7 +36,6 @@ import {
 } from '../../../lib/adtProjections';
 import { acceptedCodeOf, notAccepted } from '../../../lib/adtTypeCode';
 import {
-  answer,
   answerFailure,
   answerPayload,
   answerThrown,
@@ -54,6 +53,7 @@ import {
   withSequentialFallback,
 } from '../../../lib/batch/phases';
 import { createAdtClient, variantOf } from '../../../lib/clients';
+import { systemKindOf } from '../../../lib/connectionFactory';
 import {
   longRunning,
   purpose,
@@ -105,6 +105,8 @@ import { usageSnippetsOn } from '../../../lib/strategies/usageSnippets';
 import {
   fetchWhereUsedReferences,
   presentScopeOptions,
+  usageRows,
+  usingObject,
   type WhereUsedListRead,
   type WhereUsedListResult,
   type WhereUsedRow,
@@ -114,6 +116,20 @@ import {
   whereUsedRows,
   withUsageSnippets,
 } from '../../../lib/strategies/whereUsedList';
+import {
+  answerWithStructure,
+  itemError,
+  typedFailurePayload,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
+import {
+  identity,
+  listingStructure,
+  recordTotals,
+  type WhereUsedQuery,
+  type WhereUsedRecord,
+  WhereUsedSchema,
+} from '../../../lib/structuredAnswers/listings';
 import { return_error } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
 import type { XmlRead } from '../../../lib/xml/tree';
@@ -136,6 +152,7 @@ export const CONTAINER_FIELD = z
 
 /** The text elements' where-used code. */
 const TEXT_ELEMENTS_CODE = 'PROG/PX' satisfies AdtTypeCode;
+const PACKAGE_CODE = 'DEVC/K' satisfies AdtTypeCode;
 
 /** Whether `type` names the text elements' code, in either case. */
 function isTextElementsType(type: string): boolean {
@@ -334,6 +351,7 @@ export const IN_OBJECT_FIELD = z
 
 export const TOOL_DEFINITION = {
   name: 'GetWhereUsed',
+  outputSchema: WhereUsedSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
     description: toolDescription({
@@ -524,6 +542,139 @@ const COMMON_USAGE = 'gradeDirect,includeProductive';
 interface WhereUsedRead {
   result: WhereUsedListRead;
   args: WhereUsedArgs;
+}
+
+/** Project the original references before the listing writer groups their rows. */
+function queryOf(
+  read: WhereUsedRead,
+  code: string,
+): z.infer<typeof WhereUsedQuery> {
+  const { result, args } = read;
+  const level = levelOf(args);
+  const nodes = new Map<string, WhereUsedListResult['references'][number]>();
+  for (const node of result.references) {
+    if (node.uri && !nodes.has(node.uri)) nodes.set(node.uri, node);
+  }
+  const items: z.infer<typeof WhereUsedRecord>[] = result.references.flatMap(
+    (reference) => {
+      const role =
+        reference.usage_information === undefined ? 'container' : 'result';
+      if (level === 'terse' && role === 'container') return [];
+      const original =
+        reference.parent_uri === undefined
+          ? undefined
+          : result.referenceNodes?.get(reference.parent_uri);
+      const node =
+        original === undefined
+          ? reference.parent_uri === undefined
+            ? undefined
+            : nodes.get(reference.parent_uri)
+          : {
+              type: original.type ?? original.unknownType,
+              name: original.name,
+              package_name: original.packageName,
+            };
+      const parent =
+        reference.parent_uri === undefined
+          ? null
+          : {
+              ...identity(
+                node?.type,
+                node?.name,
+                containingPackage(node?.type, node?.name, node?.package_name),
+              ),
+              uri: reference.parent_uri,
+            };
+      const rows =
+        level === 'full' ? [usingObject(reference)] : usageRows(reference);
+      return rows.map((row, index) => ({
+        ...identity(
+          row.type,
+          row.name,
+          containingPackage(
+            row.type,
+            row.name,
+            reference.element === undefined
+              ? row.package_name
+              : (node?.package_name ?? row.package_name),
+          ),
+        ),
+        parent,
+        role,
+        uri:
+          reference.element !== undefined
+            ? reference.parent_uri
+            : reference.uri,
+        reference_uri: reference.uri,
+        reference_name:
+          row.name !== reference.name ? reference.name : undefined,
+        reference_type:
+          row.type !== reference.type ? reference.type : undefined,
+        parent_uri: reference.parent_uri,
+        parent_type: node?.type ?? reference.parent_type,
+        parent_name: node?.name ?? reference.parent_name,
+        parent_package: node?.package_name ?? reference.parent_package,
+        element: row.element,
+        responsible: reference.responsible,
+        usage_information: reference.usage_information,
+        object_identifier: reference.object_identifier,
+        code: row.code,
+        snippets_absent: reference.snippets_absent,
+        snippet: level === 'full' ? undefined : reference.snippets?.[index],
+        snippets: level === 'full' ? reference.snippets : undefined,
+      }));
+    },
+  );
+  const totals = recordTotals(items);
+  return {
+    ...queryScope(args, code),
+    items,
+    errors: [],
+    result_description: result.resultDescription,
+    totals: {
+      ...totals,
+      references_sap: result.reportedTotal,
+      references_returned: result.references.filter(
+        (ref) => ref.usage_information !== undefined,
+      ).length,
+      usage_rows: totals.items,
+      snippets_absent:
+        args.in_object === undefined
+          ? undefined
+          : result.references.filter((ref) => ref.snippets_absent).length,
+    },
+  };
+}
+
+function containingPackage(
+  type?: string,
+  name?: string,
+  owner?: string,
+): string | undefined {
+  return type === PACKAGE_CODE && name === owner ? undefined : owner;
+}
+
+function queryScope(args: WhereUsedArgs, code?: string) {
+  return {
+    target: identity(code, args.object_name),
+    container: args.container,
+    in_object:
+      args.in_object === undefined
+        ? undefined
+        : identity(args.in_object.object_type, args.in_object.object_name),
+    enable_all_types: args.enable_all_types,
+    enable_only_types: args.enable_only_types,
+    disable_types: args.disable_types,
+  };
+}
+
+function whereStructure(
+  level: DetailLevel,
+  queries: z.infer<typeof WhereUsedQuery>[],
+) {
+  return listingStructure({
+    answer: { kind: 'answer', detail: level, data: { queries, errors: [] } },
+  });
 }
 
 /** {@link fullWhereUsed} as the JSON value the cache keeps. */
@@ -721,7 +872,7 @@ async function whereUsedOf(
   }
 
   const shown = listAnswerAt(WHERE_USED_ANSWERS, levelOf(args));
-  return answer(
+  return answerWithStructure(
     { tool: 'GetWhereUsed', detail: detailOf(args) },
     // The usages; with `in_object`, those inside it and ONE read of their
     // code lines (`withUsageSnippets`).
@@ -753,6 +904,11 @@ async function whereUsedOf(
       readsOf.set(args, { result, args: typedArgs });
       return shown({ result, args: typedArgs });
     },
+    (result: WhereUsedListRead) =>
+      whereStructure(levelOf(typedArgs), [
+        queryOf({ result, args: typedArgs }, objectType),
+      ]),
+    identity(objectType, typedArgs.object_name),
   );
 }
 
@@ -845,7 +1001,7 @@ async function whereUsedFromAnswers(
     if (unknown !== undefined) return return_error(unknown);
   }
   const shown = listAnswerAt(WHERE_USED_ANSWERS, levelOf(given));
-  return answer(
+  return answerWithStructure(
     { tool: 'GetWhereUsed', detail: detailOf(given) },
     // The usages read in envelopes: with no code lines (`in_object` is read
     // by the single call, `whereUsedOf`).
@@ -873,6 +1029,11 @@ async function whereUsedFromAnswers(
       readsOf.set(given, { result, args: typedArgs });
       return shown({ result, args: typedArgs });
     },
+    (result: WhereUsedListRead) =>
+      whereStructure(levelOf(typedArgs), [
+        queryOf({ result, args: typedArgs }, objectType),
+      ]),
+    identity(objectType, typedArgs.object_name),
   );
 }
 
@@ -964,11 +1125,15 @@ async function whereUsedInEnvelopes(
       );
     }
     return {
-      ended: await whereUsedFromAnswers(
+      ended: whereFailure(
         context,
         targets[i],
-        scopes.get(i),
-        references.get(i),
+        await whereUsedFromAnswers(
+          context,
+          targets[i],
+          scopes.get(i),
+          references.get(i),
+        ),
       ),
     };
   };
@@ -1051,11 +1216,15 @@ async function whereUsedInEnvelopes(
 
   const answers: McpResult[] = [];
   for (const [i, target] of targets.entries()) {
-    const result = await whereUsedFromAnswers(
+    const result = whereFailure(
       context,
       target,
-      scopes.get(i),
-      references.get(i),
+      await whereUsedFromAnswers(
+        context,
+        target,
+        scopes.get(i),
+        references.get(i),
+      ),
     );
     // A credential failure of an object's code-line read ends the call, as
     // the sequential version ends it: nothing after it is read.
@@ -1104,6 +1273,7 @@ const LIST_ANSWERS: ListAnswerTable<ListOf, McpResult> = {
 
 /** A list call's answer: one entry per asked, in the order asked, at the level asked. */
 function listAnswer(
+  context: HandlerContext,
   objects: ReadonlyArray<{
     readonly object_name: string;
     readonly object_type: string;
@@ -1112,7 +1282,35 @@ function listAnswer(
   results: readonly McpResult[],
   level: DetailLevel,
 ): McpResult {
-  return listAnswerAt(LIST_ANSWERS, level)({ objects, targets, results });
+  const queries = targets.map((args, i): z.infer<typeof WhereUsedQuery> => {
+    const code = whereUsedCodeOf(context.connection, args.object_type ?? '');
+    const result = results[i];
+    const read = readsOf.get(args);
+    if (!result.isError && read !== undefined && code !== undefined)
+      return queryOf(read, code);
+    const checked = WhereUsedSchema.safeParse(result.structuredContent);
+    const errors =
+      checked.success && checked.data.answer.kind === 'error'
+        ? checked.data.answer.errors
+        : [
+            itemError(
+              typedFailurePayload(result) ?? {
+                message: 'The requested read failed.',
+              },
+              identity(code, args.object_name),
+            ),
+          ];
+    return {
+      ...queryScope(args, code),
+      items: [],
+      totals: { items: 0, containers: 0 },
+      errors,
+    };
+  });
+  return {
+    ...listAnswerAt(LIST_ANSWERS, level)({ objects, targets, results }),
+    structuredContent: whereStructure(level, queries),
+  };
 }
 
 /** The rows of a list read, when there is one. */
@@ -1242,8 +1440,11 @@ export async function handleGetWhereUsed(
     blank !== undefined &&
     (blank.object_type.trim() === '' || blank.object_name.trim() === '')
   ) {
-    return return_error(
-      'in_object needs a type and a name, neither blank; nothing was sent',
+    return withStructuredFailure(
+      return_error(
+        'in_object needs a type and a name, neither blank; nothing was sent',
+      ),
+      identity(undefined, args.object_name),
     );
   }
   // Every call assembles reads — the scope with the usages, or several
@@ -1254,11 +1455,40 @@ export async function handleGetWhereUsed(
         connection: context.connection,
         tool: 'GetWhereUsed',
         shape: 'assembled',
+        structuredErrors: (result) => {
+          const parsed = WhereUsedSchema.safeParse(result.structuredContent);
+          return parsed.success && parsed.data.answer.kind === 'answer'
+            ? parsed.data.answer.data.queries.flatMap((q) => q.errors)
+            : [];
+        },
       },
-      () => answeredGetWhereUsed(context, { ...args, detail: 'full' }),
+      async () =>
+        whereFailure(
+          context,
+          args,
+          await answeredGetWhereUsed(context, { ...args, detail: 'full' }),
+        ),
     );
   }
-  return answeredGetWhereUsed(context, args);
+  return whereFailure(context, args, await answeredGetWhereUsed(context, args));
+}
+
+function whereFailure(
+  context: HandlerContext,
+  args: WhereUsedArgs,
+  result: McpResult,
+) {
+  if (!result.isError || result.structuredContent !== undefined) return result;
+  const variant = systemKindOf(context.connection);
+  return withStructuredFailure(
+    result,
+    identity(
+      variant === undefined
+        ? undefined
+        : whereUsedCodeOn(variant, args.object_type ?? ''),
+      args.object_name,
+    ),
+  );
 }
 
 async function answeredGetWhereUsed(
@@ -1305,18 +1535,22 @@ async function answeredGetWhereUsed(
       const outcome = await whereUsedInEnvelopes(context, targets, args);
       return 'ended' in outcome
         ? outcome.ended
-        : listAnswer(objects, targets, outcome.answers, levelOf(args));
+        : listAnswer(context, objects, targets, outcome.answers, levelOf(args));
     },
     async () => {
       // One object after another, each as the single call reads it; a
       // credential failure ends the call, and nothing after it is read.
       const results: McpResult[] = [];
       for (const target of targets) {
-        const result = await whereUsedOf(context, target);
+        const result = whereFailure(
+          context,
+          target,
+          await whereUsedOf(context, target),
+        );
         if (endsList(result)) return result;
         results.push(result);
       }
-      return listAnswer(objects, targets, results, levelOf(args));
+      return listAnswer(context, objects, targets, results, levelOf(args));
     },
   );
 }

@@ -6,7 +6,6 @@ import type { IAdtAnsweredObject } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { notATableType, tableTypeOf } from '../../../lib/adtTypeCode';
-import { answer } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
@@ -29,6 +28,17 @@ import {
   nodeItemsOf,
 } from '../../../lib/strategies/packageWalk';
 import { ourUtils } from '../../../lib/strategies/resultSets';
+import {
+  answerWithStructure,
+  itemError,
+  structuredFailure,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
+import {
+  identity,
+  nodeListing,
+  ObjectsByTypeSchema,
+} from '../../../lib/structuredAnswers/listings';
 import { return_error } from '../../../lib/utils';
 
 /**
@@ -54,8 +64,8 @@ function formatObjects(
     ...(o.description ? { DESCRIPTION: o.description } : {}),
   }));
 
-  // Every entry SAP listed under the node — its objects, complete or not,
-  // each node it could not load, each child node — written by the writer
+  // Every entry SAP listed under the node â€” its objects, complete or not,
+  // each node it could not load, each child node â€” written by the writer
   // from the level's own lists (`writeListing`): one row or line each, no
   // list left without a schema.
   const notLoaded = level.notLoaded ?? [];
@@ -182,6 +192,7 @@ export const OBJECTS_BY_TYPE_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectsByType',
+  outputSchema: ObjectsByTypeSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -231,8 +242,10 @@ export async function handleGetObjectsByType(
     typeof parent_name !== 'string' ||
     parent_name.trim() === ''
   ) {
-    return return_error(
-      'Parameter "parent_name" (string) is required and cannot be empty.',
+    return withStructuredFailure(
+      return_error(
+        'Parameter "parent_name" (string) is required and cannot be empty.',
+      ),
     );
   }
   if (
@@ -240,8 +253,10 @@ export async function handleGetObjectsByType(
     typeof parent_tech_name !== 'string' ||
     parent_tech_name.trim() === ''
   ) {
-    return return_error(
-      'Parameter "parent_tech_name" (string) is required and cannot be empty.',
+    return withStructuredFailure(
+      return_error(
+        'Parameter "parent_tech_name" (string) is required and cannot be empty.',
+      ),
     );
   }
   if (
@@ -249,8 +264,10 @@ export async function handleGetObjectsByType(
     typeof parent_type !== 'string' ||
     parent_type.trim() === ''
   ) {
-    return return_error(
-      'Parameter "parent_type" (string) is required and cannot be empty.',
+    return withStructuredFailure(
+      return_error(
+        'Parameter "parent_type" (string) is required and cannot be empty.',
+      ),
     );
   }
   // SAP accepts both padded node keys (000029) and their unpadded form (29).
@@ -259,8 +276,14 @@ export async function handleGetObjectsByType(
     !node_id ||
     !Array.from(node_id).every((char) => char >= '0' && char <= '9')
   ) {
-    return return_error(
-      'invalid_node_id: node_id must be a numeric node ID from GetObjectStructure, not an object type; nothing was sent.',
+    const message =
+      'invalid_node_id: node_id must be a numeric node ID from GetObjectStructure, not an object type; nothing was sent.';
+    return structuredFailure(
+      return_error(message),
+      itemError(
+        { code: 'invalid_node_id', message },
+        identity(undefined, parent_name.toUpperCase()),
+      ),
     );
   }
 
@@ -275,16 +298,18 @@ export async function handleGetObjectsByType(
   //
   // Task 28: why this tool carries no `detail`. The node-level family's
   // shape (`ourUtils.node`, adt-strategies' `utilNodeContents`): the
-  // reading keeps no wire text beside the level — there is no `.raw` for
+  // reading keeps no wire text beside the level â€” there is no `.raw` for
   // `detail: 'raw'` to answer.
   const variant = variantOf(connection);
   const parentType = tableTypeOf(parent_type, variant);
   if (parentType === undefined) {
-    return return_error(
-      new Error(notATableType('parent_type', parent_type, variant)),
+    return withStructuredFailure(
+      return_error(
+        new Error(notATableType('parent_type', parent_type, variant)),
+      ),
     );
   }
-  return answer(
+  return answerWithStructure(
     { tool: 'GetObjectsByType', detail: 'terse' },
     () =>
       withAdtHeaders(context, 'utils.fetchNodeStructure', (headers) =>
@@ -313,5 +338,16 @@ export async function handleGetObjectsByType(
       objectsListCache.setCache(listing);
       return text;
     },
+    (level: NodeLevel) =>
+      nodeListing(level, {
+        parent: {
+          ...identity(parentType, parentName),
+          tech_name: parent_tech_name,
+        },
+        nodeId: node_id,
+        descriptions: withDescriptions,
+        inconclusiveEmpty: true,
+      }),
+    identity(parentType, parentName),
   );
 }

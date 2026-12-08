@@ -14,6 +14,7 @@ import { describe, it } from 'node:test';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerEntry, ToolArgs } from '../../../lib/handlers/interfaces';
 import type { CodeAnalyzer } from '../../../lib/sourceParts/types';
+import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
@@ -24,6 +25,7 @@ import {
   PROGRAM,
   world,
 } from '../../helpers/sourcePartsWorld';
+import { checkedAnswer } from '../structuredAnswers/checkAnswer';
 
 const OUTLINE =
   'GET /sap/bc/adt/programs/programs/zprog/objectstructure?version=active';
@@ -46,6 +48,7 @@ async function call(
     { connection, ...(systemType === undefined ? {} : { systemType }) },
     args,
   );
+  await checkedAnswer(GetSourcePartSchema, answer);
   const text = answer.content?.[0]?.text ?? 'null';
   // A refusal of the call's own arguments answers its words.
   const payload = text.startsWith('{')

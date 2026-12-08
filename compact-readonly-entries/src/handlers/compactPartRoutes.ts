@@ -16,6 +16,8 @@
 
 import {
   COMPACT_MAIN_PROGRAMS,
+  type COMPACT_METADATA_MEMBERS,
+  COMPACT_SIZE_MEMBERS,
   type CompactHandler,
   type CompactObjectType,
   dispatchCompact,
@@ -75,7 +77,7 @@ export const compactMetadataRoutes: Partial<
   // A transport request's or task's document: GetTransport's read (the
   // source part is the entries' read, ReadTransportObjects').
   TRANSPORT: readTransport,
-};
+} satisfies Record<(typeof COMPACT_METADATA_MEMBERS)[number], CompactHandler>;
 
 export const compactUrlRoutes: Partial<
   Record<CompactObjectType, CompactHandler>
@@ -189,24 +191,9 @@ export type CompactReadPart =
  * compact twins of the 17 sized reads (a function include has no compact
  * type).
  */
-const SIZED_TYPES: ReadonlySet<CompactObjectType> = new Set([
-  'CLASS',
-  'LOCAL_TYPES',
-  'LOCAL_DEFINITIONS',
-  'LOCAL_MACROS',
-  'LOCAL_TEST_CLASS',
-  'INTERFACE',
-  'PROGRAM',
-  'INCLUDE',
-  'FUNCTION_MODULE',
-  'DDL',
-  'BEHAVIOR_DEFINITION',
-  'BEHAVIOR_IMPLEMENTATION',
-  'SERVICE_DEFINITION',
-  'METADATA_EXTENSION',
-  'TABLE',
-  'STRUCTURE',
-]);
+const SIZED_TYPES: ReadonlySet<CompactObjectType> = new Set(
+  COMPACT_SIZE_MEMBERS,
+);
 
 /** Whether `part: 'size'` reads something for this type. */
 export function hasSizePart(objectType: CompactObjectType): boolean {

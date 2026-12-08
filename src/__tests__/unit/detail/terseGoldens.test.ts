@@ -33,15 +33,24 @@ import { handleListFunctionModules } from '../../../handlers/function_include/re
 import { handleGetIncludesList } from '../../../handlers/include/readonly/handleGetIncludesList';
 import { handleGetMainPrograms } from '../../../handlers/include/readonly/handleGetMainPrograms';
 import { handleGetPackage } from '../../../handlers/package/high/handleGetPackage';
-import { handleGetPackageContents } from '../../../handlers/package/readonly/handleGetPackageContents';
-import { handleGetObjectsByType } from '../../../handlers/search/readonly/handleGetObjectsByType';
+import {
+  TOOL_DEFINITION as GetPackageContentsDefinition,
+  handleGetPackageContents as readGetPackageContents,
+} from '../../../handlers/package/readonly/handleGetPackageContents';
+import {
+  TOOL_DEFINITION as GetObjectsByTypeDefinition,
+  handleGetObjectsByType as readGetObjectsByType,
+} from '../../../handlers/search/readonly/handleGetObjectsByType';
 import { handleGetObjectsList } from '../../../handlers/search/readonly/handleGetObjectsList';
 import { handleGetStructuresList } from '../../../handlers/structure/readonly/handleGetStructuresList';
 import { handleGetPackageTree } from '../../../handlers/system/high/handleGetPackageTree';
 import { handleDescribeByList } from '../../../handlers/system/readonly/handleDescribeByList';
 import { handleGetObjectOutline } from '../../../handlers/system/readonly/handleGetObjectOutline';
 import { handleGetObjectStructure } from '../../../handlers/system/readonly/handleGetObjectStructure';
-import { handleGetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
+import {
+  TOOL_DEFINITION as GetWhereUsedDefinition,
+  handleGetWhereUsed as readGetWhereUsed,
+} from '../../../handlers/system/readonly/handleGetWhereUsed';
 import {
   type FeedShown,
   handleRuntimeListFeeds,
@@ -84,6 +93,20 @@ import {
   listing,
   sourcesFrom,
 } from '../../helpers/sourceReaderFake';
+import { checkedHandler } from '../structuredAnswers/checkAnswer';
+
+const handleGetWhereUsed = checkedHandler(
+  GetWhereUsedDefinition.outputSchema,
+  readGetWhereUsed,
+);
+const handleGetPackageContents = checkedHandler(
+  GetPackageContentsDefinition.outputSchema,
+  readGetPackageContents,
+);
+const handleGetObjectsByType = checkedHandler(
+  GetObjectsByTypeDefinition.outputSchema,
+  readGetObjectsByType,
+);
 
 const FIXTURE_SOURCE = path.join(
   repositoryRoot(__dirname),

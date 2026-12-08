@@ -748,3 +748,20 @@ describe('parentGone', () => {
     assert.equal(parentGone(pid ?? 0, 'win32'), true);
   });
 });
+
+it('large nested structuredContent crosses JSON IPC and resolves with legacy content unchanged', async () => {
+  const text = 'quotes: " slash: \\ newline: \n unicode: \u2603';
+  const records = Array.from({ length: 8192 }, (_, index) => ({
+    index,
+    nested: { text, values: [index, null, true] },
+  }));
+  const answer = {
+    content: [{ type: 'text', text }],
+    structuredContent: { records },
+  };
+  const outcome = await runScript(
+    "const r = await mcp.call('T', {}); return r;",
+    () => answer,
+  );
+  assert.deepEqual(outcome.end, { type: 'done', result: answer, log: [] });
+});

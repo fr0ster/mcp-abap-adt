@@ -1,7 +1,7 @@
 import { classDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
+import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
-import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
   classLocalIncludes,
@@ -27,6 +27,12 @@ import {
 import { readClassMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
+import {
+  answerWithStructure,
+  GetClassSchema,
+  sourceReadProjection,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
@@ -39,6 +45,7 @@ export const TOOL_DEFINITION = {
       notes: [classLocalIncludes],
     }),
   ),
+  outputSchema: GetClassSchema,
   inputSchema: z.object({
     class_name: requiredText('class_name is required').describe('Class name.'),
     part: READ_PART_SIZED_FIELD,
@@ -57,6 +64,18 @@ export async function handleGetClass(
   const { class_name, version = 'active' } = args;
 
   const className = class_name.toUpperCase();
+  const target = { object_type: 'CLAS/OC', object_name: className } satisfies {
+    object_type: AdtTypeCode;
+    object_name: string;
+  };
+  const address =
+    '/sap/bc/adt/oo/classes/' + sourceSegment(className) + '/source/main';
+  const projection = sourceReadProjection(
+    'CLAS/OC',
+    className,
+    version,
+    address,
+  );
   const client = createAdtClient(connection, logger);
   const obj = client.getClass(resultsFor(classDocuments));
 
@@ -66,26 +85,30 @@ export async function handleGetClass(
       ...resultsFor(classDocuments),
       source: wireItself,
     });
-    return (
-      sizeRefusal(context, args) ??
-      answerSizeRead(
-        { tool: 'GetClass', detail: 'terse' },
-        {
-          address: `/sap/bc/adt/oo/classes/${sourceSegment(className)}/source/main`,
-          version,
-          fields: { class_name: className },
-        },
-        () => sized.read({ className }, version, { analyse: analyseException }),
-      )
+    return withStructuredFailure(
+      await (sizeRefusal(context, args) ??
+        answerSizeRead(
+          { tool: 'GetClass', detail: 'terse' },
+          {
+            address,
+            version,
+            fields: { class_name: className },
+          },
+          () =>
+            sized.read({ className }, version, { analyse: analyseException }),
+          projection.size,
+        )),
+      target,
     );
   }
   const part = readPartOf(args.part);
   const range = sourceRangeOf(args, part);
-  if (range instanceof Error) return return_error(range);
+  if (range instanceof Error)
+    return withStructuredFailure(return_error(range), target);
 
   // One request per call: the part asked for, and only it.
   if (part === 'metadata') {
-    return answer(
+    return answerWithStructure(
       { tool: 'GetClass', detail: 'terse' },
       () => readClassMetadata(client, { className }, version),
       (metadata: AdtReading<string>) => ({
@@ -94,19 +117,25 @@ export async function handleGetClass(
         part,
         metadata: metadata.raw,
       }),
+      (metadata) => projection.metadata(metadata.raw),
+      target,
     );
   }
-  return answerSourceRead(
-    { tool: 'GetClass', detail: 'terse' },
-    range,
-    () => obj.read({ className }, version, { analyse: analyseException }),
-    (source, cut) => ({
-      success: true,
-      class_name: className,
-      version,
-      part,
-      source,
-      ...rangeFields(cut),
-    }),
+  return withStructuredFailure(
+    await answerSourceRead(
+      { tool: 'GetClass', detail: 'terse' },
+      range,
+      () => obj.read({ className }, version, { analyse: analyseException }),
+      (source, cut) => ({
+        success: true,
+        class_name: className,
+        version,
+        part,
+        source,
+        ...rangeFields(cut),
+      }),
+      projection.source,
+    ),
+    target,
   );
 }

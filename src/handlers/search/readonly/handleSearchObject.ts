@@ -1,11 +1,12 @@
 import {
   analyseException,
   type ISearchResult,
+  readSearchHits,
   utilSearchHits,
 } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtSearchObjectsParamsOf } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
-import { answer, type McpResult } from '../../../lib/answer';
+import type { McpResult } from '../../../lib/answer';
 import { adtClientOf, type ServerAdtClient } from '../../../lib/clients';
 import {
   longRunning,
@@ -34,6 +35,7 @@ import {
   withInCallSchema,
 } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { type JsonObject, jsonOfNode } from '../../../lib/json';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import {
   notASearchType,
@@ -46,8 +48,20 @@ import {
   levelOf,
 } from '../../../lib/strategies/detail';
 import { ourUtils } from '../../../lib/strategies/resultSets';
+import {
+  answerWithStructure,
+  itemError,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
+import {
+  identity,
+  listingStructure,
+  recordTotals,
+  SearchObjectSchema,
+} from '../../../lib/structuredAnswers/listings';
 import { return_error } from '../../../lib/utils';
 import type { XmlNode } from '../../../lib/xml/node';
+import { child, listOf, entries as xmlEntries } from '../../../lib/xml/tree';
 
 /** SearchObject's arguments but `background`. */
 const FIELDS = {
@@ -125,6 +139,7 @@ export const SEARCH_HITS_LISTS: RowSchemas<{
 
 export const TOOL_DEFINITION = {
   name: 'SearchObject',
+  outputSchema: SearchObjectSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...onEveryVariant(
     toolDescription({
@@ -150,21 +165,6 @@ function hitLines(hits: readonly ISearchResult[]): Written<string> {
     lists: SEARCH_HITS_LISTS,
   });
 }
-
-/**
- * What `SearchObject` answers at each `detail`: the reading the search is
- * read with, selected before the call (`src/lib/detail`) — terse the hits
- * as adt-strategies reads them (`utilSearchHits`, which decodes character
- * references since 0.28.0), written as lines.
- */
-const SEARCH_READINGS: ListDetailTable<XmlNode | string> = {
-  // Every hit, written by the listing writer.
-  terse: written(utilSearchHits, hitLines),
-  // The parse whole, as it is.
-  medium: whole(fullLevel),
-  full: fullLevel,
-  raw: rawLevel,
-};
 
 /** The utilities' result set a search is given: its `search` reading selected per level. */
 type SearchResults = typeof ourUtils & {
@@ -234,28 +234,24 @@ export async function searchObjects(
   args: SearchArgs,
 ): Promise<SearchedObjects> {
   let hits: readonly ISearchResult[] = [];
-  const result = await searchWith(context, args, {
-    ...SEARCH_READINGS,
-    terse: written((wire) => {
-      hits = utilSearchHits(wire);
-      return hits;
-    }, hitLines),
+  const result = await searchWith(context, args, (value) => {
+    hits = value;
   });
-  return { result, hits };
+  return { result, hits: result.isError ? [] : hits };
 }
 
 export async function handleSearchObject(
   context: HandlerContext,
   args: SearchArgs,
 ): Promise<McpResult> {
-  return searchWith(context, args, SEARCH_READINGS);
+  return searchWith(context, args);
 }
 
-/** The search of `args`, read with `readings` at the level asked. */
+/** The search's paired projections share the original response. */
 async function searchWith(
   context: HandlerContext,
   args: SearchArgs,
-  readings: ListDetailTable<XmlNode | string>,
+  keepHits: (hits: readonly ISearchResult[]) => void = () => {},
 ): Promise<McpResult> {
   const { connection, logger } = context;
   // The schema holds the rules: a name, not blank; the type of the list.
@@ -264,6 +260,87 @@ async function searchWith(
   const served = adtClientOf(connection, logger);
   const detail = detailOf(args);
   // The reading the search is given, selected by the level asked for.
+  const level = levelOf(args);
+  let structuredContent: JsonObject | undefined;
+  const query = { object_name, object_type, maxResults };
+  const project = (
+    hits: readonly ISearchResult[],
+    document?: XmlNode | string,
+    unclassified = false,
+  ) => {
+    const items = hits.map((h) => ({
+      ...identity(h.type ?? h.unknownType, h.name, h.packageName),
+      parent: null,
+      role: 'result' as const,
+      uri: h.uri,
+      description: h.description,
+    }));
+    const root =
+      document === undefined
+        ? undefined
+        : xmlEntries(document).find(
+            ([key]) =>
+              key === 'adtcore:objectReferences' || key === 'objectReferences',
+          )?.[1];
+    const expected = listOf(
+      child(root, 'adtcore:objectReference') ?? child(root, 'objectReference'),
+    ).length;
+    const errors =
+      document !== undefined &&
+      (unclassified || root === undefined || hits.length !== expected)
+        ? [
+            itemError({
+              code: 'search_document_unclassified',
+              message:
+                'The document or some entries could not be classified as search hits.',
+            }),
+          ]
+        : [];
+    return listingStructure({
+      answer: {
+        kind: 'answer',
+        detail: level,
+        data: {
+          query,
+          items,
+          totals: recordTotals(items),
+          errors,
+          document: document === undefined ? undefined : jsonOfNode(document),
+        },
+      },
+    });
+  };
+  const wholeRead: typeof fullLevel = (wire) => {
+    const read = fullLevel(wire);
+    // A whole document remains a successful legacy reading even if the
+    // selective strategy cannot classify it.
+    let hits: ISearchResult[];
+    try {
+      hits = utilSearchHits(wire);
+    } catch {
+      structuredContent = project([], read.value, true);
+      return read;
+    }
+    structuredContent = project(hits, read.value);
+    return read;
+  };
+  const readings: ListDetailTable<XmlNode | string> = {
+    terse: written((wire) => {
+      const hits = utilSearchHits(wire);
+      keepHits(hits);
+      structuredContent = project(hits);
+      return hits;
+    }, hitLines),
+    medium: whole(wholeRead),
+    full: wholeRead,
+    raw: (wire) => {
+      const read = rawLevel(wire);
+      structuredContent = {
+        answer: { kind: 'raw', detail: 'raw', data: { document: read.value } },
+      };
+      return read;
+    },
+  };
   const results: SearchResults = {
     ...ourUtils,
     search: readingAt(readings, levelOf(args)),
@@ -275,11 +352,45 @@ async function searchWith(
     object_type || undefined,
     results,
   );
-  if (typeof search === 'string') return return_error(search);
+  if (typeof search === 'string')
+    return withStructuredFailure(
+      return_error(search),
+      identity(undefined, object_name),
+    );
 
   logger?.info(
     `Searching objects: query=${object_name}${object_type ? ` type=${object_type}` : ''}`,
   );
 
-  return answer({ tool: 'SearchObject', detail }, search, answered);
+  return answerWithStructure(
+    { tool: 'SearchObject', detail },
+    search,
+    answered,
+    (reading) => {
+      if (structuredContent !== undefined) return structuredContent;
+      // A supplied utility reading can already carry its wire document.
+      // Always project that document rather than the formatted value.
+      if (level === 'raw')
+        return {
+          answer: {
+            kind: 'raw',
+            detail: 'raw',
+            data: { document: reading.raw },
+          },
+        };
+      if (level === 'terse') {
+        const hits = readSearchHits(reading.raw);
+        keepHits(hits);
+        return project(hits);
+      }
+      let hits: ISearchResult[];
+      try {
+        hits = readSearchHits(reading.raw);
+      } catch {
+        return project([], reading.value, true);
+      }
+      return project(hits, reading.value);
+    },
+    identity(undefined, object_name),
+  );
 }

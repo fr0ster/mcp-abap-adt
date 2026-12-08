@@ -1,3 +1,4 @@
+import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import {
   answerCaught,
@@ -52,6 +53,17 @@ import {
   walkPackages,
 } from '../../../lib/strategies/packageWalk';
 import { ourUtils } from '../../../lib/strategies/resultSets';
+import {
+  itemError,
+  projectedAnswer,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
+import {
+  identity,
+  listingStructure,
+  PackageContentsSchema,
+  recordTotals,
+} from '../../../lib/structuredAnswers/listings';
 
 /** GetPackageContents' arguments but `background`. */
 const FIELDS = {
@@ -118,8 +130,11 @@ export const CONTENTS_LISTS = {
   bare: { items: contentsRows(false) },
 } as const;
 
+const PACKAGE_CODE = 'DEVC/K' satisfies AdtTypeCode;
+
 export const TOOL_DEFINITION = {
   name: 'GetPackageContents',
+  outputSchema: PackageContentsSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -352,6 +367,14 @@ export async function handleGetPackageContents(
         connection: context.connection,
         tool: 'GetPackageContents',
         shape: 'assembled',
+        structuredErrors: (result) => {
+          const parsed = PackageContentsSchema.safeParse(
+            result.structuredContent,
+          );
+          return parsed.success && parsed.data.answer.kind === 'answer'
+            ? parsed.data.answer.data.packages.flatMap((p) => p.errors)
+            : [];
+        },
       },
       () => answeredGetPackageContents(context, { ...args, detail: 'full' }),
     );
@@ -418,27 +441,82 @@ async function answeredGetPackageContents(
             },
           );
 
-    return {
-      isError: false,
-      content: [
-        {
-          type: 'text',
-          text: shown({
-            packageNames,
-            single: single !== undefined,
-            descriptions: options.includeDescriptions === true,
-            walked,
-          }),
-        },
-      ],
+    const read: ContentsRead = {
+      packageNames,
+      single: single !== undefined,
+      descriptions: options.includeDescriptions === true,
+      walked,
     };
+    return projectedAnswer(
+      read,
+      (value) => ({
+        isError: false,
+        content: [{ type: 'text', text: shown(value) }],
+      }),
+      (value) => {
+        const packages = partsOf(value).map((part) => {
+          const items = (part.items ?? []).map((item) => {
+            const owner = item.packageName ?? part.name;
+            const full = assembleList(owner, [item])[0];
+            return {
+              ...identity(
+                item.type,
+                item.notLoaded ? undefined : item.name,
+                owner,
+              ),
+              parent: identity(PACKAGE_CODE, owner),
+              role: item.notLoaded
+                ? ('container' as const)
+                : ('result' as const),
+              uri: item.uri,
+              tech_name: item.techName,
+              description:
+                value.descriptions || levelOf(args) !== 'terse'
+                  ? item.description
+                  : undefined,
+              not_loaded: item.notLoaded,
+              kind: full?.kind,
+              is_package: full?.isPackage ?? false,
+            };
+          });
+          return {
+            package_name: part.name,
+            items,
+            totals: {
+              ...recordTotals(items),
+              not_loaded: items.filter((item) => item.not_loaded).length,
+            },
+            errors:
+              part.error === undefined
+                ? []
+                : [itemError(part.error, identity(PACKAGE_CODE, part.name))],
+          };
+        });
+        return listingStructure({
+          answer: {
+            kind: 'answer',
+            detail: levelOf(args),
+            data: {
+              packages,
+              errors: [],
+              include_subpackages: args.include_subpackages,
+              max_depth: args.max_depth,
+              include_descriptions: args.include_descriptions,
+            },
+          },
+        });
+      },
+    );
   } catch (error) {
     // A refused level of the walk: the method's error as it is, with its
     // step; a thrown chain failure as the chain made it; a throw of our own
     // `client_threw` — never the throw's message as bare text.
-    return answerCaught(error, {
-      tool: 'GetPackageContents',
-      detail: detailOf(args),
-    });
+    return withStructuredFailure(
+      answerCaught(error, {
+        tool: 'GetPackageContents',
+        detail: detailOf(args),
+      }),
+      identity(PACKAGE_CODE, args.package_name?.toUpperCase()),
+    );
   }
 }

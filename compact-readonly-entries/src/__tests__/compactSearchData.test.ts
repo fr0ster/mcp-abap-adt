@@ -7,24 +7,17 @@
 
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
-import * as packageContents from '../../../src/handlers/package/readonly/handleGetPackageContents';
 import * as sqlQuery from '../../../src/handlers/system/readonly/handleGetSqlQuery';
 import * as tableContents from '../../../src/handlers/table/readonly/handleGetTableContents';
 
-const calls: Array<{ tool: string; args: any }> = [];
-let contentsAnswer: unknown;
+const calls: Array<{ tool: string; args: ToolArgs }> = [];
 
-// The three readers replaced on the modules that define them, before the
-// facades load: HandlerGetData and the compact part routes bind them when
-// they load (`defineTool(…)` at module level), through lib's read barrel,
-// whose getters read these modules. Every other name stays real.
+// The data reader doubles pin routing alone; package contents below uses the
+// real handler over a fixture connection to exercise both answer channels.
 const record =
-  (tool: string, answer?: () => unknown) =>
-  async (_context: unknown, args: unknown) => {
+  (tool: string) => async (_context: HandlerContext, args: ToolArgs) => {
     calls.push({ tool, args });
-    return answer
-      ? answer()
-      : { isError: false, content: [{ type: 'text', text: '{}' }] };
+    return { isError: false, content: [{ type: 'text', text: '{}' }] };
   };
 mock.method(
   tableContents,
@@ -32,14 +25,25 @@ mock.method(
   record('GetTableContents'),
 );
 mock.method(sqlQuery, 'handleGetSqlQuery', record('GetSqlQuery'));
-mock.method(
-  packageContents,
-  'handleGetPackageContents',
-  record('GetPackageContents', () => contentsAnswer),
-);
 
-import { defineTool } from '@mcp-abap-adt/lib/handlers';
+import {
+  defineTool,
+  type HandlerContext,
+  type ToolArgs,
+} from '@mcp-abap-adt/lib/handlers';
+import {
+  handleGetPackageContents,
+  READ_DEFINITIONS,
+} from '@mcp-abap-adt/lib/handlers/read';
 import { assertRejects } from '../../../src/__tests__/helpers/assertions';
+import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
+import { checkedAnswer } from '../../../src/__tests__/unit/structuredAnswers/checkAnswer';
+import {
+  createBatchAvailability,
+  NO_BATCH_ENDPOINT_STATUS,
+} from '../../../src/lib/batch/availability';
+import { isJsonObject } from '../../../src/lib/json';
+import { declareSystemKind } from '../../../src/lib/systemKind';
 import {
   TOOL_DEFINITION as CompactGet,
   handleHandlerGet,
@@ -53,16 +57,12 @@ import {
 // type argument is checked against the declared variant's projection.
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
-const context = {
-  connection: { getSessionId: () => null },
-  logger: undefined,
-} as never;
+const context = { connection: recordingConnection() };
+declareSystemKind(context.connection, 'onprem');
 
 beforeEach(() => {
   calls.length = 0;
-  contentsAnswer = { isError: false, content: [{ type: 'text', text: '[]' }] };
 });
-
 describe('HandlerGetData', () => {
   it('runs the SELECT when one is given', async () => {
     await handleHandlerGetData(context, {
@@ -142,57 +142,65 @@ describe('HandlerGetData', () => {
 });
 
 describe('HandlerGet PACKAGE part contents', () => {
-  it('lists the objects the package contains', async () => {
-    await handleHandlerGet(context, {
-      object_type: 'PACKAGE',
-      part: 'contents',
-      package_name: 'ZPKG',
-    } as never);
-    assert.equal(calls[0].tool, 'GetPackageContents');
-    assert.equal(calls[0].args.package_name, 'ZPKG');
-  });
+  const rows = Array.from(
+    { length: 150 },
+    (_, i) =>
+      `<SEU_ADT_REPOSITORY_OBJ_NODE><OBJECT_TYPE>CLAS/OC</OBJECT_TYPE><OBJECT_NAME>OBJECT_${i}</OBJECT_NAME><TECH_NAME>OBJECT_${i}</TECH_NAME><OBJECT_URI>/sap/bc/adt/oo/classes/object_${i}</OBJECT_URI></SEU_ADT_REPOSITORY_OBJ_NODE>`,
+  ).join('');
+  const document = `<asx:abap xmlns:asx="http://www.sap.com/abapxml"><asx:values><DATA><TREE_CONTENT>${rows}</TREE_CONTENT></DATA></asx:values></asx:abap>`;
+  const full = defineTool(
+    READ_DEFINITIONS.GetPackageContents,
+    handleGetPackageContents,
+  );
+  const compact = defineTool(CompactGet, handleHandlerGet);
+  function fresh() {
+    const connection = recordingConnection([{ data: document }]);
+    declareSystemKind(connection, 'onprem');
+    const batchAvailability = createBatchAvailability();
+    batchAvailability.noteOuterStatus(NO_BATCH_ENDPOINT_STATUS);
+    return { connection, batchAvailability };
+  }
 
-  // Compact parity: the contents part is GetPackageContents' answer as it
-  // came, at the level asked; nothing is reshaped or cut.
   for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
     it(`answers what GetPackageContents answers at detail ${detail}, every member`, async () => {
-      const read = {
-        isError: false,
-        content: [
-          {
-            type: 'text',
-            text: `# package ZPKG ${detail}\n${Array.from(
-              { length: 150 },
-              (_, i) => `DEVC/K\tZ${i}`,
-            ).join('\n')}`,
-          },
-        ],
+      const a = fresh();
+      const b = fresh();
+      const args = {
+        package_name: 'PACKAGE',
+        include_descriptions: false,
+        detail,
       };
-      contentsAnswer = read;
-      const answered: any = await defineTool(CompactGet, handleHandlerGet).call(
-        context,
-        {
-          object_type: 'PACKAGE',
-          part: 'contents',
-          package_name: 'ZPKG',
-          max_results: 3,
-          detail,
-        },
-      );
-      assert.deepStrictEqual(answered, read);
-      assert.equal(calls[0]?.args.detail, detail);
+      const expected = await full.call(b, args);
+      const actual = await compact.call(a, {
+        ...args,
+        object_type: 'PACKAGE',
+        part: 'contents',
+        max_results: 3,
+      });
+      assert.notEqual(actual.isError, true, JSON.stringify(actual));
+      assert.deepEqual(actual.content, expected.content);
+      assert.equal(actual.isError, expected.isError);
+      assert.deepEqual(a.connection.requests, b.connection.requests);
+      assert.equal(a.connection.requests.length, 1);
+      const answer = expected.structuredContent?.answer;
+      assert.ok(answer !== undefined && isJsonObject(answer));
+      assert.deepEqual(actual.structuredContent, {
+        answer: { ...answer, operation: 'PACKAGE.contents' },
+      });
+      assert.ok(compact.toolDefinition.outputSchema);
+      await checkedAnswer(compact.toolDefinition.outputSchema, actual);
     });
   }
 
   it('is refused for a type that has no contents, naming what it offers', async () => {
-    const answered: any = await handleHandlerGet(context, {
+    const answered = await handleHandlerGet(context, {
       object_type: 'CLASS',
       part: 'contents',
-      class_name: 'ZCL_X',
-    } as never);
+      class_name: 'OBJECT',
+    });
     assert.equal(answered.isError, true);
     assert.ok(
-      answered.content[0].text.includes('part=contents is not available'),
+      answered.content?.[0]?.text?.includes('part=contents is not available'),
     );
     assert.equal(calls.length, 0);
   });

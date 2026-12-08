@@ -211,10 +211,16 @@ The `script` argument is the body of an async function. Three names reach outsid
   run's process with the script; like the script, it is not kept in the run's record.
 
 - **`mcp.call(name, args)`** calls a tool of this session and resolves to the tool's MCP result
-  as it is: `{ content, isError?, structuredContent? }`, every content entry included. A tool's
+  as it is: `{ content, structuredContent?, isError? }`, every content entry included. A tool's
   refusal or failure is a result with `isError: true`, so `mcp.call` resolves for it too — it never
   rejects for `isError`; read the result. `args` omitted sends `{}`. Calls run one at a time, in
   the order the script makes them; a call not awaited is queued and still runs in order.
+  For tools with structured answers, read `structuredContent.answer` instead of parsing
+  the text: `kind: "answer"` carries typed `data`, `kind: "error"` carries `errors`,
+  and raw-capable tools can return `kind: "raw"`. Tools without structured answers keep
+  their existing content and optional error flag. The MCP switch (`--structured-content`,
+  off by default) does not affect scripts or direct handler calls. See the
+  [structured answer contracts](AVAILABLE_TOOLS.md#structured-answers).
 - **`console.log(...values)`** writes one line to the run's `log`: strings as they are, any other
   value as JSON (one JSON refuses, as `String(value)`), joined by spaces.
 
@@ -275,8 +281,9 @@ if (ticket.isError) return { problem: ticket.content[0].text };
 
 An application tool that throws instead of answering is answered `the embedder's tool <tool> failed
 without an answer`, and one whose answer is not a tool answer `the embedder's tool <tool> answered
-something that is not a tool answer`; the run goes on in both. Only text content reaches a script
-from an application's tool. The strategy is not asked about these calls.
+something that is not a tool answer`; the run goes on in both. Only text content entries reach a script
+from an application's tool; an optional JSON-object `structuredContent` is retained alongside
+them. The strategy is not asked about these calls.
 
 ### Values that cross: the JSON rule
 
@@ -400,26 +407,22 @@ What uses the objects of a transport request? The script reads the request's obj
 from each user to the object it uses.
 
 ```js
-const transport = 'A4HK900123';
+const transport = args.transport_number;
 
 // The text of a tool's answer.
 const text = (answer) =>
   answer.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
 
-// TSV rows as objects, by the header line; '#' lines are heads. A where-used
-// row under '# in TYPE NAME' is a usage inside that object (a class's method).
+// ReadTransportObjects has no structured answer. Read its TSV by the header;
+// GetWhereUsed below needs no text parser.
 const rows = (tsv) => {
   const out = [];
   let header;
-  let inObject;
   for (const line of tsv.split('\n')) {
-    if (line === '') continue;
-    if (line.startsWith('# in ')) { inObject = line.slice(5); continue; }
-    if (line.startsWith('# package ')) { inObject = undefined; continue; }
-    if (line.startsWith('#')) continue;
+    if (line === '' || line.startsWith('#')) continue;
     const cells = line.split('\t');
     if (header === undefined) { header = cells; continue; }
-    out.push({ row: Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ''])), inObject });
+    out.push(Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ''])));
   }
   return out;
 };
@@ -427,28 +430,40 @@ const rows = (tsv) => {
 const read = await mcp.call('ReadTransportObjects', { transport_number: transport });
 if (read.isError) throw new Error(text(read));
 
-// A request lists each task's entries: one node per object.
+// A request lists each task's entries: avoid repeating the same type/name query.
 const objects = new Map();
-for (const { row } of rows(text(read))) objects.set(`${row.type} ${row.name}`, row);
+for (const row of rows(text(read))) objects.set(`${row.type} ${row.name}`, row);
 
-const nodes = new Set(objects.keys());
 const edges = [];
 const unresolved = [];
 for (const [target, { type, name }] of objects) {
   const used = await mcp.call('GetWhereUsed', { object_type: type, object_name: name });
-  if (used.isError) { unresolved.push({ object: target, error: text(used) }); continue; }
-  for (const { row, inObject } of rows(text(used))) {
-    const user = inObject ?? `${row.type} ${row.name}`;
-    nodes.add(user);
-    edges.push(row.element ? { from: user, to: target, element: row.element } : { from: user, to: target });
+  const answer = used.structuredContent?.answer;
+  if (used.isError || answer?.kind !== 'answer') {
+    unresolved.push({ object: target, error: answer?.errors ?? text(used) });
+    continue;
+  }
+  for (const query of answer.data.queries) {
+    for (const item of query.items) {
+      if (item.role !== 'result') continue;
+      // Keep the using object's identity, not just its name or an element heading.
+      const { object_type, object_name, package: owner, parent, uri, tech_name } = item;
+      edges.push({
+        from: { object_type, object_name, package: owner, parent, uri: uri ?? null, tech_name: tech_name ?? null },
+        to: query.target,
+        element: item.element ?? null,
+      });
+    }
+    unresolved.push(...query.errors);
   }
 }
 
-console.log(`${objects.size} objects, ${edges.length} edges, ${unresolved.length} unresolved`);
-return { transport, nodes: [...nodes], edges, unresolved };
+console.log(`${objects.size} request entries, ${edges.length} usage edges, ${unresolved.length} unresolved`);
+return { transport, request_objects: [...objects.values()], edges, unresolved };
 ```
 
-The model calls `RunScript` with that text, then `GetScriptRun` with the handle until `state` is
+The model calls `RunScript` with that text and `args: { transport_number: "<transport_request>" }`,
+then `GetScriptRun` with the handle until `state` is
 no longer `running`, reads `result`, and discards the run with `StopScript`.
 
 - An entry `GetWhereUsed` cannot take as it is (a sub-object such as a `LIMU` method, a function
@@ -458,3 +473,46 @@ no longer `running`, reads `result`, and discards the run with `StopScript`.
   a class or a program created or called dynamically (`CREATE OBJECT … TYPE (name)`,
   `CALL FUNCTION name`, `SUBMIT (name)`) is not in its answer. To find those, search the code for
   the name as a string — `SearchSource` from the same script.
+
+## Example: from outline to source part
+
+Pass `args.object` with `object_type` (for example `CLAS/OC`) and `object_name`
+(the name supplied by the caller). The outline's parts view provides the exact ref or
+address for a readable member. Keep the ref intact, including its scope and occurrence;
+do not reconstruct a member target from a display name.
+
+```js
+const outline = await mcp.call('GetObjectOutline', { ...args.object, view: 'parts' });
+const answer = outline.structuredContent?.answer;
+if (outline.isError || answer?.kind !== 'answer') {
+  return { errors: answer?.errors ?? outline.content };
+}
+const element = answer.data.elements.find((e) => e.readable && e.ref);
+if (!element) return { errors: answer.data.errors, message: 'No readable member with a ref' };
+
+const source = await mcp.call('GetSourcePart', {
+  ...args.object,
+  version: answer.data.version,
+  targets: [{ ref: element.ref }],
+});
+const part = source.structuredContent?.answer;
+if (source.isError || part?.kind !== 'answer') {
+  return { errors: part?.errors ?? source.content };
+}
+return {
+  address: element.address ?? null,
+  parts: part.data.parts,
+  errors: part.data.errors,
+};
+```
+
+Each part includes its requested `target_index`, inclusive absolute source bounds,
+text and the SHA-256 hash of the entire include. The relative range inputs are
+separate. The script can return just the fields it needs.
+
+Structured results travel through JSON IPC alongside legacy content, without an
+application-level answer-size limit. Both channels consume process memory and IPC
+bytes; this does not change the script's existing stack or process-failure behavior.
+The resource text-size limit and HTTP request-body limit are separate boundaries,
+not caps on tool answers. Only what the script explicitly returns becomes its
+result; a tool's structured value is not automatically added to the model's context.

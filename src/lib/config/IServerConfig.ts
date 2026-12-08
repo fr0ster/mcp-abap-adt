@@ -124,6 +124,7 @@ export interface IServerConfig {
    * `MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`). Default `false`.
    */
   enableDataTools?: boolean | undefined;
+  structuredContent?: boolean | undefined;
 
   /**
    * How the data tools send every line break of an SQL statement

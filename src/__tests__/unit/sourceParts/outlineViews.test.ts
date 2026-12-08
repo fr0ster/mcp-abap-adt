@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
+import { GetObjectOutlineSchema } from '../../../lib/structuredAnswers';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
@@ -22,6 +23,7 @@ import {
   PROGRAM,
   world,
 } from '../../helpers/sourcePartsWorld';
+import { checkedAnswer } from '../structuredAnswers/checkAnswer';
 
 const OUTLINE =
   'GET /sap/bc/adt/programs/programs/zprog/objectstructure?version=active';
@@ -46,6 +48,7 @@ async function outline(
     },
     args,
   );
+  await checkedAnswer(GetObjectOutlineSchema, answer);
   return {
     isError: answer.isError,
     payload: JSON.parse(answer.content?.[0]?.text ?? 'null'),

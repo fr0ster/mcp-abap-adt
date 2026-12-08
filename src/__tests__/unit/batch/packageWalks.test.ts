@@ -51,6 +51,7 @@ import {
 } from '../../helpers/batchEnvelope';
 import { schemaWords } from '../../helpers/schemaWords';
 import { withinTurns } from '../../helpers/withinTurns';
+import { checkedHandler } from '../structuredAnswers/checkAnswer';
 
 /** handleGetObjectsList at `detail: 'full'`, the answer before `detail` these cases compare (terse answers, step 3). */
 const handleGetObjectsList = (
@@ -70,11 +71,16 @@ const handleGetObjectInfo = (
   args: Parameters<typeof handleGetObjectInfoOf>[1],
 ) => handleGetObjectInfoOf(context, { detail: 'full', ...args });
 
+const checkedPackageContents = checkedHandler(
+  GetPackageContents.outputSchema,
+  handleGetPackageContentsOf,
+);
+
 /** handleGetPackageContents at `detail: 'full'`, the answer before `detail` these cases compare (terse answers, step 3). */
 const handleGetPackageContents = (
   context: Parameters<typeof handleGetPackageContentsOf>[0],
   args: Parameters<typeof handleGetPackageContentsOf>[1],
-) => handleGetPackageContentsOf(context, { detail: 'full', ...args });
+) => checkedPackageContents(context, { detail: 'full', ...args });
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.

@@ -80,7 +80,6 @@ import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { notATableType, tableTypeOf } from '../../../lib/adtTypeCode';
-import { answer } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { readPackageMetadata } from '../../../lib/strategies/metadataReads';
@@ -94,12 +93,20 @@ import {
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import { sequence } from '../../../lib/strategies/sequence';
 import { atStep } from '../../../lib/strategies/step';
+import {
+  answerWithStructure,
+  identity,
+  NodeStructureSchema,
+  nodeListing,
+  withStructuredFailure,
+} from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
 import { bodyTextOf } from '../../../lib/wireValue';
 import { OBJECTS_BY_TYPE_LISTS } from '../../search/readonly/handleGetObjectsByType';
 
 export const TOOL_DEFINITION = {
   name: 'GetNodeStructureLow',
+  outputSchema: NodeStructureSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'low-level',
@@ -269,6 +276,7 @@ async function nodeStructureAt(
         connection: context.connection,
         tool: 'GetNodeStructureLow',
         shape: 'assembled',
+        structuredErrors: () => [],
       },
       () => nodeStructure(context, { ...args, detail: 'full' }, blankPackage),
     );
@@ -287,16 +295,19 @@ async function nodeStructure(
   const variant = variantOf(connection);
   const parentType = tableTypeOf(parent_type, variant);
   if (parentType === undefined) {
-    return return_error(
-      new Error(notATableType('parent_type', parent_type, variant)),
+    return withStructuredFailure(
+      return_error(
+        new Error(notATableType('parent_type', parent_type, variant)),
+      ),
     );
   }
 
+  const detail = levelOf(args);
   const shown = listAnswerAt(
     nodeAnswers(with_short_descriptions !== false),
     levelOf(args),
   );
-  return answer(
+  return answerWithStructure(
     { tool: 'GetNodeStructureLow', detail: detailOf(args) },
     () => {
       const client = createAdtClient(connection, logger);
@@ -355,5 +366,14 @@ async function nodeStructure(
       );
     },
     shown,
+    (read: NodeRead) =>
+      nodeListing(read.level, {
+        parent: identity(parentType, parent_name),
+        nodeId: node_id || '000000',
+        descriptions: with_short_descriptions !== false,
+        blank: read.blank,
+        detail: detail === 'raw' ? 'full' : detail,
+      }),
+    identity(parentType, parent_name),
   );
 }

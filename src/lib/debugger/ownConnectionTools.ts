@@ -90,17 +90,18 @@ const COMPACT_READS = new Set([
  * in the full set `AmdpDebugStep` and `AmdpDebugGetTable`; in the compact
  * set `HandlerDebugStep` (stepOver, stepContinue) and `HandlerDebugMaintain`
  * (getDataPreview) of kind amdp. Every other call is refused while the
- * debugger batch is open.
+ * debugger batch is open. With args absent, this queries whether the tool
+ * has a recordable operation on that debuggee, for output schema composition.
  */
 export function recordableInDebugBatch(
   tool: string,
-  args: ToolArgs,
+  args: ToolArgs | undefined,
   debuggee: 'abap' | 'amdp',
 ): boolean {
   if (debuggee === 'amdp') return recordableAtAmdpBreak(tool, args);
   switch (tool) {
     case 'DebugStep':
-      return FULL_STEPS.has(String(args.action));
+      return args === undefined || FULL_STEPS.has(String(args.action));
     case 'DebugStepToLine':
     case 'DebugGetStack':
     case 'DebugGetVariables':
@@ -108,9 +109,15 @@ export function recordableInDebugBatch(
     case 'DebugSetVariable':
       return true;
     case 'HandlerDebugStep':
-      return args.kind === 'abap' && COMPACT_STEPS.has(String(args.operation));
+      return (
+        args === undefined ||
+        (args.kind === 'abap' && COMPACT_STEPS.has(String(args.operation)))
+      );
     case 'HandlerDebugMaintain':
-      return args.kind === 'abap' && COMPACT_READS.has(String(args.operation));
+      return (
+        args === undefined ||
+        (args.kind === 'abap' && COMPACT_READS.has(String(args.operation)))
+      );
     default:
       return false;
   }
@@ -119,15 +126,24 @@ export function recordableInDebugBatch(
 const AMDP_STEPS = new Set(['stepOver', 'stepContinue']);
 
 /** The AMDP half of `recordableInDebugBatch`. */
-function recordableAtAmdpBreak(tool: string, args: ToolArgs): boolean {
+function recordableAtAmdpBreak(
+  tool: string,
+  args: ToolArgs | undefined,
+): boolean {
   switch (tool) {
     case 'AmdpDebugStep':
     case 'AmdpDebugGetTable':
       return true;
     case 'HandlerDebugStep':
-      return args.kind === 'amdp' && AMDP_STEPS.has(String(args.operation));
+      return (
+        args === undefined ||
+        (args.kind === 'amdp' && AMDP_STEPS.has(String(args.operation)))
+      );
     case 'HandlerDebugMaintain':
-      return args.kind === 'amdp' && args.operation === 'getDataPreview';
+      return (
+        args === undefined ||
+        (args.kind === 'amdp' && args.operation === 'getDataPreview')
+      );
     default:
       return false;
   }

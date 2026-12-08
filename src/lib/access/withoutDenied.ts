@@ -20,6 +20,7 @@ import {
   type ToolDefinition,
   type VariantToolDefinition,
 } from '../handlers/interfaces.js';
+import { isCompactOutputSchema } from '../structuredAnswers/compact';
 import {
   type DeniedActions,
   type DeniedEntry,
@@ -290,8 +291,18 @@ function narrowed(
         }
       });
     }
+    const { outputSchema: narrowedOutput, ...definition } = narrowed;
+    const originalOutput =
+      entry.toolDefinition.variants?.[variant].outputSchema ??
+      entry.toolDefinition.outputSchema;
+    // Rebuild the built-in route contracts, never a host's output override.
+    const outputSchema =
+      originalOutput !== undefined && isCompactOutputSchema(originalOutput)
+        ? (narrowedOutput ?? originalOutput)
+        : originalOutput;
     return {
-      ...narrowed,
+      ...definition,
+      ...(outputSchema === undefined ? {} : { outputSchema }),
       inputSchema,
       ...(allowsPair === undefined ? {} : { allowsMemberAction: allowsPair }),
     };
@@ -309,6 +320,9 @@ function narrowed(
     ...entry.toolDefinition,
     description: own.description,
     inputSchema: own.inputSchema,
+    ...(own.outputSchema === undefined
+      ? {}
+      : { outputSchema: own.outputSchema }),
     ...(own.members !== undefined ? { members: own.members } : {}),
     ...(available !== undefined ? { available_in: available } : {}),
     ...(entry.toolDefinition.variants !== undefined ? { variants } : {}),

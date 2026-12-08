@@ -95,15 +95,12 @@ import type { InstanceState } from '../../lib/state/InstanceState.js';
 import type { LongSessionPort } from '../../lib/state/longSession.js';
 import { withoutStateHandle } from '../../lib/state/stateHandleArgument.js';
 import { declareSystemKind } from '../../lib/systemKind.js';
-import {
-  isErrorResult,
-  normalizeToolContent,
-  type ToolResultLike,
-} from '../../lib/toolResult.js';
+import { plainToolAnswer, type ToolResultLike } from '../../lib/toolResult.js';
 import { return_error } from '../../lib/utils.js';
 
 /** A tool call's answer, as the model's call answers it. */
 export type CallAnswer = {
+  structuredContent?: NonNullable<ToolResultLike['structuredContent']>;
   content: { type: 'text'; text: string }[];
   isError?: true;
 };
@@ -111,6 +108,8 @@ export type CallAnswer = {
 /** A tool of the session's set, as the site registered it (step 1). */
 export interface SiteTool {
   readonly entry: HandlerEntry;
+  /** The selected synchronous output contract, independent of MCP delivery. */
+  readonly outputSchema?: z.ZodObject;
   /** The schema the tool is registered with: the authoritative parse (step 3). */
   readonly inputSchema: z.ZodObject;
   /** What the access checks read of its calls; `undefined` without a strategy. */
@@ -819,20 +818,19 @@ async function runCall(
 
     // Shared with BaseHandlerGroup so the two registration paths
     // cannot drift apart.
-    const content = normalizeToolContent(result);
+    const answer = plainToolAnswer({ result });
 
     // A failed tool returns an isError result — it does not throw.
     // Throwing would make the SDK re-wrap the text with "MCP error -32603: ".
-    if (isErrorResult(result)) {
+    if (answer.isError) {
       // the batch end answering its own error: every number of its
       // batch answers the same (spec §5.3).
       if (batch !== undefined && ending !== undefined) {
-        endWithFailure(batch, { content, isError: true }, ending);
+        endWithFailure(batch, answer, ending);
       }
-      return { content, isError: true };
     }
 
-    return { content };
+    return answer;
   } catch (error) {
     // The failure reader first: a chain failure or the
     // server's own refusal is answered as the failure answer, its diagnostics on

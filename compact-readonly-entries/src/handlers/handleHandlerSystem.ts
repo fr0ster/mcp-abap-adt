@@ -20,6 +20,7 @@ import {
   type SystemAction,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
+  compactAnswer,
   defineTool,
   type HandlerContext,
   type ToolArgs,
@@ -88,5 +89,9 @@ export async function handleHandlerSystem(
   context: HandlerContext,
   args: HandlerSystemArgs,
 ) {
-  return systemCall(SYSTEM_TARGETS, context, args);
+  return compactAnswer(
+    await systemCall(SYSTEM_TARGETS, context, args),
+    args.action,
+    args.action === 'search_object' || args.action === 'where_used',
+  );
 }

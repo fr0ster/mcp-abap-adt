@@ -14,6 +14,8 @@ import '../instance.js';
 /** The variant declared for a connection: what a type argument is checked against. */
 export { variantOf } from '../clients.js';
 export { type SearchMeta, statedEnvironment } from '../listedTool.js';
+export { scriptEligible } from '../scriptRuns/eligibility.js';
+export * from '../structuredAnswers/index.js';
 export type { ToolContentItem, ToolResultLike } from '../toolResult.js';
 export {
   nonBlankText,

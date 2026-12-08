@@ -1,0 +1,257 @@
+import * as z from 'zod';
+import { cutSource } from '../handlers/sourceRange';
+import type { AnswerObject } from '../json';
+import { SOURCE_PART_TYPES } from '../sourceParts/schema';
+import { sourceHash } from '../sourceParts/sourceHash';
+import type {
+  InterfaceAnswer,
+  OutlineElement,
+  SourceObject,
+  SourceOutline,
+} from '../sourceParts/types';
+import { identity, listingStructure, recordTotals } from './listings';
+import {
+  answerArm,
+  answerEnvelope,
+  Count,
+  ErrorArm,
+  ItemError,
+  Line,
+  ObjectRecord,
+  RawDocumentArm,
+  RecordFields,
+  SourcePart,
+  Totals,
+} from './schemas';
+import {
+  FullAddressSchema,
+  locatedError,
+  SharesSchema,
+  Version,
+} from './sources';
+
+const Point = z.object({ line: Line, column: Count });
+const Link = z.object({
+  rel: z.string(),
+  source: z.string(),
+  start: Point.optional(),
+  end: Point.optional().describe('Exclusive end position.'),
+  fragment: z.string().optional(),
+  type: z.string().optional(),
+});
+const ElementFields = {
+  ...RecordFields,
+  type: z.string(),
+  name: z.string(),
+  scope: z.array(z.string()).describe('Enclosing names, outermost first.'),
+  include: z.string().optional(),
+};
+export const StandardElement = z.object({
+  ...ElementFields,
+  definition: Link.optional(),
+  links: z.array(Link).optional(),
+  visibility: z.string().optional(),
+  level: z.string().optional(),
+  clif_name: z.string().optional(),
+  description: z.string().optional(),
+  constant: z.literal(true).optional(),
+  read_only: z.literal(true).optional(),
+  final: z.literal(true).optional(),
+});
+export const OutlinePartElement = z.object({
+  ...ElementFields,
+  include: z.string(),
+  readable: z.boolean(),
+  first_line: Line.optional(),
+  last_line: Line.optional(),
+  informational: z.string().optional(),
+  address: FullAddressSchema.optional(),
+  ref: z.string().optional(),
+  interface: Count.optional(),
+});
+const Interface = SourcePart.extend({
+  id: Count,
+  kind: z.enum(['statement', 'definition']),
+  shares: SharesSchema.optional(),
+});
+const Header = {
+  object: ObjectRecord.extend({
+    object_type: z.enum(SOURCE_PART_TYPES).exclude(['FUGR/FF']),
+  }),
+  version: Version,
+  totals: Totals,
+  errors: z.array(ItemError),
+};
+const StandardData = z.object({
+  ...Header,
+  view: z.literal('standard'),
+  items: z.array(StandardElement),
+});
+export const GetObjectOutlineSchema = answerEnvelope(
+  z.union([
+    answerArm(StandardData).extend({ detail: z.enum(['terse', 'medium']) }),
+    answerArm(StandardData.extend({ outline: z.json() })).extend({
+      detail: z.literal('full'),
+    }),
+    RawDocumentArm.extend({ detail: z.literal('raw') }),
+    answerArm(
+      z.object({
+        ...Header,
+        view: z.literal('kinds'),
+        kinds: z.array(z.object({ type: z.string(), count: Count })),
+        includes: z.array(z.object({ include: z.string(), count: Count })),
+      }),
+    ),
+    answerArm(
+      z.object({
+        ...Header,
+        view: z.literal('parts'),
+        elements: z.array(OutlinePartElement),
+        interfaces: z.array(Interface),
+      }),
+    ),
+    answerArm(
+      z.object({
+        ...Header,
+        view: z.literal('index'),
+        elements: z.array(OutlinePartElement),
+        offset: Count,
+        next_offset: Count.optional(),
+      }),
+    ),
+    ErrorArm,
+  ]),
+);
+
+export function outlineStructure(data: AnswerObject) {
+  return listingStructure({ answer: { kind: 'answer', data } });
+}
+
+export function outlineElements(
+  object: SourceObject,
+  outline: SourceOutline,
+  kept: readonly OutlineElement[],
+  interfaces?: InterfaceAnswer,
+) {
+  const target = identity(object.type, object.name);
+  const byIndex = new Map(
+    interfaces?.elements.map((each) => [each.index, each]),
+  );
+  const errors: ItemError[] = [];
+  // Scope names alone may not uniquely resolve an enclosing element.
+  const typesByScope = new Map<string, Set<string>>();
+  for (const element of outline.elements) {
+    const key = JSON.stringify([...element.scope, element.name]);
+    const types = typesByScope.get(key) ?? new Set<string>();
+    types.add(element.type);
+    typesByScope.set(key, types);
+  }
+  const elements = kept.map(
+    (element, index): z.infer<typeof OutlinePartElement> => {
+      const isRoot =
+        element.scope.length === 0 &&
+        element.type === object.type &&
+        element.name === object.name;
+      const parentName = element.scope.at(-1);
+      const parentTypes = typesByScope.get(JSON.stringify(element.scope));
+      const parent = isRoot
+        ? null
+        : parentName === undefined ||
+            (element.scope.length === 1 && parentName === object.name)
+          ? identity(object.type, object.name)
+          : identity(
+              parentTypes?.size === 1 ? [...parentTypes][0] : undefined,
+              parentName,
+            );
+      const entry = byIndex.get(index);
+      const resolved = entry?.address;
+      if (resolved !== undefined && resolved.kind !== 'ok') {
+        errors.push(
+          locatedError(
+            resolved,
+            { ...target, target_index: index },
+            {
+              element_index: index,
+              interface: entry?.entry,
+              address:
+                element.address === undefined
+                  ? undefined
+                  : { ...element.address },
+              ref: element.ref,
+            },
+          ),
+        );
+      }
+      const address =
+        resolved?.kind === 'ok' ? resolved.value.address : element.address;
+      return {
+        ...identity(element.type, element.name),
+        parent,
+        role: isRoot || element.name === '' ? 'container' : 'result',
+        type: element.type,
+        name: element.name,
+        scope: [...element.scope],
+        include: element.include,
+        readable: element.readable,
+        first_line: element.lines?.first,
+        last_line: element.lines?.last,
+        informational: element.informational?.reason,
+        address:
+          address === undefined
+            ? undefined
+            : { ...address, scope: [...address.scope] },
+        ref: resolved?.kind === 'ok' ? resolved.value.ref : element.ref,
+        interface: entry?.entry,
+      };
+    },
+  );
+  const definitions: z.infer<typeof Interface>[] = [];
+  for (const entry of interfaces?.entries ?? []) {
+    const value = entry.interface;
+    if (value.kind !== 'ok') {
+      errors.push(
+        locatedError(value, target, {
+          interface: entry.id,
+          element_indices: (interfaces?.elements ?? [])
+            .filter((e) => e.entry === entry.id)
+            .map((e) => e.index),
+        }),
+      );
+      continue;
+    }
+    const read = value.value;
+    if (read.kind === 'statement') {
+      definitions.push({
+        id: entry.id,
+        kind: 'statement',
+        include: read.include,
+        first_line: read.firstLine,
+        last_line: read.lastLine,
+        text: read.text,
+        source_hash: null,
+      });
+    } else {
+      const part = read.part;
+      const cut = cutSource(part.text, {
+        start: part.firstLine,
+        end: part.lastLine,
+      });
+      definitions.push({
+        id: entry.id,
+        kind: 'definition',
+        include: part.include,
+        first_line: part.firstLine,
+        last_line: part.lastLine,
+        text: cut instanceof Error ? '' : cut.text,
+        source_hash: sourceHash(part.text),
+        shares: part.shares,
+      });
+    }
+  }
+  return {
+    elements,
+    errors,
+    interfaces: definitions,
+    totals: recordTotals(elements),
+  };
+}

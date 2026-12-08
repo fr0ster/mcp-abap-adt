@@ -45,6 +45,7 @@ import {
 } from '../../helpers/batchEnvelope';
 import { schemaWords } from '../../helpers/schemaWords';
 import { withinTurns } from '../../helpers/withinTurns';
+import { checkedAnswer } from '../structuredAnswers/checkAnswer';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -368,8 +369,11 @@ type Handler = (context: HandlerContext, args: any) => Promise<unknown>;
  * Where-used is asked at `detail: 'full'`, the answer before `detail` that
  * these cases compare (terse answers, step 3), unless a case states its own.
  */
-const handleGetWhereUsed: Handler = (context, args) =>
-  getWhereUsed(context, { detail: 'full', ...args });
+const handleGetWhereUsed: Handler = async (context, args) => {
+  const result = await getWhereUsed(context, { detail: 'full', ...args });
+  await checkedAnswer(GET_WHERE_USED.outputSchema, result);
+  return result;
+};
 const handleRuntimeListFeeds: Handler = (context, args) =>
   runtimeListFeeds(context, { detail: 'full', ...args } as Parameters<
     typeof runtimeListFeeds

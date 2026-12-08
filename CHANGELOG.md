@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Structured answers for composing tools** (#458). Scripts had to parse TSV
+  headings and JSON text to recover identities, usage rows and source targets;
+  grouping nodes and SAP reference counts could be mistaken for distinct objects.
+  Embedders now discover public Zod output schemas, and direct calls and scripts
+  receive optional typed `structuredContent` alongside unchanged legacy `content`.
+  MCP delivery is opt-in with `--structured-content`, `MCP_STRUCTURED_CONTENT` or
+  YAML `structured-content` (default false: neither output schemas nor structured
+  results over MCP; on delivers both). The eight covered tools are `GetWhereUsed`,
+  `GetPackageContents`, `SearchObject`, `GetObjectsByType`, `GetTable`, `GetClass`,
+  `GetObjectOutline` and `GetSourcePart`. Their compact equivalents are
+  `HandlerSystem` search_object/where_used, `HandlerGet` TABLE/CLASS
+  source/metadata/size, PACKAGE contents and node_structure (shared with
+  `GetNodeStructureLow`), and `HandlerGetPartial` targets/kinds/parts/index.
+  Records carry returned ADT codes, owning identity and separate result/container
+  counts; source targets retain exact refs, ranges and whole-include hashes.
+  Compact results identify their dispatched operation; other successful mixed
+  routes explicitly report `kind: unstructured`. Background and recorded results
+  retain their associated data. Schemas follow the served variant and access
+  restrictions. Existing content, error semantics and SAP reads are unchanged.
+
 ## [26.5.8] - 2026-12-08
 
 ### Fixed

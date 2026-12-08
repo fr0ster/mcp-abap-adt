@@ -115,3 +115,11 @@ scheduled, a debug session opened, changed or ended and a session logoff carry
 none — a tool's tag is the one its typed flag gives (`[read-only]`,
 `[low-level]` or `[debug]`), written by the description builder —, a first sentence no other tool of its set shares, and no vague subject
 ("an ABAP object") in it; and a `-ro` set serves only marked tools.
+
+Structured answer contracts are discovered from public tool definitions (or MCP
+`tools/list` when `--structured-content` is enabled), not through search metadata.
+With the default off, MCP lists no output schema and sends no structured result;
+an embedder can still inspect the definition's Zod `outputSchema` and convert it
+with `outputJsonSchema`. Search texts, meaning vectors, the
+`_meta["mcp-abap-adt/search"]` contract and input argument contracts are unchanged.
+The search metadata still describes the offered members, not their output schema.

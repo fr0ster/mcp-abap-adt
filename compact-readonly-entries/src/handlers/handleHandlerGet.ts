@@ -9,13 +9,18 @@ import {
   HANDLER_GET_DRAFT_TYPES,
   subResourceRefusal,
   supported,
+  TABLE_CODES,
   toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { ToolArgs, ToolResultLike } from '@mcp-abap-adt/lib/handlers';
 import {
+  compactAnswer,
+  compactGetOutputSchema,
   defineTool,
+  getOperation,
   type HandlerContext,
   schemaOn as schemaOnVariant,
+  structuredGetRoute,
   type ToolDefinition,
   variantOf,
   withInCallSchema,
@@ -77,6 +82,13 @@ export const TOOL_DEFINITION = {
   ...byVariant((variant) => ({
     description: toolDescription(compactGetParts(variant)),
     inputSchema: schemaOn(variant),
+    outputSchema: compactGetOutputSchema(
+      COMPACT_READ[variant],
+      COMPACT_MAIN_PROGRAMS[variant],
+      HANDLER_GET_DRAFT_TYPES[variant],
+      TABLE_CODES[variant],
+      true,
+    ),
     members: COMPACT_READ[variant],
   })),
   // No variant stated: the fields alone, the members' rules unread (the
@@ -244,6 +256,18 @@ export async function handleHandlerGet(
     args = { ...given, object_type: undefined };
   }
   const part = args.part ?? 'source';
+  return compactAnswer(
+    await dispatchHandlerGet(context, args, part),
+    getOperation(args.object_type, part),
+    structuredGetRoute(args.object_type, part),
+  );
+}
+
+async function dispatchHandlerGet(
+  context: HandlerContext,
+  args: HandlerGetArgs,
+  part: NonNullable<HandlerGetArgs['part']>,
+) {
   switch (part) {
     case 'object_structure':
     case 'node_structure':

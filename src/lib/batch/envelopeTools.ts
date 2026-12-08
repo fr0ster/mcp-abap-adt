@@ -36,6 +36,7 @@ import {
 import type { ToolArgs } from '../handlers/interfaces';
 import type { SessionKey } from '../state/sessionKeys';
 import { return_error } from '../utils';
+import { batchAnswersAnswer } from './answers';
 import { failureAnswer } from './execute';
 import type { BatchAnswer } from './InstanceBatch';
 import type {
@@ -250,6 +251,9 @@ function failureUnder(number: number, answer: McpResult): BatchAnswer {
   return {
     number,
     content: answer.content,
+    ...(answer.structuredContent === undefined
+      ? {}
+      : { structuredContent: answer.structuredContent }),
     ...(answer.isError ? { isError: true as const } : {}),
   };
 }
@@ -417,7 +421,7 @@ export async function executeEnvelopeTool(
 ): Promise<McpResult> {
   const { owner, key } = ownerOf(context);
   const envelope = owner.claim(handle, key);
-  return json(await executeEnvelope(context, envelope));
+  return batchAnswersAnswer(await executeEnvelope(context, envelope));
 }
 
 /** The parameter description of `envelope_handle` on an admitted read (spec §5.1). */

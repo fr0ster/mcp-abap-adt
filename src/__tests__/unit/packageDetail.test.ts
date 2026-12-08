@@ -18,7 +18,10 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { handleGetPackageContents } from '../../handlers/package/readonly/handleGetPackageContents';
+import {
+  TOOL_DEFINITION as GetPackageContentsDefinition,
+  handleGetPackageContents as readGetPackageContents,
+} from '../../handlers/package/readonly/handleGetPackageContents';
 import {
   TOOL_DEFINITION as GetPackageTree,
   handleGetPackageTree,
@@ -29,6 +32,12 @@ import {
 } from '../../lib/batch/availability';
 import { declareSystemKind } from '../../lib/systemKind';
 import { recordingConnection } from '../helpers/recordingConnection';
+import { checkedAnswer, checkedHandler } from './structuredAnswers/checkAnswer';
+
+const handleGetPackageContents = checkedHandler(
+  GetPackageContentsDefinition.outputSchema,
+  readGetPackageContents,
+);
 
 const level = (inner: string) =>
   `<?xml version="1.0" encoding="utf-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><DATA>${inner}</DATA></asx:values></asx:abap>`;
@@ -235,4 +244,36 @@ describe('GetPackageContents terse keeps a technical name that is not the name',
       ].join('\n'),
     );
   });
+});
+
+it('structured package listing keeps real ADT codes and counts unloaded nodes separately', async () => {
+  for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
+    const ctx = context();
+    const result = await readGetPackageContents(ctx, {
+      package_name: 'zpkg',
+      detail,
+      include_descriptions: true,
+    });
+    const { answer } = await checkedAnswer(
+      GetPackageContentsDefinition.outputSchema,
+      result,
+    );
+    assert.equal(ctx.connection.requests.length, 3);
+    if (detail === 'raw') {
+      assert.equal(answer.kind, 'raw');
+      assert.equal(answer.data.responses.length, 3);
+      continue;
+    }
+    assert.equal(answer.kind, 'answer');
+    const part = answer.data.packages[0];
+    assert.ok(part);
+    assert.deepEqual(part.totals, { items: 1, containers: 1, not_loaded: 1 });
+    assert.deepEqual(
+      part.items.map((i) => [i.object_type, i.object_name, i.package, i.role]),
+      [
+        ['VIEW/DV', null, 'ZPKG', 'container'],
+        ['TABL/DT', 'ZT_ONE', 'ZPKG', 'result'],
+      ],
+    );
+  }
 });

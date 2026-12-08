@@ -70,6 +70,7 @@ import {
   BACKGROUND_INVALID_WORDS,
   backgroundObjectOf,
   isBackgroundRunTool,
+  isBackgroundTool,
   longToolInTheCall,
   readBackground,
   readObjectOf,
@@ -80,7 +81,7 @@ import {
   createBatchAvailability,
 } from '../lib/batch/availability.js';
 import { isEnvelopeTool, runsBesideBatch } from '../lib/batch/batchTools.js';
-import { eligible } from '../lib/batch/eligibility.js';
+import { batchEntries, eligible, whenHolds } from '../lib/batch/eligibility.js';
 import {
   envelopedDescription,
   envelopeSurfaceOf,
@@ -165,7 +166,11 @@ import {
   searchMeta,
   statedEnvironment,
 } from '../lib/listedTool.js';
-import { isLongTool, readLongBackground } from '../lib/longTools.js';
+import {
+  isLongRead,
+  isLongTool,
+  readLongBackground,
+} from '../lib/longTools.js';
 import {
   closeOwnedConnections,
   endConnection,
@@ -267,17 +272,21 @@ import {
 } from '../lib/state/sessionKeys.js';
 import { callCreatesState } from '../lib/state/stateCreation.js';
 import { withStateHandle } from '../lib/state/stateHandleArgument.js';
+import { compactDispatches } from '../lib/structuredAnswers/compact';
+import { registerStructuredTool } from '../lib/structuredAnswers/registration';
+import {
+  BackgroundStartedArm,
+  BatchRecordedArm,
+  EnvelopeRecordedArm,
+  withAcknowledgments,
+} from '../lib/structuredAnswers/schemas';
 import {
   getStatedSystemContext,
   type IAdtSystemContext,
   systemContextFromConfiguration,
 } from '../lib/systemContext.js';
 import { type AbapSystemKind, statedSystemKind } from '../lib/systemKind.js';
-import {
-  isErrorResult,
-  normalizeToolContent,
-  type ToolResultLike,
-} from '../lib/toolResult.js';
+import { plainToolAnswer, type ToolResultLike } from '../lib/toolResult.js';
 import { readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
 import {
@@ -641,7 +650,10 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected readonly adtHeaderPairs: AdtHeaderPairs;
 
+  private readonly structuredContent: boolean;
+
   constructor(options: {
+    structuredContent?: boolean | undefined;
     name: string;
     version?: string | undefined;
     logger?: Logger | undefined;
@@ -947,6 +959,7 @@ export abstract class BaseMcpServer extends McpServer {
     abapGitRestrictions?: AbapGitRestrictionSignal | undefined;
   }) {
     super({ name: options.name, version: options.version ?? '1.0.0' });
+    this.structuredContent = options.structuredContent === true;
     const keepAliveMs =
       options.sessionKeepAliveMs === undefined
         ? DEFAULT_SESSION_KEEP_ALIVE_MINUTES * 60_000
@@ -2639,6 +2652,9 @@ export abstract class BaseMcpServer extends McpServer {
           const toolName = entry.toolDefinition.name;
           this.siteTools.set(toolName, {
             entry,
+            ...(listed.outputSchema === undefined
+              ? {}
+              : { outputSchema: listed.outputSchema }),
             inputSchema,
             checked,
             stateHandleDeclared: declared,
@@ -2664,7 +2680,52 @@ export abstract class BaseMcpServer extends McpServer {
           // Register wrapped handler via SDK registerTool, with the
           // description the declared variant serves beside its schema.
           // Note: connection is NOT part of MCP tool signature
-          this.registerTool(
+          let outputSchema = listed.outputSchema;
+          if (this.structuredContent && outputSchema !== undefined) {
+            const arms = [];
+            const dispatches = compactDispatches(name, outputSchema);
+            if (
+              this.backgroundRuns !== undefined &&
+              (isBackgroundTool(name) ||
+                (isLongTool(name) &&
+                  !this.longToolsInTheCall.has(name) &&
+                  (dispatches === undefined ||
+                    dispatches.some((args) => isLongRead(name, args)))))
+            )
+              arms.push(BackgroundStartedArm);
+            if (enveloping?.admitted && this.envelopes !== undefined)
+              arms.push(EnvelopeRecordedArm);
+            if (
+              (sentenced &&
+                batchEntries().some(
+                  (entry) =>
+                    entry.tool === name &&
+                    entry.set === 'compact' &&
+                    (dispatches === undefined ||
+                      dispatches.some((args) =>
+                        whenHolds(
+                          name,
+                          entry.when?.filter((rule) =>
+                            name === 'HandlerSystem'
+                              ? rule.argument === 'action'
+                              : rule.argument === 'part' ||
+                                rule.argument === 'object_type',
+                          ),
+                          args,
+                        ),
+                      )),
+                )) ||
+              (this.batch !== undefined &&
+                (served.has('DebugBatchBegin') ||
+                  served.has('HandlerDebugBatch')) &&
+                (recordableInDebugBatch(name, undefined, 'abap') ||
+                  recordableInDebugBatch(name, undefined, 'amdp')))
+            )
+              arms.push(BatchRecordedArm);
+            outputSchema = withAcknowledgments(outputSchema, arms);
+          }
+          registerStructuredTool(
+            this,
             entry.toolDefinition.name,
             {
               description:
@@ -2685,8 +2746,10 @@ export abstract class BaseMcpServer extends McpServer {
                       inputSchema: withHandle,
                     }).description,
               inputSchema,
+              outputSchema,
               ...listed.search,
             },
+            this.structuredContent,
             wrappedHandler,
           );
         }
@@ -2697,7 +2760,9 @@ export abstract class BaseMcpServer extends McpServer {
       // but every tool it registers goes through the same call tracking —
       // its request signal, the registry of live calls, the request signal
       // scope, the abort check, and its turn in the main flow — as the tools above.
-      handlersRegistry.registerAllTools(this.trackingRegistrations());
+      handlersRegistry.registerAllTools(this.trackingRegistrations(), {
+        structuredContent: this.structuredContent,
+      });
     }
   }
   /**
@@ -2864,10 +2929,7 @@ export abstract class BaseMcpServer extends McpServer {
     runsInBackground: boolean;
     system: ResolvedSystemContext | undefined;
     signal: AbortSignal;
-  }): Promise<{
-    content: { type: 'text'; text: string }[];
-    isError?: true;
-  }> {
+  }): Promise<CallAnswer> {
     const owner = this.batch;
     const open = owner?.opened();
     const notServed = () =>
@@ -2925,10 +2987,7 @@ export abstract class BaseMcpServer extends McpServer {
     },
     owner: InstanceBatch,
     open: OpenBatch,
-  ): Promise<{
-    content: { type: 'text'; text: string }[];
-    isError?: true;
-  }> {
+  ): Promise<CallAnswer> {
     const connection = call.context.connection;
     // The handler's promise, known only once it is started; its number is
     // taken at its first request, possibly before. Boxed: a promise resolved
@@ -3012,11 +3071,20 @@ export abstract class BaseMcpServer extends McpServer {
       // the words name its number, and that number answers the refusal too.
       const otherKind = recorder.otherKind();
       if (otherKind !== undefined) throw otherKind;
-      if (recorder.number() !== undefined) return { content: [] };
+      if (recorder.number() !== undefined)
+        return {
+          content: [],
+          ...(this.siteTools.get(call.tool)?.outputSchema === undefined
+            ? {}
+            : {
+                structuredContent: {
+                  answer: { kind: 'batch_recorded', data: {} },
+                },
+              }),
+        };
       // Settled without recording: nothing went into an envelope.
       const result = await handler;
-      const content = normalizeToolContent(result);
-      return isErrorResult(result) ? { content, isError: true } : { content };
+      return plainToolAnswer({ result });
     } finally {
       open.target?.point(undefined);
     }
@@ -3042,10 +3110,7 @@ export abstract class BaseMcpServer extends McpServer {
     runsInBackground: boolean;
     system: ResolvedSystemContext | undefined;
     handle: string;
-  }): Promise<{
-    content: { type: 'text'; text: string }[];
-    isError?: true;
-  }> {
+  }): Promise<CallAnswer> {
     const owner = this.envelopes;
     if (owner === undefined) {
       throw new ServerRefusal('envelopes_unavailable');
@@ -3126,19 +3191,29 @@ export abstract class BaseMcpServer extends McpServer {
     if (refused !== undefined) throw refused;
     const number = recorder.number();
     if (number !== undefined) {
+      const data: EnvelopeRecordedArm['data'] = {
+        envelope_handle: call.handle,
+        number,
+      };
       return {
+        ...(this.siteTools.get(call.tool)?.outputSchema === undefined
+          ? {}
+          : {
+              structuredContent: {
+                answer: { kind: 'envelope_recorded', data },
+              },
+            }),
         content: [
           {
             type: 'text',
-            text: JSON.stringify({ envelope_handle: call.handle, number }),
+            text: JSON.stringify(data),
           },
         ],
       };
     }
     // Settled without recording: nothing went into the envelope.
     const result = await handler;
-    const content = normalizeToolContent(result);
-    return isErrorResult(result) ? { content, isError: true } : { content };
+    return plainToolAnswer({ result });
   }
 
   /**
@@ -3157,13 +3232,12 @@ export abstract class BaseMcpServer extends McpServer {
     rawParts: () => BatchAnswer['raw'],
     otherKind: () => ServerRefusal | undefined,
   ): Promise<BatchAnswer> {
-    let answer: Pick<BatchAnswer, 'content' | 'isError'>;
+    let answer: Pick<BatchAnswer, 'content' | 'isError' | 'structuredContent'>;
     try {
       const result = await handler;
       const refused = otherKind();
       if (refused !== undefined) throw refused;
-      const content = normalizeToolContent(result);
-      answer = isErrorResult(result) ? { content, isError: true } : { content };
+      answer = plainToolAnswer({ result });
     } catch (error) {
       answer = this.refusalAnswer(otherKind() ?? error);
     }
@@ -3219,10 +3293,7 @@ export abstract class BaseMcpServer extends McpServer {
     call: HandlerEntry['call'],
     args: ToolArgs,
     signal: AbortSignal,
-  ): Promise<{
-    content: { type: 'text'; text: string }[];
-    isError?: true;
-  }> {
+  ): Promise<CallAnswer> {
     try {
       const store = this.scriptRunOwner?.resources;
       // The store through the live-key port, bound to the call's session
@@ -3304,11 +3375,7 @@ export abstract class BaseMcpServer extends McpServer {
         throwIfRequestAborted(signal);
         return callHandler(call, context, args);
       });
-      const content = normalizeToolContent(result);
-      if (isErrorResult(result)) {
-        return { content, isError: true };
-      }
-      return { content };
+      return plainToolAnswer({ result });
     } catch (error) {
       const read = readGuarded((t) => this.readFailure(t), error);
       if (read !== undefined) {
@@ -3398,7 +3465,12 @@ export abstract class BaseMcpServer extends McpServer {
         this.backgroundAnswer(call, { ...context, connection: own }, args),
     });
     if (started === undefined) return shutdownRefusalAnswer();
-    return answerBackgroundStarted(started);
+    const acknowledgment = answerBackgroundStarted(started);
+    if (this.siteTools.get(tool)?.outputSchema !== undefined)
+      return acknowledgment;
+    // An unmigrated tool's acknowledgment has no output contract yet.
+    const { structuredContent: _structured, ...legacy } = acknowledgment;
+    return legacy;
   }
 
   /**
@@ -3607,8 +3679,7 @@ export abstract class BaseMcpServer extends McpServer {
         new AbortController().signal,
         () => callHandler(call, context, args),
       );
-      const content = normalizeToolContent(result);
-      return isErrorResult(result) ? { content, isError: true } : { content };
+      return plainToolAnswer({ result });
     } catch (error) {
       const read = readGuarded((t) => this.readFailure(t), error);
       if (read !== undefined) {

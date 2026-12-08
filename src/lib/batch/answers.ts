@@ -76,8 +76,25 @@ export function readAnswers(
 
 /** The answers' answer: its entries, as JSON. */
 export function batchAnswersAnswer(entries: AnswerEntry[]): McpResult {
+  const structured = entries.flatMap((entry) =>
+    'structuredContent' in entry && entry.structuredContent !== undefined
+      ? [{ number: entry.number, structuredContent: entry.structuredContent }]
+      : [],
+  );
+  const legacy = entries.map((entry) => {
+    if (!('structuredContent' in entry)) return entry;
+    const { structuredContent: _structured, ...rest } = entry;
+    return rest;
+  });
+  const structuredContent =
+    entries.length === 1
+      ? structured[0]?.structuredContent
+      : { answers: structured };
   return {
     isError: false,
-    content: [{ type: 'text', text: JSON.stringify(entries) }],
+    content: [{ type: 'text', text: JSON.stringify(legacy) }],
+    ...(structured.length === 0 || structuredContent === undefined
+      ? {}
+      : { structuredContent }),
   };
 }

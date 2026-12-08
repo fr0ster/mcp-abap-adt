@@ -28,7 +28,15 @@
  */
 
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { McpResult } from '../answer';
 import { type JsonValue, parseJson } from '../json';
+import {
+  type ItemError,
+  itemError,
+  structuredFailure,
+  structuredFailures,
+  withStructuredFailure,
+} from '../structuredAnswers';
 import { wireResponseOf } from '../wireResponse';
 
 /**
@@ -162,12 +170,6 @@ export function wireText(
     : JSON.stringify(documents);
 }
 
-/** An answer of the MCP tool shape: what a raw answer replaces the text of. */
-interface ToolAnswer {
-  isError: boolean;
-  content: Array<{ type: 'text'; text: string }>;
-}
-
 /**
  * The members a full answer reports a failed or unreadable read in, when
  * they hold one: a list of what could not be read.
@@ -198,7 +200,7 @@ function explainsError(value: JsonValue): boolean {
 }
 
 /** Whether a tool's answer refuses, or explains an error inside it. */
-function refusesOrExplains(answer: ToolAnswer): boolean {
+function refusesOrExplains(answer: McpResult): boolean {
   if (answer.isError === true) return true;
   return answer.content.some((part) => {
     const json = parseJson(part.text);
@@ -211,6 +213,8 @@ export interface WireOf {
   readonly connection: IAbapConnection;
   readonly tool: string;
   readonly shape: WireShape;
+  /** Opt in to raw structured delivery; recover typed per-item failures. */
+  readonly structuredErrors?: (result: McpResult) => ItemError[];
   /**
    * A failure the tool's `full` answer explains in a member of its own (not
    * an `error`): its name. When the full answer carries it, raw answers the
@@ -222,7 +226,7 @@ export interface WireOf {
 
 /** The failure a full answer explains in `member`, when it carries one. */
 function explainedFailure(
-  answer: ToolAnswer,
+  answer: McpResult,
   member: string,
 ): JsonValue | undefined {
   for (const part of answer.content) {
@@ -243,8 +247,8 @@ function explainedFailure(
  */
 export async function wireAnswer(
   of: WireOf,
-  run: () => Promise<ToolAnswer>,
-): Promise<ToolAnswer> {
+  run: () => Promise<McpResult>,
+): Promise<McpResult> {
   const { result, documents, unanswered, failedParts } = await recordedWire(
     of.connection,
     run,
@@ -263,7 +267,21 @@ export async function wireAnswer(
   // A read full reports as failed or unreadable makes raw an error: full's
   // answer, as an error (Codex round 9).
   if (!parseFailed && refusesOrExplains(result)) {
-    return { ...result, isError: true };
+    const failed = { ...result, isError: true };
+    if (of.structuredErrors === undefined) return failed;
+    if (result.isError) return withStructuredFailure(result);
+    const errors = of.structuredErrors(result);
+    return structuredFailures(
+      failed,
+      errors.length > 0
+        ? errors
+        : [
+            itemError({
+              code: 'read_failed',
+              message: 'The assembled read reported a failure.',
+            }),
+          ],
+    );
   }
   const failure =
     of.explainedBy === undefined
@@ -284,7 +302,7 @@ export async function wireAnswer(
     };
   }
   if (of.shape === 'one' && documents.length !== 1) {
-    return {
+    const failed: McpResult = {
       isError: true,
       content: [
         {
@@ -297,6 +315,15 @@ export async function wireAnswer(
         },
       ],
     };
+    return of.structuredErrors === undefined
+      ? failed
+      : structuredFailure(
+          failed,
+          itemError({
+            code: 'raw_shape',
+            message: notOneDocumentWords(of.tool, documents.length),
+          }),
+        );
   }
   // What ADT sent, answered as it came: a success, the parse's failure
   // being full's to explain.
@@ -304,5 +331,24 @@ export async function wireAnswer(
     ...result,
     isError: false,
     content: [{ type: 'text', text: wireText(documents, of.shape) }],
+    ...(of.structuredErrors === undefined
+      ? {}
+      : {
+          structuredContent: {
+            answer: {
+              kind: 'raw',
+              detail: 'raw',
+              data:
+                of.shape === 'one'
+                  ? { document: documents[0]?.body ?? '' }
+                  : {
+                      responses: documents.map((d) => ({
+                        status: d.status,
+                        body: d.body,
+                      })),
+                    },
+            },
+          },
+        }),
   };
 }

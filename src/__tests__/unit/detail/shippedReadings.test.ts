@@ -17,12 +17,21 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, afterEach, beforeEach, describe, it } from 'node:test';
 import { enhancementTypeOf } from '../../../handlers/enhancement/readonly/enhancementAvailability';
-import { handleGetPackageContents } from '../../../handlers/package/readonly/handleGetPackageContents';
-import { handleSearchObject } from '../../../handlers/search/readonly/handleSearchObject';
+import {
+  TOOL_DEFINITION as GetPackageContentsDefinition,
+  handleGetPackageContents as readGetPackageContents,
+} from '../../../handlers/package/readonly/handleGetPackageContents';
+import {
+  handleSearchObject as readSearchObject,
+  TOOL_DEFINITION as SearchObjectDefinition,
+} from '../../../handlers/search/readonly/handleSearchObject';
 import { handleGetPackageTree } from '../../../handlers/system/high/handleGetPackageTree';
 import { handleGetAdtTypes } from '../../../handlers/system/readonly/handleGetAllTypes';
 import { handleGetInactiveObjects } from '../../../handlers/system/readonly/handleGetInactiveObjects';
-import { handleGetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
+import {
+  TOOL_DEFINITION as GetWhereUsedDefinition,
+  handleGetWhereUsed as readGetWhereUsed,
+} from '../../../handlers/system/readonly/handleGetWhereUsed';
 import { handleCreateTransport } from '../../../handlers/transport/high/handleCreateTransport';
 import { handleCreateTransportTask } from '../../../handlers/transport/high/handleCreateTransportTask';
 import { handleGetTransport } from '../../../handlers/transport/readonly/handleGetTransport';
@@ -43,6 +52,23 @@ import {
 } from '../../helpers/recordingConnection';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import { PARENT, REQUEST } from '../../helpers/transportTaskDocuments';
+import {
+  checkedAnswer,
+  checkedHandler,
+} from '../structuredAnswers/checkAnswer';
+
+const handleGetWhereUsed = checkedHandler(
+  GetWhereUsedDefinition.outputSchema,
+  readGetWhereUsed,
+);
+const handleGetPackageContents = checkedHandler(
+  GetPackageContentsDefinition.outputSchema,
+  readGetPackageContents,
+);
+const handleSearchObject = checkedHandler(
+  SearchObjectDefinition.outputSchema,
+  readSearchObject,
+);
 
 const FIXTURE_SOURCE = path.join(
   repositoryRoot(__dirname),
@@ -515,4 +541,33 @@ describe('the tools a shipped reading reads answer as before (WRITE_SHIPPED_READ
     if (process.env.CI) throw new Error('the fixture is not written under CI');
     fs.writeFileSync(FIXTURE_SOURCE, `${JSON.stringify(answered, null, 2)}\n`);
   });
+});
+
+it('structured recursion keeps the actual containing package and nameless subpackage', async () => {
+  for (const detail of ['terse', 'medium', 'full'] as const) {
+    const context = sequentialThen500([
+      NAMELESS_SUBPACKAGE_ROOT,
+      SUBPACKAGE_LEVEL,
+    ]);
+    const result = await readGetPackageContents(context, {
+      package_name: 'ZPKG',
+      include_subpackages: true,
+      detail,
+    });
+    const { answer } = await checkedAnswer(
+      GetPackageContentsDefinition.outputSchema,
+      result,
+    );
+    assert.equal(answer.kind, 'answer');
+    const part = answer.data.packages[0];
+    assert.ok(part);
+    const child = part.items.find((i) => i.object_type === 'PROG/P');
+    assert.equal(child?.package, 'ZSUB');
+    assert.equal(child?.parent?.object_name, 'ZSUB');
+    assert.equal(
+      part.items.find((i) => i.object_name === null)?.uri,
+      '/sap/bc/adt/packages/nameless',
+    );
+    assert.equal(context.connection.requests.length, 2);
+  }
 });

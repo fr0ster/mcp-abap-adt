@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/script-runs",
-  "version": "26.5.8",
+  "version": "26.5.9",
   "description": "Script runs of the MCP ABAP ADT server: the runner (a JavaScript program over QuickJS in a child under Node's permission model), its launch, the in-memory store of runs (IScriptRuns of @mcp-abap-adt/lib, 16 executing per session) and scriptRunOwner, the owner a host hands its server instances.",
   "license": "Apache-2.0",
   "publishConfig": {
@@ -51,10 +51,10 @@
     "quickjs-emscripten-core": "0.32.0"
   },
   "peerDependencies": {
-    "@mcp-abap-adt/lib": "^26.5.8"
+    "@mcp-abap-adt/lib": "^26.5.9"
   },
   "devDependencies": {
-    "@mcp-abap-adt/lib": "^26.5.8",
+    "@mcp-abap-adt/lib": "^26.5.9",
     "@types/node": "*",
     "typescript": "*"
   }

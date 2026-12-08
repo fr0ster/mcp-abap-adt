@@ -134,6 +134,8 @@ for (const form of ['argument', 'header'] as const) {
       );
       const refused = await s.call('WriteResource', { text: 'outside' });
       assert.equal(json(refused.text).error, 'long_session_required');
+      const refusedScript = await s.call('WriteScript', { script: 'outside' });
+      assert.equal(json(refusedScript.text).error, 'long_session_required');
 
       // The session's own resource stayed; the global one is discarded by a
       // call outside any session.

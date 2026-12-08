@@ -574,7 +574,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     });
   });
 
-  it('WriteScript saves a script that RunScript runs by its uri', async () => {
+  it('WriteScript saves a script that RunScript runs by its uri, twice with other args', async () => {
     if (!scriptRunsHere()) return;
     const written = await liveCall('WriteScript', {
       script: 'return args.n * 2;',
@@ -583,24 +583,30 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     const uri = member(writtenPayload, 'uri');
     assert.equal(typeof uri, 'string');
     assert.equal(member(writtenPayload, 'kind'), 'script');
-    const started = await livePrepare('RunScript', {
-      script_uri: uri,
-      args: { n: 21 },
-    });
-    const handle = startedHandle('RunScript', started);
-    try {
-      await runs().ended(handle);
-      const answer = await livePrepare('GetScriptRun', { handle });
-      assertEquals(
-        finishedResult(runRead('GetScriptRun', answer, handle), 0),
-        42,
-      );
-    } finally {
-      discardedBy(
-        'StopScript',
-        await livePrepare('StopScript', { handle }),
-        handle,
-      );
+    // The same uri twice, other args each time: the text is sent once.
+    for (const [n, doubled] of [
+      [21, 42],
+      [5, 10],
+    ] as const) {
+      const started = await livePrepare('RunScript', {
+        script_uri: uri,
+        args: { n },
+      });
+      const handle = startedHandle('RunScript', started);
+      try {
+        await runs().ended(handle);
+        const answer = await livePrepare('GetScriptRun', { handle });
+        assertEquals(
+          finishedResult(runRead('GetScriptRun', answer, handle), 0),
+          doubled,
+        );
+      } finally {
+        discardedBy(
+          'StopScript',
+          await livePrepare('StopScript', { handle }),
+          handle,
+        );
+      }
     }
     const discarded = await liveCall('DiscardResource', { uri });
     assertEquals(payloadOf(succeeded('DiscardResource', discarded)), {

@@ -594,9 +594,9 @@ lifecycle logic beyond `endSession` and no record of ended keys. A store given t
 also be in the host's live-key registry (`LiveSessionKeys`'s `stores`; `sessionStoresOf({
 scriptRunOwner, backgroundRuns })` lists the stores an owner and a background-run strategy hold), so
 a session's end drops its records; the shipped hosts' own registries hold theirs. The tools'
-policy is the channel's for all four (`WriteResource`, `ReadResource`, `ListResources`,
-`DiscardResource`). A script URI is resolved on the server before it starts the run. Outside a
-long session `WriteResource` is refused `long_session_required`; reads, lists and discards reach
+policy is the channel's for all five (`WriteResource`, `WriteScript`, `ReadResource`,
+`ListResources`, `DiscardResource`). A script URI is resolved on the server before it starts the
+run. Outside a long session `WriteResource` and `WriteScript` are refused `long_session_required`; reads, lists and discards reach
 global resources only.
 
 ### Script runs: the exporter's channels and the strategy (26.3.0)

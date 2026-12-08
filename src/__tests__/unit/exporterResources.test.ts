@@ -356,7 +356,14 @@ describe('getHandlerEntries with a resource store', () => {
     );
     child.call(1, 'WriteResource', { kind: 'transfer', text: 'x' });
     await answerTo(child, 1);
-    assert.deepEqual(seen, [{ name: 'WriteResource', readOnly: true }]);
+    child.call(2, 'WriteScript', { script: 'return 2' });
+    const saved = await answerTo(child, 2);
+    assert.notEqual(saved.isError, true, saved.content[0]?.text);
+    assert.equal(JSON.parse(saved.content[0]?.text ?? '{}').kind, 'script');
+    assert.deepEqual(seen, [
+      { name: 'WriteResource', readOnly: true },
+      { name: 'WriteScript', readOnly: true },
+    ]);
     child.done(1);
   });
 });
@@ -623,6 +630,29 @@ describe('a denied resource tool is not in the run map', () => {
     assert.deepEqual(
       await answerTo(child, 1),
       NOT_A_TOOL_OF_THIS_CHANNEL('WriteResource'),
+    );
+    assert.deepEqual(r.calls, []);
+    child.done(1);
+  });
+
+  it('getHandlerEntries: a denied WriteScript is not handed out, and a script calling it is refused, nothing written', async () => {
+    const r = recorded();
+    const entries = exporterOf(r.s, {
+      deniedActions: [parseDeniedEntry('WriteScript', 'test')],
+      keys: r.keys,
+    }).getHandlerEntries();
+    assert.equal(
+      entries.some((entry) => entry.toolDefinition.name === 'WriteScript'),
+      false,
+    );
+    const call = caller(entries);
+    const child = await started(r.s, () =>
+      call('RunScript', { script: 'return 1' }),
+    );
+    child.call(1, 'WriteScript', { script: 'x' });
+    assert.deepEqual(
+      await answerTo(child, 1),
+      NOT_A_TOOL_OF_THIS_CHANNEL('WriteScript'),
     );
     assert.deepEqual(r.calls, []);
     child.done(1);

@@ -26,12 +26,13 @@ afterEach(resetProcessLatchForTests);
 
 const POLICY = [
   '--default-action=allow',
-  '--deny-actions=List*,DiscardResource',
+  '--deny-actions=List*,DiscardResource,WriteScript',
   '--allow-actions=ListResources',
 ];
 
 const EXPECTED: Readonly<Record<string, boolean>> = {
   WriteResource: true,
+  WriteScript: false,
   ReadResource: true,
   ListResources: true,
   DiscardResource: false,
@@ -69,9 +70,11 @@ it('direct, script and background-stated calls reach one verdict per resource to
     const argsOf = (tool: string): Record<string, unknown> =>
       tool === 'WriteResource'
         ? { text: 'more' }
-        : tool === 'ListResources'
-          ? {}
-          : { uri };
+        : tool === 'WriteScript'
+          ? { script: 'return 2' }
+          : tool === 'ListResources'
+            ? {}
+            : { uri };
 
     // Direct, and direct stating `background: true`.
     const direct: Record<string, boolean> = {};

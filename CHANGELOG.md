@@ -42,6 +42,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them** — a class's and an interface's components; a program's and a function group's outline
   names its components without them (`_meta["mcp-abap-adt/search"]`).
 
+### Removed
+
+- **The tool-retrieval ranking checks** (#457): the CI job `meaning-vectors`, `npm run
+  test:retrieval` and `toolRetrieval.test.ts`, with their query sets, baselines and harness. They
+  ranked the texts with chosen embedding models and a chosen BM25 on queries written here; how a
+  client searches is the client's, and tuning to them bent the texts away from what the tools do.
+  The checks of the texts themselves stay (the description rules and the search table).
+  `docs/user-guide/TOOL_SEARCH.md` no longer prescribes how to build an index.
+
 ## [26.5.7] - 2026-12-08
 
 ### Fixed

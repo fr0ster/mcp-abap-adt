@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.8] - 2026-12-08
+
+### Fixed
+
+- **The model saves a script that may run again as a resource and runs it by its uri** (#455).
+  The model sent a program inline to `RunScript` (compact `HandlerScriptRun`) again for every rerun
+  or variant, carrying its whole text through the context each time: no description said that a
+  script is saved once as a resource (`WriteResource`, `kind: script`, whatever its scope) and run
+  by its uri (`script_uri`), with `args` for what changes. `RunScript` / `HandlerScriptRun` now say
+  so in a note, `script_uri` names where its uri comes from (`WriteResource` `kind: script`,
+  `ListResources`, an operator script), and `WriteResource`'s `kind` says `RunScript` runs a script
+  by its uri. No behaviour change; the tool pages (`docs/user-guide/AVAILABLE_TOOLS*.md`) are
+  regenerated.
+
 ## [26.5.7] - 2026-12-08
 
 ### Fixed

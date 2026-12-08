@@ -245,7 +245,7 @@ nothing cancelled — and GitHub merges once `merge-ready` is green; a push afte
 the pre-push hook (`scripts/ci/workflow-guard.ts`, judging the destination ref) and CI's first
 job `workflows-from-main` (running the base's copy of the guard, so a PR cannot change what
 judges it) refuse it. Only PRs from this repository into main run. Every run is full: four cells (Ubuntu on Node 22 and 24, macOS and Windows on Node
-22), `release-checks`, `meaning-vectors`, and `merge-ready` — the one check the ruleset requires
+22), `release-checks`, and `merge-ready` — the one check the ruleset requires
 — which records the tested merge commit's tree as `tested-tree-<tree>`. No secret. Release tests nothing: `scripts/ci/release-gate.ts` accepts a tag only on
 main's first-parent history, the merge commit of a PR from this repository into main whose head
 passed `merge-ready` on the tag's tree (the tested-tree artifact lives 90 days from the run; tag

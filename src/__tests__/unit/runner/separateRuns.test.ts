@@ -1,7 +1,7 @@
 /**
  * The unit run reaches no outside service (D27, step 15; spec §4): the
- * suites that do — `test:install` (packs and installs the release),
- * `test:retrieval` (Ollama) — are runs of their own, named in
+ * suites that do — `test:install` (packs and installs the release) — are
+ * runs of their own, named in
  * `tools/separate-runs.json`. The runner's unit selection
  * (`tools/run-tests.mjs --list`, a child process) holds none of their
  * files. Each run's npm script names exactly its files.

@@ -244,7 +244,7 @@ branches.
   `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of
   all nineteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
   twelve bins' `--version` and `--help`, and the twelve Docker images built from those tarballs
-  and checked (`scripts/ci/check-images.mjs`); `meaning-vectors`; and `merge-ready` — the one
+  and checked (`scripts/ci/check-images.mjs`); and `merge-ready` — the one
   check the ruleset requires —, which fails unless every job passed. The Glama reference images
   (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) are not built in CI:
   they install `core` from npm, so they exist only after the publish (Glama builds them).

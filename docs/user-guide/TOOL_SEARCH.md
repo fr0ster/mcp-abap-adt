@@ -92,75 +92,21 @@ action offered, the sentence reads as it did before the grouping, with the
 ATC findings and results in one item (`serial: true` joins the items as a
 list with a comma before the last).
 
-## Building the index
-
-- **Lexical (BM25):** index each tool as its name, its parameter names and its
-  `keywords`. The tests tokenize as follows; a tokenizer that differs ranks
-  differently:
-  - letters and digits form words; anything else separates them;
-  - a word is split on underscores, case changes and letter/digit boundaries
-    (`BAPI_USER_GET_DETAIL` → `bapi user get detail`, `GetWhereUsed` →
-    `get where used`, `ZI_SALESORDER2` → `zi salesorder 2`);
-  - lower-cased; a plural folded to its singular (`views` → `view`,
-    `entries` → `entry`; a word ending in `ss`, `us` or `is` is kept);
-  - a short list of English stopwords dropped (`the`, `of`, `is`, `me`, …);
-    `where` and `who` are kept, since "where used" and "who calls" are what
-    users ask with.
-  - BM25 with k1 = 1.2, b = 0.75.
-- **Vector:** embed `semantic` alone, with the document prefix your model
-  asks for (`search_document: ` for nomic-embed-text, for example), and the
-  query with its query prefix.
-- **Hybrid:** 0.7 × cosine + 0.3 × BM25, the BM25 score divided by the best
-  of the collection.
-- **Collections:** the tests build two: the read collection is the tools the
-  `-ro` binary of the full set (`mcp-abap-adt-ro`) serves; the write
-  collection is every other tool of the full set. Each is searched for its own
-  top K. This is not the same as splitting by the `[read-only]` marker: some
-  tools that change nothing in the system (the syntax checks, the version
-  reads, a class's local includes, the debugger's reads) are not served by
-  the `-ro` binary.
-  A tool that scored nothing is never counted as found, whatever its place.
-
-### Embedding with bge-m3 on a GPU
+## Embedding with bge-m3 on a GPU
 
 Measured with Ollama 0.24: bge-m3 (F16) on the GPU answers some texts with a
 NaN that Ollama cannot encode (HTTP 500, "unsupported value: NaN"): 54 of the
 296 `semantic` texts. A client embedding with bge-m3 on the GPU loses those
 tools from its index. On the CPU (Ollama option `num_gpu: 0`) every text
-embeds; the tests run bge-m3 that way.
+embeds.
 
 ## How they are checked
 
-Two query sets, both for a reader (the read collection) and a developer
-(both collections), over the full set's catalog as `tools/list` serves it,
-with the top 10 of the read collection and the top 5 of the write collection:
-
-- **the tuning set** (`src/__tests__/unit/descriptions/queries.ts`: the
-  cases of issues #270 and #271, and requests written with the texts): every
-  query must find every tool it needs. It is a regression guard on these
-  queries, not a measure of how the texts do on others.
-- **the held-out set** (`heldOutQueries.json` beside it: queries the texts
-  were never tuned on; the consumer's findings join it): it must not get worse
-  than its recorded baseline (`heldOutBaseline.json`, the pairs that failed
-  per mode and model). The texts are never edited to make a held-out query
-  pass: a held-out failure is fixed only together with fresh held-out
-  queries, which the fix is measured on, and the baseline is recorded again
-  with them.
-
-The tests:
-
-- `toolRetrieval.test.ts` — BM25 over name, parameters and `keywords`;
-  offline, in every run (CI included);
-- `toolRetrievalVectors.test.ts` — cosine over `semantic`, and the hybrid,
-  for five embedding models of a local Ollama (`http://127.0.0.1:11434`:
-  nomic-embed-text, bge-m3, mxbai-embed-large, bge-large,
-  snowflake-arctic-embed:335m); it runs where that Ollama answers with the
-  model and is skipped elsewhere, with the reason. It is a run of its own,
-  `npm run test:retrieval` — not in `npm test`, not in CI. Its requests carry
-  no timeout of their own, and the run sets none: a hung Ollama is ended with
-  Ctrl-C (the runner's interrupt).
-
-`descriptionsFunctional.test.ts` holds every `description` to its rules:
+Each text says what its tool does, as briefly and exactly as it can; none is tuned to an
+embedding model or to sample queries, since how a client searches — its model, its threshold,
+its top K, its own words — is the client's. The tests check the texts, not a ranking:
+`toolSearchTable.test.ts` holds an entry for every served tool and none for another, each with
+keywords and a semantic sentence, and `descriptionsFunctional.test.ts` holds every `description` to its rules:
 no negation, no other tool of its set named, `[read-only]` on every tool that
 changes nothing in the system, the meaning of the `-ro` binaries — reads, checks,
 the ATC run and its readers, the debugger's reads and the batch tools included;

@@ -221,7 +221,8 @@ describe('the Streamable HTTP launcher', () => {
         '--system-type=onprem',
         '--host=127.0.0.1',
         `--port=${port}`,
-        '--deny-actions=DeleteClass',
+        // WriteScript: a resource tool, attached beside the set, matches.
+        '--deny-actions=DeleteClass,WriteScript',
         '--allowed-packages=Z*',
       ],
       process.env,
@@ -253,6 +254,8 @@ describe('the Streamable HTTP launcher', () => {
           : '',
       );
       assert.equal(names.includes('DeleteClass'), false);
+      assert.equal(names.includes('WriteScript'), false);
+      assert.ok(names.includes('WriteResource'));
       const answer = await httpAsk(port, {
         method: 'tools/call',
         params: {
@@ -267,7 +270,7 @@ describe('the Streamable HTTP launcher', () => {
     }
     const lines = stderr.mock.calls.map((call) => String(call.arguments[0]));
     assert.deepEqual(startLines(lines), [
-      `${LINE} deny-actions 1, allowed-packages 1`,
+      `${LINE} deny-actions 2, allowed-packages 1`,
     ]);
   });
 

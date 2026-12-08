@@ -910,6 +910,8 @@ async function launchStdio(
     'stdio',
     { dataTools: config.enableDataTools === true },
     config.accessRestrictions,
+    // The resource tools, attached where the script runs have an owner.
+    scriptRuns !== undefined,
   );
   const handlersRegistry = restricted.registry;
 

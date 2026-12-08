@@ -30,6 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Docs: `SCRIPT_RUNS.md`, `ACCESS_RESTRICTIONS.md`, `HANDLERS_MANAGEMENT.md`, `PORTABLE.md`,
     the README and the embedder's guide; the tool pages regenerated.
 
+- **The start line no longer calls a denied resource tool unmatched.** A `--deny-actions` entry
+  naming a resource tool (`WriteResource`, `WriteScript`, `ReadResource`, `ListResources`,
+  `DiscardResource`, or a prefix reaching only them) was denied as configured, but the start line
+  said `matching nothing here: …`: the server attaches the resource tools beside the tool set, and
+  the check read the set alone. Each launcher now states whether it serves them (it holds a script
+  owner with its resource store) and the check reads them too. The HTTP and SSE launchers create
+  that owner before the start line, so a refused resource directory stops the start before it.
+
 ## [26.5.7] - 2026-12-08
 
 ### Fixed

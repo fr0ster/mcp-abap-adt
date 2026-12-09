@@ -18,7 +18,8 @@
  *   lock session or a long read opened from them comes from it; dropped at
  *   the run's cleanup, after the run was latched, so an `open()` still in
  *   flight ends its connection on arrival.
- * - **an embedder tool's call** (`embedderDispatch`): outside the run's
+ * - **an embedder tool's call** (`embedderDispatch`): through the run's own
+ *   dispatcher (what `list` answered at its start), outside the run's
  *   owner and request scope, as on the server — with the run's call
  *   signal, which a stop aborts —, so a connection it opens is never the
  *   run's.

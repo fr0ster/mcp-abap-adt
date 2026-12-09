@@ -31,13 +31,32 @@ const map = new Map<string, MappedTool>([
 const live = () => new AbortController().signal;
 const text = (answer: ScriptToolAnswer) => answer.content[0]?.text;
 
+/**
+ * A strategy whose `list` answers `{ tools, call }`: `tools` the listed
+ * value (or a promise of it), `call` the run's dispatcher.
+ */
 function embedding(
-  list: () => unknown,
+  tools: () => unknown,
   call: () => unknown = () => OK,
 ): IScriptTools {
   return {
     admit: () => ({ allowed: true }),
-    embedderTools: { list: list as never, call: call as never },
+    embedderTools: {
+      list: (() => {
+        const listed = tools();
+        return listed instanceof Promise
+          ? listed.then((value: unknown) => ({ tools: value, call }))
+          : { tools: listed, call };
+      }) as never,
+    },
+  };
+}
+
+/** A strategy whose `list` answers `answer` as it is. */
+function answering(answer: () => unknown): IScriptTools {
+  return {
+    admit: () => ({ allowed: true }),
+    embedderTools: { list: answer as never },
   };
 }
 
@@ -98,6 +117,89 @@ describe('captureScriptTools', () => {
     }
   });
 
+  it('a malformed answer — no call, a call not a function, tools not an array — is unavailable', async () => {
+    const tools = [{ name: 'Mine', inputSchema: {} }];
+    const bad: [string, () => unknown][] = [
+      ['the old shape: the tools alone', () => tools],
+      ['no call', () => ({ tools })],
+      ['a call not a function', () => ({ tools, call: 'call' })],
+      [
+        'tools not an array',
+        () => ({ tools: { 0: tools[0] }, call: () => OK }),
+      ],
+      ['no tools', () => ({ call: () => OK })],
+      ['nothing', () => undefined],
+      [
+        'a throwing getter',
+        () => ({
+          tools,
+          get call() {
+            throw new Error('SECRET');
+          },
+        }),
+      ],
+    ];
+    for (const [what, answer] of bad) {
+      const got = await captureScriptTools(
+        answering(answer),
+        CALLER,
+        map,
+        live(),
+      );
+      assert.deepEqual(got, { refused: 'script_tools_unavailable' }, what);
+    }
+  });
+
+  it('an answer offering no tools: the run reaches none', async () => {
+    const got = await captureScriptTools(
+      answering(() => ({ tools: [], call: () => OK })),
+      CALLER,
+      map,
+      live(),
+    );
+    assert.ok(!('refused' in got));
+    assert.equal(got.embedder?.names.size, 0);
+    const answer = await scriptedDispatch(
+      got,
+      map,
+      'Mine',
+      {},
+      live(),
+      async () => OK,
+      { notOfferedWords: true },
+    );
+    assert.equal(
+      text(answer),
+      'Mine is not a tool of this channel; nothing was sent',
+    );
+  });
+
+  it('two captures from one strategy keep their own tools and dispatchers', async () => {
+    let next = 0;
+    const seen: string[] = [];
+    const strategy = answering(() => {
+      next += 1;
+      const run = `run${next}`;
+      return {
+        tools: next === 1 ? [{ name: 'Mine', inputSchema: {} }] : [],
+        call: (name: string) => {
+          seen.push(`${run}:${name}`);
+          return OK;
+        },
+      };
+    });
+    const first = await captureScriptTools(strategy, CALLER, map, live());
+    const second = await captureScriptTools(strategy, CALLER, map, live());
+    assert.ok(!('refused' in first) && !('refused' in second));
+    const dispatch = (scripted: typeof first) =>
+      scriptedDispatch(scripted, map, 'Mine', {}, live(), async () => OK, {
+        notOfferedWords: true,
+      });
+    assert.equal((await dispatch(second)).isError, true);
+    assert.equal(text(await dispatch(first)), 'ran');
+    assert.deepEqual(seen, ['run1:Mine']);
+  });
+
   it('a list throwing an error named RequestAbortedError is unavailable, not an abort', async () => {
     const spoof = Object.assign(new Error('SECRET'), {
       name: 'RequestAbortedError',
@@ -125,7 +227,14 @@ describe('captureScriptTools', () => {
     late([{ name: 'X', inputSchema: {} }]);
   });
 
-  it('the captured admit and call keep their receivers; replacing them later changes nothing', async () => {
+  it("the captured admit and the run's call keep their receivers; replacing them later changes nothing", async () => {
+    const listed = {
+      tools: [{ name: 'Mine', inputSchema: {} }],
+      call(this: { tag: string }) {
+        return { content: [{ type: 'text' as const, text: this.tag }] };
+      },
+      tag: 'receiver',
+    };
     const strategy = {
       mark: 'mine',
       admit(this: { mark: string }) {
@@ -133,18 +242,13 @@ describe('captureScriptTools', () => {
           ? { allowed: true as const }
           : { allowed: false as const, words: 'lost receiver' };
       },
-      embedderTools: {
-        list: () => [{ name: 'Mine', inputSchema: {} }],
-        call(this: { tag: string }) {
-          return { content: [{ type: 'text' as const, text: this.tag }] };
-        },
-        tag: 'receiver',
-      },
+      embedderTools: { list: () => listed },
     };
     const got = await captureScriptTools(strategy, CALLER, map, live());
     assert.ok(!('refused' in got));
     strategy.admit = () => ({ allowed: false, words: 'replaced' });
-    strategy.embedderTools.call = () => OK;
+    listed.call = () => OK;
+    listed.tools = [];
     const answer = await scriptedDispatch(
       got,
       map,
@@ -197,7 +301,7 @@ describe('scriptedDispatch', () => {
     );
   };
 
-  it('an embedder name goes to its call with signal and caller; admit never asked', async () => {
+  it("an embedder name goes to the run's call with its signal alone; admit never asked", async () => {
     let seen: unknown;
     let admitted = 0;
     const tools: IScriptTools = {
@@ -206,11 +310,16 @@ describe('scriptedDispatch', () => {
         return { allowed: true };
       },
       embedderTools: {
-        list: () => [{ name: 'Mine', inputSchema: {} }],
-        call: (_n, _a, options) => {
-          seen = options;
-          return { content: [{ type: 'text', text: 'x' }], extra: 1 } as never;
-        },
+        list: () => ({
+          tools: [{ name: 'Mine', inputSchema: {} }],
+          call: (_n, _a, options) => {
+            seen = options;
+            return {
+              content: [{ type: 'text', text: 'x' }],
+              extra: 1,
+            } as never;
+          },
+        }),
       },
     };
     const signal = live();
@@ -222,7 +331,7 @@ describe('scriptedDispatch', () => {
       signal,
     );
     assert.deepEqual(answer, { content: [{ type: 'text', text: 'x' }] });
-    assert.deepEqual(seen, { signal, caller: CALLER });
+    assert.deepEqual(seen, { signal });
     assert.equal(admitted, 0);
     assert.deepEqual(executed, []);
   });

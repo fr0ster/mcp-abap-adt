@@ -261,7 +261,8 @@ interface ExporterScriptRuns {
   readonly groupsOf: (scope: ScriptRunScope) => BaseHandlerGroup[];
   /**
    * The strategy's `embedderTools` as they were at construction: RunScript's
-   * scope and every run's reach read the same (spec §3).
+   * scope reads their presence, and every run's start asks their `list` for
+   * that run's tools and dispatcher (spec §3).
    */
   readonly embedderTools: IScriptTools['embedderTools'];
   /** The tools that change nothing (`readOnlyToolNames`): `readOnly` of a script's call. */
@@ -493,8 +494,10 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * exclusions and the strategy (`tools`). `RunScript` is `[read-only]` when
    * every tool of the path is read-only and the strategy offers no
    * `embedderTools`. `createRegistry().registerAllTools()` registers none. The strategy's `embedderTools` are taken at
-   * construction (ones set later are not); its `admit` is read at each
-   * run's start. `deniedActions` apply to the three as to any tool. Runs
+   * construction (ones set later are not): `RunScript`'s scope depends on
+   * their presence alone. Each run's own tools and dispatcher are what
+   * their `list` answers inside that run's starting call; its `admit` is
+   * read at each run's start. `deniedActions` apply to the three as to any tool. Runs
    * are bound to the long session of the server they were registered on
    * (`registerOnServer`) or of the entry list they came with
    * (`getHandlerEntries`): only that session sees them, and they end by
@@ -734,9 +737,10 @@ export class HandlerExporter {
       this.scriptRunGroups = [];
     } else {
       const readOnly = this.access?.readOnly ?? readOnlyToolNames();
-      // The strategy's `embedderTools` as they are now, so RunScript's scope
-      // and every run's reach agree — ones given later are not taken. Its
-      // `admit` is read at each run's start (spec §2.3).
+      // The strategy's `embedderTools` as they are now — ones given later are
+      // not taken: RunScript's scope reads their presence, each run's start
+      // their `list` (that run's tools and dispatcher). Its `admit` is read
+      // at each run's start (spec §2.3).
       const embedderTools = scriptRuns.tools.embedderTools;
       const denied = options?.deniedActions ?? [];
       const store = scriptRuns.owner.resources;
@@ -1513,8 +1517,8 @@ export class HandlerExporter {
           get admit() {
             return strategy.admit.bind(strategy);
           },
-          // As taken at construction: RunScript's scope and every run's
-          // reach agree.
+          // As taken at construction: RunScript's scope reads their
+          // presence; each run's start asks their `list`.
           embedderTools: scriptRuns.embedderTools,
         },
       },

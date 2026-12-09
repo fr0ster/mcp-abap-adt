@@ -43,8 +43,8 @@ import {
   ScriptStartFailure,
 } from './run';
 import type {
+  EmbedderScriptRunTools,
   EmbedderScriptTool,
-  IEmbedderScriptTools,
   IScriptTools,
   ScriptCaller,
 } from './scriptTools';
@@ -83,9 +83,10 @@ export type ScriptRunStartInput =
 export interface ScriptedRun {
   readonly caller: ScriptCaller;
   readonly admit: IScriptTools['admit'];
+  /** The run's tools and its dispatcher, as `list` answered at its start. */
   readonly embedder?: {
     readonly names: ReadonlyMap<string, EmbedderScriptTool>;
-    readonly call: IEmbedderScriptTools['call'];
+    readonly call: EmbedderScriptRunTools['call'];
   };
 }
 

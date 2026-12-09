@@ -210,7 +210,9 @@ describe("RunScript's [read-only] tag", () => {
   it('not when the strategy offers embedder tools', () => {
     const tools: IScriptTools = {
       admit: () => ({ allowed: true }),
-      embedderTools: { list: () => [], call: () => ({ content: [] }) },
+      embedderTools: {
+        list: () => ({ tools: [], call: () => ({ content: [] }) }),
+      },
     };
     assert.equal(
       tagged(served(stand(), { ...readsOnly, tools }).exporter),
@@ -228,9 +230,11 @@ describe("RunScript's [read-only] tag", () => {
     strategy.embedderTools = {
       list: () => {
         listed += 1;
-        return [{ name: 'Mine', inputSchema: {} }];
+        return {
+          tools: [{ name: 'Mine', inputSchema: {} }],
+          call: () => ({ content: [{ type: 'text', text: 'mine' }] }),
+        };
       },
-      call: () => ({ content: [{ type: 'text', text: 'mine' }] }),
     };
     assert.equal(tagged(r.exporter), true);
     const { child } = await r.start(sapConnection('from', 'RUN_USER'));
@@ -509,14 +513,16 @@ describe('a run started on getHandlerEntries', () => {
       tools: {
         admit: () => ({ allowed: true }),
         embedderTools: {
-          list: () => [{ name: 'MyTool', inputSchema: {} }],
-          call: (_name, _args, { signal }) => {
-            ownerSeen = currentOwner();
-            signalSeen = signal;
-            // As openFreshConnection records one it builds.
-            own(opened, { role: 'fresh' });
-            return { content: [{ type: 'text' as const, text: 'mine' }] };
-          },
+          list: () => ({
+            tools: [{ name: 'MyTool', inputSchema: {} }],
+            call: (_name, _args, { signal }) => {
+              ownerSeen = currentOwner();
+              signalSeen = signal;
+              // As openFreshConnection records one it builds.
+              own(opened, { role: 'fresh' });
+              return { content: [{ type: 'text' as const, text: 'mine' }] };
+            },
+          }),
         },
       },
     });

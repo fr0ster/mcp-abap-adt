@@ -209,11 +209,14 @@ describe('a server given an exporter’s registry', () => {
     const tools: IScriptTools = {
       admit: () => ({ allowed: true }),
       embedderTools: {
-        list: () => [{ name: 'Mine', inputSchema: { type: 'object' } }],
-        call: (name, args, { caller }) => {
-          seen.push({ name, args, caller });
-          return mine;
-        },
+        // The run's caller is the one its start listed for.
+        list: (caller) => ({
+          tools: [{ name: 'Mine', inputSchema: { type: 'object' } }],
+          call: (name, args) => {
+            seen.push({ name, args, caller });
+            return mine;
+          },
+        }),
       },
     };
     const client = await clientOf(served(s, tools).server);
@@ -253,8 +256,10 @@ describe('a server given an exporter’s registry', () => {
       served(s, {
         admit: () => ({ allowed: true }),
         embedderTools: {
-          list: () => [{ name: 'GetClass', inputSchema: {} }],
-          call: () => ({ content: [] }),
+          list: () => ({
+            tools: [{ name: 'GetClass', inputSchema: {} }],
+            call: () => ({ content: [] }),
+          }),
         },
       }).server,
     );

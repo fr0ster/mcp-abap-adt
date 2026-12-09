@@ -623,16 +623,23 @@ const exporter = new HandlerExporter({
           call.readOnly || call.caller.user === 'RELEASE_MGR'
             ? { allowed: true }
             : { allowed: false, words: 'writes are for the release manager' },
-        // The embedder's own tools, reachable as mcp.call(name, args).
+        // The embedder's own tools, reachable as mcp.call(name, args): asked at
+        // each run's start, inside the starting call, for that run's tools and
+        // that run's dispatcher.
         embedderTools: {
-          list: async (caller, { signal }) => [
-            { name: 'MyTicketLookup', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
-          ],
-          call: async (name, args, { signal, caller }) =>
-            // You check args against your schema; a refusal is an isError answer in your words.
-            lookupTicket(args)
-              ? { content: [{ type: 'text', text: '{"id":"T-1","state":"open"}' }] }
-              : { content: [{ type: 'text', text: 'no such ticket' }], isError: true },
+          list: async (caller, { signal }) => {
+            const rights = myRequestRights(); // the starting call's own context
+            return {
+              tools: rights.tickets
+                ? [{ name: 'MyTicketLookup', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } }]
+                : [],
+              call: async (name, args, { signal }) =>
+                // You check args against your schema; a refusal is an isError answer in your words.
+                lookupTicket(args, rights)
+                  ? { content: [{ type: 'text', text: '{"id":"T-1","state":"open"}' }] }
+                  : { content: [{ type: 'text', text: 'no such ticket' }], isError: true },
+            };
+          },
         },
       },
       // Optional; see "The run's own connections".
@@ -651,7 +658,8 @@ and `createRegistry()` carries the configuration (`scriptRunConfiguration()`), s
 connection provider, so it keeps no runs. Absent, no path offers a script tool. `deniedActions`, `allowedActions` and `defaultAction`
 apply to the three as to any tool; a denied `RunScript` leaves `GetScriptRun` and `StopScript` to
 read and end runs started elsewhere. `RunScript` is `[read-only]` when every tool of the path is
-read-only and the strategy has no `embedderTools`, else scope `all`; the other two are
+read-only and the strategy has no `embedderTools` — their presence alone, never what a run's
+`list` answers —, else scope `all`; the other two are
 `[read-only]` everywhere. `registerOnServer` throws `a script tool could not be registered: the
 server already has a tool of its name` when the server has a tool of one of the three names — or,
 with `owner.resources`, of one of the resource tools' names (registered first) —, after
@@ -673,16 +681,27 @@ error first), keeps the first registration's session and leaves its tools and re
   `defaultScriptTools()` admits every call that reaches it and offers no embedder tools — "the
   exporter's own rules", which the library applies on every path around `admit`. Compose over it:
   `{ admit: (call, o) => mine(call) ?? defaultScriptTools().admit(call, o), embedderTools }`.
-- **What a run keeps of the strategy.** `admit` and `embedderTools` (with its `call`) are read once
-  and used for the run's whole life: replacing a method or the property afterwards changes no
-  running run. What those methods read is yours and may change; `admit` is asked per call for that.
-  The exporter takes `embedderTools` once, at its construction (the `RunScript` scope depends on it),
-  and `admit` at each run's start; `defaultScriptTools` is exported from
+- **What a run keeps of the strategy.** `admit`, and what `embedderTools.list` answered at its start
+  (the run's tools and the run's `call`, with its receiver), are read once and used for the run's
+  whole life: replacing a method or the property afterwards changes no running run. What those
+  methods read is yours and may change; `admit` is asked per call for that. The exporter takes
+  `embedderTools` once, at its construction (the `RunScript` scope depends on its presence alone,
+  never on which tools a run is offered), and `admit` at each run's start; `defaultScriptTools` is exported from
   `@mcp-abap-adt/lib/embeddable`.
-- **The embedder's tools** (`IEmbedderScriptTools`). `list(caller, { signal })` is asked once, at the
-  run's start; each tool is `{ name, inputSchema }` (the schema is metadata: the library neither
-  validates against it nor shows it to the script). A listed name is reached with `mcp.call(name,
-  args)` like any other and goes to `call(name, args, { signal, caller })`, `admit` not asked. **You
+- **The embedder's tools** (`IEmbedderScriptTools`), bound to each run at its start (26.5.12).
+  `list(caller, { signal })` is asked once, at the run's start, inside the starting call's context
+  (its request scope, an `AsyncLocalStorage` of yours), and answers that run's reach:
+  `{ tools, call }` (`EmbedderScriptRunTools`). `tools` are the tools this run's script may call,
+  each `{ name, inputSchema }` (the schema is metadata: the library neither validates against it
+  nor shows it to the script); `[]` reaches none, whatever other runs of the same exporter got.
+  `call(name, args, { signal })` is this run's dispatcher: a listed name is reached with
+  `mcp.call(name, args)` like any other and goes to it, `admit` not asked, and to nothing else — so
+  callers with different rights on one exporter each get their own tools and their own policy,
+  and you keep no state per run (nothing to release at its end). `call` runs outside the starting
+  call's context: capture in `list` what it needs. Before 26.5.12 `list` answered the tools alone and
+  one `call(name, args, { signal, caller })` of `IEmbedderScriptTools` dispatched every run's calls;
+  an implementation of that contract moves its `call` into `list`'s answer, beside the tools (an
+  answer of the tools alone now refuses the start `script_tools_unavailable`). **You
   list, run and check them**: validate `args` yourself, and answer a refusal or a failure as
   `isError: true` with your own words, which reach the script as they are and leave the run going.
   A throw or rejection is answered in fixed words naming the tool, your text reaching neither the
@@ -694,8 +713,9 @@ error first), keeps the first registration's session and leaves its tools and re
   Honour `signal` in your tool, so your own work stops with the run. Your call is never run in the
   run's scope, so a connection it opens is never the run's; on a server it runs in the scope of the
   session that started the run, so such a connection ends with that session. A name that is also a library tool of the
-  channel (the three script tools and the excluded tools included), an empty or repeated name, or a
-  `list` that throws refuses the start with nothing reserved (`script_tool_name_conflict`,
+  channel (the three script tools and the excluded tools included), an empty or repeated name, a
+  `list` that throws, or an answer whose `tools` is not an array or whose `call` is not a function
+  refuses the start with nothing reserved (`script_tool_name_conflict`,
   `script_tools_unavailable`). While `list` is pending, on the exporter paths the starting request's
   cancellation ends the start `The request was cancelled.`; on a server (`EmbeddableMcpServer`) a tool call
   is not cancelled by the client (as for every tool there), so a pending `list` ends with the session's
@@ -777,7 +797,7 @@ error first), keeps the first registration's session and leaves its tools and re
 - **The server channel and precedence.** An `EmbeddableMcpServer` given a registry whose
   `scriptRunConfiguration()` answers a configuration reads it once, before its base constructor, and
   that owner and strategy decide; a script then reaches the tools its registry registers in
-  `registerAllTools` that you list in `embedderTools` — the 26.2.0 limit that no script reaches a
+  `registerAllTools` that a run's `embedderTools.list` offers — the 26.2.0 limit that no script reaches a
   registry's own tools is lifted for a strategy that lists and runs them, and stands without
   `embedderTools`. A registry whose three tools were all denied lists none, and no option restores
   one. The server's `scriptRunPrincipal` is deprecated and not read (26.5.1): a run is its

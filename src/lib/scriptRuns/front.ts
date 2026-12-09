@@ -72,6 +72,9 @@ export async function captureScriptTools(
   } catch {
     run = undefined;
   }
+  // Reading the answer may run the embedder's getters: an abort meanwhile
+  // still ends the start.
+  throwIfRequestAborted(signal);
   if (run === undefined) return { refused: 'script_tools_unavailable' };
   const { names, call } = run;
   for (const name of names.keys()) {
@@ -99,7 +102,8 @@ function embedderRunOf(answer: unknown): EmbedderRun | undefined {
   const listed = readSafely(answer, 'tools');
   if (!Array.isArray(listed)) return undefined;
   const length = readSafely(listed, 'length');
-  if (typeof length !== 'number') return undefined;
+  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0)
+    return undefined;
   const names = new Map<string, EmbedderScriptTool>();
   for (let index = 0; index < length; index += 1) {
     const tool = readSafely(listed, String(index));

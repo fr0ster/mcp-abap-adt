@@ -46,8 +46,9 @@ export interface EmbedderScriptRunTools {
   /**
    * This run's dispatcher: runs one call of a listed tool — checks it,
    * executes it, answers it, a refusal or failure as `isError`. Called for
-   * every call of the run's script to a name in `tools`, outside the
-   * starting call's context. No timeout is applied: the script waits for
+   * every call of the run's script to a name in `tools`, after the starting
+   * call has answered: what it needs of that call (who calls, with what
+   * rights) is captured in `list`, never read from an ambient context. No timeout is applied: the script waits for
    * as long as it takes. A stop or the host's `killAll()` aborts `signal`
    * and ends the run without waiting for this call, its late answer
    * ignored — honour `signal`.

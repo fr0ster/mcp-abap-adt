@@ -697,8 +697,9 @@ error first), keeps the first registration's session and leaves its tools and re
   `call(name, args, { signal })` is this run's dispatcher: a listed name is reached with
   `mcp.call(name, args)` like any other and goes to it, `admit` not asked, and to nothing else — so
   callers with different rights on one exporter each get their own tools and their own policy,
-  and you keep no state per run (nothing to release at its end). `call` runs outside the starting
-  call's context: capture in `list` what it needs. Before 26.5.12 `list` answered the tools alone and
+  and you keep no state per run (nothing to release at its end). `call` runs after the starting
+  call has answered, so that call's request may be over: capture in `list` what `call` needs of it
+  (who calls, with what rights) instead of reading an ambient context. Before 26.5.12 `list` answered the tools alone and
   one `call(name, args, { signal, caller })` of `IEmbedderScriptTools` dispatched every run's calls;
   an implementation of that contract moves its `call` into `list`'s answer, beside the tools (an
   answer of the tools alone now refuses the start `script_tools_unavailable`). **You
@@ -721,12 +722,15 @@ error first), keeps the first registration's session and leaves its tools and re
   is not cancelled by the client (as for every tool there), so a pending `list` ends with the session's
   close or the process's shutdown. Nothing is reserved either way. Reaching other systems is your tools' matter, on your own authority.
 - **`ScriptToolAnswer`** is what every library tool gives a script: `{ content: { type: 'text'; text
-  }[], isError?: true }`. Richer MCP content (images, resources, structured content) is yours to
-  render to text; the library carries only text. The answer comes from outside the library's type
+  }[], isError?: true, structuredContent? }`. Richer MCP content (images, resources) is yours to
+  render to text; the library carries only text entries, and an optional `structuredContent` that is
+  a JSON object. The answer comes from outside the library's type
   system, so it is **checked at run time**: the library builds a fresh answer from the recognised
-  fields only (`content` entries' `type` and `text`, `isError`) and drops every other field unread,
+  fields only (`content` entries' `type` and `text`, `isError`, `structuredContent`) and drops every
+  other field unread,
   so an extra key holding a function, a `bigint` or a cycle does no harm. A malformed recognised
-  field (no `content` array, a non-text entry, a non-string `text`, an `isError` that is not `true`)
+  field (no `content` array, a non-text entry, a non-string `text`, an `isError` that is not `true`,
+  a `structuredContent` that is not a JSON object)
   is answered `isError` in fixed words naming the tool, and the run goes on; a field that cannot be
   read counts as absent.
 - **What a script's call meets**, in order: a name your `list` gave goes to your `call`; a name not

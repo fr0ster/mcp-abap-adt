@@ -128,6 +128,16 @@ describe('captureScriptTools', () => {
         () => ({ tools: { 0: tools[0] }, call: () => OK }),
       ],
       ['no tools', () => ({ call: () => OK })],
+      [
+        'tools whose length is not a count',
+        () => ({
+          tools: new Proxy([tools[0]], {
+            get: (target, key) =>
+              key === 'length' ? Number.NaN : Reflect.get(target, key),
+          }),
+          call: () => OK,
+        }),
+      ],
       ['nothing', () => undefined],
       [
         'a throwing getter',
@@ -225,6 +235,23 @@ describe('captureScriptTools', () => {
     controller.abort();
     await assert.rejects(pending, RequestAbortedError);
     late([{ name: 'X', inputSchema: {} }]);
+  });
+
+  it('an abort while the answer is read (a getter of call) ends the start', async () => {
+    const controller = new AbortController();
+    const got = captureScriptTools(
+      answering(() => ({
+        tools: [{ name: 'Mine', inputSchema: {} }],
+        get call() {
+          controller.abort();
+          return () => OK;
+        },
+      })),
+      CALLER,
+      map,
+      controller.signal,
+    );
+    await assert.rejects(got, RequestAbortedError);
   });
 
   it("the captured admit and the run's call keep their receivers; replacing them later changes nothing", async () => {

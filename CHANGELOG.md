@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.11] - 2026-12-09
+
+### Fixed
+
+- **Listing answers count distinct objects themselves** (#462). "How many objects use X, per
+  type" was left to the consumer, which counted rows or guessed identity from names: on a
+  where-used of one function module a model counted 2 Web Dynpro controllers instead of 21,
+  because twenty components each hold a `COMPONENTCONTROLLER`. `GetWhereUsed`, `SearchObject`
+  and `GetPackageContents` (and their compact routes) now count in code, an object told apart
+  by its `uri` alone:
+  - `totals` gains `objects`, `unidentified` (result records without a `uri`, never counted as
+    objects), `by_type` (per ADT type: `objects`, `usage_rows`, `unidentified`) and `untyped`
+    (the same for records with no type, absent when there is none); the groups add up to the
+    top-level counts. A failed read counts nothing; outlines and node listings are unchanged.
+  - The terse text carries the same numbers, computed by the same counting function: `# objects`,
+    `# unidentified`, one `# by_type TYPE …` line per type and `# untyped …`.
+  - **Text readers:** `SearchObject` and `GetPackageContents` terse text now opens with these
+    `#` lines before the column header, and a search that found nothing answers them instead of
+    an empty text. A reader skips `#` lines before the header (the in-repo readers do).
+
 ## [26.5.10] - 2026-12-09
 
 ### Fixed

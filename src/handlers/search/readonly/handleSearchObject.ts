@@ -19,6 +19,7 @@ import {
   type Column,
   fullLevel,
   type ListDetailTable,
+  objectCountHeads,
   type RowSchemas,
   rawLevel,
   readingAt,
@@ -154,16 +155,34 @@ export const TOOL_DEFINITION = {
 } as const;
 
 /**
- * The hits as the tab-separated lines this tool answered before the
- * migration: a header and one line per hit, the code as SAP sent it, known
- * or not; no hit answers nothing.
+ * The hits as tab-separated lines: the object count heads (`# objects`,
+ * `# unidentified`, `# by_type`, `# untyped`), then a header and one line
+ * per hit, the code as SAP sent it, known or not; no hit answers the count
+ * heads alone.
  */
 function hitLines(hits: readonly ISearchResult[]): Written<string> {
   return writeListing({
-    heads: [],
+    // The count heads from the structured totals' own value.
+    heads: objectCountHeads(searchRecords(hits).totals),
     reading: { hits },
     lists: SEARCH_HITS_LISTS,
   });
+}
+
+/**
+ * The hits as structured records, and their totals with the distinct
+ * objects counted (identity by `uri`): what the structured answer and the
+ * terse count heads both answer from.
+ */
+function searchRecords(hits: readonly ISearchResult[]) {
+  const items = hits.map((h) => ({
+    ...identity(h.type ?? h.unknownType, h.name, h.packageName),
+    parent: null,
+    role: 'result' as const,
+    uri: h.uri,
+    description: h.description,
+  }));
+  return { items, totals: recordTotals(items, { objects: true }) };
 }
 
 /** The utilities' result set a search is given: its `search` reading selected per level. */
@@ -268,13 +287,7 @@ async function searchWith(
     document?: XmlNode | string,
     unclassified = false,
   ) => {
-    const items = hits.map((h) => ({
-      ...identity(h.type ?? h.unknownType, h.name, h.packageName),
-      parent: null,
-      role: 'result' as const,
-      uri: h.uri,
-      description: h.description,
-    }));
+    const { items, totals } = searchRecords(hits);
     const root =
       document === undefined
         ? undefined
@@ -303,7 +316,7 @@ async function searchWith(
         data: {
           query,
           items,
-          totals: recordTotals(items),
+          totals,
           errors,
           document: document === undefined ? undefined : jsonOfNode(document),
         },

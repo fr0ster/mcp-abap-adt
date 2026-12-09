@@ -84,6 +84,7 @@ export {
   writeWhole,
   writtenValues,
 } from './listing';
+export { OBJECT_COUNT_HEADS, objectCountHeads } from './objectCounts';
 export { cellsOf } from './tsvCells';
 export {
   notOneDocumentWords,

@@ -47,7 +47,17 @@ describe('SearchObject answers every hit', () => {
     it(`${count} hit(s) answered: ${count} row(s) under the header`, async () => {
       const { result, text } = await searchAnswering(count, 100);
       assert.equal(result.isError, false, text);
-      const rows = text.split('\n');
+      const lines = text.split('\n');
+      // The object count heads first, then the header and the rows.
+      assert.deepStrictEqual(
+        lines.filter((line) => line.startsWith('# ')),
+        [
+          `# objects ${count}`,
+          '# unidentified 0',
+          `# by_type CLAS/OC objects ${count} usage_rows ${count} unidentified 0`,
+        ],
+      );
+      const rows = lines.filter((line) => !line.startsWith('# '));
       assert.equal(rows[0], 'name\ttype\tdescription\tpackage');
       assert.equal(rows.length, count + 1, text.slice(0, 500));
       assert.equal(

@@ -69,6 +69,17 @@ export const SourcePart = z.object({
   text: z.string(),
 });
 export type SourcePart = z.infer<typeof SourcePart>;
+/** What `by_type` and `untyped` count for one group of result records. */
+export const ObjectCounts = z.object({
+  objects: Count.describe(
+    'Distinct objects among these result records, told apart by their uri; an object whose records carry several types is counted under the first.',
+  ),
+  usage_rows: Count.describe('These result records.'),
+  unidentified: Count.describe(
+    'These result records without a uri, not counted in objects.',
+  ),
+});
+export type ObjectCounts = z.infer<typeof ObjectCounts>;
 export const Totals = z.object({
   items: Count.describe(
     'Emitted result records, including repeated occurrences.',
@@ -78,7 +89,24 @@ export const Totals = z.object({
   references_returned: Count.optional().describe(
     'Selected references before snippet expansion.',
   ),
-  usage_rows: Count.optional().describe('Emitted usage records.'),
+  usage_rows: Count.optional().describe(
+    'Emitted result records: for where-used, one per usage row.',
+  ),
+  objects: Count.optional().describe(
+    'Distinct objects among the result records, told apart by their uri; a record without a uri is not counted here.',
+  ),
+  unidentified: Count.optional().describe(
+    'Result records without a uri: counted here, never in objects.',
+  ),
+  by_type: z
+    .record(Code, ObjectCounts)
+    .optional()
+    .describe(
+      'The result records by their ADT object type (object_type): distinct objects, records and records without a uri of each type.',
+    ),
+  untyped: ObjectCounts.optional().describe(
+    'The same counts for the result records whose object_type is null; absent when there is none.',
+  ),
   snippets_absent: Count.optional().describe(
     'Requested references without a snippet.',
   ),

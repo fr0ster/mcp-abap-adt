@@ -92,8 +92,9 @@ function holdsReference(value: JsonValue): boolean {
 }
 
 /**
- * Whether a search answered a hit: at terse a hit row under its header, at
- * full a parse holding an object reference.
+ * Whether a search answered a hit: at terse a hit row under its header (the
+ * `#` count lines before it are not rows), at full a parse holding an
+ * object reference.
  */
 function holdsHits(res: McpResult): boolean {
   return res.content.some((item) => {
@@ -102,6 +103,7 @@ function holdsHits(res: McpResult): boolean {
       ? holdsReference(json)
       : item.text
           .split('\n')
+          .filter((line) => !line.startsWith('#'))
           .slice(1)
           .some((row) => row !== '');
   });

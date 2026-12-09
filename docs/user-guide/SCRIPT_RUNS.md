@@ -473,6 +473,10 @@ no longer `running`, reads `result`, and discards the run with `StopScript`.
 - An entry `GetWhereUsed` cannot take as it is (a sub-object such as a `LIMU` method, a function
   module, which it names `GROUP|FM_NAME`, or a type code with several sub-types) comes back as an
   `isError` result and lands in `unresolved`; extend the script to map it if you need it.
+- **Counts come from the answer, not from the script.** `query.totals.objects` is the number of
+  distinct using objects (told apart by `uri`, never by name), `query.totals.by_type` the same per
+  type with its usage rows; a script that needs "how many objects use it" reads these instead of
+  counting `items` by name and package.
 - **Where-used sees static references only.** A call made over RFC by a name computed at run time,
   a class or a program created or called dynamically (`CREATE OBJECT … TYPE (name)`,
   `CALL FUNCTION name`, `SUBMIT (name)`) is not in its answer. To find those, search the code for

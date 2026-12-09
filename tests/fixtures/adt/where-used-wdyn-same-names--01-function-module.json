@@ -1,0 +1,18 @@
+{
+  "case": "where-used-wdyn-same-names",
+  "step": 1,
+  "stepTag": "function-module",
+  "capturedAt": "2026-12-09",
+  "note": "Recorded 2026-12-09 on premise through GetWhereUsed detail raw (26.5.10): SU_USER|BAPI_USER_GET_DETAIL, enable_only_types WDYN/YT. Bodies byte for byte except the system id in resultDescription, replaced by SID. The usage references answer is the part of SAP's $batch response; the scope read between the two is not kept.",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/functions/groups/su_user/fmodules/bapi_user_get_detail",
+    "params": null,
+    "note": "Not captured at the wire: GetWhereUsed's raw answer carries SAP's responses only; the url is the endpoint the read addresses."
+  },
+  "response": {
+    "status": 200,
+    "headers": {},
+    "bodyFile": "where-used-wdyn-same-names--01-function-module.body.xml"
+  }
+}

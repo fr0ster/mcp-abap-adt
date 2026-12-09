@@ -331,6 +331,18 @@ application server name. Taken from fr0ster/mcp-abap-adt-clients at tag `adt-cli
 page's links (`links`) as the probe counted them. Read by
 `unit/keywordDocumentation/keywordDocumentation.test.ts` and `unit/pins/keywordDocumentation.pins.test.ts`.
 
+## Where-used: one name in many Web Dynpro components
+
+`where-used-wdyn-same-names--01-function-module` and `--02-informationsystem-usagereferences`:
+the where-used of one function module, Web Dynpro types only (`enable_only_types` `WDYN/YT`),
+recorded 2026-12-09 on premise through `GetWhereUsed` at `detail: raw`. Twenty components each
+hold a `COMPONENTCONTROLLER` using it and four a view `MAIN`: 21 `WDYN/YT` and 22 `WDYN/WZ`
+usages, each with its own uri, under 39 component nodes and 89 package nodes. The bodies are byte for
+byte except the system id in `resultDescription`, replaced by `SID`; the usage references body is
+the part of SAP's `$batch` answer, and the scope read between the two is not kept. The raw answer
+carries the responses only, so each sidecar's `url` is the endpoint the read addresses, not a
+captured request, and its `headers` are empty. Read by `unit/whereUsed/whereUsedObjectCounts.test.ts`.
+
 ## Validation is not a check run
 
 Two different questions, two different documents, and the word "check" appears

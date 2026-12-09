@@ -746,7 +746,7 @@ export function marks<I, K extends string>(
  * The list `key` of head lines written as they are, one `# head value` line
  * per item: each item a head of a label `declared` names.
  */
-export function headLines<K extends string, L extends string>(
+export function headLines<K extends string, L extends string = never>(
   key: K,
   declared: readonly HeadShape<L>[],
 ): Bound<Holding<K, Head<L>>, K> {
@@ -782,7 +782,7 @@ export function wholeMarks<I, K extends string>(
  * then its own lists. `declared` names each head or mark line `heads` may
  * write, with what it tells: what a tool's listing states of a section.
  */
-export function sections<I, K extends string, H extends string>(
+export function sections<I, K extends string, H extends string = never>(
   key: K,
   heads: (item: I) => readonly (Head<NoInfer<H>> | Mark<NoInfer<H>>)[],
   lists: RowSchemas<I>,
@@ -1155,7 +1155,8 @@ function appendLines(lines: Line[], more: readonly Line[]): void {
  * every list of the reading through its schema — each item one row or one
  * mark line, nothing chosen by the caller.
  */
-export function writeListing<R, L extends string>(
+// `L` defaults to `never`: a declaration with no head shapes admits no head.
+export function writeListing<R, L extends string = never>(
   listing: Listing<R, L>,
 ): Written<string> {
   return new Written(mint, renderLines(listingLines(listing)));
@@ -1210,7 +1211,9 @@ export interface Nested<R> {
 }
 
 /** A listing to write inside a part of another (a list call's object, its own tree). */
-export function nest<R, L extends string>(listing: Listing<R, L>): Nested<R> {
+export function nest<R, L extends string = never>(
+  listing: Listing<R, L>,
+): Nested<R> {
   return { [nestedLines]: listingLines(listing) };
 }
 
@@ -1225,7 +1228,7 @@ export interface NestSpec<V, T, L extends string> {
 }
 
 /** A part's listing: every value written by `declaration`, under the heads `heads` gives it. */
-export function byListing<V, T, L extends string>(
+export function byListing<V, T, L extends string = never>(
   declaration: ListingDeclaration<V, L>,
   heads: (value: V, item: T) => readonly Head<NoInfer<L>>[],
 ): NestSpec<V, T, L> {
@@ -1251,7 +1254,12 @@ function nestedLinesOf<V, T, L extends string>(
  * holds written by a declared variant's schemas. `declared` names each head
  * line a part may open with, its listing's included.
  */
-export function parts<I, K extends string, L extends string, H extends string>(
+export function parts<
+  I,
+  K extends string,
+  L extends string = never,
+  H extends string = never,
+>(
   key: K,
   heads: (item: I) => readonly Head<NoInfer<H>>[],
   nested: NestSpec<I, I, L>,
@@ -1289,8 +1297,8 @@ export function partsOf<
   I,
   K extends string,
   M extends keyof I & string,
-  L extends string,
-  H extends string,
+  L extends string = never,
+  H extends string = never,
 >(
   key: K,
   heads: (item: I) => readonly Head<NoInfer<H>>[],

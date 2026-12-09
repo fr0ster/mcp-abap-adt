@@ -329,7 +329,7 @@ describe('round 12: no item misses the output', () => {
       // @ts-expect-error a union of members is no one member.
       either(),
       byListing(listedDeclaration, () => []),
-      [],
+      [headShape('item', 'the item')],
     );
   });
 
@@ -341,7 +341,7 @@ describe('round 12: no item misses the output', () => {
         (item: Two) => [{ head: 'item', value: item.name }],
         'primary',
         byListing(listedDeclaration, () => []),
-        [],
+        [headShape('item', 'the item')],
       ),
     };
     void schemas;

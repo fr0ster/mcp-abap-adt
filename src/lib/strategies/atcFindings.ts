@@ -38,6 +38,8 @@ import {
   type Head,
   type HeadShape,
   headShape,
+  type LabelOf,
+  type ListingDeclaration,
   type RowSchemas,
   rows,
   type Written,
@@ -182,20 +184,21 @@ export const PRIORITY_HEAD = headShape(
  * priority as `priority N count` lines), then a row per finding — every
  * finding, by the listing writer.
  */
-export function findingsText<L extends string>(
-  // The priority head is always written: it closes the declared heads, by type.
-  declaration: {
-    readonly heads: readonly [...HeadShape<L>[], typeof PRIORITY_HEAD];
-    readonly lists: typeof FINDINGS_LISTS;
-  },
-  heads: readonly Head<NoInfer<L>>[],
+export function findingsText<
+  const H extends readonly [...HeadShape[], typeof PRIORITY_HEAD],
+>(
+  // The priority head is always written: it closes the declared heads, by
+  // type; the declaration itself is the writer's.
+  declaration: { readonly heads: H } & ListingDeclaration<
+    { findings: readonly AtcFindingFull[] },
+    LabelOf<H>
+  >,
+  heads: readonly Head<Exclude<LabelOf<H>, typeof PRIORITY_HEAD.label>>[],
   byPriority: Record<string, number>,
   findings: readonly AtcFindingFull[],
 ): Written<string> {
-  const written: readonly HeadShape<L | typeof PRIORITY_HEAD.label>[] =
-    declaration.heads;
   return writeListing({
-    declaration: { heads: written, lists: declaration.lists },
+    declaration,
     heads: [
       ...heads,
       ...Object.entries(byPriority).map(([priority, count]) => ({

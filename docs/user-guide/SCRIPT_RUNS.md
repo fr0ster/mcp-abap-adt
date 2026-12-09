@@ -207,8 +207,10 @@ The `script` argument is the body of an async function. Three names reach outsid
 - **`args`** is the call's `args` argument (since 26.5.4): a JSON object, given with either
   `script` or `script_uri` — `RunScript({ script_uri: uri, args: { object_name: 'ZCL_X' } })` —,
   and read by the program as a plain object; absent, `args` is `{}`. It is checked by the tool's
-  schema (a non-object is refused, nothing started) and by the JSON rule below, and handed to the
-  run's process with the script; like the script, it is not kept in the run's record.
+  schema (a non-object is refused, nothing started) and must be JSON as it is, at any depth (unlike
+  a script's own values under the JSON rule below, a member holding `undefined` is refused, not left
+  out), and is handed to the run's process with the script; like the script, it is not kept in the
+  run's record.
 
 - **`mcp.call(name, args)`** calls a tool of this session and resolves to the tool's MCP result
   as it is: `{ content, structuredContent?, isError? }`, every content entry included. A tool's

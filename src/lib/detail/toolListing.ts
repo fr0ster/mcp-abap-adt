@@ -191,14 +191,19 @@ export interface TerseListing {
 
 /**
  * An argument a mode is selected by:
- * - `equals`: its value; an argument left out holds the value it defaults
- *   to at the terse level;
+ * - `equals`: its value; an argument left out holds `default`, the value the
+ *   tool takes for it at the terse level (none: a call that leaves it out
+ *   selects no mode by it);
  * - `given`: whether the call passes it at all, whatever its value;
  * - `stated`: whether it holds a value: a non-empty list, or a string that
  *   is not blank (`[]`, `''` and an absent argument are not stated).
  */
 export type ArgumentSelector =
-  | { readonly argument: string; readonly equals: string | boolean }
+  | {
+      readonly argument: string;
+      readonly equals: string | boolean;
+      readonly default?: string | boolean;
+    }
   | { readonly argument: string; readonly given: boolean }
   | { readonly argument: string; readonly stated: boolean };
 
@@ -431,6 +436,7 @@ export function listingModes(modes: readonly ListingMode[]): ToolListing {
 export function routedListing(
   argument: string,
   targets: Readonly<Record<string, ToolListing | undefined>>,
+  defaultValue?: string,
 ): ToolListing {
   return frozen({
     modes: frozen(
@@ -438,7 +444,15 @@ export function routedListing(
         target === undefined
           ? []
           : target.modes.map((mode) =>
-              modeOf([{ argument, equals: value }, ...mode.when], mode.listing),
+              modeOf(
+                [
+                  defaultValue === undefined
+                    ? { argument, equals: value }
+                    : { argument, equals: value, default: defaultValue },
+                  ...mode.when,
+                ],
+                mode.listing,
+              ),
             ),
       ),
     ),

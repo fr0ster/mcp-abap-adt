@@ -247,11 +247,20 @@ interface Route {
   readonly target: string;
   readonly prefix: readonly ArgumentSelector[];
   readonly drops?: readonly string[];
+  /** The defaults the compact tool takes where they differ from its target's. */
+  readonly defaults?: Readonly<Record<string, string>>;
   readonly only?: {
     readonly argument: string;
     readonly values: readonly string[];
   };
 }
+
+/** HandlerGet's `part`: a call that names none reads the source. */
+const part = (value: string): ArgumentSelector => ({
+  argument: 'part',
+  equals: value,
+  default: 'source',
+});
 
 const on = (argument: string, value: string): ArgumentSelector => ({
   argument,
@@ -277,22 +286,22 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
   HandlerGet: [
     {
       target: 'ReadTransportObjects',
-      prefix: [on('part', 'source'), on('object_type', 'TRANSPORT')],
+      prefix: [part('source'), on('object_type', 'TRANSPORT')],
     },
     {
       target: 'GetPackage',
-      prefix: [on('part', 'metadata'), on('object_type', 'PACKAGE')],
+      prefix: [part('metadata'), on('object_type', 'PACKAGE')],
     },
     {
       target: 'GetPackageContents',
-      prefix: [on('part', 'contents'), on('object_type', 'PACKAGE')],
+      prefix: [part('contents'), on('object_type', 'PACKAGE')],
     },
     {
       target: 'GetMainPrograms',
-      prefix: [on('part', 'main_programs'), on('object_type', 'INCLUDE')],
+      prefix: [part('main_programs'), on('object_type', 'INCLUDE')],
     },
-    { target: 'GetNodeStructureLow', prefix: [on('part', 'node_structure')] },
-    { target: 'GetObjectStructure', prefix: [on('part', 'object_structure')] },
+    { target: 'GetNodeStructureLow', prefix: [part('node_structure')] },
+    { target: 'GetObjectStructure', prefix: [part('object_structure')] },
   ],
   HandlerGetData: [{ target: 'GetSqlQuery', prefix: [] }],
   HandlerProfileList: [{ target: 'RuntimeListProfilerTraceFiles', prefix: [] }],
@@ -301,6 +310,7 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
       target: 'RuntimeListFeeds',
       prefix: [],
       drops: ['feed_types'],
+      defaults: { feed_type: 'dumps' },
       only: {
         argument: 'feed_type',
         values: ['dumps', 'system_messages', 'gateway_errors'],
@@ -342,9 +352,16 @@ function routedModes(routes: readonly Route[]): ListingMode[] {
         {
           when: [
             ...route.prefix,
-            ...mode.when.filter(
-              (selector) => !(route.drops ?? []).includes(selector.argument),
-            ),
+            ...mode.when
+              .filter(
+                (selector) => !(route.drops ?? []).includes(selector.argument),
+              )
+              .map((selector): ArgumentSelector => {
+                const own = route.defaults?.[selector.argument];
+                return own !== undefined && 'equals' in selector
+                  ? { ...selector, default: own }
+                  : selector;
+              }),
           ],
           listing: mode.listing,
         },
@@ -602,17 +619,17 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
       ],
     ];
     const reached: ListingMode[] = [
-      ...tables.flatMap(([part, table]) =>
+      ...tables.flatMap(([name, table]) =>
         Object.entries(table).flatMap(([member, route]) =>
           (route?.toolDefinition.listing?.modes ?? []).map((mode) => ({
-            when: [on('part', part), on('object_type', member), ...mode.when],
+            when: [part(name), on('object_type', member), ...mode.when],
             listing: mode.listing,
           })),
         ),
       ),
-      ...Object.entries(ADDRESS_ROUTES).flatMap(([part, route]) =>
+      ...Object.entries(ADDRESS_ROUTES).flatMap(([name, route]) =>
         (route.toolDefinition.listing?.modes ?? []).map((mode) => ({
-          when: [on('part', part), ...mode.when],
+          when: [part(name), ...mode.when],
           listing: mode.listing,
         })),
       ),
@@ -865,19 +882,15 @@ const CALLS: Readonly<Record<string, Readonly<Record<string, ArgumentValue>>>> =
     },
     'GetPackageContents a root SAP could not load @terse': {
       package_name: 'ZPKG',
-      include_descriptions: false,
     },
     'GetPackageContents a subpackage node SAP could not load @terse': {
       package_name: 'ZPKG',
-      include_descriptions: false,
     },
     'GetPackageContents two objects SAP listed without a name @terse': {
       package_name: 'ZPKG',
-      include_descriptions: false,
     },
     'GetPackageContents a subpackage SAP listed without a name @terse': {
       package_name: 'ZPKG',
-      include_descriptions: false,
     },
     'GetPackageTree one package, a subpackage @terse': {
       package_name: 'ZPKG',
@@ -897,15 +910,12 @@ const CALLS: Readonly<Record<string, Readonly<Record<string, ArgumentValue>>>> =
     },
     'GetPackageTree a root SAP could not load @terse': {
       package_name: 'ZPKG',
-      include_descriptions: false,
     },
     'GetPackageTree a subpackage node SAP could not load @terse': {
       package_name: 'ZPKG',
-      include_descriptions: false,
     },
     'GetPackageTree a subpackage SAP listed without a name @terse': {
       package_name: 'ZPKG',
-      include_descriptions: false,
     },
     'GetObjectsList two parents, one refused @terse': {
       objects: ['ZPROG', 'ZGONE'],
@@ -916,12 +926,9 @@ const CALLS: Readonly<Record<string, Readonly<Record<string, ArgumentValue>>>> =
     'GetStructuresList two structures, one refused @terse': {
       structure_names: ['ZSTR', 'ZGONE'],
     },
-    'GetEnhancements a class with two enhancements @terse': {
-      include_nested: false,
-    },
+    'GetEnhancements a class with two enhancements @terse': {},
     'GetEnhancements two classes, one refused @terse': {
       objects: ['ZCL_A', 'ZCL_GONE'],
-      include_nested: false,
     },
     'GetEnhancements include_nested, the object holding only refused probes @terse':
       { include_nested: true },
@@ -956,7 +963,9 @@ function holds(
   args: Readonly<Record<string, ArgumentValue>>,
 ): boolean {
   const value = args[selector.argument];
-  if ('equals' in selector) return value === selector.equals;
+  if ('equals' in selector) {
+    return (value ?? selector.default) === selector.equals;
+  }
   if ('given' in selector) return (value !== undefined) === selector.given;
   const stated =
     typeof value === 'string'

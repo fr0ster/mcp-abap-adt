@@ -1008,7 +1008,7 @@ export const TOOL_DEFINITION = {
     ...([false, true] as const).map((nested) => ({
       when: [
         { argument: 'objects', stated: false },
-        { argument: 'include_nested', equals: nested },
+        { argument: 'include_nested', equals: nested, default: false },
       ],
       listing: terseListing(
         nested
@@ -1019,7 +1019,7 @@ export const TOOL_DEFINITION = {
     ...([false, true] as const).map((nested) => ({
       when: [
         { argument: 'objects', stated: true },
-        { argument: 'include_nested', equals: nested },
+        { argument: 'include_nested', equals: nested, default: false },
       ],
       listing: terseListing(
         ENHANCEMENTS_LIST_CALL_DECLARATIONS[nested ? 'nested' : 'single'],

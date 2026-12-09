@@ -206,7 +206,13 @@ export const TOOL_DEFINITION = {
   name: 'GetObjectsByType',
   listing: listingModes(
     ([true, false] as const).map((described) => ({
-      when: [{ argument: 'with_short_descriptions', equals: described }],
+      when: [
+        {
+          argument: 'with_short_descriptions',
+          equals: described,
+          default: true,
+        },
+      ],
       listing: terseListing(
         OBJECTS_BY_TYPE_DECLARATIONS[described ? 'described' : 'bare'],
       ),

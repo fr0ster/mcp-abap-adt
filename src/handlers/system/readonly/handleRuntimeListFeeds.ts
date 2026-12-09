@@ -636,7 +636,7 @@ export const TOOL_DEFINITION = {
     ...FEEDS.map((feed) => ({
       when: [
         { argument: 'feed_types', stated: false },
-        { argument: 'feed_type', equals: feed },
+        { argument: 'feed_type', equals: feed, default: 'descriptors' },
       ],
       listing: FEED_LISTINGS[feed],
     })),

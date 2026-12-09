@@ -19,7 +19,7 @@ export const TOOL_DEFINITION = {
   // One page of one feed, written as RuntimeListFeeds writes that feed.
   listing: listingModes(
     (['dumps', 'system_messages', 'gateway_errors'] as const).map((feed) => ({
-      when: [{ argument: 'feed_type', equals: feed }],
+      when: [{ argument: 'feed_type', equals: feed, default: 'dumps' }],
       listing: FEED_LISTINGS[feed],
     })),
   ),

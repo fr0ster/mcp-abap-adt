@@ -164,20 +164,25 @@ function handlerGetListing(): ToolListing {
       (member) => [member, source[member]],
     ),
   );
-  return routedListing('part', {
-    source: byObjectType(sourced),
-    metadata: byObjectType(compactMetadataRoutes),
-    urls: byObjectType(compactUrlRoutes),
-    contents: byObjectType(compactContentsRoutes),
-    main_programs: byObjectType(onEveryVariant(compactMainProgramsRoutes)),
-    draft: byObjectType(onEveryVariant(compactDraftRoutes)),
-    ...Object.fromEntries(
-      Object.entries(ADDRESS_ROUTES).map(([part, route]) => [
-        part,
-        route.toolDefinition.listing,
-      ]),
-    ),
-  });
+  // A call that names no part reads the source.
+  return routedListing(
+    'part',
+    {
+      source: byObjectType(sourced),
+      metadata: byObjectType(compactMetadataRoutes),
+      urls: byObjectType(compactUrlRoutes),
+      contents: byObjectType(compactContentsRoutes),
+      main_programs: byObjectType(onEveryVariant(compactMainProgramsRoutes)),
+      draft: byObjectType(onEveryVariant(compactDraftRoutes)),
+      ...Object.fromEntries(
+        Object.entries(ADDRESS_ROUTES).map(([part, route]) => [
+          part,
+          route.toolDefinition.listing,
+        ]),
+      ),
+    },
+    'source',
+  );
 }
 
 /** The arguments past the boundary of object_type: the member it names. */

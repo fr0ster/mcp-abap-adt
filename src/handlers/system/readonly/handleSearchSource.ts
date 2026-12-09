@@ -157,7 +157,7 @@ export const TOOL_DEFINITION = {
   name: 'SearchSource',
   listing: listingModes(
     ANSWER_LEVELS.map((level) => ({
-      when: [{ argument: 'answer', equals: level }],
+      when: [{ argument: 'answer', equals: level, default: 'lines' }],
       listing: terseListing(SEARCH_SOURCE_DECLARATIONS[level]),
     })),
   ),

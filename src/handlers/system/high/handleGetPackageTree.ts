@@ -208,7 +208,7 @@ export const TOOL_DEFINITION = {
     ...([true, false] as const).map((described) => ({
       when: [
         { argument: 'package_name', stated: true },
-        { argument: 'include_descriptions', equals: described },
+        { argument: 'include_descriptions', equals: described, default: false },
       ],
       listing: terseListing(
         PACKAGE_TREE_DECLARATIONS[described ? 'described' : 'bare'],
@@ -217,7 +217,7 @@ export const TOOL_DEFINITION = {
     ...([true, false] as const).map((described) => ({
       when: [
         { argument: 'package_name', stated: false },
-        { argument: 'include_descriptions', equals: described },
+        { argument: 'include_descriptions', equals: described, default: false },
       ],
       listing: terseListing(
         PACKAGE_TREE_LIST_CALL_DECLARATIONS[described ? 'described' : 'bare'],

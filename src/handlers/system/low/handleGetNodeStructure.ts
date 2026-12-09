@@ -130,7 +130,13 @@ export const TOOL_DEFINITION = {
   name: 'GetNodeStructureLow',
   listing: listingModes(
     ([true, false] as const).map((described) => ({
-      when: [{ argument: 'with_short_descriptions', equals: described }],
+      when: [
+        {
+          argument: 'with_short_descriptions',
+          equals: described,
+          default: true,
+        },
+      ],
       listing: terseListing(
         NODE_STRUCTURE_DECLARATIONS[described ? 'described' : 'bare'],
       ),

@@ -7,8 +7,8 @@ import express from 'express';
 import {
   createServerListener,
   getProtocol,
-} from '../../../lib/httpTransport/tlsUtils';
-import { assertThrows } from '../../helpers/assertions';
+} from '../../../../lib/httpTransport/tlsUtils';
+import { assertThrows } from '../../../helpers/assertions';
 import { createSelfSignedCert } from './helpers/selfSignedCert';
 
 let certDir: string;

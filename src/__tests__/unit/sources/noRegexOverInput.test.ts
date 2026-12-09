@@ -10,7 +10,9 @@
  * `URLSearchParams`, character tests and the XML parser.
  *
  * Each fixture under `__fixtures__/regex/refused` is one regular expression
- * and must be reported; the one under `clean` must not be.
+ * and must be reported; the one under `clean` must not be. The scan of the
+ * repository's sources, listed by `git ls-files` (a process of its own), is
+ * the platform part: `unit/platform/sources/noRegexOverInput.test.ts`.
  */
 
 import assert from 'node:assert/strict';
@@ -18,38 +20,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { REPO } from './helpers/failureScan';
-import { productionSources, regexSitesIn } from './helpers/regexScan';
+import { regexSitesIn } from './helpers/regexScan';
 
 describe('no regular expression in production code', () => {
-  it('scans src, scripts, tools and every package, outside tests and fixtures', () => {
-    const files = productionSources();
-    const roots = new Set(files.map((file) => file.split('/')[0]));
-    for (const root of ['src', 'scripts', 'tools', 'server-runtime']) {
-      assert.equal(roots.has(root), true, root);
-    }
-    for (const extension of ['.cjs', '.mjs', '.js']) {
-      assert.equal(
-        files.some((file) => file.endsWith(extension)),
-        true,
-        extension,
-      );
-    }
-    for (const excluded of ['__tests__', '__fixtures__', 'docs']) {
-      assert.equal(
-        files.some((file) => file.split('/').includes(excluded)),
-        false,
-        excluded,
-      );
-    }
-  });
-
-  it('finds none', () => {
-    const found = regexSitesIn(productionSources()).map(
-      (site) => `${site.where} ${site.text}`,
-    );
-    assert.deepEqual(found, []);
-  });
-
   describe('fixtures', () => {
     const root = path.join(
       REPO,

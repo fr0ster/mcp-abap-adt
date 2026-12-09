@@ -145,13 +145,32 @@ const INSTALL_MATRIX_GATE = {
 } as const;
 
 /**
- * Each workflow's `npm test` passes the node:test runner's concurrency
- * explicitly (D27 step 8): ci.yml per cell from its matrix; the runner has
- * no default.
+ * Each workflow's Run tests runs the cell's npm script (`test`, the whole
+ * unit suite, or `test:platform`, its platform part) and passes the
+ * node:test runner's concurrency explicitly (D27 step 8): ci.yml per cell
+ * from its matrix; the runner has no default.
  */
 const TEST_RUN = {
-  'ci.yml': `run: npm test -- --concurrency ${expression('matrix.test-concurrency')}`,
+  'ci.yml': `run: npm run ${expression('matrix.test-script')} -- --concurrency ${expression('matrix.test-concurrency')}`,
 } as const;
+
+/**
+ * The platform part of the unit suite (`npm run test:platform`), selected by
+ * directory, so a new test in one is picked up: the script runner's launch,
+ * IPC and kill (scriptRuns, script-runs), the runtime directory and its
+ * files (leftoverSessions), the portable build's SEA and RFC loader
+ * (portable), the test runner's interrupt and file bound (runner), and
+ * server-runtime's launchers, resource store and stdio transport.
+ */
+const PLATFORM_ROOTS = [
+  'src/__tests__/unit/scriptRuns',
+  'src/__tests__/unit/leftoverSessions',
+  'src/__tests__/unit/portable',
+  'src/__tests__/unit/runner',
+  'script-runs/src',
+  'server-runtime/src/__tests__',
+  'server-runtime/src/stdio/__tests__',
+];
 
 /** The lines of the step named `name`, up to the next step. */
 function step(lines: string[], name: string): string[] {
@@ -189,7 +208,7 @@ const stepNames = (job: string[]): string[] =>
     .map((line) => line.trim().slice('- name: '.length));
 
 /**
- * What every cell does, unconditionally: install, build and `npm test`. The
+ * What every cell does, unconditionally: install, build and Run tests. The
  * cell's `test:install` is its own step; nothing of the release, and no lint
  * or type-check (static-checks).
  */
@@ -486,7 +505,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     }
   });
 
-  it('a cell does install, build, npm test and test:install: no lint, no type-check, nothing of the release', () => {
+  it('a cell does install, build, Run tests and test:install: no lint, no type-check, nothing of the release', () => {
     const ungated = stepNames(matrixJob).filter(
       (name) =>
         !step(matrixJob, name).some((line) => line.trim().startsWith('if:')),
@@ -795,44 +814,86 @@ for (const file of TESTING) {
       );
     });
 
-    it("the matrix is exactly the gate's four cells, each with its concurrency", () => {
+    it("the matrix is exactly the gate's four cells, each with its concurrency and its test script", () => {
       const job = jobLines(lines, 'build-and-test');
       assert.ok(job.includes(`    runs-on: ${expression('matrix.os')}`));
       const matrix = job.slice(job.indexOf('      matrix:') + 1);
       assert.equal(matrix[0], '        include:');
-      // Each entry: os, node-version, test-concurrency — and nothing else
-      // under the matrix (no os or node-version list to cross).
-      const entries: { os: string; node: number }[] = [];
-      for (let at = 1; matrix[at]?.startsWith('          '); at += 3) {
+      // Each entry: os, node-version, test-concurrency, test-script — and
+      // nothing else under the matrix (no os or node-version list to cross).
+      const entries: { os: string; node: number; testScript: string }[] = [];
+      for (let at = 1; matrix[at]?.startsWith('          '); at += 4) {
         const os = matrix[at]?.trim() ?? '';
         assert.ok(os.startsWith('- os: '), os);
         const node = matrix[at + 1]?.trim() ?? '';
         assert.ok(node.startsWith('node-version: '), node);
         assert.equal(matrix[at + 2]?.trim(), 'test-concurrency: 2');
+        const script = matrix[at + 3]?.trim() ?? '';
+        assert.ok(script.startsWith('test-script: '), script);
         entries.push({
           os: os.slice('- os: '.length),
           node: Number(node.slice('node-version: '.length)),
+          testScript: script.slice('test-script: '.length),
         });
       }
       assert.deepStrictEqual(
         entries,
-        CELLS.map(({ os, node }) => ({ os, node: Number(node) })),
+        CELLS.map(({ os, node, testScript }) => ({
+          os,
+          node: Number(node),
+          testScript,
+        })),
       );
       assert.equal(entries.length, 4);
+      // The whole unit suite once; nothing else runs it twice.
+      assert.deepStrictEqual(
+        entries
+          .filter(({ testScript }) => testScript === 'test')
+          .map(({ os, node }) => `${os} ${node}`),
+        ['ubuntu-latest 22'],
+      );
+    });
+
+    it('test:platform runs the platform directories through the runner, selected by --root alone', () => {
+      const manifest: unknown = JSON.parse(
+        readFileSync(join(ROOT, 'package.json'), 'utf8'),
+      );
+      const scripts: unknown =
+        typeof manifest === 'object' && manifest !== null
+          ? Reflect.get(manifest, 'scripts')
+          : undefined;
+      const command =
+        typeof scripts === 'object' && scripts !== null
+          ? Reflect.get(scripts, 'test:platform')
+          : undefined;
+      const full =
+        typeof scripts === 'object' && scripts !== null
+          ? Reflect.get(scripts, 'test')
+          : undefined;
+      assert.equal(typeof full, 'string');
+      // The same build and runner options as `npm test`, plus the roots.
+      assert.equal(
+        command,
+        [full, ...PLATFORM_ROOTS.map((root) => `--root ${root}`)].join(' '),
+      );
+      for (const root of PLATFORM_ROOTS)
+        assert.ok(existsSync(join(ROOT, root)), root);
     });
   });
 }
 
 /**
  * Script runs (spec §3.6, §9): the runner's suites (`script-runs/src`) run
- * in the `npm test` of every cell — Linux on Node 22 and 24, macOS and
+ * in the Run tests of every cell — `npm test` on Linux / Node 22,
+ * `npm run test:platform` (PLATFORM_ROOTS) on Linux / Node 24, macOS and
  * Windows on Node 22 — and the run runs a script from a clean install of packed tarballs
  * (`scripts/ci/script-runs-install.mjs`) once, in release-checks.
  */
 describe('ci.yml runs the script runner in every cell and from a packed install', () => {
   const lines = read('ci.yml');
 
-  it('npm test runs ungated, so in every cell', () => {
+  it('Run tests runs ungated, so in every cell, and test:platform holds script-runs', () => {
+    assert.ok(PLATFORM_ROOTS.includes('script-runs/src'));
     const body = step(jobLines(lines, 'build-and-test'), 'Run tests').map(
       (line) => line.trim(),
     );

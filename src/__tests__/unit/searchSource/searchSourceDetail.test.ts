@@ -74,7 +74,7 @@ describe('SearchSource detail', () => {
 
   it('terse at lines: the hits under their object, include and line', async () => {
     assert.equal(
-      searchSourceRows(await scanned('lines')).answer,
+      searchSourceRows(await scanned('lines'), 'lines').answer,
       [
         '# scanned objects 1 sources 1 objects_with_hits 1',
         '# not loaded by SAP\tZPKG\tCLAS/OC',
@@ -87,13 +87,19 @@ describe('SearchSource detail', () => {
   });
 
   it('terse at snippets: a snippet column', async () => {
-    const rows = searchSourceRows(await scanned('snippets')).answer.split('\n');
+    const rows = searchSourceRows(
+      await scanned('snippets'),
+      'snippets',
+    ).answer.split('\n');
     assert.equal(rows[2], 'include\tline\tsnippet');
     assert.equal(rows[4], 'ZPROG\t1\tone hit');
   });
 
   it('terse at objects: the hits counted per object and include', async () => {
-    const rows = searchSourceRows(await scanned('objects')).answer.split('\n');
+    const rows = searchSourceRows(
+      await scanned('objects'),
+      'objects',
+    ).answer.split('\n');
     assert.equal(rows[2], 'include\thits');
     assert.equal(rows[4], 'ZPROG\t2');
   });
@@ -139,11 +145,31 @@ describe('SearchSource and an object SAP lists without a name', () => {
       },
     ]);
     assert.ok(
-      searchSourceRows(result)
+      searchSourceRows(result, 'lines')
         .answer.split('\n')
         .includes(
           '# incomplete\tZPKG\tPROG/P\turi=/sap/bc/adt/programs/programs/znameless',
         ),
     );
   });
+});
+
+describe('SearchSource terse with no hit: the header of the level asked', () => {
+  const nothing = {
+    results: [],
+    scanned: { objects: 1, sources: 1, objects_with_hits: 0 },
+    truncated: { by_object_cap: false },
+  };
+  for (const [answer, header] of [
+    ['lines', 'include\tline'],
+    ['snippets', 'include\tline\tsnippet'],
+    ['objects', 'include\thits'],
+  ] as const) {
+    it(`${answer}: ${header.split('\t').join(', ')}`, () => {
+      assert.equal(
+        searchSourceRows(nothing, answer).answer,
+        `# scanned objects 1 sources 1 objects_with_hits 0\n${header}`,
+      );
+    });
+  }
 });

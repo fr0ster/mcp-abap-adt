@@ -55,13 +55,6 @@ import { return_error } from '../../../lib/utils';
 /** One hit of a scan. */
 type Hit = OrchestratorResult['results'][number];
 
-/** The answer level a scan was read at, by its first hit's shape (`lines` when none). */
-function answerLevelOf(first: Hit | undefined): AnswerLevel {
-  if (first === undefined) return 'lines';
-  if ('snippet' in first) return 'snippets';
-  return 'line' in first ? 'lines' : 'objects';
-}
-
 const includeCell: Column<Hit> = {
   name: 'include',
   means: 'its include',
@@ -285,9 +278,13 @@ function includeColumn(hit: OrchestratorResult['results'][number]): string {
  * `# not loaded by SAP<TAB>PACKAGE<TAB>TYPE` line per node the walk could not read,
  * then the hits under `# object PACKAGE TYPE NAME` group lines — at lines
  * `include\tline`, at snippets `include\tline\tsnippet`, at objects
- * `include\thits`. Every hit is answered.
+ * `include\thits`, by the level the scan was asked at (`answer`) — with no
+ * hit as with any. Every hit is answered.
  */
-export function searchSourceRows(result: OrchestratorResult): Written<string> {
+export function searchSourceRows(
+  result: OrchestratorResult,
+  answer: AnswerLevel,
+): Written<string> {
   return writeListing({
     declared: SEARCH_SOURCE_HEADS,
     heads: [
@@ -303,7 +300,7 @@ export function searchSourceRows(result: OrchestratorResult): Written<string> {
         : []),
     ],
     reading: result,
-    lists: SEARCH_SOURCE_LISTS[answerLevelOf(result.results[0])],
+    lists: SEARCH_SOURCE_LISTS[answer],
   });
 }
 
@@ -325,14 +322,16 @@ function incompleteWords(target: IncompleteTarget): string[] {
  * answer before `detail`. A scan reads many documents, so
  * raw never reaches this table: the handler answers it as the wire documents (`wireAnswer`).
  */
-const SEARCH_SOURCE_ANSWERS: ListAnswerTable<OrchestratorResult, string> = {
-  terse: searchSourceRows,
+const searchSourceAnswers = (
+  answer: AnswerLevel,
+): ListAnswerTable<OrchestratorResult, string> => ({
+  terse: (result) => searchSourceRows(result, answer),
   // The scan whole, as it is — typed as the reading itself, so no
   // projection of it passes for it.
   medium: (result) => jsonText(writeWhole<OrchestratorResult>(result)),
   full: (result) => JSON.stringify(result),
   raw: (result) => JSON.stringify(result),
-};
+});
 
 /**
  * The tool's answer; at `raw` what ADT sent — the documents the call's
@@ -361,11 +360,11 @@ async function answeredSearchSource(
 ): Promise<McpResult> {
   const { logger } = context;
   const level = levelOf(args);
-  const shown = listAnswerAt(SEARCH_SOURCE_ANSWERS, levelOf(args));
   const asked = {
     ...args,
     answer: searchSourceAnswerLevel(level, args.answer),
   };
+  const shown = listAnswerAt(searchSourceAnswers(asked.answer), level);
   try {
     const result = await runSearchSourceWithContext(
       context,

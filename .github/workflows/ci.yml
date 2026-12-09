@@ -11,7 +11,8 @@ on:
   # `pr:merge`. What runs follows what the pull request changes
   # (scripts/ci/change-kind.ts, in the job change-kind): one that changes
   # anything but the CI gets the full run — four cells (Ubuntu on Node 22 and
-  # 24, macOS and Windows on Node 22), lint and the type-checks once
+  # 24, macOS and Windows on Node 22; the whole unit suite once, on Ubuntu /
+  # Node 22, its platform part on the other three), lint and the type-checks once
   # (static-checks), the release work once (release-checks), merge-ready;
   # one that changes only the CI, its tests and its
   # documents gets the CI's checks — static-checks, the CI's own tests
@@ -146,9 +147,10 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == github.event.repository.default_branch && needs.change-kind.outputs.kind == 'full'
     permissions:
       contents: read
-    # A hung test is capped here instead of by GitHub's 6-hour default. The
-    # slowest cell took ~21 minutes (windows-latest, Node 22, 2026-10-22); on
-    # Windows the suite has hung for 40+ minutes before (see SKIP_INSTALL_MATRIX).
+    # A hung test is capped here instead of by GitHub's 6-hour default. With
+    # the whole unit suite the Windows cell hit this cap, so it runs only the
+    # platform part (test-script, the matrix below). On Windows the install
+    # suite has hung for 40+ minutes before (see SKIP_INSTALL_MATRIX).
     timeout-minutes: 45
     runs-on: ${{ matrix.os }}
 
@@ -161,6 +163,14 @@ jobs:
       # between operating systems needs each OS, so macOS and Windows run on
       # the lowest supported Node; what differs between Node versions is
       # checked on Linux, on 22 and 24.
+      # test-script: what the step Run tests runs. The whole unit suite
+      # (`npm test`) runs once, on Ubuntu / Node 22; the other three cells run
+      # its platform part (`npm run test:platform`: the directories whose
+      # tests start processes, signal them, or read the file system and the
+      # runtime the platform's way — package.json names them), so nothing
+      # else runs twice. On Windows the whole suite took ~2.8x as long as on
+      # Ubuntu (61 min of file time against 22) and hit the job timeout; most
+      # of it is platform-independent logic and source scans.
       # test-concurrency: how many node:test files run at once (D27, measured
       # 2026-11-08; docs/development/tests/TESTING_GUIDE.md, "Concurrency is
       # a setting"): from 2 on the longest file bounds the wall time, 4 costs
@@ -170,15 +180,19 @@ jobs:
           - os: ubuntu-latest
             node-version: 22
             test-concurrency: 2
+            test-script: test
           - os: ubuntu-latest
             node-version: 24
             test-concurrency: 2
+            test-script: test:platform
           - os: macos-latest
             node-version: 22
             test-concurrency: 2
+            test-script: test:platform
           - os: windows-latest
             node-version: 22
             test-concurrency: 2
+            test-script: test:platform
 
 
     steps:
@@ -219,7 +233,7 @@ jobs:
       # The runner has no default concurrency: each cell passes its own
       # (the matrix above); after the script's own value, the last one wins.
       - name: Run tests
-        run: npm test -- --concurrency ${{ matrix.test-concurrency }}
+        run: npm run ${{ matrix.test-script }} -- --concurrency ${{ matrix.test-concurrency }}
 
       # The suites that pack and install the release (`npm run test:install`:
       # installMatrix, binSmoke) are a run of their own (D27, step 15): the
@@ -402,7 +416,7 @@ jobs:
 
   # The CI's own tests (src/__tests__/unit/ci: the workflows, the guard, the
   # change kind, the gates, pr:merge), in a run of a pull request that
-  # changes only the CI; a full run runs them in every cell's npm test.
+  # changes only the CI; a full run runs them in npm test on Ubuntu / Node 22.
   ci-tests:
     name: ci-tests
     needs: change-kind
@@ -561,7 +575,8 @@ jobs:
       # stack, `env: {}` and the relative `--allow-fs-read=.`. It needs Node
       # 22.13 or later (this job's Node 22 is the latest 22). The runner's
       # platform launch tests are in script-runs/src and run in every cell's
-      # `npm test`, macOS and Windows included.
+      # Run tests (`npm test` or `npm run test:platform`), macOS and Windows
+      # included.
       - name: Run a script from a packed install
         run: node scripts/ci/script-runs-install.mjs
 

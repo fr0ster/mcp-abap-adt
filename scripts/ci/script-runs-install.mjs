@@ -2,7 +2,8 @@
 // The script runner from a clean install (spec §3.6): run with `node
 // scripts/ci/script-runs-install.mjs` after `npm run build`; CI runs it once
 // per full run, in its release-checks job (ubuntu-latest, Node 22). The
-// runner's platform launch tests run in `npm test` of every cell.
+// runner's platform launch tests run in the Run tests step of every cell
+// (`npm test` or `npm run test:platform`).
 //
 // 1. Packs, from this checkout's builds, lib, script-runs and one launcher
 //    (@mcp-abap-adt/core) with the packages of this repository it depends on

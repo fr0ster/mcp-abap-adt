@@ -152,39 +152,43 @@ export const PACKAGE_TREE_LISTS = {
   bare: treeSchemas(false),
 } as const;
 
-/** A list call's lists: each package asked a part, its tree or its failure. */
-const PACKAGE_TREE_LIST_CALL_LISTS = {
-  asked: partsOf(
-    'asked',
-    ({ name, failed }: AskedTree) => [
-      { head: 'asked' as const, value: name },
-      ...(failed === undefined
-        ? []
-        : [{ head: 'error' as const, value: JSON.stringify(failed) }]),
-    ],
-    'tree',
-    {
-      // Each package's tree, its descriptions where the call asked.
-      variants: {
-        plain: {
-          lists: PACKAGE_TREE_LISTS.bare,
-          root: { columns: treeColumns(false) },
+/**
+ * A list call's lists: each package asked a part, its tree (with each
+ * object's description where `described`) or its failure.
+ */
+function treeListCallLists(described: boolean) {
+  return {
+    asked: partsOf(
+      'asked',
+      ({ name, failed }: AskedTree) => [
+        { head: 'asked' as const, value: name },
+        ...(failed === undefined
+          ? []
+          : [{ head: 'error' as const, value: JSON.stringify(failed) }]),
+      ],
+      'tree',
+      {
+        variants: {
+          only: {
+            lists: PACKAGE_TREE_LISTS[described ? 'described' : 'bare'],
+            root: { columns: treeColumns(described) },
+          },
         },
-        described: {
-          lists: PACKAGE_TREE_LISTS.described,
-          root: { columns: treeColumns(true) },
-        },
+        frame: () => ({ variant: 'only' }),
       },
-      frame: (_tree, { includeDescriptions }) => ({
-        variant: includeDescriptions ? 'described' : 'plain',
-      }),
-    },
-    [
-      headShape('asked', 'the package asked'),
-      headShape('error', 'what SAP answered when its read failed'),
-    ],
-  ),
-};
+      [
+        headShape('asked', 'the package asked'),
+        headShape('error', 'what SAP answered when its read failed'),
+      ],
+    ),
+  };
+}
+
+/** {@link treeListCallLists} with and without descriptions. */
+const PACKAGE_TREE_LIST_CALL_LISTS = {
+  described: treeListCallLists(true),
+  bare: treeListCallLists(false),
+} as const;
 
 export const TOOL_DEFINITION = {
   name: 'GetPackageTree',
@@ -200,13 +204,16 @@ export const TOOL_DEFINITION = {
         lists: PACKAGE_TREE_LISTS[described ? 'described' : 'bare'],
       }),
     })),
-    {
-      when: [{ argument: 'package_name', stated: false }],
+    ...([true, false] as const).map((described) => ({
+      when: [
+        { argument: 'package_name', stated: false },
+        { argument: 'include_descriptions', equals: described },
+      ],
       listing: terseListing({
         heads: [],
-        lists: PACKAGE_TREE_LIST_CALL_LISTS,
+        lists: PACKAGE_TREE_LIST_CALL_LISTS[described ? 'described' : 'bare'],
       }),
-    },
+    })),
   ]),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
@@ -641,12 +648,13 @@ interface AskedTree {
     | { readonly package_name: string; readonly error: FailureEntry }
     | undefined;
   readonly tree: PackageNode | undefined;
-  readonly includeDescriptions: boolean;
 }
 
 /** What a list call answers from: the packages asked, each one's outcome. */
 interface TreeList {
   readonly packageNames: readonly string[];
+  /** Whether the call asked each object's description: one variant for every tree. */
+  readonly includeDescriptions: boolean;
   readonly outcomes: readonly TreeOutcome[];
   readonly shown: (read: TreeAnswerRead) => Written<TreeAnswer>;
 }
@@ -668,7 +676,7 @@ const jsonTrees = ({ outcomes, shown }: TreeList) =>
  * under its escaped `# asked` line; the other levels a JSON array.
  */
 const TREE_LISTS: ListAnswerTable<TreeList, string> = {
-  terse: ({ packageNames, outcomes }) =>
+  terse: ({ packageNames, outcomes, includeDescriptions }) =>
     writeListing({
       declared: [],
       heads: [],
@@ -681,12 +689,13 @@ const TREE_LISTS: ListAnswerTable<TreeList, string> = {
               outcome.read === undefined
                 ? undefined
                 : assembleTree(outcome.read.packageName, outcome.read.walked),
-            includeDescriptions:
-              outcome.read?.options.includeDescriptions === true,
           }),
         ),
       },
-      lists: PACKAGE_TREE_LIST_CALL_LISTS,
+      lists:
+        PACKAGE_TREE_LIST_CALL_LISTS[
+          includeDescriptions ? 'described' : 'bare'
+        ],
     }),
   medium: jsonTrees,
   full: (list) => jsonTrees(list).answer,
@@ -825,6 +834,7 @@ async function answeredGetPackageTree(
         levelOf(args),
       )({
         packageNames,
+        includeDescriptions: options.includeDescriptions,
         outcomes,
         shown: listWrittenAt(TREE_ANSWERS, levelOf(args)),
       }),

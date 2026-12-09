@@ -155,6 +155,8 @@ every OS and Node — since 26.5.5 they no longer run in each cell, where the ro
 5. The server-runtime, server, http, sse, background-runs-memory, script-runs and responsible-rules test type-check:
    `npm --prefix <dir> run test:check` (since 19.2.0 the transports' launch code and its suites live in `server-runtime`;
    `server`, `http` and `sse` keep the test of their own entry points)
+6. The source checks: `npm run check:sources` (`src/__tests__/static/`; the testing guide, "The
+   source checks") — the scans that read the code's text, once, not in the cells
 
 Every step gates the run; none is `continue-on-error`.
 

@@ -108,7 +108,7 @@ Windows the whole suite took about 2.8 times as long as on Ubuntu (61 minutes of
 **The placement rule.** A unit test that starts a process — `node:child_process` (`spawn`,
 `spawnSync`, `exec`, `execSync`, `execFile`, `execFileSync`, `fork`), the MCP SDK's stdio client,
 or a helper that does (`runTool`, `runNode`, `runPlainNode`, `tsxCommand`, `spawnOptionsForNpm`,
-the hard-mode launchers, `productionSources` of the regex scan, which lists files with `git`, …)
+the hard-mode launchers, …)
 — or that depends on the platform's file semantics (file modes, links, watchers, FIFOs, a branch
 on `process.platform`) lies in a platform directory: `src/__tests__/unit/platform/`, under the
 path its other tests have (`platform/coverage/live.test.ts` beside `coverage/live.test.ts`), or
@@ -179,8 +179,8 @@ the tests needs Node 22.15 or later (CI takes the latest 22 and 24).
   live npm script (`npm run test:integration`, `test:high`, …): `npm test` leaves them out, and a
   root or a named file reaching them outside a live script is refused.
 - **Runs of their own.** `tools/separate-runs.json` names the suites that reach a service outside
-  the repository (`test:install`); the runner leaves them out of every
-  selection that does not name them.
+  the repository (`test:install`) and the source checks (`check:sources`, below); the runner
+  leaves them out of every selection that does not name them.
 - **Fixture repositories.** `--repo <dir>` (the runner's own tests) walks, builds and runs
   `<dir>`'s tests, so a fixture's run reaches nothing of this repository's suite.
 - **One guard.** `src/__tests__/unit/runner/selection.test.ts` holds the walk to git: the unit
@@ -265,6 +265,27 @@ since removed) took 31 s and started 324 processes, 1.1 GB as a tree.
 
 The figures belong to that day's set: the whole suite runs on node:test now, so measure again
 before changing the setting.
+
+### The source checks: `npm run check:sources`
+
+The scans that read the code's text and run none of it — the type escapes (`staticTypes`), the
+regular expressions, the indenting `JSON.stringify`, the `process.env` writes, the timers imports,
+the node:test `{ timeout }`, `exactOptionalPropertyTypes`, the type gate (`unknownSweep`), the
+chain `instanceof`, the kind derived from a credential, the prose matching, the RFC config
+construction, the connection acquisitions and ends, the stateful sites, the read deadlines, the
+live skips and bounds, the SDK client, the type-code literals, the listing writers, the assembled
+descriptions and the files production code reads beside itself — run over the repository in
+`src/__tests__/static/`, a run of its own: `npm run check:sources` (the test build, then the
+runner, one file at a time). CI runs it once, in `static-checks` (Ubuntu / Node 22), not in a
+cell's `Run tests`: what it reads is the same on every OS and Node.
+
+They list the files in their own process, from what is on disk — untracked files included — with
+one listing and one exclusion list (`src/__tests__/unit/sources/helpers/repoFiles.ts`): no git,
+no child process. Skipped wherever they lie: `node_modules`, `dist`, `build`, `.test-build`,
+`.git`; at the repository's root: `coverage`, `.test-fixtures`, `.worktrees`, `.superpowers`,
+`.husky`, `.smithery`, `.locks`, `.sessions`, `logs`. Each scan narrows the listing to its own
+scope (extensions, `__tests__`, `__fixtures__`). The cases that test a scanner's own logic on its
+fixtures stay unit tests beside it, in `src/__tests__/unit/sources/` and the other unit directories.
 
 ### The install suites: `npm run test:install` (`SKIP_INSTALL_MATRIX`)
 

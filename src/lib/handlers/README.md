@@ -116,27 +116,43 @@ A tool whose terse answer is a listing declares it on its definition: `toolDefin
 data, with no function, produced from the schemas and head shapes the tool's writer is given, so
 what it declares is what the writer writes: each listing has one declaration (its head shapes,
 lists, tree root and fixed lines) that both its writer and its `listing` are made from, and a head
-line of a label the declaration does not name does not compile. A rows list written at a depth (below
-a tree's root row, a tree row or a bullet) is declared `tree`. The data is frozen:
+line of a label the declaration does not name does not compile. The writers (`writeListing`,
+`writeEmpty`) take only a declaration a tool's listing holds — the listing made by `toolListing` /
+`listingModes` keeps what it was projected from, branded, under the non-enumerable key
+`[declared]`, and the handler writes from there; a declaration built any other way does not
+compile. A declaration that depends on a value of the call (a selection's columns) is a `family`:
+the listing is projected from it for a stated value, and the writer is handed a declaration for its
+value each call, built by the same function. A medium answer written by the listing writer from a
+declaration no listing states is `writeMediumListing`'s, typed so no terse answer can be one. A rows
+list written at a depth (below a tree's root row, a tree row or a bullet) is declared `tree`. The
+data is frozen:
 
 - `modes`: one `ListingMode` per listing the tool writes, each with `when`, the arguments that
   select it (`{ argument, equals }` for a value, where an argument left out holds the value it
   defaults to at the terse level; `{ argument, given }` for whether the call passes it at all;
   `{ argument, stated }` for whether it holds a value: a non-empty list or a string that is not
-  blank; every selector holds), and `listing`, a `TerseListing`. For any call, exactly one mode's
+  blank; every selector holds; an `equals` selector states its `default`, the value an omitted
+  argument holds), and `listing`, a `TerseListing`. For any call, exactly one mode's
   selectors hold where the call's terse answer is a listing. A tool with one listing has one mode with no
   selector.
-- `TerseListing`: `heads` (each `# label value` line it may open with: `label`, `about`), `title`
-  and `empty` (fixed lines, where it writes them), `root` (a tree's root row's columns) and
-  `lists`.
-- `ListingList`, by `kind`: `rows` / `node` (`columns` with what each cell tells, the head lines of
-  its groups, whether a tree, the kinds of item left out, each item's own `lists`; `columnsFrom`
-  where each answer names its columns), `marks` / `whole-marks` (one `# mark` line per item),
-  `heads` (head lines as items, with the ones an item may be), `omitted`, `bullets`, `within`,
-  `sections` (the head lines a section may open with, then its lists), `parts` (the head lines a
-  part opens with, then its own `listing`), `kinds` (each kind of item and how it is written, a
-  section kind with its head lines), and `repeat`:
-  a list written as the enclosing list it `repeats` (a tree's children), so the data is finite.
+- `TerseListing`: `heads` (each `# label value` line it may open with: `label`, `about`, and
+  `opens` on the head every section or part opens with), `title`, `end` and `empty` (fixed lines,
+  where it writes them), `root` (a tree's root row's columns) and `lists`.
+- `ListingList`, by `kind`: `rows` / `node` (`columns`, each with what its cell tells and, for a
+  cell written only for some items, `when` saying for which; `header`: whether the columns' names
+  are written `always`, only `when-rows`, or `none`; `heading`, the head line written before the
+  list, with its `value` where fixed, such as `# list overwrite`; `groups`, each group line's
+  `label`, what it names (`about`), its `mode` — `run`, a line wherever the value differs from the
+  row before, or `gathered`, one line per value with every row of it under it — and `unless`, for
+  which rows no line is written; whether a tree; the kinds of item left out; each item's own
+  `lists`; `columnsFrom` where each answer names its columns), `marks` / `whole-marks` (one
+  `# mark` line per item), `heads` (head lines as items, with the ones an item may be), `omitted`,
+  `bullets`, `within`, `sections` (the head lines a section may open with, then its lists),
+  `parts` (the head lines a part opens with, then its own `listing`), `kinds` (each kind of item
+  and how it is written: a row, a mark, a section with its head lines, or a part with its head
+  lines and its own `listing` — a list of parts by kind, each part written by its own kind's
+  listing, and `named`, the head whose value is an item's kind), and `repeat`: a list written as
+  the enclosing list it `repeats` (a tree's children), so the data is finite.
 
 A compact tool carries the listing of each tool it routes to, with the routing argument's value
 (`action`, `part`, `object_type`) before the target's own selectors. `listing` is library

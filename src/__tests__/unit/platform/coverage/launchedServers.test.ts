@@ -20,27 +20,27 @@ import {
   factoryConfig,
   recordingLogins,
   silentLogger,
-} from '../../../../server-runtime/src/stdio/__tests__/helpers/factoryFixture';
+} from '../../../../../server-runtime/src/stdio/__tests__/helpers/factoryFixture';
 import {
   type TokenEndpoint,
   tokenEndpoint,
-} from '../../../../server-runtime/src/stdio/__tests__/helpers/loginStand';
-import { AuthBrokerFactory } from '../../../../server-runtime/src/stdio/auth/brokerFactory';
+} from '../../../../../server-runtime/src/stdio/__tests__/helpers/loginStand';
+import { AuthBrokerFactory } from '../../../../../server-runtime/src/stdio/auth/brokerFactory';
 import {
   type AdtStandIn,
   adtStandIn,
   basicOf,
   isLogoff,
   type StandInRequest,
-} from '../../helpers/adtStandIn';
-import { assertRejects } from '../../helpers/assertions';
-import { endTestConnection } from '../../integration/helpers/openConnections';
+} from '../../../helpers/adtStandIn';
+import { assertRejects } from '../../../helpers/assertions';
+import { endTestConnection } from '../../../integration/helpers/openConnections';
 import {
   credentialRefused,
   guardedTestConnection,
   REFUSED_AFTER_MARKER,
-} from '../../integration/helpers/refusalGuard';
-import { launchStdio } from '../../integration/helpers/testers/hardMode';
+} from '../../../integration/helpers/refusalGuard';
+import { launchStdio } from '../../../integration/helpers/testers/hardMode';
 
 const USER = 'LAUNCH_USER';
 const PASSWORD = 'launch-password';

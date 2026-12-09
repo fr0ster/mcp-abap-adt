@@ -22,7 +22,7 @@ while the branch moves; when the branch is behind its base it brings it up to da
 reports the new head; it refuses if the head changed again since; then it enables auto-merge with a
 merge commit for exactly that head (`gh pr merge --auto --merge --match-head-commit <head>`) — the
 `auto_merge_enabled` event, which starts CI on it — and prints the run's URL once it appears (bounded waits of this CLI helper: up to 30 asks, 10 s
-apart). It never pushes from the machine it runs on. `src/__tests__/unit/ci/prMerge.test.ts` runs it
+apart). It never pushes from the machine it runs on. `src/__tests__/unit/ci/platform/prMerge.test.ts` runs it
 against a scripted `gh`. **A push to the PR after `pr:merge` leaves
 the new head without `merge-ready`, so GitHub does not merge it: run `pr:merge` again.**
 

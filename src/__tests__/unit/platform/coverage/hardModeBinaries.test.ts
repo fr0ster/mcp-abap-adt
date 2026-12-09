@@ -18,19 +18,23 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
-import { type AdtStandIn, adtStandIn, basicOf } from '../../helpers/adtStandIn';
-import { repositoryRoot } from '../../helpers/repoRoot';
-import type { SystemKind } from '../../helpers/servedTools';
-import { assertEquals } from '../../integration/helpers/liveAssert';
-import { endTestConnection } from '../../integration/helpers/openConnections';
-import { guardedTestConnection } from '../../integration/helpers/refusalGuard';
+import {
+  type AdtStandIn,
+  adtStandIn,
+  basicOf,
+} from '../../../helpers/adtStandIn';
+import { repositoryRoot } from '../../../helpers/repoRoot';
+import type { SystemKind } from '../../../helpers/servedTools';
+import { assertEquals } from '../../../integration/helpers/liveAssert';
+import { endTestConnection } from '../../../integration/helpers/openConnections';
+import { guardedTestConnection } from '../../../integration/helpers/refusalGuard';
 import {
   createHardModeClient,
   type HardModeClient,
   type HardModeSet,
   launchHttp,
   launchStdio,
-} from '../../integration/helpers/testers/hardMode';
+} from '../../../integration/helpers/testers/hardMode';
 
 const REPO = repositoryRoot(__dirname);
 const USER = 'HARD_USER';

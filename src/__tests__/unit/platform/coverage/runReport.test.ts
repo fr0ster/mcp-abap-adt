@@ -15,10 +15,10 @@ import * as path from 'node:path';
 import { after, afterEach, before, describe, it } from 'node:test';
 import type { TestEvent } from 'node:test/reporters';
 import { pathToFileURL } from 'node:url';
-import { adtStandIn } from '../../helpers/adtStandIn';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { adtStandIn } from '../../../helpers/adtStandIn';
+import { repositoryRoot } from '../../../helpers/repoRoot';
 
-import ledgerReporter = require('../../integration/coverageReport/ledgerReporter');
+import ledgerReporter = require('../../../integration/coverageReport/ledgerReporter');
 
 import {
   appendCall,
@@ -28,16 +28,16 @@ import {
   readFilesRan,
   readOutcomes,
   testKey,
-} from '../../integration/coverageReport/reportFormat';
-import { setUpLiveRun } from '../../integration/globalSetup';
-import { assertEquals } from '../../integration/helpers/liveAssert';
+} from '../../../integration/coverageReport/reportFormat';
+import { setUpLiveRun } from '../../../integration/globalSetup';
+import { assertEquals } from '../../../integration/helpers/liveAssert';
 import {
   checkRunReport,
   type LiveFiles,
   liveFilesOf,
   reasonLinesOf,
-} from '../../integration/helpers/runReport';
-import { environment } from '../runner/toolRuns';
+} from '../../../integration/helpers/runReport';
+import { environment } from '../../runner/toolRuns';
 
 const REPO = repositoryRoot(__dirname);
 const BUILD = path.join(REPO, '.test-build', 'tree');

@@ -70,11 +70,11 @@ import ts from 'typescript';
 import {
   detailWiring,
   toolNameOf,
-} from '../../../scripts/lib/analyseOmissions';
-import { handleCheckClass } from '../../handlers/class/low/handleCheckClass';
-import * as clients from '../../lib/clients';
-import { fakeClientOf, okResponse, reading } from '../helpers/fakeClient';
-import { globSync, tsxCommand } from '../helpers/platform';
+} from '../../../../scripts/lib/analyseOmissions';
+import { handleCheckClass } from '../../../handlers/class/low/handleCheckClass';
+import * as clients from '../../../lib/clients';
+import { fakeClientOf, okResponse, reading } from '../../helpers/fakeClient';
+import { globSync, tsxCommand } from '../../helpers/platform';
 
 mock.method(clients, 'createAdtClient', () => fakeClient);
 

@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { tsxCommand } from '../helpers/platform';
-import { repositoryRoot } from '../helpers/repoRoot';
+import { tsxCommand } from '../../helpers/platform';
+import { repositoryRoot } from '../../helpers/repoRoot';
 
 /**
  * **The long tools on the approved list** (`tools/long-handlers.json`,

@@ -20,7 +20,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { repositoryRoot } from '../../../helpers/repoRoot';
 
 const SCRIPT = join(repositoryRoot(__dirname), 'scripts', 'ci', 'pr-merge.sh');
 

@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import * as ts from 'typescript';
-import { REPO } from './helpers/failureScan';
+import { REPO } from '../../sources/helpers/failureScan';
 
 function projects(): string[] {
   return execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' })

@@ -159,14 +159,20 @@ const TEST_RUN = {
  * directory, so a new test in one is picked up: the script runner's launch,
  * IPC and kill (scriptRuns, script-runs), the runtime directory and its
  * files (leftoverSessions), the portable build's SEA and RFC loader
- * (portable), the test runner's interrupt and file bound (runner), and
- * server-runtime's launchers, resource store and stdio transport.
+ * (portable), the test runner's interrupt and file bound (runner), every
+ * other unit test that starts a process or depends on the platform's file
+ * semantics (platform; the CI's own in ci/platform, beside the CI's tests,
+ * so a CI-only run runs them too; `platformPlacement.test.ts` holds a test
+ * that starts a process to these roots), and server-runtime's launchers,
+ * resource store and stdio transport.
  */
 const PLATFORM_ROOTS = [
   'src/__tests__/unit/scriptRuns',
   'src/__tests__/unit/leftoverSessions',
   'src/__tests__/unit/portable',
   'src/__tests__/unit/runner',
+  'src/__tests__/unit/platform',
+  'src/__tests__/unit/ci/platform',
   'script-runs/src',
   'server-runtime/src/__tests__',
   'server-runtime/src/stdio/__tests__',

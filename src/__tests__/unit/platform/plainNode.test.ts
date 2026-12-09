@@ -7,8 +7,8 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assertRejects } from '../helpers/assertions';
-import { runPlainNode } from '../helpers/plainNode';
+import { assertRejects } from '../../helpers/assertions';
+import { runPlainNode } from '../../helpers/plainNode';
 
 const HANG = 'src/__tests__/unit/scenarios/hang.scenario.ts';
 const REPORT_THEN_FAIL =

@@ -17,7 +17,7 @@ import {
   runNode,
   temporaryDir,
   writeAt,
-} from '../runner/toolRuns';
+} from '../../runner/toolRuns';
 
 const SCRIPT = path.join(REPO, 'scripts', 'verify-registry.mjs');
 const VERSION = '9.9.9';

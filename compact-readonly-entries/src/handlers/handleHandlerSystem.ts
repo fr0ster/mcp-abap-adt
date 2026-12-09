@@ -17,12 +17,15 @@
 
 import {
   handlerSystemDefinition,
+  routedListing,
+  SYSTEM_ACTIONS,
   type SystemAction,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
   compactAnswer,
   defineTool,
   type HandlerContext,
+  type HandlerEntry,
   type ToolArgs,
   type ToolResultLike,
 } from '@mcp-abap-adt/lib/handlers';
@@ -40,12 +43,6 @@ import {
 } from '@mcp-abap-adt/lib/handlers/read';
 import type * as z from 'zod';
 
-export const TOOL_DEFINITION = {
-  name: 'HandlerSystem',
-  available_in: ['onprem', 'cloud'] as const,
-  ...handlerSystemDefinition(),
-} as const;
-
 /** One action's target: the call of its full tool's entry. */
 export type SystemTarget = (
   context: HandlerContext,
@@ -54,21 +51,50 @@ export type SystemTarget = (
 
 const D = READ_DEFINITIONS;
 
-/** Each action's target: its full tool's entry, whose schema parses the call. */
-const SYSTEM_TARGETS = {
-  search_source: defineTool(D.SearchSource, handleSearchSource).call,
-  search_object: defineTool(D.SearchObject, handleSearchObject).call,
-  where_used: defineTool(D.GetWhereUsed, handleGetWhereUsed).call,
-  package_tree: defineTool(D.GetPackageTree, handleGetPackageTree).call,
-  transports: defineTool(D.ListTransports, handleListTransports).call,
-  atc_findings: defineTool(D.GetATCFindings, handleGetATCFindings).call,
-  atc_results: defineTool(D.ListATCResults, handleListATCResults).call,
-  atc_result: defineTool(D.GetATCResult, handleGetATCResult).call,
+/** Each action's full tool's entry: its schema parses the call. */
+const SYSTEM_ENTRIES = {
+  search_source: defineTool(D.SearchSource, handleSearchSource),
+  search_object: defineTool(D.SearchObject, handleSearchObject),
+  where_used: defineTool(D.GetWhereUsed, handleGetWhereUsed),
+  package_tree: defineTool(D.GetPackageTree, handleGetPackageTree),
+  transports: defineTool(D.ListTransports, handleListTransports),
+  atc_findings: defineTool(D.GetATCFindings, handleGetATCFindings),
+  atc_results: defineTool(D.ListATCResults, handleListATCResults),
+  atc_result: defineTool(D.GetATCResult, handleGetATCResult),
   keyword_documentation: defineTool(
     D.GetAbapKeywordDocumentation,
     handleGetAbapKeywordDocumentation,
-  ).call,
+  ),
+} as const satisfies Readonly<Record<SystemAction, HandlerEntry>>;
+
+/** Each action's target: the call of its full tool's entry. */
+const SYSTEM_TARGETS = {
+  search_source: SYSTEM_ENTRIES.search_source.call,
+  search_object: SYSTEM_ENTRIES.search_object.call,
+  where_used: SYSTEM_ENTRIES.where_used.call,
+  package_tree: SYSTEM_ENTRIES.package_tree.call,
+  transports: SYSTEM_ENTRIES.transports.call,
+  atc_findings: SYSTEM_ENTRIES.atc_findings.call,
+  atc_results: SYSTEM_ENTRIES.atc_results.call,
+  atc_result: SYSTEM_ENTRIES.atc_result.call,
+  keyword_documentation: SYSTEM_ENTRIES.keyword_documentation.call,
 } as const satisfies Readonly<Record<SystemAction, SystemTarget>>;
+
+export const TOOL_DEFINITION = {
+  name: 'HandlerSystem',
+  available_in: ['onprem', 'cloud'] as const,
+  ...handlerSystemDefinition(),
+  // Each action's listing is its full tool's, selected by `action`.
+  listing: routedListing(
+    'action',
+    Object.fromEntries(
+      SYSTEM_ACTIONS.map((action) => [
+        action,
+        SYSTEM_ENTRIES[action].toolDefinition.listing,
+      ]),
+    ),
+  ),
+} as const;
 
 type HandlerSystemArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 

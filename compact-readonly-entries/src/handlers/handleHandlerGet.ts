@@ -7,6 +7,7 @@ import {
   compactGetParts,
   compactGetSchemaWithNamesFor,
   HANDLER_GET_DRAFT_TYPES,
+  routedListing,
   subResourceRefusal,
   supported,
   TABLE_CODES,
@@ -22,6 +23,7 @@ import {
   schemaOn as schemaOnVariant,
   structuredGetRoute,
   type ToolDefinition,
+  type ToolListing,
   variantOf,
   withInCallSchema,
 } from '@mcp-abap-adt/lib/handlers';
@@ -94,7 +96,42 @@ export const TOOL_DEFINITION = {
   // No variant stated: the fields alone, the members' rules unread (the
   // call refuses `system_type_required`).
   inputSchema: fieldsOn('onprem'),
+  listing: handlerGetListing(),
 } as const;
+
+/**
+ * HandlerGet's listing: each part and object type routed to a tool whose
+ * terse answer is a listing, with that tool's listing — the same on every
+ * variant (a member a variant does not serve is not called there).
+ */
+function handlerGetListing(): ToolListing {
+  const D = READ_DEFINITIONS;
+  const mainProgramsOf = new Set<CompactObjectType>([
+    ...COMPACT_MAIN_PROGRAMS.onprem,
+    ...COMPACT_MAIN_PROGRAMS.cloud,
+  ]);
+  return routedListing('part', {
+    // A transport's source is its entries' read; a package has no source.
+    source: routedListing('object_type', {
+      TRANSPORT: D.ReadTransportObjects.listing,
+    }),
+    metadata: routedListing('object_type', { PACKAGE: D.GetPackage.listing }),
+    contents: routedListing('object_type', {
+      PACKAGE: D.GetPackageContents.listing,
+    }),
+    main_programs: routedListing(
+      'object_type',
+      Object.fromEntries(
+        [...mainProgramsOf].map((member) => [
+          member,
+          D.GetMainPrograms.listing,
+        ]),
+      ),
+    ),
+    node_structure: D.GetNodeStructureLow.listing,
+    object_structure: D.GetObjectStructure.listing,
+  });
+}
 
 /** The arguments past the boundary of object_type: the member it names. */
 type HandlerGetArgs = Omit<HandlerGetGiven, 'object_type'> & {

@@ -1242,7 +1242,7 @@ export interface DeclarationShape {
  * and the reading.
  */
 export interface Listing<R, L extends string> {
-  /** A declaration a tool's listing holds (`[declared]`): no other is written. */
+  /** A declaration a tool's listing holds (`[declared]`): an unbranded one does not compile. */
   readonly declaration: ListingDeclaration<R, L> & ListedMark;
   readonly heads: readonly Head<NoInfer<L>>[];
   readonly reading: R;

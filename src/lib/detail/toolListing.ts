@@ -5,7 +5,8 @@
  *
  * The data is projected (`terseListing`) from the very schemas and head
  * shapes the tool's writer is given (`./listing`), never written a second
- * time by hand: what a tool declares is what its writer writes. It holds no
+ * time by hand: the writer takes the declaration the listing holds (see
+ * `ListedMark` for what the type checker enforces). It holds no
  * function, and a list that holds itself again (a tree's children) is
  * stated once and then named (`repeat`), so the data is finite and
  * survives JSON as it is.
@@ -518,9 +519,10 @@ const listedMark: unique symbol = Symbol('listed declaration');
 
 /**
  * A declaration a writer takes (`writeListing`, `writeEmpty`): one a tool's
- * listing was projected from (`toolListing`, `listingModes`), and only
- * that — a declaration of any other origin, a hand-built object above all,
- * is refused by the type checker.
+ * listing was projected from (`toolListing`, `listingModes`). An unbranded
+ * declaration or a hand-built object is refused by the type checker; a
+ * deliberate bypass — a branded declaration spread with parts replaced, a
+ * writer given explicit type arguments — is not guarded.
  */
 export interface ListedMark {
   readonly [listedMark]: true;

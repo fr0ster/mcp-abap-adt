@@ -113,19 +113,32 @@ the internal projections.
 
 A tool whose terse answer is a listing declares it on its definition: `toolDefinition.listing`
 (`ToolListing`), passed on by `listedTool` and the same on every variant. It is plain, immutable
-data, with no function, produced from the schemas and head shapes the tool's writer is given, so
-what it declares is what the writer writes: each listing has one declaration (its head shapes,
-lists, tree root and fixed lines) that both its writer and its `listing` are made from, and a head
-line of a label the declaration does not name does not compile. The writers (`writeListing`,
-`writeEmpty`) take only a declaration a tool's listing holds — the listing made by `toolListing` /
-`listingModes` keeps what it was projected from, branded, under the non-enumerable key
-`[declared]`, and the handler writes from there; a declaration built any other way does not
-compile. A declaration that depends on a value of the call (a selection's columns) is a `family`:
-the listing is projected from it for a stated value, and the writer is handed a declaration for its
-value each call, built by the same function. A medium answer written by the listing writer from a
-declaration no listing states is `writeMediumListing`'s, typed so no terse answer can be one. A rows
-list written at a depth (below a tree's root row, a tree row or a bullet) is declared `tree`. The
-data is frozen:
+data, with no function, projected from the schemas and head shapes the tool's writer is given:
+each listing has one declaration (its head shapes, lists, tree root and fixed lines) that both its
+writer and its `listing` are made from. A rows list written at a depth (below a tree's root row, a
+tree row or a bullet) is declared `tree`. The data is frozen.
+
+What the type checker enforces, in the normal `tsc` step:
+
+- the writers (`writeListing`, `writeEmpty`, and `findingsText` for ATC) take only a declaration a
+  tool's listing holds: the listing made by `toolListing` / `listingModes` keeps what it was
+  projected from, branded, under the non-enumerable key `[declared]`, and each handler writes from
+  its definition's `listing[declared]`; an unbranded declaration or a hand-built object does not
+  compile;
+- a head line the declaration does not name does not compile (labels inferred from the
+  declaration); a section or part declared to open with a head (`opensWith`) writes it first; a part
+  of a list of parts by kind is made for its kind and covers every list of its arm;
+- a declaration that depends on a value of the call (a selection's columns) is a `family`: its
+  heads and fixed lines are given once, and only its lists are built per value (one type for every
+  value); the listing is projected for a stated value;
+- a medium answer written by the listing writer from a declaration no listing states is
+  `writeMediumListing`'s, and it, and every wrapper of it, is refused where a terse answer is due.
+
+What tests cover instead: that each mode is selected by the argument values that select it, that a
+recorded terse answer is what its selected mode declares (head order, header, row widths, a named
+part head's value against its kind). Deliberate bypasses of the types are not guarded: spreading a
+branded declaration or a bound schema and replacing parts of it, explicit type arguments to a
+writer, or a listing made with `toolListing` and attached to no tool.
 
 - `modes`: one `ListingMode` per listing the tool writes, each with `when`, the arguments that
   select it (`{ argument, equals }` for a value, where an argument left out holds the value it
@@ -133,7 +146,7 @@ data is frozen:
   `{ argument, stated }` for whether it holds a value: a non-empty list or a string that is not
   blank; every selector holds; an `equals` selector states its `default`, the value an omitted
   argument holds), and `listing`, a `TerseListing`. For any call, exactly one mode's
-  selectors hold where the call's terse answer is a listing. A tool with one listing has one mode with no
+  selectors hold where the call's terse answer is a listing (held by tests). A tool with one listing has one mode with no
   selector.
 - `TerseListing`: `heads` (each `# label value` line it may open with: `label`, `about`, and
   `opens` on the head every section or part opens with), `title`, `end` and `empty` (fixed lines,

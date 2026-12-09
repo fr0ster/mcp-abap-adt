@@ -10,6 +10,7 @@
  */
 
 import {
+  type CompactHandler,
   type CompactObjectType,
   type CompactRoute,
   type CompactRouterMap,
@@ -149,44 +150,62 @@ const route = {
   },
 } as const satisfies Partial<Record<CompactObjectType, CompactRoute>>;
 
-/** An include's read of `part`: GetInclude's, with the part fixed. */
-export const readIncludePart = (
+/** An include's read of `part`: GetInclude's, with the part fixed — with the tool it calls. */
+export const includePartRoute = (
   part: 'source' | 'metadata' | 'size',
 ): CompactRoute => ({
   toolDefinition: route.INCLUDE.toolDefinition,
   call: (context, args) => route.INCLUDE.call(context, { ...args, part }),
 });
 
-/** A type group's read of `part`: GetTypeGroup's, with the part fixed. */
-export const readTypeGroupPart = (
+/** A type group's read of `part`: GetTypeGroup's, with the part fixed — with the tool it calls. */
+export const typeGroupPartRoute = (
   part: 'source' | 'metadata',
 ): CompactRoute => ({
   toolDefinition: route.TYPE_GROUP.toolDefinition,
   call: (context, args) => route.TYPE_GROUP.call(context, { ...args, part }),
 });
 
-/** An include's main programs (`part: 'main_programs'`): GetMainPrograms'. */
-export const readMainPrograms: CompactRoute = defineTool(
+/** An include's main programs (`part: 'main_programs'`): GetMainPrograms' entry. */
+export const mainProgramsRoute: CompactRoute = defineTool(
   D.GetMainPrograms,
   handleGetMainPrograms,
 );
 
-/** A transport request's or task's read (TRANSPORT, part metadata): GetTransport's. */
-export const readTransport: CompactRoute = defineTool(
+/** A transport request's or task's read (TRANSPORT, part metadata): GetTransport's entry. */
+export const transportRoute: CompactRoute = defineTool(
   D.GetTransport,
   handleGetTransport,
 );
 
-/** The table type's read: GetTableType's (metadata, its one part). */
-export const readTableType: CompactRoute = route.TABLE_TYPE;
+/** The table type's read: GetTableType's entry (metadata, its one part). */
+export const tableTypeRoute: CompactRoute = route.TABLE_TYPE;
 
-/** The source read of each object type, by its target tool's entry. */
-export const compactSourceRoutes = route;
+/** An include's read of `part`, as a call (the route's: `includePartRoute`). */
+export const readIncludePart =
+  (part: 'source' | 'metadata' | 'size'): CompactHandler =>
+  (context, args) =>
+    includePartRoute(part).call(context, args);
+
+/** A type group's read of `part`, as a call (the route's: `typeGroupPartRoute`). */
+export const readTypeGroupPart =
+  (part: 'source' | 'metadata'): CompactHandler =>
+  (context, args) =>
+    typeGroupPartRoute(part).call(context, args);
+
+/** An include's main programs, as a call (`mainProgramsRoute`'s). */
+export const readMainPrograms: CompactHandler = mainProgramsRoute.call;
+
+/** A transport request's or task's read, as a call (`transportRoute`'s). */
+export const readTransport: CompactHandler = transportRoute.call;
+
+/** The table type's read, as a call (`tableTypeRoute`'s). */
+export const readTableType: CompactHandler = tableTypeRoute.call;
 
 /**
- * The source read of each object type: the route `part: 'source'` takes
- * (`compactReadRouterMap` dispatches by these entries' calls), with the
- * tool each calls.
+ * The source read of each object type: the route `part: 'source'` takes,
+ * with the tool each calls — what `routeCompactRead` dispatches by and
+ * HandlerGet's listing is walked from.
  */
 export const compactSourceEntries = {
   PACKAGE: route.PACKAGE,
@@ -195,7 +214,7 @@ export const compactSourceEntries = {
   TRANSPORT: route.TRANSPORT,
   TABLE: route.TABLE,
   STRUCTURE: route.STRUCTURE,
-  TABLE_TYPE: readTableType,
+  TABLE_TYPE: tableTypeRoute,
   DDL: route.DDL,
   SERVICE_DEFINITION: route.SERVICE_DEFINITION,
   SERVICE_BINDING: route.SERVICE_BINDING,
@@ -207,8 +226,8 @@ export const compactSourceEntries = {
   LOCAL_DEFINITIONS: route.LOCAL_DEFINITIONS,
   LOCAL_MACROS: route.LOCAL_MACROS,
   PROGRAM: route.PROGRAM,
-  INCLUDE: readIncludePart('source'),
-  TYPE_GROUP: readTypeGroupPart('source'),
+  INCLUDE: includePartRoute('source'),
+  TYPE_GROUP: typeGroupPartRoute('source'),
   INTERFACE: route.INTERFACE,
   FUNCTION_GROUP: route.FUNCTION_GROUP,
   FUNCTION_MODULE: route.FUNCTION_MODULE,
@@ -221,6 +240,45 @@ export const compactSourceEntries = {
   CLASS_TEXT_ELEMENTS: route.CLASS_TEXT_ELEMENTS,
 } as const satisfies Partial<Record<CompactObjectType, CompactRoute>>;
 
+/** The source read of each object type, as a call (`compactSourceEntries` holds the routes). */
+export const compactSourceRoutes = {
+  PACKAGE: route.PACKAGE.call,
+  DOMAIN: route.DOMAIN.call,
+  DATA_ELEMENT: route.DATA_ELEMENT.call,
+  TRANSPORT: route.TRANSPORT.call,
+  TABLE: route.TABLE.call,
+  STRUCTURE: route.STRUCTURE.call,
+  TABLE_TYPE: route.TABLE_TYPE.call,
+  DDL: route.DDL.call,
+  SERVICE_DEFINITION: route.SERVICE_DEFINITION.call,
+  SERVICE_BINDING: route.SERVICE_BINDING.call,
+  CLASS: route.CLASS.call,
+  UNIT_TEST: route.UNIT_TEST.call,
+  CDS_UNIT_TEST: route.CDS_UNIT_TEST.call,
+  LOCAL_TEST_CLASS: route.LOCAL_TEST_CLASS.call,
+  LOCAL_TYPES: route.LOCAL_TYPES.call,
+  LOCAL_DEFINITIONS: route.LOCAL_DEFINITIONS.call,
+  LOCAL_MACROS: route.LOCAL_MACROS.call,
+  PROGRAM: route.PROGRAM.call,
+  INCLUDE: route.INCLUDE.call,
+  TYPE_GROUP: route.TYPE_GROUP.call,
+  INTERFACE: route.INTERFACE.call,
+  FUNCTION_GROUP: route.FUNCTION_GROUP.call,
+  FUNCTION_MODULE: route.FUNCTION_MODULE.call,
+  BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION.call,
+  BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION.call,
+  METADATA_EXTENSION: route.METADATA_EXTENSION.call,
+  TABLE_SETTINGS: route.TABLE_SETTINGS.call,
+  PROGRAM_TEXT_ELEMENTS: route.PROGRAM_TEXT_ELEMENTS.call,
+  FUNCTION_GROUP_TEXT_ELEMENTS: route.FUNCTION_GROUP_TEXT_ELEMENTS.call,
+  CLASS_TEXT_ELEMENTS: route.CLASS_TEXT_ELEMENTS.call,
+} as const satisfies Partial<Record<CompactObjectType, CompactHandler>>;
+
+/**
+ * The read router map, as a call per object type: kept for its importers;
+ * dispatch reads `compactSourceEntries` (a test holds each call here to be
+ * the entry's).
+ */
 export const compactReadRouterMap: CompactRouterMap = {
   PACKAGE: { get: compactSourceEntries.PACKAGE.call },
   DOMAIN: { get: compactSourceEntries.DOMAIN.call },
@@ -270,5 +328,16 @@ export async function routeCompactRead(
   context: Parameters<typeof dispatchCompact>[0],
   args: { readonly object_type?: CompactObjectType | undefined } & ToolArgs,
 ): Promise<ToolResultLike> {
-  return dispatchCompact(context, compactReadRouterMap, 'get', args);
+  const type = args.object_type;
+  const entries: Partial<Record<CompactObjectType, CompactRoute>> =
+    compactSourceEntries;
+  const entry = type === undefined ? undefined : entries[type];
+  return dispatchCompact(
+    context,
+    type === undefined || entry === undefined
+      ? {}
+      : { [type]: { get: entry.call } },
+    'get',
+    args,
+  );
 }

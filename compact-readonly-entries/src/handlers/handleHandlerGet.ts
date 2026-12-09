@@ -63,7 +63,7 @@ import {
 } from './compactPartRoutes';
 import {
   compactSourceEntries,
-  readIncludePart,
+  includePartRoute,
   routeCompactRead,
 } from './compactReadRoutes';
 
@@ -403,7 +403,7 @@ async function dispatchHandlerGet(
     // The type's source read with part "size": its own requests, the size
     // answered. The include's source route names its part itself.
     return args.object_type === 'INCLUDE'
-      ? readIncludePart('size').call(context, read)
+      ? includePartRoute('size').call(context, read)
       : routeCompactRead(context, read);
   }
 

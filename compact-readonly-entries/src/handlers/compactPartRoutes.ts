@@ -39,14 +39,16 @@ import {
 } from '@mcp-abap-adt/lib/handlers/read';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import {
-  compactReadRouterMap,
-  readIncludePart,
-  readMainPrograms,
-  readTableType,
-  readTransport,
-  readTypeGroupPart,
-  compactSourceRoutes as route,
+  compactSourceEntries,
+  includePartRoute,
+  mainProgramsRoute,
+  tableTypeRoute,
+  transportRoute,
+  typeGroupPartRoute,
 } from './compactReadRoutes';
+
+/** The source routes: the metadata part reads through the same entries. */
+const route = compactSourceEntries;
 
 /**
  * The metadata routes: the same target entries as the source reads, each
@@ -60,14 +62,14 @@ export const compactMetadataRoutes: Partial<
   DATA_ELEMENT: route.DATA_ELEMENT,
   TABLE: route.TABLE,
   STRUCTURE: route.STRUCTURE,
-  TABLE_TYPE: readTableType,
+  TABLE_TYPE: tableTypeRoute,
   DDL: route.DDL,
   SERVICE_DEFINITION: route.SERVICE_DEFINITION,
   SERVICE_BINDING: route.SERVICE_BINDING,
   CLASS: route.CLASS,
   PROGRAM: route.PROGRAM,
-  INCLUDE: readIncludePart('metadata'),
-  TYPE_GROUP: readTypeGroupPart('metadata'),
+  INCLUDE: includePartRoute('metadata'),
+  TYPE_GROUP: typeGroupPartRoute('metadata'),
   INTERFACE: route.INTERFACE,
   FUNCTION_GROUP: route.FUNCTION_GROUP,
   FUNCTION_MODULE: route.FUNCTION_MODULE,
@@ -76,7 +78,7 @@ export const compactMetadataRoutes: Partial<
   METADATA_EXTENSION: route.METADATA_EXTENSION,
   // A transport request's or task's document: GetTransport's read (the
   // source part is the entries' read, ReadTransportObjects').
-  TRANSPORT: readTransport,
+  TRANSPORT: transportRoute,
 } satisfies Record<(typeof COMPACT_METADATA_MEMBERS)[number], CompactRoute>;
 
 export const compactUrlRoutes: Partial<
@@ -115,7 +117,7 @@ export function compactMainProgramsRoutes(
 ): Partial<Record<CompactObjectType, CompactRoute>> {
   const routes: Partial<Record<CompactObjectType, CompactRoute>> = {};
   for (const member of COMPACT_MAIN_PROGRAMS[variant]) {
-    routes[member] = readMainPrograms;
+    routes[member] = mainProgramsRoute;
   }
   return routes;
 }
@@ -202,12 +204,13 @@ export function hasSizePart(objectType: CompactObjectType): boolean {
   return SIZED_TYPES.has(objectType);
 }
 
+/** The source reads by object type, each a route. */
+const sourceEntries: Partial<Record<CompactObjectType, CompactRoute>> =
+  compactSourceEntries;
+
 /** Whether `part: 'source'` reads something for this type. */
 export function hasSourcePart(objectType: CompactObjectType): boolean {
-  return (
-    compactReadRouterMap[objectType]?.get !== undefined &&
-    !isSourceless(objectType)
-  );
+  return sourceEntries[objectType] !== undefined && !isSourceless(objectType);
 }
 
 /** The parts a type can answer, for a refusal that tells the caller what to ask. */

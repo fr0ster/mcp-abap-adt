@@ -144,7 +144,7 @@ describe('GetTableType', () => {
       ),
       async () => {
         const connection = recordingConnection([{ data: TABLE_TYPE_XML }]);
-        await readTableType.call(
+        await readTableType(
           { connection, logger: undefined },
           { table_type_name: 'ztt_x', version },
         );

@@ -12,7 +12,9 @@
  * - that head has a successful ci.yml `pull_request` run (by workflow id;
  *   run.head_sha is the PR head) in whose latest attempt all four
  *   `build-and-test (os, node)` cells (CELLS) succeeded with their
- *   `Run tests` step successful and `merge-ready` succeeded, which carries
+ *   `Run tests` step successful (the whole unit suite on Ubuntu / Node 22,
+ *   its platform part, `npm run test:platform`, on the other three) and
+ *   `merge-ready` succeeded, which carries
  *   the artifact `tested-tree-<tree of the tag>` — merge-ready names it
  *   after the tree of the merge commit the cells tested, so the run tested
  *   exactly what the tag holds — and which, read again after its jobs, is
@@ -41,13 +43,17 @@ import { execFileSync } from 'node:child_process';
 /**
  * ci.yml's cells: every OS on the lowest supported Node (what differs
  * between operating systems), and Linux on each supported Node (what
- * differs between Node versions).
+ * differs between Node versions). `testScript` is the npm script the cell's
+ * `Run tests` step runs (ci.yml's matrix `test-script`): the whole unit
+ * suite (`test`) once, on Ubuntu / Node 22; its platform part
+ * (`test:platform`) on the other three. The gate requires a successful
+ * `Run tests` of every cell, whichever script it ran.
  */
 export const CELLS = [
-  { os: 'ubuntu-latest', node: 22 },
-  { os: 'ubuntu-latest', node: 24 },
-  { os: 'macos-latest', node: 22 },
-  { os: 'windows-latest', node: 22 },
+  { os: 'ubuntu-latest', node: 22, testScript: 'test' },
+  { os: 'ubuntu-latest', node: 24, testScript: 'test:platform' },
+  { os: 'macos-latest', node: 22, testScript: 'test:platform' },
+  { os: 'windows-latest', node: 22, testScript: 'test:platform' },
 ] as const;
 export const MERGE_READY = 'merge-ready';
 export const PAGE = 100;

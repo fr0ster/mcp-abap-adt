@@ -68,7 +68,12 @@ check would count as passing — and its first step fails such a pull request in
 **Cells:** four — `ubuntu-latest` on Node 22 and 24, `macos-latest` and `windows-latest` on
 Node 22 (the lowest supported version). What differs between operating systems (paths, shells,
 process handling) needs each OS; what differs between Node versions is checked on Linux. A
-fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
+fifth or sixth cell (macOS or Windows on Node 24) would repeat both. The whole unit suite runs
+once, on `ubuntu-latest` / Node 22 (`npm test`); the other three cells run its platform part
+(`npm run test:platform`), so nothing else runs twice — on Windows the whole suite took about
+2.8 times as long as on Ubuntu (61 minutes of file time against 22) and hit the job timeout, and
+most of it is platform-independent logic and source scans. Each cell's matrix entry names its
+script (`test-script`).
 - **What runs follows what the pull request changes** (`scripts/ci/change-kind.ts`, the base's
   copy, as the workflow guard is, in the job `change-kind` after `workflows-from-main`, so the run's
   graph shows it): a pull request that changes only the CI —
@@ -88,7 +93,8 @@ fifth or sixth cell (macOS or Windows on Node 24) would repeat both.
   change to it `full` (`lineReadable`). Anything else — code, any other test or helper, any other document — is `full`.
   A `ci` merge carries no cell's `Run tests`, so the release gate refuses a tag on it: tag the
   merge of a `full` pull request.
-- **The full run:** the four cells, each with install, build, `npm test` and `npm run test:install`;
+- **The full run:** the four cells, each with install, build, `Run tests` (`npm test` on Ubuntu /
+  Node 22, `npm run test:platform` on the other three) and `npm run test:install`;
   lint (root and each package) and the type-checks (root and each package's `test:check`) once,
   in `static-checks`, since they answer the same on every OS and Node; the release work once, in
   `release-checks`; `merge-ready`. On the PR's merge
@@ -118,10 +124,17 @@ hung test ends the run instead of GitHub's 6-hour default.
 **Steps, on every cell:**
 1. `npm ci --ignore-scripts` — no dependency's install script runs (see "Install scripts" below)
 2. `npm run build`
-3. `npm test` — every package's suites, once: the test build, then the node:test runner
-   (`tools/run-tests.mjs`), whose walk finds every `….test.ts` under a `__tests__` directory of the root
-   `src` and every package's `src` — `script-runs/src` among them, so the script runner's launch
-   tests run on Linux, macOS and Windows 
+3. `Run tests` — the cell's `test-script`:
+   - Ubuntu / Node 22: `npm test`, every package's suites, once: the test build, then the
+     node:test runner (`tools/run-tests.mjs`), whose walk finds every `….test.ts` under a
+     `__tests__` directory of the root `src` and every package's `src`;
+   - Ubuntu / Node 24, macOS and Windows on Node 22: `npm run test:platform`, the same build and
+     runner over the platform part, selected by directory (`--root`), so a new test there is
+     picked up: `src/__tests__/unit/scriptRuns`, `leftoverSessions`, `portable` and `runner`,
+     `script-runs/src`, `server-runtime/src/__tests__` and `server-runtime/src/stdio/__tests__` —
+     processes started, signalled and ended, the runtime directory and its files, the portable
+     build, the test runner's interrupt and file bound, the stdio transport. `script-runs/src` is
+     in both, so the script runner's launch tests run on Linux, macOS and Windows
 4. `npm run test:install` — bin smoke tests on all four cells; the install-layout
    matrix on Ubuntu / Node 22 only
 
@@ -188,7 +201,8 @@ their artifacts and the commit), the `audit` job `contents: read`.
    - that head has a successful `ci.yml` `pull_request` run (by workflow id) in whose latest
      attempt (re-read afterwards: unchanged and still `success`) the four cells
      `build-and-test (ubuntu-latest, 22)`, `(ubuntu-latest, 24)`, `(macos-latest, 22)` and
-     `(windows-latest, 22)` succeeded with their `Run tests` step successful and `merge-ready`
+     `(windows-latest, 22)` succeeded with their `Run tests` step successful (whichever script
+     the cell runs) and `merge-ready`
      succeeded, and which carries the artifact `tested-tree-<tree of the tag>` — the run tested
      exactly the tree the tag holds.
 

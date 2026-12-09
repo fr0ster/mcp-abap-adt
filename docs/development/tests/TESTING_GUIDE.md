@@ -93,6 +93,19 @@ cd server-runtime && npm test   # the runtime's suites alone (the three transpor
 npm --prefix http test          # http's own suites (its exports), from the repository root
 ```
 
+**The platform part: `npm run test:platform`.** The same build and runner, with the same options
+as `npm test`, over the directories whose tests depend on the operating system or the runtime —
+processes started, signalled and ended, the runtime directory and its files, the portable build,
+the test runner's interrupt and file bound, the stdio transport: `src/__tests__/unit/scriptRuns`,
+`leftoverSessions`, `portable` and `runner`, `script-runs/src`, `server-runtime/src/__tests__` and
+`server-runtime/src/stdio/__tests__`. They are selected by directory (`--root`), so a new test in
+one of them is picked up; a platform-dependent test elsewhere belongs in one of them, or its
+directory is added to the script (`workflowInventory.test.ts` holds the script to that list). CI
+runs the whole suite (`npm test`) once, on ubuntu-latest / Node 22, and `test:platform` on the
+other three cells (Node 24 on Linux, macOS and Windows on Node 22): on Windows the whole suite
+took about 2.8 times as long as on Ubuntu (61 minutes of file time against 22) and hit the job
+timeout, and most of it is platform-independent logic and source scans.
+
 A package's `test:check` type-checks its tests against its own `tsconfig.test.json`.
 
 **Node for the tests: 22.15 or later.** The tests load the repository's package names through a
@@ -112,11 +125,11 @@ the tests needs Node 22.15 or later (CI takes the latest 22 and 24).
 - **One process per file.** node:test's default; the runner refuses `--test-isolation`.
 - **Concurrency is a setting, with no default.** The runner takes `--concurrency <N>`, or the
   variable `TEST_CONCURRENCY` when no option is given; with neither it refuses to run. The
-  number is the resources' of the machine running it, so each run states it: `npm test` passes
-  `2` (a developer machine), and CI passes its own per cell after it
-  (`npm test -- --concurrency <N>`; given twice, the last one wins) — `2` on every runner
+  number is the resources' of the machine running it, so each run states it: `npm test` and
+  `test:platform` pass `2` (a developer machine), and CI passes its own per cell after it
+  (`npm run <script> -- --concurrency <N>`; given twice, the last one wins) — `2` on every runner
   kind, from `ci.yml`'s matrix (`release.yml` runs no tests). The figures are below.
-- **A bound per file, given by the script.** `npm test` passes `--file-timeout 600` (seconds;
+- **A bound per file, given by the script.** `npm test` and `test:platform` pass `--file-timeout 600` (seconds;
   at most 2147483): a file still running then has its process tree ended as it is when the
   bound fires — every process still under the file's, whatever group or session it is in; a
   descendant reparented away before then (its launcher exited) is not reached —, is named with
@@ -260,7 +273,7 @@ release runs no tests). CI runs only when a pull request is put to merge —
 a push and never on `main`; the workflows come only from main (a branch never changes
 `.github/workflows/**`, except a `ci/*` branch made with the owner's approval). The other three cells
 (Node 24 on Linux, macOS and Windows on Node 22) run `test:install` with
-`SKIP_INSTALL_MATRIX: 'true'` on its install step, `Run install tests` (after `npm test`;
+`SKIP_INSTALL_MATRIX: 'true'` on its install step, `Run install tests` (after `Run tests`;
 `workflowInventory.test.ts` holds the workflow to that), so the bin smoke runs on all four. **Windows is not covered by CI:** with the suite on, the windows-latest cells hung in
 the test step for over 40 minutes, where the Linux and macOS cells finished the whole step in 9–11
 minutes; the cause is not established. A Windows run

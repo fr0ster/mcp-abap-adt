@@ -4,7 +4,8 @@
  * first-parent history, is the two-parent merge commit of a merged PR from
  * this repository into main whose head is the tag's second parent, and that
  * head has a successful ci.yml pull_request run — four cells with their tests
- * and merge-ready, an attempt that did not change while it was read — whose
+ * (the whole unit suite on Ubuntu / Node 22, its platform part on the other
+ * three; a successful Run tests in each) and merge-ready, an attempt that did not change while it was read — whose
  * artifact names the tag's tree. A mocked GitHub answers; nothing reaches
  * the network.
  */
@@ -12,6 +13,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  CELLS,
   type FirstParent,
   type GitHubGet,
   MERGE_READY,
@@ -382,30 +384,52 @@ describe('the release gate: the jobs of the attempt', () => {
       );
   });
 
-  const cellIndex = 3;
-  const cellName = requiredJobs()[cellIndex] ?? '';
-  const cases: [string, Job][] = [
-    ['skipped', cell(cellName, 'skipped')],
-    ['failed', cell(cellName, 'failure')],
-    ['cancelled', cell(cellName, 'cancelled')],
-    [
-      'successful without a successful Run tests step',
-      {
-        name: cellName,
-        conclusion: 'success',
-        steps: [{ name: 'Run tests', conclusion: 'skipped' }],
-      },
+  it('the whole unit suite runs once, on Ubuntu / Node 22; the platform part on the other three', () => {
+    assert.deepStrictEqual(
+      CELLS.map(({ os, node, testScript }) => [os, node, testScript]),
+      [
+        ['ubuntu-latest', 22, 'test'],
+        ['ubuntu-latest', 24, 'test:platform'],
+        ['macos-latest', 22, 'test:platform'],
+        ['windows-latest', 22, 'test:platform'],
+      ],
+    );
+  });
+
+  /** A successful cell whose Run tests step ended `conclusion`, or has none. */
+  const withRunTests = (name: string, conclusion: string | undefined): Job => ({
+    name,
+    conclusion: 'success',
+    steps: [
+      { name: 'Checkout code', conclusion: 'success' },
+      ...(conclusion === undefined ? [] : [{ name: 'Run tests', conclusion }]),
+      { name: 'Run install tests', conclusion: 'success' },
     ],
-  ];
-  for (const [label, job] of cases) {
-    it(`fails when a cell is ${label}`, async () => {
-      assert.deepStrictEqual(
-        await gate({
-          pages: [[prRun(7, { jobs: replaced(cellIndex, job) })]],
-        }),
-        noRun,
-      );
-    });
+  });
+
+  // Every cell, the platform-part cells too: each one's Run tests gates.
+  for (const [cellIndex, cellName] of requiredJobs().entries()) {
+    const cases: [string, Job][] = [
+      ['skipped', cell(cellName, 'skipped')],
+      ['failed', cell(cellName, 'failure')],
+      ['cancelled', cell(cellName, 'cancelled')],
+      ['successful with Run tests skipped', withRunTests(cellName, 'skipped')],
+      ['successful with Run tests failed', withRunTests(cellName, 'failure')],
+      [
+        'successful without a Run tests step',
+        withRunTests(cellName, undefined),
+      ],
+    ];
+    for (const [label, job] of cases) {
+      it(`fails when ${cellName} is ${label}`, async () => {
+        assert.deepStrictEqual(
+          await gate({
+            pages: [[prRun(7, { jobs: replaced(cellIndex, job) })]],
+          }),
+          noRun,
+        );
+      });
+    }
   }
 
   it('fails when merge-ready did not succeed, or is missing', async () => {

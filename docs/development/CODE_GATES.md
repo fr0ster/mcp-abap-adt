@@ -32,7 +32,11 @@ against a `?: T`.
   `regexScan.ts`), over every git-tracked or new production source, `.ts`, `.mts`, `.cts`, `.js`,
   `.mjs` and `.cjs`. The type gate (`helpers/unknownSweep.ts`) reads types, so it reads the
   TypeScript sources: every package's `src` and the root's `scripts`; a JavaScript source carries
-  no type for it to read.
+  no type for it to read. The regex scan's discovery lists the sources with `git ls-files`, a
+  process of its own, so each scan's run over the repository is in the platform part
+  (`src/__tests__/unit/platform/sources/`, `platform/testHelpers/noTimersImport.test.ts`; the
+  testing guide, "The placement rule"), and its fixtures stay beside the scan in
+  `src/__tests__/unit/sources/`.
 - **A value from outside the type system** — a tool's arguments from the model, SAP's answers, a
   parsed document, the environment, a file, a caught value — is checked at run time, in plain
   code, once, at the boundary where it enters; it is typed after. A value that has a contract type

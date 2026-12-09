@@ -97,14 +97,33 @@ npm --prefix http test          # http's own suites (its exports), from the repo
 as `npm test`, over the directories whose tests depend on the operating system or the runtime —
 processes started, signalled and ended, the runtime directory and its files, the portable build,
 the test runner's interrupt and file bound, the stdio transport: `src/__tests__/unit/scriptRuns`,
-`leftoverSessions`, `portable` and `runner`, `script-runs/src`, `server-runtime/src/__tests__` and
-`server-runtime/src/stdio/__tests__`. They are selected by directory (`--root`), so a new test in
-one of them is picked up; a platform-dependent test elsewhere belongs in one of them, or its
-directory is added to the script (`workflowInventory.test.ts` holds the script to that list). CI
-runs the whole suite (`npm test`) once, on ubuntu-latest / Node 22, and `test:platform` on the
-other three cells (Node 24 on Linux, macOS and Windows on Node 22): on Windows the whole suite
-took about 2.8 times as long as on Ubuntu (61 minutes of file time against 22) and hit the job
-timeout, and most of it is platform-independent logic and source scans.
+`leftoverSessions`, `portable`, `runner`, `platform` and `ci/platform`, `script-runs/src`,
+`server-runtime/src/__tests__` and `server-runtime/src/stdio/__tests__`. They are selected by
+directory (`--root`), so a new test in one of them is picked up (`workflowInventory.test.ts` holds
+the script to that list). CI runs the whole suite (`npm test`) once, on ubuntu-latest / Node 22,
+and `test:platform` on the other three cells (Node 24 on Linux, macOS and Windows on Node 22): on
+Windows the whole suite took about 2.8 times as long as on Ubuntu (61 minutes of file time against
+22) and hit the job timeout, and most of it is platform-independent logic and source scans.
+
+**The placement rule.** A unit test that starts a process — `node:child_process` (`spawn`,
+`spawnSync`, `exec`, `execSync`, `execFile`, `execFileSync`, `fork`), the MCP SDK's stdio client,
+or a helper that does (`runTool`, `runNode`, `runPlainNode`, `tsxCommand`, `spawnOptionsForNpm`,
+the hard-mode launchers, `productionSources` of the regex scan, which lists files with `git`, …)
+— or that depends on the platform's file semantics (file modes, links, watchers, FIFOs, a branch
+on `process.platform`) lies in a platform directory: `src/__tests__/unit/platform/`, under the
+path its other tests have (`platform/coverage/live.test.ts` beside `coverage/live.test.ts`), or
+`src/__tests__/unit/ci/platform/` for the CI's own, so a CI-only run (`ci-tests`) runs them too. A
+file of which only some cases are platform-dependent is split: those cases move, the rest stays,
+and each part's header names the other. Nothing platform-independent goes there, so nothing
+runs twice on the other cells, and a mixed directory is never added to the script whole.
+`unit/ci/platformPlacement.test.ts` holds the process part of the rule: it reads every unit test
+outside the platform roots as plain text and fails on an import that takes a process-starting
+binding of `node:child_process` / `child_process` / the SDK's stdio client, or a process-starting
+export of a named helper (`PROCESS_HELPERS`), and on a quoted `require` / `import()` of such a
+module; it also fails on a helper outside the live roots that starts a process and is not named.
+It does not see a process started through production code or a script the test calls in its own
+process, a re-export, a specifier built at run time, nor anything about file modes, links,
+watchers or platform branches — those are placed by hand.
 
 A package's `test:check` type-checks its tests against its own `tsconfig.test.json`.
 

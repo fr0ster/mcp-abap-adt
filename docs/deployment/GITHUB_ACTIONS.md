@@ -130,11 +130,16 @@ hung test ends the run instead of GitHub's 6-hour default.
      `__tests__` directory of the root `src` and every package's `src`;
    - Ubuntu / Node 24, macOS and Windows on Node 22: `npm run test:platform`, the same build and
      runner over the platform part, selected by directory (`--root`), so a new test there is
-     picked up: `src/__tests__/unit/scriptRuns`, `leftoverSessions`, `portable` and `runner`,
-     `script-runs/src`, `server-runtime/src/__tests__` and `server-runtime/src/stdio/__tests__` —
-     processes started, signalled and ended, the runtime directory and its files, the portable
-     build, the test runner's interrupt and file bound, the stdio transport. `script-runs/src` is
-     in both, so the script runner's launch tests run on Linux, macOS and Windows
+     picked up: `src/__tests__/unit/scriptRuns`, `leftoverSessions`, `portable`, `runner`,
+     `platform` and `ci/platform`, `script-runs/src`, `server-runtime/src/__tests__` and
+     `server-runtime/src/stdio/__tests__` — processes started, signalled and ended, the runtime
+     directory and its files, the portable build, the test runner's interrupt and file bound,
+     every other unit test that starts a process or depends on the platform's file semantics, the
+     stdio transport. A unit test that starts a process lies under one of them
+     (`platformPlacement.test.ts` holds it there; TESTING_GUIDE.md, "The platform part"); the CI's
+     own (`pr:merge`'s) are in `src/__tests__/unit/ci/platform`, so `ci-tests` runs them too.
+     `script-runs/src` is in both, so the script runner's launch tests run on Linux, macOS and
+     Windows
 4. `npm run test:install` — bin smoke tests on all four cells; the install-layout
    matrix on Ubuntu / Node 22 only
 

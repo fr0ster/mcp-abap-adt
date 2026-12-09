@@ -164,8 +164,14 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
   inputSchema: S;
   available_in?: readonly SapEnvironment[];
   variants?: { readonly [V in AbapSystemKind]: VariantToolDefinition };
+  listing?: ToolListing;
 }
 ```
+
+`listing` is what the tool's terse answer writes when that answer is a listing (its head lines and
+lists, one mode per argument value that selects another), projected from the schemas its writer is
+given; no server lists it. See
+[the handlers README](../../src/lib/handlers/README.md#how-a-tool-is-listed-and-what-its-terse-answer-writes).
 
 ### 5. Registration
 

@@ -101,6 +101,44 @@ group's path, as `registerAllTools` registers it: the entry's call with the grou
 the stated variant. A tool no group of the registry holds (by its definition's name) is refused at
 registration: its call would have no context to run on.
 
+### How a tool is listed, and what its terse answer writes
+
+`listedTool(definition, environment)` (`@mcp-abap-adt/lib/handlers`, with its type `ListedTool`)
+is the rule both registration paths apply: on a stated environment it answers the description,
+`inputSchema`, `outputSchema` and search `_meta` the tool is listed with, or `listed: false` with
+the reason (`not-served`: the variant's ADT type table serves nothing it needs;
+`not-available`: its `available_in` leaves the environment out). With `environment` undefined the
+definition is answered as it is. A consumer that lists tools itself calls it rather than combining
+the internal projections.
+
+A tool whose terse answer is a listing declares it on its definition: `toolDefinition.listing`
+(`ToolListing`), passed on by `listedTool` and the same on every variant. It is plain, immutable
+data, with no function, produced from the schemas the tool's writer is given, so what it declares
+is what the writer writes:
+
+- `modes`: one `ListingMode` per listing the tool writes, each with `when`, the arguments that
+  select it (`{ argument, equals }` for a value, where an argument left out holds the value it
+  defaults to at the terse level, or `{ argument, given }` for whether the call states it; every
+  selector holds), and `listing`, a `TerseListing`. A tool with one listing has one mode with no
+  selector.
+- `TerseListing`: `heads` (each `# label value` line it may open with: `label`, `about`), `title`
+  and `empty` (fixed lines, where it writes them), `root` (a tree's root row's columns) and
+  `lists`.
+- `ListingList`, by `kind`: `rows` / `node` (`columns` with what each cell tells, the head lines of
+  its groups, whether a tree, the kinds of item left out, each item's own `lists`; `columnsFrom`
+  where each answer names its columns), `marks` / `whole-marks` (one `# mark` line per item),
+  `heads`, `omitted`, `bullets`, `within`, `sections` and `parts` (the head lines a section or part
+  may open with, then its lists), `kinds` (each kind of item and how it is written), and `repeat`:
+  a list written as the enclosing list it `repeats` (a tree's children), so the data is finite.
+
+A compact tool carries the listing of each tool it routes to, with the routing argument's value
+(`action`, `part`, `object_type`) before the target's own selectors. `listing` is library
+metadata: no server lists it (`tools/list`), and no description states it.
+
+The step answer types are exported as types beside it: `StepResponse<T>` (`StepSuccess<T>` or
+`IAdtFailure<StepError>`), `StepSuccess` and `StepError` (the ADT error with the step it arose at,
+its `cleanup` and `stillInactive`).
+
 ### Selective Handler Registration
 
 ```typescript

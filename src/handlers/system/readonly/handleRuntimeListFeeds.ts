@@ -53,7 +53,6 @@ import {
   type Listing,
   listAnswerAt,
   listingModes,
-  partKind,
   partsByKind,
   partsOf,
   type RowSchemas,
@@ -603,48 +602,47 @@ const failedFeedHeads = ({ feed, answer, read }: AnsweredFeed) =>
  * failure, or its own listing, by that feed's declaration.
  */
 const FEEDS_LIST_CALL_LISTS = {
-  answered: partsByKind<AnsweredFeed, 'answered', 'feed'>('answered', 'feed', {
-    descriptors: partKind(
-      (item: AnsweredFeed): item is AnsweredFeedOf<'descriptors'> =>
-        item.feed === 'descriptors',
-      failedFeedHeads,
-      'read',
-      byListing(FEED_DECLARATIONS.descriptors, () => []),
-      FEED_PART_HEADS,
-    ),
-    variants: partKind(
-      (item: AnsweredFeed): item is AnsweredFeedOf<'variants'> =>
-        item.feed === 'variants',
-      failedFeedHeads,
-      'read',
-      byListing(FEED_DECLARATIONS.variants, () => []),
-      FEED_PART_HEADS,
-    ),
-    dumps: partKind(
-      (item: AnsweredFeed): item is AnsweredFeedOf<'dumps'> =>
-        item.feed === 'dumps',
-      failedFeedHeads,
-      'read',
-      byListing(FEED_DECLARATIONS.dumps, () => []),
-      FEED_PART_HEADS,
-    ),
-    system_messages: partKind(
-      (item: AnsweredFeed): item is AnsweredFeedOf<'system_messages'> =>
-        item.feed === 'system_messages',
-      failedFeedHeads,
-      'read',
-      byListing(FEED_DECLARATIONS.system_messages, () => []),
-      FEED_PART_HEADS,
-    ),
-    gateway_errors: partKind(
-      (item: AnsweredFeed): item is AnsweredFeedOf<'gateway_errors'> =>
-        item.feed === 'gateway_errors',
-      failedFeedHeads,
-      'read',
-      byListing(FEED_DECLARATIONS.gateway_errors, () => []),
-      FEED_PART_HEADS,
-    ),
-  }),
+  answered: partsByKind<AnsweredFeed, 'answered', 'feed'>(
+    'answered',
+    'feed',
+    (kind) => ({
+      descriptors: kind(
+        'descriptors',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.descriptors, () => []),
+        FEED_PART_HEADS,
+      ),
+      variants: kind(
+        'variants',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.variants, () => []),
+        FEED_PART_HEADS,
+      ),
+      dumps: kind(
+        'dumps',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.dumps, () => []),
+        FEED_PART_HEADS,
+      ),
+      system_messages: kind(
+        'system_messages',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.system_messages, () => []),
+        FEED_PART_HEADS,
+      ),
+      gateway_errors: kind(
+        'gateway_errors',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.gateway_errors, () => []),
+        FEED_PART_HEADS,
+      ),
+    }),
+  ),
 };
 
 /** A list call's listing: no heads of its own, a part per feed. */

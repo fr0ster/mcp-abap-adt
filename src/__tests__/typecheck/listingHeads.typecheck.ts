@@ -3,9 +3,18 @@
  * does not compile — a declaration with no head shapes admits no head (its
  * labels are `never`, not `string`), in a listing and in a section, and the
  * ATC findings writer, whose declaration must end with the priority head,
- * admits no other head when that is all it declares (#465).
+ * admits no other head when that is all it declares (#465). Parts by kind:
+ * a part made for one kind does not compile in another's place, and a part
+ * that leaves a list of its arm unwritten does not compile.
  */
-import { sections, writeListing } from '../../lib/detail';
+import {
+  byListing,
+  headShape,
+  marks,
+  partsByKind,
+  sections,
+  writeListing,
+} from '../../lib/detail';
 import {
   FINDINGS_LISTS,
   findingsText,
@@ -45,4 +54,65 @@ findingsText(
   [],
   {},
   [],
+);
+
+type Alpha = {
+  readonly kind: 'alpha';
+  readonly read: { readonly marks: readonly string[] } | undefined;
+};
+type Beta = {
+  readonly kind: 'beta';
+  readonly read: { readonly marks: readonly string[] } | undefined;
+  readonly more: readonly string[];
+};
+type Part = Alpha | Beta;
+const MARKS = {
+  heads: [],
+  lists: { marks: marks('marks', 'mark', (v: string) => [v]) },
+};
+const FAILED = [headShape('failed', 'the kind that failed')];
+
+export const SWAPPED = partsByKind<Part, 'parts', 'kind'>(
+  'parts',
+  'kind',
+  (kind) => ({
+    // @ts-expect-error the part made for `beta` is not `alpha`'s.
+    alpha: kind(
+      'beta',
+      () => [],
+      'read',
+      byListing(MARKS, () => []),
+      FAILED,
+    ),
+    // @ts-expect-error the part made for `alpha` is not `beta`'s.
+    beta: kind(
+      'alpha',
+      () => [],
+      'read',
+      byListing(MARKS, () => []),
+      FAILED,
+    ),
+  }),
+);
+
+export const UNCOVERED = partsByKind<Part, 'parts', 'kind'>(
+  'parts',
+  'kind',
+  (kind) => ({
+    alpha: kind(
+      'alpha',
+      () => [],
+      'read',
+      byListing(MARKS, () => []),
+      FAILED,
+    ),
+    // @ts-expect-error `beta` also holds `more`, which its part does not write.
+    beta: kind(
+      'beta',
+      () => [],
+      'read',
+      byListing(MARKS, () => []),
+      FAILED,
+    ),
+  }),
 );

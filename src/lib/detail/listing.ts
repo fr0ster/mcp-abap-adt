@@ -1385,62 +1385,96 @@ function defined<V>(value: V): value is Exclude<V, undefined> {
 const partKinded: unique symbol = Symbol('part kind');
 
 /**
- * One kind of part of a list of parts by kind (`partsByKind`): the head
+ * One kind `P` of part of a list of parts by kind (`partsByKind`): the head
  * lines it opens with, the declaration its listing is written by, and its
- * lines for an item of its kind. Only `partKind` makes one.
+ * lines for an item of its kind. `C` is the member it covers. Only the
+ * `kind` maker `partsByKind` hands out makes one, so a kind's writer is
+ * tied to the arm its discriminant names: `kind` holds `P` both ways, so a
+ * part made for one kind is refused in another's place, and `covers` takes
+ * `C`, so a slot asking every list of its arm covered refuses a part that
+ * covers fewer.
  */
-export interface PartKind<I> {
+export interface PartKind<I, P, C> {
   readonly [partKinded]: true;
   readonly heads: readonly HeadShape[];
   readonly nested: DeclarationShape;
   /** The lines of `item` when it is of this kind; none for another. */
   readonly write: (item: I) => readonly Line[] | undefined;
+  readonly kind?: ((kind: P) => P) | undefined;
+  readonly covers?: ((member: C) => void) | undefined;
 }
 
 /**
- * A kind of part: an item `is` tells of this kind, its head lines, then —
- * where it holds its member `member` — that value's listing by `nested`, its
- * own declaration. `declared` names each head line the part may open with.
+ * The maker of a part of kind `value`: its head lines, then — where the
+ * item holds its member `member` — that value's listing by `nested`, its
+ * own declaration; `declared` names each head line the part may open with.
+ * Typed by the arm whose discriminant is `value`; `member` is one member.
  */
-export function partKind<
-  I,
-  A extends I,
-  M extends keyof A & string,
+export type PartKindMaker<I, D extends Discriminant<I>> = <
+  P extends KindOf<I, D>,
+  M extends keyof KindArm<I, D, P> & string,
   L extends string = never,
   H extends string = never,
 >(
-  is: (item: I) => item is A,
-  heads: (item: A) => readonly Head<NoInfer<H>>[],
-  member: M,
-  nested: NestSpec<Exclude<A[M], undefined>, A, L>,
+  value: P,
+  heads: (item: KindArm<I, D, P>) => readonly Head<NoInfer<H>>[],
+  member: OneMember<M>,
+  nested: NestSpec<
+    Exclude<KindArm<I, D, P>[OneMember<M>], undefined>,
+    KindArm<I, D, P>,
+    L
+  >,
   declared: readonly HeadShape<H>[],
-): PartKind<I> {
-  return {
-    [partKinded]: true,
-    heads: declared,
-    nested: nested.declaration,
-    write: (item) => {
-      if (!is(item)) return undefined;
-      const value = item[member];
-      return [
-        ...heads(item),
-        ...(defined(value) ? nestedLinesOf(value, item, nested) : []),
-      ];
-    },
-  };
-}
+) => PartKind<I, P, M>;
 
 /**
  * The list `key` written as parts of several kinds: each item by the kind
  * its member `discriminant` names — one for every value it can be, by the
- * record's type — so each part's listing is declared by its own kind.
+ * record's type, each made by the `kind` maker for exactly that value and
+ * covering every list of its arm — so each part's listing is declared by
+ * its own kind.
  */
 export function partsByKind<I, K extends string, D extends Discriminant<I>>(
   key: K,
   discriminant: D,
-  kinds: { readonly [P in KindOf<I, D>]: PartKind<I> },
+  table: (kind: PartKindMaker<I, D>) => {
+    readonly [P in KindOf<I, D>]: PartKind<I, P, SchemaKeys<KindArm<I, D, P>>>;
+  },
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
-  const table: Readonly<Record<string, PartKind<I> | undefined>> = kinds;
+  const kind: PartKindMaker<I, D> = (
+    value,
+    heads,
+    member,
+    nested,
+    declared,
+  ) => {
+    const ofKind = (item: I): item is KindArm<I, D, typeof value> =>
+      item[discriminant] === value;
+    return {
+      [partKinded]: true,
+      heads: declared,
+      nested: nested.declaration,
+      write: (item) => {
+        if (!ofKind(item)) return undefined;
+        const held = item[member];
+        return [
+          ...heads(item),
+          ...(defined(held) ? nestedLinesOf(held, item, nested) : []),
+        ];
+      },
+    };
+  };
+  const parts = Object.entries<{
+    readonly heads: readonly HeadShape[];
+    readonly nested: DeclarationShape;
+    readonly write: (item: I) => readonly Line[] | undefined;
+  }>(table(kind));
+  const writers = new Map(parts.map(([value, part]) => [value, part.write]));
+  const shapes: KindShape[] = parts.map(([value, part]) => ({
+    kind: value,
+    part: part.heads,
+    nested: part.nested,
+  }));
   return {
     [binding]: true,
     key,
@@ -1449,18 +1483,14 @@ export function partsByKind<I, K extends string, D extends Discriminant<I>>(
       list: key,
       discriminant,
       header: undefined,
-      kinds: Object.entries(table).flatMap(([kind, part]): KindShape[] =>
-        part === undefined
-          ? []
-          : [{ kind, part: part.heads, nested: part.nested }],
-      ),
+      kinds: shapes,
     },
     write: (reading) =>
       itemsOf(reading, key).flatMap((item): Line[] => {
-        const kind = String(item[discriminant]);
-        const lines = table[kind]?.write(item);
+        const value = String(item[discriminant]);
+        const lines = writers.get(value)?.(item);
         if (lines === undefined) {
-          throw new Error(`a part of kind ${kind} is not written by its kind`);
+          throw new Error(`a part of kind ${value} is not written by its kind`);
         }
         return [...lines];
       }),

@@ -20,7 +20,6 @@ import {
   marks,
   nest,
   omitting,
-  partKind,
   parts,
   partsByKind,
   partsOf,
@@ -967,10 +966,10 @@ describe('parts by kind: each part written by its own kind', () => {
   const declaration = {
     heads: [],
     lists: {
-      parts: partsByKind<Part, 'parts', 'kind'>('parts', 'kind', {
-        alpha: partKind(
-          (part: Part): part is Alpha => part.kind === 'alpha',
-          (part: Alpha) =>
+      parts: partsByKind<Part, 'parts', 'kind'>('parts', 'kind', (kind) => ({
+        alpha: kind(
+          'alpha',
+          (part) =>
             part.read === undefined ? [{ head: 'failed', value: 'alpha' }] : [],
           'read',
           byListing(alpha, (read) => [
@@ -978,15 +977,15 @@ describe('parts by kind: each part written by its own kind', () => {
           ]),
           failed,
         ),
-        beta: partKind(
-          (part: Part): part is Beta => part.kind === 'beta',
-          (part: Beta) =>
+        beta: kind(
+          'beta',
+          (part) =>
             part.read === undefined ? [{ head: 'failed', value: 'beta' }] : [],
           'read',
           byListing(beta, () => []),
           failed,
         ),
-      }),
+      })),
     },
   };
 

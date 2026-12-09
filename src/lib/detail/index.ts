@@ -66,7 +66,6 @@ export {
   type Omitting,
   omitted,
   omitting,
-  partKind,
   parts,
   partsByKind,
   partsOf,

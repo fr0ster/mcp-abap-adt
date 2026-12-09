@@ -13,13 +13,14 @@
 import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach } from 'node:test';
 import { useRunningTest } from './runningTest';
+import { inTestFileProcess } from './testFileProcess';
 
 const startedFile = process.env.MCP_ABAP_ADT_STARTED_FILE;
 const writeStarted = writeFileSync;
 
-// `node --test` loads the preloads in its own process too, which runs no
-// test file: only a file's process (`NODE_TEST_CONTEXT` set) registers them.
-if (process.env.NODE_TEST_CONTEXT !== undefined) {
+// A `node --test` that only starts its files' processes loads the preloads
+// too: only a process that runs a test file registers them.
+if (inTestFileProcess()) {
   beforeEach((t) => {
     if (startedFile !== undefined && 'fullName' in t) {
       writeStarted(startedFile, t.fullName);

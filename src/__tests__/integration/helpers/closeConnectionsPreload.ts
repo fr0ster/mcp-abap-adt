@@ -8,10 +8,11 @@
  */
 import { after } from 'node:test';
 import { closeTrackedConnections } from './openConnections';
+import { inTestFileProcess } from './testFileProcess';
 
-// `node --test` loads the preloads in its own process too, which runs no
-// test file: only a file's process (`NODE_TEST_CONTEXT` set) registers it.
-if (process.env.NODE_TEST_CONTEXT !== undefined) {
+// A `node --test` that only starts its files' processes loads the preloads
+// too: only a process that runs a test file registers it.
+if (inTestFileProcess()) {
   after(async () => {
     await closeTrackedConnections();
   });

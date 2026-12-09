@@ -229,14 +229,16 @@ describe('the node:test runner', () => {
     assert.deepEqual(recorded(record), ['ran']);
   });
 
-  describe("a stdout spy sees the runner's report unless it is synchronous", () => {
-    // A test file's process reports to the runner through its own
-    // `process.stdout.write`, while its tests take turns. Measured on the
-    // moved stdout suites: a spy held across a turn records the report's
-    // frames (a "nothing reaches stdout" check then fails), one that throws
-    // loses the file's result, one that swallows loses earlier results and
-    // the run still exits 0. A spy made and restored in one synchronous body
-    // cannot see a frame: nothing else runs between. Each fixture test writes
+  describe("a stdout spy may see the runner's report unless it is synchronous", () => {
+    // A test file runs in the runner's own `node --test` process, whose
+    // reporter writes the report through that process's
+    // `process.stdout.write` while the tests take turns. When it writes is
+    // node:test's: measured on Node 26 (--test-isolation=none), a spy held in
+    // a test across a 100 ms wait recorded the line of the test before it,
+    // and one held from beforeEach to afterEach across a turn recorded none.
+    // So a "nothing reaches stdout" check holds its spy in one synchronous
+    // body, which cannot see a frame: nothing else runs between. A spy that
+    // throws or swallows would lose results. Each fixture test writes
     // nothing itself, so every write its spy records is the runner's.
 
     /** The counted lines of a run's report. */
@@ -249,7 +251,7 @@ describe('the node:test runner', () => {
           ),
         );
 
-    it("a recording spy held across a turn records the runner's frames, and the counts still arrive", () => {
+    it('a recording spy held across a turn leaves the report whole: the counts still arrive', () => {
       const record = path.join(scratch.dir, 'stdout-held.record');
       const file = writeAt(
         scratch.dir,
@@ -287,10 +289,12 @@ describe('the node:test runner', () => {
         'ℹ pass 3',
         'ℹ fail 0',
       ]);
+      // Whether a held spy records a frame is node:test's timing (above):
+      // each test recorded a count, whatever it is.
       const seen = recorded(record).map(Number);
       assert.equal(seen.length, 3);
       assert.ok(
-        seen.reduce((sum, n) => sum + n, 0) > 0,
+        seen.every((n) => Number.isInteger(n) && n >= 0),
         `writes seen per test: ${seen.join(', ')}`,
       );
     });
@@ -381,6 +385,31 @@ describe('the node:test runner', () => {
         ),
         [null, null],
       );
+    });
+
+    it("the file runs in the runner's own node --test process: no nested child", () => {
+      const record = path.join(scratch.dir, 'nested.process');
+      const file = writeAt(
+        scratch.dir,
+        'process-nested.test.js',
+        [
+          "const { writeFileSync } = require('node:fs');",
+          "const { test } = require('node:test');",
+          "test('where', () => {",
+          `  writeFileSync(${JSON.stringify(record)}, JSON.stringify({ test: process.execArgv.includes('--test'), isolation: process.execArgv.filter((arg) => arg.startsWith('--test-isolation')), context: process.env.NODE_TEST_CONTEXT ?? null }));`,
+          '});',
+          '',
+        ].join('\n'),
+      );
+      const run = runTool('run-tests.mjs', ['--concurrency', '1', file]);
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      // A nested child would carry `--test-isolation=process` and no
+      // `--test`, and node:test would set NODE_TEST_CONTEXT in it.
+      assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')), {
+        test: true,
+        isolation: ['--test-isolation=none'],
+        context: null,
+      });
     });
 
     it('a run that would share a process is refused', () => {

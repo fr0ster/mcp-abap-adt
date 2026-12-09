@@ -64,6 +64,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
+import { filesUnder } from '../sources/helpers/repoFiles';
 
 export const PLACED_LIST = 'tools/node-test-placed.json';
 
@@ -124,21 +125,18 @@ export function productionSourceDirs(root: string): string[] {
   ];
 }
 
-/** The `.ts` sources under `dir`, outside every `__tests__` directory. */
+/**
+ * The `.ts` sources under `dir`, outside every `__tests__` directory: the
+ * source scans' shared listing (`sources/helpers/repoFiles.ts`).
+ */
 export function productionSources(dir: string): string[] {
-  const found: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === '__tests__' || entry.name === 'node_modules') {
-        continue;
-      }
-      found.push(...productionSources(full));
-    } else if (entry.isFile() && entry.name.endsWith('.ts')) {
-      found.push(full);
-    }
-  }
-  return found.sort();
+  return filesUnder(dir)
+    .filter(
+      (file) =>
+        !path.relative(dir, file).split(path.sep).includes('__tests__') &&
+        file.endsWith('.ts'),
+    )
+    .sort();
 }
 
 function configOptions(file: string): ts.CompilerOptions {

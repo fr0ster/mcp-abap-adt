@@ -50,6 +50,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { REPO, rel, sourcePaths } from './failureScan';
+import { filesUnder, skippedDirectory } from './repoFiles';
 import { productionDirectories, productionFiles } from './typeEscapeScan';
 
 /** Where the value stands. */
@@ -154,25 +155,28 @@ function collapse(text: string): string {
   return out;
 }
 
-const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', '__fixtures__']);
+/** Fixtures are no helpers; every other skipped directory is the shared listing's. */
+const FIXTURES = '__fixtures__';
 
-/** Every `.ts` source under `dir`, fixtures excluded. */
-function helperFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) helperFiles(full, out);
-    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
-      out.push(full);
-    }
-  }
-  return out;
+/** Every `.ts` source under `dir`, fixtures excluded: the shared listing (`repoFiles.ts`). */
+function helperFiles(dir: string): string[] {
+  return filesUnder(dir).filter(
+    (file) =>
+      !path.relative(dir, file).split(path.sep).includes(FIXTURES) &&
+      file.endsWith('.ts') &&
+      !file.endsWith('.d.ts'),
+  );
 }
 
 /** Every `helpers` directory under a `__tests__` directory below `dir`. */
 function helperTrees(dir: string, inTests: boolean, out: string[]): void {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || SKIPPED_DIRECTORIES.has(entry.name)) continue;
+    if (
+      !entry.isDirectory() ||
+      entry.name === FIXTURES ||
+      skippedDirectory(entry.name, false)
+    )
+      continue;
     const full = path.join(dir, entry.name);
     if (inTests && entry.name === 'helpers') {
       out.push(full);

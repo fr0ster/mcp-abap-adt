@@ -87,10 +87,6 @@ const PROCESS_HELPERS: Readonly<Record<string, readonly string[]>> = {
     'createSelfSignedCert',
   ],
   'src/__tests__/unit/runner/toolRuns.ts': ['runNode', 'runTool'],
-  'src/__tests__/unit/sources/helpers/regexScan.ts': [
-    'productionSources',
-    'testInfrastructureSources',
-  ],
   'server-runtime/src/stdio/__tests__/helpers/launcherStdout.ts': [
     'childStart',
   ],

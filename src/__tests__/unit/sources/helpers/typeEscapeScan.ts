@@ -17,6 +17,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { REPO, rel } from './failureScan';
+import { filesUnder } from './repoFiles';
 
 export type EscapeRule =
   | 'assertion'
@@ -72,20 +73,20 @@ export function productionDirectories(): string[] {
   return ['src', 'scripts', ...packages];
 }
 
-/** Every production source under `dir`: tests, fixtures and typechecks excluded. */
+/**
+ * Every production source under `dir`: the shared listing (`repoFiles.ts`,
+ * its skipped directories left out), tests, fixtures and typechecks
+ * excluded.
+ */
 export function productionFiles(dir: string, out: string[] = []): string[] {
-  if (!fs.existsSync(dir)) return out;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!TEST_DIRECTORIES.has(entry.name)) productionFiles(full, out);
-      continue;
-    }
+  for (const file of filesUnder(dir)) {
+    const segments = path.relative(dir, file).split(path.sep);
     if (
-      SOURCE_EXTENSIONS.some((extension) => entry.name.endsWith(extension)) &&
-      !TEST_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))
+      !segments.slice(0, -1).some((name) => TEST_DIRECTORIES.has(name)) &&
+      SOURCE_EXTENSIONS.some((extension) => file.endsWith(extension)) &&
+      !TEST_SUFFIXES.some((suffix) => file.endsWith(suffix))
     ) {
-      out.push(full);
+      out.push(file);
     }
   }
   return out;

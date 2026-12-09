@@ -14,17 +14,18 @@
  *   to a regular expression; and on any receiver when the argument is a
  *   string literal or a template.
  *
- * The production sources are every git-tracked (or new, not ignored) `.ts`,
- * `.mts`, `.cts`, `.js`, `.mjs` and `.cjs` file of the repository outside
- * tests, fixtures, typechecks and docs — `src`, `scripts`, `tools` and every
- * package's sources — so a new directory cannot be left out.
+ * The production sources are every `.ts`, `.mts`, `.cts`, `.js`, `.mjs`
+ * and `.cjs` file of the repository on disk (`repoFiles.ts`: untracked files
+ * included, its skipped directories left out) outside tests, fixtures,
+ * typechecks and docs — `src`, `scripts`, `tools` and every package's
+ * sources — so a new directory cannot be left out.
  */
 
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { REPO, sourcePaths } from './failureScan';
+import { repoFiles } from './repoFiles';
 
 export interface RegexSite {
   /** `file:line`, the file relative to the scanned root. */
@@ -47,21 +48,11 @@ const STRING_COMPILING = new Set(['match', 'matchAll', 'search']);
 
 /**
  * Every production source on disk under `root` (the repository by default),
- * git-tracked or new, relative to `root`. A fixture tree laid out as a
- * repository is discovered the same way.
+ * relative to `root` (`repoFiles`). A fixture tree laid out as a repository
+ * is discovered the same way.
  */
 export function productionSources(root: string = REPO): string[] {
-  // Tracked files, and new ones not yet added that git does not ignore.
-  const listed = execFileSync(
-    'git',
-    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    {
-      cwd: root,
-      encoding: 'utf8',
-    },
-  );
-  return listed
-    .split('\0')
+  return repoFiles(root)
     .filter(
       (file) =>
         file.length > 0 &&
@@ -78,22 +69,13 @@ const NEVER_SCANNED = new Set(['__fixtures__', 'node_modules', 'dist']);
 
 /**
  * Every source of the test infrastructure on disk under `root` (the
- * repository by default), git-tracked or new, relative to `root`: a file in
- * a `helpers` or `testers` directory inside a `__tests__` tree, outside
+ * repository by default), relative to it (`repoFiles`): a file in a
+ * `helpers` or `testers` directory inside a `__tests__` tree, outside
  * fixtures; a test file there is a test, not infrastructure. A fixture tree
  * laid out as a repository is discovered the same way.
  */
 export function testInfrastructureSources(root: string = REPO): string[] {
-  const listed = execFileSync(
-    'git',
-    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    {
-      cwd: root,
-      encoding: 'utf8',
-    },
-  );
-  return listed
-    .split('\0')
+  return repoFiles(root)
     .filter((file) => {
       const directories = file.split('/').slice(0, -1);
       const tests = directories.indexOf('__tests__');

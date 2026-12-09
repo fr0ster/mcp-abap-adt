@@ -22,6 +22,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { repositoryRoot } from '../../../helpers/repoRoot';
+import { filesUnder } from './repoFiles';
 
 /**
  * The repository root, found from here in the test build
@@ -59,15 +60,19 @@ export function rel(file: string): string {
   return path.relative(REPO, file).split(path.sep).join('/');
 }
 
-/** Every `.ts` source under `dir`, tests and fixtures excluded. */
+/**
+ * Every `.ts` source under `dir`, tests excluded: the shared listing
+ * (`repoFiles.ts`, its skipped directories left out), no `__tests__`.
+ */
 export function tsFiles(dir: string, out: string[] = []): string[] {
-  if (!fs.existsSync(dir)) return out;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) tsFiles(full, out);
-    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
-      out.push(full);
+  for (const file of filesUnder(dir)) {
+    const segments = path.relative(dir, file).split(path.sep);
+    if (
+      !segments.includes('__tests__') &&
+      file.endsWith('.ts') &&
+      !file.endsWith('.d.ts')
+    ) {
+      out.push(file);
     }
   }
   return out;

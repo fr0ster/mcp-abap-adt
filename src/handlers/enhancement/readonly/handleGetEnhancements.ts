@@ -30,6 +30,7 @@ import {
   messageOf,
   thrownEntry,
 } from '../../../lib/answer';
+import { failureAnswerFromPayload } from '../../../lib/auth/answerFailure';
 import { failureOf } from '../../../lib/auth/failures';
 import {
   type PhaseResult,
@@ -1280,31 +1281,9 @@ async function enhancementsOf(
     } catch (error) {
       if (credentialFailure(error)) throw error; // as it came
       logger?.error('Nested enhancement processing failed:', error);
-      // Return partial results with just the main object
-      const fallbackResult: McpResult = {
-        isError: false,
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              main_object: {
-                name: objectName,
-                type: mainEnhancementResponse.object_type,
-              },
-              include_nested: true,
-              // A refusal: the method's error as it is, with its step; a
-              // throw of our own `client_threw` with the step.
-              error: thrownEntry(error, 'list includes'),
-              partial_result: true,
-              total_objects_analyzed: 1,
-              total_enhancements_found:
-                mainEnhancementResponse.enhancements.length,
-              objects: [mainEnhancementResponse],
-            }),
-          },
-        ],
-      };
-      return fallbackResult;
+      // The whole result or an error: the step's failure as it is, with
+      // its step — never the main object alone as a partial result.
+      return failureAnswerFromPayload(thrownEntry(error, 'list includes'));
     }
 
     // Create combined response
@@ -2027,7 +2006,7 @@ function enhancementOptionsOf(
 /**
  * One object's answer from the phases' answers — the sequential version's
  * assembly: the same response, the same nested objects and `includes_unread`,
- * the same partial result, the same failure answer.
+ * the same failure answer.
  */
 function enhancementsAnswerFrom(
   context: HandlerContext,
@@ -2082,27 +2061,8 @@ function enhancementsAnswerFrom(
     } catch (error) {
       if (credentialFailure(error)) throw error;
       logger?.error('Nested enhancement processing failed:', error);
-      return {
-        isError: false,
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              main_object: {
-                name: objectName,
-                type: mainEnhancementResponse.object_type,
-              },
-              include_nested: true,
-              error: thrownEntry(error, 'list includes'),
-              partial_result: true,
-              total_objects_analyzed: 1,
-              total_enhancements_found:
-                mainEnhancementResponse.enhancements.length,
-              objects: [mainEnhancementResponse],
-            }),
-          },
-        ],
-      };
+      // The whole result or an error, as the sequential version answers.
+      return failureAnswerFromPayload(thrownEntry(error, 'list includes'));
     }
     const combinedResponse: NestedEnhancements = {
       main_object: {

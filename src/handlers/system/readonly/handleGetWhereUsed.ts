@@ -294,6 +294,7 @@ function whereUsedLists(withCode: boolean): RowSchemas<WhereUsedRows> {
         groups: [
           {
             label: 'package',
+            means: 'the package its usages are in',
             of: (row: WhereUsedRow) => row.package_name ?? '',
             mode: 'gathered',
           },
@@ -302,9 +303,11 @@ function whereUsedLists(withCode: boolean): RowSchemas<WhereUsedRows> {
           // usage a plain row, before those lines.
           {
             label: 'in',
+            means:
+              'the type and name of the object the method or section with its usages belongs to',
             of: ownerOf,
             mode: 'gathered',
-            unless: '',
+            unless: { value: '', means: 'usages in no method or section' },
           },
         ],
         // The terse shape (approved): usages only — the package and

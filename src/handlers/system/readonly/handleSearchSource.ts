@@ -93,6 +93,7 @@ function searchSourceLists(
         groups: [
           {
             label: 'object',
+            means: 'the package, type and name of the object its hits are in',
             of: (hit: Hit) =>
               `${hit.devclass} ${hit.object_type} ${hit.object_name}`,
             mode: 'gathered',

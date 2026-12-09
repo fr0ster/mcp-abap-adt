@@ -116,7 +116,12 @@ describe('writeListing: every item of every list, by construction', () => {
             columns: [{ name: 'name', cell: (o: Obj) => o.name }],
             header: 'none',
             groups: [
-              { label: 'package', of: (o: Obj) => o.pkg, mode: 'gathered' },
+              {
+                label: 'package',
+                means: 'its package',
+                of: (o: Obj) => o.pkg,
+                mode: 'gathered',
+              },
             ],
           }),
           notLoaded,
@@ -162,8 +167,18 @@ describe('writeListing: every item of every list, by construction', () => {
             columns: [{ name: 'name', cell: (e: E) => e.name }],
             header: 'none',
             groups: [
-              { label: 'task', of: (e: E) => e.task, mode: 'run' },
-              { label: 'pgmid', of: (e: E) => e.pgmid, mode: 'run' },
+              {
+                label: 'task',
+                means: 'its task',
+                of: (e: E) => e.task,
+                mode: 'run',
+              },
+              {
+                label: 'pgmid',
+                means: 'its pgmid',
+                of: (e: E) => e.pgmid,
+                mode: 'run',
+              },
             ],
           }),
         },

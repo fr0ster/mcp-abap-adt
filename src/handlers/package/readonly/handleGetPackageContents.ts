@@ -313,6 +313,7 @@ function contentsRows(descriptions: boolean) {
       groups: [
         {
           label: 'package',
+          means: 'the package its objects are in',
           of: (item: WalkedItem) => item.packageName ?? '',
           mode: 'gathered',
         },

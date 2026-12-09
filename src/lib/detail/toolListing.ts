@@ -51,6 +51,24 @@ interface ListingListBase {
  * A list written as rows, one per item (`rows`), or one object written as
  * one row, a tree's root (`node`); each item's own lists follow its row.
  */
+/**
+ * A group line (`# <label> <value>`) written before the rows sharing a
+ * value. `run`: a line wherever the value differs from the row before, so a
+ * value may have several lines; an inner group starts again under each
+ * outer line. `gathered`: one line per value, every row of it under that
+ * line, the values in the order they first appear; an inner group gathers
+ * within each outer value. Where `unless` is stated, those rows have no
+ * line: under a run they follow the line before; gathered, they come first.
+ */
+export interface ListingGroup {
+  readonly label: string;
+  /** What the line names, in domain words. */
+  readonly about: string;
+  readonly mode: 'run' | 'gathered';
+  /** For which rows no line is written. */
+  readonly unless?: string;
+}
+
 export interface ListingRows extends ListingListBase {
   readonly kind: 'rows' | 'node';
   /** The columns, in order: the header names them where one is written. */
@@ -61,8 +79,8 @@ export interface ListingRows extends ListingListBase {
   readonly header: 'always' | 'when-rows' | 'none';
   /** The head line written before it whenever it is written, its value where fixed. */
   readonly heading?: { readonly label: string; readonly value?: string };
-  /** The labels of the group lines written before the rows sharing a value. */
-  readonly groups: readonly string[];
+  /** The group lines written before the rows sharing a value, outer first. */
+  readonly groups: readonly ListingGroup[];
   /** Whether each row is indented by its depth in a tree. */
   readonly tree: boolean;
   /** The kinds of item written as no row. */
@@ -322,7 +340,16 @@ function listOf(
                   : { label: shape.heading.head, value: shape.heading.value },
               ),
             }),
-        groups: frozen([...shape.groups]),
+        groups: frozen(
+          shape.groups.map((group) =>
+            frozen({
+              label: group.label,
+              about: group.means,
+              mode: group.mode,
+              ...(group.unless === undefined ? {} : { unless: group.unless }),
+            }),
+          ),
+        ),
         tree,
         omitted: frozen(
           Object.entries(shape.omits).map(([kind, reason]) =>

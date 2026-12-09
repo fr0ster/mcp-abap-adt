@@ -51,6 +51,7 @@ describe('a terse list of 200,000 items', () => {
             groups: [
               {
                 label: 'package',
+                means: 'its package',
                 of: (item: Item) => item.pkg,
                 mode: 'gathered',
               },
@@ -74,7 +75,12 @@ describe('a terse list of 200,000 items', () => {
             columns,
             header: 'none',
             groups: [
-              { label: 'package', of: (item: Item) => item.pkg, mode: 'run' },
+              {
+                label: 'package',
+                means: 'its package',
+                of: (item: Item) => item.pkg,
+                mode: 'run',
+              },
             ],
           }),
         },
@@ -193,6 +199,7 @@ describe('a terse list of 200,000 items', () => {
             groups: [
               {
                 label: 'package',
+                means: 'its package',
                 of: (r: WhereUsedRow) => r.package_name ?? '',
                 mode: 'gathered',
               },

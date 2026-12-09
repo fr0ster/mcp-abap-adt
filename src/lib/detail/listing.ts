@@ -369,7 +369,7 @@ type ShapeOf =
       /** The head line written before the list, its value where fixed. */
       readonly heading?: Head | undefined;
       /** The labels of its group lines. */
-      readonly groups: readonly string[];
+      readonly groups: readonly GroupShape[];
       readonly tree: boolean;
       readonly omits: Readonly<Record<string, string>>;
       readonly lists: () => readonly ListShape[];
@@ -474,7 +474,14 @@ function rowsShape<I>(
       : { columnsFrom: spec.columnsFrom }),
     header: spec.header,
     ...(spec.heading === undefined ? {} : { heading: spec.heading }),
-    groups: (spec.groups ?? []).map((group) => group.label),
+    groups: (spec.groups ?? []).map(
+      (group): GroupShape => ({
+        label: group.label,
+        means: group.means,
+        mode: group.mode,
+        unless: group.unless?.means,
+      }),
+    ),
     tree: spec.tree === true || kind === 'node',
     omits: spec.omit?.reasons ?? {},
     lists: () => rowShapes(spec.lists),
@@ -578,12 +585,24 @@ type HoldingObject<K extends string, O> = {
  * A group line written before the rows sharing a value: `run` when the
  * value changes from one item to the next (an inner group starts again
  * when an outer one does), `gathered` collecting every item of a value
- * under one line, in the order the values first appear. `unless` names a
- * value written without its line.
+ * under one line, in the order the values first appear. `means` tells what
+ * the line names; `unless` names a value written without its line, and in
+ * words for which items (`means`).
  */
 export interface Group<I> {
   readonly label: string;
+  readonly means: string;
   readonly of: (item: I) => string;
+  readonly mode: 'run' | 'gathered';
+  readonly unless?:
+    | { readonly value: string; readonly means: string }
+    | undefined;
+}
+
+/** A group as data: its label, what it names, its mode, and for which items no line is written. */
+export interface GroupShape {
+  readonly label: string;
+  readonly means: string;
   readonly mode: 'run' | 'gathered';
   readonly unless?: string | undefined;
 }
@@ -1070,7 +1089,9 @@ function rowLines<I>(
       for (let inner = level + 1; inner < groups.length; inner += 1) {
         current[inner] = undefined;
       }
-      if (value !== group.unless) lines.push({ head: group.label, value });
+      if (value !== group.unless?.value) {
+        lines.push({ head: group.label, value });
+      }
     });
     appendLines(lines, rowOf(item));
   }
@@ -1100,7 +1121,7 @@ function appendGathered<I>(
   const gathered = new Map<string, I[]>();
   for (const item of items) {
     const value = group.of(item);
-    if (value === group.unless) {
+    if (value === group.unless?.value) {
       unlined.push(item);
       continue;
     }

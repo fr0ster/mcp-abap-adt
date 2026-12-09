@@ -88,12 +88,14 @@ export const TRANSPORT_OBJECTS_LISTS: RowSchemas<ITransportObjectEntryList> = {
       groups: [
         {
           label: 'task',
+          means: 'the task its objects are in',
           of: (entry: ITransportObjectEntry) => entry.task ?? '',
           mode: 'run',
-          unless: '',
+          unless: { value: '', means: 'objects in no task' },
         },
         {
           label: 'pgmid',
+          means: 'the program id of its objects',
           of: (entry: ITransportObjectEntry) => entry.pgmid ?? 'R3TR',
           mode: 'run',
         },

@@ -1260,7 +1260,13 @@ class Acceptor {
         const below = own === undefined ? undefined : own + 1;
         const item = (from: number) =>
           this.#sequence(from, [
-            (start) => this.#star(start, (one) => this.#head(one, list.groups)),
+            (start) =>
+              this.#star(start, (one) =>
+                this.#head(
+                  one,
+                  list.groups.map((group) => group.label),
+                ),
+              ),
             (start) =>
               this.#row(
                 start,
@@ -1458,6 +1464,38 @@ describe('the public data states the written layout', () => {
         ['description', undefined],
       ],
     );
+  });
+
+  it('a rows list states its groups: what each names, run or gathered, and which rows have no line', () => {
+    const groupsOf = (tool: string) =>
+      (listingOf(tool)?.modes ?? []).flatMap((mode) =>
+        everyList(mode.listing.lists).flatMap((list) =>
+          list.kind === 'rows' ? list.groups : [],
+        ),
+      );
+    assert.deepEqual(groupsOf('GetWhereUsed').slice(0, 2), [
+      {
+        label: 'package',
+        about: 'the package its usages are in',
+        mode: 'gathered',
+      },
+      {
+        label: 'in',
+        about:
+          'the type and name of the object the method or section with its usages belongs to',
+        mode: 'gathered',
+        unless: 'usages in no method or section',
+      },
+    ]);
+    assert.deepEqual(groupsOf('ReadTransportObjects').slice(0, 2), [
+      {
+        label: 'task',
+        about: 'the task its objects are in',
+        mode: 'run',
+        unless: 'objects in no task',
+      },
+      { label: 'pgmid', about: 'the program id of its objects', mode: 'run' },
+    ]);
   });
 
   it('a rows list states whether it writes its header line', () => {

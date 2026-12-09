@@ -1869,29 +1869,44 @@ export interface TextResult {
   readonly content: Array<{ type: 'text'; text: string }>;
 }
 
-/** A written text as a tool's text answer, written still. */
-export function asTextResult(text: Written<string>): Written<TextResult> {
-  return new Written(mint, {
+/**
+ * A written text as a tool's text answer, written still. Each wrapper below
+ * keeps the medium marker `M` of what it wraps: a medium listing wrapped is
+ * still refused where a terse answer is due.
+ */
+export function asTextResult<M extends boolean = false>(
+  text: Written<string, M>,
+): Written<TextResult, M> {
+  return new Written<TextResult, M>(mint, {
     isError: false,
     content: [{ type: 'text', text: text.answer }],
   });
 }
 
 /** A written JSON answer as a tool's text answer, written still. */
-export function asJsonResult<A>(json: Written<A>): Written<TextResult> {
-  return asTextResult(new Written(mint, JSON.stringify(json.answer)));
+export function asJsonResult<A, M extends boolean = false>(
+  json: Written<A, M>,
+): Written<TextResult, M> {
+  return asTextResult(
+    new Written<string, M>(mint, JSON.stringify(json.answer)),
+  );
 }
 
 /** A written JSON answer as its text, written still. */
-export function jsonText<A>(json: Written<A>): Written<string> {
-  return new Written(mint, JSON.stringify(json.answer));
+export function jsonText<A, M extends boolean = false>(
+  json: Written<A, M>,
+): Written<string, M> {
+  return new Written<string, M>(mint, JSON.stringify(json.answer));
 }
 
 /** Written content entries as a tool's answer of several text entries, written still. */
-export function asContentResult(
-  content: Written<readonly { type: 'text'; text: string }[]>,
-): Written<TextResult> {
-  return new Written(mint, { isError: false, content: [...content.answer] });
+export function asContentResult<M extends boolean = false>(
+  content: Written<readonly { type: 'text'; text: string }[], M>,
+): Written<TextResult, M> {
+  return new Written<TextResult, M>(mint, {
+    isError: false,
+    content: [...content.answer],
+  });
 }
 
 /**
@@ -1899,11 +1914,14 @@ export function asContentResult(
  * item it answers for, and what is shown of it), written still; none when
  * the reading had nothing to write.
  */
-export function shownBeside<E extends object, A>(
+export function shownBeside<E extends object, A, M extends boolean = false>(
   extra: E,
-  shown: Written<A, boolean> | undefined,
-): Written<E & { readonly shown: A | undefined }> {
-  return new Written(mint, { ...extra, shown: shown?.answer });
+  shown: Written<A, M> | undefined,
+): Written<E & { readonly shown: A | undefined }, M> {
+  return new Written<E & { readonly shown: A | undefined }, M>(mint, {
+    ...extra,
+    shown: shown?.answer,
+  });
 }
 
 /**

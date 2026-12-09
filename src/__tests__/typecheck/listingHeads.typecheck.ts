@@ -20,6 +20,7 @@ import {
   partsByKind,
   partsOf,
   sections,
+  shownBeside,
   writeEmpty,
   writeListing,
   writeMediumListing,
@@ -180,4 +181,20 @@ export const MEDIUM_AS_TERSE: ListAnswerTable<object, string> = {
     writeMediumListing({ declaration: EMPTY, heads: [], reading: {} }),
   full: () => '',
   raw: () => '',
+};
+
+export const WRAPPED_MEDIUM_AS_TERSE: ListAnswerTable<object, object> = {
+  terse: () =>
+    // @ts-expect-error a medium listing stays medium when wrapped: no terse answer.
+    shownBeside(
+      {},
+      writeMediumListing({ declaration: EMPTY, heads: [], reading: {} }),
+    ),
+  medium: () =>
+    shownBeside(
+      {},
+      writeMediumListing({ declaration: EMPTY, heads: [], reading: {} }),
+    ),
+  full: () => ({}),
+  raw: () => ({}),
 };

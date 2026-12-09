@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     objects), `by_type` (per ADT type: `objects`, `usage_rows`, `unidentified`) and `untyped`
     (the same for records with no type, absent when there is none); the groups add up to the
     top-level counts. A failed read counts nothing; outlines and node listings are unchanged.
-  - The terse text carries the same numbers, written from the same value: `# objects`,
+  - The terse text carries the same numbers, computed by the same counting function: `# objects`,
     `# unidentified`, one `# by_type TYPE …` line per type and `# untyped …`.
   - **Text readers:** `SearchObject` and `GetPackageContents` terse text now opens with these
     `#` lines before the column header, and a search that found nothing answers them instead of

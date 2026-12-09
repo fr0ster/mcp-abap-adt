@@ -2,7 +2,7 @@
   "GetPackageContents one package, a subpackage @terse": {
     "isError": false,
     "parts": [
-      "type\tname\ttech_name\turi\n# package ZPKG\nDEVC/K\tnot loaded by SAP\t\t\nCLAS/OC\tZCL_A\t\t\nDEVC/K\tZSUB\t\t\nPROG/P\t\t\t/sap/bc/adt/programs/programs/nameless"
+      "# objects 3\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\n# by_type DEVC/K objects 1 usage_rows 1 unidentified 0\n# by_type PROG/P objects 1 usage_rows 1 unidentified 0\ntype\tname\ttech_name\turi\n# package ZPKG\nDEVC/K\tnot loaded by SAP\t\t\nCLAS/OC\tZCL_A\t\t\nDEVC/K\tZSUB\t\t\nPROG/P\t\t\t/sap/bc/adt/programs/programs/nameless"
     ]
   },
   "GetPackageContents one package, a subpackage @medium": {
@@ -20,7 +20,7 @@
   "GetPackageContents two packages, one refused @terse": {
     "isError": false,
     "parts": [
-      "# asked ZSUB\ntype\tname\ttech_name\turi\n# package ZSUB\nPROG/P\tZPROG\t\t\n# asked ZGONE\n# error {\"message\":\"Request failed with status code 403\",\"origin\":\"connection\",\"step\":\"read package node structure\",\"status\":403,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/repository/nodestructure\"},\"raw_body\":\"<?xml version=\\\\\"1.0\\\\\" encoding=\\\\\"utf-8\\\\\"?><exc:exception xmlns:exc=\\\\\"http://www.sap.com/abapxml/types/communicationframework\\\\\"><namespace id=\\\\\"com.sap.adt\\\\\"/><type id=\\\\\"ExceptionNotAuthorized\\\\\"/><message lang=\\\\\"EN\\\\\">no authorization</message></exc:exception>\"}"
+      "# asked ZSUB\n# objects 1\n# unidentified 0\n# by_type PROG/P objects 1 usage_rows 1 unidentified 0\ntype\tname\ttech_name\turi\n# package ZSUB\nPROG/P\tZPROG\t\t\n# asked ZGONE\n# error {\"message\":\"Request failed with status code 403\",\"origin\":\"connection\",\"step\":\"read package node structure\",\"status\":403,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/repository/nodestructure\"},\"raw_body\":\"<?xml version=\\\\\"1.0\\\\\" encoding=\\\\\"utf-8\\\\\"?><exc:exception xmlns:exc=\\\\\"http://www.sap.com/abapxml/types/communicationframework\\\\\"><namespace id=\\\\\"com.sap.adt\\\\\"/><type id=\\\\\"ExceptionNotAuthorized\\\\\"/><message lang=\\\\\"EN\\\\\">no authorization</message></exc:exception>\"}"
     ]
   },
   "GetPackageContents two packages, one refused @medium": {
@@ -38,7 +38,7 @@
   "GetPackageContents one package, a subpackage, descriptions @terse": {
     "isError": false,
     "parts": [
-      "type\tname\ttech_name\turi\tdescription\n# package ZPKG\nDEVC/K\tnot loaded by SAP\t\t\t\nCLAS/OC\tZCL_A\t\t\tClass A\nDEVC/K\tZSUB\t\t\tSub\nPROG/P\t\t\t/sap/bc/adt/programs/programs/nameless\t"
+      "# objects 3\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\n# by_type DEVC/K objects 1 usage_rows 1 unidentified 0\n# by_type PROG/P objects 1 usage_rows 1 unidentified 0\ntype\tname\ttech_name\turi\tdescription\n# package ZPKG\nDEVC/K\tnot loaded by SAP\t\t\t\nCLAS/OC\tZCL_A\t\t\tClass A\nDEVC/K\tZSUB\t\t\tSub\nPROG/P\t\t\t/sap/bc/adt/programs/programs/nameless\t"
     ]
   },
   "GetPackageContents one package, a subpackage, descriptions @medium": {
@@ -56,7 +56,7 @@
   "GetPackageContents two packages, one refused, descriptions @terse": {
     "isError": false,
     "parts": [
-      "# asked ZSUB\ntype\tname\ttech_name\turi\tdescription\n# package ZSUB\nPROG/P\tZPROG\t\t\tProgram\n# asked ZGONE\n# error {\"message\":\"Request failed with status code 403\",\"origin\":\"connection\",\"step\":\"read package node structure\",\"status\":403,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/repository/nodestructure\"},\"raw_body\":\"<?xml version=\\\\\"1.0\\\\\" encoding=\\\\\"utf-8\\\\\"?><exc:exception xmlns:exc=\\\\\"http://www.sap.com/abapxml/types/communicationframework\\\\\"><namespace id=\\\\\"com.sap.adt\\\\\"/><type id=\\\\\"ExceptionNotAuthorized\\\\\"/><message lang=\\\\\"EN\\\\\">no authorization</message></exc:exception>\"}"
+      "# asked ZSUB\n# objects 1\n# unidentified 0\n# by_type PROG/P objects 1 usage_rows 1 unidentified 0\ntype\tname\ttech_name\turi\tdescription\n# package ZSUB\nPROG/P\tZPROG\t\t\tProgram\n# asked ZGONE\n# error {\"message\":\"Request failed with status code 403\",\"origin\":\"connection\",\"step\":\"read package node structure\",\"status\":403,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/repository/nodestructure\"},\"raw_body\":\"<?xml version=\\\\\"1.0\\\\\" encoding=\\\\\"utf-8\\\\\"?><exc:exception xmlns:exc=\\\\\"http://www.sap.com/abapxml/types/communicationframework\\\\\"><namespace id=\\\\\"com.sap.adt\\\\\"/><type id=\\\\\"ExceptionNotAuthorized\\\\\"/><message lang=\\\\\"EN\\\\\">no authorization</message></exc:exception>\"}"
     ]
   },
   "GetPackageContents two packages, one refused, descriptions @medium": {
@@ -348,7 +348,7 @@
   "GetWhereUsed one object @terse": {
     "isError": false,
     "parts": [
-      "# total 4\ntype\tname\telement\turi\tusage\n# package ZPKG\nCLAS/OC\tZCL_USER\t\t\t\nPROG/P\tZPROG\t\t\tgradeDirect,includeTest\n# package ZOTHER\nINTF/OI\tZIF_X\t\t\t\nCLAS/OC\t\t\t/sap/bc/adt/oo/classes/nameless\tgradeDirect"
+      "# total 4\n# objects 4\n# unidentified 0\n# by_type CLAS/OC objects 2 usage_rows 2 unidentified 0\n# by_type INTF/OI objects 1 usage_rows 1 unidentified 0\n# by_type PROG/P objects 1 usage_rows 1 unidentified 0\ntype\tname\telement\turi\tusage\n# package ZPKG\nCLAS/OC\tZCL_USER\t\t\t\nPROG/P\tZPROG\t\t\tgradeDirect,includeTest\n# package ZOTHER\nINTF/OI\tZIF_X\t\t\t\nCLAS/OC\t\t\t/sap/bc/adt/oo/classes/nameless\tgradeDirect"
     ]
   },
   "GetWhereUsed one object @medium": {
@@ -366,7 +366,7 @@
   "GetWhereUsed two objects, one refused @terse": {
     "isError": false,
     "parts": [
-      "# object CLAS/OC ZCL_X\n# total 4\ntype\tname\telement\turi\tusage\n# package ZPKG\nCLAS/OC\tZCL_USER\t\t\t\nPROG/P\tZPROG\t\t\tgradeDirect,includeTest\n# package ZOTHER\nINTF/OI\tZIF_X\t\t\t\nCLAS/OC\t\t\t/sap/bc/adt/oo/classes/nameless\tgradeDirect\n# object CLAS/OC ZCL_GONE\n# error {\"message\":\"Request failed with status code 403\",\"origin\":\"connection\",\"step\":\"read where-used\",\"status\":403,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/repository/informationsystem/usageReferences?uri=%2Fsap%2Fbc%2Fadt%2Foo%2Fclasses%2Fzcl_gone\"},\"raw_body\":\"<?xml version=\\\\\"1.0\\\\\" encoding=\\\\\"utf-8\\\\\"?><exc:exception xmlns:exc=\\\\\"http://www.sap.com/abapxml/types/communicationframework\\\\\"><namespace id=\\\\\"com.sap.adt\\\\\"/><type id=\\\\\"ExceptionNotAuthorized\\\\\"/><message lang=\\\\\"EN\\\\\">no authorization</message></exc:exception>\"}"
+      "# object CLAS/OC ZCL_X\n# total 4\n# objects 4\n# unidentified 0\n# by_type CLAS/OC objects 2 usage_rows 2 unidentified 0\n# by_type INTF/OI objects 1 usage_rows 1 unidentified 0\n# by_type PROG/P objects 1 usage_rows 1 unidentified 0\ntype\tname\telement\turi\tusage\n# package ZPKG\nCLAS/OC\tZCL_USER\t\t\t\nPROG/P\tZPROG\t\t\tgradeDirect,includeTest\n# package ZOTHER\nINTF/OI\tZIF_X\t\t\t\nCLAS/OC\t\t\t/sap/bc/adt/oo/classes/nameless\tgradeDirect\n# object CLAS/OC ZCL_GONE\n# error {\"message\":\"Request failed with status code 403\",\"origin\":\"connection\",\"step\":\"read where-used\",\"status\":403,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/repository/informationsystem/usageReferences?uri=%2Fsap%2Fbc%2Fadt%2Foo%2Fclasses%2Fzcl_gone\"},\"raw_body\":\"<?xml version=\\\\\"1.0\\\\\" encoding=\\\\\"utf-8\\\\\"?><exc:exception xmlns:exc=\\\\\"http://www.sap.com/abapxml/types/communicationframework\\\\\"><namespace id=\\\\\"com.sap.adt\\\\\"/><type id=\\\\\"ExceptionNotAuthorized\\\\\"/><message lang=\\\\\"EN\\\\\">no authorization</message></exc:exception>\"}"
     ]
   },
   "GetWhereUsed two objects, one refused @medium": {

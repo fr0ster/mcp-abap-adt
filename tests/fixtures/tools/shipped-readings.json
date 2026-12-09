@@ -85,7 +85,7 @@
   },
   "SearchObject read-package-quick-search-mask @terse": {
     "isError": false,
-    "text": "name\ttype\tdescription\tpackage\nTEST_MCP_SHR_PKG\tDEVC/K\tShared test dependencies package\tTEST_MCP_SHR_PKG",
+    "text": "# objects 1\n# unidentified 0\n# by_type DEVC/K objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\nTEST_MCP_SHR_PKG\tDEVC/K\tShared test dependencies package\tTEST_MCP_SHR_PKG",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -113,7 +113,7 @@
   },
   "SearchObject two hits @terse": {
     "isError": false,
-    "text": "name\ttype\tdescription\tpackage\nZCL_ONE\tCLAS/OC\tone & only\tZPKG\nZENH_TWO\tENHO/XHH\t\t",
+    "text": "# objects 2\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\n# by_type ENHO/XHH objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\nZCL_ONE\tCLAS/OC\tone & only\tZPKG\nZENH_TWO\tENHO/XHH\t\t",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -141,7 +141,7 @@
   },
   "SearchObject no hit @terse": {
     "isError": false,
-    "text": "",
+    "text": "# objects 0\n# unidentified 0",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -169,7 +169,7 @@
   },
   "SearchObject cloud read-package-quick-search-mask @terse": {
     "isError": false,
-    "text": "name\ttype\tdescription\tpackage\nTEST_MCP_SHR_PKG\tDEVC/K\tShared test dependencies package\tTEST_MCP_SHR_PKG",
+    "text": "# objects 1\n# unidentified 0\n# by_type DEVC/K objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\nTEST_MCP_SHR_PKG\tDEVC/K\tShared test dependencies package\tTEST_MCP_SHR_PKG",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -197,7 +197,7 @@
   },
   "SearchObject cloud two hits @terse": {
     "isError": false,
-    "text": "name\ttype\tdescription\tpackage\nZCL_ONE\tCLAS/OC\tone & only\tZPKG\nZENH_TWO\tENHO/XHH\t\t",
+    "text": "# objects 2\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\n# by_type ENHO/XHH objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\nZCL_ONE\tCLAS/OC\tone & only\tZPKG\nZENH_TWO\tENHO/XHH\t\t",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -225,7 +225,7 @@
   },
   "SearchObject cloud no hit @terse": {
     "isError": false,
-    "text": "",
+    "text": "# objects 0\n# unidentified 0",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -253,7 +253,7 @@
   },
   "SearchObject cloud a numeric character reference @terse": {
     "isError": false,
-    "text": "name\ttype\tdescription\tpackage\nZCL_AMP\tCLAS/OC\tthis & that\tZPKG",
+    "text": "# objects 1\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\nZCL_AMP\tCLAS/OC\tthis & that\tZPKG",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -281,7 +281,7 @@
   },
   "SearchObject a numeric character reference @terse": {
     "isError": false,
-    "text": "name\ttype\tdescription\tpackage\nZCL_AMP\tCLAS/OC\tthis & that\tZPKG",
+    "text": "# objects 1\n# unidentified 0\n# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0\nname\ttype\tdescription\tpackage\nZCL_AMP\tCLAS/OC\tthis & that\tZPKG",
     "requests": [
       "GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*"
     ]
@@ -821,7 +821,7 @@
   },
   "GetWhereUsed read-where-used-list-structure--01 @terse": {
     "isError": false,
-    "text": "# total 1\ntype\tname\telement\turi\tusage\n# package ZMCP_SHR_PKG\nBDEF/BDO\tZMCP_SHR_I_ROOT\t\t\t",
+    "text": "# total 1\n# objects 1\n# unidentified 0\n# by_type BDEF/BDO objects 1 usage_rows 1 unidentified 0\ntype\tname\telement\turi\tusage\n# package ZMCP_SHR_PKG\nBDEF/BDO\tZMCP_SHR_I_ROOT\t\t\t",
     "requests": [
       "POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=%2Fsap%2Fbc%2Fadt%2Fddic%2Fstructures%2Fzmcp_shr_stru"
     ]
@@ -989,7 +989,7 @@
   },
   "GetPackageContents a root SAP could not load @terse": {
     "isError": false,
-    "text": "type\tname\ttech_name\turi\n# package ZPKG\nDEVC/K\tnot loaded by SAP\t\t",
+    "text": "# objects 0\n# unidentified 0\ntype\tname\ttech_name\turi\n# package ZPKG\nDEVC/K\tnot loaded by SAP\t\t",
     "requests": [
       "POST /sap/bc/adt/repository/nodestructure"
     ]
@@ -1049,7 +1049,7 @@
   },
   "GetPackageContents a subpackage node SAP could not load @terse": {
     "isError": false,
-    "text": "type\tname\ttech_name\turi\n# package ZPKG\nDEVC/K\tnot loaded by SAP\t\t",
+    "text": "# objects 0\n# unidentified 0\ntype\tname\ttech_name\turi\n# package ZPKG\nDEVC/K\tnot loaded by SAP\t\t",
     "requests": [
       "POST /sap/bc/adt/repository/nodestructure",
       "POST /sap/bc/adt/repository/nodestructure"
@@ -1117,7 +1117,7 @@
   },
   "GetPackageContents two objects SAP listed without a name @terse": {
     "isError": false,
-    "text": "type\tname\ttech_name\turi\n# package ZPKG\nTABL/DT\t\t\t/sap/bc/adt/ddic/tables/a\nTABL/DT\t\t\t/sap/bc/adt/ddic/tables/b",
+    "text": "# objects 2\n# unidentified 0\n# by_type TABL/DT objects 2 usage_rows 2 unidentified 0\ntype\tname\ttech_name\turi\n# package ZPKG\nTABL/DT\t\t\t/sap/bc/adt/ddic/tables/a\nTABL/DT\t\t\t/sap/bc/adt/ddic/tables/b",
     "requests": [
       "POST /sap/bc/adt/repository/nodestructure"
     ]
@@ -1145,7 +1145,7 @@
   },
   "GetPackageContents a subpackage SAP listed without a name @terse": {
     "isError": false,
-    "text": "type\tname\ttech_name\turi\n# package ZPKG\nDEVC/K\tZSUB\t\t\nDEVC/K\t\t\t/sap/bc/adt/packages/nameless\n# package ZSUB\nPROG/P\tZP_IN_SUB\t\t",
+    "text": "# objects 3\n# unidentified 0\n# by_type DEVC/K objects 2 usage_rows 2 unidentified 0\n# by_type PROG/P objects 1 usage_rows 1 unidentified 0\ntype\tname\ttech_name\turi\n# package ZPKG\nDEVC/K\tZSUB\t\t\nDEVC/K\t\t\t/sap/bc/adt/packages/nameless\n# package ZSUB\nPROG/P\tZP_IN_SUB\t\t",
     "requests": [
       "POST /sap/bc/adt/repository/nodestructure",
       "POST /sap/bc/adt/repository/nodestructure"

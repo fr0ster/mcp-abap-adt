@@ -486,87 +486,18 @@ jobs:
       - name: Security audit (moderate+)
         run: npm audit --audit-level=moderate
 
-      # All nineteen packages. 10.0.0 split them: the repository root is
-      # `@mcp-abap-adt/lib` and `server/` is `@mcp-abap-adt/core`, which is the
-      # one carrying the `mcp-abap-adt` binary. `npm pack` at the root produces
-      # `mcp-abap-adt-lib-*.tgz`, so the install step below looked for a file
-      # this job had never created and failed on every run since the split.
-      # 14.0.0 added `compact`, `compact-readonly` (since 19.0.0
-      # `compact-readonly-entries`) and `compact-modify`, which
-      # this step did not pack — a compact package that could not be created
-      # or installed reached the release unseen. `http` and `sse` are packages
-      # of their own, not `core`'s dependencies; they are packed so that every
-      # package of the release is created and installed here, and so that the
-      # install asks the registry for none of the release's own packages.
-      # 19.2.0 added `server-runtime`, which every binary package depends on:
-      # without its tarball here the install would take it from the registry.
-      - name: Verify the packages can be created
+      # All nineteen packages, packed for the images below
+      # (check-images.mjs --tarballs). That each package packs and installs,
+      # every sibling resolved to the tarball built here, and that each of
+      # the twelve bins answers --version and --help from the installed tree
+      # are the install tests' (`npm run test:install` in the Ubuntu / Node
+      # 22 cell: installMatrix.test.ts packs all nineteen and installs them in
+      # every layout, its lockfile check refusing a sibling the registry
+      # supplied; binSmoke.test.ts runs every bin), not this job's.
+      - name: Pack the packages for the images
         run: |
           npm pack
           npm pack ./background-runs-memory ./script-runs ./responsible-rules ./compact-readonly-entries ./compact-modify ./server-runtime ./http ./sse ./server ./compact ./compact-http ./compact-sse ./core-ro ./http-ro ./sse-ro ./compact-ro ./compact-http-ro ./compact-sse-ro
-
-      # **Both tarballs in one install, or this step cannot pass a release.**
-      # `core` depends on `lib` by range, so installing the core tarball alone
-      # sends npm to the registry for `@mcp-abap-adt/lib@^11.0.0` — a version
-      # that does not exist yet, because publishing happens after this.
-      # `ETARGET: No matching version found` is the shape of that, and it is
-      # guaranteed on any pull request that raises the major. Naming both as
-      # top-level requests lets the sibling tarball satisfy the range, which
-      # is also the arrangement a consumer ends up with once both are on npm.
-      #
-      # Installed locally rather than globally: a global install needs the
-      # runner's permissions for nothing this check is about, and the point is
-      # that the binary the package declares runs at all.
-      - name: Test package installation (Unix)
-        run: |
-          mkdir -p /tmp/install-check && cd /tmp/install-check
-          npm init -y > /dev/null
-          npm install --ignore-scripts --no-audit --no-fund "$GITHUB_WORKSPACE"/mcp-abap-adt-*.tgz
-          # **Did `core` accept the `lib` we just built, or fetch another
-          # one?** Not "are the versions equal" — they need not be, and this
-          # repository has shipped lib 10.1.0 and 10.2.0 against an unchanged
-          # core 10.0.1. What must not happen is `core` silently resolving a
-          # DIFFERENT lib from the registry because its declared range does
-          # not accept ours: the install still succeeds, the binary still
-          # runs, and nobody is told. npm shows it in the tree — a dependency
-          # a top-level package cannot satisfy is installed nested under the
-          # one that wanted it.
-          #
-          # Measured both ways before this was written: core requiring
-          # `^11.0.0` beside lib 11.0.0 leaves no nested copy, and the same
-          # core requiring `^10.0.0` pulls lib 10.2.0 into
-          # `core/node_modules/`.
-          #
-          # `readFileSync`, not `require`: a package's `exports` map does not
-          # offer `./package.json`, so requiring that subpath is
-          # ERR_PACKAGE_PATH_NOT_EXPORTED.
-          # The same question for every sibling a package of this repository
-          # depends on, or takes as a peer (lib, background-runs-memory, script-runs and
-          # responsible-rules are peers of the packages below the binaries): a
-          # nested copy is one the registry supplied instead.
-          node -e "const {readFileSync,existsSync}=require('node:fs');
-            const nm='node_modules/@mcp-abap-adt/';
-            const pkg=n=>JSON.parse(readFileSync(nm+n+'/package.json','utf8'));
-            const ours=['lib','background-runs-memory','script-runs','responsible-rules','server-runtime','http','sse','core','compact','compact-http','compact-sse','compact-readonly-entries','compact-modify','core-ro','http-ro','sse-ro','compact-ro','compact-http-ro','compact-sse-ro'];
-            let bad=0;
-            for (const p of ours) for (const [d,range] of Object.entries({...pkg(p).peerDependencies,...pkg(p).dependencies})) {
-              const n=d.replace('@mcp-abap-adt/','');
-              if (!ours.includes(n)) continue;
-              if (existsSync(nm+p+'/node_modules/@mcp-abap-adt/'+n)) {
-                console.error(p+' did not accept the '+n+' built here ('+pkg(n).version+'): its range is '+range+', and npm nested another copy.');
-                bad=1;
-              }
-            }
-            if (bad) process.exit(1);
-            console.log(ours.map(p=>p+' '+pkg(p).version).join(', ')+': every sibling is the one built here');"
-          # The twelve bins: each answers its version and its help.
-          for bin in mcp-abap-adt mcp-abap-adt-http mcp-abap-adt-sse \
-            mcp-abap-adt-compact mcp-abap-adt-compact-http mcp-abap-adt-compact-sse \
-            mcp-abap-adt-ro mcp-abap-adt-http-ro mcp-abap-adt-sse-ro \
-            mcp-abap-adt-compact-ro mcp-abap-adt-compact-http-ro mcp-abap-adt-compact-sse-ro; do
-            ./node_modules/.bin/$bin --version
-            ./node_modules/.bin/$bin --help
-          done
 
       # The script runner from a clean install (spec 3.6), once per full run:
       # lib, script-runs and one launcher packed from this checkout and

@@ -32,14 +32,6 @@ const read = (workflow: string): string[] =>
     /\r?\n/,
   );
 
-/** Each package directory's npm name, without the scope. */
-const nameOf = (dir: string): string =>
-  (
-    JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8')) as {
-      name: string;
-    }
-  ).name.replace('@mcp-abap-adt/', '');
-
 const sorted = (items: Iterable<string>): string[] => [...items].sort();
 
 /** The directories the `npm pack` lines pack; a bare `npm pack` is the root. */
@@ -53,17 +45,6 @@ function packed(lines: string[]): string[] {
     for (const arg of args) dirs.push(arg.replace(/^\.\//, ''));
   }
   return dirs;
-}
-
-/** The names in the install step's `const ours=[...]`. */
-function ours(lines: string[]): string[] {
-  const found = lines.filter((line) => line.includes('const ours=['));
-  assert.equal(found.length, 1);
-  const list = (found[0] as string).split('const ours=[')[1]?.split(']')[0];
-  return (list ?? '')
-    .split(',')
-    .map((item) => item.trim().replace(/^'|'$/g, ''))
-    .filter((item) => item !== '');
 }
 
 /** The directories of `run: npm --prefix <dir> run <script>` steps. */
@@ -98,10 +79,16 @@ for (const file of TESTING) {
       assert.equal(new Set(dirs).size, dirs.length);
     });
 
-    it("checks each of them in the install step's nested-copy list", () => {
-      const names = ours(lines);
-      assert.deepStrictEqual(sorted(names), sorted(RELEASE_DIRS.map(nameOf)));
-      assert.equal(new Set(names).size, names.length);
+    it("installs none of the tarballs: that is the install tests' (test:install)", () => {
+      // installMatrix.test.ts and binSmoke.test.ts pack and install every
+      // package of RELEASE_DIRS and run the bins; the packs here feed the
+      // images alone.
+      assert.deepStrictEqual(
+        lines.filter(
+          (line) => line.includes('.tgz') && line.includes('npm install'),
+        ),
+        [],
+      );
     });
 
     it('lints each of them: the root its src, every other package its own', () => {
@@ -278,11 +265,15 @@ const whenKind = (kind: string): string =>
 /** The step conditions a matrix cell may carry: only the macOS crash report. */
 const MATRIX_STEP_CONDITIONS = ["if: failure() && runner.os == 'macOS'"];
 
-/** The release work, once per full run, in release-checks. */
+/**
+ * The release work, once per full run, in release-checks. Packing and
+ * installing the release and running its bins are the install tests'
+ * (`npm run test:install` in the Ubuntu / Node 22 cell): release-checks packs
+ * only for the images.
+ */
 const ONCE_STEPS = [
   'Security audit (moderate+)',
-  'Verify the packages can be created',
-  'Test package installation (Unix)',
+  'Pack the packages for the images',
   'Run a script from a packed install',
   'Build and check the Docker images',
 ];
@@ -522,13 +513,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     const text = matrixJob
       .filter((line) => !line.trim().startsWith('#'))
       .join('\n');
-    for (const once of [
-      'npm audit',
-      'npm pack',
-      'check-images',
-      'install-check',
-      ...ONCE_STEPS,
-    ])
+    for (const once of ['npm audit', 'npm pack', 'check-images', ...ONCE_STEPS])
       assert.ok(!text.includes(once), once);
   });
 
@@ -564,7 +549,7 @@ describe('CI runs every job and every cell, whenever it runs', () => {
     );
   });
 
-  it('does the release work once, in release-checks: audit, pack, install, images', () => {
+  it('does the release work once, in release-checks: audit, pack for the images, a packed script run, images', () => {
     const job = jobLines(lines, 'release-checks');
     assert.deepStrictEqual(stepNames(job), [
       'Checkout code',
@@ -968,9 +953,8 @@ for (const file of TESTING) {
     });
 
     it('runs no install script in any install, a run block line included', () => {
-      // The tarball install in /tmp/install-check is outside the checkout and
-      // its .npmrc, so only the flag keeps a dependency's script from running.
-      // A release's notes (`body: |`) are text for its readers, not commands.
+      // An install outside the checkout is outside its .npmrc, so only the
+      // flag keeps a dependency's script from running. A release's notes (`body: |`) are text for its readers, not commands.
       const commands: string[] = [];
       let body = -1;
       for (const line of lines) {
@@ -982,10 +966,7 @@ for (const file of TESTING) {
       const installs = commands
         .map((line) => line.trim().replace(/^run:\s*/, ''))
         .filter((line) => /^npm (ci|install|i)(\s|$)/.test(line));
-      assert.equal(
-        installs.some((line) => line.startsWith('npm install')),
-        true,
-      );
+      assert.ok(installs.length > 0);
       assert.deepStrictEqual(
         installs.filter((line) => !line.includes('--ignore-scripts')),
         [],

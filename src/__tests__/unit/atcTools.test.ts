@@ -44,6 +44,7 @@ import { ATC_OBJECT_TYPES } from '../../lib/adtProjections';
 import { defineTool } from '../../lib/handlers/interfaces';
 import {
   findingsText,
+  PRIORITY_HEAD,
   parseAtcWorklist,
 } from '../../lib/strategies/atcFindings';
 import { declareSystemKind } from '../../lib/systemKind';
@@ -810,7 +811,11 @@ describe('the two readers', () => {
       check: 'Extended check',
       message: 'unused',
     });
-    const rows = findingsText([], [], {}, [at(9, 0), at(10, 0), at(9, 4)])
+    const rows = findingsText([PRIORITY_HEAD], [], {}, [
+      at(9, 0),
+      at(10, 0),
+      at(9, 4),
+    ])
       .answer.split('\n')
       .slice(1);
     assert.equal(new Set(rows).size, 3, rows.join('\n'));

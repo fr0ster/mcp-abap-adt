@@ -46,7 +46,7 @@ export const ATC_RESULT_HEADS = [
   headShape('objects_checked', 'how many objects it covered'),
   headShape('finding_count', 'how many findings there are'),
   PRIORITY_HEAD,
-];
+] as const;
 
 export const TOOL_DEFINITION = {
   name: 'GetATCResult',

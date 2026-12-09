@@ -50,7 +50,7 @@ export const ATC_FINDINGS_HEADS = [
     'what an empty worklist means, while the run is still filling it',
   ),
   PRIORITY_HEAD,
-];
+] as const;
 
 export const TOOL_DEFINITION = {
   name: 'GetATCFindings',

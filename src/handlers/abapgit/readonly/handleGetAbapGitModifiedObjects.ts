@@ -22,6 +22,7 @@ import {
 } from '../../../lib/abapGit/client';
 import {
   ABAPGIT_DETAIL_SHAPE,
+  MODIFIED_LISTING,
   MODIFIED_OBJECTS_ANSWERS,
 } from '../../../lib/abapGit/formats';
 import { purpose, toolDescription } from '../../../lib/description';
@@ -31,6 +32,7 @@ import { detailOf, levelOf } from '../../../lib/strategies/detail';
 
 export const TOOL_DEFINITION = {
   name: 'GetAbapGitModifiedObjects',
+  listing: MODIFIED_LISTING,
   available_in: ['cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

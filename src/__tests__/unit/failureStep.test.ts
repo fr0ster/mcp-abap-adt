@@ -197,7 +197,7 @@ describe('a refusal is not swallowed', () => {
     assert.deepStrictEqual(JSON.parse(result.content[0].text), []);
   });
 
-  it('GetEnhancements: a refused includes walk is the method error with its step, not an empty list', async () => {
+  it('GetEnhancements: a refused includes walk answers the method error with its step, not an empty list or a partial one', async () => {
     fakeClient = fakeClientOf({ fetchNodeStructure: async () => forbidden() });
     const connection = {
       async makeAdtRequest() {
@@ -211,9 +211,12 @@ describe('a refusal is not swallowed', () => {
       { connection, logger: undefined } as any,
       { object_name: 'ZPROG', object_type: 'program', include_nested: true },
     );
-    const body = JSON.parse(result.content[0].text);
-    assert.equal(body.partial_result, true);
-    assert.deepStrictEqual(body.error, expectedPayload('read node structure'));
+    // The whole result or an error: no partial result beside it.
+    assert.equal(result.isError, true);
+    assert.deepStrictEqual(
+      JSON.parse(result.content[0].text),
+      expectedPayload('read node structure'),
+    );
   });
 
   it('SearchSource: a refused source read is skipped by owner decision (DO17): nothing is yielded', async () => {

@@ -35,7 +35,12 @@ import { XMLParser } from 'fast-xml-parser';
 import {
   about,
   type Column,
+  type Head,
+  type HeadShape,
   headShape,
+  type LabelOf,
+  type ListedMark,
+  type ListingDeclaration,
   type RowSchemas,
   rows,
   type Written,
@@ -180,21 +185,30 @@ export const PRIORITY_HEAD = headShape(
  * priority as `priority N count` lines), then a row per finding — every
  * finding, by the listing writer.
  */
-export function findingsText(
-  heads: readonly { head: string; value?: string | undefined }[],
+export function findingsText<
+  const H extends readonly [...HeadShape[], typeof PRIORITY_HEAD],
+>(
+  // The priority head is always written: it closes the declared heads, by
+  // type; the declaration itself is the writer's.
+  declaration: { readonly heads: H } & ListingDeclaration<
+    { findings: readonly AtcFindingFull[] },
+    LabelOf<H>
+  > &
+    ListedMark,
+  heads: readonly Head<Exclude<LabelOf<H>, typeof PRIORITY_HEAD.label>>[],
   byPriority: Record<string, number>,
   findings: readonly AtcFindingFull[],
 ): Written<string> {
   return writeListing({
+    declaration,
     heads: [
       ...heads,
       ...Object.entries(byPriority).map(([priority, count]) => ({
-        head: 'priority',
+        head: PRIORITY_HEAD.label,
         value: `${priority} ${count}`,
       })),
     ],
     reading: { findings },
-    lists: FINDINGS_LISTS,
   });
 }
 

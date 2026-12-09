@@ -23,6 +23,13 @@ import type { CompactObjectType } from './compactObjectTypes';
  */
 export type CompactHandler = HandlerEntry['call'];
 
+/**
+ * A route with the tool it calls: that tool's definition — what its answer
+ * is, its `listing` among it — and the call. A route that fixes arguments
+ * calls its tool with them and carries that tool's definition still.
+ */
+export type CompactRoute = Pick<HandlerEntry, 'toolDefinition' | 'call'>;
+
 export type CompactRouterMap = Record<
   CompactObjectType,
   Partial<Record<CompactCrudOperation, CompactHandler>>

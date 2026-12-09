@@ -519,7 +519,7 @@ async function scanned(answer: 'objects' | 'lines' | 'snippets') {
 for (const answer of ['objects', 'lines', 'snippets'] as const) {
   SINGLE[`SearchSource rows at ${answer}`] = async () => ({
     isError: false,
-    parts: [searchSourceRows(await scanned(answer)).answer],
+    parts: [searchSourceRows(await scanned(answer), answer).answer],
   });
 }
 

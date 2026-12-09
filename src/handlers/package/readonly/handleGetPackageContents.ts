@@ -19,14 +19,21 @@ import {
 import {
   about,
   type Column,
+  declared,
   entries,
   type Head,
+  headShape,
   jsonText,
+  type LabelOf,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
+  OBJECT_COUNT_HEADS,
   objectCountHeads,
+  opensWith,
   rows,
   sections,
+  terseListing,
   type Written,
   wireAnswer,
   writeJsonList,
@@ -131,10 +138,82 @@ export const CONTENTS_LISTS = {
   bare: { items: contentsRows(false) },
 } as const;
 
+/**
+ * A list call's lists: each package asked a section under its `# asked`
+ * line, its count heads or its failure, then its objects.
+ */
+function contentsSections(descriptions: boolean) {
+  return {
+    parts: sections(
+      'parts',
+      (part: ContentsPart) => [
+        { head: 'asked' as const, value: part.name },
+        ...(part.error === undefined
+          ? []
+          : [{ head: 'error' as const, value: JSON.stringify(part.error) }]),
+        ...contentsCounts(part, descriptions),
+      ],
+      CONTENTS_LISTS[descriptions ? 'described' : 'bare'],
+      opensWith(headShape('asked', 'the package asked'), [
+        headShape('error', 'what SAP answered when it refused the walk'),
+        ...OBJECT_COUNT_HEADS,
+      ]),
+    ),
+  };
+}
+
+/** {@link contentsSections} with and without descriptions. */
+const CONTENTS_LIST_CALL_LISTS = {
+  described: contentsSections(true),
+  bare: contentsSections(false),
+} as const;
+
+/** One package's listing, with descriptions and without: its count heads and its objects. */
+const CONTENTS_DECLARATIONS = {
+  described: { heads: OBJECT_COUNT_HEADS, lists: CONTENTS_LISTS.described },
+  bare: { heads: OBJECT_COUNT_HEADS, lists: CONTENTS_LISTS.bare },
+} as const;
+
+/** A list call's listing, with descriptions and without: a section per package. */
+const CONTENTS_LIST_CALL_DECLARATIONS = {
+  described: { heads: [], lists: CONTENTS_LIST_CALL_LISTS.described },
+  bare: { heads: [], lists: CONTENTS_LIST_CALL_LISTS.bare },
+} as const;
+
 const PACKAGE_CODE = 'DEVC/K' satisfies AdtTypeCode;
 
 export const TOOL_DEFINITION = {
   name: 'GetPackageContents',
+  listing: listingModes({
+    described: {
+      when: [
+        { argument: 'package_name', stated: true },
+        { argument: 'include_descriptions', equals: true, default: false },
+      ],
+      declaration: CONTENTS_DECLARATIONS.described,
+    },
+    bare: {
+      when: [
+        { argument: 'package_name', stated: true },
+        { argument: 'include_descriptions', equals: false, default: false },
+      ],
+      declaration: CONTENTS_DECLARATIONS.bare,
+    },
+    listCallDescribed: {
+      when: [
+        { argument: 'package_name', stated: false },
+        { argument: 'include_descriptions', equals: true, default: false },
+      ],
+      declaration: CONTENTS_LIST_CALL_DECLARATIONS.described,
+    },
+    listCallBare: {
+      when: [
+        { argument: 'package_name', stated: false },
+        { argument: 'include_descriptions', equals: false, default: false },
+      ],
+      declaration: CONTENTS_LIST_CALL_DECLARATIONS.bare,
+    },
+  }),
   outputSchema: PackageContentsSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
@@ -164,7 +243,7 @@ interface ContentsRead {
 }
 
 /** One package asked: its name, and its walk's objects or the walk's failure. */
-interface ContentsPart {
+export interface ContentsPart {
   readonly name: string;
   readonly items?: readonly WalkedItem[] | undefined;
   readonly error?: FailureEntry | undefined;
@@ -245,6 +324,7 @@ function contentsRows(descriptions: boolean) {
       groups: [
         {
           label: 'package',
+          means: 'the package its objects are in',
           of: (item: WalkedItem) => item.packageName ?? '',
           mode: 'gathered',
         },
@@ -285,7 +365,10 @@ function contentsRecords(part: ContentsPart, descriptions: boolean) {
 }
 
 /** A part's count heads: none for a failed walk. */
-function contentsCounts(part: ContentsPart, descriptions: boolean): Head[] {
+function contentsCounts(
+  part: ContentsPart,
+  descriptions: boolean,
+): Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[] {
   const { totals } = contentsRecords(part, descriptions);
   return totals === undefined ? [] : objectCountHeads(totals);
 }
@@ -349,28 +432,22 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
     if (read.single) {
       const part = onlyPart(read);
       return writeListing({
+        declaration:
+          TOOL_DEFINITION.listing[declared][
+            read.descriptions ? 'described' : 'bare'
+          ],
         // The count heads from the structured totals' own value.
         heads: contentsCounts(part, read.descriptions),
         reading: part,
-        lists: CONTENTS_LISTS[read.descriptions ? 'described' : 'bare'],
       });
     }
     return writeListing({
+      declaration:
+        TOOL_DEFINITION.listing[declared][
+          read.descriptions ? 'listCallDescribed' : 'listCallBare'
+        ],
       heads: [],
       reading: { parts: partsOf(read) } satisfies ContentsParts,
-      lists: {
-        parts: sections(
-          'parts',
-          (part: ContentsPart): Head[] => [
-            { head: 'asked', value: part.name },
-            ...(part.error === undefined
-              ? []
-              : [{ head: 'error', value: JSON.stringify(part.error) }]),
-            ...contentsCounts(part, read.descriptions),
-          ],
-          CONTENTS_LISTS[read.descriptions ? 'described' : 'bare'],
-        ),
-      },
     });
   },
   medium: (read) =>

@@ -40,15 +40,19 @@ import {
   about,
   answerAt,
   type Column,
+  declared,
   entries,
+  family,
   headShape,
   type JsonSchemas,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
   member,
   omitted,
   type RowSchemas,
   rows,
+  terseListing,
   values,
   writeJson,
   writeListing,
@@ -116,6 +120,13 @@ export const OUTLINE_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectOutline',
+  listing: listingModes({
+    outline: {
+      when: [{ argument: 'view', given: false }],
+      // The tool's listing states no source value: none is shown.
+      declaration: family({ heads: OUTLINE_HEADS }, outlineLists, undefined),
+    },
+  }),
   outputSchema: GetObjectOutlineSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
@@ -143,7 +154,7 @@ interface AnsweredLink {
 }
 
 /** A component as answered, its children in document order. */
-interface AnsweredComponent {
+export interface AnsweredComponent {
   name: string;
   type: string;
   visibility?: string;
@@ -336,7 +347,12 @@ function outlineSchemas(source: string | undefined): {
   return { columns, below };
 }
 
-/** The lists an outline's listing writes: what its description states. */
+/**
+ * The lists an outline's listing writes: its components' tree, a
+ * component's source cell written where it differs from `source` (the
+ * include the `# source` line names; none for the tool's listing, which
+ * states no value).
+ */
 export function outlineLists(
   source: string | undefined,
 ): RowSchemas<{ tree: AnsweredComponent[] }> {
@@ -376,12 +392,14 @@ function outlineAnswers(
       if (root === undefined) return writeWhole({ document });
       const source = definitionOf(root)?.source;
       return writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].outline(source),
         heads: [
-          { head: 'object', value: `${objectType} ${objectName}` },
-          ...(source === undefined ? [] : [{ head: 'source', value: source }]),
+          { head: 'object' as const, value: `${objectType} ${objectName}` },
+          ...(source === undefined
+            ? []
+            : [{ head: 'source' as const, value: source }]),
         ],
         reading: { tree: [root] },
-        lists: outlineLists(source),
       });
     },
     // Every component with its links (the reading's own tree, every

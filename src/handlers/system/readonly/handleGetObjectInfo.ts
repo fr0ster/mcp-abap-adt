@@ -33,14 +33,20 @@ import {
 } from '../../../lib/description';
 import {
   about,
+  byListing,
   type Column,
   cellsOf,
+  declared,
   type Head,
+  headShape,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
+  opensWith,
   partsOf,
   type RowSchemas,
   rows,
+  terseListing,
   wireAnswer,
   writeListing,
   writeWhole,
@@ -184,21 +190,6 @@ function schemaOn(variant: RuleVariant) {
     z.object(FIELDS).superRefine(rules),
   );
 }
-
-export const TOOL_DEFINITION = {
-  name: 'GetObjectInfo',
-  available_in: ['onprem', 'cloud'] as const,
-  ...onEveryVariant(
-    toolDescription({
-      tag: 'read-only',
-      purpose: purpose(
-        'Reads the repository browser of a package, class, program, function group or other repository object, with descriptions and packages when asked.',
-      ),
-      notes: [longRunning],
-    }),
-    schemaOn,
-  ),
-} as const;
 
 interface TreeNode {
   OBJECT_TYPE: string;
@@ -904,6 +895,62 @@ function infoTreeSchemas(): RowSchemas<TreeNode> {
 /** The lists below a tree's own row. */
 export const OBJECT_INFO_LISTS = infoTreeSchemas();
 
+/** An object's tree: its own row, then every node below it at its depth. */
+const OBJECT_INFO_DECLARATION = {
+  heads: [],
+  root: { columns: INFO_COLUMNS },
+  lists: OBJECT_INFO_LISTS,
+};
+
+/** A list call's lists: each object asked a part, its tree or its failure. */
+const OBJECT_INFO_LIST_CALL_LISTS = {
+  asked: partsOf(
+    'asked',
+    ({ asked, failed }: AskedInfo) => [
+      { head: 'asked' as const, value: asked },
+      ...(failed === undefined
+        ? []
+        : [{ head: 'error' as const, value: JSON.stringify(failed.error) }]),
+    ],
+    'tree',
+    byListing(OBJECT_INFO_DECLARATION, () => []),
+    opensWith(headShape('asked', 'the object asked'), [
+      headShape('error', 'what SAP answered when its read failed'),
+    ]),
+  ),
+};
+
+/** A list call's listing: no heads of its own, a part per object. */
+const OBJECT_INFO_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: OBJECT_INFO_LIST_CALL_LISTS,
+};
+
+export const TOOL_DEFINITION = {
+  name: 'GetObjectInfo',
+  listing: listingModes({
+    objectInfo: {
+      when: [{ argument: 'objects', stated: false }],
+      declaration: OBJECT_INFO_DECLARATION,
+    },
+    objectInfoListCall: {
+      when: [{ argument: 'objects', stated: true }],
+      declaration: OBJECT_INFO_LIST_CALL_DECLARATION,
+    },
+  }),
+  available_in: ['onprem', 'cloud'] as const,
+  ...onEveryVariant(
+    toolDescription({
+      tag: 'read-only',
+      purpose: purpose(
+        'Reads the repository browser of a package, class, program, function group or other repository object, with descriptions and packages when asked.',
+      ),
+      notes: [longRunning],
+    }),
+    schemaOn,
+  ),
+} as const;
+
 /** One object asked by a list call, as its terse part reads it: what was asked, its tree or its failure. */
 interface AskedInfo {
   readonly asked: string;
@@ -943,16 +990,24 @@ function wholeAnswer({ listed, entries }: InfoRead): InfoEntry | InfoEntry[] {
  */
 const INFO_ANSWERS: ListAnswerTable<InfoRead, string | object> = {
   terse: (read) => {
-    const [first] = read.entries;
-    if (!read.listed && first !== undefined && !isFailedTree(first)) {
+    // A single call writes its tree, a list call its parts: the two declared
+    // modes. A single call's failure never reaches here: the handler answers
+    // it as the failure.
+    if (!read.listed) {
+      const [first] = read.entries;
+      if (first === undefined || isFailedTree(first)) {
+        throw new Error(
+          'GetObjectInfo: a single call answers its failure, never a listing',
+        );
+      }
       return writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].objectInfo,
         heads: [],
         reading: first,
-        root: { columns: INFO_COLUMNS },
-        lists: OBJECT_INFO_LISTS,
       });
     }
     return writeListing({
+      declaration: TOOL_DEFINITION.listing[declared].objectInfoListCall,
       heads: [],
       reading: {
         asked: read.entries.map(
@@ -961,27 +1016,6 @@ const INFO_ANSWERS: ListAnswerTable<InfoRead, string | object> = {
             tree: isFailedTree(entry) ? undefined : entry,
             failed: isFailedTree(entry) ? entry : undefined,
           }),
-        ),
-      },
-      lists: {
-        asked: partsOf(
-          'asked',
-          ({ asked, failed }: AskedInfo): Head[] => [
-            { head: 'asked', value: asked },
-            ...(failed === undefined
-              ? []
-              : [{ head: 'error', value: JSON.stringify(failed.error) }]),
-          ],
-          'tree',
-          {
-            variants: {
-              only: {
-                lists: OBJECT_INFO_LISTS,
-                root: { columns: INFO_COLUMNS },
-              },
-            },
-            frame: () => ({ variant: 'only' }),
-          },
         ),
       },
     });

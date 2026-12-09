@@ -161,7 +161,7 @@ export type ListDetailTable<P> = {
  */
 export type ListAnswerTable<V, A> = {
   readonly terse: (value: V) => Written<A>;
-  readonly medium: (value: V) => Written<A>;
+  readonly medium: (value: V) => Written<A, boolean>;
   readonly full: (value: V) => A;
   readonly raw: (value: V) => A;
 };

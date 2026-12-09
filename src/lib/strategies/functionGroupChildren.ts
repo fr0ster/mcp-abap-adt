@@ -10,6 +10,7 @@ import {
   entries,
   headShape,
   type ListAnswerTable,
+  type Listed,
   type RowSchemas,
   rows,
   writeJson,
@@ -156,9 +157,25 @@ export const GROUP_CHILD_HEADS = [
   headShape('total', 'how many there are'),
 ];
 
-export function functionGroupListAnswers(
+/** Each list of a function group's children: its heads and its rows. */
+export const GROUP_CHILD_DECLARATIONS = {
+  function_modules: {
+    heads: GROUP_CHILD_HEADS,
+    lists: groupChildLists('function_modules'),
+  },
+  includes: { heads: GROUP_CHILD_HEADS, lists: groupChildLists('includes') },
+} as const;
+
+/**
+ * A function group's children at each `detail`; terse written from
+ * `declaration`, the one the tool's listing holds (`[declared]`).
+ */
+export function functionGroupListAnswers<
+  K extends 'function_modules' | 'includes',
+>(
   functionGroupName: string,
-  listKey: 'function_modules' | 'includes',
+  listKey: K,
+  declaration: Listed<(typeof GROUP_CHILD_DECLARATIONS)[K]>,
 ): ListAnswerTable<GroupChild[], string | object> {
   // The answer before `detail`, and every field the node structure read
   // beside it: full carries no less than medium.
@@ -174,12 +191,12 @@ export function functionGroupListAnswers(
   return {
     terse: (objects: GroupChild[]) =>
       writeListing({
+        declaration,
         heads: [
           { head: 'function_group', value: functionGroupName },
           { head: 'total', value: String(objects.length) },
         ],
         reading: { objects },
-        lists: groupChildLists(listKey),
       }),
     // Every field the node structure read but the uri — kept for a child
     // SAP listed without a name, what tells it apart.

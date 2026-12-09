@@ -1387,10 +1387,17 @@ describe('GetEnhancements', () => {
           directsOf(batched).some((label) => label.startsWith('meta:')),
           false,
         );
-        assert.notEqual(
-          payloadOf(a).enhancements ?? payloadOf(a).objects,
-          undefined,
-        );
+        if ('include_nested' in args) {
+          // The fake answers no includes walk: the call is that step's
+          // error, never the enhancements read before it (#465).
+          assert.equal((a as { isError?: boolean }).isError, true);
+          assert.equal(payloadOf(a).step, 'read node structure');
+        } else {
+          assert.notEqual(
+            payloadOf(a).enhancements ?? payloadOf(a).objects,
+            undefined,
+          );
+        }
       },
     );
   }

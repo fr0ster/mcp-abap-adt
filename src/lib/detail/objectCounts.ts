@@ -8,10 +8,10 @@
 
 import type { ObjectTotals } from '../structuredAnswers/listings';
 import type { ObjectCounts } from '../structuredAnswers/schemas';
-import { type Head, type HeadShape, headShape } from './listing';
+import { type Head, headShape, type LabelOf } from './listing';
 
 /** The heads `objectCountHeads` writes, in the order written. */
-export const OBJECT_COUNT_HEADS: readonly HeadShape[] = [
+export const OBJECT_COUNT_HEADS = [
   headShape(
     'objects',
     'how many distinct objects the result rows name, told apart by their URI',
@@ -42,16 +42,18 @@ function countsOf(counts: ObjectCounts): string {
  * `# untyped objects N usage_rows N unidentified N` when there is such a
  * group.
  */
-export function objectCountHeads(totals: ObjectTotals): Head[] {
+export function objectCountHeads(
+  totals: ObjectTotals,
+): Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[] {
   return [
-    { head: 'objects', value: String(totals.objects) },
-    { head: 'unidentified', value: String(totals.unidentified) },
+    { head: 'objects' as const, value: String(totals.objects) },
+    { head: 'unidentified' as const, value: String(totals.unidentified) },
     ...Object.entries(totals.by_type).map(([type, counts]) => ({
-      head: 'by_type',
+      head: 'by_type' as const,
       value: `${type} ${countsOf(counts)}`,
     })),
     ...(totals.untyped === undefined
       ? []
-      : [{ head: 'untyped', value: countsOf(totals.untyped) }]),
+      : [{ head: 'untyped' as const, value: countsOf(totals.untyped) }]),
   ];
 }

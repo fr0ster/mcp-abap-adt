@@ -11,12 +11,16 @@ import {
 import {
   about,
   type Column,
+  declared,
+  family,
   type Head,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   listAnswerAt,
   type RowSchemas,
   rows,
+  toolListing,
   writeListing,
   writeWhole,
 } from '../../../lib/detail';
@@ -74,26 +78,6 @@ export interface SqlQueryResponse {
  */
 export const ROW_BOUND_WORDS =
   '[read-only] Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.';
-
-export const TOOL_DEFINITION = {
-  name: 'GetSqlQuery',
-  available_in: ['onprem', 'cloud'] as const,
-  description: toolDescription({
-    tag: 'read-only',
-    purpose: purpose(
-      'Reads the data an ABAP SQL SELECT selects from database tables and CDS views, up to the number of records asked.',
-    ),
-    notes: [longRunning],
-  }),
-  inputSchema: z.object({
-    background: LONG_BACKGROUND_FIELD,
-    sql_query: requiredText('SQL query is required').describe(
-      'SQL query to execute',
-    ),
-    row_number: z.number().describe(ROW_BOUND_WORDS),
-    ...DETAIL_SHAPE,
-  }),
-} as const;
 
 export async function handleGetSqlQuery(
   context: HandlerContext,
@@ -184,7 +168,7 @@ export interface DataRead {
 type DataRecord = Readonly<Record<string, string | null>>;
 
 /** What the data listing writes: a row per record. */
-interface DataListing {
+export interface DataListing {
   readonly records: readonly DataRecord[];
 }
 
@@ -200,6 +184,7 @@ function dataLists(columns: readonly string[]): RowSchemas<DataListing> {
       'for each record, its value in each column',
       rows('records', {
         columns: columns.map(dataColumnOf),
+        columnsFrom: 'the columns the selection names, in its order',
         header: 'always',
       }),
     ),
@@ -218,6 +203,16 @@ export const DATA_HEADS = [
   ),
 ];
 
+/**
+ * What a data read's terse answer writes: the heads, then a row per record
+ * under the columns the selection names — a family: the heads fixed, the
+ * rows' columns the selection's own each call (none for the tools'
+ * listing).
+ */
+export const DATA_LISTING = toolListing(
+  family({ heads: DATA_HEADS }, dataLists, []),
+);
+
 /** The answer of a data read before `detail` shaped it: the rows, and each column's type and description. */
 function dataAnswerOf(read: DataRead) {
   const { sqlQuery, rowNumber, reading } = read;
@@ -234,6 +229,27 @@ function dataAnswerOf(read: DataRead) {
     rows: preview.rows,
   } satisfies SqlQueryResponse;
 }
+
+export const TOOL_DEFINITION = {
+  name: 'GetSqlQuery',
+  listing: DATA_LISTING,
+  available_in: ['onprem', 'cloud'] as const,
+  description: toolDescription({
+    tag: 'read-only',
+    purpose: purpose(
+      'Reads the data an ABAP SQL SELECT selects from database tables and CDS views, up to the number of records asked.',
+    ),
+    notes: [longRunning],
+  }),
+  inputSchema: z.object({
+    background: LONG_BACKGROUND_FIELD,
+    sql_query: requiredText('SQL query is required').describe(
+      'SQL query to execute',
+    ),
+    row_number: z.number().describe(ROW_BOUND_WORDS),
+    ...DETAIL_SHAPE,
+  }),
+} as const;
 
 /**
  * What a data read answers at each `detail` (`src/lib/detail`), shared by
@@ -254,23 +270,25 @@ export const DATA_ANSWERS: ListAnswerTable<
   terse: (read) => {
     const preview = read.reading.value;
     const cut = cutOf(read);
-    const heads: Head[] = [
+    const heads: Head<LabelOf<typeof DATA_HEADS>>[] = [
       ...(preview.total_rows === undefined
         ? []
-        : [{ head: 'total_rows', value: String(preview.total_rows) }]),
+        : [{ head: 'total_rows' as const, value: String(preview.total_rows) }]),
       ...(cut === undefined
         ? []
         : [
             {
-              head: 'rows',
+              head: 'rows' as const,
               value: `${preview.rows.length} of ${preview.total_rows}, cut at ${cut}`,
             },
           ]),
     ];
     return writeListing({
+      declaration: DATA_LISTING[declared](
+        preview.columns.map((column) => column.name),
+      ),
       heads,
       reading: { records: preview.rows },
-      lists: dataLists(preview.columns.map((column) => column.name)),
     });
   },
   medium: (read) => writeWhole(dataAnswerOf(read)),

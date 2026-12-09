@@ -34,6 +34,17 @@ Note what this is not: both halves depend on `@mcp-abap-adt/lib`, so this is not
 smaller install, and it is not a sandbox — code that deliberately reaches into
 `lib` can still call anything. It is a facade that offers no way to write.
 
+## The routes entry point
+
+`@mcp-abap-adt/compact-readonly-entries/routes` exports the read routes `HandlerGet` dispatches
+by: `compactSourceEntries` and the part routes (`includePartRoute`, `typeGroupPartRoute`,
+`mainProgramsRoute`, `transportRoute`, `tableTypeRoute`), each with the definition of the tool it
+calls, and the calls kept under their earlier names (`compactSourceRoutes`, `readIncludePart`,
+`readTypeGroupPart`, `readMainPrograms`, `readTransport`, `readTableType`).
+`compactReadRouterMap`, the map `HandlerGet` dispatches through, is **read-only from 26.5.12**: typed
+read-only and frozen, so the routes `HandlerGet` calls are the ones its `listing` is walked from. A
+consumer that replaced an entry of it wraps `HandlerGet` instead.
+
 ## Licence
 
 Apache-2.0. See LICENSE.

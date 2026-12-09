@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type * as z from 'zod';
 import type { HandlerContext } from '../../handlers/interfaces.js';
 import { systemKindOf } from '../connectionFactory.js';
+import type { ToolListing } from '../detail/toolListing.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import type { StructuredContentOptions } from '../structuredAnswers/registration';
@@ -51,6 +52,12 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
    * only the members left.
    */
   members?: readonly string[];
+  /**
+   * What its terse answer writes when that answer is a listing: the head
+   * lines and the lists, one listing per mode where an argument selects it.
+   * Library metadata: no server lists it.
+   */
+  listing?: ToolListing;
 }
 
 /** A tool's description and input schema on one variant. */

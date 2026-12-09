@@ -15,6 +15,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   answered,
+  declared,
   fullLevel,
   headShape,
   type ListDetailTable,
@@ -22,6 +23,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   writeListing,
   writeWhole,
   written,
@@ -67,8 +69,12 @@ export const TYPES_HEADS = [headShape('count', 'how many there are')];
 const MAX_ITEM_COUNT_WORDS =
   'Most object types to read. Absent: SAP gives at most 100; the largest count it accepts is 2147483647.';
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const TYPES_DECLARATION = { heads: TYPES_HEADS, lists: TYPES_LISTS };
+
 export const TOOL_DEFINITION = {
   name: 'GetAdtTypes',
+  listing: toolListing(TYPES_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -99,9 +105,9 @@ const TYPE_READINGS: ListDetailTable<INamedItem[] | XmlNode | string> = {
   // Every type the list held, written by the listing writer.
   terse: written(utilNamedItems, (items: INamedItem[]) =>
     writeListing({
+      declaration: TOOL_DEFINITION.listing[declared],
       heads: [{ head: 'count', value: String(items.length) }],
       reading: { items },
-      lists: TYPES_LISTS,
     }),
   ),
   // The named items whole, as read.

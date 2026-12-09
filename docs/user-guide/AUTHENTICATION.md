@@ -595,9 +595,11 @@ folded into one text:
 - `GetEnhancements` with `include_nested`: a nested include whose enhancements request SAP refused
   is listed in `includes_unread` (`{ include, step: 'read enhancements', failures }`), beside the
   other includes' results, not swallowed; a credential failure ends the call, as it came;
+- `GetEnhancements` with `include_nested`: a walk of the includes that failed as a whole ends
+  the call with that failure (`isError: true`, the step's error, step `list includes`), at every
+  `detail`; no partial result is answered;
 - a probe that was refused rather than finding nothing (`GetEnhancements`' `unreadable`; its
-  enhancements request itself is read the same way, step `read enhancements`; a nested walk
-  that failed as a whole is `error` beside the partial result, step `list includes`), the
+  enhancements request itself is read the same way, step `read enhancements`), the
   system lookup `GetServiceBindingPreviewUrl` makes for the client and the language
   (`system_information_failure`, step `read system information`, beside the URL — any answer
   but a `2xx` record or a `404`, which is the endpoint absent and leaves the client and the

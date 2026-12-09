@@ -101,6 +101,80 @@ group's path, as `registerAllTools` registers it: the entry's call with the grou
 the stated variant. A tool no group of the registry holds (by its definition's name) is refused at
 registration: its call would have no context to run on.
 
+### How a tool is listed, and what its terse answer writes
+
+`listedTool(definition, environment)` (`@mcp-abap-adt/lib/handlers`, with its type `ListedTool`)
+is the rule both registration paths apply: on a stated environment it answers the description,
+`inputSchema`, `outputSchema` and search `_meta` the tool is listed with, or `listed: false` with
+the reason (`not-served`: the variant's ADT type table serves nothing it needs;
+`not-available`: its `available_in` leaves the environment out). With `environment` undefined the
+definition is answered as it is. A consumer that lists tools itself calls it rather than combining
+the internal projections.
+
+A tool whose terse answer is a listing declares it on its definition: `toolDefinition.listing`
+(`ToolListing`), passed on by `listedTool` and the same on every variant. It is plain, immutable
+data, with no function, projected from the schemas and head shapes the tool's writer is given:
+each listing has one declaration (its head shapes, lists, tree root and fixed lines) that both its
+writer and its `listing` are made from. A rows list written at a depth (below a tree's root row, a
+tree row or a bullet) is declared `tree`. The data is frozen.
+
+What the type checker enforces, in the normal `tsc` step:
+
+- the writers (`writeListing`, `writeEmpty`, and `findingsText` for ATC) take only a declaration a
+  tool's listing holds: the listing made by `toolListing` / `listingModes` keeps what it was
+  projected from, branded, under the non-enumerable key `[declared]`, and each handler writes from
+  its definition's `listing[declared]`; an unbranded declaration or a hand-built object does not
+  compile;
+- a head line the declaration does not name does not compile (labels inferred from the
+  declaration); a section or part declared to open with a head (`opensWith`) writes it first; a part
+  of a list of parts by kind is made for its kind and covers every list of its arm;
+- a declaration that depends on a value of the call (a selection's columns) is a `family`: its
+  heads and fixed lines are given once, and only its lists are built per value (one type for every
+  value); the listing is projected for a stated value;
+- a medium answer written by the listing writer from a declaration no listing states is
+  `writeMediumListing`'s, and it, and every wrapper of it, is refused where a terse answer is due.
+
+What tests cover instead: that each mode is selected by the argument values that select it, that a
+recorded terse answer is what its selected mode declares (head order, header, row widths, a named
+part head's value against its kind). Deliberate bypasses of the types are not guarded: spreading a
+branded declaration or a bound schema and replacing parts of it, explicit type arguments to a
+writer, or a listing made with `toolListing` and attached to no tool.
+
+- `modes`: one `ListingMode` per listing the tool writes, each with `when`, the arguments that
+  select it (`{ argument, equals }` for a value, where an argument left out holds the value it
+  defaults to at the terse level; `{ argument, given }` for whether the call passes it at all;
+  `{ argument, stated }` for whether it holds a value: a non-empty list or a string that is not
+  blank; every selector holds; an `equals` selector states its `default`, the value an omitted
+  argument holds), and `listing`, a `TerseListing`. For any call, exactly one mode's
+  selectors hold where the call's terse answer is a listing (held by tests). A tool with one listing has one mode with no
+  selector.
+- `TerseListing`: `heads` (each `# label value` line it may open with: `label`, `about`, and
+  `opens` on the head every section or part opens with), `title`, `end` and `empty` (fixed lines,
+  where it writes them), `root` (a tree's root row's columns) and `lists`.
+- `ListingList`, by `kind`: `rows` / `node` (`columns`, each with what its cell tells and, for a
+  cell written only for some items, `when` saying for which; `header`: whether the columns' names
+  are written `always`, only `when-rows`, or `none`; `heading`, the head line written before the
+  list, with its `value` where fixed, such as `# list overwrite`; `groups`, each group line's
+  `label`, what it names (`about`), its `mode` — `run`, a line wherever the value differs from the
+  row before, or `gathered`, one line per value with every row of it under it — and `unless`, for
+  which rows no line is written; whether a tree; the kinds of item left out; each item's own
+  `lists`; `columnsFrom` where each answer names its columns), `marks` / `whole-marks` (one
+  `# mark` line per item), `heads` (head lines as items, with the ones an item may be), `omitted`,
+  `bullets`, `within`, `sections` (the head lines a section may open with, then its lists),
+  `parts` (the head lines a part opens with, then its own `listing`), `kinds` (each kind of item
+  and how it is written: a row, a mark, a section with its head lines, or a part with its head
+  lines and its own `listing` — a list of parts by kind, each part written by its own kind's
+  listing, and `named`, the head whose value is an item's kind), and `repeat`: a list written as
+  the enclosing list it `repeats` (a tree's children), so the data is finite.
+
+A compact tool carries the listing of each tool it routes to, with the routing argument's value
+(`action`, `part`, `object_type`) before the target's own selectors. `listing` is library
+metadata: no server lists it (`tools/list`), and no description states it.
+
+The step answer types are exported as types beside it: `StepResponse<T>` (`StepSuccess<T>` or
+`IAdtFailure<StepError>`), `StepSuccess` and `StepError` (the ADT error with the step it arose at,
+its `cleanup` and `stillInactive`).
+
 ### Selective Handler Registration
 
 ```typescript

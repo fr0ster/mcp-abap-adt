@@ -65,19 +65,24 @@ import {
   asTextResult,
   byListing,
   type DetailLevel,
+  declared,
   entries,
   type Head,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   OBJECT_COUNT_HEADS,
   objectCountHeads,
   omitting,
+  opensWith,
   partsOf,
   type RowSchemas,
   rows,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wireAnswer,
@@ -291,6 +296,7 @@ function whereUsedLists(withCode: boolean): RowSchemas<WhereUsedRows> {
         groups: [
           {
             label: 'package',
+            means: 'the package its usages are in',
             of: (row: WhereUsedRow) => row.package_name ?? '',
             mode: 'gathered',
           },
@@ -299,9 +305,11 @@ function whereUsedLists(withCode: boolean): RowSchemas<WhereUsedRows> {
           // usage a plain row, before those lines.
           {
             label: 'in',
+            means:
+              'the type and name of the object the method or section with its usages belongs to',
             of: ownerOf,
             mode: 'gathered',
-            unless: '',
+            unless: { value: '', means: 'usages in no method or section' },
           },
         ],
         // The terse shape (approved): usages only — the package and
@@ -332,6 +340,20 @@ export const WHERE_USED_HEADS = [
   ...OBJECT_COUNT_HEADS,
 ];
 
+/** The heads an `in_object` listing opens with. */
+export const WHERE_USED_IN_OBJECT_HEADS = [
+  headShape('total', 'how many references SAP counts'),
+  headShape(
+    'in_object',
+    'the object asked about, and how many usages are inside it',
+  ),
+  headShape(
+    'no_snippet_sent',
+    'how many usages SAP sent no code line for, where there are any',
+  ),
+  ...OBJECT_COUNT_HEADS,
+];
+
 /**
  * `in_object`: one object that uses the one asked for. With it the answer
  * is that object's usages only, each with the source line it is on (one
@@ -353,8 +375,79 @@ export const IN_OBJECT_FIELD = z
     "One object that uses it, as a where-used answer names it (type and name): the answer is then that object's usages only, each with its method or section and the source line it is on. Call once for each using object whose code lines are wanted; without it the answer is where each usage is, with no code lines.",
   );
 
+/** A where-used listing: its heads and where each usage is. */
+const WHERE_USED_DECLARATION = {
+  heads: WHERE_USED_HEADS,
+  lists: WHERE_USED_LISTS,
+};
+
+/** An `in_object` listing: its heads and each usage with its source line. */
+const WHERE_USED_IN_OBJECT_DECLARATION = {
+  heads: WHERE_USED_IN_OBJECT_HEADS,
+  lists: WHERE_USED_CODE_LISTS,
+};
+
+/** A list call's lists: each object asked a part, its usages or its failure. */
+const WHERE_USED_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ asked, answer, read }: AnsweredObject) => [
+      {
+        head: 'object' as const,
+        value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
+      },
+      ...(read === undefined
+        ? [
+            {
+              head: 'error' as const,
+              value: JSON.stringify(answer),
+            },
+          ]
+        : []),
+    ],
+    'read',
+    byListing(
+      WHERE_USED_DECLARATION,
+      (rows, { totals }: AnsweredObject) =>
+        whereUsedListing(
+          rows,
+          totals === undefined ? [] : objectCountHeads(totals),
+        ).heads,
+    ),
+    opensWith(headShape('object', "the object's type and name"), [
+      headShape('error', 'what SAP answered when its read failed'),
+    ]),
+  ),
+};
+
+/** A list call's listing: no heads of its own, a part per object. */
+const WHERE_USED_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: WHERE_USED_LIST_CALL_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetWhereUsed',
+  listing: listingModes({
+    whereUsed: {
+      when: [
+        { argument: 'objects', stated: false },
+        { argument: 'in_object', given: false },
+      ],
+      declaration: WHERE_USED_DECLARATION,
+    },
+    whereUsedInObject: {
+      when: [
+        { argument: 'objects', stated: false },
+        { argument: 'in_object', given: true },
+      ],
+      declaration: WHERE_USED_IN_OBJECT_DECLARATION,
+    },
+    whereUsedListCall: {
+      when: [{ argument: 'objects', stated: true }],
+      declaration: WHERE_USED_LIST_CALL_DECLARATION,
+    },
+  }),
   outputSchema: WhereUsedSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
@@ -794,15 +887,15 @@ function fullWhereUsed(result: WhereUsedListResult, args: WhereUsedArgs) {
  */
 function whereUsedListing(
   result: WhereUsedRows,
-  counts: readonly Head[],
-): Listing<WhereUsedRows> {
+  counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
+): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_HEADS>> {
   return {
+    declaration: TOOL_DEFINITION.listing[declared].whereUsed,
     heads: [
-      { head: 'total', value: String(result.totalReferences) },
+      { head: 'total' as const, value: String(result.totalReferences) },
       ...counts,
     ],
     reading: result,
-    lists: WHERE_USED_LISTS,
   };
 }
 
@@ -816,13 +909,14 @@ function inObjectListing(
   usages: number,
   absent: number,
   inObject: { object_type: string; object_name: string },
-  counts: readonly Head[],
-): Listing<WhereUsedRows> {
+  counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
+): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_IN_OBJECT_HEADS>> {
   return {
+    declaration: TOOL_DEFINITION.listing[declared].whereUsedInObject,
     heads: [
-      { head: 'total', value: String(result.totalReferences) },
+      { head: 'total' as const, value: String(result.totalReferences) },
       {
-        head: 'in_object',
+        head: 'in_object' as const,
         value: `${inObject.object_type} ${inObject.object_name}: ${usages} usage(s)`,
       },
       // An identifier SAP's usageSnippets answer left out: said, never
@@ -831,14 +925,13 @@ function inObjectListing(
         ? []
         : [
             {
-              head: 'no_snippet_sent',
+              head: 'no_snippet_sent' as const,
               value: `${absent} usage(s): SAP sent no code line for them`,
             },
           ]),
       ...counts,
     ],
     reading: result,
-    lists: WHERE_USED_CODE_LISTS,
   };
 }
 
@@ -1424,6 +1517,7 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
   // its `# object` line, its usages as its own terse listing, a failure as
   // one escaped `# error` line — a name cannot add a row.
   const text = writeListing({
+    declaration: TOOL_DEFINITION.listing[declared].whereUsedListCall,
     heads: [],
     reading: {
       answered: results.map((result, i): AnsweredObject => {
@@ -1437,38 +1531,12 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
         };
       }),
     },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ asked, answer, read }: AnsweredObject): Head[] => [
-          {
-            head: 'object',
-            value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
-          },
-          ...(read === undefined
-            ? [
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : []),
-        ],
-        'read',
-        byListing(WHERE_USED_LISTS, (rows, { totals }: AnsweredObject) =>
-          whereUsedListing(
-            rows,
-            totals === undefined ? [] : objectCountHeads(totals),
-          ),
-        ),
-      ),
-    },
   });
   return asTextResult(text);
 }
 
 /** One object of a list call: what was asked, its answer, and its read when answered. */
-interface AnsweredObject {
+export interface AnsweredObject {
   readonly asked: ListOf['objects'][number] | undefined;
   readonly answer: JsonValue;
   readonly read: WhereUsedRows | undefined;

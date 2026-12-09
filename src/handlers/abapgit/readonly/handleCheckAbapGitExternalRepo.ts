@@ -18,6 +18,7 @@ import {
 import {
   ABAPGIT_DETAIL_SHAPE,
   EXTERNAL_REPO_ANSWERS,
+  EXTERNAL_REPO_LISTING,
 } from '../../../lib/abapGit/formats';
 import { purpose, toolDescription } from '../../../lib/description';
 import { listAnswerAt } from '../../../lib/detail';
@@ -26,6 +27,7 @@ import { detailOf, levelOf } from '../../../lib/strategies/detail';
 
 export const TOOL_DEFINITION = {
   name: 'CheckAbapGitExternalRepo',
+  listing: EXTERNAL_REPO_LISTING,
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(

@@ -27,18 +27,23 @@ import {
 import { createAdtClient } from '../../../lib/clients';
 import {
   about,
+  byListing,
   type Column,
+  declared,
   entries,
-  type Head,
+  headShape,
   type JsonSchemas,
   jsonText,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   listWrittenAt,
+  opensWith,
   partsOf,
   type RowSchemas,
   rows,
+  terseListing,
   type Written,
   wireAnswer,
   writeJsonList,
@@ -149,8 +154,87 @@ export const PACKAGE_TREE_LISTS = {
   bare: treeSchemas(false),
 } as const;
 
+/**
+ * A package's tree, with each object's description and without: its root
+ * row, then every node at its depth — the tool's listing and its writer's.
+ */
+const PACKAGE_TREE_DECLARATIONS = {
+  described: {
+    heads: [],
+    root: { columns: treeColumns(true) },
+    lists: PACKAGE_TREE_LISTS.described,
+  },
+  bare: {
+    heads: [],
+    root: { columns: treeColumns(false) },
+    lists: PACKAGE_TREE_LISTS.bare,
+  },
+} as const;
+
+/**
+ * A list call's lists: each package asked a part, its tree (with each
+ * object's description where `described`) or its failure.
+ */
+function treeListCallLists(described: boolean) {
+  return {
+    asked: partsOf(
+      'asked',
+      ({ name, failed }: AskedTree) => [
+        { head: 'asked' as const, value: name },
+        ...(failed === undefined
+          ? []
+          : [{ head: 'error' as const, value: JSON.stringify(failed) }]),
+      ],
+      'tree',
+      byListing(
+        PACKAGE_TREE_DECLARATIONS[described ? 'described' : 'bare'],
+        () => [],
+      ),
+      opensWith(headShape('asked', 'the package asked'), [
+        headShape('error', 'what SAP answered when its read failed'),
+      ]),
+    ),
+  };
+}
+
+/** A list call's listing, with descriptions and without: a part per package. */
+const PACKAGE_TREE_LIST_CALL_DECLARATIONS = {
+  described: { heads: [], lists: treeListCallLists(true) },
+  bare: { heads: [], lists: treeListCallLists(false) },
+} as const;
+
 export const TOOL_DEFINITION = {
   name: 'GetPackageTree',
+  listing: listingModes({
+    described: {
+      when: [
+        { argument: 'package_name', stated: true },
+        { argument: 'include_descriptions', equals: true, default: false },
+      ],
+      declaration: PACKAGE_TREE_DECLARATIONS.described,
+    },
+    bare: {
+      when: [
+        { argument: 'package_name', stated: true },
+        { argument: 'include_descriptions', equals: false, default: false },
+      ],
+      declaration: PACKAGE_TREE_DECLARATIONS.bare,
+    },
+    listCallDescribed: {
+      when: [
+        { argument: 'package_name', stated: false },
+        { argument: 'include_descriptions', equals: true, default: false },
+      ],
+      declaration: PACKAGE_TREE_LIST_CALL_DECLARATIONS.described,
+    },
+    listCallBare: {
+      when: [
+        { argument: 'package_name', stated: false },
+        { argument: 'include_descriptions', equals: false, default: false },
+      ],
+      declaration: PACKAGE_TREE_LIST_CALL_DECLARATIONS.bare,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -444,13 +528,13 @@ function treeColumns(descriptions: boolean): Column<PackageNode>[] {
       name: 'tech_name',
       means: 'its technical name when SAP lists it nameless',
       cell: (node) => node.techName ?? '',
-      when: nameless,
+      when: { holds: nameless, means: 'where SAP lists it without a name' },
     },
     {
       name: 'uri',
       means: 'its URI when SAP lists it nameless',
       cell: (node) => node.uri ?? '',
-      when: nameless,
+      when: { holds: nameless, means: 'where SAP lists it without a name' },
     },
   ];
   return descriptions
@@ -524,18 +608,20 @@ const treeListing = ({
   packageName,
   walked,
   options,
-}: TreeAnswerRead): Listing<PackageNode> =>
+}: TreeAnswerRead): Listing<PackageNode, never> =>
   treeListingOf(assembleTree(packageName, walked), options.includeDescriptions);
 
 /** An assembled tree's terse listing: its root a row, every node below it. */
 const treeListingOf = (
   tree: PackageNode,
   includeDescriptions: boolean,
-): Listing<PackageNode> => ({
+): Listing<PackageNode, never> => ({
+  declaration:
+    TOOL_DEFINITION.listing[declared][
+      includeDescriptions ? 'described' : 'bare'
+    ],
   heads: [],
   reading: tree,
-  root: { columns: treeColumns(includeDescriptions) },
-  lists: PACKAGE_TREE_LISTS[includeDescriptions ? 'described' : 'bare'],
 });
 
 // Every level written from the assembled tree, every node of the walk in
@@ -577,20 +663,21 @@ type TreeOutcome =
  * One package asked by a list call, as its terse part reads it: its name,
  * its failure, or its assembled tree and whether rows carry descriptions.
  */
-interface AskedTree {
+export interface AskedTree {
   readonly name: string;
   readonly failed:
     | { readonly package_name: string; readonly error: FailureEntry }
     | undefined;
   readonly tree: PackageNode | undefined;
-  readonly includeDescriptions: boolean;
 }
 
 /** What a list call answers from: the packages asked, each one's outcome. */
 interface TreeList {
   readonly packageNames: readonly string[];
+  /** Whether the call asked each object's description: one variant for every tree. */
+  readonly includeDescriptions: boolean;
   readonly outcomes: readonly TreeOutcome[];
-  readonly shown: (read: TreeAnswerRead) => Written<TreeAnswer>;
+  readonly shown: (read: TreeAnswerRead) => Written<TreeAnswer, boolean>;
 }
 
 /** A list call's entries as a JSON array. */
@@ -610,8 +697,12 @@ const jsonTrees = ({ outcomes, shown }: TreeList) =>
  * under its escaped `# asked` line; the other levels a JSON array.
  */
 const TREE_LISTS: ListAnswerTable<TreeList, string> = {
-  terse: ({ packageNames, outcomes }) =>
+  terse: ({ packageNames, outcomes, includeDescriptions }) =>
     writeListing({
+      declaration:
+        TOOL_DEFINITION.listing[declared][
+          includeDescriptions ? 'listCallDescribed' : 'listCallBare'
+        ],
       heads: [],
       reading: {
         asked: outcomes.map(
@@ -622,37 +713,7 @@ const TREE_LISTS: ListAnswerTable<TreeList, string> = {
               outcome.read === undefined
                 ? undefined
                 : assembleTree(outcome.read.packageName, outcome.read.walked),
-            includeDescriptions:
-              outcome.read?.options.includeDescriptions === true,
           }),
-        ),
-      },
-      lists: {
-        asked: partsOf(
-          'asked',
-          ({ name, failed }: AskedTree): Head[] => [
-            { head: 'asked', value: name },
-            ...(failed === undefined
-              ? []
-              : [{ head: 'error', value: JSON.stringify(failed) }]),
-          ],
-          'tree',
-          {
-            // Each package's tree, its descriptions where the call asked.
-            variants: {
-              plain: {
-                lists: PACKAGE_TREE_LISTS.bare,
-                root: { columns: treeColumns(false) },
-              },
-              described: {
-                lists: PACKAGE_TREE_LISTS.described,
-                root: { columns: treeColumns(true) },
-              },
-            },
-            frame: (_tree, { includeDescriptions }) => ({
-              variant: includeDescriptions ? 'described' : 'plain',
-            }),
-          },
         ),
       },
     }),
@@ -793,6 +854,7 @@ async function answeredGetPackageTree(
         levelOf(args),
       )({
         packageNames,
+        includeDescriptions: options.includeDescriptions,
         outcomes,
         shown: listWrittenAt(TREE_ANSWERS, levelOf(args)),
       }),

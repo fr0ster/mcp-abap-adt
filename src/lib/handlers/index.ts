@@ -13,8 +13,40 @@ import '../instance.js';
 
 /** The variant declared for a connection: what a type argument is checked against. */
 export { variantOf } from '../clients.js';
-export { type SearchMeta, statedEnvironment } from '../listedTool.js';
+export type {
+  ArgumentSelector,
+  ListingBullets,
+  ListingColumn,
+  ListingHead,
+  ListingHeadLines,
+  ListingKind,
+  ListingKinds,
+  ListingList,
+  ListingMarks,
+  ListingMode,
+  ListingOmission,
+  ListingOmitted,
+  ListingParts,
+  ListingRepeat,
+  ListingRows,
+  ListingSections,
+  ListingWholeMarks,
+  ListingWithin,
+  TerseListing,
+  ToolListing,
+} from '../detail/toolListing.js';
+export {
+  type ListedTool,
+  listedTool,
+  type SearchMeta,
+  statedEnvironment,
+} from '../listedTool.js';
 export { scriptEligible } from '../scriptRuns/eligibility.js';
+export type {
+  StepError,
+  StepResponse,
+  StepSuccess,
+} from '../strategies/stepResponse.js';
 export * from '../structuredAnswers/index.js';
 export type { ToolContentItem, ToolResultLike } from '../toolResult.js';
 export {

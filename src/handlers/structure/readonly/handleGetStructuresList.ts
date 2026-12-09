@@ -33,12 +33,15 @@ import {
   byListing,
   type Column,
   type DetailLevel,
+  declared,
   type Head,
   headShape,
   jsonText,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   marks,
   node,
   partsOf,
@@ -46,6 +49,7 @@ import {
   rows,
   sections,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wireAnswer,
@@ -320,13 +324,19 @@ const structureColumns: Column<StructureNode>[] = [
     name: 'cyclic',
     means: 'whether it embeds itself again',
     cell: () => 'cyclic',
-    when: (node) => node.cyclic === true,
+    when: {
+      holds: (node) => node.cyclic === true,
+      means: 'where it embeds itself again',
+    },
   },
   {
     name: 'not_read',
     means: 'whether SAP refused to read it',
     cell: () => 'not read',
-    when: (node) => node.error !== undefined,
+    when: {
+      holds: (node) => node.error !== undefined,
+      means: 'where SAP refused to read it',
+    },
   },
 ];
 
@@ -394,6 +404,12 @@ export const STRUCTURES_LISTS: RowSchemas<StructuresRead> = {
         { mark: 'append_candidate_unread', words: [unread.candidate] },
       ],
       { failures: failureMarks('failures') },
+      [
+        headShape(
+          'append_candidate_unread',
+          'the name of an append SAP refused to read',
+        ),
+      ],
     ),
   ),
   // The tree from its root: the root a row, every node below it.
@@ -414,8 +430,53 @@ export const STRUCTURES_HEADS = [
   headShape('appends_unavailable', 'whether its appends could be found'),
 ];
 
+/** One object's listing: its heads and its lists, its tool's and its writer's. */
+const STRUCTURES_DECLARATION = {
+  heads: STRUCTURES_HEADS,
+  lists: STRUCTURES_LISTS,
+};
+
+/** A list call's lists: each structure asked a part, its listing or its failure. */
+const STRUCTURES_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ name, answer, read }: AnsweredStructure) =>
+      read === undefined
+        ? [
+            { head: 'structure' as const, value: name },
+            {
+              head: 'error' as const,
+              value: JSON.stringify(answer),
+            },
+          ]
+        : [],
+    'read',
+    byListing(STRUCTURES_DECLARATION, (read) => structuresListing(read).heads),
+    [
+      ...STRUCTURES_HEADS,
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
+/** A list call's listing: no heads of its own, a part per object. */
+const STRUCTURES_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: STRUCTURES_LIST_CALL_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetStructuresList',
+  listing: listingModes({
+    structures: {
+      when: [{ argument: 'structure_names', stated: false }],
+      declaration: STRUCTURES_DECLARATION,
+    },
+    structuresListCall: {
+      when: [{ argument: 'structure_names', stated: true }],
+      declaration: STRUCTURES_LIST_CALL_DECLARATION,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -436,13 +497,17 @@ export const TOOL_DEFINITION = {
  * A structure's terse text, written from its read: its heads, a mark per
  * append candidate SAP refused to read, then the tree from its root.
  */
-const structuresListing = (read: StructuresRead): Listing<StructuresRead> => ({
+const structuresListing = (
+  read: StructuresRead,
+): Listing<StructuresRead, LabelOf<typeof STRUCTURES_HEADS>> => ({
+  declaration: TOOL_DEFINITION.listing[declared].structures,
   heads: [
-    { head: 'structure', value: read.structure_name },
-    ...(read.appends_unavailable ? [{ head: 'appends_unavailable' }] : []),
+    { head: 'structure' as const, value: read.structure_name },
+    ...(read.appends_unavailable
+      ? [{ head: 'appends_unavailable' as const }]
+      : []),
   ],
   reading: read,
-  lists: STRUCTURES_LISTS,
 });
 
 // Every node and unread candidate written from the read by the listing
@@ -1301,6 +1366,7 @@ function terseList({ names, results }: ListOf): Written<TextResult> {
   // its escaped `# structure` line and one `# error` line; an answered one
   // as its own terse listing.
   const text = writeListing({
+    declaration: TOOL_DEFINITION.listing[declared].structuresListCall,
     heads: [],
     reading: {
       answered: results.map((result, i) => ({
@@ -1308,23 +1374,6 @@ function terseList({ names, results }: ListOf): Written<TextResult> {
         answer: answerPayload(result),
         read: result.isError ? undefined : readsOf.get(result),
       })),
-    },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ name, answer, read }: AnsweredStructure): Head[] =>
-          read === undefined
-            ? [
-                { head: 'structure', value: name },
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : [],
-        'read',
-        byListing(STRUCTURES_LISTS, structuresListing),
-      ),
     },
   });
   return asTextResult(text);

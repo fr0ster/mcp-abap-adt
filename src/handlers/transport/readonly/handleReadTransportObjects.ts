@@ -39,6 +39,7 @@ import { createAdtClient } from '../../../lib/clients';
 import {
   about,
   answered,
+  declared,
   entries,
   fullLevel,
   headShape,
@@ -48,6 +49,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   type Written,
   writeJson,
   writeListing,
@@ -87,12 +89,14 @@ export const TRANSPORT_OBJECTS_LISTS: RowSchemas<ITransportObjectEntryList> = {
       groups: [
         {
           label: 'task',
+          means: 'the task its objects are in',
           of: (entry: ITransportObjectEntry) => entry.task ?? '',
           mode: 'run',
-          unless: '',
+          unless: { value: '', means: 'objects in no task' },
         },
         {
           label: 'pgmid',
+          means: 'the program id of its objects',
           of: (entry: ITransportObjectEntry) => entry.pgmid ?? 'R3TR',
           mode: 'run',
         },
@@ -111,8 +115,15 @@ export const TRANSPORT_OBJECTS_HEADS = [
   headShape('count', 'number of objects'),
 ];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const TRANSPORT_OBJECTS_DECLARATION = {
+  heads: TRANSPORT_OBJECTS_HEADS,
+  lists: TRANSPORT_OBJECTS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'ReadTransportObjects',
+  listing: toolListing(TRANSPORT_OBJECTS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -157,12 +168,12 @@ function transportRows(
 ): Written<string> {
   const incomplete = list.incompleteEntries ?? [];
   return writeListing({
+    declaration: TOOL_DEFINITION.listing[declared],
     heads: [
       { head: 'transport', value: transportNumber },
       { head: 'count', value: String(list.entries.length + incomplete.length) },
     ],
     reading: list,
-    lists: TRANSPORT_OBJECTS_LISTS,
   });
 }
 

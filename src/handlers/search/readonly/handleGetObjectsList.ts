@@ -9,17 +9,21 @@ import {
 import {
   about,
   byListing,
+  declared,
   entries,
   type Head,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   listWrittenAt,
   marks,
   partsOf,
   type RowSchemas,
   rows,
+  terseListing,
   type Written,
   wireAnswer,
   writeJson,
@@ -212,8 +216,53 @@ export const OBJECTS_LIST_HEADS = [
 /** Whose facts the heads tell. */
 export const OBJECTS_LIST_OF = "the parent's";
 
+/** One object's listing: its heads and its lists, its tool's and its writer's. */
+const OBJECTS_LIST_DECLARATION = {
+  heads: OBJECTS_LIST_HEADS,
+  lists: OBJECTS_LIST_LISTS,
+};
+
+/** A list call's lists: each parent asked a part, its listing or its failure. */
+const OBJECTS_LIST_CALL_LISTS = {
+  outcomes: partsOf(
+    'outcomes',
+    (outcome: ParentOutcome) =>
+      outcome.list !== undefined
+        ? []
+        : [
+            {
+              head: 'parent' as const,
+              value: `${outcome.parent_type ?? ''} ${outcome.parent_name ?? ''}`,
+            },
+            { head: 'error' as const, value: JSON.stringify(outcome.error) },
+          ],
+    'list',
+    byListing(OBJECTS_LIST_DECLARATION, (list) => parentListing(list).heads),
+    [
+      ...OBJECTS_LIST_HEADS,
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
+/** A list call's listing: no heads of its own, a part per object. */
+const OBJECTS_LIST_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: OBJECTS_LIST_CALL_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectsList',
+  listing: listingModes({
+    objectsList: {
+      when: [{ argument: 'objects', stated: false }],
+      declaration: OBJECTS_LIST_DECLARATION,
+    },
+    objectsListListCall: {
+      when: [{ argument: 'objects', stated: true }],
+      declaration: OBJECTS_LIST_LIST_CALL_DECLARATION,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   ...onEveryVariant(
     toolDescription({
@@ -599,8 +648,11 @@ export function parentListOf(
  * One parent's objects as TSV, written from its list by `writeListing`:
  * type, name, the technical name where it differs, a nameless one's URI.
  */
-function parentListing(list: ParentList): Listing<ParentList> {
+function parentListing(
+  list: ParentList,
+): Listing<ParentList, LabelOf<typeof OBJECTS_LIST_HEADS>> {
   return {
+    declaration: TOOL_DEFINITION.listing[declared].objectsList,
     heads: [
       {
         head: 'parent',
@@ -610,7 +662,6 @@ function parentListing(list: ParentList): Listing<ParentList> {
       { head: 'refused', value: String(list.refused.length) },
     ],
     reading: list,
-    lists: OBJECTS_LIST_LISTS,
   };
 }
 
@@ -946,7 +997,7 @@ type ParentOutcome =
 /** What a list call answers from: each parent's outcome, and its level's answer. */
 interface ParentLists {
   readonly outcomes: readonly ParentOutcome[];
-  readonly shown: (list: ParentList) => Written<string | object>;
+  readonly shown: (list: ParentList) => Written<string | object, boolean>;
 }
 
 /** A list call's entries. */
@@ -967,25 +1018,9 @@ const jsonParents = ({ outcomes, shown }: ParentLists) =>
 const PARENT_LISTS: ListAnswerTable<ParentLists, string | object> = {
   terse: ({ outcomes }) =>
     writeListing({
+      declaration: TOOL_DEFINITION.listing[declared].objectsListListCall,
       heads: [],
       reading: { outcomes },
-      lists: {
-        outcomes: partsOf(
-          'outcomes',
-          (outcome: ParentOutcome): Head[] =>
-            outcome.list !== undefined
-              ? []
-              : [
-                  {
-                    head: 'parent',
-                    value: `${outcome.parent_type ?? ''} ${outcome.parent_name ?? ''}`,
-                  },
-                  { head: 'error', value: JSON.stringify(outcome.error) },
-                ],
-          'list',
-          byListing(OBJECTS_LIST_LISTS, parentListing),
-        ),
-      },
     }),
   medium: jsonParents,
   full: (lists) => jsonParents(lists).answer,

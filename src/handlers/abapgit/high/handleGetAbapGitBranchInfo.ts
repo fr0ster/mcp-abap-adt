@@ -22,6 +22,7 @@ import {
 import {
   ABAPGIT_DETAIL_SHAPE,
   BRANCH_INFO_ANSWERS,
+  BRANCH_INFO_LISTING,
 } from '../../../lib/abapGit/formats';
 import { purpose, toolDescription } from '../../../lib/description';
 import { listAnswerAt } from '../../../lib/detail';
@@ -30,6 +31,7 @@ import { detailOf, levelOf } from '../../../lib/strategies/detail';
 
 export const TOOL_DEFINITION = {
   name: 'GetAbapGitBranchInfo',
+  listing: BRANCH_INFO_LISTING,
   available_in: ['cloud'] as const,
   description: toolDescription({
     purpose: purpose(

@@ -10,13 +10,19 @@ import { abapGitReadEntries } from '../../handlers/groups/AbapGitHandlersGroup';
 import type { HandlerContext } from '../../handlers/interfaces';
 import {
   ABAPGIT_ACTION_TOOLS,
+  ABAPGIT_GET_ACTIONS,
   handlerAbapGitGetDefinition,
 } from './definitions';
-import { runFullTool } from './runFullTool';
+import { actionsListing, runFullTool } from './runFullTool';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerAbapGitGet',
   ...handlerAbapGitGetDefinition(),
+  listing: actionsListing(
+    abapGitReadEntries(),
+    ABAPGIT_GET_ACTIONS,
+    ABAPGIT_ACTION_TOOLS,
+  ),
 } as const;
 
 export async function handleHandlerAbapGitGet(

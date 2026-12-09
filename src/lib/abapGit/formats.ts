@@ -33,6 +33,7 @@ import * as z from 'zod';
 import {
   about,
   type Column,
+  declared,
   entries,
   headShape,
   jsonText,
@@ -40,10 +41,12 @@ import {
   omitted,
   type RowSchemas,
   rows,
+  toolListing,
   type Written,
   within,
   writeJson,
   writeListing,
+  writeMediumListing,
 } from '../detail';
 import { levelWords } from '../strategies/detail';
 
@@ -62,7 +65,7 @@ export const ABAPGIT_DETAIL_SHAPE = {
 /** A table whose `raw` writes as `full`: no abapGit tool offers `raw`. */
 function table<V>(formats: {
   readonly terse: (value: V) => Written<string>;
-  readonly medium: (value: V) => Written<string>;
+  readonly medium: (value: V) => Written<string, boolean>;
   readonly full: (value: V) => string;
 }): ListAnswerTable<V, string> {
   return { ...formats, raw: formats.full };
@@ -145,9 +148,17 @@ export const REPOS_ANSWERS: ListAnswerTable<
   string
 > = table({
   terse: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: REPOS_TERSE }),
+    writeListing({
+      declaration: REPOS_LISTING[declared],
+      heads: [],
+      reading: value.facts,
+    }),
   medium: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: REPOS_MEDIUM }),
+    writeMediumListing({
+      declaration: { heads: [], lists: REPOS_MEDIUM },
+      heads: [],
+      reading: value.facts,
+    }),
   full: facts,
 });
 
@@ -159,7 +170,7 @@ type InfoBranch = IAbapGitBranchInfoFacts['branches'][number];
 
 /** The access mode of an external repository, its head line. */
 const accessMode = (value: { readonly accessMode: string }) => [
-  { head: 'access_mode', value: value.accessMode },
+  { head: 'access_mode' as const, value: value.accessMode },
 ];
 
 /** The heads R13 and R14 write: the repository's access mode. */
@@ -231,15 +242,15 @@ export const EXTERNAL_REPO_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
+      declaration: EXTERNAL_REPO_LISTING[declared],
       heads: accessMode(value.facts),
       reading: value.facts,
-      lists: EXTERNAL_REPO_TERSE,
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
+      declaration: { heads: ACCESS_MODE_HEADS, lists: EXTERNAL_REPO_MEDIUM },
       heads: accessMode(value.facts),
       reading: value.facts,
-      lists: EXTERNAL_REPO_MEDIUM,
     }),
   full: facts,
 });
@@ -310,15 +321,15 @@ export const BRANCH_INFO_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
+      declaration: BRANCH_INFO_LISTING[declared],
       heads: accessMode(value.facts),
       reading: value.facts,
-      lists: BRANCH_INFO_TERSE,
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
+      declaration: { heads: ACCESS_MODE_HEADS, lists: BRANCH_INFO_MEDIUM },
       heads: accessMode(value.facts),
       reading: value.facts,
-      lists: BRANCH_INFO_MEDIUM,
     }),
   full: facts,
 });
@@ -332,7 +343,7 @@ function modifiedSchemas(
     overwriteObjects: about(
       `for each object a pull would overwrite${besides}`,
       rows('overwriteObjects', {
-        heading: { head: 'list', value: 'overwrite' },
+        heading: { head: 'list' as const, value: 'overwrite' },
         columns,
         header: 'when-rows',
       }),
@@ -340,7 +351,7 @@ function modifiedSchemas(
     packageWarningObjects: about(
       `for each object a pull would move to another package${besides}`,
       rows('packageWarningObjects', {
-        heading: { head: 'list', value: 'package_warning' },
+        heading: { head: 'list' as const, value: 'package_warning' },
         columns,
         header: 'when-rows',
       }),
@@ -381,9 +392,17 @@ export const MODIFIED_OBJECTS_ANSWERS: ListAnswerTable<
   string
 > = table({
   terse: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: MODIFIED_TERSE }),
+    writeListing({
+      declaration: MODIFIED_LISTING[declared],
+      heads: [],
+      reading: value.facts,
+    }),
   medium: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: MODIFIED_MEDIUM }),
+    writeMediumListing({
+      declaration: { heads: [], lists: MODIFIED_MEDIUM },
+      heads: [],
+      reading: value.facts,
+    }),
   full: facts,
 });
 
@@ -428,7 +447,7 @@ function stagingSchemas(
     about(
       `${noun}${besides}`,
       rows(key, {
-        heading: { head: 'list', value: key },
+        heading: { head: 'list' as const, value: key },
         columns,
         header: 'when-rows',
         lists: {
@@ -453,11 +472,11 @@ function stagingSchemas(
 /** SAP's proposed author and committer, as head lines. */
 const people = (value: IAbapGitStagingFacts) => [
   {
-    head: 'author',
+    head: 'author' as const,
     value: `${value.author.name} <${value.author.email}>`,
   },
   {
-    head: 'committer',
+    head: 'committer' as const,
     value: `${value.committer.name} <${value.committer.email}>`,
   },
 ];
@@ -533,15 +552,15 @@ export const STAGING_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
+      declaration: STAGING_LISTING[declared],
       heads: people(value.facts),
       reading: stagingRows(value.facts),
-      lists: STAGING_TERSE,
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
+      declaration: { heads: STAGING_HEADS, lists: STAGING_MEDIUM },
       heads: people(value.facts),
       reading: stagingRows(value.facts),
-      lists: STAGING_MEDIUM,
     }),
   full: facts,
 });
@@ -603,9 +622,17 @@ export const RUN_LOG_ANSWERS: ListAnswerTable<
   string
 > = table({
   terse: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: RUN_LOG_TERSE }),
+    writeListing({
+      declaration: RUN_LOG_LISTING[declared],
+      heads: [],
+      reading: value.facts,
+    }),
   medium: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: RUN_LOG_MEDIUM }),
+    writeMediumListing({
+      declaration: { heads: [], lists: RUN_LOG_MEDIUM },
+      heads: [],
+      reading: value.facts,
+    }),
   full: facts,
 });
 
@@ -653,3 +680,50 @@ export function objectsAnswer(
     }),
   ).answer;
 }
+
+/** REPOS_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const REPOS_TERSE_DECLARATION = { heads: [], lists: REPOS_TERSE };
+
+/** EXTERNAL_REPO_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const EXTERNAL_REPO_TERSE_DECLARATION = {
+  heads: ACCESS_MODE_HEADS,
+  lists: EXTERNAL_REPO_TERSE,
+};
+
+/** BRANCH_INFO_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const BRANCH_INFO_TERSE_DECLARATION = {
+  heads: ACCESS_MODE_HEADS,
+  lists: BRANCH_INFO_TERSE,
+};
+
+/** MODIFIED_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const MODIFIED_TERSE_DECLARATION = { heads: [], lists: MODIFIED_TERSE };
+
+/** STAGING_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const STAGING_TERSE_DECLARATION = {
+  heads: STAGING_HEADS,
+  lists: STAGING_TERSE,
+};
+
+/** RUN_LOG_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const RUN_LOG_TERSE_DECLARATION = { heads: [], lists: RUN_LOG_TERSE };
+
+/** R1's terse answer as a tool's listing: each repository a row. */
+export const REPOS_LISTING = toolListing(REPOS_TERSE_DECLARATION);
+
+/** R13's terse answer as a tool's listing: its access mode, each branch a row. */
+export const EXTERNAL_REPO_LISTING = toolListing(
+  EXTERNAL_REPO_TERSE_DECLARATION,
+);
+
+/** R14's terse answer as a tool's listing: its access mode, then the branch. */
+export const BRANCH_INFO_LISTING = toolListing(BRANCH_INFO_TERSE_DECLARATION);
+
+/** R6's terse answer as a tool's listing: each object a pull would overwrite a row, under its list. */
+export const MODIFIED_LISTING = toolListing(MODIFIED_TERSE_DECLARATION);
+
+/** R9's terse answer as a tool's listing: SAP's proposed people, then the staged objects. */
+export const STAGING_LISTING = toolListing(STAGING_TERSE_DECLARATION);
+
+/** R8's terse answer as a tool's listing: each object the run handled a row. */
+export const RUN_LOG_LISTING = toolListing(RUN_LOG_TERSE_DECLARATION);

@@ -8,15 +8,18 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import {
+  declared,
   headShape,
   type ListAnswerTable,
   listAnswerAt,
+  toolListing,
   writeWhole,
 } from '../../../lib/detail';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import {
+  FINDINGS_LISTS,
   findingsText,
   PRIORITY_HEAD,
   parseAtcWorklist,
@@ -48,10 +51,17 @@ export const ATC_FINDINGS_HEADS = [
     'what an empty worklist means, while the run is still filling it',
   ),
   PRIORITY_HEAD,
-];
+] as const;
+
+/** The findings listing: its heads and a row per finding. */
+const ATC_FINDINGS_DECLARATION = {
+  heads: ATC_FINDINGS_HEADS,
+  lists: FINDINGS_LISTS,
+};
 
 export const TOOL_DEFINITION = {
   name: 'GetATCFindings',
+  listing: toolListing(ATC_FINDINGS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -134,17 +144,20 @@ function findingsAnswers(
       const reading = parseAtcWorklist(document);
       const note = noteOf(reading).note;
       return findingsText(
+        TOOL_DEFINITION.listing[declared],
         [
-          { head: 'worklist', value: worklistId },
+          { head: 'worklist' as const, value: worklistId },
           {
-            head: 'objects_checked',
+            head: 'objects_checked' as const,
             value: String(reading.objects_checked),
           },
           {
-            head: 'finding_count',
+            head: 'finding_count' as const,
             value: String(reading.findings.length),
           },
-          ...(note === undefined ? [] : [{ head: 'note', value: note }]),
+          ...(note === undefined
+            ? []
+            : [{ head: 'note' as const, value: note }]),
         ],
         reading.by_priority,
         reading.findings,

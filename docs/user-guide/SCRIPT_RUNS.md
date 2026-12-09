@@ -289,9 +289,11 @@ them. The strategy is not asked about these calls.
 
 The arguments of every call and the script's result cross as JSON, by one rule: what
 `JSON.stringify` and then `JSON.parse` give (a `toJSON` is honoured, so a `Date` becomes its ISO
-string) — and **every value JSON cannot represent as it is is an error naming its path**
-(`$.items[3].size`), never dropped or changed silently: `undefined` inside an object or array, a
-function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
+string). **An object member holding `undefined` is left out**, as `JSON.stringify` leaves it out
+(since 26.5.10): `{ total: answer.totals?.sap }` with no totals gives `{}`, and an argument left out
+of a call is simply not passed. **Every other value JSON cannot represent as it is is an error
+naming its path** (`$.items[3].size`), never dropped or changed silently: `undefined` as an array
+element, a function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
 
 - In a call's arguments: `mcp.call` rejects with a `TypeError` naming the path; nothing is sent.
 - In the result: the run ends `failed`, the error naming the path.

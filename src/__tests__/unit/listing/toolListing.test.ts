@@ -483,6 +483,87 @@ describe('the listing is plain data', () => {
   });
 });
 
+describe('a rows list written at a depth is a tree', () => {
+  for (const [tool, list] of [
+    ['GetPackageTree', 'children'],
+    ['GetObjectInfo', 'CHILDREN'],
+  ] as const) {
+    it(`${tool}: ${list}, below the root row, indented by depth`, () => {
+      const [mode] = listingOf(tool)?.modes ?? [];
+      assert.ok(mode !== undefined);
+      const rows = mode.listing.lists.find((each) => each.list === list);
+      assert.ok(rows !== undefined && rows.kind === 'rows');
+      assert.equal(rows.tree, true);
+    });
+  }
+
+  it('a list call part of GetPackageTree: its children below the root row', () => {
+    const modes = listingOf('GetPackageTree')?.modes ?? [];
+    const listCall = modes.find((mode) =>
+      mode.when.some(
+        (selector) =>
+          'stated' in selector &&
+          selector.argument === 'package_name' &&
+          !selector.stated,
+      ),
+    );
+    const parts = listCall?.listing.lists[0];
+    assert.ok(parts?.kind === 'parts');
+    const children = parts.lists.find((each) => each.list === 'children');
+    assert.ok(children?.kind === 'rows');
+    assert.equal(children.tree, true);
+  });
+
+  it('a flat list stays flat', () => {
+    const [mode] = listingOf('GetMainPrograms')?.modes ?? [];
+    const rows = mode?.listing.lists[0];
+    assert.ok(rows?.kind === 'rows');
+    assert.equal(rows.tree, false);
+  });
+});
+
+describe('the listing cannot be changed at run time', () => {
+  it('a listing, its modes, selectors and lists are frozen', () => {
+    for (const name of ['GetMainPrograms', 'HandlerSystem', 'GetPackageTree']) {
+      const listing = listingOf(name);
+      assert.ok(listing !== undefined);
+      const [mode] = listing.modes;
+      assert.ok(mode !== undefined);
+      const [list] = mode.listing.lists;
+      assert.ok(list !== undefined);
+      for (const target of [
+        listing,
+        listing.modes,
+        mode,
+        mode.when,
+        mode.listing,
+        mode.listing.lists,
+        list,
+      ]) {
+        assert.equal(Object.isFrozen(target), true, name);
+      }
+      assert.equal(
+        Reflect.defineProperty(mode.listing, 'heads', { value: [] }),
+        false,
+      );
+    }
+  });
+
+  it('a mutation attempt leaves what listedTool and a compact tool answer', () => {
+    const definition = ENTRIES.get('SearchObject')?.toolDefinition;
+    assert.ok(definition !== undefined);
+    const before = JSON.stringify(listingOf('HandlerSystem'));
+    const listed = listedTool(definition, 'onprem');
+    assert.ok(listed.listed && listed.listing !== undefined);
+    const [mode] = listed.listing.modes;
+    assert.ok(mode !== undefined);
+    assert.equal(Reflect.set(mode.listing.heads, 0, { label: 'x' }), false);
+    assert.equal(Reflect.deleteProperty(mode.listing, 'lists'), false);
+    assert.equal(JSON.stringify(listingOf('HandlerSystem')), before);
+    assert.deepEqual(listedTool(definition, 'onprem'), listed);
+  });
+});
+
 describe('listedTool carries listing', () => {
   for (const name of ['GetMainPrograms', 'HandlerSystem', 'GetObjectsList']) {
     it(`${name}, on no variant and on each`, () => {

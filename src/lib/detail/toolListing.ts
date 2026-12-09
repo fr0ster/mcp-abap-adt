@@ -229,103 +229,153 @@ export interface ListingDeclaration {
   readonly empty?: string | undefined;
 }
 
+/**
+ * The data is frozen where it is made: each object and array once, at the
+ * projection, so no consumer can change what another one reads.
+ */
+const frozen = Object.freeze;
+
 /** A head shape as data. */
 function headOf(shape: HeadShape): ListingHead {
-  return { label: shape.label, about: shape.about };
+  return frozen({ label: shape.label, about: shape.about });
+}
+
+/** Head shapes as data. */
+function headsOf(shapes: readonly HeadShape[]): readonly ListingHead[] {
+  return frozen(shapes.map(headOf));
 }
 
 /** A column's name and what its cell tells, as data. */
 function columnOf(name: string, about: string | undefined): ListingColumn {
-  return about === undefined ? { name } : { name, about };
+  return frozen(about === undefined ? { name } : { name, about });
 }
 
 /** The columns of a shape, as data. */
 function columnsOf(
   names: readonly string[],
   means: readonly (string | undefined)[],
-): ListingColumn[] {
-  return names.map((name, index) => columnOf(name, means[index]));
+): readonly ListingColumn[] {
+  return frozen(names.map((name, index) => columnOf(name, means[index])));
 }
 
 /**
  * The lists of `shapes` as data. `enclosing` holds the shapes met on the
  * way down: one met again is a list repeating that one, stated by name.
+ * `inTree` holds when the lists are written at a depth: below a tree's row
+ * (a tree's root row, a tree row, a bullet), every row they write is
+ * indented by its depth, so a rows list there is a tree.
  */
 function listsOf(
   shapes: readonly ListShape[],
   enclosing: readonly ListShape[],
-): ListingList[] {
-  return shapes.map((shape) => listOf(shape, enclosing));
+  inTree: boolean,
+): readonly ListingList[] {
+  return frozen(shapes.map((shape) => listOf(shape, enclosing, inTree)));
+}
+
+/**
+ * A part's nested lists: written below its tree's root row when the
+ * variant has one (`nestShapes` states the root as a nameless node).
+ */
+function nestedOf(
+  shapes: readonly ListShape[],
+  enclosing: readonly ListShape[],
+): readonly ListingList[] {
+  const rooted = shapes.some(
+    (shape) => shape.kind === 'node' && shape.list === '',
+  );
+  return frozen(
+    shapes.map((shape) =>
+      listOf(
+        shape,
+        enclosing,
+        rooted && !(shape.kind === 'node' && shape.list === ''),
+      ),
+    ),
+  );
 }
 
 /** One list as data. */
 function listOf(
   shape: ListShape,
   enclosing: readonly ListShape[],
+  inTree: boolean,
 ): ListingList {
   const base = {
     list: shape.list,
     ...(shape.about === undefined ? {} : { about: shape.about }),
   };
   if (enclosing.includes(shape)) {
-    return { ...base, kind: 'repeat', repeats: shape.list };
+    return frozen({ ...base, kind: 'repeat', repeats: shape.list });
   }
   const inner = [...enclosing, shape];
   switch (shape.kind) {
     case 'rows':
-    case 'node':
-      return {
+    case 'node': {
+      const tree = shape.tree || inTree;
+      return frozen({
         ...base,
         kind: shape.kind,
         columns: columnsOf(shape.columns, shape.means),
         ...(shape.columnsFrom === undefined
           ? {}
           : { columnsFrom: shape.columnsFrom }),
-        heads: [...shape.heads],
-        tree: shape.tree,
-        omitted: Object.entries(shape.omits).map(([kind, reason]) => ({
-          kind,
-          reason,
-        })),
-        lists: listsOf(shape.lists(), inner),
-      };
+        heads: frozen([...shape.heads]),
+        tree,
+        omitted: frozen(
+          Object.entries(shape.omits).map(([kind, reason]) =>
+            frozen({ kind, reason }),
+          ),
+        ),
+        // An item's own lists follow its row one level deeper in a tree.
+        lists: listsOf(shape.lists(), inner, tree),
+      });
+    }
     case 'marks':
     case 'whole-marks':
-      return { ...base, kind: shape.kind, mark: shape.mark };
+      return frozen({ ...base, kind: shape.kind, mark: shape.mark });
     case 'heads':
-      return { ...base, kind: 'heads', heads: shape.heads.map(headOf) };
+      return frozen({ ...base, kind: 'heads', heads: headsOf(shape.heads) });
     case 'omitted':
-      return { ...base, kind: 'omitted', reason: shape.reason };
+      return frozen({ ...base, kind: 'omitted', reason: shape.reason });
     case 'bullets':
-    case 'within':
-      return {
+      // A bullet is written at its depth, its own lists one level deeper.
+      return frozen({
         ...base,
-        kind: shape.kind,
-        lists: listsOf(shape.lists(), inner),
-      };
+        kind: 'bullets',
+        lists: listsOf(shape.lists(), inner, true),
+      });
+    case 'within':
+      return frozen({
+        ...base,
+        kind: 'within',
+        lists: listsOf(shape.lists(), inner, inTree),
+      });
     case 'sections':
-      return {
+      return frozen({
         ...base,
         kind: 'sections',
-        heads: shape.heads.map(headOf),
-        lists: listsOf(shape.lists(), inner),
-      };
+        heads: headsOf(shape.heads),
+        lists: listsOf(shape.lists(), inner, inTree),
+      });
     case 'kinds':
-      return {
+      return frozen({
         ...base,
         kind: 'kinds',
         discriminant: shape.discriminant,
-        ...(shape.header === undefined ? {} : { header: [...shape.header] }),
-        kinds: shape.kinds.map((kind) => kindOf(kind, inner)),
-      };
+        ...(shape.header === undefined
+          ? {}
+          : { header: frozen([...shape.header]) }),
+        kinds: frozen(shape.kinds.map((kind) => kindOf(kind, inner, inTree))),
+      });
     case 'parts':
-      return {
+      return frozen({
         ...base,
         kind: 'parts',
         ...(shape.member === undefined ? {} : { member: shape.member }),
-        heads: shape.heads.map(headOf),
-        lists: listsOf(shape.nested(), inner),
-      };
+        heads: headsOf(shape.heads),
+        lists: nestedOf(shape.nested(), inner),
+      });
   }
 }
 
@@ -333,57 +383,79 @@ function listOf(
 function kindOf(
   shape: KindShape,
   enclosing: readonly ListShape[],
+  inTree: boolean,
 ): ListingKind {
   if ('row' in shape) {
-    return {
+    return frozen({
       value: shape.kind,
       written: 'row',
       columns: columnsOf(shape.row, shape.means),
-      lists: listsOf(shape.lists(), enclosing),
-    };
+      lists: listsOf(shape.lists(), enclosing, inTree),
+    });
   }
   if ('omit' in shape) {
-    return { value: shape.kind, written: 'omitted', reason: shape.omit };
+    return frozen({
+      value: shape.kind,
+      written: 'omitted',
+      reason: shape.omit,
+    });
   }
   if ('mark' in shape) {
-    return { value: shape.kind, written: 'mark', mark: shape.mark };
+    return frozen({ value: shape.kind, written: 'mark', mark: shape.mark });
   }
-  return {
+  return frozen({
     value: shape.kind,
     written: 'section',
-    heads: shape.heads.map(headOf),
-    lists: listsOf(shape.lists(), enclosing),
-  };
+    heads: headsOf(shape.heads),
+    lists: listsOf(shape.lists(), enclosing, inTree),
+  });
 }
 
 /** A terse listing as data, from the head shapes and schemas its writer is given. */
 export function terseListing(declared: ListingDeclaration): TerseListing {
-  return {
-    heads: declared.heads.map(headOf),
+  return frozen({
+    heads: headsOf(declared.heads),
     ...(declared.title === undefined ? {} : { title: declared.title }),
     ...(declared.empty === undefined ? {} : { empty: declared.empty }),
     ...(declared.root === undefined
       ? {}
       : {
-          root: declared.root.columns.map((column) =>
-            columnOf(column.name, column.means),
+          root: frozen(
+            declared.root.columns.map((column) =>
+              columnOf(column.name, column.means),
+            ),
           ),
         }),
+    // Below a tree's root row, every list is written one level deeper.
     lists: listsOf(
       Object.values(declared.lists).map((schema) => schema.shape),
       [],
+      declared.root !== undefined,
     ),
-  };
+  });
+}
+
+/** A mode as data, frozen with its selectors. */
+function modeOf(
+  when: readonly ArgumentSelector[],
+  listing: TerseListing,
+): ListingMode {
+  return frozen({
+    when: frozen(when.map((selector) => frozen({ ...selector }))),
+    listing,
+  });
 }
 
 /** A tool's listing of one mode, for every call. */
 export function toolListing(declared: ListingDeclaration): ToolListing {
-  return { modes: [{ when: [], listing: terseListing(declared) }] };
+  return frozen({ modes: frozen([modeOf([], terseListing(declared))]) });
 }
 
 /** A tool's listing of several modes, each with the arguments that select it. */
 export function listingModes(modes: readonly ListingMode[]): ToolListing {
-  return { modes };
+  return frozen({
+    modes: frozen(modes.map((mode) => modeOf(mode.when, mode.listing))),
+  });
 }
 
 /**
@@ -395,16 +467,15 @@ export function routedListing(
   argument: string,
   targets: Readonly<Record<string, ToolListing | undefined>>,
 ): ToolListing {
-  return {
-    modes: Object.entries(targets).flatMap(([value, target]) =>
-      target === undefined
-        ? []
-        : target.modes.map(
-            (mode): ListingMode => ({
-              when: [{ argument, equals: value }, ...mode.when],
-              listing: mode.listing,
-            }),
-          ),
+  return frozen({
+    modes: frozen(
+      Object.entries(targets).flatMap(([value, target]) =>
+        target === undefined
+          ? []
+          : target.modes.map((mode) =>
+              modeOf([{ argument, equals: value }, ...mode.when], mode.listing),
+            ),
+      ),
     ),
-  };
+  });
 }

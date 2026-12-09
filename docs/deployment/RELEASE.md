@@ -242,10 +242,12 @@ branches.
   22; its platform part, `npm run test:platform`, on the other three) and `npm run test:install`; once, in `static-checks`
   (Ubuntu / Node 22), Biome lint (root and each package's `lint:check`) and the type-checks (root
   and each package's `test:check`); once, in `release-checks` (Ubuntu / Node 22),
-  `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of
-  all nineteen packages, an install of the tarballs (`--ignore-scripts`) that runs each of the
-  twelve bins' `--version` and `--help`, and the twelve Docker images built from those tarballs
-  and checked (`scripts/ci/check-images.mjs`); and `merge-ready` — the one
+  `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), the script
+  runner from a packed install (`scripts/ci/script-runs-install.mjs`), `npm pack` of all nineteen
+  packages and the twelve Docker images built from those tarballs and checked
+  (`scripts/ci/check-images.mjs`) — that the release packs, installs and its twelve bins answer
+  `--version` and `--help` is the install tests' in the Ubuntu / Node 22 cell (`installMatrix`,
+  `binSmoke`); and `merge-ready` — the one
   check the ruleset requires —, which fails unless every job passed. The Glama reference images
   (`docker/Dockerfile.inspect.onprem`, `docker/Dockerfile.inspect.cloud`) are not built in CI:
   they install `core` from npm, so they exist only after the publish (Glama builds them).

@@ -163,11 +163,12 @@ Every step gates the run; none is `continue-on-error`.
   whole tree, dev dependencies included, fails the run
 - `npm pack` of all nineteen packages (`lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`,
   `compact-modify`, `server-runtime`, `http`, `sse`, `core`, `compact`, `compact-http`, `compact-sse`, `core-ro`,
-  `http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`, `compact-sse-ro`)
-- an install of the nineteen tarballs into an empty directory (`--ignore-scripts`: it is outside the
-  checkout and its `.npmrc`), a check that no package resolved a
-  sibling — a dependency or a peer — other than the one built in that run (a nested copy is one the
-  registry supplied), and
+  `http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`, `compact-sse-ro`), for the images below.
+  That the release packs and installs and runs is checked once, by the install tests of the Ubuntu /
+  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all nineteen and
+  installs them in every layout (`--ignore-scripts`), a local install's lockfile resolving every
+  package of the release to its tarball — a sibling the registry supplied fails it — and each
+  binary answering its version; `binSmoke.test.ts` installs the nineteen tarballs together and runs
   `--version` and `--help` of each of the twelve bins
 - the script runner from a clean install (`node scripts/ci/script-runs-install.mjs`, Node 22.13 or
   later): lib, script-runs and `core` packed and installed outside the checkout, then a script run

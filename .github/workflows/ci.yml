@@ -414,6 +414,14 @@ jobs:
       - name: Type-check responsible-rules tests
         run: npm --prefix responsible-rules run test:check
 
+      # The source checks (`npm run check:sources`, src/__tests__/static/):
+      # the scans that read the code's text — the type escapes, regular
+      # expressions, the type gate, the listed sites — once, here, not in
+      # the cells' Run tests: they read the files on disk, the same on every
+      # OS and Node, and list them in their own process (no git).
+      - name: Check the sources
+        run: npm run check:sources
+
   # The CI's own tests (src/__tests__/unit/ci: the workflows, the guard, the
   # change kind, the gates, pr:merge), in a run of a pull request that
   # changes only the CI; a full run runs them in npm test on Ubuntu / Node 22.

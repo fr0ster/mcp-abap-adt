@@ -247,6 +247,7 @@ const STATIC_STEPS = [
   'Type-check background-runs-memory tests',
   'Type-check script-runs tests',
   'Type-check responsible-rules tests',
+  'Check the sources',
 ];
 
 /**
@@ -517,9 +518,14 @@ describe('CI runs every job and every cell, whenever it runs', () => {
       assert.ok(!text.includes(once), once);
   });
 
-  it('lints and type-checks once, in static-checks, on ubuntu-latest + Node 22', () => {
+  it('lints, type-checks and checks the sources once, in static-checks, on ubuntu-latest + Node 22', () => {
     const job = jobLines(lines, 'static-checks');
     assert.deepStrictEqual(stepNames(job), STATIC_STEPS);
+    assert.ok(
+      step(job, 'Check the sources').some(
+        (line) => line.trim() === 'run: npm run check:sources',
+      ),
+    );
     assert.ok(job.includes('    runs-on: ubuntu-latest'));
     assert.ok(job.includes('          node-version: 22'));
     assert.ok(!job.some((line) => line.includes('matrix.')));

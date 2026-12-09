@@ -5,6 +5,7 @@ import {
   bullets,
   listAnswerAt,
   type RowSchemas,
+  toolListing,
   type Written,
   writeListing,
 } from '../../../lib/detail';
@@ -33,6 +34,12 @@ import {
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectStructure',
+  listing: toolListing({
+    heads: [],
+    title: 'tree:',
+    empty: 'No nodes found in object structure response.',
+    lists: objectStructureLists(false),
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

@@ -17,6 +17,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   whole,
   writeListing,
   written,
@@ -68,6 +69,10 @@ export const SYSTEM_MESSAGES_HEADS = [headShape('count', 'how many there are')];
 
 export const TOOL_DEFINITION = {
   name: 'RuntimeListSystemMessages',
+  listing: toolListing({
+    heads: SYSTEM_MESSAGES_HEADS,
+    lists: SYSTEM_MESSAGES_LISTS,
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

@@ -16,6 +16,7 @@ import {
 import {
   ABAPGIT_DETAIL_SHAPE,
   STAGING_ANSWERS,
+  STAGING_LISTING,
 } from '../../../lib/abapGit/formats';
 import { purpose, toolDescription } from '../../../lib/description';
 import { listAnswerAt } from '../../../lib/detail';
@@ -24,6 +25,7 @@ import { detailOf, levelOf } from '../../../lib/strategies/detail';
 
 export const TOOL_DEFINITION = {
   name: 'GetAbapGitStaging',
+  listing: STAGING_LISTING,
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(

@@ -15,11 +15,13 @@ import {
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   listWrittenAt,
   marks,
   partsOf,
   type RowSchemas,
   rows,
+  terseListing,
   type Written,
   wireAnswer,
   writeJson,
@@ -212,8 +214,44 @@ export const OBJECTS_LIST_HEADS = [
 /** Whose facts the heads tell. */
 export const OBJECTS_LIST_OF = "the parent's";
 
+/** A list call's lists: each parent asked a part, its listing or its failure. */
+const OBJECTS_LIST_CALL_LISTS = {
+  outcomes: partsOf(
+    'outcomes',
+    (outcome: ParentOutcome): Head[] =>
+      outcome.list !== undefined
+        ? []
+        : [
+            {
+              head: 'parent',
+              value: `${outcome.parent_type ?? ''} ${outcome.parent_name ?? ''}`,
+            },
+            { head: 'error', value: JSON.stringify(outcome.error) },
+          ],
+    'list',
+    byListing(OBJECTS_LIST_LISTS, (list) => parentListing(list)),
+    [
+      ...OBJECTS_LIST_HEADS,
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectsList',
+  listing: listingModes([
+    {
+      when: [{ argument: 'objects', given: false }],
+      listing: terseListing({
+        heads: OBJECTS_LIST_HEADS,
+        lists: OBJECTS_LIST_LISTS,
+      }),
+    },
+    {
+      when: [{ argument: 'objects', given: true }],
+      listing: terseListing({ heads: [], lists: OBJECTS_LIST_CALL_LISTS }),
+    },
+  ]),
   available_in: ['onprem', 'cloud'] as const,
   ...onEveryVariant(
     toolDescription({
@@ -969,23 +1007,7 @@ const PARENT_LISTS: ListAnswerTable<ParentLists, string | object> = {
     writeListing({
       heads: [],
       reading: { outcomes },
-      lists: {
-        outcomes: partsOf(
-          'outcomes',
-          (outcome: ParentOutcome): Head[] =>
-            outcome.list !== undefined
-              ? []
-              : [
-                  {
-                    head: 'parent',
-                    value: `${outcome.parent_type ?? ''} ${outcome.parent_name ?? ''}`,
-                  },
-                  { head: 'error', value: JSON.stringify(outcome.error) },
-                ],
-          'list',
-          byListing(OBJECTS_LIST_LISTS, parentListing),
-        ),
-      },
+      lists: OBJECTS_LIST_CALL_LISTS,
     }),
   medium: jsonParents,
   full: (lists) => jsonParents(lists).answer,

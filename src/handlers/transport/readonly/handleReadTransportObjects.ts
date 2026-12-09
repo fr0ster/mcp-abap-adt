@@ -48,6 +48,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   type Written,
   writeJson,
   writeListing,
@@ -113,6 +114,10 @@ export const TRANSPORT_OBJECTS_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'ReadTransportObjects',
+  listing: toolListing({
+    heads: TRANSPORT_OBJECTS_HEADS,
+    lists: TRANSPORT_OBJECTS_LISTS,
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

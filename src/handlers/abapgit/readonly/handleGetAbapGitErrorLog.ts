@@ -19,6 +19,7 @@ import {
 import {
   ABAPGIT_DETAIL_SHAPE,
   RUN_LOG_ANSWERS,
+  RUN_LOG_LISTING,
 } from '../../../lib/abapGit/formats';
 import { purpose, toolDescription } from '../../../lib/description';
 import { listAnswerAt } from '../../../lib/detail';
@@ -27,6 +28,7 @@ import { detailOf, levelOf } from '../../../lib/strategies/detail';
 
 export const TOOL_DEFINITION = {
   name: 'GetAbapGitErrorLog',
+  listing: RUN_LOG_LISTING,
   available_in: ['cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

@@ -25,6 +25,7 @@ import {
   listAnswerAt,
   type RowSchemas,
   rows,
+  toolListing,
   writeJson,
   writeListing,
 } from '../../../lib/detail';
@@ -79,6 +80,7 @@ export const VERSIONS_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectVersions',
+  listing: toolListing({ heads: VERSIONS_HEADS, lists: VERSIONS_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
     description: toolDescription({

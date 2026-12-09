@@ -12,9 +12,11 @@ import {
   about,
   type Column,
   headShape,
+  listingModes,
   marks,
   type RowSchemas,
   rows,
+  terseListing,
   writeListing,
 } from '../../../lib/detail';
 import {
@@ -192,6 +194,15 @@ export const OBJECTS_BY_TYPE_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectsByType',
+  listing: listingModes(
+    ([true, false] as const).map((described) => ({
+      when: [{ argument: 'with_short_descriptions', equals: described }],
+      listing: terseListing({
+        heads: OBJECTS_BY_TYPE_HEADS,
+        lists: OBJECTS_BY_TYPE_LISTS[described ? 'described' : 'bare'],
+      }),
+    })),
+  ),
   outputSchema: ObjectsByTypeSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({

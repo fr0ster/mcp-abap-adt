@@ -2,8 +2,11 @@ import * as z from 'zod';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
   type Head,
+  headShape,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
+  terseListing,
   wireAnswer,
   writeListing,
   writeWhole,
@@ -104,8 +107,26 @@ import { return_error } from '../../../lib/utils';
 import { bodyTextOf } from '../../../lib/wireValue';
 import { OBJECTS_BY_TYPE_LISTS } from '../../search/readonly/handleGetObjectsByType';
 
+/** The heads a level's listing opens with. */
+export const NODE_STRUCTURE_HEADS = [
+  headShape('count', 'how many objects and unloaded nodes the level holds'),
+  headShape(
+    'blank',
+    'what a blank answer for a package means, when SAP sent one',
+  ),
+];
+
 export const TOOL_DEFINITION = {
   name: 'GetNodeStructureLow',
+  listing: listingModes(
+    ([true, false] as const).map((described) => ({
+      when: [{ argument: 'with_short_descriptions', equals: described }],
+      listing: terseListing({
+        heads: NODE_STRUCTURE_HEADS,
+        lists: OBJECTS_BY_TYPE_LISTS[described ? 'described' : 'bare'],
+      }),
+    })),
+  ),
   outputSchema: NodeStructureSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({

@@ -44,6 +44,7 @@ import {
   asTextResult,
   byListing,
   type DetailLevel,
+  terseListing as declaredListing,
   entries,
   type Head,
   headShape,
@@ -51,6 +52,7 @@ import {
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   marks,
   partsOf,
   type RowSchemas,
@@ -906,8 +908,54 @@ const ENHANCEMENTS_LISTS: RowSchemas<EnhancementsTerse> = {
   nested: within<NestedEnhancements, 'nested'>('nested', nestedSchemas),
 };
 
+/** A list call's lists: each object asked a part, its listing or its failure. */
+const ENHANCEMENTS_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ asked, answer, read }: AnsweredObject): Head[] =>
+      read === undefined
+        ? [
+            {
+              head: 'object',
+              value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
+            },
+            {
+              head: 'error',
+              value: JSON.stringify(answer),
+            },
+          ]
+        : [],
+    'read',
+    byListing(ENHANCEMENTS_LISTS, (read) => terseListing(read)),
+    [
+      ...OBJECT_ENHANCEMENTS_HEADS,
+      ...NESTED_ENHANCEMENTS_HEADS,
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetEnhancements',
+  listing: listingModes([
+    ...([false, true] as const).map((nested) => ({
+      when: [
+        { argument: 'objects', given: false },
+        { argument: 'include_nested', equals: nested },
+      ],
+      listing: declaredListing({
+        heads: nested ? NESTED_ENHANCEMENTS_HEADS : OBJECT_ENHANCEMENTS_HEADS,
+        lists: ENHANCEMENTS_LISTS,
+      }),
+    })),
+    {
+      when: [{ argument: 'objects', given: true }],
+      listing: declaredListing({
+        heads: [],
+        lists: ENHANCEMENTS_LIST_CALL_LISTS,
+      }),
+    },
+  ]),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -2219,26 +2267,7 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
         })(),
       })),
     },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ asked, answer, read }: AnsweredObject): Head[] =>
-          read === undefined
-            ? [
-                {
-                  head: 'object',
-                  value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
-                },
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : [],
-        'read',
-        byListing(ENHANCEMENTS_LISTS, terseListing),
-      ),
-    },
+    lists: ENHANCEMENTS_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

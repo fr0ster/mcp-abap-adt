@@ -19,6 +19,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   type Written,
   writeListing,
   writeWhole,
@@ -82,6 +83,10 @@ export const GATEWAY_ERRORS_HEADS = [headShape('count', 'how many there are')];
 
 export const TOOL_DEFINITION = {
   name: 'RuntimeGetGatewayErrorLog',
+  listing: toolListing({
+    heads: GATEWAY_ERRORS_HEADS,
+    lists: GATEWAY_ERRORS_LISTS,
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

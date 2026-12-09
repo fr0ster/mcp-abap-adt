@@ -51,10 +51,12 @@ import {
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   partsOf,
   type RowSchemas,
   rows,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wireAnswer,
@@ -506,6 +508,7 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
 
 /** The heads a feed's listing opens with. */
 export const FEED_HEADS = [
+  headShape('feed', 'the feed read'),
   headShape('count', 'how many items it holds'),
   headShape('next_to', 'where the next read starts when more remain'),
   headShape(
@@ -513,6 +516,12 @@ export const FEED_HEADS = [
     'the second holding more items than one read gives',
   ),
 ];
+
+/** What a feed's terse answer writes: its heads, then its entries. */
+export const FEED_LISTING = terseListing({
+  heads: FEED_HEADS,
+  lists: FEED_SCHEMAS,
+});
 
 /**
  * One page of one feed of entries, as the compact `HandlerDumpList` reads it:
@@ -527,8 +536,41 @@ export const FEED_PAGE_PARTS: DescriptionParts = {
   notes: [longRunning],
 };
 
+/** A list call's lists: each feed asked a part, its listing or its failure. */
+const FEEDS_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ feed, answer, read }: AnsweredFeed): Head[] =>
+      read === undefined
+        ? [
+            { head: 'feed', value: feed },
+            {
+              head: 'error',
+              value: JSON.stringify(answer),
+            },
+          ]
+        : [],
+    'read',
+    byListing(FEED_SCHEMAS, (read) => feedListing(read)),
+    [
+      ...FEED_HEADS,
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
 export const TOOL_DEFINITION = {
   name: 'RuntimeListFeeds',
+  listing: listingModes([
+    {
+      when: [{ argument: 'feed_types', given: false }],
+      listing: FEED_LISTING,
+    },
+    {
+      when: [{ argument: 'feed_types', given: true }],
+      listing: terseListing({ heads: [], lists: FEEDS_LIST_CALL_LISTS }),
+    },
+  ]),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -1114,23 +1156,7 @@ function terseList({ feedTypes, results }: ListOf): Written<TextResult> {
         })(),
       })),
     },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ feed, answer, read }: AnsweredFeed): Head[] =>
-          read === undefined
-            ? [
-                { head: 'feed', value: feed },
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : [],
-        'read',
-        byListing(FEED_SCHEMAS, feedListing),
-      ),
-    },
+    lists: FEEDS_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

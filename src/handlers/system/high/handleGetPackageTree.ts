@@ -30,15 +30,18 @@ import {
   type Column,
   entries,
   type Head,
+  headShape,
   type JsonSchemas,
   jsonText,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   listWrittenAt,
   partsOf,
   type RowSchemas,
   rows,
+  terseListing,
   type Written,
   wireAnswer,
   writeJsonList,
@@ -149,8 +152,62 @@ export const PACKAGE_TREE_LISTS = {
   bare: treeSchemas(false),
 } as const;
 
+/** A list call's lists: each package asked a part, its tree or its failure. */
+const PACKAGE_TREE_LIST_CALL_LISTS = {
+  asked: partsOf(
+    'asked',
+    ({ name, failed }: AskedTree): Head[] => [
+      { head: 'asked', value: name },
+      ...(failed === undefined
+        ? []
+        : [{ head: 'error', value: JSON.stringify(failed) }]),
+    ],
+    'tree',
+    {
+      // Each package's tree, its descriptions where the call asked.
+      variants: {
+        plain: {
+          lists: PACKAGE_TREE_LISTS.bare,
+          root: { columns: treeColumns(false) },
+        },
+        described: {
+          lists: PACKAGE_TREE_LISTS.described,
+          root: { columns: treeColumns(true) },
+        },
+      },
+      frame: (_tree, { includeDescriptions }) => ({
+        variant: includeDescriptions ? 'described' : 'plain',
+      }),
+    },
+    [
+      headShape('asked', 'the package asked'),
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetPackageTree',
+  listing: listingModes([
+    ...([true, false] as const).map((described) => ({
+      when: [
+        { argument: 'package_name', given: true },
+        { argument: 'include_descriptions', equals: described },
+      ],
+      listing: terseListing({
+        heads: [],
+        root: { columns: treeColumns(described) },
+        lists: PACKAGE_TREE_LISTS[described ? 'described' : 'bare'],
+      }),
+    })),
+    {
+      when: [{ argument: 'package_names', given: true }],
+      listing: terseListing({
+        heads: [],
+        lists: PACKAGE_TREE_LIST_CALL_LISTS,
+      }),
+    },
+  ]),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -627,34 +684,7 @@ const TREE_LISTS: ListAnswerTable<TreeList, string> = {
           }),
         ),
       },
-      lists: {
-        asked: partsOf(
-          'asked',
-          ({ name, failed }: AskedTree): Head[] => [
-            { head: 'asked', value: name },
-            ...(failed === undefined
-              ? []
-              : [{ head: 'error', value: JSON.stringify(failed) }]),
-          ],
-          'tree',
-          {
-            // Each package's tree, its descriptions where the call asked.
-            variants: {
-              plain: {
-                lists: PACKAGE_TREE_LISTS.bare,
-                root: { columns: treeColumns(false) },
-              },
-              described: {
-                lists: PACKAGE_TREE_LISTS.described,
-                root: { columns: treeColumns(true) },
-              },
-            },
-            frame: (_tree, { includeDescriptions }) => ({
-              variant: includeDescriptions ? 'described' : 'plain',
-            }),
-          },
-        ),
-      },
+      lists: PACKAGE_TREE_LIST_CALL_LISTS,
     }),
   medium: jsonTrees,
   full: (list) => jsonTrees(list).answer,

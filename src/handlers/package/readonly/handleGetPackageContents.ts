@@ -25,10 +25,12 @@ import {
   jsonText,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
   OBJECT_COUNT_HEADS,
   objectCountHeads,
   rows,
   sections,
+  terseListing,
   type Written,
   wireAnswer,
   writeJsonList,
@@ -133,10 +135,63 @@ export const CONTENTS_LISTS = {
   bare: { items: contentsRows(false) },
 } as const;
 
+/**
+ * A list call's lists: each package asked a section under its `# asked`
+ * line, its count heads or its failure, then its objects.
+ */
+function contentsSections(descriptions: boolean) {
+  return {
+    parts: sections(
+      'parts',
+      (part: ContentsPart): Head[] => [
+        { head: 'asked', value: part.name },
+        ...(part.error === undefined
+          ? []
+          : [{ head: 'error', value: JSON.stringify(part.error) }]),
+        ...contentsCounts(part, descriptions),
+      ],
+      CONTENTS_LISTS[descriptions ? 'described' : 'bare'],
+      [
+        headShape('asked', 'the package asked'),
+        headShape('error', 'what SAP answered when it refused the walk'),
+        ...OBJECT_COUNT_HEADS,
+      ],
+    ),
+  };
+}
+
+/** {@link contentsSections} with and without descriptions. */
+const CONTENTS_LIST_CALL_LISTS = {
+  described: contentsSections(true),
+  bare: contentsSections(false),
+} as const;
+
 const PACKAGE_CODE = 'DEVC/K' satisfies AdtTypeCode;
 
 export const TOOL_DEFINITION = {
   name: 'GetPackageContents',
+  listing: listingModes([
+    ...([true, false] as const).map((described) => ({
+      when: [
+        { argument: 'package_name', given: true },
+        { argument: 'include_descriptions', equals: described },
+      ],
+      listing: terseListing({
+        heads: OBJECT_COUNT_HEADS,
+        lists: CONTENTS_LISTS[described ? 'described' : 'bare'],
+      }),
+    })),
+    ...([true, false] as const).map((described) => ({
+      when: [
+        { argument: 'package_names', given: true },
+        { argument: 'include_descriptions', equals: described },
+      ],
+      listing: terseListing({
+        heads: [],
+        lists: CONTENTS_LIST_CALL_LISTS[described ? 'described' : 'bare'],
+      }),
+    })),
+  ]),
   outputSchema: PackageContentsSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
@@ -360,24 +415,7 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
     return writeListing({
       heads: [],
       reading: { parts: partsOf(read) } satisfies ContentsParts,
-      lists: {
-        parts: sections(
-          'parts',
-          (part: ContentsPart): Head[] => [
-            { head: 'asked', value: part.name },
-            ...(part.error === undefined
-              ? []
-              : [{ head: 'error', value: JSON.stringify(part.error) }]),
-            ...contentsCounts(part, read.descriptions),
-          ],
-          CONTENTS_LISTS[read.descriptions ? 'described' : 'bare'],
-          [
-            headShape('asked', 'the package asked'),
-            headShape('error', 'what SAP answered when it refused the walk'),
-            ...OBJECT_COUNT_HEADS,
-          ],
-        ),
-      },
+      lists: CONTENTS_LIST_CALL_LISTS[read.descriptions ? 'described' : 'bare'],
     });
   },
   medium: (read) =>

@@ -11,12 +11,14 @@ import {
   headShape,
   type ListAnswerTable,
   listAnswerAt,
+  toolListing,
   writeWhole,
 } from '../../../lib/detail';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import {
+  FINDINGS_LISTS,
   findingsText,
   PRIORITY_HEAD,
   parseAtcWorklist,
@@ -52,6 +54,7 @@ export const ATC_FINDINGS_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetATCFindings',
+  listing: toolListing({ heads: ATC_FINDINGS_HEADS, lists: FINDINGS_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

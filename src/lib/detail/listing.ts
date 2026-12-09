@@ -370,6 +370,8 @@ type ShapeOf =
       readonly kind: 'parts';
       readonly list: string;
       readonly member?: string | undefined;
+      /** The head lines a part may open with, its listing's included, as declared. */
+      readonly heads: readonly HeadShape[];
       /** What every declared variant of its listing writes. */
       readonly nested: () => readonly ListShape[];
     };
@@ -932,7 +934,7 @@ function listLines<R>(
 }
 
 /** The shapes of a terse schemas record, in its order; none for no record. */
-export function rowShapes<R>(
+function rowShapes<R>(
   schemas: RowSchemas<R> | undefined,
 ): readonly ListShape[] {
   if (schemas === undefined) return [];
@@ -1222,18 +1224,25 @@ function nestShapes<V, T, L extends string>(
 /**
  * The list `key` written as parts: per item its head lines, then the
  * listing of the item itself by its spec (`nested`) — every list the item
- * holds written by a declared variant's schemas.
+ * holds written by a declared variant's schemas. `declared` names each head
+ * line a part may open with, its listing's included.
  */
 export function parts<I, K extends string, L extends string>(
   key: K,
   heads: (item: I) => readonly Head[],
   nested: NestSpec<I, I, L>,
+  declared: readonly HeadShape[],
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
   return {
     [binding]: true,
     key,
-    shape: { kind: 'parts', list: key, nested: () => nestShapes(nested) },
+    shape: {
+      kind: 'parts',
+      list: key,
+      heads: declared,
+      nested: () => nestShapes(nested),
+    },
     // One header before the first part, where asked.
     write: (reading) => [
       ...(header === undefined ? [] : [{ header }]),
@@ -1262,6 +1271,7 @@ export function partsOf<
   heads: (item: I) => readonly Head[],
   member: OneMember<M>,
   nested: NestSpec<Exclude<I[OneMember<M>], undefined>, I, L>,
+  declared: readonly HeadShape[],
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, M> {
   return {
@@ -1271,6 +1281,7 @@ export function partsOf<
       kind: 'parts',
       list: key,
       member,
+      heads: declared,
       nested: () => nestShapes(nested),
     },
     write: (reading) => [

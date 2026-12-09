@@ -16,6 +16,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   writeJson,
   writeListing,
   written,
@@ -59,6 +60,10 @@ export const MAIN_PROGRAMS_HEADS = [headShape('include', "the include's name")];
 
 export const TOOL_DEFINITION = {
   name: 'GetMainPrograms',
+  listing: toolListing({
+    heads: MAIN_PROGRAMS_HEADS,
+    lists: MAIN_PROGRAMS_LISTS,
+  }),
   // On premise and on ABAP cloud: both tables list `mainPrograms` on
   // `PROG/I` (interfaces-adt 34.2.0; measured on ABAP cloud, 2026-11-29).
   available_in: ['onprem', 'cloud'] as const,

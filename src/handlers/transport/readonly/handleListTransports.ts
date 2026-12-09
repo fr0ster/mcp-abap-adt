@@ -30,6 +30,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   writeJson,
   writeListing,
   written,
@@ -214,6 +215,7 @@ export function parseTransportListXml(xmlData: string): TransportEntry[] {
 
 export const TOOL_DEFINITION = {
   name: 'ListTransports',
+  listing: toolListing({ heads: TRANSPORTS_HEADS, lists: TRANSPORTS_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

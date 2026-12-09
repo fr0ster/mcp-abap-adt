@@ -22,6 +22,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   writeListing,
   writeWhole,
   written,
@@ -69,6 +70,7 @@ const MAX_ITEM_COUNT_WORDS =
 
 export const TOOL_DEFINITION = {
   name: 'GetAdtTypes',
+  listing: toolListing({ heads: TYPES_HEADS, lists: TYPES_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

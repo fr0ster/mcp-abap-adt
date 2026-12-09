@@ -12,6 +12,7 @@ import {
   byListing,
   entries,
   formatted,
+  headShape,
   type JsonSchemas,
   kinds,
   type ListAnswerTable,
@@ -245,6 +246,7 @@ describe('writeListing: every item of every list, by construction', () => {
               header: 'none',
             }),
           },
+          [headShape('asked', 'the part asked')],
         ),
       },
     }).answer;
@@ -309,6 +311,7 @@ describe('round 12: no item misses the output', () => {
       // @ts-expect-error a union of members is no one member.
       either(),
       byListing(listedListing(NO_KIDS).lists, listedListing),
+      [],
     );
   });
 
@@ -320,6 +323,7 @@ describe('round 12: no item misses the output', () => {
         (item: Two) => [{ head: 'item', value: item.name }],
         'primary',
         byListing(listedListing(NO_KIDS).lists, listedListing),
+        [],
       ),
     };
     void schemas;
@@ -384,6 +388,7 @@ describe('round 12: no item misses the output', () => {
         { kids: marks('kids', 'kid', (kid: string) => [kid]) },
         () => ({ heads: [] }),
       ),
+      [],
     );
   });
 
@@ -798,6 +803,7 @@ describe('nested listings, conditional cells, JSON trees', () => {
             },
             frame: () => ({ variant: 'only' }),
           },
+          [headShape('asked', 'the part asked')],
         ),
       },
     }).answer;

@@ -11,14 +11,7 @@
  * survives JSON as it is.
  */
 
-import {
-  type HeadShape,
-  type KindShape,
-  type ListShape,
-  type Root,
-  type RowSchemas,
-  rowShapes,
-} from './listing';
+import type { HeadShape, KindShape, ListShape } from './listing';
 
 /** A head line, `# label value`: its label, and what its value tells. */
 export interface ListingHead {
@@ -124,6 +117,8 @@ export interface ListingParts extends ListingListBase {
   readonly kind: 'parts';
   /** The member of an item its listing is written from, where it is not the item itself. */
   readonly member?: string;
+  /** The head lines a part may open with, its listing's included. */
+  readonly heads: readonly ListingHead[];
   readonly lists: readonly ListingList[];
 }
 
@@ -207,11 +202,21 @@ export interface ToolListing {
   readonly modes: readonly ListingMode[];
 }
 
-/** What a terse listing is declared from: the head shapes and the schemas its writer is given. */
-export interface ListingDeclaration<R> {
+/**
+ * What a terse listing is declared from: the head shapes, and the schemas
+ * (`RowSchemas`) and root its writer is given.
+ */
+export interface ListingDeclaration {
   readonly heads: readonly HeadShape[];
-  readonly lists: RowSchemas<R>;
-  readonly root?: Root<R> | undefined;
+  readonly lists: { readonly [list: string]: { readonly shape: ListShape } };
+  readonly root?:
+    | {
+        readonly columns: readonly {
+          readonly name: string;
+          readonly means?: string | undefined;
+        }[];
+      }
+    | undefined;
   readonly title?: string | undefined;
   readonly empty?: string | undefined;
 }
@@ -310,6 +315,7 @@ function listOf(
         ...base,
         kind: 'parts',
         ...(shape.member === undefined ? {} : { member: shape.member }),
+        heads: shape.heads.map(headOf),
         lists: listsOf(shape.nested(), inner),
       };
   }
@@ -342,7 +348,7 @@ function kindOf(
 }
 
 /** A terse listing as data, from the head shapes and schemas its writer is given. */
-export function terseListing<R>(declared: ListingDeclaration<R>): TerseListing {
+export function terseListing(declared: ListingDeclaration): TerseListing {
   return {
     heads: declared.heads.map(headOf),
     ...(declared.title === undefined ? {} : { title: declared.title }),
@@ -354,12 +360,15 @@ export function terseListing<R>(declared: ListingDeclaration<R>): TerseListing {
             columnOf(column.name, column.means),
           ),
         }),
-    lists: listsOf(rowShapes(declared.lists), []),
+    lists: listsOf(
+      Object.values(declared.lists).map((schema) => schema.shape),
+      [],
+    ),
   };
 }
 
 /** A tool's listing of one mode, for every call. */
-export function toolListing<R>(declared: ListingDeclaration<R>): ToolListing {
+export function toolListing(declared: ListingDeclaration): ToolListing {
   return { modes: [{ when: [], listing: terseListing(declared) }] };
 }
 

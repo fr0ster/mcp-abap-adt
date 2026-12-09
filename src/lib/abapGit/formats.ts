@@ -40,6 +40,7 @@ import {
   omitted,
   type RowSchemas,
   rows,
+  toolListing,
   type Written,
   within,
   writeJson,
@@ -653,3 +654,33 @@ export function objectsAnswer(
     }),
   ).answer;
 }
+
+/** R1's terse answer as a tool's listing: each repository a row. */
+export const REPOS_LISTING = toolListing({ heads: [], lists: REPOS_TERSE });
+
+/** R13's terse answer as a tool's listing: its access mode, each branch a row. */
+export const EXTERNAL_REPO_LISTING = toolListing({
+  heads: ACCESS_MODE_HEADS,
+  lists: EXTERNAL_REPO_TERSE,
+});
+
+/** R14's terse answer as a tool's listing: its access mode, then the branch. */
+export const BRANCH_INFO_LISTING = toolListing({
+  heads: ACCESS_MODE_HEADS,
+  lists: BRANCH_INFO_TERSE,
+});
+
+/** R6's terse answer as a tool's listing: each object a pull would overwrite a row, under its list. */
+export const MODIFIED_LISTING = toolListing({
+  heads: [],
+  lists: MODIFIED_TERSE,
+});
+
+/** R9's terse answer as a tool's listing: SAP's proposed people, then the staged objects. */
+export const STAGING_LISTING = toolListing({
+  heads: STAGING_HEADS,
+  lists: STAGING_TERSE,
+});
+
+/** R8's terse answer as a tool's listing: each object the run handled a row. */
+export const RUN_LOG_LISTING = toolListing({ heads: [], lists: RUN_LOG_TERSE });

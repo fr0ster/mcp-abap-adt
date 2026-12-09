@@ -24,6 +24,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   type Written,
   writeJson,
   writeListing,
@@ -107,6 +108,7 @@ export const INACTIVE_HEADS = [headShape('count', 'how many there are')];
 
 export const TOOL_DEFINITION = {
   name: 'GetInactiveObjects',
+  listing: toolListing({ heads: INACTIVE_HEADS, lists: INACTIVE_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

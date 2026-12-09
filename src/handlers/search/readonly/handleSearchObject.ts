@@ -19,11 +19,13 @@ import {
   type Column,
   fullLevel,
   type ListDetailTable,
+  OBJECT_COUNT_HEADS,
   objectCountHeads,
   type RowSchemas,
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   type Written,
   whole,
   writeListing,
@@ -140,6 +142,7 @@ export const SEARCH_HITS_LISTS: RowSchemas<{
 
 export const TOOL_DEFINITION = {
   name: 'SearchObject',
+  listing: toolListing({ heads: OBJECT_COUNT_HEADS, lists: SEARCH_HITS_LISTS }),
   outputSchema: SearchObjectSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...onEveryVariant(

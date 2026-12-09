@@ -71,6 +71,7 @@ import {
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   OBJECT_COUNT_HEADS,
   objectCountHeads,
   omitting,
@@ -78,6 +79,7 @@ import {
   type RowSchemas,
   rows,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wireAnswer,
@@ -332,6 +334,20 @@ export const WHERE_USED_HEADS = [
   ...OBJECT_COUNT_HEADS,
 ];
 
+/** The heads an `in_object` listing opens with. */
+export const WHERE_USED_IN_OBJECT_HEADS = [
+  headShape('total', 'how many references SAP counts'),
+  headShape(
+    'in_object',
+    'the object asked about, and how many usages are inside it',
+  ),
+  headShape(
+    'no_snippet_sent',
+    'how many usages SAP sent no code line for, where there are any',
+  ),
+  ...OBJECT_COUNT_HEADS,
+];
+
 /**
  * `in_object`: one object that uses the one asked for. With it the answer
  * is that object's usages only, each with the source line it is on (one
@@ -353,8 +369,67 @@ export const IN_OBJECT_FIELD = z
     "One object that uses it, as a where-used answer names it (type and name): the answer is then that object's usages only, each with its method or section and the source line it is on. Call once for each using object whose code lines are wanted; without it the answer is where each usage is, with no code lines.",
   );
 
+/** A list call's lists: each object asked a part, its usages or its failure. */
+const WHERE_USED_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ asked, answer, read }: AnsweredObject): Head[] => [
+      {
+        head: 'object',
+        value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
+      },
+      ...(read === undefined
+        ? [
+            {
+              head: 'error',
+              value: JSON.stringify(answer),
+            },
+          ]
+        : []),
+    ],
+    'read',
+    byListing(WHERE_USED_LISTS, (rows, { totals }: AnsweredObject) =>
+      whereUsedListing(
+        rows,
+        totals === undefined ? [] : objectCountHeads(totals),
+      ),
+    ),
+    [
+      ...WHERE_USED_HEADS,
+      headShape('object', "the object's type and name"),
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetWhereUsed',
+  listing: listingModes([
+    {
+      when: [
+        { argument: 'objects', given: false },
+        { argument: 'in_object', given: false },
+      ],
+      listing: terseListing({
+        heads: WHERE_USED_HEADS,
+        lists: WHERE_USED_LISTS,
+      }),
+    },
+    {
+      when: [
+        { argument: 'objects', given: false },
+        { argument: 'in_object', given: true },
+      ],
+      listing: terseListing({
+        heads: WHERE_USED_IN_OBJECT_HEADS,
+        lists: WHERE_USED_CODE_LISTS,
+      }),
+    },
+    {
+      when: [{ argument: 'objects', given: true }],
+      listing: terseListing({ heads: [], lists: WHERE_USED_LIST_CALL_LISTS }),
+    },
+  ]),
   outputSchema: WhereUsedSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
@@ -1437,32 +1512,7 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
         };
       }),
     },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ asked, answer, read }: AnsweredObject): Head[] => [
-          {
-            head: 'object',
-            value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
-          },
-          ...(read === undefined
-            ? [
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : []),
-        ],
-        'read',
-        byListing(WHERE_USED_LISTS, (rows, { totals }: AnsweredObject) =>
-          whereUsedListing(
-            rows,
-            totals === undefined ? [] : objectCountHeads(totals),
-          ),
-        ),
-      ),
-    },
+    lists: WHERE_USED_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

@@ -23,6 +23,7 @@ import {
   omitting,
   type RowSchemas,
   rows,
+  toolListing,
   values,
   writeJson,
   writeListing,
@@ -106,6 +107,7 @@ export const ACTION_LOG_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'ReadTransportActionLog',
+  listing: toolListing({ heads: ACTION_LOG_HEADS, lists: ACTION_LOG_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

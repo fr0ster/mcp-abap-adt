@@ -35,6 +35,7 @@ import {
   type ListAnswerTable,
   listAnswerAt,
   type RowSchemas,
+  toolListing,
   wireAnswer,
   writeJsonList,
   writeListing,
@@ -244,6 +245,7 @@ const OBJECTS_REQUIRED =
 
 export const TOOL_DEFINITION = {
   name: 'DescribeByList',
+  listing: toolListing({ heads: [], lists: DESCRIBED_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

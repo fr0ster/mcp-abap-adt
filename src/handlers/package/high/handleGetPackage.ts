@@ -13,6 +13,7 @@ import {
   member,
   type RowSchemas,
   rows,
+  toolListing,
   writeJson,
   writeListing,
 } from '../../../lib/detail';
@@ -108,6 +109,7 @@ export function packageHeads(
 
 export const TOOL_DEFINITION = {
   name: 'GetPackage',
+  listing: toolListing({ heads: PACKAGE_HEADS, lists: PACKAGE_TERSE }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

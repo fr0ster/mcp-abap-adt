@@ -16,9 +16,11 @@ import {
   jsonText,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
   marks,
   type RowSchemas,
   rows,
+  terseListing,
   type Written,
   wireAnswer,
   writeListing,
@@ -153,6 +155,15 @@ export const SEARCH_SOURCE_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'SearchSource',
+  listing: listingModes(
+    ANSWER_LEVELS.map((level) => ({
+      when: [{ argument: 'answer', equals: level }],
+      listing: terseListing({
+        heads: SEARCH_SOURCE_HEADS,
+        lists: SEARCH_SOURCE_LISTS[level],
+      }),
+    })),
+  ),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

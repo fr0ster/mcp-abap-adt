@@ -36,11 +36,14 @@ import {
   type Column,
   cellsOf,
   type Head,
+  headShape,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
   partsOf,
   type RowSchemas,
   rows,
+  terseListing,
   wireAnswer,
   writeListing,
   writeWhole,
@@ -184,21 +187,6 @@ function schemaOn(variant: RuleVariant) {
     z.object(FIELDS).superRefine(rules),
   );
 }
-
-export const TOOL_DEFINITION = {
-  name: 'GetObjectInfo',
-  available_in: ['onprem', 'cloud'] as const,
-  ...onEveryVariant(
-    toolDescription({
-      tag: 'read-only',
-      purpose: purpose(
-        'Reads the repository browser of a package, class, program, function group or other repository object, with descriptions and packages when asked.',
-      ),
-      notes: [longRunning],
-    }),
-    schemaOn,
-  ),
-} as const;
 
 interface TreeNode {
   OBJECT_TYPE: string;
@@ -904,6 +892,62 @@ function infoTreeSchemas(): RowSchemas<TreeNode> {
 /** The lists below a tree's own row. */
 export const OBJECT_INFO_LISTS = infoTreeSchemas();
 
+/** A list call's lists: each object asked a part, its tree or its failure. */
+const OBJECT_INFO_LIST_CALL_LISTS = {
+  asked: partsOf(
+    'asked',
+    ({ asked, failed }: AskedInfo): Head[] => [
+      { head: 'asked', value: asked },
+      ...(failed === undefined
+        ? []
+        : [{ head: 'error', value: JSON.stringify(failed.error) }]),
+    ],
+    'tree',
+    {
+      variants: {
+        only: {
+          lists: OBJECT_INFO_LISTS,
+          root: { columns: INFO_COLUMNS },
+        },
+      },
+      frame: () => ({ variant: 'only' }),
+    },
+    [
+      headShape('asked', 'the object asked'),
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
+export const TOOL_DEFINITION = {
+  name: 'GetObjectInfo',
+  listing: listingModes([
+    {
+      when: [{ argument: 'objects', given: false }],
+      listing: terseListing({
+        heads: [],
+        root: { columns: INFO_COLUMNS },
+        lists: OBJECT_INFO_LISTS,
+      }),
+    },
+    {
+      when: [{ argument: 'objects', given: true }],
+      listing: terseListing({ heads: [], lists: OBJECT_INFO_LIST_CALL_LISTS }),
+    },
+  ]),
+  available_in: ['onprem', 'cloud'] as const,
+  ...onEveryVariant(
+    toolDescription({
+      tag: 'read-only',
+      purpose: purpose(
+        'Reads the repository browser of a package, class, program, function group or other repository object, with descriptions and packages when asked.',
+      ),
+      notes: [longRunning],
+    }),
+    schemaOn,
+  ),
+} as const;
+
 /** One object asked by a list call, as its terse part reads it: what was asked, its tree or its failure. */
 interface AskedInfo {
   readonly asked: string;
@@ -963,27 +1007,7 @@ const INFO_ANSWERS: ListAnswerTable<InfoRead, string | object> = {
           }),
         ),
       },
-      lists: {
-        asked: partsOf(
-          'asked',
-          ({ asked, failed }: AskedInfo): Head[] => [
-            { head: 'asked', value: asked },
-            ...(failed === undefined
-              ? []
-              : [{ head: 'error', value: JSON.stringify(failed.error) }]),
-          ],
-          'tree',
-          {
-            variants: {
-              only: {
-                lists: OBJECT_INFO_LISTS,
-                root: { columns: INFO_COLUMNS },
-              },
-            },
-            frame: () => ({ variant: 'only' }),
-          },
-        ),
-      },
+      lists: OBJECT_INFO_LIST_CALL_LISTS,
     });
   },
   // The answer whole, as full gives it: complete by construction.

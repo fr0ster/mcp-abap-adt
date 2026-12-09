@@ -9,6 +9,7 @@ import {
   listAnswerAt,
   type RowSchemas,
   rows,
+  toolListing,
   values,
   writeJson,
   writeListing,
@@ -72,6 +73,7 @@ export const TRANSACTION_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetTransaction',
+  listing: toolListing({ heads: TRANSACTION_HEADS, lists: TRANSACTION_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

@@ -21,11 +21,13 @@ import {
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import {
   DATA_ANSWERS,
+  DATA_LISTING,
   ROW_BOUND_WORDS,
 } from '../../system/readonly/handleGetSqlQuery';
 
 export const TOOL_DEFINITION = {
   name: 'GetTableContents',
+  listing: DATA_LISTING,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

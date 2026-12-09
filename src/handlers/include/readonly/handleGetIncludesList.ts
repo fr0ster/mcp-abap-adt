@@ -59,6 +59,7 @@ import {
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   marks,
   member,
   node,
@@ -66,6 +67,7 @@ import {
   type RowSchemas,
   rows,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wireAnswer,
@@ -184,8 +186,44 @@ export const INCLUDES_HEADS = [
   headShape('object', "the object's type and name"),
 ];
 
+/** A list call's lists: each object asked a part, its listing or its failure. */
+const INCLUDES_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ asked, answer, read }: AnsweredObject): Head[] =>
+      read === undefined
+        ? [
+            {
+              head: 'object',
+              value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
+            },
+            {
+              head: 'error',
+              value: JSON.stringify(answer),
+            },
+          ]
+        : [],
+    'read',
+    byListing(INCLUDES_LISTS, (read) => includesListing(read)),
+    [
+      ...INCLUDES_HEADS,
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetIncludesList',
+  listing: listingModes([
+    {
+      when: [{ argument: 'objects', given: false }],
+      listing: terseListing({ heads: INCLUDES_HEADS, lists: INCLUDES_LISTS }),
+    },
+    {
+      when: [{ argument: 'objects', given: true }],
+      listing: terseListing({ heads: [], lists: INCLUDES_LIST_CALL_LISTS }),
+    },
+  ]),
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
     description: toolDescription({
@@ -1162,26 +1200,7 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
         read: result.isError ? undefined : readsOf.get(result),
       })),
     },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ asked, answer, read }: AnsweredObject): Head[] =>
-          read === undefined
-            ? [
-                {
-                  head: 'object',
-                  value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
-                },
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : [],
-        'read',
-        byListing(INCLUDES_LISTS, includesListing),
-      ),
-    },
+    lists: INCLUDES_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

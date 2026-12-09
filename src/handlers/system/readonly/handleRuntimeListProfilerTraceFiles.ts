@@ -18,6 +18,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   writeJson,
   writeListing,
   written,
@@ -72,6 +73,7 @@ export const TRACE_FILES_HEADS = [headShape('count', 'how many there are')];
 
 export const TOOL_DEFINITION = {
   name: 'RuntimeListProfilerTraceFiles',
+  listing: toolListing({ heads: TRACE_FILES_HEADS, lists: TRACE_FILES_LISTS }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

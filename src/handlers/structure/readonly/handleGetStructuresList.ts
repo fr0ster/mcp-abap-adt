@@ -39,6 +39,7 @@ import {
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   marks,
   node,
   partsOf,
@@ -46,6 +47,7 @@ import {
   rows,
   sections,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wireAnswer,
@@ -420,8 +422,44 @@ export const STRUCTURES_HEADS = [
   headShape('appends_unavailable', 'whether its appends could be found'),
 ];
 
+/** A list call's lists: each structure asked a part, its listing or its failure. */
+const STRUCTURES_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ name, answer, read }: AnsweredStructure): Head[] =>
+      read === undefined
+        ? [
+            { head: 'structure', value: name },
+            {
+              head: 'error',
+              value: JSON.stringify(answer),
+            },
+          ]
+        : [],
+    'read',
+    byListing(STRUCTURES_LISTS, (read) => structuresListing(read)),
+    [
+      ...STRUCTURES_HEADS,
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetStructuresList',
+  listing: listingModes([
+    {
+      when: [{ argument: 'structure_names', given: false }],
+      listing: terseListing({
+        heads: STRUCTURES_HEADS,
+        lists: STRUCTURES_LISTS,
+      }),
+    },
+    {
+      when: [{ argument: 'structure_names', given: true }],
+      listing: terseListing({ heads: [], lists: STRUCTURES_LIST_CALL_LISTS }),
+    },
+  ]),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -1315,23 +1353,7 @@ function terseList({ names, results }: ListOf): Written<TextResult> {
         read: result.isError ? undefined : readsOf.get(result),
       })),
     },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ name, answer, read }: AnsweredStructure): Head[] =>
-          read === undefined
-            ? [
-                { head: 'structure', value: name },
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : [],
-        'read',
-        byListing(STRUCTURES_LISTS, structuresListing),
-      ),
-    },
+    lists: STRUCTURES_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

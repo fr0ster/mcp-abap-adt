@@ -45,10 +45,12 @@ import {
   type JsonSchemas,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
   member,
   omitted,
   type RowSchemas,
   rows,
+  terseListing,
   values,
   writeJson,
   writeListing,
@@ -116,6 +118,15 @@ export const OUTLINE_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectOutline',
+  listing: listingModes([
+    {
+      when: [{ argument: 'view', given: false }],
+      listing: terseListing({
+        heads: OUTLINE_HEADS,
+        lists: outlineLists(undefined),
+      }),
+    },
+  ]),
   outputSchema: GetObjectOutlineSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({

@@ -29,7 +29,7 @@ import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
-import { listAnswerAt, wireAnswer } from '../../../lib/detail';
+import { listAnswerAt, toolListing, wireAnswer } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import {
   ASSEMBLED_DETAIL_SHAPE,
@@ -39,6 +39,8 @@ import {
 import {
   fetchFunctionGroupChildren,
   functionGroupListAnswers,
+  GROUP_CHILD_HEADS,
+  groupChildLists,
 } from '../../../lib/strategies/functionGroupChildren';
 import { nodeStructureOn } from '../../../lib/strategies/packageWalk';
 import { ourUtils } from '../../../lib/strategies/resultSets';
@@ -48,6 +50,10 @@ import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
   name: 'ListFunctionModules',
+  listing: toolListing({
+    heads: GROUP_CHILD_HEADS,
+    lists: groupChildLists('function_modules'),
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

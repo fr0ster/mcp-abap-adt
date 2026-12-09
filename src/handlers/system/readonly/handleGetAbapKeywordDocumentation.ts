@@ -49,6 +49,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   whole,
   writeListing,
   written,
@@ -121,24 +122,6 @@ function oneForm(
   }
 }
 
-export const TOOL_DEFINITION = {
-  name: 'GetAbapKeywordDocumentation',
-  available_in: ['onprem', 'cloud'] as const,
-  description: toolDescription({
-    tag: 'read-only',
-    purpose: purpose(
-      "Reads the ABAP keyword documentation of the system: its page for a word or phrase, or a topic a documentation link names, with the page's text and links.",
-    ),
-    notes: [longRunning],
-  }),
-  inputSchema: withInCallSchema(
-    z
-      .strictObject({ background: LONG_BACKGROUND_FIELD, ...FIELDS })
-      .superRefine(oneForm),
-    z.strictObject(FIELDS).superRefine(oneForm),
-  ),
-} as const;
-
 type GetAbapKeywordDocumentationArgs = z.output<
   typeof TOOL_DEFINITION.inputSchema
 >;
@@ -196,6 +179,24 @@ export const DOCU_HEADS = [
   headShape('text', "the page's text, as one line"),
   headShape('links', 'how many links it carries'),
 ];
+export const TOOL_DEFINITION = {
+  name: 'GetAbapKeywordDocumentation',
+  listing: toolListing({ heads: DOCU_HEADS, lists: DOCU_LISTS }),
+  available_in: ['onprem', 'cloud'] as const,
+  description: toolDescription({
+    tag: 'read-only',
+    purpose: purpose(
+      "Reads the ABAP keyword documentation of the system: its page for a word or phrase, or a topic a documentation link names, with the page's text and links.",
+    ),
+    notes: [longRunning],
+  }),
+  inputSchema: withInCallSchema(
+    z
+      .strictObject({ background: LONG_BACKGROUND_FIELD, ...FIELDS })
+      .superRefine(oneForm),
+    z.strictObject(FIELDS).superRefine(oneForm),
+  ),
+} as const;
 
 /** The page an answer carries, or `undefined` when it is no page. */
 const pageOf = (answer: IAdtWireResponse): IDocuPage | undefined =>

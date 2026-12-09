@@ -146,15 +146,19 @@ export const SEARCH_SOURCE_HEADS = [
   headShape('truncated', 'which limit stopped the search, when one did'),
 ];
 
+/** A scan's listing at each answer level: its heads and that level's lists. */
+const SEARCH_SOURCE_DECLARATIONS = {
+  lines: { heads: SEARCH_SOURCE_HEADS, lists: SEARCH_SOURCE_LISTS.lines },
+  snippets: { heads: SEARCH_SOURCE_HEADS, lists: SEARCH_SOURCE_LISTS.snippets },
+  objects: { heads: SEARCH_SOURCE_HEADS, lists: SEARCH_SOURCE_LISTS.objects },
+} as const satisfies Readonly<Record<AnswerLevel, object>>;
+
 export const TOOL_DEFINITION = {
   name: 'SearchSource',
   listing: listingModes(
     ANSWER_LEVELS.map((level) => ({
       when: [{ argument: 'answer', equals: level }],
-      listing: terseListing({
-        heads: SEARCH_SOURCE_HEADS,
-        lists: SEARCH_SOURCE_LISTS[level],
-      }),
+      listing: terseListing(SEARCH_SOURCE_DECLARATIONS[level]),
     })),
   ),
   available_in: ['onprem', 'cloud'] as const,
@@ -286,7 +290,7 @@ export function searchSourceRows(
   answer: AnswerLevel,
 ): Written<string> {
   return writeListing({
-    declared: SEARCH_SOURCE_HEADS,
+    declaration: SEARCH_SOURCE_DECLARATIONS[answer],
     heads: [
       {
         head: 'scanned',
@@ -300,7 +304,6 @@ export function searchSourceRows(
         : []),
     ],
     reading: result,
-    lists: SEARCH_SOURCE_LISTS[answer],
   });
 }
 

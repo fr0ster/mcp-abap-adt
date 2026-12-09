@@ -117,15 +117,23 @@ export const NODE_STRUCTURE_HEADS = [
   ),
 ];
 
+/** A level's listing, with descriptions and without: its heads and its lists. */
+const NODE_STRUCTURE_DECLARATIONS = {
+  described: {
+    heads: NODE_STRUCTURE_HEADS,
+    lists: OBJECTS_BY_TYPE_LISTS.described,
+  },
+  bare: { heads: NODE_STRUCTURE_HEADS, lists: OBJECTS_BY_TYPE_LISTS.bare },
+} as const;
+
 export const TOOL_DEFINITION = {
   name: 'GetNodeStructureLow',
   listing: listingModes(
     ([true, false] as const).map((described) => ({
       when: [{ argument: 'with_short_descriptions', equals: described }],
-      listing: terseListing({
-        heads: NODE_STRUCTURE_HEADS,
-        lists: OBJECTS_BY_TYPE_LISTS[described ? 'described' : 'bare'],
-      }),
+      listing: terseListing(
+        NODE_STRUCTURE_DECLARATIONS[described ? 'described' : 'bare'],
+      ),
     })),
   ),
   outputSchema: NodeStructureSchema,
@@ -237,10 +245,10 @@ function nodeAnswers(
           : [{ head: 'blank' as const, value: read.blank }]),
       ];
       return writeListing({
-        declared: NODE_STRUCTURE_HEADS,
+        declaration:
+          NODE_STRUCTURE_DECLARATIONS[descriptions ? 'described' : 'bare'],
         heads,
         reading: read.level,
-        lists: OBJECTS_BY_TYPE_LISTS[descriptions ? 'described' : 'bare'],
       });
     },
     medium: (read) => writeWhole(levelAnswer(read)),

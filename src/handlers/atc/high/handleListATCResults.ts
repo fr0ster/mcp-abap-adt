@@ -97,9 +97,15 @@ export const ATC_RESULTS_HEADS = [headShape('count', 'how many there are')];
 const AGE_MIN_WORDS = 'age_min is a whole number of days from 0 up.';
 const AGE_MAX_WORDS = 'age_max is a whole number of days from 0 up.';
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const ATC_RESULTS_DECLARATION = {
+  heads: ATC_RESULTS_HEADS,
+  lists: ATC_RESULTS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'ListATCResults',
-  listing: toolListing({ heads: ATC_RESULTS_HEADS, lists: ATC_RESULTS_LISTS }),
+  listing: toolListing(ATC_RESULTS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription(
     runParts({
@@ -171,10 +177,9 @@ const RESULTS_ANSWERS: ListAnswerTable<string, string | object> = {
   terse: (document) => {
     const reading = parseAtcResultList(document);
     return writeListing({
-      declared: ATC_RESULTS_HEADS,
+      declaration: ATC_RESULTS_DECLARATION,
       heads: [{ head: 'count', value: String(reading.results.length) }],
       reading,
-      lists: ATC_RESULTS_LISTS,
     });
   },
   // The reading whole, as full gives it: complete by construction.

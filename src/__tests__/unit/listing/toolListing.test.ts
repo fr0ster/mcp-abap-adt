@@ -72,8 +72,10 @@ const WRITER_SITES: Readonly<Record<string, readonly (readonly string[])[]>> = {
   'src/handlers/common/readonly/handleGetObjectVersions.ts': [
     ['GetObjectVersions'],
   ],
-  // One object, and a list call.
+  // One object, with its includes and without; a list call, each way.
   'src/handlers/enhancement/readonly/handleGetEnhancements.ts': [
+    ['GetEnhancements'],
+    ['GetEnhancements'],
     ['GetEnhancements'],
     ['GetEnhancements'],
   ],
@@ -129,7 +131,7 @@ const WRITER_SITES: Readonly<Record<string, readonly (readonly string[])[]>> = {
   'src/handlers/system/readonly/handleGetObjectOutline.ts': [
     ['GetObjectOutline'],
   ],
-  // The empty structure's line, and the tree.
+  // The empty structure's line (`writeEmpty`), and the tree.
   'src/handlers/system/readonly/handleGetObjectStructure.ts': [
     ['GetObjectStructure'],
     ['GetObjectStructure'],
@@ -147,8 +149,12 @@ const WRITER_SITES: Readonly<Record<string, readonly (readonly string[])[]>> = {
   'src/handlers/system/readonly/handleRuntimeGetGatewayErrorLog.ts': [
     ['RuntimeGetGatewayErrorLog'],
   ],
-  // One object, and a list call.
+  // Each of the five feeds, and a list call.
   'src/handlers/system/readonly/handleRuntimeListFeeds.ts': [
+    ['RuntimeListFeeds'],
+    ['RuntimeListFeeds'],
+    ['RuntimeListFeeds'],
+    ['RuntimeListFeeds'],
     ['RuntimeListFeeds'],
     ['RuntimeListFeeds'],
   ],
@@ -430,6 +436,11 @@ function occurrences(text: string, part: string): number {
   return count;
 }
 
+/** How many times `text` calls a listing writer: `writeListing(` or `writeEmpty(`. */
+function writerCalls(text: string): number {
+  return occurrences(text, 'writeListing(') + occurrences(text, 'writeEmpty(');
+}
+
 /** The tools declaring `listing` among `names`. */
 function declaring(names: Iterable<string>): string[] {
   return [...names].filter((name) => listingOf(name) !== undefined).sort();
@@ -465,10 +476,7 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
         .filter((file) => file !== 'src/lib/detail/listing.ts')
         .map((file): [string, number] => [
           file,
-          occurrences(
-            readFileSync(path.join(ROOT, file), 'utf8'),
-            'writeListing(',
-          ),
+          writerCalls(readFileSync(path.join(ROOT, file), 'utf8')),
         ])
         .filter(([, count]) => count > 0),
     );
@@ -589,6 +597,7 @@ function everyList(lists: readonly ListingList[]): ListingList[] {
   return lists.flatMap((list) => [
     list,
     ...('lists' in list ? everyList(list.lists) : []),
+    ...(list.kind === 'parts' ? everyList(list.listing.lists) : []),
     ...(list.kind === 'kinds'
       ? list.kinds.flatMap((kind) =>
           'lists' in kind ? everyList(kind.lists) : [],
@@ -701,7 +710,9 @@ describe('a rows list written at a depth is a tree', () => {
     );
     const parts = listCall?.listing.lists[0];
     assert.ok(parts?.kind === 'parts');
-    const children = parts.lists.find((each) => each.list === 'children');
+    const children = parts.listing.lists.find(
+      (each) => each.list === 'children',
+    );
     assert.ok(children?.kind === 'rows');
     assert.equal(children.tree, true);
   });
@@ -915,11 +926,10 @@ function labelsOf(lists: readonly ListingList[]): Set<string> {
       for (const label of list.heads) labels.add(label);
     } else if (list.kind === 'marks' || list.kind === 'whole-marks') {
       labels.add(list.mark);
-    } else if (
-      list.kind === 'sections' ||
-      list.kind === 'parts' ||
-      list.kind === 'heads'
-    ) {
+    } else if (list.kind === 'parts') {
+      for (const head of list.heads) labels.add(head.label);
+      for (const head of list.listing.heads) labels.add(head.label);
+    } else if (list.kind === 'sections' || list.kind === 'heads') {
       for (const head of list.heads) labels.add(head.label);
     } else if (list.kind === 'kinds') {
       for (const kind of list.kinds) {
@@ -986,6 +996,10 @@ function mismatch(
         }
       }
     } else if (list.kind === 'bullets') {
+      tree = true;
+    } else if (list.kind === 'parts' && list.listing.root !== undefined) {
+      // A part's tree: its root row, its nodes below it.
+      headerless = Math.max(headerless, list.listing.root.length);
       tree = true;
     }
   }

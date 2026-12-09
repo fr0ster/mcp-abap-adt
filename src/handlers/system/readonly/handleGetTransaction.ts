@@ -71,9 +71,15 @@ export const TRANSACTION_HEADS = [
   headShape('package', 'package'),
 ];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const TRANSACTION_DECLARATION = {
+  heads: TRANSACTION_HEADS,
+  lists: TRANSACTION_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetTransaction',
-  listing: toolListing({ heads: TRANSACTION_HEADS, lists: TRANSACTION_LISTS }),
+  listing: toolListing(TRANSACTION_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -156,7 +162,7 @@ export async function handleGetTransaction(
           const read = transactionPropertiesOf(reading.value);
           const { object } = read;
           return writeListing({
-            declared: TRANSACTION_HEADS,
+            declaration: TRANSACTION_DECLARATION,
             heads: [
               { head: 'transaction' as const, value: name },
               ...(object?.text === undefined
@@ -167,7 +173,6 @@ export async function handleGetTransaction(
                 : [{ head: 'package' as const, value: object.package }]),
             ],
             reading: read,
-            lists: TRANSACTION_LISTS,
           });
         },
         // The object and every property, the properties by the JSON writer.

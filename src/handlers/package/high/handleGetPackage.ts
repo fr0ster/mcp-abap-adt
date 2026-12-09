@@ -105,9 +105,15 @@ export function packageHeads(
   });
 }
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const PACKAGE_DECLARATION = {
+  heads: PACKAGE_HEADS,
+  lists: PACKAGE_TERSE,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetPackage',
-  listing: toolListing({ heads: PACKAGE_HEADS, lists: PACKAGE_TERSE }),
+  listing: toolListing(PACKAGE_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -149,10 +155,9 @@ function packageAnswers(
     terse: (document: string) => {
       const read = packageDetails(document);
       return writeListing({
-        declared: PACKAGE_HEADS,
+        declaration: PACKAGE_DECLARATION,
         heads: packageHeads(packageName, read),
         reading: read,
-        lists: PACKAGE_TERSE,
       });
     },
     medium: details,

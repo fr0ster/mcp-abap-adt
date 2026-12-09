@@ -106,9 +106,15 @@ export const INACTIVE_LISTS: RowSchemas<IInactiveObjectsResponse> = {
 /** The head the inactive objects listing opens with. */
 export const INACTIVE_HEADS = [headShape('count', 'how many there are')];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const INACTIVE_DECLARATION = {
+  heads: INACTIVE_HEADS,
+  lists: INACTIVE_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetInactiveObjects',
-  listing: toolListing({ heads: INACTIVE_HEADS, lists: INACTIVE_LISTS }),
+  listing: toolListing(INACTIVE_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -122,10 +128,9 @@ export const TOOL_DEFINITION = {
 /** The list at terse: a TSV row per object — its type, name and owner. */
 function terseInactive(read: IInactiveObjectsResponse): Written<string> {
   return writeListing({
-    declared: INACTIVE_HEADS,
+    declaration: INACTIVE_DECLARATION,
     heads: [{ head: 'count', value: String(read.objects.length) }],
     reading: read,
-    lists: INACTIVE_LISTS,
   });
 }
 

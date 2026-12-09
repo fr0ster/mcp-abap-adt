@@ -72,7 +72,8 @@ function formatObjects(
   // list left without a schema.
   const notLoaded = level.notLoaded ?? [];
   const text = writeListing({
-    declared: OBJECTS_BY_TYPE_HEADS,
+    declaration:
+      OBJECTS_BY_TYPE_DECLARATIONS[descriptions ? 'described' : 'bare'],
     heads: [
       { head: 'parent', value: `${parentType} ${parentName}` },
       { head: 'node_id', value: nodeId },
@@ -90,7 +91,6 @@ function formatObjects(
         : []),
     ],
     reading: level,
-    lists: OBJECTS_BY_TYPE_LISTS[descriptions ? 'described' : 'bare'],
   }).answer;
   return { text, cached };
 }
@@ -193,15 +193,23 @@ export const OBJECTS_BY_TYPE_HEADS = [
   headShape('note', 'whether an empty level is conclusive'),
 ];
 
+/** A type's listing, with descriptions and without: its heads and its lists. */
+const OBJECTS_BY_TYPE_DECLARATIONS = {
+  described: {
+    heads: OBJECTS_BY_TYPE_HEADS,
+    lists: OBJECTS_BY_TYPE_LISTS.described,
+  },
+  bare: { heads: OBJECTS_BY_TYPE_HEADS, lists: OBJECTS_BY_TYPE_LISTS.bare },
+} as const;
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectsByType',
   listing: listingModes(
     ([true, false] as const).map((described) => ({
       when: [{ argument: 'with_short_descriptions', equals: described }],
-      listing: terseListing({
-        heads: OBJECTS_BY_TYPE_HEADS,
-        lists: OBJECTS_BY_TYPE_LISTS[described ? 'described' : 'bare'],
-      }),
+      listing: terseListing(
+        OBJECTS_BY_TYPE_DECLARATIONS[described ? 'described' : 'bare'],
+      ),
     })),
   ),
   outputSchema: ObjectsByTypeSchema,

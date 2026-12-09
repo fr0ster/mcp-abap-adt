@@ -147,17 +147,15 @@ export const REPOS_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declared: [],
+      declaration: REPOS_TERSE_DECLARATION,
       heads: [],
       reading: value.facts,
-      lists: REPOS_TERSE,
     }),
   medium: (value) =>
     writeListing({
-      declared: [],
+      declaration: { heads: [], lists: REPOS_MEDIUM },
       heads: [],
       reading: value.facts,
-      lists: REPOS_MEDIUM,
     }),
   full: facts,
 });
@@ -242,17 +240,15 @@ export const EXTERNAL_REPO_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declared: ACCESS_MODE_HEADS,
+      declaration: EXTERNAL_REPO_TERSE_DECLARATION,
       heads: accessMode(value.facts),
       reading: value.facts,
-      lists: EXTERNAL_REPO_TERSE,
     }),
   medium: (value) =>
     writeListing({
-      declared: ACCESS_MODE_HEADS,
+      declaration: { heads: ACCESS_MODE_HEADS, lists: EXTERNAL_REPO_MEDIUM },
       heads: accessMode(value.facts),
       reading: value.facts,
-      lists: EXTERNAL_REPO_MEDIUM,
     }),
   full: facts,
 });
@@ -323,17 +319,15 @@ export const BRANCH_INFO_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declared: ACCESS_MODE_HEADS,
+      declaration: BRANCH_INFO_TERSE_DECLARATION,
       heads: accessMode(value.facts),
       reading: value.facts,
-      lists: BRANCH_INFO_TERSE,
     }),
   medium: (value) =>
     writeListing({
-      declared: ACCESS_MODE_HEADS,
+      declaration: { heads: ACCESS_MODE_HEADS, lists: BRANCH_INFO_MEDIUM },
       heads: accessMode(value.facts),
       reading: value.facts,
-      lists: BRANCH_INFO_MEDIUM,
     }),
   full: facts,
 });
@@ -397,17 +391,15 @@ export const MODIFIED_OBJECTS_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declared: [],
+      declaration: MODIFIED_TERSE_DECLARATION,
       heads: [],
       reading: value.facts,
-      lists: MODIFIED_TERSE,
     }),
   medium: (value) =>
     writeListing({
-      declared: [],
+      declaration: { heads: [], lists: MODIFIED_MEDIUM },
       heads: [],
       reading: value.facts,
-      lists: MODIFIED_MEDIUM,
     }),
   full: facts,
 });
@@ -558,17 +550,15 @@ export const STAGING_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declared: STAGING_HEADS,
+      declaration: STAGING_TERSE_DECLARATION,
       heads: people(value.facts),
       reading: stagingRows(value.facts),
-      lists: STAGING_TERSE,
     }),
   medium: (value) =>
     writeListing({
-      declared: STAGING_HEADS,
+      declaration: { heads: STAGING_HEADS, lists: STAGING_MEDIUM },
       heads: people(value.facts),
       reading: stagingRows(value.facts),
-      lists: STAGING_MEDIUM,
     }),
   full: facts,
 });
@@ -631,17 +621,15 @@ export const RUN_LOG_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declared: [],
+      declaration: RUN_LOG_TERSE_DECLARATION,
       heads: [],
       reading: value.facts,
-      lists: RUN_LOG_TERSE,
     }),
   medium: (value) =>
     writeListing({
-      declared: [],
+      declaration: { heads: [], lists: RUN_LOG_MEDIUM },
       heads: [],
       reading: value.facts,
-      lists: RUN_LOG_MEDIUM,
     }),
   full: facts,
 });
@@ -691,32 +679,49 @@ export function objectsAnswer(
   ).answer;
 }
 
-/** R1's terse answer as a tool's listing: each repository a row. */
-export const REPOS_LISTING = toolListing({ heads: [], lists: REPOS_TERSE });
+/** REPOS_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const REPOS_TERSE_DECLARATION = { heads: [], lists: REPOS_TERSE };
 
-/** R13's terse answer as a tool's listing: its access mode, each branch a row. */
-export const EXTERNAL_REPO_LISTING = toolListing({
+/** EXTERNAL_REPO_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const EXTERNAL_REPO_TERSE_DECLARATION = {
   heads: ACCESS_MODE_HEADS,
   lists: EXTERNAL_REPO_TERSE,
-});
+};
 
-/** R14's terse answer as a tool's listing: its access mode, then the branch. */
-export const BRANCH_INFO_LISTING = toolListing({
+/** BRANCH_INFO_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const BRANCH_INFO_TERSE_DECLARATION = {
   heads: ACCESS_MODE_HEADS,
   lists: BRANCH_INFO_TERSE,
-});
+};
 
-/** R6's terse answer as a tool's listing: each object a pull would overwrite a row, under its list. */
-export const MODIFIED_LISTING = toolListing({
-  heads: [],
-  lists: MODIFIED_TERSE,
-});
+/** MODIFIED_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const MODIFIED_TERSE_DECLARATION = { heads: [], lists: MODIFIED_TERSE };
 
-/** R9's terse answer as a tool's listing: SAP's proposed people, then the staged objects. */
-export const STAGING_LISTING = toolListing({
+/** STAGING_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const STAGING_TERSE_DECLARATION = {
   heads: STAGING_HEADS,
   lists: STAGING_TERSE,
-});
+};
+
+/** RUN_LOG_TERSE's listing: its heads and its lists, the tool's and its writer's. */
+const RUN_LOG_TERSE_DECLARATION = { heads: [], lists: RUN_LOG_TERSE };
+
+/** R1's terse answer as a tool's listing: each repository a row. */
+export const REPOS_LISTING = toolListing(REPOS_TERSE_DECLARATION);
+
+/** R13's terse answer as a tool's listing: its access mode, each branch a row. */
+export const EXTERNAL_REPO_LISTING = toolListing(
+  EXTERNAL_REPO_TERSE_DECLARATION,
+);
+
+/** R14's terse answer as a tool's listing: its access mode, then the branch. */
+export const BRANCH_INFO_LISTING = toolListing(BRANCH_INFO_TERSE_DECLARATION);
+
+/** R6's terse answer as a tool's listing: each object a pull would overwrite a row, under its list. */
+export const MODIFIED_LISTING = toolListing(MODIFIED_TERSE_DECLARATION);
+
+/** R9's terse answer as a tool's listing: SAP's proposed people, then the staged objects. */
+export const STAGING_LISTING = toolListing(STAGING_TERSE_DECLARATION);
 
 /** R8's terse answer as a tool's listing: each object the run handled a row. */
-export const RUN_LOG_LISTING = toolListing({ heads: [], lists: RUN_LOG_TERSE });
+export const RUN_LOG_LISTING = toolListing(RUN_LOG_TERSE_DECLARATION);

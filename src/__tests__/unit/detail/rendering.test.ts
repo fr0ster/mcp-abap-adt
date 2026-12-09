@@ -22,41 +22,48 @@ import { cellsOf } from '../../../lib/detail/tsvCells';
 type Cells = { readonly cells: readonly string[] };
 const rowsOf = (...lines: (readonly string[])[]) =>
   writeListing({
-    declared: [],
-    heads: [],
-    reading: { lines: lines.map((cells) => ({ cells })) },
-    lists: {
-      lines: rows('lines', {
-        columns: [0, 1].map((i) => ({
-          name: String(i),
-          cell: (line: Cells) => line.cells[i] ?? '',
-          when: (line: Cells) => i < line.cells.length,
-        })),
-        header: 'none',
-        lists: {
-          cells: omitted<string, 'cells'>('cells', 'written as the columns'),
-        },
-      }),
-    },
-  }).answer;
-
-describe('the writers escape every value', () => {
-  it('a line break in a head value or a cell adds no line', () => {
-    const text = writeListing({
-      declared: [headShape('object', 'a test head')],
-      heads: [{ head: 'object', value: 'ZA\n# injected' }],
-      reading: { lines: [{ cells: ['a\tb\nc'] }] },
+    declaration: {
+      heads: [],
       lists: {
         lines: rows('lines', {
-          columns: [
-            { name: 'name', cell: (line: Cells) => line.cells[0] ?? '' },
-          ],
-          header: 'always',
+          columns: [0, 1].map((i) => ({
+            name: String(i),
+            cell: (line: Cells) => line.cells[i] ?? '',
+            when: (line: Cells) => i < line.cells.length,
+          })),
+          header: 'none',
           lists: {
             cells: omitted<string, 'cells'>('cells', 'written as the columns'),
           },
         }),
       },
+    },
+    heads: [],
+    reading: { lines: lines.map((cells) => ({ cells })) },
+  }).answer;
+
+describe('the writers escape every value', () => {
+  it('a line break in a head value or a cell adds no line', () => {
+    const text = writeListing({
+      declaration: {
+        heads: [headShape('object', 'a test head')],
+        lists: {
+          lines: rows('lines', {
+            columns: [
+              { name: 'name', cell: (line: Cells) => line.cells[0] ?? '' },
+            ],
+            header: 'always',
+            lists: {
+              cells: omitted<string, 'cells'>(
+                'cells',
+                'written as the columns',
+              ),
+            },
+          }),
+        },
+      },
+      heads: [{ head: 'object', value: 'ZA\n# injected' }],
+      reading: { lines: [{ cells: ['a\tb\nc'] }] },
     }).answer;
     assert.equal(text.split('\n').length, 3, text);
   });
@@ -85,11 +92,13 @@ describe('the writers escape every value', () => {
       }),
     };
     const text = writeListing({
-      declared: [],
+      declaration: {
+        heads: [],
+        lists: tree,
+        root: { columns: [{ name: 'name', cell: (n: N) => n.name }] },
+      },
       heads: [],
       reading: { name: '# forged', children: [{ name: '# forged' }] },
-      root: { columns: [{ name: 'name', cell: (n: N) => n.name }] },
-      lists: tree,
     }).answer;
     for (const line of text.split('\n')) {
       assert.ok(!line.trimStart().startsWith('#'), text);
@@ -98,20 +107,25 @@ describe('the writers escape every value', () => {
 
   it('head labels and header cells are escaped like every value', () => {
     const text = writeListing({
-      declared: [headShape('a\nb', 'a test head')],
+      declaration: {
+        heads: [headShape('a\nb', 'a test head')],
+        lists: {
+          lines: rows('lines', {
+            columns: [
+              { name: 'x\ny', cell: (line: Cells) => line.cells[0] ?? '' },
+            ],
+            header: 'always',
+            lists: {
+              cells: omitted<string, 'cells'>(
+                'cells',
+                'written as the columns',
+              ),
+            },
+          }),
+        },
+      },
       heads: [{ head: 'a\nb', value: 'v' }],
       reading: { lines: [] },
-      lists: {
-        lines: rows('lines', {
-          columns: [
-            { name: 'x\ny', cell: (line: Cells) => line.cells[0] ?? '' },
-          ],
-          header: 'always',
-          lists: {
-            cells: omitted<string, 'cells'>('cells', 'written as the columns'),
-          },
-        }),
-      },
     }).answer;
     assert.equal(text.split('\n').length, 2, text);
   });
@@ -120,20 +134,25 @@ describe('the writers escape every value', () => {
   // row's is — no header reads as a `#` line.
   it('a header cell starting with # is escaped', () => {
     const text = writeListing({
-      declared: [],
+      declaration: {
+        heads: [],
+        lists: {
+          lines: rows('lines', {
+            columns: [
+              { name: '# forged', cell: (line: Cells) => line.cells[0] ?? '' },
+            ],
+            header: 'always',
+            lists: {
+              cells: omitted<string, 'cells'>(
+                'cells',
+                'written as the columns',
+              ),
+            },
+          }),
+        },
+      },
       heads: [],
       reading: { lines: [] },
-      lists: {
-        lines: rows('lines', {
-          columns: [
-            { name: '# forged', cell: (line: Cells) => line.cells[0] ?? '' },
-          ],
-          header: 'always',
-          lists: {
-            cells: omitted<string, 'cells'>('cells', 'written as the columns'),
-          },
-        }),
-      },
     }).answer;
     assert.equal(text, '\\# forged');
   });
@@ -141,12 +160,14 @@ describe('the writers escape every value', () => {
   it('two lists of mark words never render alike', () => {
     const markOf = (words: readonly string[]) =>
       writeListing({
-        declared: [],
+        declaration: {
+          heads: [],
+          lists: {
+            marked: marks('marked', 'm', (item: readonly string[]) => item),
+          },
+        },
         heads: [],
         reading: { marked: [words] },
-        lists: {
-          marked: marks('marked', 'm', (item: readonly string[]) => item),
-        },
       }).answer;
     const answers = [
       ['a b', 'c'],

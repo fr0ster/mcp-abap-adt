@@ -384,10 +384,10 @@ type ShapeOf =
       readonly kind: 'parts';
       readonly list: string;
       readonly member?: string | undefined;
-      /** The head lines a part may open with, its listing's included, as declared. */
+      /** The head lines a part opens with, as declared. */
       readonly heads: readonly HeadShape[];
-      /** What every declared variant of its listing writes. */
-      readonly nested: () => readonly ListShape[];
+      /** The declaration each part's listing is written by. */
+      readonly nested: DeclarationShape;
     };
 
 /** What a JSON schema writes, as data: the member it is written under and its items' own lists. */
@@ -1092,23 +1092,53 @@ export interface Root<R> {
 }
 
 /**
- * What a listing writes: its heads, the reading, and a schema for each of
- * its lists. `declared` is the head shapes a tool's listing states (`L`
- * their labels): a head of any other label does not compile.
+ * A listing as data before any reading: the head shapes of its heads (`L`
+ * their labels), the schema of each of its lists, a tree's root row and its
+ * fixed lines. One declaration is given both to the writer
+ * (`writeListing`) and to the tool's listing (`toolListing`), so what a
+ * tool declares is what it writes.
  */
-export interface Listing<R, L extends string> {
-  readonly declared: readonly HeadShape<L>[];
-  readonly heads: readonly Head<NoInfer<L>>[];
-  readonly reading: R;
+export interface ListingDeclaration<R, L extends string> {
+  readonly heads: readonly HeadShape<L>[];
   readonly lists: RowSchemas<R>;
   /** A tree's root row before the lists, at depth 0; its lists then one level deeper. */
   readonly root?: Root<R> | undefined;
-  /** A fixed title line before the lists, and one after them (`''`: the text ends with a line feed). */
-  readonly title?:
-    | 'tree:'
-    | 'No nodes found in object structure response.'
-    | undefined;
+  /** A fixed line after the heads, and one after the lists (`''`: the text ends with a line feed). */
+  readonly title?: 'tree:' | undefined;
   readonly end?: '' | undefined;
+  /** The one line the answer is instead, when its reading holds nothing (`writeEmpty`). */
+  readonly empty?: 'No nodes found in object structure response.' | undefined;
+}
+
+/**
+ * A declaration's data alone, its reading's type left out: what a part
+ * keeps of the listing it nests, and what a tool's listing is projected
+ * from (`./toolListing`).
+ */
+export interface DeclarationShape {
+  readonly heads: readonly HeadShape[];
+  readonly lists: { readonly [list: string]: { readonly shape: ListShape } };
+  readonly root?:
+    | {
+        readonly columns: readonly {
+          readonly name: string;
+          readonly means?: string | undefined;
+        }[];
+      }
+    | undefined;
+  readonly title?: string | undefined;
+  readonly empty?: string | undefined;
+}
+
+/**
+ * What a listing writes: its declaration, the heads of this reading — each
+ * of a label the declaration's head shapes name, else it does not compile —
+ * and the reading.
+ */
+export interface Listing<R, L extends string> {
+  readonly declaration: ListingDeclaration<R, L>;
+  readonly heads: readonly Head<NoInfer<L>>[];
+  readonly reading: R;
 }
 
 /**
@@ -1133,11 +1163,14 @@ export function writeListing<R, L extends string>(
 
 /** A listing's lines: its heads, a tree's root row, then every list of the reading. */
 function listingLines<R, L extends string>(listing: Listing<R, L>): Line[] {
+  const { declaration } = listing;
   const lines: Line[] = [...listing.heads];
-  if (listing.title !== undefined) lines.push({ title: listing.title });
-  if (listing.root !== undefined) {
+  if (declaration.title !== undefined) {
+    lines.push({ title: declaration.title });
+  }
+  if (declaration.root !== undefined) {
     lines.push({
-      root: cellsOf(listing.root.columns, listing.reading),
+      root: cellsOf(declaration.root.columns, listing.reading),
       depth: 0,
     });
   }
@@ -1145,12 +1178,22 @@ function listingLines<R, L extends string>(listing: Listing<R, L>): Line[] {
     lines,
     listLines(
       listing.reading,
-      listing.lists,
-      listing.root === undefined ? undefined : 1,
+      declaration.lists,
+      declaration.root === undefined ? undefined : 1,
     ),
   );
-  if (listing.end !== undefined) lines.push({ title: listing.end });
+  if (declaration.end !== undefined) lines.push({ title: declaration.end });
   return lines;
+}
+
+/**
+ * The answer of a listing whose reading holds nothing: the one line its
+ * declaration states for it.
+ */
+export function writeEmpty(declaration: {
+  readonly empty: NonNullable<ListingDeclaration<never, never>['empty']>;
+}): Written<string> {
+  return new Written(mint, renderLines([{ title: declaration.empty }]));
 }
 
 /** Only this module mints a nested listing's lines. */
@@ -1172,105 +1215,34 @@ export function nest<R, L extends string>(listing: Listing<R, L>): Nested<R> {
 }
 
 /**
- * How a part's listing is written: the schemas it may be written by, each
- * a named variant declared here (with its tree root, where it has one) —
- * so what a part writes is known before any item is, and a tool's
- * description states it — and, per value, which variant writes it and the
- * heads and title lines framing it.
+ * How a part's listing is written: its declaration — so what a part
+ * writes is known before any item is, and a tool's listing states it — and,
+ * per value, the heads it opens with.
  */
-export interface NestSpec<V, T, L extends string, H extends string> {
-  readonly variants: {
-    readonly [P in L]: {
-      readonly lists: RowSchemas<V>;
-      readonly root?: Root<V> | undefined;
-    };
-  };
-  readonly frame: (
-    value: V,
-    item: T,
-  ) => {
-    readonly variant: L;
-    readonly heads?: readonly Head<H>[] | undefined;
-    readonly title?: Listing<V, H>['title'];
-    readonly end?: Listing<V, H>['end'];
-  };
+export interface NestSpec<V, T, L extends string> {
+  readonly declaration: ListingDeclaration<V, L>;
+  readonly heads: (value: V, item: T) => readonly Head<NoInfer<L>>[];
 }
 
-/**
- * A spec of one variant: every value written by `lists`, framed by the
- * heads and title lines `listing` gives it (its own lists are not read —
- * the declared ones write it).
- */
-export function byListing<V, T, H extends string>(
-  lists: RowSchemas<V>,
-  listing: (
-    value: V,
-    item: T,
-  ) => {
-    readonly heads: readonly Head<H>[];
-    readonly title?: Listing<V, H>['title'];
-    readonly end?: Listing<V, H>['end'];
-  },
-): NestSpec<V, T, 'only', H> {
-  return {
-    variants: { only: { lists } },
-    frame: (value, item) => {
-      const framed = listing(value, item);
-      return {
-        variant: 'only',
-        heads: framed.heads,
-        title: framed.title,
-        end: framed.end,
-      };
-    },
-  };
+/** A part's listing: every value written by `declaration`, under the heads `heads` gives it. */
+export function byListing<V, T, L extends string>(
+  declaration: ListingDeclaration<V, L>,
+  heads: (value: V, item: T) => readonly Head<NoInfer<L>>[],
+): NestSpec<V, T, L> {
+  return { declaration, heads };
 }
 
 /** The lines of `value`'s listing by its spec. */
-function nestedLinesOf<V, T, L extends string, H extends string>(
+function nestedLinesOf<V, T, L extends string>(
   value: V,
   item: T,
-  spec: NestSpec<V, T, L, H>,
+  spec: NestSpec<V, T, L>,
 ): Line[] {
-  const frame = spec.frame(value, item);
-  const variant = spec.variants[frame.variant];
-  return listingLines<V, H>({
-    // The part's heads are declared by the part (`declared`).
-    declared: [],
-    heads: frame.heads ?? [],
+  return listingLines<V, L>({
+    declaration: spec.declaration,
+    heads: spec.heads(value, item),
     reading: value,
-    lists: variant.lists,
-    root: variant.root,
-    title: frame.title,
-    end: frame.end,
   });
-}
-
-/** What every variant of a part's spec writes, as data. */
-function nestShapes<V, T, L extends string, H extends string>(
-  spec: NestSpec<V, T, L, H>,
-): readonly ListShape[] {
-  const variants: readonly {
-    readonly lists: RowSchemas<V>;
-    readonly root?: Root<V> | undefined;
-  }[] = Object.values(spec.variants);
-  return variants.flatMap((variant): ListShape[] => [
-    ...(variant.root === undefined
-      ? []
-      : [
-          {
-            kind: 'node' as const,
-            list: '',
-            columns: variant.root.columns.map((column) => column.name),
-            means: variant.root.columns.map((column) => column.means),
-            heads: [],
-            tree: true,
-            omits: {},
-            lists: () => [],
-          },
-        ]),
-    ...rowShapes(variant.lists),
-  ]);
 }
 
 /**
@@ -1282,7 +1254,7 @@ function nestShapes<V, T, L extends string, H extends string>(
 export function parts<I, K extends string, L extends string, H extends string>(
   key: K,
   heads: (item: I) => readonly Head<NoInfer<H>>[],
-  nested: NestSpec<I, I, L, NoInfer<H>>,
+  nested: NestSpec<I, I, L>,
   declared: readonly HeadShape<H>[],
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
@@ -1293,7 +1265,7 @@ export function parts<I, K extends string, L extends string, H extends string>(
       kind: 'parts',
       list: key,
       heads: declared,
-      nested: () => nestShapes(nested),
+      nested: nested.declaration,
     },
     // One header before the first part, where asked.
     write: (reading) => [
@@ -1323,7 +1295,7 @@ export function partsOf<
   key: K,
   heads: (item: I) => readonly Head<NoInfer<H>>[],
   member: OneMember<M>,
-  nested: NestSpec<Exclude<I[OneMember<M>], undefined>, I, L, NoInfer<H>>,
+  nested: NestSpec<Exclude<I[OneMember<M>], undefined>, I, L>,
   declared: readonly HeadShape<H>[],
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, M> {
@@ -1335,7 +1307,7 @@ export function partsOf<
       list: key,
       member,
       heads: declared,
-      nested: () => nestShapes(nested),
+      nested: nested.declaration,
     },
     write: (reading) => [
       ...(header === undefined ? [] : [{ header }]),

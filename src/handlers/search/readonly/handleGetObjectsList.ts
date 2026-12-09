@@ -215,6 +215,12 @@ export const OBJECTS_LIST_HEADS = [
 /** Whose facts the heads tell. */
 export const OBJECTS_LIST_OF = "the parent's";
 
+/** One object's listing: its heads and its lists, its tool's and its writer's. */
+const OBJECTS_LIST_DECLARATION = {
+  heads: OBJECTS_LIST_HEADS,
+  lists: OBJECTS_LIST_LISTS,
+};
+
 /** A list call's lists: each parent asked a part, its listing or its failure. */
 const OBJECTS_LIST_CALL_LISTS = {
   outcomes: partsOf(
@@ -230,7 +236,7 @@ const OBJECTS_LIST_CALL_LISTS = {
             { head: 'error' as const, value: JSON.stringify(outcome.error) },
           ],
     'list',
-    byListing(OBJECTS_LIST_LISTS, (list) => parentListing(list)),
+    byListing(OBJECTS_LIST_DECLARATION, (list) => parentListing(list).heads),
     [
       ...OBJECTS_LIST_HEADS,
       headShape('error', 'what SAP answered when its read failed'),
@@ -238,19 +244,22 @@ const OBJECTS_LIST_CALL_LISTS = {
   ),
 };
 
+/** A list call's listing: no heads of its own, a part per object. */
+const OBJECTS_LIST_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: OBJECTS_LIST_CALL_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectsList',
   listing: listingModes([
     {
       when: [{ argument: 'objects', stated: false }],
-      listing: terseListing({
-        heads: OBJECTS_LIST_HEADS,
-        lists: OBJECTS_LIST_LISTS,
-      }),
+      listing: terseListing(OBJECTS_LIST_DECLARATION),
     },
     {
       when: [{ argument: 'objects', stated: true }],
-      listing: terseListing({ heads: [], lists: OBJECTS_LIST_CALL_LISTS }),
+      listing: terseListing(OBJECTS_LIST_LIST_CALL_DECLARATION),
     },
   ]),
   available_in: ['onprem', 'cloud'] as const,
@@ -642,7 +651,7 @@ function parentListing(
   list: ParentList,
 ): Listing<ParentList, LabelOf<typeof OBJECTS_LIST_HEADS>> {
   return {
-    declared: OBJECTS_LIST_HEADS,
+    declaration: OBJECTS_LIST_DECLARATION,
     heads: [
       {
         head: 'parent',
@@ -652,7 +661,6 @@ function parentListing(
       { head: 'refused', value: String(list.refused.length) },
     ],
     reading: list,
-    lists: OBJECTS_LIST_LISTS,
   };
 }
 
@@ -1009,10 +1017,9 @@ const jsonParents = ({ outcomes, shown }: ParentLists) =>
 const PARENT_LISTS: ListAnswerTable<ParentLists, string | object> = {
   terse: ({ outcomes }) =>
     writeListing({
-      declared: [],
+      declaration: OBJECTS_LIST_LIST_CALL_DECLARATION,
       heads: [],
       reading: { outcomes },
-      lists: OBJECTS_LIST_CALL_LISTS,
     }),
   medium: jsonParents,
   full: (lists) => jsonParents(lists).answer,

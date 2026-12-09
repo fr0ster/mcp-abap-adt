@@ -39,8 +39,7 @@ import {
 import {
   fetchFunctionGroupChildren,
   functionGroupListAnswers,
-  GROUP_CHILD_HEADS,
-  groupChildLists,
+  GROUP_CHILD_DECLARATIONS,
 } from '../../../lib/strategies/functionGroupChildren';
 import { nodeStructureOn } from '../../../lib/strategies/packageWalk';
 import { ourUtils } from '../../../lib/strategies/resultSets';
@@ -50,10 +49,7 @@ import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
   name: 'ListFunctionModules',
-  listing: toolListing({
-    heads: GROUP_CHILD_HEADS,
-    lists: groupChildLists('function_modules'),
-  }),
+  listing: toolListing(GROUP_CHILD_DECLARATIONS.function_modules),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

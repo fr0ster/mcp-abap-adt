@@ -761,7 +761,7 @@ describe('GetWhereUsed: the code lines are never read in envelopes', () => {
 describe('the # in line names only a resolved object', () => {
   it('a row with an element but no type is a plain row with its URI', () => {
     const text = writeListing({
-      declared: [],
+      declaration: { heads: [], lists: WHERE_USED_LISTS },
       heads: [],
       reading: {
         totalReferences: 1,
@@ -775,7 +775,6 @@ describe('the # in line names only a resolved object', () => {
           },
         ],
       },
-      lists: WHERE_USED_LISTS,
     }).answer;
     assert.equal(
       text,

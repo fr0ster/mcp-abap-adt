@@ -213,9 +213,15 @@ export function parseTransportListXml(xmlData: string): TransportEntry[] {
   );
 }
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const TRANSPORTS_DECLARATION = {
+  heads: TRANSPORTS_HEADS,
+  lists: TRANSPORTS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'ListTransports',
-  listing: toolListing({ heads: TRANSPORTS_HEADS, lists: TRANSPORTS_LISTS }),
+  listing: toolListing(TRANSPORTS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -260,10 +266,9 @@ const LIST_READINGS: ListDetailTable<ListAnswer> = (() => {
     terse: written(listingOf, (tree) => {
       const requests = listedRequests(tree);
       return writeListing({
-        declared: TRANSPORTS_HEADS,
+        declaration: TRANSPORTS_DECLARATION,
         heads: [{ head: 'count', value: String(counted(requests)) }],
         reading: { requests },
-        lists: TRANSPORTS_LISTS,
       });
     }),
     medium: written(listingOf, (tree) => {

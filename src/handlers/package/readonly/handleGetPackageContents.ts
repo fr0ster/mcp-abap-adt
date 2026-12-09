@@ -167,6 +167,18 @@ const CONTENTS_LIST_CALL_LISTS = {
   bare: contentsSections(false),
 } as const;
 
+/** One package's listing, with descriptions and without: its count heads and its objects. */
+const CONTENTS_DECLARATIONS = {
+  described: { heads: OBJECT_COUNT_HEADS, lists: CONTENTS_LISTS.described },
+  bare: { heads: OBJECT_COUNT_HEADS, lists: CONTENTS_LISTS.bare },
+} as const;
+
+/** A list call's listing, with descriptions and without: a section per package. */
+const CONTENTS_LIST_CALL_DECLARATIONS = {
+  described: { heads: [], lists: CONTENTS_LIST_CALL_LISTS.described },
+  bare: { heads: [], lists: CONTENTS_LIST_CALL_LISTS.bare },
+} as const;
+
 const PACKAGE_CODE = 'DEVC/K' satisfies AdtTypeCode;
 
 export const TOOL_DEFINITION = {
@@ -177,20 +189,18 @@ export const TOOL_DEFINITION = {
         { argument: 'package_name', stated: true },
         { argument: 'include_descriptions', equals: described },
       ],
-      listing: terseListing({
-        heads: OBJECT_COUNT_HEADS,
-        lists: CONTENTS_LISTS[described ? 'described' : 'bare'],
-      }),
+      listing: terseListing(
+        CONTENTS_DECLARATIONS[described ? 'described' : 'bare'],
+      ),
     })),
     ...([true, false] as const).map((described) => ({
       when: [
         { argument: 'package_name', stated: false },
         { argument: 'include_descriptions', equals: described },
       ],
-      listing: terseListing({
-        heads: [],
-        lists: CONTENTS_LIST_CALL_LISTS[described ? 'described' : 'bare'],
-      }),
+      listing: terseListing(
+        CONTENTS_LIST_CALL_DECLARATIONS[described ? 'described' : 'bare'],
+      ),
     })),
   ]),
   outputSchema: PackageContentsSchema,
@@ -410,18 +420,20 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
     if (read.single) {
       const part = onlyPart(read);
       return writeListing({
-        declared: OBJECT_COUNT_HEADS,
+        declaration:
+          CONTENTS_DECLARATIONS[read.descriptions ? 'described' : 'bare'],
         // The count heads from the structured totals' own value.
         heads: contentsCounts(part, read.descriptions),
         reading: part,
-        lists: CONTENTS_LISTS[read.descriptions ? 'described' : 'bare'],
       });
     }
     return writeListing({
-      declared: [],
+      declaration:
+        CONTENTS_LIST_CALL_DECLARATIONS[
+          read.descriptions ? 'described' : 'bare'
+        ],
       heads: [],
       reading: { parts: partsOf(read) } satisfies ContentsParts,
-      lists: CONTENTS_LIST_CALL_LISTS[read.descriptions ? 'described' : 'bare'],
     });
   },
   medium: (read) =>

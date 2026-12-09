@@ -370,6 +370,18 @@ export const IN_OBJECT_FIELD = z
     "One object that uses it, as a where-used answer names it (type and name): the answer is then that object's usages only, each with its method or section and the source line it is on. Call once for each using object whose code lines are wanted; without it the answer is where each usage is, with no code lines.",
   );
 
+/** A where-used listing: its heads and where each usage is. */
+const WHERE_USED_DECLARATION = {
+  heads: WHERE_USED_HEADS,
+  lists: WHERE_USED_LISTS,
+};
+
+/** An `in_object` listing: its heads and each usage with its source line. */
+const WHERE_USED_IN_OBJECT_DECLARATION = {
+  heads: WHERE_USED_IN_OBJECT_HEADS,
+  lists: WHERE_USED_CODE_LISTS,
+};
+
 /** A list call's lists: each object asked a part, its usages or its failure. */
 const WHERE_USED_LIST_CALL_LISTS = {
   answered: partsOf(
@@ -389,18 +401,25 @@ const WHERE_USED_LIST_CALL_LISTS = {
         : []),
     ],
     'read',
-    byListing(WHERE_USED_LISTS, (rows, { totals }: AnsweredObject) =>
-      whereUsedListing(
-        rows,
-        totals === undefined ? [] : objectCountHeads(totals),
-      ),
+    byListing(
+      WHERE_USED_DECLARATION,
+      (rows, { totals }: AnsweredObject) =>
+        whereUsedListing(
+          rows,
+          totals === undefined ? [] : objectCountHeads(totals),
+        ).heads,
     ),
     [
-      ...WHERE_USED_HEADS,
       headShape('object', "the object's type and name"),
       headShape('error', 'what SAP answered when its read failed'),
     ],
   ),
+};
+
+/** A list call's listing: no heads of its own, a part per object. */
+const WHERE_USED_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: WHERE_USED_LIST_CALL_LISTS,
 };
 
 export const TOOL_DEFINITION = {
@@ -411,24 +430,18 @@ export const TOOL_DEFINITION = {
         { argument: 'objects', stated: false },
         { argument: 'in_object', given: false },
       ],
-      listing: terseListing({
-        heads: WHERE_USED_HEADS,
-        lists: WHERE_USED_LISTS,
-      }),
+      listing: terseListing(WHERE_USED_DECLARATION),
     },
     {
       when: [
         { argument: 'objects', stated: false },
         { argument: 'in_object', given: true },
       ],
-      listing: terseListing({
-        heads: WHERE_USED_IN_OBJECT_HEADS,
-        lists: WHERE_USED_CODE_LISTS,
-      }),
+      listing: terseListing(WHERE_USED_IN_OBJECT_DECLARATION),
     },
     {
       when: [{ argument: 'objects', stated: true }],
-      listing: terseListing({ heads: [], lists: WHERE_USED_LIST_CALL_LISTS }),
+      listing: terseListing(WHERE_USED_LIST_CALL_DECLARATION),
     },
   ]),
   outputSchema: WhereUsedSchema,
@@ -873,13 +886,12 @@ function whereUsedListing(
   counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
 ): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_HEADS>> {
   return {
-    declared: WHERE_USED_HEADS,
+    declaration: WHERE_USED_DECLARATION,
     heads: [
       { head: 'total' as const, value: String(result.totalReferences) },
       ...counts,
     ],
     reading: result,
-    lists: WHERE_USED_LISTS,
   };
 }
 
@@ -896,7 +908,7 @@ function inObjectListing(
   counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
 ): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_IN_OBJECT_HEADS>> {
   return {
-    declared: WHERE_USED_IN_OBJECT_HEADS,
+    declaration: WHERE_USED_IN_OBJECT_DECLARATION,
     heads: [
       { head: 'total' as const, value: String(result.totalReferences) },
       {
@@ -916,7 +928,6 @@ function inObjectListing(
       ...counts,
     ],
     reading: result,
-    lists: WHERE_USED_CODE_LISTS,
   };
 }
 
@@ -1502,7 +1513,7 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
   // its `# object` line, its usages as its own terse listing, a failure as
   // one escaped `# error` line — a name cannot add a row.
   const text = writeListing({
-    declared: [],
+    declaration: WHERE_USED_LIST_CALL_DECLARATION,
     heads: [],
     reading: {
       answered: results.map((result, i): AnsweredObject => {
@@ -1516,7 +1527,6 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
         };
       }),
     },
-    lists: WHERE_USED_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

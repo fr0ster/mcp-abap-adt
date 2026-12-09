@@ -52,9 +52,15 @@ export const ATC_FINDINGS_HEADS = [
   PRIORITY_HEAD,
 ] as const;
 
+/** The findings listing: its heads and a row per finding. */
+const ATC_FINDINGS_DECLARATION = {
+  heads: ATC_FINDINGS_HEADS,
+  lists: FINDINGS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetATCFindings',
-  listing: toolListing({ heads: ATC_FINDINGS_HEADS, lists: FINDINGS_LISTS }),
+  listing: toolListing(ATC_FINDINGS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -137,7 +143,7 @@ function findingsAnswers(
       const reading = parseAtcWorklist(document);
       const note = noteOf(reading).note;
       return findingsText(
-        ATC_FINDINGS_HEADS,
+        ATC_FINDINGS_DECLARATION,
         [
           { head: 'worklist' as const, value: worklistId },
           {

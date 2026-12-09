@@ -184,15 +184,18 @@ export const PRIORITY_HEAD = headShape(
  */
 export function findingsText<L extends string>(
   // The priority head is always written: it closes the declared heads, by type.
-  declared: readonly [...HeadShape<L>[], typeof PRIORITY_HEAD],
+  declaration: {
+    readonly heads: readonly [...HeadShape<L>[], typeof PRIORITY_HEAD];
+    readonly lists: typeof FINDINGS_LISTS;
+  },
   heads: readonly Head<NoInfer<L>>[],
   byPriority: Record<string, number>,
   findings: readonly AtcFindingFull[],
 ): Written<string> {
   const written: readonly HeadShape<L | typeof PRIORITY_HEAD.label>[] =
-    declared;
+    declaration.heads;
   return writeListing({
-    declared: written,
+    declaration: { heads: written, lists: declaration.lists },
     heads: [
       ...heads,
       ...Object.entries(byPriority).map(([priority, count]) => ({
@@ -201,7 +204,6 @@ export function findingsText<L extends string>(
       })),
     ],
     reading: { findings },
-    lists: FINDINGS_LISTS,
   });
 }
 

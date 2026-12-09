@@ -78,9 +78,15 @@ export const VERSIONS_HEADS = [
   headShape('object', "the object's type and name"),
 ];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const VERSIONS_DECLARATION = {
+  heads: VERSIONS_HEADS,
+  lists: VERSIONS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectVersions',
-  listing: toolListing({ heads: VERSIONS_HEADS, lists: VERSIONS_LISTS }),
+  listing: toolListing(VERSIONS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
     description: toolDescription({
@@ -129,12 +135,11 @@ interface VersionsRead {
 const VERSION_ANSWERS: ListAnswerTable<VersionsRead, string> = {
   terse: (read) =>
     writeListing({
-      declared: VERSIONS_HEADS,
+      declaration: VERSIONS_DECLARATION,
       heads: [
         { head: 'object', value: `${read.object_type} ${read.object_name}` },
       ],
       reading: read,
-      lists: VERSIONS_LISTS,
     }),
   medium: (read) =>
     jsonText(

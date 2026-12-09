@@ -48,9 +48,15 @@ export const ATC_RESULT_HEADS = [
   PRIORITY_HEAD,
 ] as const;
 
+/** The findings listing: its heads and a row per finding. */
+const ATC_RESULT_DECLARATION = {
+  heads: ATC_RESULT_HEADS,
+  lists: FINDINGS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetATCResult',
-  listing: toolListing({ heads: ATC_RESULT_HEADS, lists: FINDINGS_LISTS }),
+  listing: toolListing(ATC_RESULT_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -118,7 +124,7 @@ const RESULT_ANSWERS: ListAnswerTable<string, string | object> = (() => {
     terse: (document: string) => {
       const reading = parseAtcResult(document);
       return findingsText(
-        ATC_RESULT_HEADS,
+        ATC_RESULT_DECLARATION,
         [
           { head: 'result' as const, value: reading.display_id },
           ...(reading.title

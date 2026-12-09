@@ -27,6 +27,7 @@ import {
 import { createAdtClient } from '../../../lib/clients';
 import {
   about,
+  byListing,
   type Column,
   entries,
   headShape,
@@ -152,6 +153,23 @@ export const PACKAGE_TREE_LISTS = {
 } as const;
 
 /**
+ * A package's tree, with each object's description and without: its root
+ * row, then every node at its depth — the tool's listing and its writer's.
+ */
+const PACKAGE_TREE_DECLARATIONS = {
+  described: {
+    heads: [],
+    root: { columns: treeColumns(true) },
+    lists: PACKAGE_TREE_LISTS.described,
+  },
+  bare: {
+    heads: [],
+    root: { columns: treeColumns(false) },
+    lists: PACKAGE_TREE_LISTS.bare,
+  },
+} as const;
+
+/**
  * A list call's lists: each package asked a part, its tree (with each
  * object's description where `described`) or its failure.
  */
@@ -166,15 +184,10 @@ function treeListCallLists(described: boolean) {
           : [{ head: 'error' as const, value: JSON.stringify(failed) }]),
       ],
       'tree',
-      {
-        variants: {
-          only: {
-            lists: PACKAGE_TREE_LISTS[described ? 'described' : 'bare'],
-            root: { columns: treeColumns(described) },
-          },
-        },
-        frame: () => ({ variant: 'only' }),
-      },
+      byListing(
+        PACKAGE_TREE_DECLARATIONS[described ? 'described' : 'bare'],
+        () => [],
+      ),
       [
         headShape('asked', 'the package asked'),
         headShape('error', 'what SAP answered when its read failed'),
@@ -183,10 +196,10 @@ function treeListCallLists(described: boolean) {
   };
 }
 
-/** {@link treeListCallLists} with and without descriptions. */
-const PACKAGE_TREE_LIST_CALL_LISTS = {
-  described: treeListCallLists(true),
-  bare: treeListCallLists(false),
+/** A list call's listing, with descriptions and without: a part per package. */
+const PACKAGE_TREE_LIST_CALL_DECLARATIONS = {
+  described: { heads: [], lists: treeListCallLists(true) },
+  bare: { heads: [], lists: treeListCallLists(false) },
 } as const;
 
 export const TOOL_DEFINITION = {
@@ -197,21 +210,18 @@ export const TOOL_DEFINITION = {
         { argument: 'package_name', stated: true },
         { argument: 'include_descriptions', equals: described },
       ],
-      listing: terseListing({
-        heads: [],
-        root: { columns: treeColumns(described) },
-        lists: PACKAGE_TREE_LISTS[described ? 'described' : 'bare'],
-      }),
+      listing: terseListing(
+        PACKAGE_TREE_DECLARATIONS[described ? 'described' : 'bare'],
+      ),
     })),
     ...([true, false] as const).map((described) => ({
       when: [
         { argument: 'package_name', stated: false },
         { argument: 'include_descriptions', equals: described },
       ],
-      listing: terseListing({
-        heads: [],
-        lists: PACKAGE_TREE_LIST_CALL_LISTS[described ? 'described' : 'bare'],
-      }),
+      listing: terseListing(
+        PACKAGE_TREE_LIST_CALL_DECLARATIONS[described ? 'described' : 'bare'],
+      ),
     })),
   ]),
   available_in: ['onprem', 'cloud'] as const,
@@ -595,11 +605,10 @@ const treeListingOf = (
   tree: PackageNode,
   includeDescriptions: boolean,
 ): Listing<PackageNode, never> => ({
-  declared: [],
+  declaration:
+    PACKAGE_TREE_DECLARATIONS[includeDescriptions ? 'described' : 'bare'],
   heads: [],
   reading: tree,
-  root: { columns: treeColumns(includeDescriptions) },
-  lists: PACKAGE_TREE_LISTS[includeDescriptions ? 'described' : 'bare'],
 });
 
 // Every level written from the assembled tree, every node of the walk in
@@ -677,7 +686,10 @@ const jsonTrees = ({ outcomes, shown }: TreeList) =>
 const TREE_LISTS: ListAnswerTable<TreeList, string> = {
   terse: ({ packageNames, outcomes, includeDescriptions }) =>
     writeListing({
-      declared: [],
+      declaration:
+        PACKAGE_TREE_LIST_CALL_DECLARATIONS[
+          includeDescriptions ? 'described' : 'bare'
+        ],
       heads: [],
       reading: {
         asked: outcomes.map(
@@ -691,10 +703,6 @@ const TREE_LISTS: ListAnswerTable<TreeList, string> = {
           }),
         ),
       },
-      lists:
-        PACKAGE_TREE_LIST_CALL_LISTS[
-          includeDescriptions ? 'described' : 'bare'
-        ],
     }),
   medium: jsonTrees,
   full: (list) => jsonTrees(list).answer,

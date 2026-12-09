@@ -423,6 +423,12 @@ export const STRUCTURES_HEADS = [
   headShape('appends_unavailable', 'whether its appends could be found'),
 ];
 
+/** One object's listing: its heads and its lists, its tool's and its writer's. */
+const STRUCTURES_DECLARATION = {
+  heads: STRUCTURES_HEADS,
+  lists: STRUCTURES_LISTS,
+};
+
 /** A list call's lists: each structure asked a part, its listing or its failure. */
 const STRUCTURES_LIST_CALL_LISTS = {
   answered: partsOf(
@@ -438,7 +444,7 @@ const STRUCTURES_LIST_CALL_LISTS = {
           ]
         : [],
     'read',
-    byListing(STRUCTURES_LISTS, (read) => structuresListing(read)),
+    byListing(STRUCTURES_DECLARATION, (read) => structuresListing(read).heads),
     [
       ...STRUCTURES_HEADS,
       headShape('error', 'what SAP answered when its read failed'),
@@ -446,19 +452,22 @@ const STRUCTURES_LIST_CALL_LISTS = {
   ),
 };
 
+/** A list call's listing: no heads of its own, a part per object. */
+const STRUCTURES_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: STRUCTURES_LIST_CALL_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetStructuresList',
   listing: listingModes([
     {
       when: [{ argument: 'structure_names', stated: false }],
-      listing: terseListing({
-        heads: STRUCTURES_HEADS,
-        lists: STRUCTURES_LISTS,
-      }),
+      listing: terseListing(STRUCTURES_DECLARATION),
     },
     {
       when: [{ argument: 'structure_names', stated: true }],
-      listing: terseListing({ heads: [], lists: STRUCTURES_LIST_CALL_LISTS }),
+      listing: terseListing(STRUCTURES_LIST_CALL_DECLARATION),
     },
   ]),
   available_in: ['onprem', 'cloud'] as const,
@@ -484,7 +493,7 @@ export const TOOL_DEFINITION = {
 const structuresListing = (
   read: StructuresRead,
 ): Listing<StructuresRead, LabelOf<typeof STRUCTURES_HEADS>> => ({
-  declared: STRUCTURES_HEADS,
+  declaration: STRUCTURES_DECLARATION,
   heads: [
     { head: 'structure' as const, value: read.structure_name },
     ...(read.appends_unavailable
@@ -492,7 +501,6 @@ const structuresListing = (
       : []),
   ],
   reading: read,
-  lists: STRUCTURES_LISTS,
 });
 
 // Every node and unread candidate written from the read by the listing
@@ -1351,7 +1359,7 @@ function terseList({ names, results }: ListOf): Written<TextResult> {
   // its escaped `# structure` line and one `# error` line; an answered one
   // as its own terse listing.
   const text = writeListing({
-    declared: [],
+    declaration: STRUCTURES_LIST_CALL_DECLARATION,
     heads: [],
     reading: {
       answered: results.map((result, i) => ({
@@ -1360,7 +1368,6 @@ function terseList({ names, results }: ListOf): Written<TextResult> {
         read: result.isError ? undefined : readsOf.get(result),
       })),
     },
-    lists: STRUCTURES_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

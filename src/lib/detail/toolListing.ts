@@ -11,7 +11,12 @@
  * survives JSON as it is.
  */
 
-import type { HeadShape, KindShape, ListShape } from './listing';
+import type {
+  DeclarationShape,
+  HeadShape,
+  KindShape,
+  ListShape,
+} from './listing';
 
 /** A head line, `# label value`: its label, and what its value tells. */
 export interface ListingHead {
@@ -114,14 +119,15 @@ export interface ListingKinds extends ListingListBase {
   readonly kinds: readonly ListingKind[];
 }
 
-/** Per item, its listing: written by one of the lists stated, a tree's root row first. */
+/** Per item, its head lines, then its listing. */
 export interface ListingParts extends ListingListBase {
   readonly kind: 'parts';
   /** The member of an item its listing is written from, where it is not the item itself. */
   readonly member?: string;
-  /** The head lines a part may open with, its listing's included. */
+  /** The head lines a part opens with, before its listing. */
   readonly heads: readonly ListingHead[];
-  readonly lists: readonly ListingList[];
+  /** What each part's listing writes. */
+  readonly listing: TerseListing;
 }
 
 /** A list written as the enclosing list `repeats` is: one level deeper in a tree. */
@@ -211,25 +217,6 @@ export interface ToolListing {
 }
 
 /**
- * What a terse listing is declared from: the head shapes, and the schemas
- * (`RowSchemas`) and root its writer is given.
- */
-export interface ListingDeclaration {
-  readonly heads: readonly HeadShape[];
-  readonly lists: { readonly [list: string]: { readonly shape: ListShape } };
-  readonly root?:
-    | {
-        readonly columns: readonly {
-          readonly name: string;
-          readonly means?: string | undefined;
-        }[];
-      }
-    | undefined;
-  readonly title?: string | undefined;
-  readonly empty?: string | undefined;
-}
-
-/**
  * The data is frozen where it is made: each object and array once, at the
  * projection, so no consumer can change what another one reads.
  */
@@ -271,28 +258,6 @@ function listsOf(
   inTree: boolean,
 ): readonly ListingList[] {
   return frozen(shapes.map((shape) => listOf(shape, enclosing, inTree)));
-}
-
-/**
- * A part's nested lists: written below its tree's root row when the
- * variant has one (`nestShapes` states the root as a nameless node).
- */
-function nestedOf(
-  shapes: readonly ListShape[],
-  enclosing: readonly ListShape[],
-): readonly ListingList[] {
-  const rooted = shapes.some(
-    (shape) => shape.kind === 'node' && shape.list === '',
-  );
-  return frozen(
-    shapes.map((shape) =>
-      listOf(
-        shape,
-        enclosing,
-        rooted && !(shape.kind === 'node' && shape.list === ''),
-      ),
-    ),
-  );
 }
 
 /** One list as data. */
@@ -374,7 +339,7 @@ function listOf(
         kind: 'parts',
         ...(shape.member === undefined ? {} : { member: shape.member }),
         heads: headsOf(shape.heads),
-        lists: nestedOf(shape.nested(), inner),
+        listing: terseListing(shape.nested),
       });
   }
 }
@@ -412,7 +377,7 @@ function kindOf(
 }
 
 /** A terse listing as data, from the head shapes and schemas its writer is given. */
-export function terseListing(declared: ListingDeclaration): TerseListing {
+export function terseListing(declared: DeclarationShape): TerseListing {
   return frozen({
     heads: headsOf(declared.heads),
     ...(declared.title === undefined ? {} : { title: declared.title }),
@@ -447,7 +412,7 @@ function modeOf(
 }
 
 /** A tool's listing of one mode, for every call. */
-export function toolListing(declared: ListingDeclaration): ToolListing {
+export function toolListing(declared: DeclarationShape): ToolListing {
   return frozen({ modes: frozen([modeOf([], terseListing(declared))]) });
 }
 

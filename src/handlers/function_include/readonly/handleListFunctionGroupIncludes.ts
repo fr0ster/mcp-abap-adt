@@ -33,8 +33,7 @@ import {
 import {
   fetchFunctionGroupChildren,
   functionGroupListAnswers,
-  GROUP_CHILD_HEADS,
-  groupChildLists,
+  GROUP_CHILD_DECLARATIONS,
 } from '../../../lib/strategies/functionGroupChildren';
 import { nodeStructureOn } from '../../../lib/strategies/packageWalk';
 import { ourUtils } from '../../../lib/strategies/resultSets';
@@ -44,10 +43,7 @@ import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
   name: 'ListFunctionGroupIncludes',
-  listing: toolListing({
-    heads: GROUP_CHILD_HEADS,
-    lists: groupChildLists('includes'),
-  }),
+  listing: toolListing(GROUP_CHILD_DECLARATIONS.includes),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',

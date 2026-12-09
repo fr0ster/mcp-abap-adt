@@ -7,6 +7,7 @@ import {
   type RowSchemas,
   toolListing,
   type Written,
+  writeEmpty,
   writeListing,
 } from '../../../lib/detail';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
@@ -32,14 +33,30 @@ import {
   type XmlRead,
 } from '../../../lib/xml/tree';
 
+/**
+ * An object structure's listing: the `tree:` line, every node a bullet at
+ * its depth, the empty structure one line instead; nodes named with their
+ * owner where `withOwner` (the medium answer).
+ */
+function objectStructureDeclaration(withOwner: boolean) {
+  return {
+    heads: [],
+    title: 'tree:' as const,
+    end: '' as const,
+    empty: 'No nodes found in object structure response.' as const,
+    lists: objectStructureLists(withOwner),
+  };
+}
+
+/** The terse listing: each node by its type and name. */
+const OBJECT_STRUCTURE_DECLARATION = objectStructureDeclaration(false);
+
+/** The medium listing: each node named with its owner. */
+const OBJECT_STRUCTURE_OWNED_DECLARATION = objectStructureDeclaration(true);
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectStructure',
-  listing: toolListing({
-    heads: [],
-    title: 'tree:',
-    empty: 'No nodes found in object structure response.',
-    lists: objectStructureLists(false),
-  }),
+  listing: toolListing(OBJECT_STRUCTURE_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -276,21 +293,14 @@ function completeTreeText(
   assertObjectStructurePresent(value);
   const nodes = flatNodesOf(value);
   if (nodes.length === 0) {
-    return writeListing({
-      declared: [],
-      heads: [],
-      reading: {},
-      lists: {},
-      title: 'No nodes found in object structure response.',
-    });
+    return writeEmpty(OBJECT_STRUCTURE_DECLARATION);
   }
   return writeListing({
-    declared: [],
+    declaration: withOwner
+      ? OBJECT_STRUCTURE_OWNED_DECLARATION
+      : OBJECT_STRUCTURE_DECLARATION,
     heads: [],
     reading: { tree: buildNestedTree(nodes, root) },
-    lists: objectStructureLists(withOwner),
-    title: 'tree:',
-    end: '',
   });
 }
 

@@ -243,9 +243,12 @@ export const DESCRIBED_LISTS: RowSchemas<{ lines: DescribedLine[] }> = {
 const OBJECTS_REQUIRED =
   'Missing or invalid parameters: objects (array) is required and must not be empty.';
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const DESCRIBED_DECLARATION = { heads: [], lists: DESCRIBED_LISTS };
+
 export const TOOL_DEFINITION = {
   name: 'DescribeByList',
-  listing: toolListing({ heads: [], lists: DESCRIBED_LISTS }),
+  listing: toolListing(DESCRIBED_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -291,10 +294,9 @@ const DESCRIBE_ANSWERS: ListAnswerTable<readonly DescribedItem[], McpResult> = {
   terse: (items) =>
     asTextResult(
       writeListing({
-        declared: [],
+        declaration: DESCRIBED_DECLARATION,
         heads: [],
         reading: { lines: describedLines(items) },
-        lists: DESCRIBED_LISTS,
       }),
     ),
 

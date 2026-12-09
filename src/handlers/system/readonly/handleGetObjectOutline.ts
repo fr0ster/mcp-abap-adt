@@ -121,10 +121,7 @@ export const TOOL_DEFINITION = {
   listing: listingModes([
     {
       when: [{ argument: 'view', given: false }],
-      listing: terseListing({
-        heads: OUTLINE_HEADS,
-        lists: outlineLists(undefined),
-      }),
+      listing: terseListing(outlineDeclaration(undefined)),
     },
   ]),
   outputSchema: GetObjectOutlineSchema,
@@ -348,6 +345,16 @@ function outlineSchemas(source: string | undefined): {
 }
 
 /** The lists an outline's listing writes: what its description states. */
+/**
+ * An outline's listing: its heads and its components' tree, a component's
+ * source cell written where it differs from `source` (the include the
+ * `# source` line names; none for the tool's listing, which states no
+ * value).
+ */
+function outlineDeclaration(source: string | undefined) {
+  return { heads: OUTLINE_HEADS, lists: outlineLists(source) };
+}
+
 export function outlineLists(
   source: string | undefined,
 ): RowSchemas<{ tree: AnsweredComponent[] }> {
@@ -387,7 +394,7 @@ function outlineAnswers(
       if (root === undefined) return writeWhole({ document });
       const source = definitionOf(root)?.source;
       return writeListing({
-        declared: OUTLINE_HEADS,
+        declaration: outlineDeclaration(source),
         heads: [
           { head: 'object' as const, value: `${objectType} ${objectName}` },
           ...(source === undefined
@@ -395,7 +402,6 @@ function outlineAnswers(
             : [{ head: 'source' as const, value: source }]),
         ],
         reading: { tree: [root] },
-        lists: outlineLists(source),
       });
     },
     // Every component with its links (the reading's own tree, every

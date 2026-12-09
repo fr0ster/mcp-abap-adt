@@ -179,9 +179,12 @@ export const DOCU_HEADS = [
   headShape('text', "the page's text, as one line"),
   headShape('links', 'how many links it carries'),
 ];
+/** What the listing writes besides the reading: its heads and its lists. */
+export const DOCU_DECLARATION = { heads: DOCU_HEADS, lists: DOCU_LISTS };
+
 export const TOOL_DEFINITION = {
   name: 'GetAbapKeywordDocumentation',
-  listing: toolListing({ heads: DOCU_HEADS, lists: DOCU_LISTS }),
+  listing: toolListing(DOCU_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -216,7 +219,7 @@ const DOCU_READINGS: DetailTable<string | IDocuPage> = (() => {
   };
   const listed = written(pageOf, (page: IDocuPage | undefined) =>
     writeListing({
-      declared: DOCU_HEADS,
+      declaration: DOCU_DECLARATION,
       heads:
         page === undefined
           ? []
@@ -226,7 +229,6 @@ const DOCU_READINGS: DetailTable<string | IDocuPage> = (() => {
               { head: 'links', value: String(page.links.length) },
             ],
       reading: { links: page?.links ?? [] },
-      lists: DOCU_LISTS,
     }),
   );
   return {

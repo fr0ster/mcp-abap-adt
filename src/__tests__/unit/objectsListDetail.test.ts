@@ -431,7 +431,7 @@ describe('GetObjectsList detail', () => {
       METADATA_ERROR: error,
     };
     const text = writeListing({
-      declared: [],
+      declaration: { heads: [], lists: OBJECTS_LIST_LISTS },
       heads: [],
       reading: {
         parent_name: 'ZFG',
@@ -439,7 +439,6 @@ describe('GetObjectsList detail', () => {
         objects: [{ OBJECT_TYPE: 'FUGR/FF', OBJECT_NAME: 'Z_FM' }, gone],
         refused: [gone],
       },
-      lists: OBJECTS_LIST_LISTS,
     }).answer;
     const marked = text
       .split('\n')

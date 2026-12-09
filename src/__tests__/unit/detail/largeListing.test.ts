@@ -42,22 +42,24 @@ const rowCount = (text: string) =>
 describe('a terse list of 200,000 items', () => {
   it('gathered under their group, each written', () => {
     const text = writeListing({
-      declared: [headShape('total', 'a test head')],
+      declaration: {
+        heads: [headShape('total', 'a test head')],
+        lists: {
+          items: rows('items', {
+            columns,
+            header: 'always',
+            groups: [
+              {
+                label: 'package',
+                of: (item: Item) => item.pkg,
+                mode: 'gathered',
+              },
+            ],
+          }),
+        },
+      },
       heads: [{ head: 'total', value: String(COUNT) }],
       reading: { items },
-      lists: {
-        items: rows('items', {
-          columns,
-          header: 'always',
-          groups: [
-            {
-              label: 'package',
-              of: (item: Item) => item.pkg,
-              mode: 'gathered',
-            },
-          ],
-        }),
-      },
     }).answer;
     // The header row and every item.
     assert.equal(rowCount(text), COUNT + 1);
@@ -65,31 +67,35 @@ describe('a terse list of 200,000 items', () => {
 
   it('in runs of their group, each written', () => {
     const text = writeListing({
-      declared: [],
+      declaration: {
+        heads: [],
+        lists: {
+          items: rows('items', {
+            columns,
+            header: 'none',
+            groups: [
+              { label: 'package', of: (item: Item) => item.pkg, mode: 'run' },
+            ],
+          }),
+        },
+      },
       heads: [],
       reading: { items },
-      lists: {
-        items: rows('items', {
-          columns,
-          header: 'none',
-          groups: [
-            { label: 'package', of: (item: Item) => item.pkg, mode: 'run' },
-          ],
-        }),
-      },
     }).answer;
     assert.equal(rowCount(text), COUNT);
   });
 
   it('under a tree root, each written', () => {
     const text = writeListing({
-      declared: [],
+      declaration: {
+        heads: [],
+        lists: { items: rows('items', { columns, header: 'none' }) },
+        root: {
+          columns: [{ name: 'name', cell: (r: { name: string }) => r.name }],
+        },
+      },
       heads: [],
       reading: { name: 'ROOT', items },
-      root: {
-        columns: [{ name: 'name', cell: (r: { name: string }) => r.name }],
-      },
-      lists: { items: rows('items', { columns, header: 'none' }) },
     }).answer;
     assert.equal(rowCount(text), COUNT + 1);
   });
@@ -105,10 +111,12 @@ describe('a terse list of 200,000 items', () => {
       }),
     );
     const text = writeListing({
-      declared: [headShape('total', 'a test head')],
+      declaration: {
+        heads: [headShape('total', 'a test head')],
+        lists: WHERE_USED_LISTS,
+      },
       heads: [{ head: 'total', value: String(COUNT) }],
       reading: { totalReferences: COUNT, references },
-      lists: WHERE_USED_LISTS,
     }).answer;
     // The header row and every usage.
     assert.equal(rowCount(text), COUNT + 1);
@@ -146,50 +154,54 @@ describe('a terse list of 200,000 items', () => {
     );
     const shown = whereUsedRows({ totalReferences: USAGES, references });
     const text = writeListing({
-      declared: [headShape('total', 'a test head')],
+      declaration: {
+        heads: [headShape('total', 'a test head')],
+        lists: WHERE_USED_LISTS,
+      },
       heads: [{ head: 'total', value: String(USAGES) }],
       reading: shown,
-      lists: WHERE_USED_LISTS,
     }).answer;
     // The header row and every usage, one `# in` line per class.
     assert.equal(rowCount(text), USAGES + 1);
     // The same usages with the class's type and name on every row and no
     // `# in` line: the shape the grouping replaced.
     const perRow = writeListing({
-      declared: [headShape('total', 'a test head')],
+      declaration: {
+        heads: [headShape('total', 'a test head')],
+        lists: {
+          references: rows('references', {
+            columns: [
+              {
+                name: 'type',
+                cell: (r: WhereUsedRow) => r.type,
+              },
+              {
+                name: 'name',
+                cell: (r: WhereUsedRow) => r.name,
+              },
+              {
+                name: 'element',
+                cell: (r: WhereUsedRow) => r.element ?? '',
+              },
+              { name: 'uri', cell: () => '' },
+              {
+                name: 'usage',
+                cell: (r: WhereUsedRow) => r.usage_information ?? '',
+              },
+            ],
+            header: 'always',
+            groups: [
+              {
+                label: 'package',
+                of: (r: WhereUsedRow) => r.package_name ?? '',
+                mode: 'gathered',
+              },
+            ],
+          }),
+        },
+      },
       heads: [{ head: 'total', value: String(USAGES) }],
       reading: shown,
-      lists: {
-        references: rows('references', {
-          columns: [
-            {
-              name: 'type',
-              cell: (r: WhereUsedRow) => r.type,
-            },
-            {
-              name: 'name',
-              cell: (r: WhereUsedRow) => r.name,
-            },
-            {
-              name: 'element',
-              cell: (r: WhereUsedRow) => r.element ?? '',
-            },
-            { name: 'uri', cell: () => '' },
-            {
-              name: 'usage',
-              cell: (r: WhereUsedRow) => r.usage_information ?? '',
-            },
-          ],
-          header: 'always',
-          groups: [
-            {
-              label: 'package',
-              of: (r: WhereUsedRow) => r.package_name ?? '',
-              mode: 'gathered',
-            },
-          ],
-        }),
-      },
     }).answer;
     const bytes = (answer: string) =>
       Buffer.byteLength(

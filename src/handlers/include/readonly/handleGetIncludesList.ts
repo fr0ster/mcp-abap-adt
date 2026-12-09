@@ -187,6 +187,9 @@ export const INCLUDES_HEADS = [
   headShape('object', "the object's type and name"),
 ];
 
+/** One object's listing: its heads and its lists, its tool's and its writer's. */
+const INCLUDES_DECLARATION = { heads: INCLUDES_HEADS, lists: INCLUDES_LISTS };
+
 /** A list call's lists: each object asked a part, its listing or its failure. */
 const INCLUDES_LIST_CALL_LISTS = {
   answered: partsOf(
@@ -205,7 +208,7 @@ const INCLUDES_LIST_CALL_LISTS = {
           ]
         : [],
     'read',
-    byListing(INCLUDES_LISTS, (read) => includesListing(read)),
+    byListing(INCLUDES_DECLARATION, (read) => includesListing(read).heads),
     [
       ...INCLUDES_HEADS,
       headShape('error', 'what SAP answered when its read failed'),
@@ -213,16 +216,22 @@ const INCLUDES_LIST_CALL_LISTS = {
   ),
 };
 
+/** A list call's listing: no heads of its own, a part per object. */
+const INCLUDES_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: INCLUDES_LIST_CALL_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetIncludesList',
   listing: listingModes([
     {
       when: [{ argument: 'objects', stated: false }],
-      listing: terseListing({ heads: INCLUDES_HEADS, lists: INCLUDES_LISTS }),
+      listing: terseListing(INCLUDES_DECLARATION),
     },
     {
       when: [{ argument: 'objects', stated: true }],
-      listing: terseListing({ heads: [], lists: INCLUDES_LIST_CALL_LISTS }),
+      listing: terseListing(INCLUDES_LIST_CALL_DECLARATION),
     },
   ]),
   available_in: ['onprem', 'cloud'] as const,
@@ -495,10 +504,9 @@ function readAnswer(shown: IncludesShown, read: IncludesRead): McpResult {
 const includesListing = (
   read: IncludesRead,
 ): Listing<IncludesRead, LabelOf<typeof INCLUDES_HEADS>> => ({
-  declared: INCLUDES_HEADS,
+  declaration: INCLUDES_DECLARATION,
   heads: [{ head: 'object', value: `${read.object_type} ${read.object_name}` }],
   reading: read,
-  lists: INCLUDES_LISTS,
 });
 
 // Every node (and, at terse, every unreadable include), written from the
@@ -1196,7 +1204,7 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
   // escaped `# object` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
-    declared: [],
+    declaration: INCLUDES_LIST_CALL_DECLARATION,
     heads: [],
     reading: {
       answered: results.map((result, i) => ({
@@ -1205,7 +1213,6 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
         read: result.isError ? undefined : readsOf.get(result),
       })),
     },
-    lists: INCLUDES_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

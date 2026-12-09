@@ -156,6 +156,15 @@ export const GROUP_CHILD_HEADS = [
   headShape('total', 'how many there are'),
 ];
 
+/** Each list of a function group's children: its heads and its rows. */
+export const GROUP_CHILD_DECLARATIONS = {
+  function_modules: {
+    heads: GROUP_CHILD_HEADS,
+    lists: groupChildLists('function_modules'),
+  },
+  includes: { heads: GROUP_CHILD_HEADS, lists: groupChildLists('includes') },
+} as const;
+
 export function functionGroupListAnswers(
   functionGroupName: string,
   listKey: 'function_modules' | 'includes',
@@ -174,13 +183,12 @@ export function functionGroupListAnswers(
   return {
     terse: (objects: GroupChild[]) =>
       writeListing({
-        declared: GROUP_CHILD_HEADS,
+        declaration: GROUP_CHILD_DECLARATIONS[listKey],
         heads: [
           { head: 'function_group', value: functionGroupName },
           { head: 'total', value: String(objects.length) },
         ],
         reading: { objects },
-        lists: groupChildLists(listKey),
       }),
     // Every field the node structure read but the uri — kept for a child
     // SAP listed without a name, what tells it apart.

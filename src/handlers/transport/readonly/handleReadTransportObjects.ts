@@ -112,12 +112,15 @@ export const TRANSPORT_OBJECTS_HEADS = [
   headShape('count', 'number of objects'),
 ];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const TRANSPORT_OBJECTS_DECLARATION = {
+  heads: TRANSPORT_OBJECTS_HEADS,
+  lists: TRANSPORT_OBJECTS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'ReadTransportObjects',
-  listing: toolListing({
-    heads: TRANSPORT_OBJECTS_HEADS,
-    lists: TRANSPORT_OBJECTS_LISTS,
-  }),
+  listing: toolListing(TRANSPORT_OBJECTS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -162,13 +165,12 @@ function transportRows(
 ): Written<string> {
   const incomplete = list.incompleteEntries ?? [];
   return writeListing({
-    declared: TRANSPORT_OBJECTS_HEADS,
+    declaration: TRANSPORT_OBJECTS_DECLARATION,
     heads: [
       { head: 'transport', value: transportNumber },
       { head: 'count', value: String(list.entries.length + incomplete.length) },
     ],
     reading: list,
-    lists: TRANSPORT_OBJECTS_LISTS,
   });
 }
 

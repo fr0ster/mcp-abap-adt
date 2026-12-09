@@ -528,27 +528,68 @@ const FEEDS = [
   'gateway_errors',
 ] as const satisfies readonly FeedShown['feed'][];
 
+/** A feed's reading holding that feed's answer alone, beside its heads. */
+type FeedTerseOf<F extends FeedShown['feed']> = Pick<FeedTerse, 'heads' | F>;
+
 /**
- * What one feed's terse answer writes: its head lines, then its entries —
- * the writer's own schemas (`FEED_SCHEMAS`) of the heads and of that feed,
- * the only member such a reading holds.
+ * Each feed's listing — its tool's mode and its writer's declaration: its
+ * head lines, then its entries, by the writer's own schemas
+ * (`FEED_SCHEMAS`) of the heads and of that feed, the only member its
+ * reading holds.
  */
-function feedListingOf(feed: FeedShown['feed']): TerseListing {
-  return terseListing({
+const FEED_DECLARATIONS = {
+  descriptors: {
     heads: [],
-    lists: { heads: FEED_SCHEMAS.heads, [feed]: FEED_SCHEMAS[feed] },
-  });
-}
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      descriptors: FEED_SCHEMAS.descriptors,
+    } satisfies RowSchemas<FeedTerseOf<'descriptors'>>,
+  },
+  variants: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      variants: FEED_SCHEMAS.variants,
+    } satisfies RowSchemas<FeedTerseOf<'variants'>>,
+  },
+  dumps: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      dumps: FEED_SCHEMAS.dumps,
+    } satisfies RowSchemas<FeedTerseOf<'dumps'>>,
+  },
+  system_messages: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      system_messages: FEED_SCHEMAS.system_messages,
+    } satisfies RowSchemas<FeedTerseOf<'system_messages'>>,
+  },
+  gateway_errors: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      gateway_errors: FEED_SCHEMAS.gateway_errors,
+    } satisfies RowSchemas<FeedTerseOf<'gateway_errors'>>,
+  },
+} as const;
 
 /** Each feed's terse listing. */
 export const FEED_LISTINGS: Readonly<Record<FeedShown['feed'], TerseListing>> =
   {
-    descriptors: feedListingOf('descriptors'),
-    variants: feedListingOf('variants'),
-    dumps: feedListingOf('dumps'),
-    system_messages: feedListingOf('system_messages'),
-    gateway_errors: feedListingOf('gateway_errors'),
+    descriptors: terseListing(FEED_DECLARATIONS.descriptors),
+    variants: terseListing(FEED_DECLARATIONS.variants),
+    dumps: terseListing(FEED_DECLARATIONS.dumps),
+    system_messages: terseListing(FEED_DECLARATIONS.system_messages),
+    gateway_errors: terseListing(FEED_DECLARATIONS.gateway_errors),
   };
+
+/**
+ * A list call's part: a feed's listing by every feed's schemas — each part
+ * holds the answer of its own feed alone.
+ */
+const ANY_FEED_DECLARATION = { heads: [], lists: FEED_SCHEMAS };
 
 /**
  * One page of one feed of entries, as the compact `HandlerDumpList` reads it:
@@ -578,13 +619,16 @@ const FEEDS_LIST_CALL_LISTS = {
           ]
         : [],
     'read',
-    byListing(FEED_SCHEMAS, (read) => feedListing(read)),
+    byListing(ANY_FEED_DECLARATION, () => []),
     [
       ...FEED_HEADS,
       headShape('error', 'what SAP answered when its read failed'),
     ],
   ),
 };
+
+/** A list call's listing: no heads of its own, a part per feed. */
+const FEEDS_LIST_CALL_DECLARATION = { heads: [], lists: FEEDS_LIST_CALL_LISTS };
 
 export const TOOL_DEFINITION = {
   name: 'RuntimeListFeeds',
@@ -598,7 +642,7 @@ export const TOOL_DEFINITION = {
     })),
     {
       when: [{ argument: 'feed_types', stated: true }],
-      listing: terseListing({ heads: [], lists: FEEDS_LIST_CALL_LISTS }),
+      listing: terseListing(FEEDS_LIST_CALL_DECLARATION),
     },
   ]),
   available_in: ['onprem', 'cloud'] as const,
@@ -616,11 +660,6 @@ export const TOOL_DEFINITION = {
     z.object(FIELDS).superRefine(oneFeedForm),
   ),
 } as const;
-
-/** A feed's entries as written, under its heads. */
-function feedListing(read: FeedTerse): Listing<FeedTerse, never> {
-  return { declared: [], heads: [], reading: read, lists: FEED_SCHEMAS };
-}
 
 /** A dump entry as the dumps feed answers it. */
 interface DumpEntry {
@@ -649,7 +688,42 @@ function feedHeads(shown: FeedShown): Head<LabelOf<typeof FEED_HEADS>>[] {
 
 /** A feed's terse text: TSV under its `# feed` and `# count` lines, every entry a row. */
 export function terseFeedText(shown: FeedShown): Written<string> {
-  return writeListing(feedListing(feedTerse(shown)));
+  const heads = feedHeads(shown);
+  switch (shown.feed) {
+    case 'descriptors':
+      return writeListing({
+        declaration: FEED_DECLARATIONS.descriptors,
+        heads: [],
+        reading: { heads, descriptors: shown.answered },
+      });
+    case 'variants':
+      return writeListing({
+        declaration: FEED_DECLARATIONS.variants,
+        heads: [],
+        reading: {
+          heads,
+          variants: { rows: variantRows(shown.answered.entries) },
+        },
+      });
+    case 'dumps':
+      return writeListing({
+        declaration: FEED_DECLARATIONS.dumps,
+        heads: [],
+        reading: { heads, dumps: shown.answered },
+      });
+    case 'system_messages':
+      return writeListing({
+        declaration: FEED_DECLARATIONS.system_messages,
+        heads: [],
+        reading: { heads, system_messages: shown.answered },
+      });
+    case 'gateway_errors':
+      return writeListing({
+        declaration: FEED_DECLARATIONS.gateway_errors,
+        heads: [],
+        reading: { heads, gateway_errors: shown.answered },
+      });
+  }
 }
 
 /**
@@ -1177,7 +1251,7 @@ function terseList({ feedTypes, results }: ListOf): Written<TextResult> {
   // escaped `# feed` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
-    declared: [],
+    declaration: FEEDS_LIST_CALL_DECLARATION,
     heads: [],
     reading: {
       answered: results.map((result, i) => ({
@@ -1189,7 +1263,6 @@ function terseList({ feedTypes, results }: ListOf): Written<TextResult> {
         })(),
       })),
     },
-    lists: FEEDS_LIST_CALL_LISTS,
   });
   return asTextResult(text);
 }

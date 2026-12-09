@@ -205,10 +205,16 @@ export const DATA_HEADS = [
  * What a data read's terse answer writes: the heads, then a row per record
  * under the columns the selection names.
  */
-export const DATA_LISTING = toolListing({
-  heads: DATA_HEADS,
-  lists: dataLists([]),
-});
+export const DATA_LISTING = toolListing(dataDeclaration([]));
+
+/**
+ * The data listing of a selection of `columns`: its heads and a row per
+ * record under those columns — the one declaration of the tools' listing
+ * (no column) and of each answer (the selection's own).
+ */
+function dataDeclaration(columns: readonly string[]) {
+  return { heads: DATA_HEADS, lists: dataLists(columns) };
+}
 
 /** The answer of a data read before `detail` shaped it: the rows, and each column's type and description. */
 function dataAnswerOf(read: DataRead) {
@@ -281,10 +287,11 @@ export const DATA_ANSWERS: ListAnswerTable<
           ]),
     ];
     return writeListing({
-      declared: DATA_HEADS,
+      declaration: dataDeclaration(
+        preview.columns.map((column) => column.name),
+      ),
       heads,
       reading: { records: preview.rows },
-      lists: dataLists(preview.columns.map((column) => column.name)),
     });
   },
   medium: (read) => writeWhole(dataAnswerOf(read)),

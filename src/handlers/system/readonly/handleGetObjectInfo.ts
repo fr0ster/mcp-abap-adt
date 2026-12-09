@@ -33,6 +33,7 @@ import {
 } from '../../../lib/description';
 import {
   about,
+  byListing,
   type Column,
   cellsOf,
   type Head,
@@ -892,6 +893,13 @@ function infoTreeSchemas(): RowSchemas<TreeNode> {
 /** The lists below a tree's own row. */
 export const OBJECT_INFO_LISTS = infoTreeSchemas();
 
+/** An object's tree: its own row, then every node below it at its depth. */
+const OBJECT_INFO_DECLARATION = {
+  heads: [],
+  root: { columns: INFO_COLUMNS },
+  lists: OBJECT_INFO_LISTS,
+};
+
 /** A list call's lists: each object asked a part, its tree or its failure. */
 const OBJECT_INFO_LIST_CALL_LISTS = {
   asked: partsOf(
@@ -903,15 +911,7 @@ const OBJECT_INFO_LIST_CALL_LISTS = {
         : [{ head: 'error' as const, value: JSON.stringify(failed.error) }]),
     ],
     'tree',
-    {
-      variants: {
-        only: {
-          lists: OBJECT_INFO_LISTS,
-          root: { columns: INFO_COLUMNS },
-        },
-      },
-      frame: () => ({ variant: 'only' }),
-    },
+    byListing(OBJECT_INFO_DECLARATION, () => []),
     [
       headShape('asked', 'the object asked'),
       headShape('error', 'what SAP answered when its read failed'),
@@ -919,20 +919,22 @@ const OBJECT_INFO_LIST_CALL_LISTS = {
   ),
 };
 
+/** A list call's listing: no heads of its own, a part per object. */
+const OBJECT_INFO_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: OBJECT_INFO_LIST_CALL_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectInfo',
   listing: listingModes([
     {
       when: [{ argument: 'objects', stated: false }],
-      listing: terseListing({
-        heads: [],
-        root: { columns: INFO_COLUMNS },
-        lists: OBJECT_INFO_LISTS,
-      }),
+      listing: terseListing(OBJECT_INFO_DECLARATION),
     },
     {
       when: [{ argument: 'objects', stated: true }],
-      listing: terseListing({ heads: [], lists: OBJECT_INFO_LIST_CALL_LISTS }),
+      listing: terseListing(OBJECT_INFO_LIST_CALL_DECLARATION),
     },
   ]),
   available_in: ['onprem', 'cloud'] as const,
@@ -998,15 +1000,13 @@ const INFO_ANSWERS: ListAnswerTable<InfoRead, string | object> = {
         );
       }
       return writeListing({
-        declared: [],
+        declaration: OBJECT_INFO_DECLARATION,
         heads: [],
         reading: first,
-        root: { columns: INFO_COLUMNS },
-        lists: OBJECT_INFO_LISTS,
       });
     }
     return writeListing({
-      declared: [],
+      declaration: OBJECT_INFO_LIST_CALL_DECLARATION,
       heads: [],
       reading: {
         asked: read.entries.map(
@@ -1017,7 +1017,6 @@ const INFO_ANSWERS: ListAnswerTable<InfoRead, string | object> = {
           }),
         ),
       },
-      lists: OBJECT_INFO_LIST_CALL_LISTS,
     });
   },
   // The answer whole, as full gives it: complete by construction.

@@ -140,9 +140,15 @@ export const SEARCH_HITS_LISTS: RowSchemas<{
   ),
 };
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const SEARCH_HITS_DECLARATION = {
+  heads: OBJECT_COUNT_HEADS,
+  lists: SEARCH_HITS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'SearchObject',
-  listing: toolListing({ heads: OBJECT_COUNT_HEADS, lists: SEARCH_HITS_LISTS }),
+  listing: toolListing(SEARCH_HITS_DECLARATION),
   outputSchema: SearchObjectSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...onEveryVariant(
@@ -165,11 +171,10 @@ export const TOOL_DEFINITION = {
  */
 function hitLines(hits: readonly ISearchResult[]): Written<string> {
   return writeListing({
-    declared: OBJECT_COUNT_HEADS,
+    declaration: SEARCH_HITS_DECLARATION,
     // The count heads from the structured totals' own value.
     heads: objectCountHeads(searchRecords(hits).totals),
     reading: { hits },
-    lists: SEARCH_HITS_LISTS,
   });
 }
 

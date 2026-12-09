@@ -56,6 +56,7 @@ import {
   partsOf,
   type RowSchemas,
   rows,
+  type TerseListing,
   type TextResult,
   terseListing,
   values,
@@ -518,11 +519,36 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
   ),
 };
 
-/** What a feed's terse answer writes: its heads, then its entries. */
-export const FEED_LISTING = terseListing({
-  heads: FEED_HEADS,
-  lists: FEED_SCHEMAS,
-});
+/** The feeds a call reads one of, by `feed_type`. */
+const FEEDS = [
+  'descriptors',
+  'variants',
+  'dumps',
+  'system_messages',
+  'gateway_errors',
+] as const satisfies readonly FeedShown['feed'][];
+
+/**
+ * What one feed's terse answer writes: its head lines, then its entries —
+ * the writer's own schemas (`FEED_SCHEMAS`) of the heads and of that feed,
+ * the only member such a reading holds.
+ */
+function feedListingOf(feed: FeedShown['feed']): TerseListing {
+  return terseListing({
+    heads: [],
+    lists: { heads: FEED_SCHEMAS.heads, [feed]: FEED_SCHEMAS[feed] },
+  });
+}
+
+/** Each feed's terse listing. */
+export const FEED_LISTINGS: Readonly<Record<FeedShown['feed'], TerseListing>> =
+  {
+    descriptors: feedListingOf('descriptors'),
+    variants: feedListingOf('variants'),
+    dumps: feedListingOf('dumps'),
+    system_messages: feedListingOf('system_messages'),
+    gateway_errors: feedListingOf('gateway_errors'),
+  };
 
 /**
  * One page of one feed of entries, as the compact `HandlerDumpList` reads it:
@@ -563,10 +589,13 @@ const FEEDS_LIST_CALL_LISTS = {
 export const TOOL_DEFINITION = {
   name: 'RuntimeListFeeds',
   listing: listingModes([
-    {
-      when: [{ argument: 'feed_types', stated: false }],
-      listing: FEED_LISTING,
-    },
+    ...FEEDS.map((feed) => ({
+      when: [
+        { argument: 'feed_types', stated: false },
+        { argument: 'feed_type', equals: feed },
+      ],
+      listing: FEED_LISTINGS[feed],
+    })),
     {
       when: [{ argument: 'feed_types', stated: true }],
       listing: terseListing({ heads: [], lists: FEEDS_LIST_CALL_LISTS }),

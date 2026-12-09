@@ -90,6 +90,7 @@ export { OBJECT_COUNT_HEADS, objectCountHeads } from './objectCounts';
 export {
   listingModes,
   routedListing,
+  type TerseListing,
   type ToolListing,
   terseListing,
   toolListing,

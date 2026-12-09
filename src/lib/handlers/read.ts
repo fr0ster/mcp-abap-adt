@@ -85,7 +85,7 @@ export { handleRuntimeAnalyzeProfilerTrace } from '../../handlers/system/readonl
 export { handleRuntimeGetDumpById } from '../../handlers/system/readonly/handleRuntimeGetDumpById.js';
 export { handleRuntimeGetProfilerTraceData } from '../../handlers/system/readonly/handleRuntimeGetProfilerTraceData.js';
 export {
-  FEED_LISTING,
+  FEED_LISTINGS,
   FEED_PAGE_PARTS,
   handleRuntimeListFeedPage,
   handleRuntimeListFeeds,

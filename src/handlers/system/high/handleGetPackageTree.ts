@@ -29,7 +29,6 @@ import {
   about,
   type Column,
   entries,
-  type Head,
   headShape,
   type JsonSchemas,
   jsonText,

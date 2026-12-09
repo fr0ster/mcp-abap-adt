@@ -151,9 +151,11 @@ async function quickSearchPackages(mask: string): Promise<string[]> {
     maxResults: 100000,
   });
   if (answer.isError) throw new Error(`SearchObject ${mask}: ${answer.text}`);
-  // Terse: a header line, then name, type, description and package per hit.
+  // Terse: the object count heads (`# …`), a header line, then name, type,
+  // description and package per hit.
   return answer.text
     .split('\n')
+    .filter((line) => !line.startsWith('# '))
     .slice(1)
     .map((line) => line.split('\t'))
     .filter((cells) => cells[1]?.startsWith('DEVC') === true)

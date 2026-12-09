@@ -286,6 +286,22 @@ describe("the enrichment reads SearchObject's terse rows by column name", () => 
     );
   });
 
+  it('the object count heads before the header are left out', () => {
+    assert.deepStrictEqual(
+      searchHitsOf(
+        '# objects 1\n# unidentified 0\n# by_type DEVC/K objects 1 usage_rows 1 unidentified 0\nname\ttype\nZROOT\tDEVC/K',
+      ),
+      [
+        {
+          name: 'ZROOT',
+          type: 'DEVC/K',
+          description: undefined,
+          packageName: undefined,
+        },
+      ],
+    );
+  });
+
   it('a missing column leaves its field absent; no name column, nothing to match', () => {
     assert.deepStrictEqual(searchHitsOf('name\ttype\nZROOT\tDEVC/K'), [
       {

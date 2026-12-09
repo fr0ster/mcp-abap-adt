@@ -163,7 +163,7 @@ async function quickSearchHits(mask: string): Promise<number> {
   return occurrences(raw, '<adtcore:objectReference ');
 }
 
-/** SearchObject's rows for `mask`, `maxResults` 100, its header left out. */
+/** SearchObject's rows for `mask`, `maxResults` 100, its head lines and header left out. */
 async function searchRows(server: LaunchedServer, mask: string) {
   const text = textOf(
     'SearchObject',
@@ -177,7 +177,10 @@ async function searchRows(server: LaunchedServer, mask: string) {
     text,
     rows: text
       .split('\n')
-      .filter((line) => line !== '' && !line.startsWith('name\t')).length,
+      .filter(
+        (line) =>
+          line !== '' && !line.startsWith('# ') && !line.startsWith('name\t'),
+      ).length,
   };
 }
 

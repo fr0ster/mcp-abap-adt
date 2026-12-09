@@ -292,8 +292,10 @@ interface SearchHit {
 }
 
 /**
- * The objects a `SearchObject` terse answer lists: its first line is the
- * header, each later line a row; every line is read back into its cells
+ * The objects a `SearchObject` terse answer lists: its head lines (`# …`,
+ * the object counts) are left out — no row starts with `#`, the writer
+ * escapes it —; the first line after them is the header, each later line a
+ * row; every line is read back into its cells
  * (`cellsOf`, the inverse of the writer's escapes), and each cell is taken
  * by its column's name, never by its position. A cell left empty reads as
  * absent. An answer whose header names no `name` column lists nothing to
@@ -301,7 +303,9 @@ interface SearchHit {
  * field absent.
  */
 export function searchHitsOf(text: string): SearchHit[] {
-  const [header, ...lines] = text.split('\n');
+  const [header, ...lines] = text
+    .split('\n')
+    .filter((line) => !line.startsWith('#'));
   if (header === undefined || header === '') return [];
   const columns = cellsOf(header);
   const at = (column: string): number | undefined => {

@@ -1,7 +1,7 @@
 {
   "name": "@mcp-abap-adt/core-ro",
   "mcpName": "io.github.fr0ster/mcp-abap-adt-ro",
-  "version": "26.5.9",
+  "version": "26.5.10",
   "description": "The read-only MCP server for SAP ABAP ADT over stdio, on premise (ECC, S/4HANA) and SAP BTP ABAP Cloud: nothing that changes the system: where-used, search, source and metadata reads, ATC and unit-test results, transport reads, the abapGit reads, background long reads, MCP prompts and access restrictions, and the leftover-session list. One destination through the auth broker; connects over HTTP, RFC or SNC (RFC and SNC need the SAP NW RFC library at run time).",
   "license": "AGPL-3.0-only",
   "publishConfig": {
@@ -68,11 +68,11 @@
     "start": "node ./bin/mcp-abap-adt-ro.js"
   },
   "dependencies": {
-    "@mcp-abap-adt/background-runs-memory": "^26.5.9",
-    "@mcp-abap-adt/lib": "^26.5.9",
-    "@mcp-abap-adt/responsible-rules": "^26.5.9",
-    "@mcp-abap-adt/script-runs": "^26.5.9",
-    "@mcp-abap-adt/server-runtime": "^26.5.9"
+    "@mcp-abap-adt/background-runs-memory": "^26.5.10",
+    "@mcp-abap-adt/lib": "^26.5.10",
+    "@mcp-abap-adt/responsible-rules": "^26.5.10",
+    "@mcp-abap-adt/script-runs": "^26.5.10",
+    "@mcp-abap-adt/server-runtime": "^26.5.10"
   },
   "devDependencies": {
     "typescript": "^6.0.2",

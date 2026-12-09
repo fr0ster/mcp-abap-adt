@@ -2,11 +2,14 @@
  * The one JSON rule (spec §3.4), over guest handles: a value crosses as
  * JSON.stringify then JSON.parse would carry it — a `toJSON` honoured, a
  * wrapper object unwrapped, an array's `length` read with ToLength, an
- * object's own enumerable string keys in their order — and every value JSON
- * cannot represent as it is (`undefined` inside an object or array, a
- * function, a symbol, a bigint, NaN, ±Infinity, a cycle) is an error naming
- * its path (`$.items[3].size`), never dropped or changed. A top-level
- * `undefined` converts to no value; the caller decides what that means.
+ * object's own enumerable string keys in their order. An object's member
+ * whose value is `undefined` is left out, as JSON.stringify leaves it out
+ * (the owner's ruling, issue #460): to every JS consumer an absent key and a
+ * key holding `undefined` are the same. Every other value JSON cannot
+ * represent as it is (`undefined` as an array element, a function, a symbol,
+ * a bigint, NaN, ±Infinity, a cycle) is an error naming its path
+ * (`$.items[3].size`), never dropped or changed. A top-level `undefined`
+ * converts to no value; the caller decides what that means.
  *
  * The walk reads the guest value itself, through the realm's intrinsics; it
  * never dumps it. It is iterative (spec §3.3): an explicit stack of the
@@ -166,6 +169,11 @@ class Walk {
           continue;
         }
         if (child.leaf === undefined) {
+          // An object's member holding `undefined` is left out.
+          if (frame.items === undefined) {
+            frame.next += 1;
+            continue;
+          }
           return {
             ok: false,
             error: refusal(this.childPath(frame), 'undefined'),
@@ -282,10 +290,9 @@ class Walk {
 
     switch (context.typeof(value)) {
       case 'undefined':
-        // Only the root, entered with no container, may be undefined.
-        return this.stack.length === 0
-          ? { leaf: undefined }
-          : { error: refusal(path, 'undefined') };
+        // The caller decides: the root converts to no value, an object's
+        // member is left out, an array's element is refused.
+        return { leaf: undefined };
       case 'function':
         return { error: refusal(path, 'a function') };
       case 'symbol':

@@ -158,21 +158,22 @@ describe('the script runner', () => {
 
   describe('the one JSON rule', () => {
     const refused: Array<[string, string, string]> = [
-      [
-        'nested undefined',
-        'return { items: [0, 0, 0, { size: undefined }] };',
-        '$.items[3].size',
-      ],
       ['an undefined array element', 'return [1, undefined];', '$[1]'],
+      [
+        'a nested undefined array element',
+        'return { items: [0, { size: [undefined] }] };',
+        '$.items[1].size[0]',
+      ],
       ['a function', 'return { f: () => 1 };', '$.f'],
       ['a top-level function', 'return () => 1;', '$'],
       ['a symbol', "return [Symbol('s')];", '$[0]'],
+      ['a symbol in a member', "return { s: Symbol('s') };", '$.s'],
       ['a bigint', 'return { n: 1n };', '$.n'],
       ['NaN', 'return { v: NaN };', '$.v'],
       ['Infinity', 'return { v: Infinity };', '$.v'],
       ['-Infinity', 'return { v: -Infinity };', '$.v'],
       ['a cycle', 'const o = {}; o.self = o; return { o };', '$.o.self'],
-      ['a key no identifier', "return { 'a b': undefined };", '$["a b"]'],
+      ['a key no identifier', "return { 'a b': NaN };", '$["a b"]'],
     ];
     for (const [kind, script, where] of refused) {
       it(`${kind} is an error naming ${where}`, async () => {
@@ -180,6 +181,45 @@ describe('the script runner', () => {
         assert.ok(message.startsWith(`${where} `), message);
       });
     }
+
+    it('an object member holding undefined is left out, at any depth', async () => {
+      const outcome = await runScript(
+        'const res = {};\n' +
+          'return { a: 1, total: res.totals?.sap, isError: res.isError,' +
+          ' c: { d: undefined, e: [1], get g() { return undefined; },' +
+          ' k: { toJSON() { return undefined; } } }, f: 2 };',
+      );
+      assert.equal(outcome.end.type, 'done', JSON.stringify(outcome.end));
+      if (outcome.end.type !== 'done') return;
+      assert.deepEqual(outcome.end.result, { a: 1, c: { e: [1] }, f: 2 });
+      assert.deepEqual(Object.keys(outcome.end.result as object), [
+        'a',
+        'c',
+        'f',
+      ]);
+    });
+
+    it('a call argument member holding undefined is left out of what is sent', async () => {
+      const outcome = await runScript(
+        "await mcp.call('T', { x: 1, y: undefined, z: { w: undefined } });\n" +
+          'return 1;',
+      );
+      assert.deepEqual(
+        outcome.calls.map((call) => [call.name, call.args]),
+        [['T', { x: 1, z: {} }]],
+      );
+    });
+
+    it('console.log leaves out an object member holding undefined', async () => {
+      const outcome = await runScript(
+        'console.log({ a: 1, b: undefined }); return 1;',
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: 1,
+        log: ['{"a":1}'],
+      });
+    });
 
     it('the words name what JSON cannot represent', async () => {
       const message = failedWith(await runScript('return { v: NaN };'));

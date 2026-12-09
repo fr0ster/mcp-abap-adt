@@ -207,8 +207,10 @@ The `script` argument is the body of an async function. Three names reach outsid
 - **`args`** is the call's `args` argument (since 26.5.4): a JSON object, given with either
   `script` or `script_uri` — `RunScript({ script_uri: uri, args: { object_name: 'ZCL_X' } })` —,
   and read by the program as a plain object; absent, `args` is `{}`. It is checked by the tool's
-  schema (a non-object is refused, nothing started) and by the JSON rule below, and handed to the
-  run's process with the script; like the script, it is not kept in the run's record.
+  schema (a non-object is refused, nothing started) and must be JSON as it is, at any depth (unlike
+  a script's own values under the JSON rule below, a member holding `undefined` is refused, not left
+  out), and is handed to the run's process with the script; like the script, it is not kept in the
+  run's record.
 
 - **`mcp.call(name, args)`** calls a tool of this session and resolves to the tool's MCP result
   as it is: `{ content, structuredContent?, isError? }`, every content entry included. A tool's
@@ -289,9 +291,11 @@ them. The strategy is not asked about these calls.
 
 The arguments of every call and the script's result cross as JSON, by one rule: what
 `JSON.stringify` and then `JSON.parse` give (a `toJSON` is honoured, so a `Date` becomes its ISO
-string) — and **every value JSON cannot represent as it is is an error naming its path**
-(`$.items[3].size`), never dropped or changed silently: `undefined` inside an object or array, a
-function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
+string). **An object member holding `undefined` is left out**, as `JSON.stringify` leaves it out
+(since 26.5.10): `{ total: answer.totals?.sap }` with no totals gives `{}`, and an argument left out
+of a call is simply not passed. **Every other value JSON cannot represent as it is is an error
+naming its path** (`$.items[3].size`), never dropped or changed silently: `undefined` as an array
+element, a function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
 
 - In a call's arguments: `mcp.call` rejects with a `TypeError` naming the path; nothing is sent.
 - In the result: the run ends `failed`, the error naming the path.

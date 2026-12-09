@@ -195,7 +195,8 @@ export class ScriptPump {
     this.queue.push({
       name: context.getString(name),
       // Args omitted, or `undefined` at the top: a tool called with no
-      // arguments (the owner's ruling). A nested `undefined` stays refused.
+      // arguments (the owner's ruling). A member holding `undefined` is left
+      // out; an array element that is `undefined` stays refused.
       args: converted.value ?? {},
       deferred,
     });

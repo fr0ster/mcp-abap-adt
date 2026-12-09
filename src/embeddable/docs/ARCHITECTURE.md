@@ -697,8 +697,8 @@ error first), keeps the first registration's session and leaves its tools and re
   `call(name, args, { signal })` is this run's dispatcher: a listed name is reached with
   `mcp.call(name, args)` like any other and goes to it, `admit` not asked, and to nothing else — so
   callers with different rights on one exporter each get their own tools and their own policy,
-  and you keep no state per run (nothing to release at its end). `call` runs after the starting
-  call has answered, so that call's request may be over: capture in `list` what `call` needs of it
+  and you keep no state per run (nothing to release at its end). `call` may run after the starting
+  call has answered, when that call's request is over: capture in `list` what `call` needs of it
   (who calls, with what rights) instead of reading an ambient context. Before 26.5.12 `list` answered the tools alone and
   one `call(name, args, { signal, caller })` of `IEmbedderScriptTools` dispatched every run's calls;
   an implementation of that contract moves its `call` into `list`'s answer, beside the tools (an

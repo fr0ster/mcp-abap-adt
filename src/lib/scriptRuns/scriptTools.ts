@@ -36,23 +36,47 @@ export interface EmbedderScriptTool {
   readonly inputSchema: JsonObject;
 }
 
-export interface IEmbedderScriptTools {
-  /** The embedder's tools this caller's script may call; asked once, at the run's start. */
-  list(
-    caller: ScriptCaller,
-    options: { signal: AbortSignal },
-  ): Awaitable<readonly EmbedderScriptTool[]>;
+/**
+ * One run's reach into the embedder's tools, answered by `list` inside that
+ * run's starting call: the run keeps both for its whole life.
+ */
+export interface EmbedderScriptRunTools {
+  /** The embedder's tools this run's script may call; empty: none. */
+  readonly tools: readonly EmbedderScriptTool[];
   /**
-   * Runs one call: checks it, executes it, answers it — a refusal or failure
-   * as `isError`. No timeout is applied: the script waits for as long as it
-   * takes. A stop or the host's `killAll()` aborts `signal` and ends the run
-   * without waiting for this call, its late answer ignored — honour `signal`.
+   * This run's dispatcher: runs one call of a listed tool — checks it,
+   * executes it, answers it, a refusal or failure as `isError`. Called for
+   * every call of the run's script to a name in `tools`, which may come after
+   * the starting call has answered: what it needs of that call (who calls,
+   * with what rights) is captured in `list`, never read from an ambient
+   * context. No timeout is applied: the script waits for
+   * as long as it takes. A stop or the host's `killAll()` aborts `signal`
+   * and ends the run without waiting for this call, its late answer
+   * ignored — honour `signal`.
    */
   call(
     name: string,
     args: JsonValue,
-    options: { signal: AbortSignal; caller: ScriptCaller },
+    options: { signal: AbortSignal },
   ): Awaitable<ScriptToolAnswer>;
+}
+
+/**
+ * The embedder's own tools, reachable from a script. Fixed where the
+ * strategy is given (an exporter takes it at construction); what a run
+ * reaches is decided at that run's start, by `list`. `RunScript`'s
+ * read-only scope depends on whether this is given at all, never on what
+ * `list` answers.
+ */
+export interface IEmbedderScriptTools {
+  /**
+   * Asked once at each run's start, inside the starting call's context and
+   * with its `signal`: that run's tools and its dispatcher.
+   */
+  list(
+    caller: ScriptCaller,
+    options: { signal: AbortSignal },
+  ): Awaitable<EmbedderScriptRunTools>;
 }
 
 export interface IScriptTools {
@@ -61,7 +85,10 @@ export interface IScriptTools {
     call: ScriptToolCall,
     options: { signal: AbortSignal },
   ): Awaitable<ScriptToolVerdict>;
-  /** The embedder's own tools, reachable from a script; absent: none. */
+  /**
+   * The embedder's own tools, reachable from a script; absent: none — and
+   * then RunScript may be read-only (`reads`).
+   */
   readonly embedderTools?: IEmbedderScriptTools | undefined;
 }
 

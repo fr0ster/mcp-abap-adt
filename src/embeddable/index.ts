@@ -145,6 +145,7 @@ export {
  */
 export type {
   Awaitable,
+  EmbedderScriptRunTools,
   EmbedderScriptTool,
   IEmbedderScriptTools,
   IScriptRuns,

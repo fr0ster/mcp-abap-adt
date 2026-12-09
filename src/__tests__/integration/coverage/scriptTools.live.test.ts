@@ -246,19 +246,22 @@ function strategyOf(record: StrategyRecord): IScriptTools {
         : { allowed: true };
     },
     embedderTools: {
-      list: () => [
-        {
-          name: EMBEDDER_TOOL,
-          inputSchema: {
-            type: 'object',
-            properties: { object: { type: 'string' } },
+      // The run's dispatcher, answered at its start for its caller.
+      list: (caller) => ({
+        tools: [
+          {
+            name: EMBEDDER_TOOL,
+            inputSchema: {
+              type: 'object',
+              properties: { object: { type: 'string' } },
+            },
           },
+        ],
+        call: (name, args) => {
+          record.embedderCalls.push({ name, args, user: caller.user });
+          return embedderAnswerFor(args);
         },
-      ],
-      call: (name, args, { caller }) => {
-        record.embedderCalls.push({ name, args, user: caller.user });
-        return embedderAnswerFor(args);
-      },
+      }),
     },
   };
 }

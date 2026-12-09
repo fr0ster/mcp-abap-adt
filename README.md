@@ -314,7 +314,8 @@ See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 
 An application embedding the library (`@mcp-abap-adt/lib`) serves script runs on every channel it
 exposes since 26.3.0 — `getHandlerEntries()`, `registerOnServer()` and a server instance — by one
-`HandlerExporter` option, `scriptRuns`, and may let a script call its own tools; a strategy it gives
+`HandlerExporter` option, `scriptRuns`, and may let a script call its own tools, decided for each
+run at its start from the call that started it; a strategy it gives
 can only narrow what the library allows. `EmbeddableMcpServer`'s own `scriptRuns` option is
 deprecated. See [the embedder's guide](src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 

@@ -43,6 +43,7 @@ export type {
 export {
   defaultScriptTools,
   EMBEDDER_TOOL_FAILED_WORDS,
+  type EmbedderScriptRunTools,
   type EmbedderScriptTool,
   embedderAnswer,
   type IEmbedderScriptTools,

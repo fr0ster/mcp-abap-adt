@@ -12,6 +12,7 @@ import { raceRequestSignal, throwIfRequestAborted } from '../requestSignal';
 import { refused, scriptExclusion } from './exclusions';
 import {
   EMBEDDER_TOOL_FAILED_WORDS,
+  type EmbedderScriptRunTools,
   type EmbedderScriptTool,
   embedderAnswer,
   type IScriptTools,
@@ -27,11 +28,13 @@ export interface MappedTool {
 }
 
 /**
- * Reads the strategy once (spec §2.3): `admit` and `embedderTools.call` are
- * captured with their receivers, the embedder's tools listed once with the
- * starting call's `signal` (§5). A name in the path's map, an empty or
- * repeated name, or a `list` that throws refuses the start; an abort ends it
- * with `RequestAbortedError`, a late answer ignored.
+ * Reads the strategy once (spec §2.3): `admit` captured with its receiver,
+ * the embedder's tools listed once with the starting call's `signal` (§5)
+ * — the run's tools and the run's dispatcher, kept with its receiver (the
+ * answer). A name in the path's map, an empty or repeated name, a `list`
+ * that throws, or an answer whose `tools` is not an array or whose `call`
+ * is not a function refuses the start; an abort ends it with
+ * `RequestAbortedError`, a late answer ignored.
  */
 export async function captureScriptTools(
   tools: IScriptTools,
@@ -46,43 +49,80 @@ export async function captureScriptTools(
   const admit = strategy.admit.bind(strategy);
   const embedderTools = strategy.embedderTools;
   if (embedderTools === undefined) return { caller, admit };
-  const call = embedderTools.call.bind(embedderTools);
   throwIfRequestAborted(signal);
-  let listed: readonly EmbedderScriptTool[];
+  let answer: unknown;
   try {
-    listed = await raceRequestSignal(
-      new Promise<readonly EmbedderScriptTool[]>((resolve) =>
+    answer = await raceRequestSignal(
+      new Promise<unknown>((resolve) =>
         resolve(embedderTools.list(caller, { signal })),
       ),
       signal,
     );
-  } catch (error) {
+  } catch {
     // An abort is decided by the signal alone, never by the error's look.
     throwIfRequestAborted(signal);
     return { refused: 'script_tools_unavailable' };
   }
   throwIfRequestAborted(signal);
-  const names = new Map<string, EmbedderScriptTool>();
+  // The embedder's answer: read as data; anything it throws while read
+  // (a revoked proxy, a getter) refuses the start like a malformed answer.
+  let run: EmbedderRun | undefined;
   try {
-    for (const tool of listed) {
-      // The embedder's answer: read as data.
-      const name = readSafely(tool, 'name');
-      if (typeof name !== 'string' || name === '' || names.has(name)) {
-        return { refused: 'script_tools_unavailable' };
-      }
-      const schema = jsonOf(readSafely(tool, 'inputSchema'));
-      names.set(name, {
-        name,
-        inputSchema: schema !== undefined && isJsonObject(schema) ? schema : {},
-      });
-    }
+    run = embedderRunOf(answer);
   } catch {
-    return { refused: 'script_tools_unavailable' };
+    run = undefined;
   }
+  // Reading the answer may run the embedder's getters: an abort meanwhile
+  // still ends the start.
+  throwIfRequestAborted(signal);
+  if (run === undefined) return { refused: 'script_tools_unavailable' };
+  const { names, call } = run;
   for (const name of names.keys()) {
     if (map.has(name)) return { refused: 'script_tool_name_conflict' };
   }
-  return { caller, admit, embedder: { names, call } };
+  return {
+    caller,
+    admit,
+    embedder: { names, call },
+  };
+}
+
+/** A run's embedder part, as `list` answered it. */
+type EmbedderRun = NonNullable<ScriptedRun['embedder']>;
+
+/**
+ * `list`'s answer read as data (spec §2.3): `tools` an array of named
+ * tools, no name empty or repeated, the schema kept when it is a JSON
+ * object; `call` a function, bound to the answer. Anything else:
+ * `undefined`.
+ */
+function embedderRunOf(answer: unknown): EmbedderRun | undefined {
+  const dispatcher = readSafely(answer, 'call');
+  if (!isDispatcher(dispatcher)) return undefined;
+  const listed = readSafely(answer, 'tools');
+  if (!Array.isArray(listed)) return undefined;
+  const length = readSafely(listed, 'length');
+  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0)
+    return undefined;
+  const names = new Map<string, EmbedderScriptTool>();
+  for (let index = 0; index < length; index += 1) {
+    const tool = readSafely(listed, String(index));
+    const name = readSafely(tool, 'name');
+    if (typeof name !== 'string' || name === '' || names.has(name)) {
+      return undefined;
+    }
+    const schema = jsonOf(readSafely(tool, 'inputSchema'));
+    names.set(name, {
+      name,
+      inputSchema: schema !== undefined && isJsonObject(schema) ? schema : {},
+    });
+  }
+  return { names, call: dispatcher.bind(answer) };
+}
+
+/** Whether the embedder's answered `call` can be called (read as data). */
+function isDispatcher(value: unknown): value is EmbedderScriptRunTools['call'] {
+  return typeof value === 'function';
 }
 
 /** The words of a name not in the path's map (spec §8.3). */
@@ -112,10 +152,10 @@ export function scriptedDispatch(
 
 /**
  * Step 1 (spec §4.0, §5): a name the run captured is the embedder's tool,
- * called with the run's call signal and its caller — `undefined` for any
- * other name. The call is raced with `signal` (no timeout): once a stop
- * aborts it, it ends `RequestAbortedError` without waiting for the
- * embedder. A path calls it outside the run's owner and request scope
+ * called through the run's own dispatcher (answered by `list` at the run's
+ * start) with the run's call signal — `undefined` for any other name.
+ * The call is raced with `signal` (no timeout): once a stop aborts it, it
+ * ends `RequestAbortedError` without waiting for the embedder. A path calls it outside the run's owner and request scope
  * (§4.4: only the library's steps run there), so a connection the
  * embedder's tool opens is never the run's.
  */
@@ -136,9 +176,7 @@ export function embedderDispatch(
         name,
         await raceRequestSignal(
           new Promise<unknown>((resolve) =>
-            resolve(
-              embedder.call(name, args, { signal, caller: scripted.caller }),
-            ),
+            resolve(embedder.call(name, args, { signal })),
           ),
           signal,
         ),

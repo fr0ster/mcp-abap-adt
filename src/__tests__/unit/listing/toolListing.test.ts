@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
+import ts from 'typescript';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import {
   compactContentsRoutes,
@@ -41,6 +42,7 @@ import {
 } from '../../../lib/compact';
 import type {
   ArgumentSelector,
+  ListingColumn,
   ListingList,
   ListingMode,
   TerseListing,
@@ -468,9 +470,59 @@ function occurrences(text: string, part: string): number {
   return count;
 }
 
-/** How many times `text` calls a listing writer: `writeListing(` or `writeEmpty(`. */
-function writerCalls(text: string): number {
-  return occurrences(text, 'writeListing(') + occurrences(text, 'writeEmpty(');
+/**
+ * Every call of the listing writers (`writeListing`, `writeEmpty`) in the
+ * sources, by file: found by the compiler, which resolves each call to the
+ * function it calls — an alias, a re-export or an explicit type argument
+ * reaches the same declaration — never by the text of a call.
+ */
+function writerCallsByFile(): Record<string, number> {
+  const parsed = ts.getParsedCommandLineOfConfigFile(
+    path.join(ROOT, 'tsconfig.test.json'),
+    {},
+    { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined },
+  );
+  assert.ok(parsed !== undefined, 'tsconfig.test.json is read');
+  const program = ts.createProgram(parsed.fileNames, parsed.options);
+  const checker = program.getTypeChecker();
+  const writers = path.join(ROOT, 'src', 'lib', 'detail', 'listing.ts');
+  const counts: Record<string, number> = {};
+  for (const source of program.getSourceFiles()) {
+    const file = path.relative(ROOT, source.fileName).split(path.sep).join('/');
+    if (
+      source.isDeclarationFile ||
+      file.startsWith('..') ||
+      file.includes('node_modules') ||
+      file.includes('__tests__') ||
+      file.includes('__typechecks__') ||
+      !(
+        file.startsWith('src/') ||
+        file.startsWith('compact-readonly-entries/src/') ||
+        file.startsWith('compact-modify/src/')
+      )
+    ) {
+      continue;
+    }
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node)) {
+        const declaration = checker.getResolvedSignature(node)?.declaration;
+        if (
+          declaration !== undefined &&
+          ts.isFunctionDeclaration(declaration) &&
+          declaration.name !== undefined &&
+          (declaration.name.text === 'writeListing' ||
+            declaration.name.text === 'writeEmpty') &&
+          path.resolve(declaration.getSourceFile().fileName) === writers &&
+          path.resolve(source.fileName) !== writers
+        ) {
+          counts[file] = (counts[file] ?? 0) + 1;
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return counts;
 }
 
 /** The tools declaring `listing` among `names`. */
@@ -499,21 +551,8 @@ const FULL = new Set([...ENTRIES.keys()].filter((name) => !COMPACT.has(name)));
 
 describe('a tool declares listing exactly when its terse answer is a listing', () => {
   it('every call of the listing writer is named, site by site, with its tools', () => {
-    const sites = Object.fromEntries(
-      [
-        ...sourcesUnder('src'),
-        ...sourcesUnder('compact-readonly-entries/src'),
-        ...sourcesUnder('compact-modify/src'),
-      ]
-        .filter((file) => file !== 'src/lib/detail/listing.ts')
-        .map((file): [string, number] => [
-          file,
-          writerCalls(readFileSync(path.join(ROOT, file), 'utf8')),
-        ])
-        .filter(([, count]) => count > 0),
-    );
     assert.deepEqual(
-      sites,
+      writerCallsByFile(),
       Object.fromEntries(
         Object.entries(WRITER_SITES).map(([file, tools]) => [
           file,
@@ -1024,131 +1063,358 @@ function holds(
   return stated === selector.stated;
 }
 
-/** Every label a list of `lists` writes, at any depth. */
-function labelsOf(lists: readonly ListingList[]): Set<string> {
-  const labels = new Set<string>();
-  for (const list of everyList(lists)) {
-    if (list.kind === 'rows' || list.kind === 'node') {
-      for (const label of list.heads) labels.add(label);
-    } else if (list.kind === 'marks' || list.kind === 'whole-marks') {
-      labels.add(list.mark);
-    } else if (list.kind === 'parts') {
-      for (const head of list.heads) labels.add(head.label);
-      for (const head of list.listing.heads) labels.add(head.label);
-    } else if (list.kind === 'sections' || list.kind === 'heads') {
-      for (const head of list.heads) labels.add(head.label);
-    } else if (list.kind === 'kinds') {
-      for (const kind of list.kinds) {
-        if (kind.written === 'mark') labels.add(kind.mark);
-        if (kind.written === 'section') {
-          for (const head of kind.heads) labels.add(head.label);
-        }
-        if (kind.written === 'part') {
-          for (const head of kind.heads) labels.add(head.label);
-          for (const head of kind.listing.heads) labels.add(head.label);
-        }
-      }
-    }
-  }
-  return labels;
-}
-
-/** The label of a `#` line among `labels`: a label may hold a space (a mark). */
-function labelOf(
-  rest: string,
-  labels: ReadonlySet<string>,
-): string | undefined {
-  return [...labels].find(
-    (label) =>
-      rest === label ||
-      rest.startsWith(`${label} `) ||
-      rest.startsWith(`${label}\t`),
-  );
-}
-
 /**
- * Why `text` is not what `listing` writes, or `undefined` when it is: each
- * `#` line of a declared label — the listing's own heads only before its
- * lists —, each header (a line of column names of any of the tool's modes,
- * `columnNames`) exactly a declared list's columns in their order,
- * each row no wider than the list its header opened (else the widest
- * list without a header), an indented row only where a list is a tree.
+ * The written text as the declared listing writes it: an acceptor of the
+ * listing's grammar, run over the text's lines. Each function answers the
+ * line positions a part of the listing can end at, starting at `at`:
+ *
+ * - a listing: its own head lines (of its heads), its fixed title line, a
+ *   tree's root row, its lists in order, its end line — or its empty line;
+ * - a list may be absent (it writes nothing); present, a rows list writes
+ *   its heading line (its value where fixed), its header line where it
+ *   writes one, then each row — after its group lines — at its depth, each
+ *   followed by its item's lists one level deeper in a tree;
+ * - marks and head lines of the list's own labels, bullets only where a
+ *   bullets list is declared, sections and parts under their own heads,
+ *   each part by its own listing, kinds each as its kind writes;
+ * - a row has at least the columns written for every item and at most all,
+ *   and only a tree's row is indented (two spaces per depth).
+ *
+ * So a head out of its section, a header with another column or another
+ * order, a bullet or an indented row where none is declared, does not
+ * match.
  */
-function mismatch(
-  text: string,
-  listing: TerseListing,
-  columnNames: ReadonlySet<string>,
-): string | undefined {
-  const own = new Set(listing.heads.map((head) => head.label));
-  const nested = labelsOf(listing.lists);
-  const all = new Set([...own, ...nested]);
-  const lists = everyList(listing.lists);
-  const headers = new Map<string, number>();
-  const names = new Set<string>();
-  let headerless = listing.root?.length ?? 0;
-  let open = false;
-  let tree = listing.root !== undefined;
-  for (const list of lists) {
-    if (list.kind === 'rows' || list.kind === 'node') {
-      const columns = list.columns.map((column) => column.name);
-      headers.set(columns.join('\t'), columns.length);
-      for (const name of columns) names.add(name);
-      headerless = Math.max(headerless, columns.length);
-      if (list.columnsFrom !== undefined) open = true;
-      if (list.tree) tree = true;
-    } else if (list.kind === 'kinds') {
-      if (list.header !== undefined) {
-        headers.set(list.header.join('\t'), list.header.length);
-      }
-      for (const kind of list.kinds) {
-        if (kind.written === 'row') {
-          headerless = Math.max(headerless, kind.columns.length);
+class Acceptor {
+  readonly #lines: readonly string[];
+  readonly #memo = new Map<object, Map<string, ReadonlySet<number>>>();
+
+  constructor(text: string) {
+    this.#lines = text === '' ? [] : text.split('\n');
+  }
+
+  /** Whether `listing` writes the whole text. */
+  accepts(listing: TerseListing): boolean {
+    return this.listing(listing, 0).has(this.#lines.length);
+  }
+
+  /** `step` applied any number of times from `at`: every end it reaches. */
+  #star(at: number, step: (from: number) => ReadonlySet<number>): Set<number> {
+    const ends = new Set([at]);
+    const frontier = [at];
+    for (let from = frontier.pop(); from !== undefined; from = frontier.pop()) {
+      for (const end of step(from)) {
+        if (end > from && !ends.has(end)) {
+          ends.add(end);
+          frontier.push(end);
         }
       }
-    } else if (list.kind === 'bullets') {
-      tree = true;
-    } else if (list.kind === 'parts' && list.listing.root !== undefined) {
-      // A part's tree: its root row, its nodes below it.
-      headerless = Math.max(headerless, list.listing.root.length);
-      tree = true;
+    }
+    return ends;
+  }
+
+  /** `steps` one after the other from `at`. */
+  #sequence(
+    at: number,
+    steps: ReadonlyArray<(from: number) => ReadonlySet<number>>,
+  ): Set<number> {
+    let ends = new Set([at]);
+    for (const step of steps) {
+      const next = new Set<number>();
+      for (const from of ends) for (const end of step(from)) next.add(end);
+      ends = next;
+    }
+    return ends;
+  }
+
+  /** One line at `at` that `test` holds for. */
+  #line(at: number, test: (line: string) => boolean): Set<number> {
+    const line = this.#lines[at];
+    return line !== undefined && test(line) ? new Set([at + 1]) : new Set();
+  }
+
+  /** A `# label value` line of one of `labels` (a mark: `# label<TAB>…`). */
+  #head(at: number, labels: readonly string[]): Set<number> {
+    return this.#line(at, (line) => {
+      if (!line.startsWith('# ')) return false;
+      const rest = line.slice(2);
+      return labels.some(
+        (label) =>
+          rest === label ||
+          rest.startsWith(`${label} `) ||
+          rest.startsWith(`${label}\t`),
+      );
+    });
+  }
+
+  /** The cells of a line at `depth`: none when its indentation is not that depth's. */
+  #cells(line: string, depth: number | undefined): string[] | undefined {
+    const indent = '  '.repeat(depth ?? 0);
+    if (!line.startsWith(indent) || line[indent.length] === ' ') {
+      return undefined;
+    }
+    const body = line.slice(indent.length);
+    if (body.startsWith('# ') || body.startsWith('- ')) return undefined;
+    return body.split('\t');
+  }
+
+  /** A row of `columns` at `depth`: every column written for every item, at most all. */
+  #row(
+    at: number,
+    columns: readonly ListingColumn[],
+    depth: number | undefined,
+    open: boolean,
+  ): Set<number> {
+    const required = columns.filter((column) => column.when === undefined);
+    return this.#line(at, (line) => {
+      const cells = this.#cells(line, depth);
+      if (cells === undefined) return false;
+      if (open) return true;
+      return cells.length >= required.length && cells.length <= columns.length;
+    });
+  }
+
+  /** A listing from `at`, its lists at `depth` (a nested one: none). */
+  listing(listing: TerseListing, at: number): Set<number> {
+    const whole = this.#sequence(at, [
+      (from) =>
+        this.#star(from, (one) =>
+          this.#head(
+            one,
+            listing.heads.map((head) => head.label),
+          ),
+        ),
+      (from) =>
+        listing.title === undefined
+          ? new Set([from])
+          : this.#line(from, (line) => line === listing.title),
+      (from) =>
+        listing.root === undefined
+          ? new Set([from])
+          : this.#row(from, listing.root, 0, false),
+      (from) =>
+        this.#lists(
+          listing.lists,
+          from,
+          listing.root === undefined ? undefined : 1,
+          [],
+        ),
+      (from) =>
+        listing.end === undefined
+          ? new Set([from])
+          : this.#line(from, (line) => line === listing.end),
+    ]);
+    if (listing.empty !== undefined) {
+      for (const end of this.#line(at, (line) => line === listing.empty)) {
+        whole.add(end);
+      }
+    }
+    return whole;
+  }
+
+  /** `lists` one after the other, each present or absent. */
+  #lists(
+    lists: readonly ListingList[],
+    at: number,
+    depth: number | undefined,
+    stack: readonly ListingList[],
+  ): Set<number> {
+    return this.#sequence(
+      at,
+      lists.map(
+        (list) => (from: number) => this.#list(list, from, depth, stack),
+      ),
+    );
+  }
+
+  /** One list from `at`: absent, or as its kind writes it. */
+  #list(
+    list: ListingList,
+    at: number,
+    depth: number | undefined,
+    stack: readonly ListingList[],
+  ): ReadonlySet<number> {
+    const key = `${at}:${depth}`;
+    const known = this.#memo.get(list)?.get(key);
+    if (known !== undefined) return known;
+    const ends = new Set([
+      at,
+      ...this.#written(list, at, depth, [...stack, list]),
+    ]);
+    const memo = this.#memo.get(list) ?? new Map<string, ReadonlySet<number>>();
+    memo.set(key, ends);
+    this.#memo.set(list, memo);
+    return ends;
+  }
+
+  /** One list from `at`, present. */
+  #written(
+    list: ListingList,
+    at: number,
+    depth: number | undefined,
+    stack: readonly ListingList[],
+  ): Set<number> {
+    switch (list.kind) {
+      case 'rows':
+      case 'node': {
+        const own = list.tree ? (depth ?? 0) : depth;
+        const below = own === undefined ? undefined : own + 1;
+        const item = (from: number) =>
+          this.#sequence(from, [
+            (start) => this.#star(start, (one) => this.#head(one, list.groups)),
+            (start) =>
+              this.#row(
+                start,
+                list.columns,
+                own,
+                list.columnsFrom !== undefined,
+              ),
+            (start) => this.#lists(list.lists, start, below, stack),
+          ]);
+        const header = (from: number) =>
+          this.#line(
+            from,
+            (line) =>
+              list.columnsFrom !== undefined ||
+              line === list.columns.map((column) => column.name).join('\t'),
+          );
+        const heading = (from: number) => {
+          const fixed = list.heading;
+          return fixed === undefined
+            ? new Set([from])
+            : this.#line(from, (line) =>
+                fixed.value === undefined
+                  ? line === `# ${fixed.label}`
+                  : line === `# ${fixed.label} ${fixed.value}`,
+              );
+        };
+        const items = (from: number) => this.#star(from, item);
+        if (list.header === 'always') {
+          return this.#sequence(at, [heading, header, items]);
+        }
+        if (list.header === 'when-rows') {
+          const some = this.#sequence(at, [heading, header, item, items]);
+          for (const end of heading(at)) some.add(end);
+          return some;
+        }
+        return this.#sequence(at, [heading, items]);
+      }
+      case 'marks':
+      case 'whole-marks':
+        return this.#star(at, (one) => this.#head(one, [list.mark]));
+      case 'heads':
+        return this.#star(at, (one) =>
+          this.#head(
+            one,
+            list.heads.map((head) => head.label),
+          ),
+        );
+      case 'omitted':
+        return new Set([at]);
+      case 'bullets': {
+        const own = depth ?? 0;
+        return this.#star(at, (from) =>
+          this.#sequence(from, [
+            (start) =>
+              this.#line(start, (line) =>
+                line.startsWith(`${'  '.repeat(own)}- `),
+              ),
+            (start) => this.#lists(list.lists, start, own + 1, stack),
+          ]),
+        );
+      }
+      case 'within':
+        return this.#lists(list.lists, at, depth, stack);
+      case 'sections':
+        return this.#star(at, (from) =>
+          this.#sequence(from, [
+            (start) =>
+              this.#star(start, (one) =>
+                this.#head(
+                  one,
+                  list.heads.map((head) => head.label),
+                ),
+              ),
+            (start) => this.#lists(list.lists, start, depth, stack),
+          ]),
+        );
+      case 'parts':
+        return this.#star(at, (from) =>
+          this.#sequence(from, [
+            (start) =>
+              this.#star(start, (one) =>
+                this.#head(
+                  one,
+                  list.heads.map((head) => head.label),
+                ),
+              ),
+            // A part whose member is absent writes its heads alone.
+            (start) => new Set([start, ...this.listing(list.listing, start)]),
+          ]),
+        );
+      case 'kinds': {
+        const header = list.header;
+        const start =
+          header === undefined
+            ? new Set([at])
+            : this.#line(at, (line) => line === header.join('\t'));
+        const item = (from: number) => {
+          const ends = new Set<number>();
+          for (const kind of list.kinds) {
+            const one =
+              kind.written === 'row'
+                ? this.#sequence(from, [
+                    (begin) => this.#row(begin, kind.columns, depth, false),
+                    (begin) =>
+                      this.#lists(
+                        kind.lists,
+                        begin,
+                        depth === undefined ? undefined : depth + 1,
+                        stack,
+                      ),
+                  ])
+                : kind.written === 'mark'
+                  ? this.#head(from, [kind.mark])
+                  : kind.written === 'omitted'
+                    ? new Set<number>()
+                    : this.#sequence(from, [
+                        (begin) =>
+                          this.#star(begin, (one) =>
+                            this.#head(
+                              one,
+                              kind.heads.map((head) => head.label),
+                            ),
+                          ),
+                        (begin) =>
+                          kind.written === 'part'
+                            ? new Set([
+                                begin,
+                                ...this.listing(kind.listing, begin),
+                              ])
+                            : this.#lists(kind.lists, begin, depth, stack),
+                      ]);
+            for (const end of one) ends.add(end);
+          }
+          return ends;
+        };
+        const ends = new Set<number>();
+        for (const from of start) {
+          for (const end of this.#star(from, item)) ends.add(end);
+        }
+        return ends;
+      }
+      case 'repeat': {
+        const repeated = [...stack]
+          .reverse()
+          .find(
+            (enclosing) =>
+              enclosing.list === list.repeats && enclosing.kind !== 'repeat',
+          );
+        return repeated === undefined
+          ? new Set<number>()
+          : this.#written(repeated, at, depth, stack);
+      }
     }
   }
-  const titles = new Set(['', listing.title, listing.empty]);
-  let body = false;
-  let width: number | undefined;
-  for (const line of text.split('\n')) {
-    if (line.startsWith('# ')) {
-      const label = labelOf(line.slice(2), all);
-      if (label === undefined) return `undeclared head: ${line}`;
-      if (body && !nested.has(label))
-        return `the listing's own head among its lists: ${line}`;
-      if (body) width = undefined;
-      continue;
-    }
-    if (titles.has(line)) continue;
-    body = true;
-    // A row is indented by spaces, two per depth; a tab is its first, empty cell.
-    let depth = 0;
-    while (line[depth] === ' ') depth += 1;
-    const cells = line.slice(depth);
-    if (cells !== line && !tree)
-      return `an indented row where no list is a tree: ${line}`;
-    if (cells.startsWith('- ')) continue;
-    if (open) continue;
-    const declared = headers.get(cells);
-    if (declared !== undefined) {
-      width = declared;
-      continue;
-    }
-    const parts = cells.split('\t');
-    if (parts.length > 1 && parts.every((part) => columnNames.has(part))) {
-      return `a header no list declares, or its columns out of order: ${line}`;
-    }
-    if (parts.length > (width ?? headerless)) {
-      return `a row wider than its list: ${line}`;
-    }
-  }
-  return undefined;
 }
 
 /** Every recorded terse answer: its case and its text, by the tool that wrote it. */
@@ -1178,6 +1444,112 @@ function recordedTerse(): Array<{ tool: string; label: string; text: string }> {
   return answers;
 }
 
+describe('the public data states the written layout', () => {
+  it('a conditional column states for which items it is written', () => {
+    const [mode] = listingOf('GetPackageTree')?.modes ?? [];
+    assert.ok(mode !== undefined);
+    assert.deepEqual(
+      (mode.listing.root ?? []).map((column) => [column.name, column.when]),
+      [
+        ['type', undefined],
+        ['name', undefined],
+        ['tech_name', 'where SAP lists it without a name'],
+        ['uri', 'where SAP lists it without a name'],
+        ['description', undefined],
+      ],
+    );
+  });
+
+  it('a rows list states whether it writes its header line', () => {
+    const [mode] = listingOf('GetMainPrograms')?.modes ?? [];
+    const [rows] = mode?.listing.lists ?? [];
+    assert.ok(rows?.kind === 'rows');
+    assert.equal(rows.header, 'always');
+  });
+
+  it('a heading states its fixed value', () => {
+    const [mode] = listingOf('GetAbapGitModifiedObjects')?.modes ?? [];
+    assert.ok(mode !== undefined);
+    assert.deepEqual(
+      mode.listing.lists.flatMap((list) =>
+        list.kind === 'rows' && list.heading !== undefined
+          ? [list.heading]
+          : [],
+      ),
+      [
+        { label: 'list', value: 'overwrite' },
+        { label: 'list', value: 'package_warning' },
+      ],
+    );
+  });
+});
+
+describe('the acceptor refuses what the declared listing does not write', () => {
+  const mainPrograms = () => {
+    const [mode] = listingOf('GetMainPrograms')?.modes ?? [];
+    assert.ok(mode !== undefined);
+    return mode.listing;
+  };
+  it('the written form is accepted', () => {
+    assert.ok(
+      new Acceptor('# include ZI\ntype\tname\nPROG/P\tZP').accepts(
+        mainPrograms(),
+      ),
+    );
+  });
+  for (const [what, text] of [
+    ['a header out of order', '# include ZI\nname\ttype\nPROG/P\tZP'],
+    [
+      'a header with another column',
+      '# include ZI\ntype\tname\turi\nPROG/P\tZP',
+    ],
+    ['a row wider than its columns', '# include ZI\ntype\tname\nPROG/P\tZP\tx'],
+    [
+      'an indented row of a flat list',
+      '# include ZI\ntype\tname\n  PROG/P\tZP',
+    ],
+    ['a bullet where none is declared', '# include ZI\ntype\tname\n- ZP'],
+    ['its own head among its rows', 'type\tname\nPROG/P\tZP\n# include ZI'],
+    ['an undeclared head', '# included ZI\ntype\tname\nPROG/P\tZP'],
+  ] as const) {
+    it(what, () => {
+      assert.equal(new Acceptor(text).accepts(mainPrograms()), false);
+    });
+  }
+
+  it("a part's head inside its listing is refused: the heads belong to their section", () => {
+    const tree = listingOf('GetPackageTree')?.modes.find(
+      (mode) =>
+        mode.when.some(
+          (selector) =>
+            selector.argument === 'package_name' &&
+            'stated' in selector &&
+            !selector.stated,
+        ) &&
+        mode.when.some(
+          (selector) =>
+            selector.argument === 'include_descriptions' &&
+            'equals' in selector &&
+            selector.equals === false,
+        ),
+    );
+    assert.ok(tree !== undefined);
+    // `# asked` is the part's own head: written before its tree, never
+    // between the tree's rows.
+    assert.ok(
+      new Acceptor('# asked ZSUB\nDEVC/K\tZSUB\n  PROG/P\tZPROG').accepts(
+        tree.listing,
+      ),
+    );
+    assert.equal(
+      new Acceptor('DEVC/K\tZSUB\n# asked ZSUB\n  PROG/P\tZPROG').accepts(
+        tree.listing,
+      ),
+      false,
+    );
+  });
+});
+
 describe('a recorded terse answer is what the mode its call selects writes', () => {
   const answers = recordedTerse().filter(
     (answer) => listingOf(answer.tool) !== undefined,
@@ -1202,16 +1574,7 @@ describe('a recorded terse answer is what the mode its call selects writes', () 
       assert.equal(selected.length, 1, `${label}: one mode selected`);
       const [mode] = selected;
       assert.ok(mode !== undefined);
-      const columnNames = new Set(
-        listing.modes.flatMap((each) =>
-          everyList(each.listing.lists).flatMap((list) =>
-            list.kind === 'rows' || list.kind === 'node'
-              ? list.columns.map((column) => column.name)
-              : [],
-          ),
-        ),
-      );
-      assert.equal(mismatch(text, mode.listing, columnNames), undefined, label);
+      assert.ok(new Acceptor(text).accepts(mode.listing), label);
     });
   }
 });

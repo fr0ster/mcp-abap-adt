@@ -238,7 +238,8 @@ branches.
   tag the merge of a pull request that changes anything else, which gets the full run: four
   cells — Ubuntu on Node 22 and 24, macOS and Windows on Node 22: each OS for what differs between
   operating systems, Linux for what differs between Node versions — each with `npm ci
-  --ignore-scripts`, build, `npm test` and `npm run test:install`; once, in `static-checks`
+  --ignore-scripts`, build, `Run tests` (the whole unit suite, `npm test`, once on Ubuntu / Node
+  22; its platform part, `npm run test:platform`, on the other three) and `npm run test:install`; once, in `static-checks`
   (Ubuntu / Node 22), Biome lint (root and each package's `lint:check`) and the type-checks (root
   and each package's `test:check`); once, in `release-checks` (Ubuntu / Node 22),
   `npm audit --audit-level=moderate` (the whole tree, dev dependencies included), `npm pack` of

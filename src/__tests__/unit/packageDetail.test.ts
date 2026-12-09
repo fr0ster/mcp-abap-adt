@@ -31,6 +31,7 @@ import {
   NO_BATCH_ENDPOINT_STATUS,
 } from '../../lib/batch/availability';
 import { declareSystemKind } from '../../lib/systemKind';
+import { assertCountsAddUp, countedTotals } from '../helpers/objectCounts';
 import { recordingConnection } from '../helpers/recordingConnection';
 import { checkedAnswer, checkedHandler } from './structuredAnswers/checkAnswer';
 
@@ -97,6 +98,9 @@ async function tree(detail?: Level) {
 describe('GetPackageContents detail', () => {
   it('terse, by default: the rows under their package, the unloaded node one of them', async () => {
     const expected = [
+      '# objects 1',
+      '# unidentified 0',
+      '# by_type TABL/DT objects 1 usage_rows 1 unidentified 0',
       'type\tname\ttech_name\turi',
       '# package ZPKG',
       'VIEW/DV\tnot loaded by SAP\t\t',
@@ -110,6 +114,9 @@ describe('GetPackageContents detail', () => {
     assert.equal(
       await contents('terse', true),
       [
+        '# objects 1',
+        '# unidentified 0',
+        '# by_type TABL/DT objects 1 usage_rows 1 unidentified 0',
         'type\tname\ttech_name\turi\tdescription',
         '# package ZPKG',
         'VIEW/DV\tnot loaded by SAP\t\t\t',
@@ -238,6 +245,9 @@ describe('GetPackageContents terse keeps a technical name that is not the name',
     assert.equal(
       result.content[0]?.text,
       [
+        '# objects 1',
+        '# unidentified 0',
+        '# by_type FUGR/F objects 1 usage_rows 1 unidentified 0',
         'type\tname\ttech_name\turi',
         '# package ZPKG',
         'FUGR/F\tZFG\tSAPLZFG\t',
@@ -267,7 +277,17 @@ it('structured package listing keeps real ADT codes and counts unloaded nodes se
     assert.equal(answer.kind, 'answer');
     const part = answer.data.packages[0];
     assert.ok(part);
-    assert.deepEqual(part.totals, { items: 1, containers: 1, not_loaded: 1 });
+    // The unloaded node is a container: neither an object nor a row.
+    assert.deepEqual(part.totals, {
+      items: 1,
+      containers: 1,
+      not_loaded: 1,
+      usage_rows: 1,
+      objects: 1,
+      unidentified: 0,
+      by_type: { 'TABL/DT': { objects: 1, usage_rows: 1, unidentified: 0 } },
+    });
+    assertCountsAddUp(countedTotals(part.totals));
     assert.deepEqual(
       part.items.map((i) => [i.object_type, i.object_name, i.package, i.role]),
       [

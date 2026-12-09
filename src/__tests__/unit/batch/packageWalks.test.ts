@@ -692,9 +692,11 @@ describe('HandlerGet part contents', () => {
       ) as Promise<unknown>,
     );
     assert.equal(textOf(a), textOf(b));
-    // GetPackageContents' terse answer (compact parity).
+    // GetPackageContents' terse answer (compact parity): its object count
+    // heads, then the header and the rows under their package.
+    assert.equal(textOf(a).startsWith('# objects '), true, textOf(a));
     assert.equal(
-      textOf(a).startsWith('type\tname\ttech_name\turi\n# package '),
+      textOf(a).includes('\ntype\tname\ttech_name\turi\n# package '),
       true,
     );
   });
@@ -741,11 +743,19 @@ describe('HandlerGet part contents', () => {
       textOf(result),
       [
         '# asked ZROOT_A',
+        '# objects 2',
+        '# unidentified 0',
+        '# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0',
+        '# by_type DEVC/K objects 1 usage_rows 1 unidentified 0',
         'type\tname\ttech_name\turi',
         '# package ZROOT_A',
         'DEVC/K\tZSUB_A\t\t',
         'CLAS/OC\tZCL_A\t\t',
         '# asked ZROOT_B',
+        '# objects 2',
+        '# unidentified 0',
+        '# by_type DEVC/K objects 1 usage_rows 1 unidentified 0',
+        '# by_type INTF/OI objects 1 usage_rows 1 unidentified 0',
         'type\tname\ttech_name\turi',
         '# package ZROOT_B',
         'DEVC/K\tZSUB_B\t\t',

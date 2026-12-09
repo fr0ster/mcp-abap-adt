@@ -24,6 +24,7 @@ import {
   jsonText,
   type ListAnswerTable,
   listAnswerAt,
+  objectCountHeads,
   rows,
   sections,
   type Written,
@@ -252,6 +253,43 @@ function contentsRows(descriptions: boolean) {
   );
 }
 
+/**
+ * One package's structured records — descriptions where `descriptions` —,
+ * and, for a walk that answered, their totals with the distinct objects
+ * counted (identity by `uri`): what the structured answer and the terse
+ * count heads both answer from. A failed walk counts no objects.
+ */
+function contentsRecords(part: ContentsPart, descriptions: boolean) {
+  const items = (part.items ?? []).map((item) => {
+    const owner = item.packageName ?? part.name;
+    const full = assembleList(owner, [item])[0];
+    return {
+      ...identity(item.type, item.notLoaded ? undefined : item.name, owner),
+      parent: identity(PACKAGE_CODE, owner),
+      role: item.notLoaded ? ('container' as const) : ('result' as const),
+      uri: item.uri,
+      tech_name: item.techName,
+      description: descriptions ? item.description : undefined,
+      not_loaded: item.notLoaded,
+      kind: full?.kind,
+      is_package: full?.isPackage ?? false,
+    };
+  });
+  return {
+    items,
+    totals:
+      part.items === undefined
+        ? undefined
+        : recordTotals(items, { objects: true }),
+  };
+}
+
+/** A part's count heads: none for a failed walk. */
+function contentsCounts(part: ContentsPart, descriptions: boolean): Head[] {
+  const { totals } = contentsRecords(part, descriptions);
+  return totals === undefined ? [] : objectCountHeads(totals);
+}
+
 /** Every field the walk read of an object, without its uri. */
 function mediumItem(packageName: string, item: WalkedItem) {
   return {
@@ -297,9 +335,10 @@ function contentsJson(read: ContentsRead, entry: EntryOf): Written<string> {
 
 /**
  * What GetPackageContents answers at each `detail`, selected before the
- * walk (`src/lib/detail`): terse the objects as TSV under `# package` group
+ * walk (`src/lib/detail`): terse the object count heads (`objectCountHeads`,
+ * per package asked), then the objects as TSV under `# package` group
  * lines (`# asked P` before each package of several, a failed walk as
- * `# error`); medium every field the walk read, no uri; full the list before
+ * `# error` with no counts); medium every field the walk read, no uri; full the list before
  * `detail`. Every level is written by the listing writers from the walks'
  * own lists (`writeListing`, `writeJsonList`): one row or entry per object.
  * Raw never reaches this table: the handler answers it as the responses
@@ -308,9 +347,11 @@ function contentsJson(read: ContentsRead, entry: EntryOf): Written<string> {
 const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
   terse: (read) => {
     if (read.single) {
+      const part = onlyPart(read);
       return writeListing({
-        heads: [],
-        reading: onlyPart(read),
+        // The count heads from the structured totals' own value.
+        heads: contentsCounts(part, read.descriptions),
+        reading: part,
         lists: CONTENTS_LISTS[read.descriptions ? 'described' : 'bare'],
       });
     }
@@ -325,6 +366,7 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
             ...(part.error === undefined
               ? []
               : [{ head: 'error', value: JSON.stringify(part.error) }]),
+            ...contentsCounts(part, read.descriptions),
           ],
           CONTENTS_LISTS[read.descriptions ? 'described' : 'bare'],
         ),
@@ -455,35 +497,15 @@ async function answeredGetPackageContents(
       }),
       (value) => {
         const packages = partsOf(value).map((part) => {
-          const items = (part.items ?? []).map((item) => {
-            const owner = item.packageName ?? part.name;
-            const full = assembleList(owner, [item])[0];
-            return {
-              ...identity(
-                item.type,
-                item.notLoaded ? undefined : item.name,
-                owner,
-              ),
-              parent: identity(PACKAGE_CODE, owner),
-              role: item.notLoaded
-                ? ('container' as const)
-                : ('result' as const),
-              uri: item.uri,
-              tech_name: item.techName,
-              description:
-                value.descriptions || levelOf(args) !== 'terse'
-                  ? item.description
-                  : undefined,
-              not_loaded: item.notLoaded,
-              kind: full?.kind,
-              is_package: full?.isPackage ?? false,
-            };
-          });
+          const { items, totals } = contentsRecords(
+            part,
+            value.descriptions || levelOf(args) !== 'terse',
+          );
           return {
             package_name: part.name,
             items,
             totals: {
-              ...recordTotals(items),
+              ...(totals ?? recordTotals(items)),
               not_loaded: items.filter((item) => item.not_loaded).length,
             },
             errors:

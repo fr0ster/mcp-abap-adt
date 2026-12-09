@@ -17,18 +17,16 @@
  * or period does not), when it names no table, when a source is dynamic,
  * when a path expression (`\_assoc`) reads an association's target the lists
  * cannot name, or when a table found is not one name.
+ *
+ * abaplint (about 1,650 modules) is loaded at the first parse, not when the
+ * library, its handlers or a tool set is imported: only a free SQL query
+ * checked against a table list needs it.
  */
-import {
-  ABAPParser,
-  Comment,
-  Expressions,
-  LanguageVersion,
-  MemoryFile,
-  type Nodes,
-  Release,
-  Statements,
-} from '@abaplint/core';
+import type { Expressions, Nodes } from '@abaplint/core';
 import { objectNameCharacters } from './accessLists.js';
+
+/** abaplint's module, loaded at the first parse (Node caches it after). */
+type Abaplint = typeof import('@abaplint/core');
 
 /** What a query reads: its tables, upper-cased, in source order; or nothing readable. */
 export type SqlTables =
@@ -38,17 +36,17 @@ export type SqlTables =
 const UNREADABLE: SqlTables = { readable: false };
 
 /** The parse: abaplint's newest release, the normal ABAP language. */
-const PARSER_OPTIONS = {
+const parserOptions = ({ Release, LanguageVersion }: Abaplint) => ({
   release: Release.Newest,
   languageVersion: LanguageVersion.Normal,
-};
+});
 
 /** The expressions that read what no table name in the query states. */
-const UNNAMED_READS = [
-  Expressions.Dynamic,
-  Expressions.SQLPathSegment,
-  Expressions.SQLPathForEntity,
-  Expressions.SQLPathForColumn,
+const unnamedReads = (expressions: typeof Expressions) => [
+  expressions.Dynamic,
+  expressions.SQLPathSegment,
+  expressions.SQLPathForEntity,
+  expressions.SQLPathForColumn,
 ];
 
 /**
@@ -57,9 +55,12 @@ const UNNAMED_READS = [
  * for its tables, so each is refused. `CLIENT SPECIFIED`, the same
  * expression in abaplint's grammar, reads only the tables named.
  */
-function usesClients(statement: Nodes.StatementNode): boolean {
+function usesClients(
+  statement: Nodes.StatementNode,
+  expressions: typeof Expressions,
+): boolean {
   return statement
-    .findAllExpressionsRecursive(Expressions.SQLClient)
+    .findAllExpressionsRecursive(expressions.SQLClient)
     .some((node) => node.getFirstToken().getStr().toUpperCase() === 'USING');
 }
 
@@ -73,7 +74,9 @@ function withLineFeeds(query: string): string {
 }
 
 /** The tables `query` reads, or `{ readable: false }`. */
-export function sqlTablesOf(query: string): SqlTables {
+export async function sqlTablesOf(query: string): Promise<SqlTables> {
+  const abaplint = await import('@abaplint/core');
+  const { ABAPParser, Comment, Expressions, MemoryFile, Statements } = abaplint;
   const file = new MemoryFile(
     'zq.prog.abap',
     // The completion on a line of its own: a comment closing the query ends
@@ -82,7 +85,8 @@ export function sqlTablesOf(query: string): SqlTables {
     // its own, refused by the count.
     `REPORT zq.\n${withLineFeeds(query)}\nINTO TABLE @DATA(r).`,
   );
-  const parsed = new ABAPParser(PARSER_OPTIONS).parse([file]).output[0];
+  const parsed = new ABAPParser(parserOptions(abaplint)).parse([file])
+    .output[0];
   if (parsed === undefined) return UNREADABLE;
   // A comment is no statement of the query.
   const statements = parsed
@@ -102,8 +106,9 @@ export function sqlTablesOf(query: string): SqlTables {
     return UNREADABLE;
   }
   if (
-    statement.findAllExpressionsMulti(UNNAMED_READS, true).length > 0 ||
-    usesClients(statement)
+    statement.findAllExpressionsMulti(unnamedReads(Expressions), true).length >
+      0 ||
+    usesClients(statement, Expressions)
   ) {
     return UNREADABLE;
   }

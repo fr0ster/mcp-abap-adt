@@ -67,8 +67,8 @@ describe('sqlTablesOf', () => {
     ],
   ];
   for (const [what, query, tables] of READ) {
-    it(`reads ${what}`, () => {
-      assert.deepEqual(sqlTablesOf(query), readable(...tables));
+    it(`reads ${what}`, async () => {
+      assert.deepEqual(await sqlTablesOf(query), readable(...tables));
     });
   }
 
@@ -100,8 +100,8 @@ describe('sqlTablesOf', () => {
     ['not SQL', 'WRITE 1'],
   ];
   for (const [what, query] of REFUSED) {
-    it(`refuses ${what}`, () => {
-      assert.deepEqual(sqlTablesOf(query), UNREADABLE);
+    it(`refuses ${what}`, async () => {
+      assert.deepEqual(await sqlTablesOf(query), UNREADABLE);
     });
   }
 });

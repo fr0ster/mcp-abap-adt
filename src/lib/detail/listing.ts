@@ -113,6 +113,47 @@ export interface HeadShape<L extends string = string> {
   readonly [headShaped]: true;
   readonly label: L;
   readonly about: string;
+  /** Every section or part opens with this head (`opensWith`). */
+  readonly opens?: true | undefined;
+}
+
+/** Only this module mints an opening. */
+const openingMade: unique symbol = Symbol('opening');
+
+/**
+ * The heads of a section or part that always opens with one head (`# asked
+ * ZPKG`): that head, then the others it may write. Given as `declared`, it
+ * types the item's heads as that head first, then the others — a part
+ * that leaves it out does not compile — and the tool's listing states it.
+ */
+export interface Opening<O extends string, H extends string> {
+  readonly [openingMade]: true;
+  readonly opens: HeadShape<O>;
+  readonly then: readonly HeadShape<H>[];
+}
+
+/** The heads of a section or part that opens with `opens`, then may write `then`. */
+export function opensWith<const O extends string, H extends string = never>(
+  opens: HeadShape<O>,
+  then: readonly HeadShape<H>[],
+): Opening<O, H> {
+  return { [openingMade]: true, opens, then };
+}
+
+/** The head lines of one section or part: its opening head first where it has one. */
+export type PartHeads<O extends string, H extends string, X = never> = [
+  O,
+] extends [never]
+  ? readonly (Head<H> | X)[]
+  : readonly [Head<O>, ...(Head<H> | X)[]];
+
+/** Declared heads as data, an opening head first and marked. */
+function declaredHeads(
+  declared: readonly HeadShape[] | Opening<string, string>,
+): readonly HeadShape[] {
+  return openingMade in declared
+    ? [{ ...declared.opens, opens: true }, ...declared.then]
+    : declared;
 }
 
 /** The shape of the head `label`, telling `about` (`the package read`): its label kept literal. */
@@ -404,6 +445,8 @@ type ShapeOf =
       readonly discriminant: string;
       /** The header a row kind writes once, before the first item. */
       readonly header: readonly string[] | undefined;
+      /** The head whose value, inside an item's lines, is its kind. */
+      readonly named?: string | undefined;
       readonly kinds: readonly KindShape[];
     }
   | {
@@ -830,11 +873,16 @@ export function wholeMarks<I, K extends string>(
  * then its own lists. `declared` names each head or mark line `heads` may
  * write, with what it tells: what a tool's listing states of a section.
  */
-export function sections<I, K extends string, H extends string = never>(
+export function sections<
+  I,
+  K extends string,
+  H extends string = never,
+  O extends string = never,
+>(
   key: K,
-  heads: (item: I) => readonly (Head<NoInfer<H>> | Mark<NoInfer<H>>)[],
+  heads: (item: I) => PartHeads<NoInfer<O>, NoInfer<H>, Mark<NoInfer<H>>>,
   lists: RowSchemas<I>,
-  declared: readonly HeadShape<H>[],
+  declared: readonly HeadShape<H>[] | Opening<O, H>,
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
   return {
     [binding]: true,
@@ -842,7 +890,7 @@ export function sections<I, K extends string, H extends string = never>(
     shape: {
       kind: 'sections',
       list: key,
-      heads: declared,
+      heads: declaredHeads(declared),
       lists: () => rowShapes(lists),
     },
     write: (reading, depth) =>
@@ -1311,11 +1359,12 @@ export function parts<
   K extends string,
   L extends string = never,
   H extends string = never,
+  O extends string = never,
 >(
   key: K,
-  heads: (item: I) => readonly Head<NoInfer<H>>[],
+  heads: (item: I) => PartHeads<NoInfer<O>, NoInfer<H>>,
   nested: NestSpec<I, I, L>,
-  declared: readonly HeadShape<H>[],
+  declared: readonly HeadShape<H>[] | Opening<O, H>,
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
   return {
@@ -1324,7 +1373,7 @@ export function parts<
     shape: {
       kind: 'parts',
       list: key,
-      heads: declared,
+      heads: declaredHeads(declared),
       nested: nested.declaration,
     },
     // One header before the first part, where asked.
@@ -1351,12 +1400,13 @@ export function partsOf<
   M extends keyof I & string,
   L extends string = never,
   H extends string = never,
+  O extends string = never,
 >(
   key: K,
-  heads: (item: I) => readonly Head<NoInfer<H>>[],
+  heads: (item: I) => PartHeads<NoInfer<O>, NoInfer<H>>,
   member: OneMember<M>,
   nested: NestSpec<Exclude<I[OneMember<M>], undefined>, I, L>,
-  declared: readonly HeadShape<H>[],
+  declared: readonly HeadShape<H>[] | Opening<O, H>,
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, M> {
   return {
@@ -1366,7 +1416,7 @@ export function partsOf<
       kind: 'parts',
       list: key,
       member,
-      heads: declared,
+      heads: declaredHeads(declared),
       nested: nested.declaration,
     },
     write: (reading) => [
@@ -1461,6 +1511,8 @@ export function partsByKind<I, K extends string, D extends Discriminant<I>>(
   table: (kind: PartKindMaker<I, D>) => {
     readonly [P in KindOf<I, D>]: PartKind<I, P, SchemaKeys<KindArm<I, D, P>>>;
   },
+  /** The head whose value, inside a part, is its kind (`# feed dumps`). */
+  named?: string | undefined,
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
   const kind: PartKindMaker<I, D> = (
     value,
@@ -1504,6 +1556,7 @@ export function partsByKind<I, K extends string, D extends Discriminant<I>>(
       list: key,
       discriminant,
       header: undefined,
+      named,
       kinds: shapes,
     },
     write: (reading) =>

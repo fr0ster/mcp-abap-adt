@@ -23,6 +23,8 @@ import type {
 export interface ListingHead {
   readonly label: string;
   readonly about: string;
+  /** Every section or part opens with this head, once. */
+  readonly opens?: true;
 }
 
 /** A column of a row: its name in the header, what its cell tells, and for which items it is written. */
@@ -141,6 +143,8 @@ export interface ListingKinds extends ListingListBase {
   readonly discriminant: string;
   /** The header written once before the first item, where one is. */
   readonly header?: readonly string[];
+  /** The head whose value, wherever an item's lines write it, is that item's kind. */
+  readonly named?: string;
   readonly kinds: readonly ListingKind[];
 }
 
@@ -264,7 +268,11 @@ const frozen = Object.freeze;
 
 /** A head shape as data. */
 function headOf(shape: HeadShape): ListingHead {
-  return frozen({ label: shape.label, about: shape.about });
+  return frozen(
+    shape.opens === true
+      ? { label: shape.label, about: shape.about, opens: true }
+      : { label: shape.label, about: shape.about },
+  );
 }
 
 /** Head shapes as data. */
@@ -395,6 +403,7 @@ function listOf(
         ...(shape.header === undefined
           ? {}
           : { header: frozen([...shape.header]) }),
+        ...(shape.named === undefined ? {} : { named: shape.named }),
         kinds: frozen(shape.kinds.map((kind) => kindOf(kind, inner, inTree))),
       });
     case 'parts':

@@ -76,6 +76,7 @@ import {
   OBJECT_COUNT_HEADS,
   objectCountHeads,
   omitting,
+  opensWith,
   partsOf,
   type RowSchemas,
   rows,
@@ -412,10 +413,9 @@ const WHERE_USED_LIST_CALL_LISTS = {
           totals === undefined ? [] : objectCountHeads(totals),
         ).heads,
     ),
-    [
-      headShape('object', "the object's type and name"),
+    opensWith(headShape('object', "the object's type and name"), [
       headShape('error', 'what SAP answered when its read failed'),
-    ],
+    ]),
   ),
 };
 

@@ -29,6 +29,7 @@ import {
   listingModes,
   OBJECT_COUNT_HEADS,
   objectCountHeads,
+  opensWith,
   rows,
   sections,
   terseListing,
@@ -152,11 +153,10 @@ function contentsSections(descriptions: boolean) {
         ...contentsCounts(part, descriptions),
       ],
       CONTENTS_LISTS[descriptions ? 'described' : 'bare'],
-      [
-        headShape('asked', 'the package asked'),
+      opensWith(headShape('asked', 'the package asked'), [
         headShape('error', 'what SAP answered when it refused the walk'),
         ...OBJECT_COUNT_HEADS,
-      ],
+      ]),
     ),
   };
 }

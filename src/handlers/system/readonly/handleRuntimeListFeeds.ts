@@ -642,6 +642,7 @@ const FEEDS_LIST_CALL_LISTS = {
         FEED_PART_HEADS,
       ),
     }),
+    'feed',
   ),
 };
 

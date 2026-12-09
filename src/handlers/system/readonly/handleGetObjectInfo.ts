@@ -41,6 +41,7 @@ import {
   type ListAnswerTable,
   listAnswerAt,
   listingModes,
+  opensWith,
   partsOf,
   type RowSchemas,
   rows,
@@ -912,10 +913,9 @@ const OBJECT_INFO_LIST_CALL_LISTS = {
     ],
     'tree',
     byListing(OBJECT_INFO_DECLARATION, () => []),
-    [
-      headShape('asked', 'the object asked'),
+    opensWith(headShape('asked', 'the object asked'), [
       headShape('error', 'what SAP answered when its read failed'),
-    ],
+    ]),
   ),
 };
 

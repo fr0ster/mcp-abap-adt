@@ -5,13 +5,16 @@
  * ATC findings writer, whose declaration must end with the priority head,
  * admits no other head when that is all it declares (#465). Parts by kind:
  * a part made for one kind does not compile in another's place, and a part
- * that leaves a list of its arm unwritten does not compile.
+ * that leaves a list of its arm unwritten does not compile. A part declared
+ * to open with a head does not compile without it first.
  */
 import {
   byListing,
   headShape,
   marks,
+  opensWith,
   partsByKind,
+  partsOf,
   sections,
   writeListing,
 } from '../../lib/detail';
@@ -115,4 +118,31 @@ export const UNCOVERED = partsByKind<Part, 'parts', 'kind'>(
       FAILED,
     ),
   }),
+);
+
+type Asked = {
+  readonly name: string;
+  readonly read: { readonly marks: readonly string[] } | undefined;
+};
+const OPENING = opensWith(headShape('asked', 'the name asked'), FAILED);
+
+export const OPENED = partsOf(
+  'asked',
+  (asked: Asked) => [
+    { head: 'asked' as const, value: asked.name },
+    ...(asked.read === undefined ? [{ head: 'failed' as const }] : []),
+  ],
+  'read',
+  byListing(MARKS, () => []),
+  OPENING,
+);
+
+export const NOT_OPENED = partsOf(
+  'asked',
+  // @ts-expect-error a part declared to open with `# asked` writes it first.
+  (asked: Asked) =>
+    asked.read === undefined ? [{ head: 'failed' as const }] : [],
+  'read',
+  byListing(MARKS, () => []),
+  OPENING,
 );

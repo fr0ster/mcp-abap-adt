@@ -38,6 +38,7 @@ import {
   listAnswerAt,
   listingModes,
   listWrittenAt,
+  opensWith,
   partsOf,
   type RowSchemas,
   rows,
@@ -188,10 +189,9 @@ function treeListCallLists(described: boolean) {
         PACKAGE_TREE_DECLARATIONS[described ? 'described' : 'bare'],
         () => [],
       ),
-      [
-        headShape('asked', 'the package asked'),
+      opensWith(headShape('asked', 'the package asked'), [
         headShape('error', 'what SAP answered when its read failed'),
-      ],
+      ]),
     ),
   };
 }

@@ -29,9 +29,9 @@ import { describe, it } from 'node:test';
 import {
   createDerivationProgram,
   productionSources,
-} from './helpers/authorizationDerivationScan';
-import { REPO, rel } from './helpers/failureScan';
-import { type ProseForm, scanProse } from './helpers/proseScan';
+} from '../unit/sources/helpers/authorizationDerivationScan';
+import { REPO, rel } from '../unit/sources/helpers/failureScan';
+import { type ProseForm, scanProse } from '../unit/sources/helpers/proseScan';
 
 describe('production', () => {
   const files = productionSources();

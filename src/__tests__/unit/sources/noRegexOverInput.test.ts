@@ -11,8 +11,8 @@
  *
  * Each fixture under `__fixtures__/regex/refused` is one regular expression
  * and must be reported; the one under `clean` must not be. The scan of the
- * repository's sources, listed by `git ls-files` (a process of its own), is
- * the platform part: `unit/platform/sources/noRegexOverInput.test.ts`.
+ * repository's sources is a source check of its own (`npm run
+ * check:sources`): `src/__tests__/static/noRegexOverInput.test.ts`.
  */
 
 import assert from 'node:assert/strict';

@@ -20,7 +20,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import * as ts from 'typescript';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { repositoryRoot } from '../helpers/repoRoot';
+import { tsFiles } from '../unit/sources/helpers/failureScan';
 
 const REPO = repositoryRoot(__dirname);
 const PACKAGES = [
@@ -65,20 +66,9 @@ const REMOVED = new Set([
 /** The environment variables of the removed deadlines. */
 const TIMEOUT_VARIABLE = 'SAP_TIMEOUT_';
 
+/** Every `.ts` source under `dir`, tests excluded, relative to the repository (`tsFiles`, the shared listing). */
 function sourceFiles(dir: string): string[] {
-  const root = path.join(REPO, dir);
-  if (!fs.existsSync(root)) return [];
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-    const rel = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
-      out.push(...sourceFiles(rel));
-    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
-      out.push(rel);
-    }
-  }
-  return out;
+  return tsFiles(path.join(REPO, dir)).map((file) => path.relative(REPO, file));
 }
 
 interface Call {

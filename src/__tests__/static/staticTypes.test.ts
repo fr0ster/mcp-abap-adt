@@ -1,24 +1,25 @@
 /**
- * The platform part of the type-escape scan (the Biome rules and the
- * fixtures: `unit/sources/staticTypes.test.ts`): every production source
- * the regex scan reads (`regexScan.ts` `productionSources()`, listed by
- * `git ls-files`, a process of its own) and every source of the test
- * infrastructure (`testInfrastructureSources()`, likewise) holds no escape,
- * and a fixture tree laid out as a repository proves the discovery.
+ * The type-escape scan over the repository, a source check (`npm run
+ * check:sources`; the Biome rules and the fixtures:
+ * `unit/sources/staticTypes.test.ts`): every production source the regex
+ * scan reads (`regexScan.ts` `productionSources()`) and every source of the
+ * test infrastructure (`testInfrastructureSources()`), each listed in this process from what is on disk (`repoFiles.ts`: untracked
+ * files included, its skipped directories left out), holds no
+ * escape, and a fixture tree laid out as a repository proves the discovery.
  */
 
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { REPO, rel } from '../../sources/helpers/failureScan';
+import { REPO, rel } from '../unit/sources/helpers/failureScan';
 import {
   productionSources,
   testInfrastructureSources,
-} from '../../sources/helpers/regexScan';
+} from '../unit/sources/helpers/regexScan';
 import {
   productionDirectories,
   scanFile,
-} from '../../sources/helpers/typeEscapeScan';
+} from '../unit/sources/helpers/typeEscapeScan';
 
 describe('test infrastructure', () => {
   const files = testInfrastructureSources();

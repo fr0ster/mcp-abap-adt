@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { REPO, rel, tsFiles } from './helpers/failureScan';
+import { REPO, rel, tsFiles } from '../unit/sources/helpers/failureScan';
 
 const SOURCES = [
   'src',

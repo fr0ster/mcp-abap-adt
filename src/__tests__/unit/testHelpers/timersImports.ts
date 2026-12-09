@@ -1,6 +1,6 @@
 /**
  * The imports of a timers module in a source (`noTimersImport.test.ts`; its
- * platform part, `unit/platform/testHelpers/noTimersImport.test.ts`), read
+ * source check, `src/__tests__/static/noTimersImport.test.ts`), read
  * with the TypeScript parser: a comment or a string naming the module does
  * not count, and an `import`, `export … from`, `import … = require`,
  * `require(…)` and `import(…)` all do.

@@ -21,9 +21,9 @@ import {
   type ConstructionRule,
   optionsOf,
   scanConstruction,
-} from './helpers/configConstructionScan';
-import { REPO } from './helpers/failureScan';
-import { productionFiles } from './helpers/typeEscapeScan';
+} from '../unit/sources/helpers/configConstructionScan';
+import { REPO } from '../unit/sources/helpers/failureScan';
+import { productionFiles } from '../unit/sources/helpers/typeEscapeScan';
 
 const OPTIONS = {
   ...optionsOf(path.join(REPO, 'tsconfig.test.json')),

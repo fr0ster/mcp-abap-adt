@@ -15,7 +15,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { repositoryRoot } from '../helpers/repoRoot';
+import { filesUnder } from '../unit/sources/helpers/repoFiles';
 
 const ROOT = repositoryRoot(__dirname);
 
@@ -27,27 +28,19 @@ function productionSources(): string[] {
     .map((entry) => path.join(ROOT, entry.name, 'src'))
     .filter((dir) => fs.existsSync(dir));
   roots.push(path.join(ROOT, 'src'));
-  const files: string[] = [];
-  const walk = (dir: string) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (
-          entry.name === '__tests__' ||
-          entry.name === '__typechecks__' ||
-          entry.name === 'node_modules' ||
-          entry.name === 'dist'
-        ) {
-          continue;
-        }
-        walk(full);
-      } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
-        files.push(full);
-      }
-    }
-  };
-  for (const root of [...new Set(roots)]) walk(root);
-  return files;
+  // The shared listing (`helpers/repoFiles.ts`), its skipped directories
+  // left out; no tests or typechecks.
+  return [...new Set(roots)].flatMap((root) =>
+    filesUnder(root).filter((file) => {
+      const segments = path.relative(root, file).split(path.sep);
+      return (
+        !segments.includes('__tests__') &&
+        !segments.includes('__typechecks__') &&
+        file.endsWith('.ts') &&
+        !file.endsWith('.d.ts')
+      );
+    }),
+  );
 }
 
 /** How often `needle` occurs in `text`, plain string search. */

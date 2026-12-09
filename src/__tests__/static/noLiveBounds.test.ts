@@ -27,7 +27,8 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import * as yaml from 'js-yaml';
 import * as ts from 'typescript';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { repositoryRoot } from '../helpers/repoRoot';
+import { filesUnder } from '../unit/sources/helpers/repoFiles';
 
 const REPO = repositoryRoot(__dirname);
 
@@ -162,20 +163,11 @@ function templateTimeKeys(text: string): string[] {
     .map((at) => at.join('.'));
 }
 
-/** Every `.ts` file under `root`, relative to the repository, `/`-separated. */
+/** Every `.ts` file under `root`, relative to the repository, `/`-separated: the shared listing (`helpers/repoFiles.ts`). */
 function sourcesUnder(root: string): string[] {
-  return fs
-    .readdirSync(path.join(REPO, root), {
-      withFileTypes: true,
-      recursive: true,
-    })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
-    .map((entry) =>
-      path
-        .relative(REPO, path.join(entry.parentPath, entry.name))
-        .split(path.sep)
-        .join('/'),
-    );
+  return filesUnder(path.join(REPO, root))
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => path.relative(REPO, file).split(path.sep).join('/'));
 }
 
 /** The innermost named function, method, variable or `it` case around `node`. */

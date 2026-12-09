@@ -5,12 +5,12 @@
  * `biome-ignore`.
  * The scan (`helpers/typeEscapeScan.ts`) reads the syntax tree of every production
  * source the regex scan reads (`regexScan.ts` `productionSources()`): every
- * git-tracked `.ts`, `.mts`, `.cts`, `.js`, `.mjs` and `.cjs` of the root and
+ * `.ts`, `.mts`, `.cts`, `.js`, `.mjs` and `.cjs` on disk of the root and
  * of each package — `src`, `scripts`, `tools`, `bin` — outside tests,
- * fixtures, typechecks and docs, as `git ls-files` (a process of its own)
- * lists them: that scan, of the test infrastructure too, and the fixture
- * tree laid out as a repository that proves the discovery are the platform
- * part (`unit/platform/sources/staticTypes.test.ts`). It is what makes
+ * fixtures, typechecks and docs (`repoFiles.ts`): that scan, of the test
+ * infrastructure too, and the fixture tree laid out as a repository that
+ * proves the discovery are a source check of its own (`npm run
+ * check:sources`, `src/__tests__/static/staticTypes.test.ts`). It is what makes
  * `as unknown as`
  * fail the build, since `tsc` accepts it; Biome's three rules
  * (`noExplicitAny`, `noImplicitAnyLet`, `noUnsafeTypeAssertion`) and

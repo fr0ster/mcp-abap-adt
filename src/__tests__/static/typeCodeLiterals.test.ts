@@ -14,8 +14,11 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { repositoryRoot } from '../../helpers/repoRoot';
-import { productionFiles, typeCodeFindings } from './helpers/typeCodeScan';
+import { repositoryRoot } from '../helpers/repoRoot';
+import {
+  productionFiles,
+  typeCodeFindings,
+} from '../unit/sources/helpers/typeCodeScan';
 
 const ROOT = repositoryRoot(__dirname);
 const TSCONFIG = join(ROOT, 'tsconfig.test.json');

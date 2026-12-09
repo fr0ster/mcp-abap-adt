@@ -39,8 +39,8 @@ import {
   scanDerivations,
   testHelperDirectories,
   testHelperSources,
-} from './helpers/authorizationDerivationScan';
-import { REPO, rel } from './helpers/failureScan';
+} from '../unit/sources/helpers/authorizationDerivationScan';
+import { REPO, rel } from '../unit/sources/helpers/failureScan';
 
 describe('production and the test helpers', () => {
   const production = productionSources();

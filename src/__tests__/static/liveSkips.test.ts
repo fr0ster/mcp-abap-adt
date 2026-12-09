@@ -20,7 +20,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import * as ts from 'typescript';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { repositoryRoot } from '../helpers/repoRoot';
+import { filesUnder } from '../unit/sources/helpers/repoFiles';
 
 const REPO = repositoryRoot(__dirname);
 const LIVE_ROOTS = ['src/__tests__/integration', 'src/__tests__/admin'];
@@ -99,20 +100,12 @@ function findings(file: string, text: string): string[] {
   return found;
 }
 
+/** The live roots' `.ts` files, relative to the repository: the shared listing (`helpers/repoFiles.ts`). */
 function liveSources(): string[] {
   return LIVE_ROOTS.flatMap((root) =>
-    fs
-      .readdirSync(path.join(REPO, root), {
-        withFileTypes: true,
-        recursive: true,
-      })
-      .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
-      .map((entry) =>
-        path
-          .relative(REPO, path.join(entry.parentPath, entry.name))
-          .split(path.sep)
-          .join('/'),
-      ),
+    filesUnder(path.join(REPO, root))
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => path.relative(REPO, file).split(path.sep).join('/')),
   ).filter((file) => file !== THE_HELPER);
 }
 

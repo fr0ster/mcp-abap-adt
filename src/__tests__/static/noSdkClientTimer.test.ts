@@ -16,27 +16,19 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import * as ts from 'typescript';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { repositoryRoot } from '../helpers/repoRoot';
+import { filesUnder } from '../unit/sources/helpers/repoFiles';
 
 const REPO = repositoryRoot(__dirname);
 const LIVE_ROOTS = ['src/__tests__/integration', 'src/__tests__/admin'];
 const LIVE_HELPERS = ['src/__tests__/helpers/pinServer.ts'];
 const SDK_CLIENT = '@modelcontextprotocol/sdk/client/index.js';
 
-/** Every `.ts` file under `root`, relative to the repository, `/`-separated. */
+/** Every `.ts` file under `root`, relative to the repository, `/`-separated: the shared listing (`helpers/repoFiles.ts`). */
 function sourcesUnder(root: string): string[] {
-  return fs
-    .readdirSync(path.join(REPO, root), {
-      withFileTypes: true,
-      recursive: true,
-    })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
-    .map((entry) =>
-      path
-        .relative(REPO, path.join(entry.parentPath, entry.name))
-        .split(path.sep)
-        .join('/'),
-    );
+  return filesUnder(path.join(REPO, root))
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => path.relative(REPO, file).split(path.sep).join('/'));
 }
 
 /** The `file:line` of each SDK `Client` constructed in `text`. */

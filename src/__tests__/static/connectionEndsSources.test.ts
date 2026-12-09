@@ -20,7 +20,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { repositoryRoot } from '../helpers/repoRoot';
+import { tsFiles } from '../unit/sources/helpers/failureScan';
 
 const REPO = repositoryRoot(__dirname);
 const PACKAGES = [
@@ -62,21 +63,6 @@ const COLLECTIONS = ['new Map<', 'new WeakMap<', 'new Set<', 'new WeakSet<'];
 interface Site {
   file: string;
   site: string;
-}
-
-function tsFiles(dir: string): string[] {
-  if (!fs.existsSync(dir)) return [];
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
-      out.push(...tsFiles(full));
-    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
-      out.push(full);
-    }
-  }
-  return out;
 }
 
 /** The code of a line: nothing of a comment or an import. */

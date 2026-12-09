@@ -1,8 +1,9 @@
 /**
- * The platform part of the no-regular-expression scan (the fixtures:
- * `unit/sources/noRegexOverInput.test.ts`): every git-tracked production
- * source of every package, as `git ls-files` (a process of its own) lists
- * them (`helpers/regexScan.ts`), holds no regular expression.
+ * The no-regular-expression scan over the repository, a source check (`npm
+ * run check:sources`; the fixtures: `unit/sources/noRegexOverInput.test.ts`):
+ * every production source of every package, listed in this process from what is on disk (`repoFiles.ts`: untracked
+ * files included, its skipped directories left out), holds no regular
+ * expression.
  */
 
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { describe, it } from 'node:test';
 import {
   productionSources,
   regexSitesIn,
-} from '../../sources/helpers/regexScan';
+} from '../unit/sources/helpers/regexScan';
 
 describe('no regular expression in production code', () => {
   it('scans src, scripts, tools and every package, outside tests and fixtures', () => {

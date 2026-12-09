@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { REPO } from './helpers/failureScan';
+import { REPO } from '../unit/sources/helpers/failureScan';
 import {
   eachProject,
   FORCED_BY_CONTRACT,
@@ -25,7 +25,7 @@ import {
   SINK_SLOTS,
   THROWN_READERS,
   UNKNOWN_CLASSES,
-} from './helpers/unknownSweep';
+} from '../unit/sources/helpers/unknownSweep';
 
 const FIXTURES = path.join(
   REPO,

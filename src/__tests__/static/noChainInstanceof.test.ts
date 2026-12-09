@@ -38,7 +38,7 @@ import {
   rel,
   scanProgram,
   tsFiles,
-} from './helpers/failureScan';
+} from '../unit/sources/helpers/failureScan';
 
 const PACKAGES = [
   'src',

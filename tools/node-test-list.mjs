@@ -120,7 +120,8 @@ export function walkSources(repo) {
  * The runs of their own (spec §4): `tools/separate-runs.json`, each npm
  * script's name with the test files it alone runs — the suites that
  * reach a service outside the repository (`test:install`: the npm
- * registry and installs). The runner leaves them
+ * registry and installs) and the source checks (`check:sources`: the scans
+ * of the code's text, run once in CI's static-checks). The runner leaves them
  * out of every selection that does not name them, so the unit run never
  * reaches one; the guard (`unit/runner/separateRuns.test.ts`) holds the
  * unit selection to it. A repository without the file has none.

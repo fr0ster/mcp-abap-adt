@@ -10,7 +10,8 @@
  *
  * Each fixture is a small production tree under a temporary repository,
  * read as the repository's own sources are: one refused form per case, and a
- * clean counter-example beside them.
+ * clean counter-example beside them. The guard over the repository itself is
+ * a source check of its own: `src/__tests__/static/placedFiles.test.ts`.
  */
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -19,12 +20,9 @@ import { after, describe, it } from 'node:test';
 import {
   type LocationReads,
   locationReads,
-  PLACED_LIST,
   placementFindings,
-  productionProgram,
   productionSources,
   programOver,
-  readPlaced,
   WHY,
 } from './locationReads';
 import { REPO, temporaryDir, writeAt } from './toolRuns';
@@ -75,18 +73,6 @@ const FS = "import { readdirSync, readFileSync } from 'node:fs';";
 const PATH = "import * as path from 'node:path';";
 
 describe('files production code reads beside itself', () => {
-  it('the list places exactly the files production code reads by its location', () => {
-    const { program, sources } = productionProgram(REPO);
-    const reads = locationReads(REPO, program, sources);
-    assert.deepEqual(reads.unstated, []);
-    assert.ok(reads.targets.length > 0, 'no read found');
-    assert.deepEqual(
-      placementFindings(reads, readPlaced(REPO)),
-      [],
-      `${PLACED_LIST} disagrees with the reads`,
-    );
-  });
-
   it('a read the list places passes; one it does not place, and an entry no read needs, fail', () => {
     const { reads, unstated } = scan({
       'pkg/package.json': ['{}'],

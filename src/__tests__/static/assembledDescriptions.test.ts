@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
-import { globSync } from '../../helpers/platform';
+import { globSync } from '../helpers/platform';
 
 /** The files that define tools: the handlers, and the compact sets' handlers. */
 const DEFINING = [

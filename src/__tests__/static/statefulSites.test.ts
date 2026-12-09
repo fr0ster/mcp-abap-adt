@@ -20,7 +20,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { repositoryRoot } from '../helpers/repoRoot';
+import { filesUnder } from '../unit/sources/helpers/repoFiles';
 
 const REPO = repositoryRoot(__dirname);
 const PACKAGES = [
@@ -50,22 +51,14 @@ interface Site {
   site: string;
 }
 
+/** Every source of `extension` under `dir`, tests excluded: the shared listing (`helpers/repoFiles.ts`). */
 function sourceFiles(dir: string, extension: '.ts' | '.js'): string[] {
-  if (!fs.existsSync(dir)) return [];
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
-      out.push(...sourceFiles(full, extension));
-    } else if (
-      entry.name.endsWith(extension) &&
-      !entry.name.endsWith('.d.ts')
-    ) {
-      out.push(full);
-    }
-  }
-  return out;
+  return filesUnder(dir).filter(
+    (file) =>
+      !path.relative(dir, file).split(path.sep).includes('__tests__') &&
+      file.endsWith(extension) &&
+      !file.endsWith('.d.ts'),
+  );
 }
 
 /** The code of a line: nothing of a comment or an import. */

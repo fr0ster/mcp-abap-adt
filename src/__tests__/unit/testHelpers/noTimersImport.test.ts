@@ -9,8 +9,8 @@
  * comment or a string naming the module does not count, and an `import`,
  * `export … from`, `import … = require`, `require(…)` and `import(…)` all
  * do. The scan of every production source of every root (the regex scan's
- * discovery, `git ls-files`, a process of its own) is the platform part:
- * `unit/platform/testHelpers/noTimersImport.test.ts`.
+ * discovery) is a source check of its own (`npm run check:sources`):
+ * `src/__tests__/static/noTimersImport.test.ts`.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';

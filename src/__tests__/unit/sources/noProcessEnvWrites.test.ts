@@ -7,9 +7,8 @@
  * helpers and fixtures) for every write form, on `process.env` and on its
  * aliases. Each fixture under `__fixtures__/processEnvWrites/refused` is one
  * write and must be reported; the one under `clean` must not be. The scan
- * of the repository's sources, listed by `git ls-files` (a process of its
- * own), is the platform part:
- * `unit/platform/sources/noProcessEnvWrites.test.ts`.
+ * of the repository's sources is a source check of its own
+ * (`npm run check:sources`): `src/__tests__/static/noProcessEnvWrites.test.ts`.
  */
 
 import assert from 'node:assert/strict';

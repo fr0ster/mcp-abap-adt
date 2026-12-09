@@ -19,9 +19,9 @@
  *   scripts moved to node:test (`ALLOWED_FORCE_EXIT` is empty, D27 step 11).
  *
  * The npm scripts are every package manifest's: the root's and that of each
- * package directory at the root, found on disk. The test files the runner
- * selects (`tools/run-tests.mjs --list`, a child process) are scanned in the
- * platform part: `unit/platform/sources/noRunnerTimeout.test.ts`. Each
+ * package directory at the root, found on disk. The repository's test files
+ * are scanned by a source check of its own (`npm run check:sources`):
+ * `src/__tests__/static/noRunnerTimeout.test.ts`. Each
  * fixture under `__fixtures__/runnerTimeouts/refused` is refused by its own
  * check alone; the two under `clean` by none. No regular expression: a
  * script's words are read by `scriptWords`, a source by the type checker

@@ -1,18 +1,18 @@
 /**
- * The platform part of the minified-answers scan (terse answers, decision
- * 2; the fixtures: `unit/sources/minifiedAnswers.test.ts`): no production
- * source, as `git ls-files` (a process of its own) lists them
- * (`productionSources`, `helpers/regexScan.ts`), calls `JSON.stringify` with
- * an indent, except the sites named in `INDENT_KEPT` — a log line or console
- * listing, or a file written to disk, each call named on its own
- * (`file#function#n`) with its reason.
+ * The minified-answers scan over the repository, a source check (terse
+ * answers, decision 2; `npm run check:sources`; the fixtures:
+ * `unit/sources/minifiedAnswers.test.ts`): no production source, listed in this process from what is on disk (`repoFiles.ts`: untracked
+ * files included, its skipped directories left out),
+ * calls `JSON.stringify` with an indent, except the sites named in
+ * `INDENT_KEPT` — a log line or console listing, or a file written to disk,
+ * each call named on its own (`file#function#n`) with its reason.
  */
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { REPO } from '../../sources/helpers/failureScan';
-import { indentedStringifiesIn } from '../../sources/helpers/indentedStringifyScan';
-import { productionSources } from '../../sources/helpers/regexScan';
+import { REPO } from '../unit/sources/helpers/failureScan';
+import { indentedStringifiesIn } from '../unit/sources/helpers/indentedStringifyScan';
+import { productionSources } from '../unit/sources/helpers/regexScan';
 
 /** The sites that keep an indent: none of them builds an answer. */
 const INDENT_KEPT: Readonly<Record<string, string>> = {

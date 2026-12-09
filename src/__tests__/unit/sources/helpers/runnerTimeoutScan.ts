@@ -1,6 +1,6 @@
 /**
  * The no-timeout scan's reading (`noRunnerTimeout.test.ts`, the fixtures;
- * `platform/sources/noRunnerTimeout.test.ts`, the repository's selected test
+ * `src/__tests__/static/noRunnerTimeout.test.ts`, the repository's test
  * files): an npm script's words, read by `scriptWords` in plain code, and a
  * node:test file's `{ timeout }`, read with the TypeScript type checker over
  * a program of those files.

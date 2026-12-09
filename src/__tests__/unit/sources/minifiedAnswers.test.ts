@@ -6,9 +6,9 @@
  * `__fixtures__/indentedStringify/refused` is one indenting call and must be
  * reported; the one under `clean` must not be. The scan of every production
  * source (`productionSources`: `src`, `scripts`, `tools` and every
- * package's sources, outside tests and fixtures, listed by `git ls-files`, a
- * process of its own) and the allowlist are the platform part:
- * `unit/platform/sources/minifiedAnswers.test.ts`.
+ * package's sources, outside tests and fixtures) and the allowlist are a
+ * source check of its own (`npm run check:sources`):
+ * `src/__tests__/static/minifiedAnswers.test.ts`.
  */
 
 import assert from 'node:assert/strict';

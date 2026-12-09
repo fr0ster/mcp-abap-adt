@@ -1128,6 +1128,33 @@ class Acceptor {
               );
         };
         const items = (from: number) => this.#star(from, item);
+        if (list.columnsFrom !== undefined) {
+          // Each answer names its columns: the header states them, and
+          // every row has exactly as many cells as that header.
+          const headed = (from: number, some: boolean) => {
+            const first = this.#lines[from];
+            if (first === undefined || first.startsWith('#')) {
+              return new Set<number>();
+            }
+            const width = cellsOf(first).length;
+            const rows = this.#star(from + 1, (one) =>
+              this.#line(
+                one,
+                (line) => this.#cells(line, own)?.length === width,
+              ),
+            );
+            if (some) rows.delete(from + 1);
+            return rows;
+          };
+          const ends = new Set<number>();
+          for (const from of heading(at)) {
+            if (list.header === 'when-rows') ends.add(from);
+            for (const end of headed(from, list.header === 'when-rows')) {
+              ends.add(end);
+            }
+          }
+          return ends;
+        }
         if (list.header === 'always') {
           return this.#sequence(at, [heading, header, items]);
         }
@@ -1402,6 +1429,18 @@ describe('the acceptor refuses what the declared listing does not write', () => 
   ] as const) {
     it(`a flat row is read as the writer writes it: ${what}`, () => {
       assert.ok(new Acceptor(text).accepts(mainPrograms()));
+    });
+  }
+
+  for (const [what, text] of [
+    ['a row with fewer cells than its header', 'A\tB\nx'],
+    ['a row with more cells than its header', 'A\nx\ty'],
+  ] as const) {
+    it(`a data listing is refused: ${what}`, () => {
+      const [mode] = listingOf('GetSqlQuery')?.modes ?? [];
+      assert.ok(mode !== undefined);
+      assert.equal(new Acceptor(text).accepts(mode.listing), false);
+      assert.ok(new Acceptor('A\tB\nx\ty').accepts(mode.listing));
     });
   }
 

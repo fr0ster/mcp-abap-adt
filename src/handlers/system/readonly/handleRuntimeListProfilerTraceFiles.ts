@@ -10,6 +10,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   answered,
+  declared,
   entries,
   formatted,
   headShape,
@@ -111,7 +112,7 @@ function mediumEntry(entry: IAbapTraceEntry) {
 const TRACE_READINGS: ListDetailTable<string | object> = {
   terse: written(profilerTraceEntries, (entries: IAbapTraceEntry[]) =>
     writeListing({
-      declaration: TRACE_FILES_DECLARATION,
+      declaration: TOOL_DEFINITION.listing[declared],
       heads: [{ head: 'count', value: String(entries.length) }],
       reading: { entries },
     }),

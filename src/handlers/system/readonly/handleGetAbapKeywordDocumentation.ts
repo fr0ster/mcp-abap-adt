@@ -43,6 +43,7 @@ import {
   about,
   answered,
   type DetailTable,
+  declared,
   headShape,
   type LevelReading,
   type RowSchemas,
@@ -219,7 +220,7 @@ const DOCU_READINGS: DetailTable<string | IDocuPage> = (() => {
   };
   const listed = written(pageOf, (page: IDocuPage | undefined) =>
     writeListing({
-      declaration: DOCU_DECLARATION,
+      declaration: TOOL_DEFINITION.listing[declared],
       heads:
         page === undefined
           ? []

@@ -30,6 +30,7 @@ import {
   asContentResult,
   asTextResult,
   type Column,
+  declared,
   entries,
   kinds,
   type ListAnswerTable,
@@ -294,7 +295,7 @@ const DESCRIBE_ANSWERS: ListAnswerTable<readonly DescribedItem[], McpResult> = {
   terse: (items) =>
     asTextResult(
       writeListing({
-        declaration: DESCRIBED_DECLARATION,
+        declaration: TOOL_DEFINITION.listing[declared],
         heads: [],
         reading: { lines: describedLines(items) },
       }),

@@ -8,6 +8,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   answered,
+  declared,
   entries,
   formatted,
   headShape,
@@ -140,7 +141,7 @@ function mainProgramReadings(
   return {
     terse: written(programsOf, (programs: MainProgram[]) =>
       writeListing({
-        declaration: MAIN_PROGRAMS_DECLARATION,
+        declaration: TOOL_DEFINITION.listing[declared],
         heads: [{ head: 'include', value: includeName }],
         reading: { programs },
       }),

@@ -17,16 +17,22 @@ import { type Line, renderLines } from './complete';
 import type { DetailLevel, ListAnswerTable } from './levels';
 
 /** Only this module mints a written answer. */
+import type { ListedMark } from './toolListing';
+
 const mint: unique symbol = Symbol('written');
 
 /**
  * An answer a listing writer wrote from the reading's own lists, complete
  * by construction. Only the writers below make one: its constructor takes
- * a token this module does not export.
+ * a token this module does not export. `M` marks a medium listing
+ * (`writeMediumListing`): a declaration no tool's listing states, so a
+ * terse answer — typed `Written<A>`, `M` false — refuses it.
  */
-export class Written<A> {
+export class Written<A, M extends boolean = false> {
   /** Makes the type nominal: a plain `{ answer }` is no written answer. */
   readonly #written = true;
+  /** A phantom: whether the answer is a medium listing; never set. */
+  declare readonly medium?: M;
 
   constructor(
     token: typeof mint,
@@ -1236,7 +1242,8 @@ export interface DeclarationShape {
  * and the reading.
  */
 export interface Listing<R, L extends string> {
-  readonly declaration: ListingDeclaration<R, L>;
+  /** A declaration a tool's listing holds (`[declared]`): no other is written. */
+  readonly declaration: ListingDeclaration<R, L> & ListedMark;
   readonly heads: readonly Head<NoInfer<L>>[];
   readonly reading: R;
 }
@@ -1263,7 +1270,11 @@ export function writeListing<R, L extends string = never>(
 }
 
 /** A listing's lines: its heads, a tree's root row, then every list of the reading. */
-function listingLines<R, L extends string>(listing: Listing<R, L>): Line[] {
+function listingLines<R, L extends string>(listing: {
+  readonly declaration: ListingDeclaration<R, L>;
+  readonly heads: readonly Head<L>[];
+  readonly reading: R;
+}): Line[] {
   const { declaration } = listing;
   const lines: Line[] = [...listing.heads];
   if (declaration.title !== undefined) {
@@ -1288,12 +1299,27 @@ function listingLines<R, L extends string>(listing: Listing<R, L>): Line[] {
 }
 
 /**
+ * A medium answer written by the listing writer from a declaration no
+ * tool's listing states (the listing data is the terse answer's): typed
+ * medium, so no terse answer can be one.
+ */
+export function writeMediumListing<R, L extends string = never>(listing: {
+  readonly declaration: ListingDeclaration<R, L>;
+  readonly heads: readonly Head<NoInfer<L>>[];
+  readonly reading: R;
+}): Written<string, true> {
+  return new Written<string, true>(mint, renderLines(listingLines(listing)));
+}
+
+/**
  * The answer of a listing whose reading holds nothing: the one line its
  * declaration states for it.
  */
-export function writeEmpty(declaration: {
-  readonly empty: NonNullable<ListingDeclaration<never, never>['empty']>;
-}): Written<string> {
+export function writeEmpty(
+  declaration: {
+    readonly empty: NonNullable<ListingDeclaration<never, never>['empty']>;
+  } & ListedMark,
+): Written<string> {
   return new Written(mint, renderLines([{ title: declaration.empty }]));
 }
 
@@ -1754,7 +1780,7 @@ export function values<I, K extends string, V>(
  */
 export function writtenValues<I, K extends string, V>(
   key: K,
-  value: (item: I) => Written<V>,
+  value: (item: I) => Written<V, boolean>,
 ): JsonBound<Holding<K, I>, K, readonly V[], SchemaKeys<I>> {
   return {
     [binding]: true,
@@ -1875,7 +1901,7 @@ export function asContentResult(
  */
 export function shownBeside<E extends object, A>(
   extra: E,
-  shown: Written<A> | undefined,
+  shown: Written<A, boolean> | undefined,
 ): Written<E & { readonly shown: A | undefined }> {
   return new Written(mint, { ...extra, shown: shown?.answer });
 }
@@ -1888,7 +1914,7 @@ export function shownBeside<E extends object, A>(
 export function listWrittenAt<V, A>(
   table: ListAnswerTable<V, A>,
   detail: DetailLevel,
-): (value: V) => Written<A> {
+): (value: V) => Written<A, boolean> {
   if (detail === 'terse') return table.terse;
   if (detail === 'medium') return table.medium;
   const level = table[detail];

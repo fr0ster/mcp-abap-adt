@@ -6,28 +6,35 @@
  * admits no other head when that is all it declares (#465). Parts by kind:
  * a part made for one kind does not compile in another's place, and a part
  * that leaves a list of its arm unwritten does not compile. A part declared
- * to open with a head does not compile without it first.
+ * to open with a head does not compile without it first. A writer takes
+ * only a declaration a tool's listing holds (`[declared]`): a hand-built or
+ * plain one does not compile, and a medium listing (`writeMediumListing`)
+ * is refused where a terse answer is due.
  */
 import {
   byListing,
   headShape,
+  type ListAnswerTable,
   marks,
   opensWith,
   partsByKind,
   partsOf,
   sections,
+  writeEmpty,
   writeListing,
+  writeMediumListing,
 } from '../../lib/detail';
 import {
   FINDINGS_LISTS,
   findingsText,
   PRIORITY_HEAD,
 } from '../../lib/strategies/atcFindings';
+import { listed } from '../helpers/listedDeclaration';
 
 const EMPTY = { heads: [], lists: {} } as const;
 
 writeListing({
-  declaration: EMPTY,
+  declaration: listed(EMPTY),
   // @ts-expect-error no head is declared: `unexpected` is none of them.
   heads: [{ head: 'unexpected' }],
   reading: {},
@@ -44,7 +51,7 @@ export const SECTIONED = sections(
 );
 
 findingsText(
-  { heads: [PRIORITY_HEAD], lists: FINDINGS_LISTS },
+  listed({ heads: [PRIORITY_HEAD], lists: FINDINGS_LISTS }),
   // @ts-expect-error only the priority head is declared, and it is the writer's.
   [{ head: 'unexpected' }],
   {},
@@ -53,7 +60,7 @@ findingsText(
 
 findingsText(
   // @ts-expect-error the priority head the writer always writes is not declared.
-  { heads: [], lists: FINDINGS_LISTS },
+  listed({ heads: [], lists: FINDINGS_LISTS }),
   [],
   {},
   [],
@@ -146,3 +153,31 @@ export const NOT_OPENED = partsOf(
   byListing(MARKS, () => []),
   OPENING,
 );
+
+writeListing({
+  // @ts-expect-error a plain declaration is no tool's listing's: not written.
+  declaration: EMPTY,
+  heads: [],
+  reading: {},
+});
+
+// @ts-expect-error a hand-built object is no declaration a listing holds.
+writeEmpty({ empty: 'No nodes found in object structure response.' });
+
+findingsText(
+  // @ts-expect-error a plain findings declaration is no tool's listing's.
+  { heads: [PRIORITY_HEAD], lists: FINDINGS_LISTS },
+  [],
+  {},
+  [],
+);
+
+export const MEDIUM_AS_TERSE: ListAnswerTable<object, string> = {
+  terse: () =>
+    // @ts-expect-error a medium listing states no tool's listing: no terse answer.
+    writeMediumListing({ declaration: EMPTY, heads: [], reading: {} }),
+  medium: () =>
+    writeMediumListing({ declaration: EMPTY, heads: [], reading: {} }),
+  full: () => '',
+  raw: () => '',
+};

@@ -18,6 +18,7 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
   about,
+  declared,
   headShape,
   listAnswerAt,
   omitting,
@@ -190,7 +191,7 @@ export async function handleReadTransportActionLog(
       terse: (reading: AdtReading<XmlRead>) => {
         const entries = entriesOf(reading.value);
         return writeListing({
-          declaration: ACTION_LOG_DECLARATION,
+          declaration: TOOL_DEFINITION.listing[declared],
           heads: [
             { head: 'transport', value: args.transport_number },
             {

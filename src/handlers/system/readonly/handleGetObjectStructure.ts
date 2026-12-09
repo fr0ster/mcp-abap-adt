@@ -3,12 +3,14 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   bullets,
+  declared,
   listAnswerAt,
   type RowSchemas,
   toolListing,
   type Written,
   writeEmpty,
   writeListing,
+  writeMediumListing,
 } from '../../../lib/detail';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
 /**
@@ -81,7 +83,7 @@ interface FlatObjectStructureNode {
   isfolder: boolean;
 }
 
-interface ObjectStructureTreeNode {
+export interface ObjectStructureTreeNode {
   objecttype?: string | undefined;
   objectname?: string | undefined;
   description?: string | undefined;
@@ -288,17 +290,33 @@ export function objectStructureLists(
 function completeTreeText(
   value: XmlRead,
   root: { objecttype: string; objectname: string },
-  withOwner: boolean,
 ): Written<string> {
   assertObjectStructurePresent(value);
   const nodes = flatNodesOf(value);
-  if (nodes.length === 0) {
-    return writeEmpty(OBJECT_STRUCTURE_DECLARATION);
-  }
+  const declaration = TOOL_DEFINITION.listing[declared];
+  if (nodes.length === 0) return writeEmpty(declaration);
   return writeListing({
-    declaration: withOwner
-      ? OBJECT_STRUCTURE_OWNED_DECLARATION
-      : OBJECT_STRUCTURE_DECLARATION,
+    declaration,
+    heads: [],
+    reading: { tree: buildNestedTree(nodes, root) },
+  });
+}
+
+/**
+ * {@link completeTreeText} at medium: each node named with its owner — a
+ * declaration the tool's listing does not state, so written as medium.
+ */
+function ownedTreeText(
+  value: XmlRead,
+  root: { objecttype: string; objectname: string },
+): Written<string, boolean> {
+  assertObjectStructurePresent(value);
+  const nodes = flatNodesOf(value);
+  if (nodes.length === 0) {
+    return writeEmpty(TOOL_DEFINITION.listing[declared]);
+  }
+  return writeMediumListing({
+    declaration: OBJECT_STRUCTURE_OWNED_DECLARATION,
     heads: [],
     reading: { tree: buildNestedTree(nodes, root) },
   });
@@ -337,8 +355,8 @@ export async function handleGetObjectStructure(
   // parse; raw the document.
   const shown = listAnswerAt<AdtReading<XmlRead>, XmlRead | string>(
     {
-      terse: (reading) => completeTreeText(reading.value, root, false),
-      medium: (reading) => completeTreeText(reading.value, root, true),
+      terse: (reading) => completeTreeText(reading.value, root),
+      medium: (reading) => ownedTreeText(reading.value, root),
       full: (reading) => reading.value ?? reading.raw,
       raw: (reading) => reading.raw,
     },

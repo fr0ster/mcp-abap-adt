@@ -13,6 +13,7 @@ import {
   type WhereUsedRow,
   whereUsedRows,
 } from '../../../lib/strategies/whereUsedList';
+import { listed } from '../../helpers/listedDeclaration';
 
 interface Item {
   readonly type: string;
@@ -42,7 +43,7 @@ const rowCount = (text: string) =>
 describe('a terse list of 200,000 items', () => {
   it('gathered under their group, each written', () => {
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [headShape('total', 'a test head')],
         lists: {
           items: rows('items', {
@@ -58,7 +59,7 @@ describe('a terse list of 200,000 items', () => {
             ],
           }),
         },
-      },
+      }),
       heads: [{ head: 'total', value: String(COUNT) }],
       reading: { items },
     }).answer;
@@ -68,7 +69,7 @@ describe('a terse list of 200,000 items', () => {
 
   it('in runs of their group, each written', () => {
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           items: rows('items', {
@@ -84,7 +85,7 @@ describe('a terse list of 200,000 items', () => {
             ],
           }),
         },
-      },
+      }),
       heads: [],
       reading: { items },
     }).answer;
@@ -93,13 +94,13 @@ describe('a terse list of 200,000 items', () => {
 
   it('under a tree root, each written', () => {
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: { items: rows('items', { columns, header: 'none' }) },
         root: {
           columns: [{ name: 'name', cell: (r: { name: string }) => r.name }],
         },
-      },
+      }),
       heads: [],
       reading: { name: 'ROOT', items },
     }).answer;
@@ -117,10 +118,10 @@ describe('a terse list of 200,000 items', () => {
       }),
     );
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [headShape('total', 'a test head')],
         lists: WHERE_USED_LISTS,
-      },
+      }),
       heads: [{ head: 'total', value: String(COUNT) }],
       reading: { totalReferences: COUNT, references },
     }).answer;
@@ -160,10 +161,10 @@ describe('a terse list of 200,000 items', () => {
     );
     const shown = whereUsedRows({ totalReferences: USAGES, references });
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [headShape('total', 'a test head')],
         lists: WHERE_USED_LISTS,
-      },
+      }),
       heads: [{ head: 'total', value: String(USAGES) }],
       reading: shown,
     }).answer;
@@ -172,7 +173,7 @@ describe('a terse list of 200,000 items', () => {
     // The same usages with the class's type and name on every row and no
     // `# in` line: the shape the grouping replaced.
     const perRow = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [headShape('total', 'a test head')],
         lists: {
           references: rows('references', {
@@ -206,7 +207,7 @@ describe('a terse list of 200,000 items', () => {
             ],
           }),
         },
-      },
+      }),
       heads: [{ head: 'total', value: String(USAGES) }],
       reading: shown,
     }).answer;

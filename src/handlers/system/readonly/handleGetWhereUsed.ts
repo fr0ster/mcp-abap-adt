@@ -65,6 +65,7 @@ import {
   asTextResult,
   byListing,
   type DetailLevel,
+  declared,
   entries,
   type Head,
   headShape,
@@ -427,26 +428,26 @@ const WHERE_USED_LIST_CALL_DECLARATION = {
 
 export const TOOL_DEFINITION = {
   name: 'GetWhereUsed',
-  listing: listingModes([
-    {
+  listing: listingModes({
+    whereUsed: {
       when: [
         { argument: 'objects', stated: false },
         { argument: 'in_object', given: false },
       ],
-      listing: terseListing(WHERE_USED_DECLARATION),
+      declaration: WHERE_USED_DECLARATION,
     },
-    {
+    whereUsedInObject: {
       when: [
         { argument: 'objects', stated: false },
         { argument: 'in_object', given: true },
       ],
-      listing: terseListing(WHERE_USED_IN_OBJECT_DECLARATION),
+      declaration: WHERE_USED_IN_OBJECT_DECLARATION,
     },
-    {
+    whereUsedListCall: {
       when: [{ argument: 'objects', stated: true }],
-      listing: terseListing(WHERE_USED_LIST_CALL_DECLARATION),
+      declaration: WHERE_USED_LIST_CALL_DECLARATION,
     },
-  ]),
+  }),
   outputSchema: WhereUsedSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
@@ -889,7 +890,7 @@ function whereUsedListing(
   counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
 ): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_HEADS>> {
   return {
-    declaration: WHERE_USED_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared].whereUsed,
     heads: [
       { head: 'total' as const, value: String(result.totalReferences) },
       ...counts,
@@ -911,7 +912,7 @@ function inObjectListing(
   counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
 ): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_IN_OBJECT_HEADS>> {
   return {
-    declaration: WHERE_USED_IN_OBJECT_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared].whereUsedInObject,
     heads: [
       { head: 'total' as const, value: String(result.totalReferences) },
       {
@@ -1516,7 +1517,7 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
   // its `# object` line, its usages as its own terse listing, a failure as
   // one escaped `# error` line — a name cannot add a row.
   const text = writeListing({
-    declaration: WHERE_USED_LIST_CALL_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared].whereUsedListCall,
     heads: [],
     reading: {
       answered: results.map((result, i): AnsweredObject => {
@@ -1535,7 +1536,7 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
 }
 
 /** One object of a list call: what was asked, its answer, and its read when answered. */
-interface AnsweredObject {
+export interface AnsweredObject {
   readonly asked: ListOf['objects'][number] | undefined;
   readonly answer: JsonValue;
   readonly read: WhereUsedRows | undefined;

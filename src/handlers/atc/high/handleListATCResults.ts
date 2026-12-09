@@ -11,6 +11,7 @@ import { runParts } from '../../../lib/description/runs';
 import {
   about,
   type Column,
+  declared,
   headShape,
   type ListAnswerTable,
   listAnswerAt,
@@ -177,7 +178,7 @@ const RESULTS_ANSWERS: ListAnswerTable<string, string | object> = {
   terse: (document) => {
     const reading = parseAtcResultList(document);
     return writeListing({
-      declaration: ATC_RESULTS_DECLARATION,
+      declaration: TOOL_DEFINITION.listing[declared],
       heads: [{ head: 'count', value: String(reading.results.length) }],
       reading,
     });

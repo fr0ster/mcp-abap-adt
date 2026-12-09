@@ -1,6 +1,6 @@
 import {
   compactDumpListSchema,
-  listingModes,
+  routedModes,
   toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
@@ -17,7 +17,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription(FEED_PAGE_PARTS),
   inputSchema: compactDumpListSchema,
   // One page of one feed, written as RuntimeListFeeds writes that feed.
-  listing: listingModes(
+  listing: routedModes(
     (['dumps', 'system_messages', 'gateway_errors'] as const).map((feed) => ({
       when: [{ argument: 'feed_type', equals: feed, default: 'dumps' }],
       listing: FEED_LISTINGS[feed],

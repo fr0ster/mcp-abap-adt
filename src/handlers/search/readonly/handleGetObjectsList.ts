@@ -9,6 +9,7 @@ import {
 import {
   about,
   byListing,
+  declared,
   entries,
   type Head,
   headShape,
@@ -252,16 +253,16 @@ const OBJECTS_LIST_LIST_CALL_DECLARATION = {
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectsList',
-  listing: listingModes([
-    {
+  listing: listingModes({
+    objectsList: {
       when: [{ argument: 'objects', stated: false }],
-      listing: terseListing(OBJECTS_LIST_DECLARATION),
+      declaration: OBJECTS_LIST_DECLARATION,
     },
-    {
+    objectsListListCall: {
       when: [{ argument: 'objects', stated: true }],
-      listing: terseListing(OBJECTS_LIST_LIST_CALL_DECLARATION),
+      declaration: OBJECTS_LIST_LIST_CALL_DECLARATION,
     },
-  ]),
+  }),
   available_in: ['onprem', 'cloud'] as const,
   ...onEveryVariant(
     toolDescription({
@@ -651,7 +652,7 @@ function parentListing(
   list: ParentList,
 ): Listing<ParentList, LabelOf<typeof OBJECTS_LIST_HEADS>> {
   return {
-    declaration: OBJECTS_LIST_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared].objectsList,
     heads: [
       {
         head: 'parent',
@@ -996,7 +997,7 @@ type ParentOutcome =
 /** What a list call answers from: each parent's outcome, and its level's answer. */
 interface ParentLists {
   readonly outcomes: readonly ParentOutcome[];
-  readonly shown: (list: ParentList) => Written<string | object>;
+  readonly shown: (list: ParentList) => Written<string | object, boolean>;
 }
 
 /** A list call's entries. */
@@ -1017,7 +1018,7 @@ const jsonParents = ({ outcomes, shown }: ParentLists) =>
 const PARENT_LISTS: ListAnswerTable<ParentLists, string | object> = {
   terse: ({ outcomes }) =>
     writeListing({
-      declaration: OBJECTS_LIST_LIST_CALL_DECLARATION,
+      declaration: TOOL_DEFINITION.listing[declared].objectsListListCall,
       heads: [],
       reading: { outcomes },
     }),

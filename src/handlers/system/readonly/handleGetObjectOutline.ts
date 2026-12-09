@@ -40,7 +40,9 @@ import {
   about,
   answerAt,
   type Column,
+  declared,
   entries,
+  family,
   headShape,
   type JsonSchemas,
   type ListAnswerTable,
@@ -118,12 +120,13 @@ export const OUTLINE_HEADS = [
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectOutline',
-  listing: listingModes([
-    {
+  listing: listingModes({
+    outline: {
       when: [{ argument: 'view', given: false }],
-      listing: terseListing(outlineDeclaration(undefined)),
+      // The tool's listing states no source value: none is shown.
+      declaration: family(outlineDeclaration, undefined),
     },
-  ]),
+  }),
   outputSchema: GetObjectOutlineSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
@@ -151,7 +154,7 @@ interface AnsweredLink {
 }
 
 /** A component as answered, its children in document order. */
-interface AnsweredComponent {
+export interface AnsweredComponent {
   name: string;
   type: string;
   visibility?: string;
@@ -394,7 +397,7 @@ function outlineAnswers(
       if (root === undefined) return writeWhole({ document });
       const source = definitionOf(root)?.source;
       return writeListing({
-        declaration: outlineDeclaration(source),
+        declaration: TOOL_DEFINITION.listing[declared].outline(source),
         heads: [
           { head: 'object' as const, value: `${objectType} ${objectName}` },
           ...(source === undefined

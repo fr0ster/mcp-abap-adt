@@ -39,6 +39,7 @@ import { createAdtClient } from '../../../lib/clients';
 import {
   about,
   answered,
+  declared,
   entries,
   fullLevel,
   headShape,
@@ -167,7 +168,7 @@ function transportRows(
 ): Written<string> {
   const incomplete = list.incompleteEntries ?? [];
   return writeListing({
-    declaration: TRANSPORT_OBJECTS_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared],
     heads: [
       { head: 'transport', value: transportNumber },
       { head: 'count', value: String(list.entries.length + incomplete.length) },

@@ -51,6 +51,7 @@ import {
   byListing,
   type Column,
   type DetailLevel,
+  declared,
   entries,
   type Head,
   headShape,
@@ -227,16 +228,16 @@ const INCLUDES_LIST_CALL_DECLARATION = {
 
 export const TOOL_DEFINITION = {
   name: 'GetIncludesList',
-  listing: listingModes([
-    {
+  listing: listingModes({
+    includes: {
       when: [{ argument: 'objects', stated: false }],
-      listing: terseListing(INCLUDES_DECLARATION),
+      declaration: INCLUDES_DECLARATION,
     },
-    {
+    includesListCall: {
       when: [{ argument: 'objects', stated: true }],
-      listing: terseListing(INCLUDES_LIST_CALL_DECLARATION),
+      declaration: INCLUDES_LIST_CALL_DECLARATION,
     },
-  ]),
+  }),
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
     description: toolDescription({
@@ -507,7 +508,7 @@ function readAnswer(shown: IncludesShown, read: IncludesRead): McpResult {
 const includesListing = (
   read: IncludesRead,
 ): Listing<IncludesRead, LabelOf<typeof INCLUDES_HEADS>> => ({
-  declaration: INCLUDES_DECLARATION,
+  declaration: TOOL_DEFINITION.listing[declared].includes,
   heads: [{ head: 'object', value: `${read.object_type} ${read.object_name}` }],
   reading: read,
 });
@@ -1207,7 +1208,7 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
   // escaped `# object` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
-    declaration: INCLUDES_LIST_CALL_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared].includesListCall,
     heads: [],
     reading: {
       answered: results.map((result, i) => ({

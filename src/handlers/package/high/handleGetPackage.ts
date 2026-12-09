@@ -4,6 +4,7 @@ import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
+  declared,
   entries,
   type Head,
   headShape,
@@ -155,7 +156,7 @@ function packageAnswers(
     terse: (document: string) => {
       const read = packageDetails(document);
       return writeListing({
-        declaration: PACKAGE_DECLARATION,
+        declaration: TOOL_DEFINITION.listing[declared],
         heads: packageHeads(packageName, read),
         reading: read,
       });

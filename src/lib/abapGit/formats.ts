@@ -33,6 +33,7 @@ import * as z from 'zod';
 import {
   about,
   type Column,
+  declared,
   entries,
   headShape,
   jsonText,
@@ -45,6 +46,7 @@ import {
   within,
   writeJson,
   writeListing,
+  writeMediumListing,
 } from '../detail';
 import { levelWords } from '../strategies/detail';
 
@@ -63,7 +65,7 @@ export const ABAPGIT_DETAIL_SHAPE = {
 /** A table whose `raw` writes as `full`: no abapGit tool offers `raw`. */
 function table<V>(formats: {
   readonly terse: (value: V) => Written<string>;
-  readonly medium: (value: V) => Written<string>;
+  readonly medium: (value: V) => Written<string, boolean>;
   readonly full: (value: V) => string;
 }): ListAnswerTable<V, string> {
   return { ...formats, raw: formats.full };
@@ -147,12 +149,12 @@ export const REPOS_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declaration: REPOS_TERSE_DECLARATION,
+      declaration: REPOS_LISTING[declared],
       heads: [],
       reading: value.facts,
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
       declaration: { heads: [], lists: REPOS_MEDIUM },
       heads: [],
       reading: value.facts,
@@ -240,12 +242,12 @@ export const EXTERNAL_REPO_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declaration: EXTERNAL_REPO_TERSE_DECLARATION,
+      declaration: EXTERNAL_REPO_LISTING[declared],
       heads: accessMode(value.facts),
       reading: value.facts,
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
       declaration: { heads: ACCESS_MODE_HEADS, lists: EXTERNAL_REPO_MEDIUM },
       heads: accessMode(value.facts),
       reading: value.facts,
@@ -319,12 +321,12 @@ export const BRANCH_INFO_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declaration: BRANCH_INFO_TERSE_DECLARATION,
+      declaration: BRANCH_INFO_LISTING[declared],
       heads: accessMode(value.facts),
       reading: value.facts,
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
       declaration: { heads: ACCESS_MODE_HEADS, lists: BRANCH_INFO_MEDIUM },
       heads: accessMode(value.facts),
       reading: value.facts,
@@ -391,12 +393,12 @@ export const MODIFIED_OBJECTS_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declaration: MODIFIED_TERSE_DECLARATION,
+      declaration: MODIFIED_LISTING[declared],
       heads: [],
       reading: value.facts,
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
       declaration: { heads: [], lists: MODIFIED_MEDIUM },
       heads: [],
       reading: value.facts,
@@ -550,12 +552,12 @@ export const STAGING_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declaration: STAGING_TERSE_DECLARATION,
+      declaration: STAGING_LISTING[declared],
       heads: people(value.facts),
       reading: stagingRows(value.facts),
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
       declaration: { heads: STAGING_HEADS, lists: STAGING_MEDIUM },
       heads: people(value.facts),
       reading: stagingRows(value.facts),
@@ -621,12 +623,12 @@ export const RUN_LOG_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
-      declaration: RUN_LOG_TERSE_DECLARATION,
+      declaration: RUN_LOG_LISTING[declared],
       heads: [],
       reading: value.facts,
     }),
   medium: (value) =>
-    writeListing({
+    writeMediumListing({
       declaration: { heads: [], lists: RUN_LOG_MEDIUM },
       heads: [],
       reading: value.facts,

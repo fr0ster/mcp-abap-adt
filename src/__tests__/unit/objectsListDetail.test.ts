@@ -22,6 +22,7 @@ import {
 } from '../../lib/batch/availability';
 import { listAnswerAt, writeListing } from '../../lib/detail';
 import { declareSystemKind } from '../../lib/systemKind';
+import { listed } from '../helpers/listedDeclaration';
 import { recordingConnection } from '../helpers/recordingConnection';
 
 const LEVEL =
@@ -431,7 +432,7 @@ describe('GetObjectsList detail', () => {
       METADATA_ERROR: error,
     };
     const text = writeListing({
-      declaration: { heads: [], lists: OBJECTS_LIST_LISTS },
+      declaration: listed({ heads: [], lists: OBJECTS_LIST_LISTS }),
       heads: [],
       reading: {
         parent_name: 'ZFG',

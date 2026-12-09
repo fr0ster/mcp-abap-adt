@@ -12,6 +12,7 @@ import {
   about,
   answered,
   type DetailTable,
+  declared,
   formatted,
   headShape,
   type ListDetailTable,
@@ -218,7 +219,7 @@ export function detailKindOf(entry: IGatewayErrorEntry): string {
 /** The list at terse: a TSV row per error. */
 function terseErrors(errors: readonly IGatewayErrorEntry[]): Written<string> {
   return writeListing({
-    declaration: GATEWAY_ERRORS_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared],
     heads: [{ head: 'count', value: String(errors.length) }],
     reading: { errors },
   });

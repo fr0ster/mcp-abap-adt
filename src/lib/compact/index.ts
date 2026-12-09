@@ -31,7 +31,11 @@ export {
   toolDescription,
 } from '../description/index.js';
 /** A compact tool's listing: each routed target's, selected by the argument that routes it. */
-export { listingModes, routedListing } from '../detail/toolListing.js';
+export {
+  listingModes,
+  routedListing,
+  routedModes,
+} from '../detail/toolListing.js';
 export { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes.js';
 export type { ReadVersion } from '../handlers/readVersion.js';
 export { isJsonObject, type JsonValue, jsonAt } from '../json.js';

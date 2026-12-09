@@ -36,6 +36,7 @@ import {
   writeListing,
   writeWhole,
 } from '../../../lib/detail';
+import { listed } from '../../helpers/listedDeclaration';
 
 interface Obj {
   readonly type: string;
@@ -84,10 +85,10 @@ describe('writeListing: every item of every list, by construction', () => {
     it(`${count} objects and ${missing} nodes not loaded: one line each`, () => {
       const reading = readingOf(count, missing);
       const text = writeListing({
-        declaration: {
+        declaration: listed({
           heads: [headShape('package', 'a test head')],
           lists: { objects, notLoaded },
-        },
+        }),
         heads: [{ head: 'package', value: reading.name }],
         reading,
       }).answer;
@@ -109,7 +110,7 @@ describe('writeListing: every item of every list, by construction', () => {
   it('gathered groups: every item under its value, values in first-appearance order', () => {
     const reading = readingOf(5, 0);
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           objects: rows('objects', {
@@ -126,7 +127,7 @@ describe('writeListing: every item of every list, by construction', () => {
           }),
           notLoaded,
         },
-      },
+      }),
       heads: [],
       reading,
     }).answer;
@@ -160,7 +161,7 @@ describe('writeListing: every item of every list, by construction', () => {
       ],
     };
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           entries: rows('entries', {
@@ -182,7 +183,7 @@ describe('writeListing: every item of every list, by construction', () => {
             ],
           }),
         },
-      },
+      }),
       heads: [],
       reading,
     }).answer;
@@ -207,11 +208,11 @@ describe('writeListing: every item of every list, by construction', () => {
       }),
     };
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: tree,
         root: { columns: [{ name: 'name', cell: (n: N) => n.name }] },
-      },
+      }),
       heads: [],
       reading: {
         name: 'ROOT',
@@ -240,7 +241,7 @@ describe('writeListing: every item of every list, by construction', () => {
       ],
     };
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           parts: kinds<Part, 'parts', 'kind', 'asked'>('parts', 'kind', {
@@ -260,13 +261,13 @@ describe('writeListing: every item of every list, by construction', () => {
             },
           }),
         },
-      },
+      }),
       heads: [],
       reading,
     }).answer;
     assert.equal(text, '# asked A\na1\na2\n# error\tB');
     const sectioned = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           parts: sections(
@@ -281,7 +282,7 @@ describe('writeListing: every item of every list, by construction', () => {
             [headShape('asked', 'the part asked')],
           ),
         },
-      },
+      }),
       heads: [],
       reading,
     }).answer;
@@ -845,7 +846,7 @@ describe('nested listings, conditional cells, JSON trees', () => {
   it('parts: each part its heads, then its own nested listing', () => {
     type Asked = { readonly name: string; readonly tree?: N | undefined };
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           asked: partsOf(
@@ -859,7 +860,7 @@ describe('nested listings, conditional cells, JSON trees', () => {
             [headShape('asked', 'the part asked')],
           ),
         },
-      },
+      }),
       heads: [],
       reading: {
         asked: [
@@ -906,7 +907,7 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
   };
   it('rows: every item visited, only the omitted kind writes no row', () => {
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           refs: rows('refs', {
@@ -920,7 +921,7 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
             ),
           }),
         },
-      },
+      }),
       heads: [],
       reading,
     }).answer;
@@ -938,7 +939,7 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
       ],
     };
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           refs: kinds<K, 'refs', 'kind'>('refs', 'kind', {
@@ -946,7 +947,7 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
             usage: { mark: 'ref', words: (r: K) => [r.name] },
           }),
         },
-      },
+      }),
       heads: [],
       reading: kinded,
     }).answer;
@@ -1006,7 +1007,7 @@ describe('parts by kind: each part written by its own kind', () => {
 
   it('writes each part by its kind, a failed one by its heads alone', () => {
     const text = writeListing({
-      declaration,
+      declaration: listed(declaration),
       heads: [],
       reading: {
         parts: [

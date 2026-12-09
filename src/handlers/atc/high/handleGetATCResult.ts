@@ -8,6 +8,7 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import {
+  declared,
   headShape,
   type ListAnswerTable,
   listAnswerAt,
@@ -124,7 +125,7 @@ const RESULT_ANSWERS: ListAnswerTable<string, string | object> = (() => {
     terse: (document: string) => {
       const reading = parseAtcResult(document);
       return findingsText(
-        ATC_RESULT_DECLARATION,
+        TOOL_DEFINITION.listing[declared],
         [
           { head: 'result' as const, value: reading.display_id },
           ...(reading.title

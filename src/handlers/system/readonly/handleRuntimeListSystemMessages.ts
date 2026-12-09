@@ -10,6 +10,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   answered,
+  declared,
   formatted,
   headShape,
   type ListDetailTable,
@@ -149,7 +150,7 @@ const SYSTEM_MESSAGE_READINGS: ListDetailTable<string | object> = (() => {
     // Every message the feed held, written by the listing writer.
     terse: written(feedSystemMessages, (messages: ISystemMessageEntry[]) =>
       writeListing({
-        declaration: SYSTEM_MESSAGES_DECLARATION,
+        declaration: TOOL_DEFINITION.listing[declared],
         heads: [{ head: 'count', value: String(messages.length) }],
         reading: { messages },
       }),

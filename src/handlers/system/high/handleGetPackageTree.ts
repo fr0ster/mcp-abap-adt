@@ -29,6 +29,7 @@ import {
   about,
   byListing,
   type Column,
+  declared,
   entries,
   headShape,
   type JsonSchemas,
@@ -204,26 +205,36 @@ const PACKAGE_TREE_LIST_CALL_DECLARATIONS = {
 
 export const TOOL_DEFINITION = {
   name: 'GetPackageTree',
-  listing: listingModes([
-    ...([true, false] as const).map((described) => ({
+  listing: listingModes({
+    described: {
       when: [
         { argument: 'package_name', stated: true },
-        { argument: 'include_descriptions', equals: described, default: false },
+        { argument: 'include_descriptions', equals: true, default: false },
       ],
-      listing: terseListing(
-        PACKAGE_TREE_DECLARATIONS[described ? 'described' : 'bare'],
-      ),
-    })),
-    ...([true, false] as const).map((described) => ({
+      declaration: PACKAGE_TREE_DECLARATIONS.described,
+    },
+    bare: {
+      when: [
+        { argument: 'package_name', stated: true },
+        { argument: 'include_descriptions', equals: false, default: false },
+      ],
+      declaration: PACKAGE_TREE_DECLARATIONS.bare,
+    },
+    listCallDescribed: {
       when: [
         { argument: 'package_name', stated: false },
-        { argument: 'include_descriptions', equals: described, default: false },
+        { argument: 'include_descriptions', equals: true, default: false },
       ],
-      listing: terseListing(
-        PACKAGE_TREE_LIST_CALL_DECLARATIONS[described ? 'described' : 'bare'],
-      ),
-    })),
-  ]),
+      declaration: PACKAGE_TREE_LIST_CALL_DECLARATIONS.described,
+    },
+    listCallBare: {
+      when: [
+        { argument: 'package_name', stated: false },
+        { argument: 'include_descriptions', equals: false, default: false },
+      ],
+      declaration: PACKAGE_TREE_LIST_CALL_DECLARATIONS.bare,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -606,7 +617,9 @@ const treeListingOf = (
   includeDescriptions: boolean,
 ): Listing<PackageNode, never> => ({
   declaration:
-    PACKAGE_TREE_DECLARATIONS[includeDescriptions ? 'described' : 'bare'],
+    TOOL_DEFINITION.listing[declared][
+      includeDescriptions ? 'described' : 'bare'
+    ],
   heads: [],
   reading: tree,
 });
@@ -650,7 +663,7 @@ type TreeOutcome =
  * One package asked by a list call, as its terse part reads it: its name,
  * its failure, or its assembled tree and whether rows carry descriptions.
  */
-interface AskedTree {
+export interface AskedTree {
   readonly name: string;
   readonly failed:
     | { readonly package_name: string; readonly error: FailureEntry }
@@ -664,7 +677,7 @@ interface TreeList {
   /** Whether the call asked each object's description: one variant for every tree. */
   readonly includeDescriptions: boolean;
   readonly outcomes: readonly TreeOutcome[];
-  readonly shown: (read: TreeAnswerRead) => Written<TreeAnswer>;
+  readonly shown: (read: TreeAnswerRead) => Written<TreeAnswer, boolean>;
 }
 
 /** A list call's entries as a JSON array. */
@@ -687,8 +700,8 @@ const TREE_LISTS: ListAnswerTable<TreeList, string> = {
   terse: ({ packageNames, outcomes, includeDescriptions }) =>
     writeListing({
       declaration:
-        PACKAGE_TREE_LIST_CALL_DECLARATIONS[
-          includeDescriptions ? 'described' : 'bare'
+        TOOL_DEFINITION.listing[declared][
+          includeDescriptions ? 'listCallDescribed' : 'listCallBare'
         ],
       heads: [],
       reading: {

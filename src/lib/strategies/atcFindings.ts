@@ -39,6 +39,7 @@ import {
   type HeadShape,
   headShape,
   type LabelOf,
+  type ListedMark,
   type ListingDeclaration,
   type RowSchemas,
   rows,
@@ -192,7 +193,8 @@ export function findingsText<
   declaration: { readonly heads: H } & ListingDeclaration<
     { findings: readonly AtcFindingFull[] },
     LabelOf<H>
-  >,
+  > &
+    ListedMark,
   heads: readonly Head<Exclude<LabelOf<H>, typeof PRIORITY_HEAD.label>>[],
   byPriority: Record<string, number>,
   findings: readonly AtcFindingFull[],

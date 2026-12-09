@@ -19,6 +19,7 @@ import {
 import {
   about,
   type Column,
+  declared,
   entries,
   type Head,
   headShape,
@@ -183,26 +184,36 @@ const PACKAGE_CODE = 'DEVC/K' satisfies AdtTypeCode;
 
 export const TOOL_DEFINITION = {
   name: 'GetPackageContents',
-  listing: listingModes([
-    ...([true, false] as const).map((described) => ({
+  listing: listingModes({
+    described: {
       when: [
         { argument: 'package_name', stated: true },
-        { argument: 'include_descriptions', equals: described, default: false },
+        { argument: 'include_descriptions', equals: true, default: false },
       ],
-      listing: terseListing(
-        CONTENTS_DECLARATIONS[described ? 'described' : 'bare'],
-      ),
-    })),
-    ...([true, false] as const).map((described) => ({
+      declaration: CONTENTS_DECLARATIONS.described,
+    },
+    bare: {
+      when: [
+        { argument: 'package_name', stated: true },
+        { argument: 'include_descriptions', equals: false, default: false },
+      ],
+      declaration: CONTENTS_DECLARATIONS.bare,
+    },
+    listCallDescribed: {
       when: [
         { argument: 'package_name', stated: false },
-        { argument: 'include_descriptions', equals: described, default: false },
+        { argument: 'include_descriptions', equals: true, default: false },
       ],
-      listing: terseListing(
-        CONTENTS_LIST_CALL_DECLARATIONS[described ? 'described' : 'bare'],
-      ),
-    })),
-  ]),
+      declaration: CONTENTS_LIST_CALL_DECLARATIONS.described,
+    },
+    listCallBare: {
+      when: [
+        { argument: 'package_name', stated: false },
+        { argument: 'include_descriptions', equals: false, default: false },
+      ],
+      declaration: CONTENTS_LIST_CALL_DECLARATIONS.bare,
+    },
+  }),
   outputSchema: PackageContentsSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
@@ -232,7 +243,7 @@ interface ContentsRead {
 }
 
 /** One package asked: its name, and its walk's objects or the walk's failure. */
-interface ContentsPart {
+export interface ContentsPart {
   readonly name: string;
   readonly items?: readonly WalkedItem[] | undefined;
   readonly error?: FailureEntry | undefined;
@@ -422,7 +433,9 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
       const part = onlyPart(read);
       return writeListing({
         declaration:
-          CONTENTS_DECLARATIONS[read.descriptions ? 'described' : 'bare'],
+          TOOL_DEFINITION.listing[declared][
+            read.descriptions ? 'described' : 'bare'
+          ],
         // The count heads from the structured totals' own value.
         heads: contentsCounts(part, read.descriptions),
         reading: part,
@@ -430,8 +443,8 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
     }
     return writeListing({
       declaration:
-        CONTENTS_LIST_CALL_DECLARATIONS[
-          read.descriptions ? 'described' : 'bare'
+        TOOL_DEFINITION.listing[declared][
+          read.descriptions ? 'listCallDescribed' : 'listCallBare'
         ],
       heads: [],
       reading: { parts: partsOf(read) } satisfies ContentsParts,

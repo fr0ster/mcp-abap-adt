@@ -18,6 +18,7 @@ import { acceptedOf } from '../../../lib/adtTypeCode';
 import { createAdtClient, variantOf } from '../../../lib/clients';
 import {
   about,
+  declared,
   entries,
   headShape,
   jsonText,
@@ -135,7 +136,7 @@ interface VersionsRead {
 const VERSION_ANSWERS: ListAnswerTable<VersionsRead, string> = {
   terse: (read) =>
     writeListing({
-      declaration: VERSIONS_DECLARATION,
+      declaration: TOOL_DEFINITION.listing[declared],
       heads: [
         { head: 'object', value: `${read.object_type} ${read.object_name}` },
       ],

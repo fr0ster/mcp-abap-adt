@@ -36,6 +36,7 @@ import {
   byListing,
   type Column,
   cellsOf,
+  declared,
   type Head,
   headShape,
   type ListAnswerTable,
@@ -927,16 +928,16 @@ const OBJECT_INFO_LIST_CALL_DECLARATION = {
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectInfo',
-  listing: listingModes([
-    {
+  listing: listingModes({
+    objectInfo: {
       when: [{ argument: 'objects', stated: false }],
-      listing: terseListing(OBJECT_INFO_DECLARATION),
+      declaration: OBJECT_INFO_DECLARATION,
     },
-    {
+    objectInfoListCall: {
       when: [{ argument: 'objects', stated: true }],
-      listing: terseListing(OBJECT_INFO_LIST_CALL_DECLARATION),
+      declaration: OBJECT_INFO_LIST_CALL_DECLARATION,
     },
-  ]),
+  }),
   available_in: ['onprem', 'cloud'] as const,
   ...onEveryVariant(
     toolDescription({
@@ -1000,13 +1001,13 @@ const INFO_ANSWERS: ListAnswerTable<InfoRead, string | object> = {
         );
       }
       return writeListing({
-        declaration: OBJECT_INFO_DECLARATION,
+        declaration: TOOL_DEFINITION.listing[declared].objectInfo,
         heads: [],
         reading: first,
       });
     }
     return writeListing({
-      declaration: OBJECT_INFO_LIST_CALL_DECLARATION,
+      declaration: TOOL_DEFINITION.listing[declared].objectInfoListCall,
       heads: [],
       reading: {
         asked: read.entries.map(

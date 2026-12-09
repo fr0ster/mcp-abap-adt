@@ -33,6 +33,7 @@ import {
   byListing,
   type Column,
   type DetailLevel,
+  declared,
   type Head,
   headShape,
   jsonText,
@@ -466,16 +467,16 @@ const STRUCTURES_LIST_CALL_DECLARATION = {
 
 export const TOOL_DEFINITION = {
   name: 'GetStructuresList',
-  listing: listingModes([
-    {
+  listing: listingModes({
+    structures: {
       when: [{ argument: 'structure_names', stated: false }],
-      listing: terseListing(STRUCTURES_DECLARATION),
+      declaration: STRUCTURES_DECLARATION,
     },
-    {
+    structuresListCall: {
       when: [{ argument: 'structure_names', stated: true }],
-      listing: terseListing(STRUCTURES_LIST_CALL_DECLARATION),
+      declaration: STRUCTURES_LIST_CALL_DECLARATION,
     },
-  ]),
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -499,7 +500,7 @@ export const TOOL_DEFINITION = {
 const structuresListing = (
   read: StructuresRead,
 ): Listing<StructuresRead, LabelOf<typeof STRUCTURES_HEADS>> => ({
-  declaration: STRUCTURES_DECLARATION,
+  declaration: TOOL_DEFINITION.listing[declared].structures,
   heads: [
     { head: 'structure' as const, value: read.structure_name },
     ...(read.appends_unavailable
@@ -1365,7 +1366,7 @@ function terseList({ names, results }: ListOf): Written<TextResult> {
   // its escaped `# structure` line and one `# error` line; an answered one
   // as its own terse listing.
   const text = writeListing({
-    declaration: STRUCTURES_LIST_CALL_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared].structuresListCall,
     heads: [],
     reading: {
       answered: results.map((result, i) => ({

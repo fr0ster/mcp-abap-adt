@@ -29,7 +29,12 @@ import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
-import { listAnswerAt, toolListing, wireAnswer } from '../../../lib/detail';
+import {
+  declared,
+  listAnswerAt,
+  toolListing,
+  wireAnswer,
+} from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import {
   ASSEMBLED_DETAIL_SHAPE,
@@ -119,7 +124,11 @@ async function answeredListFunctionModules(
         ),
       ),
     listAnswerAt(
-      functionGroupListAnswers(functionGroupName, 'function_modules'),
+      functionGroupListAnswers(
+        functionGroupName,
+        'function_modules',
+        TOOL_DEFINITION.listing[declared],
+      ),
       levelOf(args),
     ),
   );

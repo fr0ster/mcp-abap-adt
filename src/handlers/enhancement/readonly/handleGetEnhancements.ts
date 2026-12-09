@@ -45,6 +45,7 @@ import {
   asTextResult,
   byListing,
   type DetailLevel,
+  declared,
   entries,
   type Head,
   headShape,
@@ -929,7 +930,7 @@ const ENHANCEMENTS_NESTED_DECLARATION = {
 const singleListing = (
   read: SingleTerse,
 ): Listing<SingleTerse, LabelOf<typeof OBJECT_ENHANCEMENTS_HEADS>> => ({
-  declaration: ENHANCEMENTS_SINGLE_DECLARATION,
+  declaration: TOOL_DEFINITION.listing[declared].single,
   heads: objectHeads(read.single),
   reading: read,
 });
@@ -938,7 +939,7 @@ const singleListing = (
 const nestedListing = (
   read: NestedTerse,
 ): Listing<NestedTerse, LabelOf<typeof NESTED_ENHANCEMENTS_HEADS>> => ({
-  declaration: ENHANCEMENTS_NESTED_DECLARATION,
+  declaration: TOOL_DEFINITION.listing[declared].nested,
   heads: [
     { head: 'total', value: String(read.nested.total_enhancements_found) },
   ],
@@ -1005,28 +1006,36 @@ const ENHANCEMENTS_LIST_CALL_DECLARATIONS = {
 
 export const TOOL_DEFINITION = {
   name: 'GetEnhancements',
-  listing: listingModes([
-    ...([false, true] as const).map((nested) => ({
+  listing: listingModes({
+    single: {
       when: [
         { argument: 'objects', stated: false },
-        { argument: 'include_nested', equals: nested, default: false },
+        { argument: 'include_nested', equals: false, default: false },
       ],
-      listing: terseListing(
-        nested
-          ? ENHANCEMENTS_NESTED_DECLARATION
-          : ENHANCEMENTS_SINGLE_DECLARATION,
-      ),
-    })),
-    ...([false, true] as const).map((nested) => ({
+      declaration: ENHANCEMENTS_SINGLE_DECLARATION,
+    },
+    nested: {
+      when: [
+        { argument: 'objects', stated: false },
+        { argument: 'include_nested', equals: true, default: false },
+      ],
+      declaration: ENHANCEMENTS_NESTED_DECLARATION,
+    },
+    listCallSingle: {
       when: [
         { argument: 'objects', stated: true },
-        { argument: 'include_nested', equals: nested, default: false },
+        { argument: 'include_nested', equals: false, default: false },
       ],
-      listing: terseListing(
-        ENHANCEMENTS_LIST_CALL_DECLARATIONS[nested ? 'nested' : 'single'],
-      ),
-    })),
-  ]),
+      declaration: ENHANCEMENTS_LIST_CALL_DECLARATIONS.single,
+    },
+    listCallNested: {
+      when: [
+        { argument: 'objects', stated: true },
+        { argument: 'include_nested', equals: true, default: false },
+      ],
+      declaration: ENHANCEMENTS_LIST_CALL_DECLARATIONS.nested,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -2275,7 +2284,7 @@ function terseList({
     result.isError ? undefined : readsOf.get(result)?.read;
   const text = includeNested
     ? writeListing({
-        declaration: ENHANCEMENTS_LIST_CALL_DECLARATIONS.nested,
+        declaration: TOOL_DEFINITION.listing[declared].listCallNested,
         heads: [],
         reading: {
           answered: results.map((result, i): AnsweredNested => {
@@ -2290,7 +2299,7 @@ function terseList({
         },
       })
     : writeListing({
-        declaration: ENHANCEMENTS_LIST_CALL_DECLARATIONS.single,
+        declaration: TOOL_DEFINITION.listing[declared].listCallSingle,
         heads: [],
         reading: {
           answered: results.map((result, i): AnsweredSingle => {

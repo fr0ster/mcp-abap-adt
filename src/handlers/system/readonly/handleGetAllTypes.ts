@@ -15,6 +15,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   answered,
+  declared,
   fullLevel,
   headShape,
   type ListDetailTable,
@@ -104,7 +105,7 @@ const TYPE_READINGS: ListDetailTable<INamedItem[] | XmlNode | string> = {
   // Every type the list held, written by the listing writer.
   terse: written(utilNamedItems, (items: INamedItem[]) =>
     writeListing({
-      declaration: TYPES_DECLARATION,
+      declaration: TOOL_DEFINITION.listing[declared],
       heads: [{ head: 'count', value: String(items.length) }],
       reading: { items },
     }),

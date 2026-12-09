@@ -5,6 +5,7 @@ import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
+  declared,
   headShape,
   listAnswerAt,
   type RowSchemas,
@@ -162,7 +163,7 @@ export async function handleGetTransaction(
           const read = transactionPropertiesOf(reading.value);
           const { object } = read;
           return writeListing({
-            declaration: TRANSACTION_DECLARATION,
+            declaration: TOOL_DEFINITION.listing[declared],
             heads: [
               { head: 'transaction' as const, value: name },
               ...(object?.text === undefined

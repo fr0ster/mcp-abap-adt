@@ -11,6 +11,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   type Column,
+  declared,
   headShape,
   listingModes,
   marks,
@@ -73,7 +74,7 @@ function formatObjects(
   const notLoaded = level.notLoaded ?? [];
   const text = writeListing({
     declaration:
-      OBJECTS_BY_TYPE_DECLARATIONS[descriptions ? 'described' : 'bare'],
+      TOOL_DEFINITION.listing[declared][descriptions ? 'described' : 'bare'],
     heads: [
       { head: 'parent', value: `${parentType} ${parentName}` },
       { head: 'node_id', value: nodeId },
@@ -204,20 +205,20 @@ const OBJECTS_BY_TYPE_DECLARATIONS = {
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectsByType',
-  listing: listingModes(
-    ([true, false] as const).map((described) => ({
+  listing: listingModes({
+    described: {
       when: [
-        {
-          argument: 'with_short_descriptions',
-          equals: described,
-          default: true,
-        },
+        { argument: 'with_short_descriptions', equals: true, default: true },
       ],
-      listing: terseListing(
-        OBJECTS_BY_TYPE_DECLARATIONS[described ? 'described' : 'bare'],
-      ),
-    })),
-  ),
+      declaration: OBJECTS_BY_TYPE_DECLARATIONS.described,
+    },
+    bare: {
+      when: [
+        { argument: 'with_short_descriptions', equals: false, default: true },
+      ],
+      declaration: OBJECTS_BY_TYPE_DECLARATIONS.bare,
+    },
+  }),
   outputSchema: ObjectsByTypeSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({

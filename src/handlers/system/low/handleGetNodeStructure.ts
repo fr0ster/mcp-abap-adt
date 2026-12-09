@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
+  declared,
   type Head,
   headShape,
   type LabelOf,
@@ -128,20 +129,20 @@ const NODE_STRUCTURE_DECLARATIONS = {
 
 export const TOOL_DEFINITION = {
   name: 'GetNodeStructureLow',
-  listing: listingModes(
-    ([true, false] as const).map((described) => ({
+  listing: listingModes({
+    described: {
       when: [
-        {
-          argument: 'with_short_descriptions',
-          equals: described,
-          default: true,
-        },
+        { argument: 'with_short_descriptions', equals: true, default: true },
       ],
-      listing: terseListing(
-        NODE_STRUCTURE_DECLARATIONS[described ? 'described' : 'bare'],
-      ),
-    })),
-  ),
+      declaration: NODE_STRUCTURE_DECLARATIONS.described,
+    },
+    bare: {
+      when: [
+        { argument: 'with_short_descriptions', equals: false, default: true },
+      ],
+      declaration: NODE_STRUCTURE_DECLARATIONS.bare,
+    },
+  }),
   outputSchema: NodeStructureSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
@@ -252,7 +253,9 @@ function nodeAnswers(
       ];
       return writeListing({
         declaration:
-          NODE_STRUCTURE_DECLARATIONS[descriptions ? 'described' : 'bare'],
+          TOOL_DEFINITION.listing[declared][
+            descriptions ? 'described' : 'bare'
+          ],
         heads,
         reading: read.level,
       });

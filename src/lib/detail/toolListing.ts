@@ -457,8 +457,24 @@ function kindOf(
   });
 }
 
+/**
+ * Each declaration's listing, projected once: a declaration projected
+ * again — the same feed's listing in two tools — is the same data, the
+ * very object. Weak: it holds no declaration alive.
+ */
+const projections = new WeakMap<DeclarationShape, TerseListing>();
+
 /** A terse listing as data, from the head shapes and schemas its writer is given. */
 export function terseListing(declared: DeclarationShape): TerseListing {
+  const known = projections.get(declared);
+  if (known !== undefined) return known;
+  const listing = projection(declared);
+  projections.set(declared, listing);
+  return listing;
+}
+
+/** {@link terseListing}, projected. */
+function projection(declared: DeclarationShape): TerseListing {
   return frozen({
     heads: headsOf(declared.heads),
     ...(declared.title === undefined ? {} : { title: declared.title }),
@@ -497,13 +513,150 @@ function modeOf(
   });
 }
 
-/** A tool's listing of one mode, for every call. */
-export function toolListing(declared: DeclarationShape): ToolListing {
-  return frozen({ modes: frozen([modeOf([], terseListing(declared))]) });
+/** Only this module brands a declaration: only a tool's listing mints one. */
+const listedMark: unique symbol = Symbol('listed declaration');
+
+/**
+ * A declaration a writer takes (`writeListing`, `writeEmpty`): one a tool's
+ * listing was projected from (`toolListing`, `listingModes`), and only
+ * that — a declaration of any other origin, a hand-built object above all,
+ * is refused by the type checker.
+ */
+export interface ListedMark {
+  readonly [listedMark]: true;
 }
 
-/** A tool's listing of several modes, each with the arguments that select it. */
-export function listingModes(modes: readonly ListingMode[]): ToolListing {
+/** A declaration as its tool's listing holds it, for its writer. */
+export type Listed<D> = D & ListedMark;
+
+/** `declaration` as a tool's listing holds it: a copy, branded. */
+function listed<D extends DeclarationShape>(declaration: D): Listed<D> {
+  return { ...declaration, [listedMark]: true };
+}
+
+/** Only this module makes a family. */
+const familyMark: unique symbol = Symbol('declaration family');
+
+/**
+ * A declaration that depends on a value of the call (a selection's
+ * columns, the include an outline is in): the tool's listing is projected
+ * from its declaration for `shown`, and the writer is handed the family,
+ * a declaration for its value each call — every one built by the same
+ * function, so of the same shape. Nothing is recorded per call.
+ */
+export interface Family<P, D extends DeclarationShape> {
+  readonly [familyMark]: true;
+  readonly of: (value: P) => D;
+  readonly shown: D;
+}
+
+/** The declarations `of` builds, the tool's listing projected from the one for `shown`. */
+export function family<P, D extends DeclarationShape>(
+  of: (value: P) => D,
+  shown: NoInfer<P>,
+): Family<P, D> {
+  return { [familyMark]: true, of, shown: of(shown) };
+}
+
+/** What a tool's listing is projected from: a declaration, or a family of them. */
+export type Declaring = DeclarationShape | Family<never, DeclarationShape>;
+
+/** What a writer is handed of a declaring: the declaration branded, or a family's builder of branded ones. */
+export type ListedOf<D> =
+  D extends Family<infer P, infer X> ? (value: P) => Listed<X> : Listed<D>;
+
+/** The declaration a tool's listing is projected from. */
+function projected(declaring: Declaring): DeclarationShape {
+  return familyMark in declaring ? declaring.shown : declaring;
+}
+
+/** The writer's view of a declaring: branded, a family's each call. */
+function listedOf<D extends Declaring>(declaring: D): ListedOf<D>;
+function listedOf(
+  declaring: Declaring,
+): Listed<DeclarationShape> | ((value: never) => Listed<DeclarationShape>) {
+  if (familyMark in declaring) {
+    return (value) => listed(declaring.of(value));
+  }
+  return listed(declaring);
+}
+
+/**
+ * The key a tool's listing holds its declarations under, for its writer:
+ * what the listing was projected from, branded — the only declarations a
+ * writer takes. Not enumerable: the listing's data stays plain.
+ */
+export const declared: unique symbol = Symbol('declared');
+
+/** A tool's listing with the declarations it was projected from, under `declared`. */
+export interface ListedListing<B> extends ToolListing {
+  readonly [declared]: B;
+}
+
+/** `listing` holding `declarations`, frozen; the declarations not enumerable. */
+function holding<B>(listing: ToolListing, declarations: B): ListedListing<B> {
+  const whole: ListedListing<B> = {
+    modes: listing.modes,
+    [declared]: declarations,
+  };
+  // The data a consumer reads stays plain: the declarations are the
+  // writer's, under a key no copy or comparison of the data sees.
+  Object.defineProperty(whole, declared, { enumerable: false });
+  return frozen(whole);
+}
+
+/** A tool's listing of one mode, for every call; its writer reads `[declared]`. */
+export function toolListing<const D extends Declaring>(
+  declaring: D,
+): ListedListing<ListedOf<D>> {
+  return holding(
+    { modes: frozen([modeOf([], terseListing(projected(declaring)))]) },
+    listedOf(declaring),
+  );
+}
+
+/** One mode of a tool's listing: the arguments that select it, and what it is projected from. */
+export interface ModeDeclaring {
+  readonly when: readonly ArgumentSelector[];
+  readonly declaration: Declaring;
+}
+
+/**
+ * A tool's listing of several modes, each with the arguments that select
+ * it, in the order given; its writer reads each mode's declaration by its
+ * key under `[declared]`.
+ */
+export function listingModes<
+  const M extends Readonly<Record<string, ModeDeclaring>>,
+>(
+  modes: M,
+): ListedListing<{ readonly [K in keyof M]: ListedOf<M[K]['declaration']> }>;
+export function listingModes(
+  modes: Readonly<Record<string, ModeDeclaring>>,
+): ListedListing<Readonly<Record<string, unknown>>> {
+  return holding(
+    {
+      modes: frozen(
+        Object.values(modes).map((mode) =>
+          modeOf(mode.when, terseListing(projected(mode.declaration))),
+        ),
+      ),
+    },
+    Object.fromEntries(
+      Object.entries(modes).map(([key, mode]) => [
+        key,
+        listedOf(mode.declaration),
+      ]),
+    ),
+  );
+}
+
+/**
+ * The listing of a tool that writes nothing of its own — a compact tool
+ * whose call another tool's writer answers —, of modes that tool's listing
+ * holds: data only, no declaration for a writer.
+ */
+export function routedModes(modes: readonly ListingMode[]): ToolListing {
   return frozen({
     modes: frozen(modes.map((mode) => modeOf(mode.when, mode.listing))),
   });

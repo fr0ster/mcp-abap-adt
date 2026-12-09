@@ -11,6 +11,8 @@ import {
 import {
   about,
   type Column,
+  declared,
+  family,
   type Head,
   headShape,
   type LabelOf,
@@ -166,7 +168,7 @@ export interface DataRead {
 type DataRecord = Readonly<Record<string, string | null>>;
 
 /** What the data listing writes: a row per record. */
-interface DataListing {
+export interface DataListing {
   readonly records: readonly DataRecord[];
 }
 
@@ -205,7 +207,7 @@ export const DATA_HEADS = [
  * What a data read's terse answer writes: the heads, then a row per record
  * under the columns the selection names.
  */
-export const DATA_LISTING = toolListing(dataDeclaration([]));
+export const DATA_LISTING = toolListing(family(dataDeclaration, []));
 
 /**
  * The data listing of a selection of `columns`: its heads and a row per
@@ -287,7 +289,7 @@ export const DATA_ANSWERS: ListAnswerTable<
           ]),
     ];
     return writeListing({
-      declaration: dataDeclaration(
+      declaration: DATA_LISTING[declared](
         preview.columns.map((column) => column.name),
       ),
       heads,

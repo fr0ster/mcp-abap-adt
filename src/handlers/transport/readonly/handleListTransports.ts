@@ -21,6 +21,7 @@ import {
 import {
   about,
   answered,
+  declared,
   entries,
   fullLevel,
   headShape,
@@ -113,7 +114,7 @@ function entryOf(request: ITransportTree['requests'][number]): TransportEntry {
 }
 
 /** A request listed, and whether it repeats one listed before it. */
-interface ListedRequest {
+export interface ListedRequest {
   readonly entry: TransportEntry;
   /** The same request again through another branch: the same number, the same content and tasks. */
   readonly repeat: boolean;
@@ -266,7 +267,7 @@ const LIST_READINGS: ListDetailTable<ListAnswer> = (() => {
     terse: written(listingOf, (tree) => {
       const requests = listedRequests(tree);
       return writeListing({
-        declaration: TRANSPORTS_DECLARATION,
+        declaration: TOOL_DEFINITION.listing[declared],
         heads: [{ head: 'count', value: String(counted(requests)) }],
         reading: { requests },
       });

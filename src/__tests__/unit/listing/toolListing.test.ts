@@ -23,7 +23,6 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import ts from 'typescript';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import {
   compactContentsRoutes,
@@ -61,139 +60,6 @@ import { fullToolSet } from '../../../lib/toolSet';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 const ROOT = repositoryRoot(__dirname);
-
-/**
- * Every call of the listing writer, file by file: per site, the tools whose
- * terse answer it writes (none: it writes another level). A new writer
- * site, in a new file or one named here, fails the test until it is named.
- */
-const WRITER_SITES: Readonly<Record<string, readonly (readonly string[])[]>> = {
-  // Each read's terse and medium answer: the medium ones no tool's terse.
-  'src/lib/abapGit/formats.ts': [
-    ['ListAbapGitRepos'],
-    [],
-    ['CheckAbapGitExternalRepo'],
-    [],
-    ['GetAbapGitBranchInfo'],
-    [],
-    ['GetAbapGitModifiedObjects'],
-    [],
-    ['GetAbapGitStaging'],
-    [],
-    ['GetAbapGitErrorLog'],
-    [],
-  ],
-  'src/lib/strategies/atcFindings.ts': [['GetATCFindings', 'GetATCResult']],
-  'src/lib/strategies/functionGroupChildren.ts': [
-    ['ListFunctionModules', 'ListFunctionGroupIncludes'],
-  ],
-  'src/handlers/atc/high/handleListATCResults.ts': [['ListATCResults']],
-  'src/handlers/common/readonly/handleGetObjectVersions.ts': [
-    ['GetObjectVersions'],
-  ],
-  // One object, with its includes and without; a list call, each way.
-  'src/handlers/enhancement/readonly/handleGetEnhancements.ts': [
-    ['GetEnhancements'],
-    ['GetEnhancements'],
-    ['GetEnhancements'],
-    ['GetEnhancements'],
-  ],
-  // One object, and a list call.
-  'src/handlers/include/readonly/handleGetIncludesList.ts': [
-    ['GetIncludesList'],
-    ['GetIncludesList'],
-  ],
-  'src/handlers/include/readonly/handleGetMainPrograms.ts': [
-    ['GetMainPrograms'],
-  ],
-  'src/handlers/package/high/handleGetPackage.ts': [['GetPackage']],
-  // One object, and a list call.
-  'src/handlers/package/readonly/handleGetPackageContents.ts': [
-    ['GetPackageContents'],
-    ['GetPackageContents'],
-  ],
-  'src/handlers/search/readonly/handleGetObjectsByType.ts': [
-    ['GetObjectsByType'],
-  ],
-  // One object, and a list call.
-  'src/handlers/search/readonly/handleGetObjectsList.ts': [
-    ['GetObjectsList'],
-    ['GetObjectsList'],
-  ],
-  'src/handlers/search/readonly/handleSearchObject.ts': [['SearchObject']],
-  // One object, and a list call.
-  'src/handlers/structure/readonly/handleGetStructuresList.ts': [
-    ['GetStructuresList'],
-    ['GetStructuresList'],
-  ],
-  // One object, and a list call.
-  'src/handlers/system/high/handleGetPackageTree.ts': [
-    ['GetPackageTree'],
-    ['GetPackageTree'],
-  ],
-  'src/handlers/system/low/handleGetNodeStructure.ts': [
-    ['GetNodeStructureLow'],
-  ],
-  'src/handlers/system/readonly/handleDescribeByList.ts': [['DescribeByList']],
-  'src/handlers/system/readonly/handleGetAbapKeywordDocumentation.ts': [
-    ['GetAbapKeywordDocumentation'],
-  ],
-  'src/handlers/system/readonly/handleGetAllTypes.ts': [['GetAdtTypes']],
-  'src/handlers/system/readonly/handleGetInactiveObjects.ts': [
-    ['GetInactiveObjects'],
-  ],
-  // One object, and a list call.
-  'src/handlers/system/readonly/handleGetObjectInfo.ts': [
-    ['GetObjectInfo'],
-    ['GetObjectInfo'],
-  ],
-  'src/handlers/system/readonly/handleGetObjectOutline.ts': [
-    ['GetObjectOutline'],
-  ],
-  // The empty structure's line (`writeEmpty`), and the tree.
-  'src/handlers/system/readonly/handleGetObjectStructure.ts': [
-    ['GetObjectStructure'],
-    ['GetObjectStructure'],
-  ],
-  // The data read both data tools answer with (`DATA_ANSWERS`).
-  'src/handlers/system/readonly/handleGetSqlQuery.ts': [
-    ['GetSqlQuery', 'GetTableContents'],
-  ],
-  'src/handlers/system/readonly/handleGetTransaction.ts': [['GetTransaction']],
-  // One object, and a list call.
-  'src/handlers/system/readonly/handleGetWhereUsed.ts': [
-    ['GetWhereUsed'],
-    ['GetWhereUsed'],
-  ],
-  'src/handlers/system/readonly/handleRuntimeGetGatewayErrorLog.ts': [
-    ['RuntimeGetGatewayErrorLog'],
-  ],
-  // Each of the five feeds, and a list call.
-  'src/handlers/system/readonly/handleRuntimeListFeeds.ts': [
-    ['RuntimeListFeeds'],
-    ['RuntimeListFeeds'],
-    ['RuntimeListFeeds'],
-    ['RuntimeListFeeds'],
-    ['RuntimeListFeeds'],
-    ['RuntimeListFeeds'],
-  ],
-  'src/handlers/system/readonly/handleRuntimeListProfilerTraceFiles.ts': [
-    ['RuntimeListProfilerTraceFiles'],
-  ],
-  'src/handlers/system/readonly/handleRuntimeListSystemMessages.ts': [
-    ['RuntimeListSystemMessages'],
-  ],
-  'src/handlers/system/readonly/handleSearchSource.ts': [['SearchSource']],
-  'src/handlers/transport/readonly/handleListTransports.ts': [
-    ['ListTransports'],
-  ],
-  'src/handlers/transport/readonly/handleReadTransportActionLog.ts': [
-    ['ReadTransportActionLog'],
-  ],
-  'src/handlers/transport/readonly/handleReadTransportObjects.ts': [
-    ['ReadTransportObjects'],
-  ],
-};
 
 /**
  * Every compact source that names a tool declaring `listing`, and the
@@ -472,61 +338,6 @@ function occurrences(text: string, part: string): number {
   return count;
 }
 
-/**
- * Every call of the listing writers (`writeListing`, `writeEmpty`) in the
- * sources, by file: found by the compiler, which resolves each call to the
- * function it calls — an alias, a re-export or an explicit type argument
- * reaches the same declaration — never by the text of a call.
- */
-function writerCallsByFile(): Record<string, number> {
-  const parsed = ts.getParsedCommandLineOfConfigFile(
-    path.join(ROOT, 'tsconfig.test.json'),
-    {},
-    { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined },
-  );
-  assert.ok(parsed !== undefined, 'tsconfig.test.json is read');
-  const program = ts.createProgram(parsed.fileNames, parsed.options);
-  const checker = program.getTypeChecker();
-  const writers = path.join(ROOT, 'src', 'lib', 'detail', 'listing.ts');
-  const counts: Record<string, number> = {};
-  for (const source of program.getSourceFiles()) {
-    const file = path.relative(ROOT, source.fileName).split(path.sep).join('/');
-    if (
-      source.isDeclarationFile ||
-      file.startsWith('..') ||
-      file.includes('node_modules') ||
-      file.includes('__tests__') ||
-      file.includes('__typechecks__') ||
-      !(
-        file.startsWith('src/') ||
-        file.startsWith('compact-readonly-entries/src/') ||
-        file.startsWith('compact-modify/src/')
-      )
-    ) {
-      continue;
-    }
-    const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node)) {
-        const declaration = checker.getResolvedSignature(node)?.declaration;
-        if (
-          declaration !== undefined &&
-          ts.isFunctionDeclaration(declaration) &&
-          declaration.name !== undefined &&
-          (declaration.name.text === 'writeListing' ||
-            declaration.name.text === 'writeEmpty') &&
-          path.resolve(declaration.getSourceFile().fileName) === writers &&
-          path.resolve(source.fileName) !== writers
-        ) {
-          counts[file] = (counts[file] ?? 0) + 1;
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
-  }
-  return counts;
-}
-
 /** The tools declaring `listing` among `names`. */
 function declaring(names: Iterable<string>): string[] {
   return [...names].filter((name) => listingOf(name) !== undefined).sort();
@@ -552,34 +363,14 @@ const COMPACT = compactNames();
 const FULL = new Set([...ENTRIES.keys()].filter((name) => !COMPACT.has(name)));
 
 describe('a tool declares listing exactly when its terse answer is a listing', () => {
-  it('every call of the listing writer is named, site by site, with its tools', () => {
-    assert.deepEqual(
-      writerCallsByFile(),
-      Object.fromEntries(
-        Object.entries(WRITER_SITES).map(([file, tools]) => [
-          file,
-          tools.length,
-        ]),
-      ),
-    );
-  });
-
-  it('the full tools declaring listing are exactly the writers’ tools', () => {
-    const written = new Set(Object.values(WRITER_SITES).flat(2));
-    for (const name of written) {
-      assert.ok(
-        ENTRIES.has(name) !== UNSERVED.has(name),
-        `${name} is registered, or named unserved`,
-      );
+  it('every tool named unserved is unregistered, each with its reason', () => {
+    for (const name of UNSERVED.keys()) {
+      assert.equal(ENTRIES.has(name), false, `${name} is not registered`);
       assert.ok(listingOf(name) !== undefined, `${name} declares listing`);
     }
     assert.deepEqual(
       [...UNSERVED.keys()].sort(),
       Object.keys(UNSERVED_WHY).sort(),
-    );
-    assert.deepEqual(
-      declaring(FULL),
-      [...written].filter((name) => !UNSERVED.has(name)).sort(),
     );
   });
 

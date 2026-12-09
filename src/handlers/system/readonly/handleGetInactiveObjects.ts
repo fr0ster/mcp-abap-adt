@@ -16,6 +16,7 @@ import { createAdtClient } from '../../../lib/clients';
 import {
   about,
   answered,
+  declared,
   entries,
   fullLevel,
   headShape,
@@ -128,7 +129,7 @@ export const TOOL_DEFINITION = {
 /** The list at terse: a TSV row per object — its type, name and owner. */
 function terseInactive(read: IInactiveObjectsResponse): Written<string> {
   return writeListing({
-    declaration: INACTIVE_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared],
     heads: [{ head: 'count', value: String(read.objects.length) }],
     reading: read,
   });

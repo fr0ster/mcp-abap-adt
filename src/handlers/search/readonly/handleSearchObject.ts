@@ -17,6 +17,7 @@ import {
   about,
   answered,
   type Column,
+  declared,
   fullLevel,
   type ListDetailTable,
   OBJECT_COUNT_HEADS,
@@ -171,7 +172,7 @@ export const TOOL_DEFINITION = {
  */
 function hitLines(hits: readonly ISearchResult[]): Written<string> {
   return writeListing({
-    declaration: SEARCH_HITS_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared],
     // The count heads from the structured totals' own value.
     heads: objectCountHeads(searchRecords(hits).totals),
     reading: { hits },

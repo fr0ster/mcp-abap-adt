@@ -10,6 +10,7 @@ import {
   entries,
   headShape,
   type ListAnswerTable,
+  type Listed,
   type RowSchemas,
   rows,
   writeJson,
@@ -165,9 +166,16 @@ export const GROUP_CHILD_DECLARATIONS = {
   includes: { heads: GROUP_CHILD_HEADS, lists: groupChildLists('includes') },
 } as const;
 
-export function functionGroupListAnswers(
+/**
+ * A function group's children at each `detail`; terse written from
+ * `declaration`, the one the tool's listing holds (`[declared]`).
+ */
+export function functionGroupListAnswers<
+  K extends 'function_modules' | 'includes',
+>(
   functionGroupName: string,
-  listKey: 'function_modules' | 'includes',
+  listKey: K,
+  declaration: Listed<(typeof GROUP_CHILD_DECLARATIONS)[K]>,
 ): ListAnswerTable<GroupChild[], string | object> {
   // The answer before `detail`, and every field the node structure read
   // beside it: full carries no less than medium.
@@ -183,7 +191,7 @@ export function functionGroupListAnswers(
   return {
     terse: (objects: GroupChild[]) =>
       writeListing({
-        declaration: GROUP_CHILD_DECLARATIONS[listKey],
+        declaration,
         heads: [
           { head: 'function_group', value: functionGroupName },
           { head: 'total', value: String(objects.length) },

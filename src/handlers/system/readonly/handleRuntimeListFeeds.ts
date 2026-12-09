@@ -45,6 +45,7 @@ import {
   asTextResult,
   byListing,
   type DetailLevel,
+  declared,
   type Head,
   headLines,
   headShape,
@@ -323,7 +324,7 @@ type FeedAnswer<F extends FeedShown['feed']> = Extract<
 >['answered'];
 
 /** A feed's answer as its terse listing reads it: under the member its feed names. */
-interface FeedTerse {
+export interface FeedTerse {
   readonly heads: readonly Head<LabelOf<typeof FEED_HEADS>>[];
   readonly descriptors?: FeedAnswer<'descriptors'> | undefined;
   readonly variants?: VariantRows | undefined;
@@ -651,19 +652,59 @@ const FEEDS_LIST_CALL_DECLARATION = { heads: [], lists: FEEDS_LIST_CALL_LISTS };
 
 export const TOOL_DEFINITION = {
   name: 'RuntimeListFeeds',
-  listing: listingModes([
-    ...FEEDS.map((feed) => ({
+  listing: listingModes({
+    descriptors: {
       when: [
         { argument: 'feed_types', stated: false },
-        { argument: 'feed_type', equals: feed, default: 'descriptors' },
+        {
+          argument: 'feed_type',
+          equals: 'descriptors',
+          default: 'descriptors',
+        },
       ],
-      listing: FEED_LISTINGS[feed],
-    })),
-    {
-      when: [{ argument: 'feed_types', stated: true }],
-      listing: terseListing(FEEDS_LIST_CALL_DECLARATION),
+      declaration: FEED_DECLARATIONS.descriptors,
     },
-  ]),
+    variants: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        { argument: 'feed_type', equals: 'variants', default: 'descriptors' },
+      ],
+      declaration: FEED_DECLARATIONS.variants,
+    },
+    dumps: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        { argument: 'feed_type', equals: 'dumps', default: 'descriptors' },
+      ],
+      declaration: FEED_DECLARATIONS.dumps,
+    },
+    system_messages: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        {
+          argument: 'feed_type',
+          equals: 'system_messages',
+          default: 'descriptors',
+        },
+      ],
+      declaration: FEED_DECLARATIONS.system_messages,
+    },
+    gateway_errors: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        {
+          argument: 'feed_type',
+          equals: 'gateway_errors',
+          default: 'descriptors',
+        },
+      ],
+      declaration: FEED_DECLARATIONS.gateway_errors,
+    },
+    listCall: {
+      when: [{ argument: 'feed_types', stated: true }],
+      declaration: FEEDS_LIST_CALL_DECLARATION,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -711,13 +752,13 @@ export function terseFeedText(shown: FeedShown): Written<string> {
   switch (shown.feed) {
     case 'descriptors':
       return writeListing({
-        declaration: FEED_DECLARATIONS.descriptors,
+        declaration: TOOL_DEFINITION.listing[declared].descriptors,
         heads: [],
         reading: { heads, descriptors: shown.answered },
       });
     case 'variants':
       return writeListing({
-        declaration: FEED_DECLARATIONS.variants,
+        declaration: TOOL_DEFINITION.listing[declared].variants,
         heads: [],
         reading: {
           heads,
@@ -726,19 +767,19 @@ export function terseFeedText(shown: FeedShown): Written<string> {
       });
     case 'dumps':
       return writeListing({
-        declaration: FEED_DECLARATIONS.dumps,
+        declaration: TOOL_DEFINITION.listing[declared].dumps,
         heads: [],
         reading: { heads, dumps: shown.answered },
       });
     case 'system_messages':
       return writeListing({
-        declaration: FEED_DECLARATIONS.system_messages,
+        declaration: TOOL_DEFINITION.listing[declared].system_messages,
         heads: [],
         reading: { heads, system_messages: shown.answered },
       });
     case 'gateway_errors':
       return writeListing({
-        declaration: FEED_DECLARATIONS.gateway_errors,
+        declaration: TOOL_DEFINITION.listing[declared].gateway_errors,
         heads: [],
         reading: { heads, gateway_errors: shown.answered },
       });
@@ -1270,7 +1311,7 @@ function terseList({ feedTypes, results }: ListOf): Written<TextResult> {
   // escaped `# feed` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
-    declaration: FEEDS_LIST_CALL_DECLARATION,
+    declaration: TOOL_DEFINITION.listing[declared].listCall,
     heads: [],
     reading: {
       answered: results.flatMap((result, i): AnsweredFeed[] => {
@@ -1285,7 +1326,7 @@ function terseList({ feedTypes, results }: ListOf): Written<TextResult> {
 }
 
 /** One feed of a list call: its type, its answer, and its read when answered. */
-interface AnsweredFeedOf<F extends FeedShown['feed']> {
+export interface AnsweredFeedOf<F extends FeedShown['feed']> {
   readonly feed: F;
   readonly answer: JsonValue;
   readonly read: FeedTerseOf<F> | undefined;

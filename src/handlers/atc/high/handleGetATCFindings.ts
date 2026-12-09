@@ -8,6 +8,7 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import {
+  declared,
   headShape,
   type ListAnswerTable,
   listAnswerAt,
@@ -143,7 +144,7 @@ function findingsAnswers(
       const reading = parseAtcWorklist(document);
       const note = noteOf(reading).note;
       return findingsText(
-        ATC_FINDINGS_DECLARATION,
+        TOOL_DEFINITION.listing[declared],
         [
           { head: 'worklist' as const, value: worklistId },
           {

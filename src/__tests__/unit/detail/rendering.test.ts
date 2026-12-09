@@ -18,11 +18,12 @@ import {
   writeListing,
 } from '../../../lib/detail';
 import { cellsOf } from '../../../lib/detail/tsvCells';
+import { listed } from '../../helpers/listedDeclaration';
 
 type Cells = { readonly cells: readonly string[] };
 const rowsOf = (...lines: (readonly string[])[]) =>
   writeListing({
-    declaration: {
+    declaration: listed({
       heads: [],
       lists: {
         lines: rows('lines', {
@@ -40,7 +41,7 @@ const rowsOf = (...lines: (readonly string[])[]) =>
           },
         }),
       },
-    },
+    }),
     heads: [],
     reading: { lines: lines.map((cells) => ({ cells })) },
   }).answer;
@@ -48,7 +49,7 @@ const rowsOf = (...lines: (readonly string[])[]) =>
 describe('the writers escape every value', () => {
   it('a line break in a head value or a cell adds no line', () => {
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [headShape('object', 'a test head')],
         lists: {
           lines: rows('lines', {
@@ -64,7 +65,7 @@ describe('the writers escape every value', () => {
             },
           }),
         },
-      },
+      }),
       heads: [{ head: 'object', value: 'ZA\n# injected' }],
       reading: { lines: [{ cells: ['a\tb\nc'] }] },
     }).answer;
@@ -95,11 +96,11 @@ describe('the writers escape every value', () => {
       }),
     };
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: tree,
         root: { columns: [{ name: 'name', cell: (n: N) => n.name }] },
-      },
+      }),
       heads: [],
       reading: { name: '# forged', children: [{ name: '# forged' }] },
     }).answer;
@@ -110,7 +111,7 @@ describe('the writers escape every value', () => {
 
   it('head labels and header cells are escaped like every value', () => {
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [headShape('a\nb', 'a test head')],
         lists: {
           lines: rows('lines', {
@@ -126,7 +127,7 @@ describe('the writers escape every value', () => {
             },
           }),
         },
-      },
+      }),
       heads: [{ head: 'a\nb', value: 'v' }],
       reading: { lines: [] },
     }).answer;
@@ -137,7 +138,7 @@ describe('the writers escape every value', () => {
   // row's is — no header reads as a `#` line.
   it('a header cell starting with # is escaped', () => {
     const text = writeListing({
-      declaration: {
+      declaration: listed({
         heads: [],
         lists: {
           lines: rows('lines', {
@@ -153,7 +154,7 @@ describe('the writers escape every value', () => {
             },
           }),
         },
-      },
+      }),
       heads: [],
       reading: { lines: [] },
     }).answer;
@@ -163,12 +164,12 @@ describe('the writers escape every value', () => {
   it('two lists of mark words never render alike', () => {
     const markOf = (words: readonly string[]) =>
       writeListing({
-        declaration: {
+        declaration: listed({
           heads: [],
           lists: {
             marked: marks('marked', 'm', (item: readonly string[]) => item),
           },
-        },
+        }),
         heads: [],
         reading: { marked: [words] },
       }).answer;

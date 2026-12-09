@@ -12,6 +12,7 @@ import {
   answerAt,
   type Column,
   type DetailLevel,
+  declared,
   headShape,
   jsonText,
   type ListAnswerTable,
@@ -156,12 +157,20 @@ const SEARCH_SOURCE_DECLARATIONS = {
 
 export const TOOL_DEFINITION = {
   name: 'SearchSource',
-  listing: listingModes(
-    ANSWER_LEVELS.map((level) => ({
-      when: [{ argument: 'answer', equals: level, default: 'lines' }],
-      listing: terseListing(SEARCH_SOURCE_DECLARATIONS[level]),
-    })),
-  ),
+  listing: listingModes({
+    objects: {
+      when: [{ argument: 'answer', equals: 'objects', default: 'lines' }],
+      declaration: SEARCH_SOURCE_DECLARATIONS.objects,
+    },
+    lines: {
+      when: [{ argument: 'answer', equals: 'lines', default: 'lines' }],
+      declaration: SEARCH_SOURCE_DECLARATIONS.lines,
+    },
+    snippets: {
+      when: [{ argument: 'answer', equals: 'snippets', default: 'lines' }],
+      declaration: SEARCH_SOURCE_DECLARATIONS.snippets,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -291,7 +300,7 @@ export function searchSourceRows(
   answer: AnswerLevel,
 ): Written<string> {
   return writeListing({
-    declaration: SEARCH_SOURCE_DECLARATIONS[answer],
+    declaration: TOOL_DEFINITION.listing[declared][answer],
     heads: [
       {
         head: 'scanned',

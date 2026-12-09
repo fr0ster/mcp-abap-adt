@@ -2,16 +2,20 @@
  * A tool's `listing` (#465): what its terse answer writes, declared as plain
  * data from the schemas and head shapes its writer is given.
  *
- * - completeness: every source file that writes a listing (`writeListing(`)
- *   is named below with the tools whose terse answer it writes, and those
- *   tools — and only those — declare `listing`; every compact source that
- *   names such a tool is named with the compact tool that routes to it, and
- *   that compact tool carries the target's listing, mode for mode;
+ * - completeness: every call of the listing writer (`writeListing(`) is
+ *   named below, site by site, with the tools whose terse answer it writes,
+ *   and those tools — and only those — declare `listing`; every compact
+ *   source that names such a tool is named with the compact tool that
+ *   routes to it, and that compact tool carries the target's modes, each
+ *   under the selectors of its route; HandlerGet's route files name exactly
+ *   the tools its listing routes to;
  * - match: every recorded terse answer of such a tool (the terse goldens
- *   and the shipped readings) is written with the declared heads, headers,
- *   marks and columns of one of its modes;
- * - the data is plain: equal after a JSON round trip, no function anywhere,
- *   a recursive list stated as a `repeat`;
+ *   and the shipped readings) is written as the one mode its call's
+ *   arguments select declares: its heads where they belong, each header
+ *   exactly a list's columns in order, each row within its list;
+ * - the data is plain and frozen: equal after a JSON round trip, no
+ *   function anywhere, a recursive list stated as a `repeat`, no write
+ *   taken; a list written at a depth is declared a tree;
  * - `listedTool` carries `listing`, on every variant.
  */
 
@@ -21,6 +25,7 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import type {
+  ArgumentSelector,
   ListingList,
   ListingMode,
   TerseListing,
@@ -39,87 +44,129 @@ import { repositoryRoot } from '../../helpers/repoRoot';
 const ROOT = repositoryRoot(__dirname);
 
 /**
- * Every source file that calls the listing writer, and the tools whose terse
- * answer it writes. A new writer site fails the test until it is named here.
+ * Every call of the listing writer, file by file: per site, the tools whose
+ * terse answer it writes (none: it writes another level). A new writer
+ * site, in a new file or one named here, fails the test until it is named.
  */
-const WRITERS: Readonly<Record<string, readonly string[]>> = {
+const WRITER_SITES: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  // Each read's terse and medium answer: the medium ones no tool's terse.
   'src/lib/abapGit/formats.ts': [
-    'ListAbapGitRepos',
-    'CheckAbapGitExternalRepo',
-    'GetAbapGitBranchInfo',
-    'GetAbapGitModifiedObjects',
-    'GetAbapGitStaging',
-    'GetAbapGitErrorLog',
+    ['ListAbapGitRepos'],
+    [],
+    ['CheckAbapGitExternalRepo'],
+    [],
+    ['GetAbapGitBranchInfo'],
+    [],
+    ['GetAbapGitModifiedObjects'],
+    [],
+    ['GetAbapGitStaging'],
+    [],
+    ['GetAbapGitErrorLog'],
+    [],
   ],
-  'src/lib/strategies/atcFindings.ts': ['GetATCFindings', 'GetATCResult'],
+  'src/lib/strategies/atcFindings.ts': [['GetATCFindings', 'GetATCResult']],
   'src/lib/strategies/functionGroupChildren.ts': [
-    'ListFunctionModules',
-    'ListFunctionGroupIncludes',
+    ['ListFunctionModules', 'ListFunctionGroupIncludes'],
   ],
-  'src/handlers/atc/high/handleListATCResults.ts': ['ListATCResults'],
+  'src/handlers/atc/high/handleListATCResults.ts': [['ListATCResults']],
   'src/handlers/common/readonly/handleGetObjectVersions.ts': [
-    'GetObjectVersions',
+    ['GetObjectVersions'],
   ],
+  // One object, and a list call.
   'src/handlers/enhancement/readonly/handleGetEnhancements.ts': [
-    'GetEnhancements',
+    ['GetEnhancements'],
+    ['GetEnhancements'],
   ],
-  'src/handlers/include/readonly/handleGetIncludesList.ts': ['GetIncludesList'],
-  'src/handlers/include/readonly/handleGetMainPrograms.ts': ['GetMainPrograms'],
-  'src/handlers/package/high/handleGetPackage.ts': ['GetPackage'],
+  // One object, and a list call.
+  'src/handlers/include/readonly/handleGetIncludesList.ts': [
+    ['GetIncludesList'],
+    ['GetIncludesList'],
+  ],
+  'src/handlers/include/readonly/handleGetMainPrograms.ts': [
+    ['GetMainPrograms'],
+  ],
+  'src/handlers/package/high/handleGetPackage.ts': [['GetPackage']],
+  // One object, and a list call.
   'src/handlers/package/readonly/handleGetPackageContents.ts': [
-    'GetPackageContents',
+    ['GetPackageContents'],
+    ['GetPackageContents'],
   ],
   'src/handlers/search/readonly/handleGetObjectsByType.ts': [
-    'GetObjectsByType',
+    ['GetObjectsByType'],
   ],
-  'src/handlers/search/readonly/handleGetObjectsList.ts': ['GetObjectsList'],
-  'src/handlers/search/readonly/handleSearchObject.ts': ['SearchObject'],
+  // One object, and a list call.
+  'src/handlers/search/readonly/handleGetObjectsList.ts': [
+    ['GetObjectsList'],
+    ['GetObjectsList'],
+  ],
+  'src/handlers/search/readonly/handleSearchObject.ts': [['SearchObject']],
+  // One object, and a list call.
   'src/handlers/structure/readonly/handleGetStructuresList.ts': [
-    'GetStructuresList',
+    ['GetStructuresList'],
+    ['GetStructuresList'],
   ],
-  'src/handlers/system/high/handleGetPackageTree.ts': ['GetPackageTree'],
-  'src/handlers/system/low/handleGetNodeStructure.ts': ['GetNodeStructureLow'],
-  'src/handlers/system/readonly/handleDescribeByList.ts': ['DescribeByList'],
+  // One object, and a list call.
+  'src/handlers/system/high/handleGetPackageTree.ts': [
+    ['GetPackageTree'],
+    ['GetPackageTree'],
+  ],
+  'src/handlers/system/low/handleGetNodeStructure.ts': [
+    ['GetNodeStructureLow'],
+  ],
+  'src/handlers/system/readonly/handleDescribeByList.ts': [['DescribeByList']],
   'src/handlers/system/readonly/handleGetAbapKeywordDocumentation.ts': [
-    'GetAbapKeywordDocumentation',
+    ['GetAbapKeywordDocumentation'],
   ],
-  'src/handlers/system/readonly/handleGetAllTypes.ts': ['GetAdtTypes'],
+  'src/handlers/system/readonly/handleGetAllTypes.ts': [['GetAdtTypes']],
   'src/handlers/system/readonly/handleGetInactiveObjects.ts': [
-    'GetInactiveObjects',
+    ['GetInactiveObjects'],
   ],
-  'src/handlers/system/readonly/handleGetObjectInfo.ts': ['GetObjectInfo'],
+  // One object, and a list call.
+  'src/handlers/system/readonly/handleGetObjectInfo.ts': [
+    ['GetObjectInfo'],
+    ['GetObjectInfo'],
+  ],
   'src/handlers/system/readonly/handleGetObjectOutline.ts': [
-    'GetObjectOutline',
+    ['GetObjectOutline'],
   ],
+  // The empty structure's line, and the tree.
   'src/handlers/system/readonly/handleGetObjectStructure.ts': [
-    'GetObjectStructure',
+    ['GetObjectStructure'],
+    ['GetObjectStructure'],
   ],
   // The data read both data tools answer with (`DATA_ANSWERS`).
   'src/handlers/system/readonly/handleGetSqlQuery.ts': [
-    'GetSqlQuery',
-    'GetTableContents',
+    ['GetSqlQuery', 'GetTableContents'],
   ],
-  'src/handlers/system/readonly/handleGetTransaction.ts': ['GetTransaction'],
-  'src/handlers/system/readonly/handleGetWhereUsed.ts': ['GetWhereUsed'],
+  'src/handlers/system/readonly/handleGetTransaction.ts': [['GetTransaction']],
+  // One object, and a list call.
+  'src/handlers/system/readonly/handleGetWhereUsed.ts': [
+    ['GetWhereUsed'],
+    ['GetWhereUsed'],
+  ],
   'src/handlers/system/readonly/handleRuntimeGetGatewayErrorLog.ts': [
-    'RuntimeGetGatewayErrorLog',
+    ['RuntimeGetGatewayErrorLog'],
   ],
+  // One object, and a list call.
   'src/handlers/system/readonly/handleRuntimeListFeeds.ts': [
-    'RuntimeListFeeds',
+    ['RuntimeListFeeds'],
+    ['RuntimeListFeeds'],
   ],
   'src/handlers/system/readonly/handleRuntimeListProfilerTraceFiles.ts': [
-    'RuntimeListProfilerTraceFiles',
+    ['RuntimeListProfilerTraceFiles'],
   ],
   'src/handlers/system/readonly/handleRuntimeListSystemMessages.ts': [
-    'RuntimeListSystemMessages',
+    ['RuntimeListSystemMessages'],
   ],
-  'src/handlers/system/readonly/handleSearchSource.ts': ['SearchSource'],
-  'src/handlers/transport/readonly/handleListTransports.ts': ['ListTransports'],
+  'src/handlers/system/readonly/handleSearchSource.ts': [['SearchSource']],
+  'src/handlers/transport/readonly/handleListTransports.ts': [
+    ['ListTransports'],
+  ],
   'src/handlers/transport/readonly/handleReadTransportActionLog.ts': [
-    'ReadTransportActionLog',
+    ['ReadTransportActionLog'],
   ],
   'src/handlers/transport/readonly/handleReadTransportObjects.ts': [
-    'ReadTransportObjects',
+    ['ReadTransportObjects'],
   ],
 };
 
@@ -169,47 +216,121 @@ const COMPACT_SOURCES: Readonly<
   },
 };
 
-/** The compact tools whose routes reach a listing, and the full tools they reach. */
-const COMPACT_TARGETS: Readonly<Record<string, readonly string[]>> = {
+/**
+ * A compact tool's route to a full tool whose terse answer is a listing:
+ * the selectors of the route, the target's selectors the compact tool does
+ * not take (its route fixes them), and — where it routes only some of the
+ * target's modes — the values of one argument it routes.
+ */
+interface Route {
+  readonly target: string;
+  readonly prefix: readonly ArgumentSelector[];
+  readonly drops?: readonly string[];
+  readonly only?: {
+    readonly argument: string;
+    readonly values: readonly string[];
+  };
+}
+
+const on = (argument: string, value: string): ArgumentSelector => ({
+  argument,
+  equals: value,
+});
+
+/** The compact tools whose routes reach a listing, and each route. */
+const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
   HandlerSystem: [
-    'SearchSource',
-    'SearchObject',
-    'GetWhereUsed',
-    'GetPackageTree',
-    'ListTransports',
-    'GetATCFindings',
-    'ListATCResults',
-    'GetATCResult',
-    'GetAbapKeywordDocumentation',
-  ],
+    ['search_source', 'SearchSource'],
+    ['search_object', 'SearchObject'],
+    ['where_used', 'GetWhereUsed'],
+    ['package_tree', 'GetPackageTree'],
+    ['transports', 'ListTransports'],
+    ['atc_findings', 'GetATCFindings'],
+    ['atc_results', 'ListATCResults'],
+    ['atc_result', 'GetATCResult'],
+    ['keyword_documentation', 'GetAbapKeywordDocumentation'],
+  ].map(([action = '', target = '']) => ({
+    target,
+    prefix: [on('action', action)],
+  })),
   HandlerGet: [
-    'ReadTransportObjects',
-    'GetPackage',
-    'GetPackageContents',
-    'GetMainPrograms',
-    'GetNodeStructureLow',
-    'GetObjectStructure',
+    {
+      target: 'ReadTransportObjects',
+      prefix: [on('part', 'source'), on('object_type', 'TRANSPORT')],
+    },
+    {
+      target: 'GetPackage',
+      prefix: [on('part', 'metadata'), on('object_type', 'PACKAGE')],
+    },
+    {
+      target: 'GetPackageContents',
+      prefix: [on('part', 'contents'), on('object_type', 'PACKAGE')],
+    },
+    {
+      target: 'GetMainPrograms',
+      prefix: [on('part', 'main_programs'), on('object_type', 'INCLUDE')],
+    },
+    { target: 'GetNodeStructureLow', prefix: [on('part', 'node_structure')] },
+    { target: 'GetObjectStructure', prefix: [on('part', 'object_structure')] },
   ],
-  HandlerGetData: ['GetSqlQuery'],
-  HandlerProfileList: ['RuntimeListProfilerTraceFiles'],
-  HandlerDumpList: ['RuntimeListFeeds'],
+  HandlerGetData: [{ target: 'GetSqlQuery', prefix: [] }],
+  HandlerProfileList: [{ target: 'RuntimeListProfilerTraceFiles', prefix: [] }],
+  HandlerDumpList: [
+    {
+      target: 'RuntimeListFeeds',
+      prefix: [],
+      drops: ['feed_types'],
+      only: {
+        argument: 'feed_type',
+        values: ['dumps', 'system_messages', 'gateway_errors'],
+      },
+    },
+  ],
   HandlerAbapGitGet: [
-    'ListAbapGitRepos',
-    'CheckAbapGitExternalRepo',
-    'GetAbapGitModifiedObjects',
-    'GetAbapGitStaging',
-    'GetAbapGitErrorLog',
+    ['repos', 'ListAbapGitRepos'],
+    ['external_repo', 'CheckAbapGitExternalRepo'],
+    ['modified_objects', 'GetAbapGitModifiedObjects'],
+    ['staging', 'GetAbapGitStaging'],
+    ['error_log', 'GetAbapGitErrorLog'],
+  ].map(([action = '', target = '']) => ({
+    target,
+    prefix: [on('action', action)],
+  })),
+  HandlerAbapGit: [
+    { target: 'GetAbapGitBranchInfo', prefix: [on('action', 'branch_info')] },
   ],
-  HandlerAbapGit: ['GetAbapGitBranchInfo'],
 };
 
-/**
- * The compact tools that answer one mode of their target only, and why:
- * every other compact tool carries every mode of each target.
- */
-const ONE_MODE: Readonly<Record<string, string>> = {
-  HandlerDumpList: 'one page of one feed: the listing of one feed alone',
-};
+/** The modes a compact tool carries by its routes: each target mode under its route. */
+function routedModes(routes: readonly Route[]): ListingMode[] {
+  return routes.flatMap((route) =>
+    (listingOf(route.target)?.modes ?? []).flatMap((mode): ListingMode[] => {
+      const only = route.only;
+      if (
+        only !== undefined &&
+        !mode.when.some(
+          (selector) =>
+            selector.argument === only.argument &&
+            'equals' in selector &&
+            only.values.includes(String(selector.equals)),
+        )
+      ) {
+        return [];
+      }
+      return [
+        {
+          when: [
+            ...route.prefix,
+            ...mode.when.filter(
+              (selector) => !(route.drops ?? []).includes(selector.argument),
+            ),
+          ],
+          listing: mode.listing,
+        },
+      ];
+    }),
+  );
+}
 
 /** Every entry of the full and the compact sets, over both transports, data tools included. */
 function everyEntry(): ReadonlyMap<string, HandlerEntry> {
@@ -300,6 +421,15 @@ function namesWord(text: string, name: string): boolean {
   return false;
 }
 
+/** How many times `text` holds `part`. */
+function occurrences(text: string, part: string): number {
+  let count = 0;
+  for (let at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) {
+    count += 1;
+  }
+  return count;
+}
+
 /** The tools declaring `listing` among `names`. */
 function declaring(names: Iterable<string>): string[] {
   return [...names].filter((name) => listingOf(name) !== undefined).sort();
@@ -325,25 +455,36 @@ const COMPACT = compactNames();
 const FULL = new Set([...ENTRIES.keys()].filter((name) => !COMPACT.has(name)));
 
 describe('a tool declares listing exactly when its terse answer is a listing', () => {
-  it('every source file that writes a listing is named, with its tools', () => {
-    const writers = [
-      ...sourcesUnder('src'),
-      ...sourcesUnder('compact-readonly-entries/src'),
-      ...sourcesUnder('compact-modify/src'),
-    ]
-      .filter((file) => file !== 'src/lib/detail/listing.ts')
-      .filter((file) =>
-        readFileSync(path.join(ROOT, file), 'utf8').includes('writeListing('),
-      )
-      .sort();
-    const named = Object.keys(WRITERS)
-      .filter((file) => (WRITERS[file] ?? []).length > 0)
-      .sort();
-    assert.deepEqual(writers, named);
+  it('every call of the listing writer is named, site by site, with its tools', () => {
+    const sites = Object.fromEntries(
+      [
+        ...sourcesUnder('src'),
+        ...sourcesUnder('compact-readonly-entries/src'),
+        ...sourcesUnder('compact-modify/src'),
+      ]
+        .filter((file) => file !== 'src/lib/detail/listing.ts')
+        .map((file): [string, number] => [
+          file,
+          occurrences(
+            readFileSync(path.join(ROOT, file), 'utf8'),
+            'writeListing(',
+          ),
+        ])
+        .filter(([, count]) => count > 0),
+    );
+    assert.deepEqual(
+      sites,
+      Object.fromEntries(
+        Object.entries(WRITER_SITES).map(([file, tools]) => [
+          file,
+          tools.length,
+        ]),
+      ),
+    );
   });
 
   it('the full tools declaring listing are exactly the writers’ tools', () => {
-    const written = new Set(Object.values(WRITERS).flat());
+    const written = new Set(Object.values(WRITER_SITES).flat(2));
     for (const name of written) {
       assert.ok(
         ENTRIES.has(name) !== UNSERVED.has(name),
@@ -380,50 +521,59 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
       ),
     );
     for (const tool of routing) {
-      assert.ok(tool in COMPACT_TARGETS, `${tool} names its targets`);
+      assert.ok(tool in COMPACT_ROUTES, `${tool} names its routes`);
     }
   });
 
   it('the compact tools declaring listing are exactly those that route to a listing', () => {
-    assert.deepEqual(declaring(COMPACT), Object.keys(COMPACT_TARGETS).sort());
+    assert.deepEqual(declaring(COMPACT), Object.keys(COMPACT_ROUTES).sort());
   });
 
-  it("a compact tool carries each target's listing, mode for mode", () => {
-    for (const [tool, targets] of Object.entries(COMPACT_TARGETS)) {
+  it("a compact tool carries each target's modes under its route, and no other", () => {
+    for (const [tool, routes] of Object.entries(COMPACT_ROUTES)) {
       const compact = listingOf(tool);
       assert.ok(compact !== undefined, tool);
-      const carried = compact.modes.map((mode) => mode.listing);
-      assert.ok(carried.length > 0, `${tool} carries a listing`);
-      // Every mode of the compact tool is a target's, and every target's
-      // mode is carried.
-      const targetModes = targets.flatMap(
-        (target) => listingOf(target)?.modes ?? [],
-      );
-      for (const listing of carried) {
+      const expected = routedModes(routes);
+      assert.ok(expected.length > 0, `${tool} routes to a listing`);
+      assert.equal(compact.modes.length, expected.length, tool);
+      for (const mode of expected) {
+        const carried = compact.modes.find(
+          (own) =>
+            own.listing === mode.listing &&
+            JSON.stringify(own.when) === JSON.stringify(mode.when),
+        );
         assert.ok(
-          targetModes.some((mode) => mode.listing === listing),
-          `${tool}: a mode is none of its targets'`,
+          carried !== undefined,
+          `${tool} carries ${JSON.stringify(mode.when)}`,
         );
       }
-      for (const target of targets) {
-        const modes = listingOf(target)?.modes ?? [];
-        assert.ok(modes.length > 0, `${target} declares listing`);
-        for (const mode of modes) {
-          const routed: ListingMode | undefined = compact.modes.find(
-            (own) => own.listing === mode.listing,
-          );
-          // A tool of one mode takes none of its target's selectors.
-          if (tool in ONE_MODE) continue;
-          assert.ok(routed !== undefined, `${tool} carries ${target}`);
-          // The target's own selectors follow the compact tool's route.
-          assert.deepEqual(
-            routed.when.slice(routed.when.length - mode.when.length),
-            mode.when,
-            `${tool} → ${target}`,
-          );
-        }
-      }
     }
+  });
+
+  it("HandlerGet's routes name exactly the listing tools its listing routes to", () => {
+    // A route file naming a listing tool routes to it; the listing must
+    // carry it. The listing's own declaration is not read as a route.
+    const listingTools = [...declaring(FULL), ...UNSERVED.keys()];
+    const routeText = [
+      'compact-readonly-entries/src/handlers/compactReadRoutes.ts',
+      'compact-readonly-entries/src/handlers/compactPartRoutes.ts',
+      'compact-readonly-entries/src/handlers/handleHandlerGet.ts',
+    ]
+      .map((file) => {
+        const text = readFileSync(path.join(ROOT, file), 'utf8');
+        const own = text.indexOf('function handlerGetListing(');
+        return own < 0
+          ? text
+          : text.slice(0, own) + text.slice(text.indexOf('\n}\n', own));
+      })
+      .join('\n');
+    const routed = listingTools
+      .filter((name) => namesWord(routeText, name))
+      .sort();
+    assert.deepEqual(
+      routed,
+      (COMPACT_ROUTES.HandlerGet ?? []).map((route) => route.target).sort(),
+    );
   });
 });
 
@@ -588,89 +738,249 @@ describe('listedTool carries listing', () => {
   });
 });
 
-/** What one mode's listing admits in a written text. */
-interface Admitted {
-  readonly labels: ReadonlySet<string>;
-  readonly headers: ReadonlySet<string>;
-  /** The most cells a row of the mode may have; 0 when it writes no row. */
-  readonly widest: number;
-  readonly openColumns: boolean;
-  readonly bullets: boolean;
-  readonly titles: ReadonlySet<string>;
+/**
+ * The arguments of each recorded call that select a mode, by its case:
+ * stated in full, defaults included. A case not named here is a call with
+ * none (its tool's one mode, or the default of each selector).
+ */
+const CALLS: Readonly<Record<string, Readonly<Record<string, ArgumentValue>>>> =
+  {
+    'GetPackageContents one package, a subpackage @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetPackageContents two packages, one refused @terse': {
+      package_names: ['ZSUB', 'ZGONE'],
+      include_descriptions: false,
+    },
+    'GetPackageContents one package, a subpackage, descriptions @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: true,
+    },
+    'GetPackageContents two packages, one refused, descriptions @terse': {
+      package_names: ['ZSUB', 'ZGONE'],
+      include_descriptions: true,
+    },
+    'GetPackageContents a root SAP could not load @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetPackageContents a subpackage node SAP could not load @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetPackageContents two objects SAP listed without a name @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetPackageContents a subpackage SAP listed without a name @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetPackageTree one package, a subpackage @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetPackageTree two packages, one refused @terse': {
+      package_names: ['ZSUB', 'ZGONE'],
+      include_descriptions: false,
+    },
+    'GetPackageTree one package, a subpackage, descriptions @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: true,
+    },
+    'GetPackageTree two packages, one refused, descriptions @terse': {
+      package_names: ['ZSUB', 'ZGONE'],
+      include_descriptions: true,
+    },
+    'GetPackageTree a root SAP could not load @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetPackageTree a subpackage node SAP could not load @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetPackageTree a subpackage SAP listed without a name @terse': {
+      package_name: 'ZPKG',
+      include_descriptions: false,
+    },
+    'GetObjectsList two parents, one refused @terse': {
+      objects: ['ZPROG', 'ZGONE'],
+    },
+    'GetIncludesList two programs, one refused @terse': {
+      objects: ['ZPROG', 'ZGONE'],
+    },
+    'GetStructuresList two structures, one refused @terse': {
+      structure_names: ['ZSTR', 'ZGONE'],
+    },
+    'GetEnhancements a class with two enhancements @terse': {
+      include_nested: false,
+    },
+    'GetEnhancements two classes, one refused @terse': {
+      objects: ['ZCL_A', 'ZCL_GONE'],
+      include_nested: false,
+    },
+    'GetEnhancements include_nested, the object holding only refused probes @terse':
+      { include_nested: true },
+    'GetWhereUsed two objects, one refused @terse': {
+      objects: ['ZCL_X', 'ZCL_GONE'],
+    },
+    'RuntimeListFeeds descriptors through the handler @terse': {
+      feed_type: 'descriptors',
+    },
+    'RuntimeListFeeds terse descriptors': { feed_type: 'descriptors' },
+    'RuntimeListFeeds terse variants': { feed_type: 'variants' },
+    'RuntimeListFeeds terse dumps': { feed_type: 'dumps' },
+    'RuntimeListFeeds terse system_messages': { feed_type: 'system_messages' },
+    'RuntimeListFeeds terse gateway_errors': { feed_type: 'gateway_errors' },
+    'SearchSource rows at objects': { answer: 'objects' },
+    'SearchSource rows at lines': { answer: 'lines' },
+    'SearchSource rows at snippets': { answer: 'snippets' },
+    'GetObjectsByType objects, a nameless one, two nodes not loaded, descriptions':
+      { with_short_descriptions: true },
+    'GetObjectsByType objects without descriptions': {
+      with_short_descriptions: false,
+    },
+    'GetObjectsByType an empty level': { with_short_descriptions: true },
+  };
+
+/** A recorded call's argument, as far as a selector reads it. */
+type ArgumentValue = string | boolean | readonly string[];
+
+/** Whether `selector` holds for a call of `args`. */
+function holds(
+  selector: ArgumentSelector,
+  args: Readonly<Record<string, ArgumentValue>>,
+): boolean {
+  const value = args[selector.argument];
+  if ('equals' in selector) return value === selector.equals;
+  if ('given' in selector) return (value !== undefined) === selector.given;
+  const stated =
+    typeof value === 'string'
+      ? value.trim() !== ''
+      : Array.isArray(value)
+        ? value.length > 0
+        : false;
+  return stated === selector.stated;
 }
 
-/** What `listing` admits: its labels, its headers, its widest row. */
-function admitted(listing: TerseListing): Admitted {
-  const labels = new Set(listing.heads.map((head) => head.label));
-  const headers = new Set<string>();
-  const titles = new Set<string>(['']);
-  if (listing.title !== undefined) titles.add(listing.title);
-  if (listing.empty !== undefined) titles.add(listing.empty);
-  let widest = listing.root?.length ?? 0;
-  let openColumns = false;
-  let bullets = false;
-  for (const list of everyList(listing.lists)) {
-    switch (list.kind) {
-      case 'rows':
-      case 'node':
-        for (const label of list.heads) labels.add(label);
-        headers.add(list.columns.map((column) => column.name).join('\t'));
-        widest = Math.max(widest, list.columns.length);
-        if (list.columnsFrom !== undefined) openColumns = true;
-        break;
-      case 'marks':
-      case 'whole-marks':
-        labels.add(list.mark);
-        break;
-      case 'sections':
-      case 'parts':
-        for (const head of list.heads) labels.add(head.label);
-        break;
-      case 'kinds':
-        if (list.header !== undefined) headers.add(list.header.join('\t'));
-        for (const kind of list.kinds) {
-          if (kind.written === 'mark') labels.add(kind.mark);
-          if (kind.written === 'row') {
-            widest = Math.max(widest, kind.columns.length);
-          }
+/** Every label a list of `lists` writes, at any depth. */
+function labelsOf(lists: readonly ListingList[]): Set<string> {
+  const labels = new Set<string>();
+  for (const list of everyList(lists)) {
+    if (list.kind === 'rows' || list.kind === 'node') {
+      for (const label of list.heads) labels.add(label);
+    } else if (list.kind === 'marks' || list.kind === 'whole-marks') {
+      labels.add(list.mark);
+    } else if (
+      list.kind === 'sections' ||
+      list.kind === 'parts' ||
+      list.kind === 'heads'
+    ) {
+      for (const head of list.heads) labels.add(head.label);
+    } else if (list.kind === 'kinds') {
+      for (const kind of list.kinds) {
+        if (kind.written === 'mark') labels.add(kind.mark);
+        if (kind.written === 'section') {
+          for (const head of kind.heads) labels.add(head.label);
         }
-        break;
-      case 'bullets':
-        bullets = true;
-        break;
-      default:
-        break;
+      }
     }
   }
-  return { labels, headers, widest, openColumns, bullets, titles };
+  return labels;
 }
 
-/** Why `text` is not written by `listing`, or `undefined` when it is. */
-function mismatch(text: string, listing: TerseListing): string | undefined {
-  const allowed = admitted(listing);
+/** The label of a `#` line among `labels`: a label may hold a space (a mark). */
+function labelOf(
+  rest: string,
+  labels: ReadonlySet<string>,
+): string | undefined {
+  return [...labels].find(
+    (label) =>
+      rest === label ||
+      rest.startsWith(`${label} `) ||
+      rest.startsWith(`${label}\t`),
+  );
+}
+
+/**
+ * Why `text` is not what `listing` writes, or `undefined` when it is: each
+ * `#` line of a declared label — the listing's own heads only before its
+ * lists —, each header (a line of column names of any of the tool's modes,
+ * `columnNames`) exactly a declared list's columns in their order,
+ * each row no wider than the list its header opened (else the widest
+ * list without a header), an indented row only where a list is a tree.
+ */
+function mismatch(
+  text: string,
+  listing: TerseListing,
+  columnNames: ReadonlySet<string>,
+): string | undefined {
+  const own = new Set(listing.heads.map((head) => head.label));
+  const nested = labelsOf(listing.lists);
+  const all = new Set([...own, ...nested]);
+  const lists = everyList(listing.lists);
+  const headers = new Map<string, number>();
+  const names = new Set<string>();
+  let headerless = listing.root?.length ?? 0;
+  let open = false;
+  let tree = listing.root !== undefined;
+  for (const list of lists) {
+    if (list.kind === 'rows' || list.kind === 'node') {
+      const columns = list.columns.map((column) => column.name);
+      headers.set(columns.join('\t'), columns.length);
+      for (const name of columns) names.add(name);
+      headerless = Math.max(headerless, columns.length);
+      if (list.columnsFrom !== undefined) open = true;
+      if (list.tree) tree = true;
+    } else if (list.kind === 'kinds') {
+      if (list.header !== undefined) {
+        headers.set(list.header.join('\t'), list.header.length);
+      }
+      for (const kind of list.kinds) {
+        if (kind.written === 'row') {
+          headerless = Math.max(headerless, kind.columns.length);
+        }
+      }
+    } else if (list.kind === 'bullets') {
+      tree = true;
+    }
+  }
+  const titles = new Set(['', listing.title, listing.empty]);
+  let body = false;
+  let width: number | undefined;
   for (const line of text.split('\n')) {
     if (line.startsWith('# ')) {
-      // A label may hold a space (a mark): the line is one declared label,
-      // alone or before its value.
-      const rest = line.slice(2);
-      const declared = [...allowed.labels].some(
-        (label) =>
-          rest === label ||
-          rest.startsWith(`${label} `) ||
-          rest.startsWith(`${label}\t`),
-      );
-      if (!declared) return `undeclared head: ${rest}`;
+      const label = labelOf(line.slice(2), all);
+      if (label === undefined) return `undeclared head: ${line}`;
+      if (body && !nested.has(label))
+        return `the listing's own head among its lists: ${line}`;
+      if (body) width = undefined;
       continue;
     }
-    if (allowed.titles.has(line)) continue;
-    const body = line.trimStart();
-    if (body.startsWith('- ')) {
-      if (!allowed.bullets) return `undeclared bullet: ${line}`;
+    if (titles.has(line)) continue;
+    body = true;
+    // A row is indented by spaces, two per depth; a tab is its first, empty cell.
+    let depth = 0;
+    while (line[depth] === ' ') depth += 1;
+    const cells = line.slice(depth);
+    if (cells !== line && !tree)
+      return `an indented row where no list is a tree: ${line}`;
+    if (cells.startsWith('- ')) continue;
+    if (open) continue;
+    const declared = headers.get(cells);
+    if (declared !== undefined) {
+      width = declared;
       continue;
     }
-    if (allowed.headers.has(body) || allowed.openColumns) continue;
-    const cells = body.split('\t').length;
-    if (cells > allowed.widest) return `row wider than declared: ${line}`;
+    const parts = cells.split('\t');
+    if (parts.length > 1 && parts.every((part) => columnNames.has(part))) {
+      return `a header no list declares, or its columns out of order: ${line}`;
+    }
+    if (parts.length > (width ?? headerless)) {
+      return `a row wider than its list: ${line}`;
+    }
   }
   return undefined;
 }
@@ -702,24 +1012,40 @@ function recordedTerse(): Array<{ tool: string; label: string; text: string }> {
   return answers;
 }
 
-describe('a recorded terse answer is written with its declared listing', () => {
+describe('a recorded terse answer is what the mode its call selects writes', () => {
   const answers = recordedTerse().filter(
     (answer) => listingOf(answer.tool) !== undefined,
   );
 
-  it('there are recorded answers to read', () => {
+  it('there are recorded answers to read, every named call among them', () => {
     assert.ok(answers.length > 0);
+    const recorded = new Set(answers.map((answer) => answer.label));
+    for (const label of Object.keys(CALLS)) {
+      assert.ok(recorded.has(label), label);
+    }
   });
 
   for (const { tool, label, text } of answers) {
     it(label, () => {
       const listing = listingOf(tool);
       assert.ok(listing !== undefined);
-      const reasons = listing.modes.map((mode) => mismatch(text, mode.listing));
-      assert.ok(
-        reasons.some((reason) => reason === undefined),
-        `${label}: ${reasons.join('; ')}`,
+      const args = CALLS[label] ?? {};
+      const selected = listing.modes.filter((mode) =>
+        mode.when.every((selector) => holds(selector, args)),
       );
+      assert.equal(selected.length, 1, `${label}: one mode selected`);
+      const [mode] = selected;
+      assert.ok(mode !== undefined);
+      const columnNames = new Set(
+        listing.modes.flatMap((each) =>
+          everyList(each.listing.lists).flatMap((list) =>
+            list.kind === 'rows' || list.kind === 'node'
+              ? list.columns.map((column) => column.name)
+              : [],
+          ),
+        ),
+      );
+      assert.equal(mismatch(text, mode.listing, columnNames), undefined, label);
     });
   }
 });

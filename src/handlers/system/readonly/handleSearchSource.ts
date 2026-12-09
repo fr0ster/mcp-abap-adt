@@ -367,7 +367,7 @@ async function answeredSearchSource(
     ...args,
     answer: searchSourceAnswerLevel(level, args.answer),
   };
-  const shown = listAnswerAt(searchSourceAnswers(asked.answer), level);
+  const shown = listAnswerAt(searchSourceAnswers(asked.answer), levelOf(args));
   try {
     const result = await runSearchSourceWithContext(
       context,

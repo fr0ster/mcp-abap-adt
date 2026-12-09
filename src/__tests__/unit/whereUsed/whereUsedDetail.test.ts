@@ -101,6 +101,11 @@ describe('GetWhereUsed detail', () => {
   it('terse, by default: the usages grouped by package, no node, the uri only for a nameless one', async () => {
     const expected = [
       '# total 3',
+      '# objects 3',
+      '# unidentified 0',
+      '# by_type CLAS/OC objects 1 usage_rows 1 unidentified 0',
+      '# by_type INTF/OI objects 1 usage_rows 1 unidentified 0',
+      '# by_type PROG/P objects 1 usage_rows 1 unidentified 0',
       'type\tname\telement\turi\tusage',
       '# package ZPKG',
       'CLAS/OC\tZCL_USER\t\t\t',
@@ -180,7 +185,10 @@ describe('GetWhereUsed detail', () => {
     const lines = text.split('\n');
     assert.equal(lines[0], '# object CLAS/OC ZCL_X');
     assert.equal(lines[1], '# total 3');
-    assert.equal(lines.filter((line) => line.startsWith('# object')).length, 2);
+    assert.equal(
+      lines.filter((line) => line.startsWith('# object ')).length,
+      2,
+    );
     assert.ok(lines.includes('# object CLAS/OC ZCL_Y'));
   });
 
@@ -215,7 +223,10 @@ describe('GetWhereUsed detail', () => {
       0,
       text,
     );
-    assert.equal(lines.filter((line) => line.startsWith('# object')).length, 2);
+    assert.equal(
+      lines.filter((line) => line.startsWith('# object ')).length,
+      2,
+    );
   });
 
   // Step 9: the nodes of SAP's tree are the one kind terse leaves out

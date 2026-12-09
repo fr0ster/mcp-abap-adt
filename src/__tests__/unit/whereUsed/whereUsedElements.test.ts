@@ -35,6 +35,7 @@ import {
   NO_BATCH_ENDPOINT_STATUS,
 } from '../../../lib/batch/availability';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { assertCountsAddUp, countedTotals } from '../../helpers/objectCounts';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { terseOf, whereUsedRows } from '../../integration/helpers/terseAnswer';
 import {
@@ -207,6 +208,10 @@ describe('GetWhereUsed: a usage inside an element of another object', () => {
       await whereUsed('terse'),
       [
         '# total 5',
+        '# objects 2',
+        '# unidentified 0',
+        '# by_type CLAS/OC objects 1 usage_rows 2 unidentified 0',
+        '# by_type PROG/P objects 1 usage_rows 1 unidentified 0',
         'type\tname\telement\turi\tusage',
         '# package ZMCP_SHR_PKG',
         'PROG/P\tZMCP_SHR_PROG\t\t\tgradeDirect,includeTest',
@@ -537,6 +542,14 @@ describe('where-used structured identity', () => {
       assert.equal(query.totals.items, 6);
       assert.equal(query.totals.usage_rows, 6);
       assert.equal(query.totals.references_returned, 6);
+      // One name (MODULE) under two components: two objects, by uri.
+      const counted = countedTotals(query.totals);
+      assert.deepStrictEqual(counted.by_type['FUGR/FF'], {
+        objects: 2,
+        usage_rows: 2,
+        unidentified: 0,
+      });
+      assertCountsAddUp(counted);
       assert.equal(query.totals.containers, detail === 'terse' ? 0 : 6);
       const usages = query.items.filter((i) => i.role === 'result');
       const method = usages.find((i) => i.element === 'CONSTRUCTOR');

@@ -71,6 +71,8 @@ import {
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  OBJECT_COUNT_HEADS,
+  objectCountHeads,
   omitting,
   partsOf,
   type RowSchemas,
@@ -125,6 +127,7 @@ import {
 import {
   identity,
   listingStructure,
+  type ObjectTotals,
   recordTotals,
   type WhereUsedQuery,
   type WhereUsedRecord,
@@ -323,9 +326,10 @@ export const WHERE_USED_LISTS: RowSchemas<WhereUsedRows> =
 export const WHERE_USED_CODE_LISTS: RowSchemas<WhereUsedRows> =
   whereUsedLists(true);
 
-/** The head every where-used listing opens with. */
+/** The heads every where-used listing opens with. */
 export const WHERE_USED_HEADS = [
   headShape('total', 'how many references SAP counts'),
+  ...OBJECT_COUNT_HEADS,
 ];
 
 /**
@@ -564,11 +568,47 @@ function* referenceAncestors(
   }
 }
 
+/**
+ * The structured records of a read, and their totals with the distinct
+ * objects counted (identity by `uri`): what the structured query and the
+ * terse count heads both answer from — one count, never a second.
+ */
+function queryRecords(read: WhereUsedRead): {
+  items: z.infer<typeof WhereUsedRecord>[];
+  totals: ObjectTotals;
+} {
+  const items = queryItems(read);
+  return { items, totals: recordTotals(items, { objects: true }) };
+}
+
 /** Project the original references before the listing writer groups their rows. */
 function queryOf(
   read: WhereUsedRead,
   code: string,
 ): z.infer<typeof WhereUsedQuery> {
+  const { result, args } = read;
+  const { items, totals } = queryRecords(read);
+  return {
+    ...queryScope(args, code),
+    items,
+    errors: [],
+    result_description: result.resultDescription,
+    totals: {
+      ...totals,
+      references_sap: result.reportedTotal,
+      references_returned: result.references.filter(
+        (ref) => ref.usage_information !== undefined,
+      ).length,
+      snippets_absent:
+        args.in_object === undefined
+          ? undefined
+          : result.references.filter((ref) => ref.snippets_absent).length,
+    },
+  };
+}
+
+/** The records of a read: one per usage row (full: one per reference), its containers too but at terse. */
+function queryItems(read: WhereUsedRead): z.infer<typeof WhereUsedRecord>[] {
   const { result, args } = read;
   const level = levelOf(args);
   const nodes = new Map<string, WhereUsedListResult['references'][number]>();
@@ -687,25 +727,7 @@ function queryOf(
       }));
     },
   );
-  const totals = recordTotals(items);
-  return {
-    ...queryScope(args, code),
-    items,
-    errors: [],
-    result_description: result.resultDescription,
-    totals: {
-      ...totals,
-      references_sap: result.reportedTotal,
-      references_returned: result.references.filter(
-        (ref) => ref.usage_information !== undefined,
-      ).length,
-      usage_rows: totals.items,
-      snippets_absent:
-        args.in_object === undefined
-          ? undefined
-          : result.references.filter((ref) => ref.snippets_absent).length,
-    },
-  };
+  return items;
 }
 
 function containingPackage(
@@ -770,9 +792,15 @@ function fullWhereUsed(result: WhereUsedListResult, args: WhereUsedArgs) {
  * tree carry none, and leave — each usage names its package on the group
  * line. Every usage is answered: nothing is cut.
  */
-function whereUsedListing(result: WhereUsedRows): Listing<WhereUsedRows> {
+function whereUsedListing(
+  result: WhereUsedRows,
+  counts: readonly Head[],
+): Listing<WhereUsedRows> {
   return {
-    heads: [{ head: 'total', value: String(result.totalReferences) }],
+    heads: [
+      { head: 'total', value: String(result.totalReferences) },
+      ...counts,
+    ],
     reading: result,
     lists: WHERE_USED_LISTS,
   };
@@ -788,6 +816,7 @@ function inObjectListing(
   usages: number,
   absent: number,
   inObject: { object_type: string; object_name: string },
+  counts: readonly Head[],
 ): Listing<WhereUsedRows> {
   return {
     heads: [
@@ -806,6 +835,7 @@ function inObjectListing(
               value: `${absent} usage(s): SAP sent no code line for them`,
             },
           ]),
+      ...counts,
     ],
     reading: result,
     lists: WHERE_USED_CODE_LISTS,
@@ -814,7 +844,8 @@ function inObjectListing(
 
 /**
  * What GetWhereUsed answers at each `detail`, selected before the requests
- * (`src/lib/detail`): terse the usages ({@link whereUsedListing}, its nodes an `omit` kind); medium every
+ * (`src/lib/detail`): terse the object count heads of the structured
+ * totals, then the usages ({@link whereUsedListing}, its nodes an `omit` kind); medium every
  * reference with every field read, without its uri; full the answer before
  * `detail`; raw SAP's document. The list is adt-strategies'
  * `utilWhereUsedReferences` (the util set's where-used slot), package nodes
@@ -823,10 +854,13 @@ function inObjectListing(
 const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
   // Every usage (terse) or reference (medium, full), written from the
   // list's own references by the listing writers.
-  terse: ({ result, args }) =>
-    writeListing(
+  terse: (read) => {
+    const { result, args } = read;
+    // The count heads from the structured totals' own value.
+    const counts = objectCountHeads(queryRecords(read).totals);
+    return writeListing(
       args.in_object === undefined
-        ? whereUsedListing(whereUsedRows(result))
+        ? whereUsedListing(whereUsedRows(result), counts)
         : inObjectListing(
             whereUsedRows(result),
             result.references.length,
@@ -834,8 +868,10 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
               (reference) => reference.snippets_absent === true,
             ).length,
             args.in_object,
+            counts,
           ),
-    ),
+    );
+  },
   medium: ({ result }) =>
     writeJson(
       {
@@ -1390,13 +1426,16 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
   const text = writeListing({
     heads: [],
     reading: {
-      answered: results.map((result, i) => ({
-        asked: objects[i],
-        answer: answerPayload(result),
-        read: rowsOf(
-          result.isError ? undefined : readsOf.get(targets[i] ?? {})?.result,
-        ),
-      })),
+      answered: results.map((result, i): AnsweredObject => {
+        const read = result.isError ? undefined : readsOf.get(targets[i] ?? {});
+        return {
+          asked: objects[i],
+          answer: answerPayload(result),
+          read: rowsOf(read?.result),
+          // Each object's totals, the value its count heads are written from.
+          totals: read === undefined ? undefined : queryRecords(read).totals,
+        };
+      }),
     },
     lists: {
       answered: partsOf(
@@ -1416,7 +1455,12 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
             : []),
         ],
         'read',
-        byListing(WHERE_USED_LISTS, whereUsedListing),
+        byListing(WHERE_USED_LISTS, (rows, { totals }: AnsweredObject) =>
+          whereUsedListing(
+            rows,
+            totals === undefined ? [] : objectCountHeads(totals),
+          ),
+        ),
       ),
     },
   });
@@ -1428,6 +1472,8 @@ interface AnsweredObject {
   readonly asked: ListOf['objects'][number] | undefined;
   readonly answer: JsonValue;
   readonly read: WhereUsedRows | undefined;
+  /** Its structured totals, objects counted: none for a failed read. */
+  readonly totals: ObjectTotals | undefined;
 }
 
 /** A list call's entries as a JSON array. */

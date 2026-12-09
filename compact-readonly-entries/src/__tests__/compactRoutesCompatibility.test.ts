@@ -2,7 +2,8 @@
  * `@mcp-abap-adt/compact-readonly-entries/routes` keeps its exported names
  * as they were — calls of a context and arguments — beside the routes that
  * carry their tool (#465), and the read router map it keeps for its
- * importers calls exactly what dispatch calls: each type's source entry.
+ * importers is what dispatch reads, each call its type's source entry, so a
+ * route a consumer sets there is still the one called.
  */
 
 import assert from 'node:assert/strict';
@@ -25,6 +26,7 @@ import {
   readTableType,
   readTransport,
   readTypeGroupPart,
+  routeCompactRead,
 } from '../handlers/compactReadRoutes';
 
 describe('the routes entry point keeps its names', () => {
@@ -61,6 +63,21 @@ describe('the routes entry point keeps its names', () => {
       compactSourceEntries;
     for (const type of COMPACT_OBJECT_TYPES) {
       assert.equal(compactReadRouterMap[type].get, entries[type]?.call, type);
+    }
+  });
+
+  it('a route a consumer sets in the router map is the one dispatch calls, as before', async () => {
+    const answer = { content: [{ type: 'text' as const, text: 'stub' }] };
+    const route = compactReadRouterMap.RUNTIME_DUMP;
+    route.get = async () => answer;
+    try {
+      const result = await routeCompactRead(
+        { connection: recordingConnection([]), logger: undefined },
+        { object_type: 'RUNTIME_DUMP' },
+      );
+      assert.equal(result, answer);
+    } finally {
+      delete route.get;
     }
   });
 });

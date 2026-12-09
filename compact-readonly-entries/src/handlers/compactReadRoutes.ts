@@ -275,9 +275,10 @@ export const compactSourceRoutes = {
 } as const satisfies Partial<Record<CompactObjectType, CompactHandler>>;
 
 /**
- * The read router map, as a call per object type: kept for its importers;
- * dispatch reads `compactSourceEntries` (a test holds each call here to be
- * the entry's).
+ * The read router map: per object type, the call of its source entry in
+ * `compactSourceEntries` — one table, the map its calls (a test holds each
+ * to be the entry's). `routeCompactRead` dispatches through it, so a route
+ * a consumer sets here is the one called, as before.
  */
 export const compactReadRouterMap: CompactRouterMap = {
   PACKAGE: { get: compactSourceEntries.PACKAGE.call },
@@ -328,16 +329,5 @@ export async function routeCompactRead(
   context: Parameters<typeof dispatchCompact>[0],
   args: { readonly object_type?: CompactObjectType | undefined } & ToolArgs,
 ): Promise<ToolResultLike> {
-  const type = args.object_type;
-  const entries: Partial<Record<CompactObjectType, CompactRoute>> =
-    compactSourceEntries;
-  const entry = type === undefined ? undefined : entries[type];
-  return dispatchCompact(
-    context,
-    type === undefined || entry === undefined
-      ? {}
-      : { [type]: { get: entry.call } },
-    'get',
-    args,
-  );
+  return dispatchCompact(context, compactReadRouterMap, 'get', args);
 }

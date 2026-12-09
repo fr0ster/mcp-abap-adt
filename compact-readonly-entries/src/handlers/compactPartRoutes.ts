@@ -39,6 +39,7 @@ import {
 } from '@mcp-abap-adt/lib/handlers/read';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import {
+  compactReadRouterMap,
   compactSourceEntries,
   includePartRoute,
   mainProgramsRoute,
@@ -204,13 +205,12 @@ export function hasSizePart(objectType: CompactObjectType): boolean {
   return SIZED_TYPES.has(objectType);
 }
 
-/** The source reads by object type, each a route. */
-const sourceEntries: Partial<Record<CompactObjectType, CompactRoute>> =
-  compactSourceEntries;
-
 /** Whether `part: 'source'` reads something for this type. */
 export function hasSourcePart(objectType: CompactObjectType): boolean {
-  return sourceEntries[objectType] !== undefined && !isSourceless(objectType);
+  return (
+    compactReadRouterMap[objectType]?.get !== undefined &&
+    !isSourceless(objectType)
+  );
 }
 
 /** The parts a type can answer, for a refusal that tells the caller what to ask. */

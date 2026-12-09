@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.10] - 2026-12-09
+
+### Fixed
+
+- **A script value with an object member holding `undefined` no longer fails the run** (#460).
+  Ordinary JavaScript such as `return { total: answer.totals?.sap, isError: res.isError }` ended
+  the run `failed` (`$.isError is undefined, which JSON cannot represent`) although the computed
+  data was correct, and each refusal cost the model a full turn to rewrite the script. Such a
+  member is now left out, as `JSON.stringify` leaves it out, in the script's result, in
+  `mcp.call` arguments (an optional argument is simply not passed) and in `console.log` JSON.
+  `undefined` as an array element, a function, a symbol, a `bigint`, `NaN`, `±Infinity` and a
+  cycle are still errors naming their path.
+
 ## [26.5.9] - 2026-12-08
 
 ### Fixed

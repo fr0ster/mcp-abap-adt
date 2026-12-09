@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/lib",
-  "version": "26.5.9",
+  "version": "26.5.10",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {

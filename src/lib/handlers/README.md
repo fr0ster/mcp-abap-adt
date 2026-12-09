@@ -114,8 +114,10 @@ the internal projections.
 A tool whose terse answer is a listing declares it on its definition: `toolDefinition.listing`
 (`ToolListing`), passed on by `listedTool` and the same on every variant. It is plain, immutable
 data, with no function, produced from the schemas and head shapes the tool's writer is given, so
-what it declares is what the writer writes. A writer states the head shapes it writes from
-(`declared`), and a head line of any other label does not compile:
+what it declares is what the writer writes: each listing has one declaration (its head shapes,
+lists, tree root and fixed lines) that both its writer and its `listing` are made from, and a head
+line of a label the declaration does not name does not compile. A rows list written at a depth (below
+a tree's root row, a tree row or a bullet) is declared `tree`. The data is frozen:
 
 - `modes`: one `ListingMode` per listing the tool writes, each with `when`, the arguments that
   select it (`{ argument, equals }` for a value, where an argument left out holds the value it
@@ -131,8 +133,9 @@ what it declares is what the writer writes. A writer states the head shapes it w
   its groups, whether a tree, the kinds of item left out, each item's own `lists`; `columnsFrom`
   where each answer names its columns), `marks` / `whole-marks` (one `# mark` line per item),
   `heads` (head lines as items, with the ones an item may be), `omitted`, `bullets`, `within`,
-  `sections` and `parts` (the head lines a section or part may open with, then its lists), `kinds`
-  (each kind of item and how it is written, a section kind with its head lines), and `repeat`:
+  `sections` (the head lines a section may open with, then its lists), `parts` (the head lines a
+  part opens with, then its own `listing`), `kinds` (each kind of item and how it is written, a
+  section kind with its head lines), and `repeat`:
   a list written as the enclosing list it `repeats` (a tree's children), so the data is finite.
 
 A compact tool carries the listing of each tool it routes to, with the routing argument's value

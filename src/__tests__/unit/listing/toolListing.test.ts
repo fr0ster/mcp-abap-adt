@@ -633,6 +633,48 @@ describe('the listing is plain data', () => {
   });
 });
 
+/** Whether no call satisfies both `a` and `b`: they differ on one argument. */
+function exclusive(
+  a: readonly ArgumentSelector[],
+  b: readonly ArgumentSelector[],
+): boolean {
+  return a.some((one) =>
+    b.some((other) => {
+      if (one.argument !== other.argument) return false;
+      if ('equals' in one && 'equals' in other) {
+        return one.equals !== other.equals;
+      }
+      if ('given' in one && 'given' in other) return one.given !== other.given;
+      if ('stated' in one && 'stated' in other) {
+        return one.stated !== other.stated;
+      }
+      return false;
+    }),
+  );
+}
+
+describe("a call selects one mode at most: no two modes' selectors hold together", () => {
+  for (const [name, entry] of [...ENTRIES, ...UNSERVED.entries()].map(
+    ([key, value]): [string, ToolDefinition] => [
+      key,
+      'toolDefinition' in value ? value.toolDefinition : value,
+    ],
+  )) {
+    const modes = entry.listing?.modes ?? [];
+    if (modes.length < 2) continue;
+    it(name, () => {
+      modes.forEach((mode, i) => {
+        modes.slice(i + 1).forEach((other) => {
+          assert.ok(
+            exclusive(mode.when, other.when),
+            `${JSON.stringify(mode.when)} / ${JSON.stringify(other.when)}`,
+          );
+        });
+      });
+    });
+  }
+});
+
 describe('a rows list written at a depth is a tree', () => {
   for (const [tool, list] of [
     ['GetPackageTree', 'children'],

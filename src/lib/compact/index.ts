@@ -62,6 +62,7 @@ export {
 } from './compactObjectTypes.js';
 export {
   type CompactHandler,
+  type CompactRoute,
   type CompactRouterMap,
   dispatchCompact,
 } from './compactRoutes.js';

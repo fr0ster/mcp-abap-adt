@@ -24,6 +24,21 @@ import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
+import {
+  compactContentsRoutes,
+  compactDraftRoutes,
+  compactMainProgramsRoutes,
+  compactMetadataRoutes,
+  compactUrlRoutes,
+  hasSourcePart,
+} from '../../../../compact-readonly-entries/src/handlers/compactPartRoutes';
+import { compactSourceEntries } from '../../../../compact-readonly-entries/src/handlers/compactReadRoutes';
+import { ADDRESS_ROUTES } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import {
+  COMPACT_OBJECT_TYPES,
+  type CompactObjectType,
+  type CompactRoute,
+} from '../../../lib/compact';
 import type {
   ArgumentSelector,
   ListingList,
@@ -558,30 +573,64 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
     }
   });
 
-  it("HandlerGet's routes name exactly the listing tools its listing routes to", () => {
-    // A route file naming a listing tool routes to it; the listing must
-    // carry it. The listing's own declaration is not read as a route.
-    const listingTools = [...declaring(FULL), ...UNSERVED.keys()];
-    const routeText = [
-      'compact-readonly-entries/src/handlers/compactReadRoutes.ts',
-      'compact-readonly-entries/src/handlers/compactPartRoutes.ts',
-      'compact-readonly-entries/src/handlers/handleHandlerGet.ts',
-    ]
-      .map((file) => {
-        const text = readFileSync(path.join(ROOT, file), 'utf8');
-        const own = text.indexOf('function handlerGetListing(');
-        return own < 0
-          ? text
-          : text.slice(0, own) + text.slice(text.indexOf('\n}\n', own));
-      })
-      .join('\n');
-    const routed = listingTools
-      .filter((name) => namesWord(routeText, name))
-      .sort();
-    assert.deepEqual(
-      routed,
-      (COMPACT_ROUTES.HandlerGet ?? []).map((route) => route.target).sort(),
+  it("HandlerGet's listing is every listing its route tables reach, under the part and type that route it", () => {
+    const sourceTable: Readonly<
+      Partial<Record<CompactObjectType, CompactRoute>>
+    > = compactSourceEntries;
+    const sourced = Object.fromEntries(
+      COMPACT_OBJECT_TYPES.filter((member) => hasSourcePart(member)).map(
+        (member) => [member, sourceTable[member]],
+      ),
     );
+    const tables: ReadonlyArray<
+      [string, Readonly<Partial<Record<string, CompactRoute>>>]
+    > = [
+      ['source', sourced],
+      ['metadata', compactMetadataRoutes],
+      ['urls', compactUrlRoutes],
+      ['contents', compactContentsRoutes],
+      [
+        'main_programs',
+        {
+          ...compactMainProgramsRoutes('onprem'),
+          ...compactMainProgramsRoutes('cloud'),
+        },
+      ],
+      [
+        'draft',
+        { ...compactDraftRoutes('onprem'), ...compactDraftRoutes('cloud') },
+      ],
+    ];
+    const reached: ListingMode[] = [
+      ...tables.flatMap(([part, table]) =>
+        Object.entries(table).flatMap(([member, route]) =>
+          (route?.toolDefinition.listing?.modes ?? []).map((mode) => ({
+            when: [on('part', part), on('object_type', member), ...mode.when],
+            listing: mode.listing,
+          })),
+        ),
+      ),
+      ...Object.entries(ADDRESS_ROUTES).flatMap(([part, route]) =>
+        (route.toolDefinition.listing?.modes ?? []).map((mode) => ({
+          when: [on('part', part), ...mode.when],
+          listing: mode.listing,
+        })),
+      ),
+    ];
+    const listing = listingOf('HandlerGet');
+    assert.ok(listing !== undefined);
+    assert.ok(reached.length > 0);
+    assert.equal(listing.modes.length, reached.length);
+    for (const mode of reached) {
+      assert.ok(
+        listing.modes.some(
+          (own) =>
+            own.listing === mode.listing &&
+            JSON.stringify(own.when) === JSON.stringify(mode.when),
+        ),
+        JSON.stringify(mode.when),
+      );
+    }
   });
 });
 

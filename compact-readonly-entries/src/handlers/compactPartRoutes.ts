@@ -18,8 +18,8 @@ import {
   COMPACT_MAIN_PROGRAMS,
   type COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
-  type CompactHandler,
   type CompactObjectType,
+  type CompactRoute,
   dispatchCompact,
   HANDLER_GET_DRAFT_TYPES,
   isSourceless,
@@ -53,7 +53,7 @@ import {
  * given `part` metadata by the read (`handleHandlerGet` passes it on).
  */
 export const compactMetadataRoutes: Partial<
-  Record<CompactObjectType, CompactHandler>
+  Record<CompactObjectType, CompactRoute>
 > = {
   PACKAGE: route.PACKAGE,
   DOMAIN: route.DOMAIN,
@@ -77,25 +77,25 @@ export const compactMetadataRoutes: Partial<
   // A transport request's or task's document: GetTransport's read (the
   // source part is the entries' read, ReadTransportObjects').
   TRANSPORT: readTransport,
-} satisfies Record<(typeof COMPACT_METADATA_MEMBERS)[number], CompactHandler>;
+} satisfies Record<(typeof COMPACT_METADATA_MEMBERS)[number], CompactRoute>;
 
 export const compactUrlRoutes: Partial<
-  Record<CompactObjectType, CompactHandler>
+  Record<CompactObjectType, CompactRoute>
 > = {
   SERVICE_BINDING: defineTool(
     READ_DEFINITIONS.GetServiceBindingPreviewUrl,
     handleGetServiceBindingPreviewUrl,
-  ).call,
+  ),
 };
 
 /** GetPackageContents' entry: the contents part reads through it. */
 const packageContents = defineTool(
   READ_DEFINITIONS.GetPackageContents,
   handleGetPackageContents,
-).call;
+);
 
 export const compactContentsRoutes: Partial<
-  Record<CompactObjectType, CompactHandler>
+  Record<CompactObjectType, CompactRoute>
 > = {
   // GetPackageContents' answer at the level asked (compact parity): every
   // member, nothing cut.
@@ -112,8 +112,8 @@ type MainProgramsVariant = keyof typeof COMPACT_MAIN_PROGRAMS;
  */
 export function compactMainProgramsRoutes(
   variant: MainProgramsVariant,
-): Partial<Record<CompactObjectType, CompactHandler>> {
-  const routes: Partial<Record<CompactObjectType, CompactHandler>> = {};
+): Partial<Record<CompactObjectType, CompactRoute>> {
+  const routes: Partial<Record<CompactObjectType, CompactRoute>> = {};
   for (const member of COMPACT_MAIN_PROGRAMS[variant]) {
     routes[member] = readMainPrograms;
   }
@@ -145,7 +145,7 @@ const DRAFT_NAME_ARGUMENT: ReadonlyMap<string, string> = new Map(
 const objectDraft = defineTool(
   READ_DEFINITIONS.GetObjectDraft,
   handleGetObjectDraft,
-).call;
+);
 
 /** `part: 'draft'`: the object's draft, read as the full set's draft tool reads it. */
 /** The arguments the draft read hands GetObjectDraft: the type's own name argument as `object_name`. */
@@ -163,14 +163,16 @@ export function draftArgsOf(args: ToolArgs): ToolArgs {
   };
 }
 
-const readDraft: CompactHandler = (context, args) =>
-  objectDraft(context, draftArgsOf(args));
+const readDraft: CompactRoute = {
+  toolDefinition: objectDraft.toolDefinition,
+  call: (context, args) => objectDraft.call(context, draftArgsOf(args)),
+};
 
 /** `part: 'draft'`, on the members the draft part reads on `variant`. */
 export function compactDraftRoutes(
   variant: MainProgramsVariant,
-): Partial<Record<CompactObjectType, CompactHandler>> {
-  const routes: Partial<Record<CompactObjectType, CompactHandler>> = {};
+): Partial<Record<CompactObjectType, CompactRoute>> {
+  const routes: Partial<Record<CompactObjectType, CompactRoute>> = {};
   for (const member of HANDLER_GET_DRAFT_TYPES[variant]) {
     routes[member] = readDraft;
   }
@@ -260,7 +262,7 @@ export async function routeCompactPart(
   }
   return dispatchCompact(
     context,
-    { [args.object_type]: { get: routed } },
+    { [args.object_type]: { get: routed.call } },
     'get',
     args,
   );

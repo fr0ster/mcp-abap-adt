@@ -666,7 +666,11 @@ function everyList(lists: readonly ListingList[]): ListingList[] {
     ...(list.kind === 'parts' ? everyList(list.listing.lists) : []),
     ...(list.kind === 'kinds'
       ? list.kinds.flatMap((kind) =>
-          'lists' in kind ? everyList(kind.lists) : [],
+          'lists' in kind
+            ? everyList(kind.lists)
+            : kind.written === 'part'
+              ? everyList(kind.listing.lists)
+              : [],
         )
       : []),
   ]);
@@ -748,6 +752,50 @@ describe("a call selects one mode at most: no two modes' selectors hold together
       });
     });
   }
+});
+
+describe("RuntimeListFeeds' list call: each part by its feed's own listing", () => {
+  it("a part of each feed kind, its listing that feed's single-call listing", () => {
+    const modes = listingOf('RuntimeListFeeds')?.modes ?? [];
+    const listCall = modes.find((mode) =>
+      mode.when.some(
+        (selector) =>
+          selector.argument === 'feed_types' &&
+          'stated' in selector &&
+          selector.stated,
+      ),
+    );
+    const [parts] = listCall?.listing.lists ?? [];
+    assert.ok(parts?.kind === 'kinds');
+    assert.equal(parts.discriminant, 'feed');
+    const feeds = [
+      'descriptors',
+      'variants',
+      'dumps',
+      'system_messages',
+      'gateway_errors',
+    ];
+    assert.deepEqual(
+      parts.kinds.map((kind) => kind.value),
+      feeds,
+    );
+    for (const kind of parts.kinds) {
+      assert.ok(kind.written === 'part');
+      assert.deepEqual(
+        kind.heads.map((head) => head.label),
+        ['feed', 'error'],
+      );
+      const single = modes.find((mode) =>
+        mode.when.some(
+          (selector) =>
+            selector.argument === 'feed_type' &&
+            'equals' in selector &&
+            selector.equals === kind.value,
+        ),
+      );
+      assert.deepEqual(kind.listing, single?.listing, kind.value);
+    }
+  });
 });
 
 describe('a rows list written at a depth is a tree', () => {
@@ -994,6 +1042,10 @@ function labelsOf(lists: readonly ListingList[]): Set<string> {
         if (kind.written === 'mark') labels.add(kind.mark);
         if (kind.written === 'section') {
           for (const head of kind.heads) labels.add(head.label);
+        }
+        if (kind.written === 'part') {
+          for (const head of kind.heads) labels.add(head.label);
+          for (const head of kind.listing.heads) labels.add(head.label);
         }
       }
     }

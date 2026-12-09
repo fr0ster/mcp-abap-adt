@@ -167,6 +167,14 @@ export type ListingKind =
   | { readonly value: string; readonly written: 'mark'; readonly mark: string }
   | {
       readonly value: string;
+      readonly written: 'part';
+      /** The head lines a part of this kind opens with, before its listing. */
+      readonly heads: readonly ListingHead[];
+      /** What a part of this kind's listing writes. */
+      readonly listing: TerseListing;
+    }
+  | {
+      readonly value: string;
       readonly written: 'section';
       /** The head lines a section of this kind may open with. */
       readonly heads: readonly ListingHead[];
@@ -372,6 +380,14 @@ function kindOf(
   }
   if ('mark' in shape) {
     return frozen({ value: shape.kind, written: 'mark', mark: shape.mark });
+  }
+  if ('part' in shape) {
+    return frozen({
+      value: shape.kind,
+      written: 'part',
+      heads: headsOf(shape.part),
+      listing: terseListing(shape.nested),
+    });
   }
   return frozen({
     value: shape.kind,

@@ -53,6 +53,8 @@ import {
   type Listing,
   listAnswerAt,
   listingModes,
+  partKind,
+  partsByKind,
   partsOf,
   type RowSchemas,
   rows,
@@ -331,23 +333,6 @@ interface FeedTerse {
   readonly gateway_errors?: FeedAnswer<'gateway_errors'> | undefined;
 }
 
-/** A feed read as its terse listing reads it. */
-function feedTerse(shown: FeedShown): FeedTerse {
-  const heads = feedHeads(shown);
-  switch (shown.feed) {
-    case 'descriptors':
-      return { heads, descriptors: shown.answered };
-    case 'variants':
-      return { heads, variants: { rows: variantRows(shown.answered.entries) } };
-    case 'dumps':
-      return { heads, dumps: shown.answered };
-    case 'system_messages':
-      return { heads, system_messages: shown.answered };
-    case 'gateway_errors':
-      return { heads, gateway_errors: shown.answered };
-  }
-}
-
 /** The heads a feed's listing opens with. */
 export const FEED_HEADS = [
   headShape('feed', 'the feed read'),
@@ -586,12 +571,6 @@ export const FEED_LISTINGS: Readonly<Record<FeedShown['feed'], TerseListing>> =
   };
 
 /**
- * A list call's part: a feed's listing by every feed's schemas — each part
- * holds the answer of its own feed alone.
- */
-const ANY_FEED_DECLARATION = { heads: [], lists: FEED_SCHEMAS };
-
-/**
  * One page of one feed of entries, as the compact `HandlerDumpList` reads it:
  * the dumps, the system messages or the Gateway errors, under the feed's
  * heads — the feeds' own schemas, the descriptors and variants unread.
@@ -604,27 +583,68 @@ export const FEED_PAGE_PARTS: DescriptionParts = {
   notes: [longRunning],
 };
 
-/** A list call's lists: each feed asked a part, its listing or its failure. */
+/** A list call's part heads: a failed feed under its `# feed` line and its `# error`. */
+const FEED_PART_HEADS = [
+  headShape('feed', 'the feed asked, when its read failed'),
+  headShape('error', 'what SAP answered when its read failed'),
+];
+
+/** A failed feed's heads: its name and what SAP answered. */
+const failedFeedHeads = ({ feed, answer, read }: AnsweredFeed) =>
+  read === undefined
+    ? [
+        { head: 'feed' as const, value: feed },
+        { head: 'error' as const, value: JSON.stringify(answer) },
+      ]
+    : [];
+
+/**
+ * A list call's lists: each feed asked a part of its feed's kind — its
+ * failure, or its own listing, by that feed's declaration.
+ */
 const FEEDS_LIST_CALL_LISTS = {
-  answered: partsOf(
-    'answered',
-    ({ feed, answer, read }: AnsweredFeed) =>
-      read === undefined
-        ? [
-            { head: 'feed' as const, value: feed },
-            {
-              head: 'error' as const,
-              value: JSON.stringify(answer),
-            },
-          ]
-        : [],
-    'read',
-    byListing(ANY_FEED_DECLARATION, () => []),
-    [
-      ...FEED_HEADS,
-      headShape('error', 'what SAP answered when its read failed'),
-    ],
-  ),
+  answered: partsByKind<AnsweredFeed, 'answered', 'feed'>('answered', 'feed', {
+    descriptors: partKind(
+      (item: AnsweredFeed): item is AnsweredFeedOf<'descriptors'> =>
+        item.feed === 'descriptors',
+      failedFeedHeads,
+      'read',
+      byListing(FEED_DECLARATIONS.descriptors, () => []),
+      FEED_PART_HEADS,
+    ),
+    variants: partKind(
+      (item: AnsweredFeed): item is AnsweredFeedOf<'variants'> =>
+        item.feed === 'variants',
+      failedFeedHeads,
+      'read',
+      byListing(FEED_DECLARATIONS.variants, () => []),
+      FEED_PART_HEADS,
+    ),
+    dumps: partKind(
+      (item: AnsweredFeed): item is AnsweredFeedOf<'dumps'> =>
+        item.feed === 'dumps',
+      failedFeedHeads,
+      'read',
+      byListing(FEED_DECLARATIONS.dumps, () => []),
+      FEED_PART_HEADS,
+    ),
+    system_messages: partKind(
+      (item: AnsweredFeed): item is AnsweredFeedOf<'system_messages'> =>
+        item.feed === 'system_messages',
+      failedFeedHeads,
+      'read',
+      byListing(FEED_DECLARATIONS.system_messages, () => []),
+      FEED_PART_HEADS,
+    ),
+    gateway_errors: partKind(
+      (item: AnsweredFeed): item is AnsweredFeedOf<'gateway_errors'> =>
+        item.feed === 'gateway_errors',
+      failedFeedHeads,
+      'read',
+      byListing(FEED_DECLARATIONS.gateway_errors, () => []),
+      FEED_PART_HEADS,
+    ),
+  }),
 };
 
 /** A list call's listing: no heads of its own, a part per feed. */
@@ -1220,7 +1240,7 @@ function endsList(result: McpResult): boolean {
 
 /** What a list call answers from: the entries asked, and each one's answer. */
 interface ListOf {
-  readonly feedTypes: readonly string[];
+  readonly feedTypes: readonly FeedShown['feed'][];
   readonly results: readonly McpResult[];
 }
 
@@ -1238,7 +1258,7 @@ const LIST_ANSWERS: ListAnswerTable<ListOf, McpResult> = {
 
 /** A list call's answer: one entry per asked, in the order asked, at the level asked. */
 function listAnswer(
-  feedTypes: readonly string[],
+  feedTypes: readonly FeedShown['feed'][],
   results: readonly McpResult[],
   level: DetailLevel,
 ): McpResult {
@@ -1254,24 +1274,69 @@ function terseList({ feedTypes, results }: ListOf): Written<TextResult> {
     declaration: FEEDS_LIST_CALL_DECLARATION,
     heads: [],
     reading: {
-      answered: results.map((result, i) => ({
-        feed: feedTypes[i] ?? '',
-        answer: answerPayload(result),
-        read: (() => {
-          const shown = result.isError ? undefined : readsOf.get(result);
-          return shown === undefined ? undefined : feedTerse(shown);
-        })(),
-      })),
+      answered: results.flatMap((result, i): AnsweredFeed[] => {
+        const feed = feedTypes[i];
+        if (feed === undefined) return [];
+        const shown = result.isError ? undefined : readsOf.get(result);
+        return [answeredFeedOf(feed, answerPayload(result), shown)];
+      }),
     },
   });
   return asTextResult(text);
 }
 
 /** One feed of a list call: its type, its answer, and its read when answered. */
-interface AnsweredFeed {
-  readonly feed: string;
+interface AnsweredFeedOf<F extends FeedShown['feed']> {
+  readonly feed: F;
   readonly answer: JsonValue;
-  readonly read: FeedTerse | undefined;
+  readonly read: FeedTerseOf<F> | undefined;
+}
+
+/** One feed of a list call, of whichever feed. */
+type AnsweredFeed = {
+  readonly [F in FeedShown['feed']]: AnsweredFeedOf<F>;
+}[FeedShown['feed']];
+
+/** A list call's part of `feed`: its read, of that feed alone, where answered. */
+function answeredFeedOf(
+  feed: FeedShown['feed'],
+  answer: JsonValue,
+  shown: FeedShown | undefined,
+): AnsweredFeed {
+  const heads = shown === undefined ? [] : feedHeads(shown);
+  switch (shown?.feed) {
+    case 'descriptors':
+      return {
+        feed: 'descriptors',
+        answer,
+        read: { heads, descriptors: shown.answered },
+      };
+    case 'variants':
+      return {
+        feed: 'variants',
+        answer,
+        read: {
+          heads,
+          variants: { rows: variantRows(shown.answered.entries) },
+        },
+      };
+    case 'dumps':
+      return { feed: 'dumps', answer, read: { heads, dumps: shown.answered } };
+    case 'system_messages':
+      return {
+        feed: 'system_messages',
+        answer,
+        read: { heads, system_messages: shown.answered },
+      };
+    case 'gateway_errors':
+      return {
+        feed: 'gateway_errors',
+        answer,
+        read: { heads, gateway_errors: shown.answered },
+      };
+    case undefined:
+      return { feed, answer, read: undefined };
+  }
 }
 
 /** A list call's entries as a JSON array. */

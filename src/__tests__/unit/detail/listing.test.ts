@@ -20,7 +20,9 @@ import {
   marks,
   nest,
   omitting,
+  partKind,
   parts,
+  partsByKind,
   partsOf,
   type RowSchemas,
   rawLevel,
@@ -931,5 +933,71 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
       reading: kinded,
     }).answer;
     assert.equal(text, '# ref\tA\n# ref\tB');
+  });
+});
+
+describe('parts by kind: each part written by its own kind', () => {
+  type Alpha = {
+    readonly kind: 'alpha';
+    readonly read: { readonly rows: readonly string[] } | undefined;
+  };
+  type Beta = {
+    readonly kind: 'beta';
+    readonly read: { readonly marks: readonly string[] } | undefined;
+  };
+  type Part = Alpha | Beta;
+  const alpha = {
+    heads: [headShape('rows', 'how many rows')],
+    lists: {
+      rows: rows('rows', {
+        columns: [{ name: 'v', cell: (v: string) => v }],
+        header: 'always',
+      }),
+    },
+  };
+  const beta = {
+    heads: [],
+    lists: { marks: marks('marks', 'mark', (v: string) => [v]) },
+  };
+  const failed = [headShape('failed', 'the kind that failed')];
+  const declaration = {
+    heads: [],
+    lists: {
+      parts: partsByKind<Part, 'parts', 'kind'>('parts', 'kind', {
+        alpha: partKind(
+          (part: Part): part is Alpha => part.kind === 'alpha',
+          (part: Alpha) =>
+            part.read === undefined ? [{ head: 'failed', value: 'alpha' }] : [],
+          'read',
+          byListing(alpha, (read) => [
+            { head: 'rows' as const, value: String(read.rows.length) },
+          ]),
+          failed,
+        ),
+        beta: partKind(
+          (part: Part): part is Beta => part.kind === 'beta',
+          (part: Beta) =>
+            part.read === undefined ? [{ head: 'failed', value: 'beta' }] : [],
+          'read',
+          byListing(beta, () => []),
+          failed,
+        ),
+      }),
+    },
+  };
+
+  it('writes each part by its kind, a failed one by its heads alone', () => {
+    const text = writeListing({
+      declaration,
+      heads: [],
+      reading: {
+        parts: [
+          { kind: 'alpha', read: { rows: ['a1'] } },
+          { kind: 'beta', read: { marks: ['b1'] } },
+          { kind: 'beta', read: undefined },
+        ] satisfies readonly Part[],
+      },
+    }).answer;
+    assert.equal(text, '# rows 1\nv\na1\n# mark\tb1\n# failed beta');
   });
 });

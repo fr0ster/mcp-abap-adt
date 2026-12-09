@@ -272,8 +272,9 @@ is.
 ### The embedder's own tools
 
 An application embedding the library may also let a script call **its own tools** — ones the
-library does not serve — by name, with `mcp.call` like any other. The application lists them at
-the run's start, runs them and checks their arguments; the library does not. Its refusal or failure
+library does not serve — by name, with `mcp.call` like any other. The application decides them for
+each run at its start, from the call that started it — so two scripts started by different callers
+may reach different tools —, runs them and checks their arguments; the library does not. Its refusal or failure
 is a result with `isError: true` in its own words, and reaches the script as it is, the run going on:
 
 ```js

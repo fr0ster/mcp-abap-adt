@@ -14,6 +14,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, describe, it, type TestContext } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -43,6 +44,7 @@ import {
 } from '../../../lib/scriptRuns/exclusions';
 import {
   defaultScriptTools,
+  type EmbedderScriptRunTools,
   type IScriptTools,
   type ScriptToolAnswer,
 } from '../../../lib/scriptRuns/scriptTools';
@@ -364,11 +366,13 @@ function tableSetup(asked: string[]): Setup {
           : { allowed: true };
       },
       embedderTools: {
-        list: () => [
-          { name: 'Mine', inputSchema: { type: 'object' } },
-          { name: 'MineRefuses', inputSchema: { type: 'object' } },
-        ],
-        call: (name) => (name === 'Mine' ? MINE : MINE_REFUSED),
+        list: () => ({
+          tools: [
+            { name: 'Mine', inputSchema: { type: 'object' } },
+            { name: 'MineRefuses', inputSchema: { type: 'object' } },
+          ],
+          call: (name) => (name === 'Mine' ? MINE : MINE_REFUSED),
+        }),
       },
     },
     accessChecks: {
@@ -621,15 +625,19 @@ describe('an embedder tool that starts a run', () => {
       const tools: IScriptTools = {
         admit: () => ({ allowed: true }),
         embedderTools: {
-          list: () => [{ name: 'StartAnother', inputSchema: {} }],
-          call: async () => {
-            assert.ok(on !== undefined);
-            const outcome = await on.tool('RunScript', { script: 'return 2' });
-            nested.push(outcome);
-            return {
-              content: [{ type: 'text', text: JSON.stringify(outcome) }],
-            };
-          },
+          list: () => ({
+            tools: [{ name: 'StartAnother', inputSchema: {} }],
+            call: async () => {
+              assert.ok(on !== undefined);
+              const outcome = await on.tool('RunScript', {
+                script: 'return 2',
+              });
+              nested.push(outcome);
+              return {
+                content: [{ type: 'text', text: JSON.stringify(outcome) }],
+              };
+            },
+          }),
         },
       };
       on = await channel(path, s, { tools });
@@ -801,10 +809,12 @@ describe("a throw in the embedder's code leaves the run's end intact", () => {
           return { allowed: true };
         },
         embedderTools: {
-          list: () => [{ name: 'Boom', inputSchema: {} }],
-          call: () => {
-            throw new Error('embedder tool threw');
-          },
+          list: () => ({
+            tools: [{ name: 'Boom', inputSchema: {} }],
+            call: () => {
+              throw new Error('embedder tool threw');
+            },
+          }),
         },
       },
     };
@@ -883,11 +893,17 @@ describe('an embedder tool that never settles: no timeout, and the run never dep
         embedderTools: {
           list: () => {
             options.listing?.();
-            return options.listed ?? [{ name: 'Slow', inputSchema: {} }];
-          },
-          call: (_name, _args, { signal }) => {
-            options.signals.push(signal);
-            return options.called ?? new Promise<never>(() => {});
+            const call: EmbedderScriptRunTools['call'] = (
+              _name,
+              _args,
+              { signal },
+            ) => {
+              options.signals.push(signal);
+              return options.called ?? new Promise<never>(() => {});
+            };
+            return options.listed === undefined
+              ? { tools: [{ name: 'Slow', inputSchema: {} }], call }
+              : options.listed.then((tools) => ({ tools, call }));
           },
         },
       },
@@ -1058,6 +1074,189 @@ describe('structured library answers reach script IPC on every channel', () => {
         } finally {
           await on.close();
         }
+      }
+    });
+  }
+});
+
+describe('each run reaches the embedder tools its own start offered, through its own dispatcher (#466)', () => {
+  /** The starting call's rights, as an embedder keeps them in its request scope. */
+  const rights = new AsyncLocalStorage<string>();
+  /** What each set of rights is offered. */
+  const OFFERS: Record<string, readonly string[]> = {
+    writer: ['Lookup', 'Publish'],
+    reader: ['Lookup'],
+    none: [],
+  };
+
+  /** One run's dispatcher call, as that dispatcher saw it. */
+  interface Seen {
+    readonly dispatcher: string;
+    readonly name: string;
+    readonly signal: AbortSignal;
+  }
+
+  /**
+   * A strategy whose `list` reads the starting call's rights and answers
+   * that run's tools and a dispatcher of its own, which records its calls
+   * under those rights; `held`, when given, is what a call answers.
+   */
+  function perRun(
+    seen: Seen[],
+    listed: string[],
+    held?: Promise<ScriptToolAnswer>,
+  ): Setup {
+    return {
+      tools: {
+        admit: () => ({ allowed: true }),
+        embedderTools: {
+          list: () => {
+            const mine = rights.getStore() ?? 'none';
+            listed.push(mine);
+            return {
+              tools: (OFFERS[mine] ?? []).map((name) => ({
+                name,
+                inputSchema: {},
+              })),
+              call: (name, _args, { signal }) => {
+                seen.push({ dispatcher: mine, name, signal });
+                return (
+                  held ?? {
+                    content: [{ type: 'text', text: `${mine} ran ${name}` }],
+                  }
+                );
+              },
+            };
+          },
+        },
+      },
+    };
+  }
+
+  const ran = (who: string, name: string): ScriptToolAnswer => ({
+    content: [{ type: 'text', text: `${who} ran ${name}` }],
+  });
+  const notOffered = (name: string): ScriptToolAnswer =>
+    refusal(`${name} is not a tool of this channel; nothing was sent`);
+
+  for (const path of PATHS) {
+    it(`${path}: runs started by callers of other rights, overlapping, each reach exactly their own tools, each call through their own dispatcher; a run offered none reaches none`, async () => {
+      const s = stand();
+      const seen: Seen[] = [];
+      const listed: string[] = [];
+      const on = await channel(path, s, perRun(seen, listed));
+      try {
+        const writer = await rights.run('writer', () => startOn(s, on));
+        // Started while the writer's run is running: before and after a
+        // run offered more.
+        const none = await rights.run('none', () => startOn(s, on));
+        const reader = await rights.run('reader', () => startOn(s, on));
+        assert.deepEqual(listed, ['writer', 'none', 'reader'], path);
+        // The first run's calls, after the others started.
+        assert.deepEqual(
+          await scriptCall(writer.child, 1, 'Publish', {}),
+          ran('writer', 'Publish'),
+          path,
+        );
+        assert.deepEqual(
+          await scriptCall(reader.child, 1, 'Lookup', {}),
+          ran('reader', 'Lookup'),
+          path,
+        );
+        assert.deepEqual(
+          await scriptCall(reader.child, 2, 'Publish', {}),
+          notOffered('Publish'),
+          path,
+        );
+        for (const [id, name] of ['Lookup', 'Publish'].entries()) {
+          assert.deepEqual(
+            await scriptCall(none.child, id + 1, name, {}),
+            notOffered(name),
+            path,
+          );
+        }
+        assert.deepEqual(
+          await scriptCall(writer.child, 2, 'Lookup', {}),
+          ran('writer', 'Lookup'),
+          path,
+        );
+        // A run started after them all, offered none, still reaches none.
+        const later = await rights.run('none', () => startOn(s, on));
+        assert.deepEqual(
+          await scriptCall(later.child, 1, 'Lookup', {}),
+          notOffered('Lookup'),
+          path,
+        );
+        assert.deepEqual(
+          seen.map(({ dispatcher, name }) => [dispatcher, name]),
+          [
+            ['writer', 'Publish'],
+            ['reader', 'Lookup'],
+            ['writer', 'Lookup'],
+          ],
+          path,
+        );
+      } finally {
+        await on.close();
+      }
+    });
+
+    it(`${path}: a stop during an embedder call ends the run at once; the run's dispatcher saw the abort, its late answer ignored`, async () => {
+      const s = stand();
+      const seen: Seen[] = [];
+      const held = deferred<ScriptToolAnswer>();
+      const on = await channel(path, s, perRun(seen, [], held.promise));
+      try {
+        const { handle, child } = await rights.run('reader', () =>
+          startOn(s, on),
+        );
+        child.call(1, 'Lookup', {});
+        await until(() => seen.length === 1);
+        const stopped = await on.tool('StopScript', { handle });
+        assert.deepEqual(stopped, { document: { handle, state: 'stopped' } });
+        const [call] = seen;
+        assert.equal(call?.dispatcher, 'reader', path);
+        assert.equal(call?.signal.aborted, true, path);
+        await until(() => s.store.finished.length === 1);
+        assert.equal(s.store.finished[0]?.state, 'stopped', path);
+        held.resolve(ran('reader', 'Lookup'));
+        await turns();
+        assert.equal(
+          child.sent.some(
+            (message) => message.type === 'answer' && message.id === 1,
+          ),
+          false,
+          path,
+        );
+      } finally {
+        await on.close();
+      }
+    });
+
+    it(`${path}: a list answer without a dispatcher refuses the start script_tools_unavailable, nothing reserved`, async (t: TestContext) => {
+      // The refusal's stderr line (answerRead), not this case's subject.
+      t.mock.method(process.stderr, 'write', () => true);
+      const s = stand();
+      const on = await channel(path, s, {
+        tools: {
+          admit: () => ({ allowed: true }),
+          embedderTools: {
+            // From outside the type system: what an embedder on the old
+            // contract answers.
+            list: () => [{ name: 'Lookup', inputSchema: {} }] as never,
+          },
+        },
+      });
+      try {
+        assert.deepEqual(
+          await on.tool('RunScript', { script: 'return 1' }),
+          { refused: 'script_tools_unavailable' },
+          path,
+        );
+        assert.equal(s.events.includes('reserve'), false, path);
+        assert.equal(s.runner.children.length, 0, path);
+      } finally {
+        await on.close();
       }
     });
   }

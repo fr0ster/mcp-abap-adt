@@ -23,7 +23,7 @@ import {
   type HandlerExporterOptions,
 } from '../../lib/handlers/HandlerExporter';
 import type {
-  EmbedderScriptTool,
+  EmbedderScriptRunTools,
   IScriptTools,
 } from '../../lib/scriptRuns/scriptTools';
 import { LiveSessionKeys } from '../../lib/state/sessionKeys';
@@ -338,7 +338,7 @@ describe('a run started on registerOnServer', () => {
     }
   });
 
-  it("one script calls a library tool and an embedder tool and returns both: the embedder's call gets the args, { signal, caller }, and its answer reaches the script as given", async () => {
+  it("one script calls a library tool and an embedder tool and returns both: list() gets the caller, the run's call gets the args and { signal }, and its answer reaches the script as given", async () => {
     const s = stand();
     const seen: {
       name: string;
@@ -346,24 +346,30 @@ describe('a run started on registerOnServer', () => {
       signal: AbortSignal;
       /** Whether the signal had aborted when the call came. */
       abortedAtCall: boolean;
-      caller: unknown;
+      options: object;
     }[] = [];
+    const listedFor: unknown[] = [];
     const mine = {
       content: [{ type: 'text' as const, text: 'the embedder answered' }],
     };
     const tools: IScriptTools = {
       admit: () => ({ allowed: true }),
       embedderTools: {
-        list: () => [{ name: 'Mine', inputSchema: { type: 'object' } }],
-        call: (name, args, { signal, caller }) => {
-          seen.push({
-            name,
-            args,
-            signal,
-            abortedAtCall: signal.aborted,
-            caller,
-          });
-          return mine;
+        list: (caller) => {
+          listedFor.push(caller);
+          return {
+            tools: [{ name: 'Mine', inputSchema: { type: 'object' } }],
+            call: (name, args, options) => {
+              seen.push({
+                name,
+                args,
+                signal: options.signal,
+                abortedAtCall: options.signal.aborted,
+                options,
+              });
+              return mine;
+            },
+          };
         },
       },
     };
@@ -387,11 +393,14 @@ describe('a run started on registerOnServer', () => {
       assert.deepEqual(call.args, { object: 'ZCL_ONE', depth: 2 });
       assert.ok(call.signal instanceof AbortSignal);
       assert.equal(call.abortedAtCall, false);
-      assert.deepEqual(call.caller, {
-        system: JSON.stringify(['http', 'https://example.com', '']),
-        client: '',
-        user: 'RUN_USER',
-      });
+      assert.deepEqual(Object.keys(call.options), ['signal']);
+      assert.deepEqual(listedFor, [
+        {
+          system: JSON.stringify(['http', 'https://example.com', '']),
+          client: '',
+          user: 'RUN_USER',
+        },
+      ]);
       child.done({ library: library.content, embedder: embedder.content });
       await until(() => s.store.finished.length === 1);
       const document = documentOf(
@@ -413,7 +422,7 @@ describe('a run started on registerOnServer', () => {
   it("an abort of the client's request while list() is pending: The request was cancelled., nothing reserved", async () => {
     const s = stand();
     const listing = deferred();
-    const listed = deferred<readonly EmbedderScriptTool[]>();
+    const listed = deferred<EmbedderScriptRunTools>();
     const tools: IScriptTools = {
       admit: () => ({ allowed: true }),
       embedderTools: {
@@ -421,7 +430,6 @@ describe('a run started on registerOnServer', () => {
           listing.resolve();
           return listed.promise;
         },
-        call: () => ({ content: [] }),
       },
     };
     const served = await onServer(
@@ -449,7 +457,10 @@ describe('a run started on registerOnServer', () => {
         },
       });
       // A late answer of list() is ignored.
-      listed.resolve([{ name: 'Mine', inputSchema: {} }]);
+      listed.resolve({
+        tools: [{ name: 'Mine', inputSchema: {} }],
+        call: () => ({ content: [] }),
+      });
       await turns();
       assert.equal(s.events.includes('reserve'), false);
       assert.equal(s.runner.children.length, 0);

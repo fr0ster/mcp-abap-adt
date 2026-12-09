@@ -2,8 +2,8 @@
  * `@mcp-abap-adt/compact-readonly-entries/routes` keeps its exported names
  * as they were — calls of a context and arguments — beside the routes that
  * carry their tool (#465), and the read router map it keeps for its
- * importers is what dispatch reads, each call its type's source entry, so a
- * route a consumer sets there is still the one called.
+ * importers is what dispatch reads, each call its type's source entry; it is
+ * read-only, so dispatch and HandlerGet's listing come from the same routes.
  */
 
 import assert from 'node:assert/strict';
@@ -26,7 +26,6 @@ import {
   readTableType,
   readTransport,
   readTypeGroupPart,
-  routeCompactRead,
 } from '../handlers/compactReadRoutes';
 
 describe('the routes entry point keeps its names', () => {
@@ -58,7 +57,7 @@ describe('the routes entry point keeps its names', () => {
     assert.deepEqual(viaCall, viaRoute);
   });
 
-  it("the router map calls each type's source entry, and nothing else", () => {
+  it("the router map calls each type's source entry, the one HandlerGet's listing is walked from, and nothing else", () => {
     const entries: Partial<Record<CompactObjectType, CompactRoute>> =
       compactSourceEntries;
     for (const type of COMPACT_OBJECT_TYPES) {
@@ -66,18 +65,20 @@ describe('the routes entry point keeps its names', () => {
     }
   });
 
-  it('a route a consumer sets in the router map is the one dispatch calls, as before', async () => {
-    const answer = { content: [{ type: 'text' as const, text: 'stub' }] };
+  it('the router map cannot be changed: by type, and frozen at run time', () => {
     const route = compactReadRouterMap.RUNTIME_DUMP;
-    route.get = async () => answer;
-    try {
-      const result = await routeCompactRead(
-        { connection: recordingConnection([]), logger: undefined },
-        { object_type: 'RUNTIME_DUMP' },
-      );
-      assert.equal(result, answer);
-    } finally {
-      delete route.get;
+    assert.ok(Object.isFrozen(compactReadRouterMap));
+    for (const routes of Object.values(compactReadRouterMap)) {
+      assert.ok(Object.isFrozen(routes));
     }
+    assert.throws(() => {
+      // @ts-expect-error the map is read-only: no route is set on it.
+      route.get = async () => ({ content: [] });
+    }, TypeError);
+    assert.throws(() => {
+      // @ts-expect-error the map is read-only: no type is replaced on it.
+      compactReadRouterMap.TRANSPORT = {};
+    }, TypeError);
+    assert.equal(route.get, undefined);
   });
 });

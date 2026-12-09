@@ -274,13 +274,28 @@ export const compactSourceRoutes = {
   CLASS_TEXT_ELEMENTS: route.CLASS_TEXT_ELEMENTS.call,
 } as const satisfies Partial<Record<CompactObjectType, CompactHandler>>;
 
+/** A router map no one can change: each type's routes, read-only. */
+export type ReadonlyRouterMap = {
+  readonly [T in keyof CompactRouterMap]: Readonly<CompactRouterMap[T]>;
+};
+
+/** `map` and each of its entries frozen. */
+function frozenRouterMap(map: CompactRouterMap): ReadonlyRouterMap {
+  for (const routes of Object.values(map)) Object.freeze(routes);
+  return Object.freeze(map);
+}
+
 /**
  * The read router map: per object type, the call of its source entry in
  * `compactSourceEntries` — one table, the map its calls (a test holds each
- * to be the entry's). `routeCompactRead` dispatches through it, so a route
- * a consumer sets here is the one called, as before.
+ * to be the entry's). `routeCompactRead` dispatches through it.
+ *
+ * Read-only from 26.5.12, by type and frozen: HandlerGet's dispatch and its
+ * `listing` both come from the shipped routes, so what the listing states
+ * is what is called. A consumer that replaced an entry wraps HandlerGet
+ * instead.
  */
-export const compactReadRouterMap: CompactRouterMap = {
+export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
   PACKAGE: { get: compactSourceEntries.PACKAGE.call },
   DOMAIN: { get: compactSourceEntries.DOMAIN.call },
   DATA_ELEMENT: { get: compactSourceEntries.DATA_ELEMENT.call },
@@ -322,7 +337,7 @@ export const compactReadRouterMap: CompactRouterMap = {
     get: compactSourceEntries.FUNCTION_GROUP_TEXT_ELEMENTS.call,
   },
   CLASS_TEXT_ELEMENTS: { get: compactSourceEntries.CLASS_TEXT_ELEMENTS.call },
-};
+});
 
 /** Route a compact read. The only operation this half carries is `get`. */
 export async function routeCompactRead(

@@ -217,11 +217,11 @@ export const TOOL_DEFINITION = {
   name: 'GetIncludesList',
   listing: listingModes([
     {
-      when: [{ argument: 'objects', given: false }],
+      when: [{ argument: 'objects', stated: false }],
       listing: terseListing({ heads: INCLUDES_HEADS, lists: INCLUDES_LISTS }),
     },
     {
-      when: [{ argument: 'objects', given: true }],
+      when: [{ argument: 'objects', stated: true }],
       listing: terseListing({ heads: [], lists: INCLUDES_LIST_CALL_LISTS }),
     },
   ]),

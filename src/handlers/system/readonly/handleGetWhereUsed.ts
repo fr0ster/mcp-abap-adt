@@ -408,7 +408,7 @@ export const TOOL_DEFINITION = {
   listing: listingModes([
     {
       when: [
-        { argument: 'objects', given: false },
+        { argument: 'objects', stated: false },
         { argument: 'in_object', given: false },
       ],
       listing: terseListing({
@@ -418,7 +418,7 @@ export const TOOL_DEFINITION = {
     },
     {
       when: [
-        { argument: 'objects', given: false },
+        { argument: 'objects', stated: false },
         { argument: 'in_object', given: true },
       ],
       listing: terseListing({
@@ -427,7 +427,7 @@ export const TOOL_DEFINITION = {
       }),
     },
     {
-      when: [{ argument: 'objects', given: true }],
+      when: [{ argument: 'objects', stated: true }],
       listing: terseListing({ heads: [], lists: WHERE_USED_LIST_CALL_LISTS }),
     },
   ]),

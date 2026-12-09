@@ -119,8 +119,10 @@ what it declares is what the writer writes. A writer states the head shapes it w
 
 - `modes`: one `ListingMode` per listing the tool writes, each with `when`, the arguments that
   select it (`{ argument, equals }` for a value, where an argument left out holds the value it
-  defaults to at the terse level, or `{ argument, given }` for whether the call states it; every
-  selector holds), and `listing`, a `TerseListing`. A tool with one listing has one mode with no
+  defaults to at the terse level; `{ argument, given }` for whether the call passes it at all;
+  `{ argument, stated }` for whether it holds a value: a non-empty list or a string that is not
+  blank; every selector holds), and `listing`, a `TerseListing`. For any call, exactly one mode's
+  selectors hold where the call's terse answer is a listing. A tool with one listing has one mode with no
   selector.
 - `TerseListing`: `heads` (each `# label value` line it may open with: `label`, `about`), `title`
   and `empty` (fixed lines, where it writes them), `root` (a tree's root row's columns) and

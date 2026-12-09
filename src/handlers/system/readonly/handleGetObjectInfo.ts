@@ -923,7 +923,7 @@ export const TOOL_DEFINITION = {
   name: 'GetObjectInfo',
   listing: listingModes([
     {
-      when: [{ argument: 'objects', given: false }],
+      when: [{ argument: 'objects', stated: false }],
       listing: terseListing({
         heads: [],
         root: { columns: INFO_COLUMNS },
@@ -931,7 +931,7 @@ export const TOOL_DEFINITION = {
       }),
     },
     {
-      when: [{ argument: 'objects', given: true }],
+      when: [{ argument: 'objects', stated: true }],
       listing: terseListing({ heads: [], lists: OBJECT_INFO_LIST_CALL_LISTS }),
     },
   ]),

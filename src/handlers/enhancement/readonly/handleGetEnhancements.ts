@@ -948,7 +948,7 @@ export const TOOL_DEFINITION = {
   listing: listingModes([
     ...([false, true] as const).map((nested) => ({
       when: [
-        { argument: 'objects', given: false },
+        { argument: 'objects', stated: false },
         { argument: 'include_nested', equals: nested },
       ],
       listing: declaredListing({
@@ -957,7 +957,7 @@ export const TOOL_DEFINITION = {
       }),
     })),
     {
-      when: [{ argument: 'objects', given: true }],
+      when: [{ argument: 'objects', stated: true }],
       listing: declaredListing({
         heads: [],
         lists: ENHANCEMENTS_LIST_CALL_LISTS,

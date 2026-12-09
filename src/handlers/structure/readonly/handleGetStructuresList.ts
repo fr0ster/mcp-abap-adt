@@ -450,14 +450,14 @@ export const TOOL_DEFINITION = {
   name: 'GetStructuresList',
   listing: listingModes([
     {
-      when: [{ argument: 'structure_names', given: false }],
+      when: [{ argument: 'structure_names', stated: false }],
       listing: terseListing({
         heads: STRUCTURES_HEADS,
         lists: STRUCTURES_LISTS,
       }),
     },
     {
-      when: [{ argument: 'structure_names', given: true }],
+      when: [{ argument: 'structure_names', stated: true }],
       listing: terseListing({ heads: [], lists: STRUCTURES_LIST_CALL_LISTS }),
     },
   ]),

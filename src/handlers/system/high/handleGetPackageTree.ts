@@ -191,7 +191,7 @@ export const TOOL_DEFINITION = {
   listing: listingModes([
     ...([true, false] as const).map((described) => ({
       when: [
-        { argument: 'package_name', given: true },
+        { argument: 'package_name', stated: true },
         { argument: 'include_descriptions', equals: described },
       ],
       listing: terseListing({
@@ -201,7 +201,7 @@ export const TOOL_DEFINITION = {
       }),
     })),
     {
-      when: [{ argument: 'package_names', given: true }],
+      when: [{ argument: 'package_name', stated: false }],
       listing: terseListing({
         heads: [],
         lists: PACKAGE_TREE_LIST_CALL_LISTS,

@@ -242,14 +242,14 @@ export const TOOL_DEFINITION = {
   name: 'GetObjectsList',
   listing: listingModes([
     {
-      when: [{ argument: 'objects', given: false }],
+      when: [{ argument: 'objects', stated: false }],
       listing: terseListing({
         heads: OBJECTS_LIST_HEADS,
         lists: OBJECTS_LIST_LISTS,
       }),
     },
     {
-      when: [{ argument: 'objects', given: true }],
+      when: [{ argument: 'objects', stated: true }],
       listing: terseListing({ heads: [], lists: OBJECTS_LIST_CALL_LISTS }),
     },
   ]),

@@ -564,11 +564,11 @@ export const TOOL_DEFINITION = {
   name: 'RuntimeListFeeds',
   listing: listingModes([
     {
-      when: [{ argument: 'feed_types', given: false }],
+      when: [{ argument: 'feed_types', stated: false }],
       listing: FEED_LISTING,
     },
     {
-      when: [{ argument: 'feed_types', given: true }],
+      when: [{ argument: 'feed_types', stated: true }],
       listing: terseListing({ heads: [], lists: FEEDS_LIST_CALL_LISTS }),
     },
   ]),

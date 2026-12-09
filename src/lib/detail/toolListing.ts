@@ -184,13 +184,17 @@ export interface TerseListing {
 }
 
 /**
- * An argument a mode is selected by: its value (`equals`; an argument left
- * out holds the value it defaults to at the terse level), or whether the
- * call states it at all (`given`).
+ * An argument a mode is selected by:
+ * - `equals`: its value; an argument left out holds the value it defaults
+ *   to at the terse level;
+ * - `given`: whether the call passes it at all, whatever its value;
+ * - `stated`: whether it holds a value: a non-empty list, or a string that
+ *   is not blank (`[]`, `''` and an absent argument are not stated).
  */
 export type ArgumentSelector =
   | { readonly argument: string; readonly equals: string | boolean }
-  | { readonly argument: string; readonly given: boolean };
+  | { readonly argument: string; readonly given: boolean }
+  | { readonly argument: string; readonly stated: boolean };
 
 /** One listing a tool writes, and the arguments that select it: every selector holds. */
 export interface ListingMode {

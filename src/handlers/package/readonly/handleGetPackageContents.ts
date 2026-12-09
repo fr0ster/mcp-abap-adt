@@ -21,9 +21,11 @@ import {
   type Column,
   entries,
   type Head,
+  headShape,
   jsonText,
   type ListAnswerTable,
   listAnswerAt,
+  OBJECT_COUNT_HEADS,
   objectCountHeads,
   rows,
   sections,
@@ -369,6 +371,11 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
             ...contentsCounts(part, read.descriptions),
           ],
           CONTENTS_LISTS[read.descriptions ? 'described' : 'bare'],
+          [
+            headShape('asked', 'the package asked'),
+            headShape('error', 'what SAP answered when it refused the walk'),
+            ...OBJECT_COUNT_HEADS,
+          ],
         ),
       },
     });

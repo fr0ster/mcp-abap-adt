@@ -43,6 +43,7 @@ export {
   headLines,
   headShape,
   type JsonBound,
+  type JsonListShape,
   type JsonSchemas,
   jsonText,
   type KindShape,

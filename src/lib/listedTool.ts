@@ -12,6 +12,7 @@
  * variant stated nothing is filtered: the definition as it is, its search
  * `_meta` naming every member.
  */
+import type { ToolListing } from './detail/toolListing.js';
 import type { SapEnvironment, ToolDefinition } from './handlers/interfaces.js';
 import { TOOL_SEARCH_META_KEY, toolSearchText } from './toolSearch/index.js';
 import { servedDefinition, variantOfEnvironment } from './variantToolSet.js';
@@ -66,6 +67,8 @@ export type ListedTool =
       readonly outputSchema?: ToolDefinition['outputSchema'];
       /** Its search `_meta`, spread into the registration's config. */
       readonly search: { _meta?: SearchMeta };
+      /** What its terse answer writes when that is a listing: the same on every variant. */
+      readonly listing?: ToolListing;
     }
   | {
       readonly listed: false;
@@ -91,6 +94,7 @@ export function listedTool(
         ? {}
         : { outputSchema: definition.outputSchema }),
       search: searchMeta(definition.name, definition.members),
+      ...listingOf(definition),
     };
   }
   const variant = variantOfEnvironment(environment);
@@ -112,5 +116,13 @@ export function listedTool(
       ? {}
       : { outputSchema: served.outputSchema }),
     search: searchMeta(definition.name, definition.variants?.[variant].members),
+    ...listingOf(definition),
   };
+}
+
+/** A definition's `listing`, where it declares one. */
+function listingOf(definition: ToolDefinition): { listing?: ToolListing } {
+  return definition.listing === undefined
+    ? {}
+    : { listing: definition.listing };
 }

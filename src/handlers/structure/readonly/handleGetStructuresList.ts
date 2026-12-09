@@ -394,6 +394,12 @@ export const STRUCTURES_LISTS: RowSchemas<StructuresRead> = {
         { mark: 'append_candidate_unread', words: [unread.candidate] },
       ],
       { failures: failureMarks('failures') },
+      [
+        headShape(
+          'append_candidate_unread',
+          'the name of an append SAP refused to read',
+        ),
+      ],
     ),
   ),
   // The tree from its root: the root a row, every node below it.

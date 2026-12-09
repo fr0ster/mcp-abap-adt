@@ -46,6 +46,7 @@ import {
   type DetailLevel,
   entries,
   type Head,
+  headShape,
   type JsonSchemas,
   type ListAnswerTable,
   type Listing,
@@ -824,6 +825,18 @@ const objectHeads = (response: EnhancementResponse): Head[] => [
   { head: 'count', value: String(response.enhancements.length) },
 ];
 
+/** The heads {@link objectHeads} writes, with what each tells. */
+export const OBJECT_ENHANCEMENTS_HEADS = [
+  headShape('object', "the object's type and name"),
+  headShape('context', "the object's context, where SAP gives one"),
+  headShape('count', 'how many enhancements it has'),
+];
+
+/** The head a response with its includes opens with. */
+export const NESTED_ENHANCEMENTS_HEADS = [
+  headShape('total', 'how many enhancements all the objects read have'),
+];
+
 /** One object's lists: its enhancements as rows (no source), then each probe that was refused. */
 const objectSchemas: RowSchemas<EnhancementResponse> = {
   enhancements: about(
@@ -860,7 +873,10 @@ const objectSchemas: RowSchemas<EnhancementResponse> = {
 
 /** The lists of a response with its includes: each object's section, then every include not read. */
 const nestedSchemas: RowSchemas<NestedEnhancements> = {
-  objects: sections('objects', objectHeads, objectSchemas),
+  objects: about(
+    'for each object read, the main one first',
+    sections('objects', objectHeads, objectSchemas, OBJECT_ENHANCEMENTS_HEADS),
+  ),
   // Each include whose enhancements could not be read, whole: its
   // failures inside it.
   includes_unread: about(

@@ -314,23 +314,25 @@ export type Writable<R, T> = true extends (
     : T;
 
 /**
- * What a schema writes, as data: the list it reads, how each item is written
- * (its columns, its mark, its kinds) and its items' own lists — read by the
- * description builder (`src/lib/description`), so a tool's description
- * states what its writer writes, and nothing else.
+ * What a terse schema writes, as data: the list it reads, how each item is
+ * written (its columns, its mark, its kinds) and its items' own lists —
+ * projected to a tool's public `listing` (`./toolListing`), so what a tool
+ * declares is what its writer writes.
  */
 export type ListShape = ShapeOf & {
   /** What the list holds, in domain words (`about`); none until stated. */
   readonly about?: string | undefined;
 };
 
-/** What each kind of schema writes, as data. */
+/** What each kind of terse schema writes, as data. */
 type ShapeOf =
   | {
       readonly kind: 'rows' | 'node';
       readonly list: string;
       readonly columns: readonly string[];
       readonly means: readonly (string | undefined)[];
+      /** What the columns are when each answer names its own (`columnsFrom`). */
+      readonly columnsFrom?: string | undefined;
       /** The head labels it writes: its heading's, its groups'. */
       readonly heads: readonly string[];
       readonly tree: boolean;
@@ -345,8 +347,15 @@ type ShapeOf =
   | { readonly kind: 'heads'; readonly list: string }
   | { readonly kind: 'omitted'; readonly list: string; readonly reason: string }
   | {
-      readonly kind: 'bullets' | 'sections' | 'within';
+      readonly kind: 'bullets' | 'within';
       readonly list: string;
+      readonly lists: () => readonly ListShape[];
+    }
+  | {
+      readonly kind: 'sections';
+      readonly list: string;
+      /** The head and mark lines a section may open with, as declared. */
+      readonly heads: readonly HeadShape[];
       readonly lists: () => readonly ListShape[];
     }
   | {
@@ -363,20 +372,27 @@ type ShapeOf =
       readonly member?: string | undefined;
       /** What every declared variant of its listing writes. */
       readonly nested: () => readonly ListShape[];
-    }
+    };
+
+/** What a JSON schema writes, as data: the member it is written under and its items' own lists. */
+export type JsonListShape = (
   | {
       readonly kind: 'entries' | 'member';
       readonly list: string;
       readonly as: string;
       readonly omits?: Readonly<Record<string, string>> | undefined;
-      readonly lists: () => readonly ListShape[];
+      readonly lists: () => readonly JsonListShape[];
     }
   | {
       readonly kind: 'values' | 'written-values' | 'whole-entries';
       readonly list: string;
       readonly as: string;
       readonly omits?: Readonly<Record<string, string>> | undefined;
-    };
+    }
+) & {
+  /** What the list holds, in domain words (`about`); none until stated. */
+  readonly about?: string | undefined;
+};
 
 /** One kind of a list of several kinds, as data. */
 export type KindShape =
@@ -401,6 +417,9 @@ function rowsShape<I>(
     list,
     columns: spec.columns.map((column) => column.name),
     means: spec.columns.map((column) => column.means),
+    ...(spec.columnsFrom === undefined
+      ? {}
+      : { columnsFrom: spec.columnsFrom }),
     heads: [
       ...(spec.heading === undefined ? [] : [spec.heading.head]),
       ...(spec.groups ?? []).map((group) => group.label),
@@ -452,10 +471,9 @@ const binding: unique symbol = Symbol('binding');
  * objects SAP could not load`): what a tool's description says of the list
  * — never its form. The schema is otherwise the one given.
  */
-export function about<B extends { readonly shape: ListShape }>(
-  noun: string,
-  schema: B,
-): B {
+export function about<
+  B extends { readonly shape: ListShape } | { readonly shape: JsonListShape },
+>(noun: string, schema: B): B {
   return { ...schema, shape: { ...schema.shape, about: noun } };
 }
 
@@ -468,7 +486,7 @@ export function about<B extends { readonly shape: ListShape }>(
 export interface Bound<R, K, C extends PropertyKey = never> {
   readonly [binding]: true;
   readonly key: K;
-  /** What it writes, as data: what a tool's description states of the list. */
+  /** What it writes, as data: what a tool's listing states of the list. */
   readonly shape: ListShape;
   readonly write: (reading: R, depth: number | undefined) => Line[];
   readonly covers?: ((members: C) => void) | undefined;
@@ -534,6 +552,11 @@ export type ChildLists<I> = [SchemaKeys<I>] extends [never]
 /** What a row spec states beside an item's own lists. */
 export interface RowSpecBase<I> {
   readonly columns: readonly Column<I>[];
+  /**
+   * What the columns are when each answer names its own (a selection's
+   * columns): `columns` then holds the ones this answer writes.
+   */
+  readonly columnsFrom?: string | undefined;
   readonly header: 'always' | 'when-rows' | 'none';
   /**
    * A head line naming the list, written before it whenever the list is
@@ -723,16 +746,26 @@ export function wholeMarks<I, K extends string>(
   };
 }
 
-/** The list `key` written as sections: per item its head (or mark) lines, then its own lists. */
+/**
+ * The list `key` written as sections: per item its head (or mark) lines,
+ * then its own lists. `declared` names each head or mark line `heads` may
+ * write, with what it tells: what a tool's listing states of a section.
+ */
 export function sections<I, K extends string>(
   key: K,
   heads: (item: I) => readonly (Head | Mark)[],
   lists: RowSchemas<I>,
+  declared: readonly HeadShape[],
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
   return {
     [binding]: true,
     key,
-    shape: { kind: 'sections', list: key, lists: () => rowShapes(lists) },
+    shape: {
+      kind: 'sections',
+      list: key,
+      heads: declared,
+      lists: () => rowShapes(lists),
+    },
     write: (reading, depth) =>
       itemsOf(reading, key).flatMap((item): Line[] => [
         ...heads(item),
@@ -899,7 +932,7 @@ function listLines<R>(
 }
 
 /** The shapes of a terse schemas record, in its order; none for no record. */
-function rowShapes<R>(
+export function rowShapes<R>(
   schemas: RowSchemas<R> | undefined,
 ): readonly ListShape[] {
   if (schemas === undefined) return [];
@@ -911,7 +944,7 @@ function rowShapes<R>(
 /** The shapes of a JSON schemas record, in its order; none for no record. */
 function jsonShapes<R>(
   schemas: JsonSchemas<R> | undefined,
-): readonly ListShape[] {
+): readonly JsonListShape[] {
   if (schemas === undefined) return [];
   return Object.values<JsonBound<R, SchemaKeys<R>>>(schemas).map(
     (schema) => schema.shape,
@@ -1281,8 +1314,8 @@ function defined<V>(value: V): value is Exclude<V, undefined> {
 export interface JsonBound<R, K, E = unknown, C extends PropertyKey = never> {
   readonly [binding]: true;
   readonly key: K;
-  /** What it writes, as data: what a tool's description states of the list. */
-  readonly shape: ListShape;
+  /** What it writes, as data. */
+  readonly shape: JsonListShape;
   /** The member it is written under in the answer. */
   readonly as: string;
   readonly write: (reading: R) => E | undefined;

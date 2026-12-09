@@ -43,11 +43,13 @@ import {
 import type {
   ArgumentSelector,
   ListingColumn,
+  ListingHead,
   ListingList,
   ListingMode,
   TerseListing,
   ToolListing,
 } from '../../../lib/detail/toolListing';
+import { cellsOf } from '../../../lib/detail/tsvCells';
 import type {
   HandlerEntry,
   ToolDefinition,
@@ -1146,15 +1148,56 @@ class Acceptor {
     });
   }
 
-  /** The cells of a line at `depth`: none when its indentation is not that depth's. */
+  /**
+   * The cells of a row line at `depth`, read as the writer writes them
+   * (`tsvCells`): a tree row after its depth's indentation, a flat row as
+   * it stands — a cell may start with spaces or `- `; a first cell starting
+   * with `#` is escaped, so a line starting with `#` is never a row.
+   */
   #cells(line: string, depth: number | undefined): string[] | undefined {
     const indent = '  '.repeat(depth ?? 0);
-    if (!line.startsWith(indent) || line[indent.length] === ' ') {
-      return undefined;
-    }
+    if (!line.startsWith(indent)) return undefined;
     const body = line.slice(indent.length);
-    if (body.startsWith('# ') || body.startsWith('- ')) return undefined;
-    return body.split('\t');
+    if (body.startsWith('#')) return undefined;
+    return cellsOf(body);
+  }
+
+  /**
+   * The heads of a section or part: its opening head once first where it
+   * declares one, then any of the others.
+   */
+  #partHeads(at: number, heads: readonly ListingHead[]): Set<number> {
+    const opening = heads.find((head) => head.opens === true);
+    const others = heads
+      .filter((head) => head.opens !== true)
+      .map((head) => head.label);
+    return this.#sequence(at, [
+      (from) =>
+        opening === undefined
+          ? new Set([from])
+          : this.#head(from, [opening.label]),
+      (from) => this.#star(from, (one) => this.#head(one, others)),
+    ]);
+  }
+
+  /**
+   * Whether the lines from `from` to `to` — one item — name `value` by the
+   * head `named`: at least one such line, and every one of them that value.
+   */
+  #names(
+    from: number,
+    to: number,
+    named: string | undefined,
+    value: string,
+  ): boolean {
+    if (named === undefined) return true;
+    const naming = this.#lines
+      .slice(from, to)
+      .filter((line) => line.startsWith(`# ${named} `));
+    return (
+      naming.length > 0 &&
+      naming.every((line) => line === `# ${named} ${value}`)
+    );
   }
 
   /** A row of `columns` at `depth`: every column written for every item, at most all. */
@@ -1333,26 +1376,14 @@ class Acceptor {
       case 'sections':
         return this.#star(at, (from) =>
           this.#sequence(from, [
-            (start) =>
-              this.#star(start, (one) =>
-                this.#head(
-                  one,
-                  list.heads.map((head) => head.label),
-                ),
-              ),
+            (start) => this.#partHeads(start, list.heads),
             (start) => this.#lists(list.lists, start, depth, stack),
           ]),
         );
       case 'parts':
         return this.#star(at, (from) =>
           this.#sequence(from, [
-            (start) =>
-              this.#star(start, (one) =>
-                this.#head(
-                  one,
-                  list.heads.map((head) => head.label),
-                ),
-              ),
+            (start) => this.#partHeads(start, list.heads),
             // A part whose member is absent writes its heads alone.
             (start) => new Set([start, ...this.listing(list.listing, start)]),
           ]),
@@ -1383,13 +1414,7 @@ class Acceptor {
                   : kind.written === 'omitted'
                     ? new Set<number>()
                     : this.#sequence(from, [
-                        (begin) =>
-                          this.#star(begin, (one) =>
-                            this.#head(
-                              one,
-                              kind.heads.map((head) => head.label),
-                            ),
-                          ),
+                        (begin) => this.#partHeads(begin, kind.heads),
                         (begin) =>
                           kind.written === 'part'
                             ? new Set([
@@ -1398,7 +1423,9 @@ class Acceptor {
                               ])
                             : this.#lists(kind.lists, begin, depth, stack),
                       ]);
-            for (const end of one) ends.add(end);
+            for (const end of one) {
+              if (this.#names(from, end, list.named, kind.value)) ends.add(end);
+            }
           }
           return ends;
         };
@@ -1522,6 +1549,27 @@ describe('the public data states the written layout', () => {
   });
 });
 
+/** GetPackageTree's list call, without descriptions. */
+function treeListCall(): ListingMode {
+  const tree = listingOf('GetPackageTree')?.modes.find(
+    (mode) =>
+      mode.when.some(
+        (selector) =>
+          selector.argument === 'package_name' &&
+          'stated' in selector &&
+          !selector.stated,
+      ) &&
+      mode.when.some(
+        (selector) =>
+          selector.argument === 'include_descriptions' &&
+          'equals' in selector &&
+          selector.equals === false,
+      ),
+  );
+  assert.ok(tree !== undefined);
+  return tree;
+}
+
 describe('the acceptor refuses what the declared listing does not write', () => {
   const mainPrograms = () => {
     const [mode] = listingOf('GetMainPrograms')?.modes ?? [];
@@ -1542,11 +1590,6 @@ describe('the acceptor refuses what the declared listing does not write', () => 
       '# include ZI\ntype\tname\turi\nPROG/P\tZP',
     ],
     ['a row wider than its columns', '# include ZI\ntype\tname\nPROG/P\tZP\tx'],
-    [
-      'an indented row of a flat list',
-      '# include ZI\ntype\tname\n  PROG/P\tZP',
-    ],
-    ['a bullet where none is declared', '# include ZI\ntype\tname\n- ZP'],
     ['its own head among its rows', 'type\tname\nPROG/P\tZP\n# include ZI'],
     ['an undeclared head', '# included ZI\ntype\tname\nPROG/P\tZP'],
   ] as const) {
@@ -1555,23 +1598,59 @@ describe('the acceptor refuses what the declared listing does not write', () => 
     });
   }
 
-  it("a part's head inside its listing is refused: the heads belong to their section", () => {
-    const tree = listingOf('GetPackageTree')?.modes.find(
-      (mode) =>
-        mode.when.some(
-          (selector) =>
-            selector.argument === 'package_name' &&
-            'stated' in selector &&
-            !selector.stated,
-        ) &&
-        mode.when.some(
-          (selector) =>
-            selector.argument === 'include_descriptions' &&
-            'equals' in selector &&
-            selector.equals === false,
-        ),
+  for (const [what, text] of [
+    [
+      'a first cell starting with spaces',
+      '# include ZI\ntype\tname\n  PROG/P\tZP',
+    ],
+    [
+      'a first cell starting with `- `',
+      '# include ZI\ntype\tname\n- PROG/P\tZP',
+    ],
+    ['an escaped `#` first cell', '# include ZI\ntype\tname\n\\#PROG\tZP'],
+  ] as const) {
+    it(`a flat row is read as the writer writes it: ${what}`, () => {
+      assert.ok(new Acceptor(text).accepts(mainPrograms()));
+    });
+  }
+
+  it('a data row whose cells start with spaces or `- ` is a row', () => {
+    const [mode] = listingOf('GetSqlQuery')?.modes ?? [];
+    assert.ok(mode !== undefined);
+    assert.ok(
+      new Acceptor('F1\tF2\n hello\tx\n- hello\ty').accepts(mode.listing),
     );
-    assert.ok(tree !== undefined);
+  });
+
+  it('a part declared to open with a head is refused without it', () => {
+    const tree = treeListCall();
+    assert.equal(
+      new Acceptor('DEVC/K\tZSUB\n  PROG/P\tZPROG').accepts(tree.listing),
+      false,
+    );
+  });
+
+  it('a part of one kind under the head naming another is refused', () => {
+    const list = listingOf('RuntimeListFeeds')?.modes.find((mode) =>
+      mode.when.some(
+        (selector) =>
+          selector.argument === 'feed_types' &&
+          'stated' in selector &&
+          selector.stated,
+      ),
+    );
+    assert.ok(list !== undefined);
+    const dumps = (feed: string) =>
+      `# feed ${feed}\n# count 1\ndump_id\tupdated\ttitle\nID1\t2026-11-22T10:00:00Z\tX`;
+    assert.ok(new Acceptor(dumps('dumps')).accepts(list.listing));
+    assert.equal(
+      new Acceptor(dumps('descriptors')).accepts(list.listing),
+      false,
+    );
+  });
+
+  it("a part's head inside its listing is refused: the heads belong to their section", () => {
+    const tree = treeListCall();
     // `# asked` is the part's own head: written before its tree, never
     // between the tree's rows.
     assert.ok(

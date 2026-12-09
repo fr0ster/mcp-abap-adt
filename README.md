@@ -326,7 +326,11 @@ row SAP answered is answered. `detail` has four levels:
 
 - `terse` (the default): compact, what the next call needs. A list answers TSV: one header line,
   one row per item, and a `# <field> <value>` line where a value would repeat on every row (a
-  package, a task, an object). An item's details come from that item's own tool.
+  package, a task, an object). An item's details come from that item's own tool. `GetWhereUsed`,
+  `SearchObject` and `GetPackageContents` open with their distinct-object counts — `# objects`,
+  `# unidentified`, one `# by_type TYPE objects N usage_rows N unidentified N` line per type, and
+  `# untyped …` when a result has no type — exactly the numbers of their structured `totals`,
+  each object told apart by its URI ([Structured answers](docs/user-guide/AVAILABLE_TOOLS.md#structured-answers)).
 - `medium`: every field the reading read, without the document's leftovers (URIs, namespaces).
 - `full`: the whole parse, the answer as it was before `detail` where a tool did not take it.
 - `raw`: what ADT sent. The shape is the tool's, not the call's, and each tool's `detail`

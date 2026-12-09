@@ -823,33 +823,37 @@ for (const file of TESTING) {
     it("the matrix is exactly the gate's four cells, each with its concurrency and its test script", () => {
       const job = jobLines(lines, 'build-and-test');
       assert.ok(job.includes(`    runs-on: ${expression('matrix.os')}`));
-      const matrix = job.slice(job.indexOf('      matrix:') + 1);
-      assert.equal(matrix[0], '        include:');
-      // Each entry: os, node-version, test-concurrency, test-script — and
-      // nothing else under the matrix (no os or node-version list to cross).
-      const entries: { os: string; node: number; testScript: string }[] = [];
-      for (let at = 1; matrix[at]?.startsWith('          '); at += 4) {
-        const os = matrix[at]?.trim() ?? '';
-        assert.ok(os.startsWith('- os: '), os);
-        const node = matrix[at + 1]?.trim() ?? '';
-        assert.ok(node.startsWith('node-version: '), node);
-        assert.equal(matrix[at + 2]?.trim(), 'test-concurrency: 2');
-        const script = matrix[at + 3]?.trim() ?? '';
-        assert.ok(script.startsWith('test-script: '), script);
-        entries.push({
-          os: os.slice('- os: '.length),
-          node: Number(node.slice('node-version: '.length)),
-          testScript: script.slice('test-script: '.length),
-        });
-      }
-      assert.deepStrictEqual(
-        entries,
-        CELLS.map(({ os, node, testScript }) => ({
-          os,
-          node: Number(node),
-          testScript,
-        })),
+      // One matrix, and the whole of it: every line under `matrix:` up to
+      // the first line indented as its sibling or less (blank lines aside)
+      // is the four entries, each os, node-version, test-concurrency and
+      // test-script in that order — no other axis, no exclude, no fifth
+      // entry, no other key in an entry, no comment inside.
+      assert.equal(
+        job.filter((line) => line.trim() === 'matrix:').length,
+        1,
+        'one matrix',
       );
+      const after = job.slice(job.indexOf('      matrix:') + 1);
+      const end = after.findIndex(
+        (line) => line.trim() !== '' && !line.startsWith('       '),
+      );
+      const matrix = (end < 0 ? after : after.slice(0, end)).filter(
+        (line) => line.trim() !== '',
+      );
+      assert.deepStrictEqual(matrix, [
+        '        include:',
+        ...CELLS.flatMap(({ os, node, testScript }) => [
+          `          - os: ${os}`,
+          `            node-version: ${node}`,
+          '            test-concurrency: 2',
+          `            test-script: ${testScript}`,
+        ]),
+      ]);
+      const entries = CELLS.map(({ os, node, testScript }) => ({
+        os,
+        node: Number(node),
+        testScript,
+      }));
       assert.equal(entries.length, 4);
       // The whole unit suite once; nothing else runs it twice.
       assert.deepStrictEqual(

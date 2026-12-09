@@ -4,12 +4,11 @@
  * helper, each by a case that fails when the clause is broken. A wait that
  * a broken helper could leave hanging is bounded by real turns of this
  * file's own `setImmediate`, captured before any fake is enabled, so the
- * case fails instead of hanging.
+ * case fails instead of hanging. The case in a plain node process of its
+ * own is the platform part: `unit/platform/testHelpers/fakeTime.test.ts`.
  */
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { afterEach, describe, it, mock } from 'node:test';
-import { promisify } from 'node:util';
 import {
   advanceTimersByTimeAsync,
   advanceWithRealTime,
@@ -22,7 +21,6 @@ import {
   useFakeTimers,
   useRealTimers,
 } from '../../helpers/fakeTime';
-import { REAL_TURN_UNHANDLED } from './scenarios/realTurnUnhandled.scenario';
 
 // The real globals, captured before any case enables a fake.
 const REAL = {
@@ -445,23 +443,6 @@ describe('realTurn', () => {
 
   it('realTurn resolves with fake timers off', async () => {
     await settlesWithin(realTurn(), 5);
-  });
-
-  it('realTurn lets a rejection without a handler reach unhandledRejection before it resolves', async (t) => {
-    // In a plain node process: node:test's own handler would fail this
-    // case on the rejection the scenario leaves unhandled. Asynchronous,
-    // and killed when the case is cancelled (its signal).
-    const env = { ...process.env };
-    delete env.NODE_TEST_CONTEXT;
-    const { stdout } = await promisify(execFile)(
-      process.execPath,
-      [REAL_TURN_UNHANDLED],
-      { encoding: 'utf8', env, signal: t.signal, killSignal: 'SIGKILL' },
-    );
-    const lines = stdout.trim().split('\n');
-    assert.deepEqual(JSON.parse(lines[lines.length - 1] ?? ''), {
-      seenBeforeResolve: ['left unhandled'],
-    });
   });
 
   it('realTurn after a real setImmediate scheduled before it resolves after that callback', async () => {

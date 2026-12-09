@@ -29,7 +29,10 @@ const rowsOf = (...lines: (readonly string[])[]) =>
           columns: [0, 1].map((i) => ({
             name: String(i),
             cell: (line: Cells) => line.cells[i] ?? '',
-            when: (line: Cells) => i < line.cells.length,
+            when: {
+              holds: (line: Cells) => i < line.cells.length,
+              means: 'a line with the cell',
+            },
           })),
           header: 'none',
           lists: {

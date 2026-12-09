@@ -12,6 +12,7 @@
  */
 
 import type {
+  ColumnShape,
   DeclarationShape,
   HeadShape,
   KindShape,
@@ -24,10 +25,12 @@ export interface ListingHead {
   readonly about: string;
 }
 
-/** A column of a row: its name in the header, and what its cell tells. */
+/** A column of a row: its name in the header, what its cell tells, and for which items it is written. */
 export interface ListingColumn {
   readonly name: string;
   readonly about?: string;
+  /** Set when the cell is written only for some items: for which; a row of another item has no such cell. */
+  readonly when?: string;
 }
 
 /** A kind of item a list leaves out of its rows, and why. */
@@ -54,8 +57,12 @@ export interface ListingRows extends ListingListBase {
   readonly columns: readonly ListingColumn[];
   /** Set when each answer names its own columns: what they are. */
   readonly columnsFrom?: string;
-  /** The labels of the head lines it writes: its heading's and its groups'. */
-  readonly heads: readonly string[];
+  /** When its header line (the columns' names) is written: always, only when it has a row, or never. */
+  readonly header: 'always' | 'when-rows' | 'none';
+  /** The head line written before it whenever it is written, its value where fixed. */
+  readonly heading?: { readonly label: string; readonly value?: string };
+  /** The labels of the group lines written before the rows sharing a value. */
+  readonly groups: readonly string[];
   /** Whether each row is indented by its depth in a tree. */
   readonly tree: boolean;
   /** The kinds of item written as no row. */
@@ -192,6 +199,8 @@ export interface TerseListing {
   readonly title?: string;
   /** The one line the answer is, instead, when it holds no item. */
   readonly empty?: string;
+  /** A fixed line after the lists (`''`: the text ends with a line feed). */
+  readonly end?: string;
   /** The columns of a tree's root row, the object read itself. */
   readonly root?: readonly ListingColumn[];
   readonly lists: readonly ListingList[];
@@ -245,17 +254,22 @@ function headsOf(shapes: readonly HeadShape[]): readonly ListingHead[] {
   return frozen(shapes.map(headOf));
 }
 
-/** A column's name and what its cell tells, as data. */
-function columnOf(name: string, about: string | undefined): ListingColumn {
-  return frozen(about === undefined ? { name } : { name, about });
+/** A column's name, what its cell tells and for which items it is written, as data. */
+function columnOf(column: {
+  readonly name: string;
+  readonly means?: string | undefined;
+  readonly when?: string | undefined;
+}): ListingColumn {
+  return frozen({
+    name: column.name,
+    ...(column.means === undefined ? {} : { about: column.means }),
+    ...(column.when === undefined ? {} : { when: column.when }),
+  });
 }
 
 /** The columns of a shape, as data. */
-function columnsOf(
-  names: readonly string[],
-  means: readonly (string | undefined)[],
-): readonly ListingColumn[] {
-  return frozen(names.map((name, index) => columnOf(name, means[index])));
+function columnsOf(columns: readonly ColumnShape[]): readonly ListingColumn[] {
+  return frozen(columns.map(columnOf));
 }
 
 /**
@@ -294,11 +308,21 @@ function listOf(
       return frozen({
         ...base,
         kind: shape.kind,
-        columns: columnsOf(shape.columns, shape.means),
+        columns: columnsOf(shape.columns),
         ...(shape.columnsFrom === undefined
           ? {}
           : { columnsFrom: shape.columnsFrom }),
-        heads: frozen([...shape.heads]),
+        header: shape.header,
+        ...(shape.heading === undefined
+          ? {}
+          : {
+              heading: frozen(
+                shape.heading.value === undefined
+                  ? { label: shape.heading.head }
+                  : { label: shape.heading.head, value: shape.heading.value },
+              ),
+            }),
+        groups: frozen([...shape.groups]),
         tree,
         omitted: frozen(
           Object.entries(shape.omits).map(([kind, reason]) =>
@@ -367,7 +391,7 @@ function kindOf(
     return frozen({
       value: shape.kind,
       written: 'row',
-      columns: columnsOf(shape.row, shape.means),
+      columns: columnsOf(shape.row),
       lists: listsOf(shape.lists(), enclosing, inTree),
     });
   }
@@ -403,12 +427,17 @@ export function terseListing(declared: DeclarationShape): TerseListing {
     heads: headsOf(declared.heads),
     ...(declared.title === undefined ? {} : { title: declared.title }),
     ...(declared.empty === undefined ? {} : { empty: declared.empty }),
+    ...(declared.end === undefined ? {} : { end: declared.end }),
     ...(declared.root === undefined
       ? {}
       : {
           root: frozen(
             declared.root.columns.map((column) =>
-              columnOf(column.name, column.means),
+              columnOf({
+                name: column.name,
+                means: column.means,
+                when: column.when?.means,
+              }),
             ),
           ),
         }),

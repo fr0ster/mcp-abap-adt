@@ -115,7 +115,10 @@ const includeColumns: Column<IncludeNode>[] = [
     name: 'mark',
     means: 'whether it includes itself again or was met before elsewhere',
     cell: markOf,
-    when: (node) => markOf(node) !== '',
+    when: {
+      holds: (node) => markOf(node) !== '',
+      means: 'where it includes itself again or was met before elsewhere',
+    },
   },
 ];
 

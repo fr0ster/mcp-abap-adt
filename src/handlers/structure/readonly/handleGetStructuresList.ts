@@ -323,13 +323,19 @@ const structureColumns: Column<StructureNode>[] = [
     name: 'cyclic',
     means: 'whether it embeds itself again',
     cell: () => 'cyclic',
-    when: (node) => node.cyclic === true,
+    when: {
+      holds: (node) => node.cyclic === true,
+      means: 'where it embeds itself again',
+    },
   },
   {
     name: 'not_read',
     means: 'whether SAP refused to read it',
     cell: () => 'not read',
-    when: (node) => node.error !== undefined,
+    when: {
+      holds: (node) => node.error !== undefined,
+      means: 'where SAP refused to read it',
+    },
   },
 ];
 

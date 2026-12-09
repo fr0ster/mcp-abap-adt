@@ -807,7 +807,11 @@ describe('nested listings, conditional cells, JSON trees', () => {
     children: rows('children', {
       columns: [
         { name: 'name', cell: (n: N) => n.name },
-        { name: 'uri', cell: () => '/u', when: (n: N) => n.name === '' },
+        {
+          name: 'uri',
+          cell: () => '/u',
+          when: { holds: (n: N) => n.name === '', means: 'a nameless node' },
+        },
       ],
       header: 'none',
       get lists() {

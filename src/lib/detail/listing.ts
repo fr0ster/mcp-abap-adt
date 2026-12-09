@@ -49,8 +49,9 @@ export function writeWhole<R extends object>(reading: R): Written<R> {
 
 /**
  * One column: its name, and the cell of one item. `when` writes the cell
- * only for the items it holds for (a tree row's technical name and URI of
- * an object SAP listed without a name).
+ * only for the items it `holds` for (a tree row's technical name and URI of
+ * an object SAP listed without a name), and says for which (`means`), so
+ * a tool's listing states it.
  */
 export interface Column<I> {
   readonly name: string;
@@ -60,13 +61,35 @@ export interface Column<I> {
    */
   readonly means?: string | undefined;
   readonly cell: (item: I) => string;
-  readonly when?: ((item: I) => boolean) | undefined;
+  readonly when?:
+    | {
+        readonly holds: (item: I) => boolean;
+        /** For which items the cell is written, in domain words. */
+        readonly means: string;
+      }
+    | undefined;
+}
+
+/** A column as data: its name, what its cell tells, and for which items it is written where not all. */
+export interface ColumnShape {
+  readonly name: string;
+  readonly means?: string | undefined;
+  readonly when?: string | undefined;
+}
+
+/** Columns as data. */
+function columnShapes<I>(columns: readonly Column<I>[]): ColumnShape[] {
+  return columns.map((column) => ({
+    name: column.name,
+    means: column.means,
+    when: column.when?.means,
+  }));
 }
 
 /** The cells of one item: every column's, but one whose `when` does not hold. */
 function cellsOf<I>(columns: readonly Column<I>[], item: I): string[] {
   return columns
-    .filter((column) => column.when === undefined || column.when(item))
+    .filter((column) => column.when === undefined || column.when.holds(item))
     .map((column) => column.cell(item));
 }
 
@@ -338,12 +361,15 @@ type ShapeOf =
   | {
       readonly kind: 'rows' | 'node';
       readonly list: string;
-      readonly columns: readonly string[];
-      readonly means: readonly (string | undefined)[];
+      readonly columns: readonly ColumnShape[];
       /** What the columns are when each answer names its own (`columnsFrom`). */
       readonly columnsFrom?: string | undefined;
-      /** The head labels it writes: its heading's, its groups'. */
-      readonly heads: readonly string[];
+      /** When its header line is written. */
+      readonly header: 'always' | 'when-rows' | 'none';
+      /** The head line written before the list, its value where fixed. */
+      readonly heading?: Head | undefined;
+      /** The labels of its group lines. */
+      readonly groups: readonly string[];
       readonly tree: boolean;
       readonly omits: Readonly<Record<string, string>>;
       readonly lists: () => readonly ListShape[];
@@ -414,8 +440,7 @@ export type JsonListShape = (
 export type KindShape =
   | {
       readonly kind: string;
-      readonly row: readonly string[];
-      readonly means: readonly (string | undefined)[];
+      readonly row: readonly ColumnShape[];
       readonly lists: () => readonly ListShape[];
     }
   | { readonly kind: string; readonly omit: string }
@@ -443,15 +468,13 @@ function rowsShape<I>(
   return {
     kind,
     list,
-    columns: spec.columns.map((column) => column.name),
-    means: spec.columns.map((column) => column.means),
+    columns: columnShapes(spec.columns),
     ...(spec.columnsFrom === undefined
       ? {}
       : { columnsFrom: spec.columnsFrom }),
-    heads: [
-      ...(spec.heading === undefined ? [] : [spec.heading.head]),
-      ...(spec.groups ?? []).map((group) => group.label),
-    ],
+    header: spec.header,
+    ...(spec.heading === undefined ? {} : { heading: spec.heading }),
+    groups: (spec.groups ?? []).map((group) => group.label),
     tree: spec.tree === true || kind === 'node',
     omits: spec.omit?.reasons ?? {},
     lists: () => rowShapes(spec.lists),
@@ -479,8 +502,7 @@ function kindsShape<I, H extends string>(
             ? [
                 {
                   kind,
-                  row: spec.row.columns.map((column) => column.name),
-                  means: spec.row.columns.map((column) => column.means),
+                  row: columnShapes(spec.row.columns),
                   lists: () => rowShapes(spec.row.lists),
                 },
               ]
@@ -1130,10 +1152,12 @@ export interface DeclarationShape {
         readonly columns: readonly {
           readonly name: string;
           readonly means?: string | undefined;
+          readonly when?: { readonly means: string } | undefined;
         }[];
       }
     | undefined;
   readonly title?: string | undefined;
+  readonly end?: string | undefined;
   readonly empty?: string | undefined;
 }
 

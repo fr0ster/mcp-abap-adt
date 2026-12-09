@@ -517,13 +517,13 @@ function treeColumns(descriptions: boolean): Column<PackageNode>[] {
       name: 'tech_name',
       means: 'its technical name when SAP lists it nameless',
       cell: (node) => node.techName ?? '',
-      when: nameless,
+      when: { holds: nameless, means: 'where SAP lists it without a name' },
     },
     {
       name: 'uri',
       means: 'its URI when SAP lists it nameless',
       cell: (node) => node.uri ?? '',
-      when: nameless,
+      when: { holds: nameless, means: 'where SAP lists it without a name' },
     },
   ];
   return descriptions

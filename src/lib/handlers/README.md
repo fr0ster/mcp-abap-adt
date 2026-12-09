@@ -113,8 +113,9 @@ the internal projections.
 
 A tool whose terse answer is a listing declares it on its definition: `toolDefinition.listing`
 (`ToolListing`), passed on by `listedTool` and the same on every variant. It is plain, immutable
-data, with no function, produced from the schemas the tool's writer is given, so what it declares
-is what the writer writes:
+data, with no function, produced from the schemas and head shapes the tool's writer is given, so
+what it declares is what the writer writes. A writer states the head shapes it writes from
+(`declared`), and a head line of any other label does not compile:
 
 - `modes`: one `ListingMode` per listing the tool writes, each with `when`, the arguments that
   select it (`{ argument, equals }` for a value, where an argument left out holds the value it
@@ -127,8 +128,9 @@ is what the writer writes:
 - `ListingList`, by `kind`: `rows` / `node` (`columns` with what each cell tells, the head lines of
   its groups, whether a tree, the kinds of item left out, each item's own `lists`; `columnsFrom`
   where each answer names its columns), `marks` / `whole-marks` (one `# mark` line per item),
-  `heads`, `omitted`, `bullets`, `within`, `sections` and `parts` (the head lines a section or part
-  may open with, then its lists), `kinds` (each kind of item and how it is written), and `repeat`:
+  `heads` (head lines as items, with the ones an item may be), `omitted`, `bullets`, `within`,
+  `sections` and `parts` (the head lines a section or part may open with, then its lists), `kinds`
+  (each kind of item and how it is written, a section kind with its head lines), and `repeat`:
   a list written as the enclosing list it `repeats` (a tree's children), so the data is finite.
 
 A compact tool carries the listing of each tool it routes to, with the routing argument's value

@@ -137,17 +137,20 @@ function findingsAnswers(
       const reading = parseAtcWorklist(document);
       const note = noteOf(reading).note;
       return findingsText(
+        ATC_FINDINGS_HEADS,
         [
-          { head: 'worklist', value: worklistId },
+          { head: 'worklist' as const, value: worklistId },
           {
-            head: 'objects_checked',
+            head: 'objects_checked' as const,
             value: String(reading.objects_checked),
           },
           {
-            head: 'finding_count',
+            head: 'finding_count' as const,
             value: String(reading.findings.length),
           },
-          ...(note === undefined ? [] : [{ head: 'note', value: note }]),
+          ...(note === undefined
+            ? []
+            : [{ head: 'note' as const, value: note }]),
         ],
         reading.by_priority,
         reading.findings,

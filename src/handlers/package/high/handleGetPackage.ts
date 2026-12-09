@@ -8,6 +8,7 @@ import {
   type Head,
   headShape,
   type JsonSchemas,
+  type LabelOf,
   type ListAnswerTable,
   listAnswerAt,
   member,
@@ -89,22 +90,19 @@ export const PACKAGE_MEDIUM: JsonSchemas<{ metadata: PackageDetails }> = {
   ),
 };
 
-/** The heads of a package's terse answer: its name, then each fact it holds. */
+/**
+ * The heads of a package's terse answer, written from their declaration
+ * (`PACKAGE_HEADS`, in its order): its name, then each fact it holds.
+ */
 export function packageHeads(
   packageName: string,
   read: PackageDetails,
-): Head[] {
-  const {
-    sub_packages: _subPackages,
-    sub_package_count: _count,
-    ...facts
-  } = read;
-  return [
-    { head: 'package', value: facts.name ?? packageName },
-    ...Object.entries(facts).flatMap(([field, value]) =>
-      field === 'name' || value === undefined ? [] : [{ head: field, value }],
-    ),
-  ];
+): Head<LabelOf<typeof PACKAGE_HEADS>>[] {
+  return PACKAGE_HEADS.flatMap(({ label }) => {
+    const value =
+      label === 'package' ? (read.name ?? packageName) : read[label];
+    return value === undefined ? [] : [{ head: label, value }];
+  });
 }
 
 export const TOOL_DEFINITION = {
@@ -151,6 +149,7 @@ function packageAnswers(
     terse: (document: string) => {
       const read = packageDetails(document);
       return writeListing({
+        declared: PACKAGE_HEADS,
         heads: packageHeads(packageName, read),
         reading: read,
         lists: PACKAGE_TERSE,

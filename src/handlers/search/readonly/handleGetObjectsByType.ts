@@ -72,6 +72,7 @@ function formatObjects(
   // list left without a schema.
   const notLoaded = level.notLoaded ?? [];
   const text = writeListing({
+    declared: OBJECTS_BY_TYPE_HEADS,
     heads: [
       { head: 'parent', value: `${parentType} ${parentName}` },
       { head: 'node_id', value: nodeId },
@@ -81,7 +82,7 @@ function formatObjects(
       level.childNodes.length === 0
         ? [
             {
-              head: 'note',
+              head: 'note' as const,
               value:
                 'SAP returned no entries; cannot tell whether this node_id exists or is empty.',
             },

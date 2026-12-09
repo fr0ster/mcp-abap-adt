@@ -118,21 +118,24 @@ const RESULT_ANSWERS: ListAnswerTable<string, string | object> = (() => {
     terse: (document: string) => {
       const reading = parseAtcResult(document);
       return findingsText(
+        ATC_RESULT_HEADS,
         [
-          { head: 'result', value: reading.display_id },
-          ...(reading.title ? [{ head: 'title', value: reading.title }] : []),
+          { head: 'result' as const, value: reading.display_id },
+          ...(reading.title
+            ? [{ head: 'title' as const, value: reading.title }]
+            : []),
           ...(reading.check_variant
-            ? [{ head: 'check_variant', value: reading.check_variant }]
+            ? [{ head: 'check_variant' as const, value: reading.check_variant }]
             : []),
           ...(reading.created_at
-            ? [{ head: 'created_at', value: reading.created_at }]
+            ? [{ head: 'created_at' as const, value: reading.created_at }]
             : []),
           {
-            head: 'objects_checked',
+            head: 'objects_checked' as const,
             value: String(reading.objects_checked),
           },
           {
-            head: 'finding_count',
+            head: 'finding_count' as const,
             value: String(reading.findings.length),
           },
         ],

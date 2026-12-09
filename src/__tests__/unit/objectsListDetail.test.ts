@@ -431,6 +431,7 @@ describe('GetObjectsList detail', () => {
       METADATA_ERROR: error,
     };
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: {
         parent_name: 'ZFG',

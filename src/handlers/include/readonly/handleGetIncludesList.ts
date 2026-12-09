@@ -56,6 +56,7 @@ import {
   headShape,
   type JsonSchemas,
   jsonText,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
@@ -190,15 +191,15 @@ export const INCLUDES_HEADS = [
 const INCLUDES_LIST_CALL_LISTS = {
   answered: partsOf(
     'answered',
-    ({ asked, answer, read }: AnsweredObject): Head[] =>
+    ({ asked, answer, read }: AnsweredObject) =>
       read === undefined
         ? [
             {
-              head: 'object',
+              head: 'object' as const,
               value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
             },
             {
-              head: 'error',
+              head: 'error' as const,
               value: JSON.stringify(answer),
             },
           ]
@@ -491,7 +492,10 @@ function readAnswer(shown: IncludesShown, read: IncludesRead): McpResult {
  * One object's terse text, written from its read: its `# object` line, a
  * mark per include that could not be read, then the tree from its root.
  */
-const includesListing = (read: IncludesRead): Listing<IncludesRead> => ({
+const includesListing = (
+  read: IncludesRead,
+): Listing<IncludesRead, LabelOf<typeof INCLUDES_HEADS>> => ({
+  declared: INCLUDES_HEADS,
   heads: [{ head: 'object', value: `${read.object_type} ${read.object_name}` }],
   reading: read,
   lists: INCLUDES_LISTS,
@@ -1192,6 +1196,7 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
   // escaped `# object` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
+    declared: [],
     heads: [],
     reading: {
       answered: results.map((result, i) => ({

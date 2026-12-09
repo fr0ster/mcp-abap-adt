@@ -70,9 +70,12 @@ function cellsOf<I>(columns: readonly Column<I>[], item: I): string[] {
     .map((column) => column.cell(item));
 }
 
-/** A head line: `# head value` (or `# head`), no item. */
-export interface Head {
-  readonly head: string;
+/**
+ * A head line: `# head value` (or `# head`), no item. `L` is the labels a
+ * writer may write: the labels of the head shapes it declares.
+ */
+export interface Head<L extends string = string> {
+  readonly head: L;
   readonly value?: string | undefined;
 }
 
@@ -83,20 +86,26 @@ const headShaped: unique symbol = Symbol('head shape');
  * A head a listing writes, as data: its label, and what it tells in domain
  * words — what a tool's description says of it. Only `headShape` makes one.
  */
-export interface HeadShape {
+export interface HeadShape<L extends string = string> {
   readonly [headShaped]: true;
-  readonly label: string;
+  readonly label: L;
   readonly about: string;
 }
 
-/** The shape of the head `label`, telling `about` (`the package read`). */
-export function headShape(label: string, about: string): HeadShape {
+/** The shape of the head `label`, telling `about` (`the package read`): its label kept literal. */
+export function headShape<const L extends string>(
+  label: L,
+  about: string,
+): HeadShape<L> {
   return { [headShaped]: true, label, about };
 }
 
+/** The labels of declared head shapes: what a writer given them may write. */
+export type LabelOf<H extends readonly HeadShape[]> = H[number]['label'];
+
 /** A mark line: `# mark words…`, each word a tab-separated cell. */
-export interface Mark {
-  readonly mark: string;
+export interface Mark<L extends string = string> {
+  readonly mark: L;
   readonly words: readonly string[];
 }
 
@@ -344,7 +353,12 @@ type ShapeOf =
       readonly list: string;
       readonly mark: string;
     }
-  | { readonly kind: 'heads'; readonly list: string }
+  | {
+      readonly kind: 'heads';
+      readonly list: string;
+      /** The head lines its items may be, as declared. */
+      readonly heads: readonly HeadShape[];
+    }
   | { readonly kind: 'omitted'; readonly list: string; readonly reason: string }
   | {
       readonly kind: 'bullets' | 'within';
@@ -406,7 +420,12 @@ export type KindShape =
     }
   | { readonly kind: string; readonly omit: string }
   | { readonly kind: string; readonly mark: string }
-  | { readonly kind: string; readonly lists: () => readonly ListShape[] };
+  | {
+      readonly kind: string;
+      /** The head lines a section of this kind may open with, as declared. */
+      readonly heads: readonly HeadShape[];
+      readonly lists: () => readonly ListShape[];
+    };
 
 /** A rows schema's shape: its columns, whether a tree, its left-out kinds and its items' lists. */
 function rowsShape<I>(
@@ -433,10 +452,10 @@ function rowsShape<I>(
 }
 
 /** A kinds schema's shape: each kind with how it is written. */
-function kindsShape<I>(
+function kindsShape<I, H extends string>(
   list: string,
   discriminant: PropertyKey,
-  table: Readonly<Record<string, KindSpec<I, never> | undefined>>,
+  table: Readonly<Record<string, KindSpec<I, never, H> | undefined>>,
   header: readonly string[] | undefined,
 ): ListShape {
   return {
@@ -460,7 +479,13 @@ function kindsShape<I>(
               ]
             : 'mark' in spec
               ? [{ kind, mark: spec.mark }]
-              : [{ kind, lists: () => rowShapes(spec.lists) }],
+              : [
+                  {
+                    kind,
+                    heads: spec.declared,
+                    lists: () => rowShapes(spec.lists),
+                  },
+                ],
     ),
   };
 }
@@ -717,14 +742,18 @@ export function marks<I, K extends string>(
   };
 }
 
-/** The list `key` of head lines written as they are, one `# head value` line per item. */
-export function headLines<K extends string>(
+/**
+ * The list `key` of head lines written as they are, one `# head value` line
+ * per item: each item a head of a label `declared` names.
+ */
+export function headLines<K extends string, L extends string>(
   key: K,
-): Bound<Holding<K, Head>, K> {
+  declared: readonly HeadShape<L>[],
+): Bound<Holding<K, Head<L>>, K> {
   return {
     [binding]: true,
     key,
-    shape: { kind: 'heads', list: key },
+    shape: { kind: 'heads', list: key, heads: declared },
     write: (reading) => itemsOf(reading, key).map((head): Line => head),
   };
 }
@@ -753,11 +782,11 @@ export function wholeMarks<I, K extends string>(
  * then its own lists. `declared` names each head or mark line `heads` may
  * write, with what it tells: what a tool's listing states of a section.
  */
-export function sections<I, K extends string>(
+export function sections<I, K extends string, H extends string>(
   key: K,
-  heads: (item: I) => readonly (Head | Mark)[],
+  heads: (item: I) => readonly (Head<NoInfer<H>> | Mark<NoInfer<H>>)[],
   lists: RowSchemas<I>,
-  declared: readonly HeadShape[],
+  declared: readonly HeadShape<H>[],
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
   return {
     [binding]: true,
@@ -857,7 +886,7 @@ export type KindOf<I, D extends Discriminant<I>> = I[D] & string;
  * or a section. `A` is the kind's own arm of the item's union: a mark line
  * writes no list, so it is taken only for a kind whose items hold none.
  */
-export type KindSpec<I, A = I> =
+export type KindSpec<I, A = I, H extends string = never> =
   | { readonly row: RowSpec<I> }
   /** A kind the answer's approved shape leaves out by definition: written as nothing, the reason stated. */
   | { readonly omit: string }
@@ -868,7 +897,9 @@ export type KindSpec<I, A = I> =
         }
       : never)
   | {
-      readonly heads: (item: I) => readonly Head[];
+      /** The section's head lines: each of a label `declared` names. */
+      readonly heads: (item: I) => readonly Head<H>[];
+      readonly declared: readonly HeadShape<H>[];
       readonly lists: RowSchemas<I>;
     };
 
@@ -877,7 +908,12 @@ export type KindSpec<I, A = I> =
  * kind's spec — one for every kind, by the record's type. A header is
  * written once, before the first item, when a row kind asks for it.
  */
-export function kinds<I, K extends string, D extends Discriminant<I>>(
+export function kinds<
+  I,
+  K extends string,
+  D extends Discriminant<I>,
+  H extends string = never,
+>(
   key: K,
   discriminant: D,
   specs: {
@@ -886,18 +922,18 @@ export function kinds<I, K extends string, D extends Discriminant<I>>(
         // 'b' }` on one object type): no spec can be given, so such an
         // item is no list of kinds.
         never
-      : KindSpec<I, KindArm<I, D, P>>;
+      : KindSpec<I, KindArm<I, D, P>, H>;
   },
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
   return {
     [binding]: true,
     key,
-    shape: kindsShape<I>(key, discriminant, specs, header),
+    shape: kindsShape<I, H>(key, discriminant, specs, header),
     write: (reading, depth) => {
       const items = itemsOf(reading, key);
       const lines: Line[] = header === undefined ? [] : [{ header }];
-      const table: Readonly<Record<string, KindSpec<I, never> | undefined>> =
+      const table: Readonly<Record<string, KindSpec<I, never, H> | undefined>> =
         specs;
       for (const item of items) {
         // Every kind the discriminant can be has a spec, by `specs`' type.
@@ -1055,9 +1091,14 @@ export interface Root<R> {
   readonly columns: readonly Column<R>[];
 }
 
-/** What a listing writes: its heads, the reading, and a schema for each of its lists. */
-export interface Listing<R> {
-  readonly heads: readonly Head[];
+/**
+ * What a listing writes: its heads, the reading, and a schema for each of
+ * its lists. `declared` is the head shapes a tool's listing states (`L`
+ * their labels): a head of any other label does not compile.
+ */
+export interface Listing<R, L extends string> {
+  readonly declared: readonly HeadShape<L>[];
+  readonly heads: readonly Head<NoInfer<L>>[];
   readonly reading: R;
   readonly lists: RowSchemas<R>;
   /** A tree's root row before the lists, at depth 0; its lists then one level deeper. */
@@ -1084,12 +1125,14 @@ function appendLines(lines: Line[], more: readonly Line[]): void {
  * every list of the reading through its schema — each item one row or one
  * mark line, nothing chosen by the caller.
  */
-export function writeListing<R>(listing: Listing<R>): Written<string> {
+export function writeListing<R, L extends string>(
+  listing: Listing<R, L>,
+): Written<string> {
   return new Written(mint, renderLines(listingLines(listing)));
 }
 
 /** A listing's lines: its heads, a tree's root row, then every list of the reading. */
-function listingLines<R>(listing: Listing<R>): Line[] {
+function listingLines<R, L extends string>(listing: Listing<R, L>): Line[] {
   const lines: Line[] = [...listing.heads];
   if (listing.title !== undefined) lines.push({ title: listing.title });
   if (listing.root !== undefined) {
@@ -1124,7 +1167,7 @@ export interface Nested<R> {
 }
 
 /** A listing to write inside a part of another (a list call's object, its own tree). */
-export function nest<R>(listing: Listing<R>): Nested<R> {
+export function nest<R, L extends string>(listing: Listing<R, L>): Nested<R> {
   return { [nestedLines]: listingLines(listing) };
 }
 
@@ -1135,7 +1178,7 @@ export function nest<R>(listing: Listing<R>): Nested<R> {
  * description states it — and, per value, which variant writes it and the
  * heads and title lines framing it.
  */
-export interface NestSpec<V, T, L extends string> {
+export interface NestSpec<V, T, L extends string, H extends string> {
   readonly variants: {
     readonly [P in L]: {
       readonly lists: RowSchemas<V>;
@@ -1147,9 +1190,9 @@ export interface NestSpec<V, T, L extends string> {
     item: T,
   ) => {
     readonly variant: L;
-    readonly heads?: readonly Head[] | undefined;
-    readonly title?: Listing<V>['title'];
-    readonly end?: Listing<V>['end'];
+    readonly heads?: readonly Head<H>[] | undefined;
+    readonly title?: Listing<V, H>['title'];
+    readonly end?: Listing<V, H>['end'];
   };
 }
 
@@ -1158,10 +1201,17 @@ export interface NestSpec<V, T, L extends string> {
  * heads and title lines `listing` gives it (its own lists are not read —
  * the declared ones write it).
  */
-export function byListing<V, T>(
+export function byListing<V, T, H extends string>(
   lists: RowSchemas<V>,
-  listing: (value: V, item: T) => Pick<Listing<V>, 'heads' | 'title' | 'end'>,
-): NestSpec<V, T, 'only'> {
+  listing: (
+    value: V,
+    item: T,
+  ) => {
+    readonly heads: readonly Head<H>[];
+    readonly title?: Listing<V, H>['title'];
+    readonly end?: Listing<V, H>['end'];
+  },
+): NestSpec<V, T, 'only', H> {
   return {
     variants: { only: { lists } },
     frame: (value, item) => {
@@ -1177,14 +1227,16 @@ export function byListing<V, T>(
 }
 
 /** The lines of `value`'s listing by its spec. */
-function nestedLinesOf<V, T, L extends string>(
+function nestedLinesOf<V, T, L extends string, H extends string>(
   value: V,
   item: T,
-  spec: NestSpec<V, T, L>,
+  spec: NestSpec<V, T, L, H>,
 ): Line[] {
   const frame = spec.frame(value, item);
   const variant = spec.variants[frame.variant];
-  return listingLines({
+  return listingLines<V, H>({
+    // The part's heads are declared by the part (`declared`).
+    declared: [],
     heads: frame.heads ?? [],
     reading: value,
     lists: variant.lists,
@@ -1195,8 +1247,8 @@ function nestedLinesOf<V, T, L extends string>(
 }
 
 /** What every variant of a part's spec writes, as data. */
-function nestShapes<V, T, L extends string>(
-  spec: NestSpec<V, T, L>,
+function nestShapes<V, T, L extends string, H extends string>(
+  spec: NestSpec<V, T, L, H>,
 ): readonly ListShape[] {
   const variants: readonly {
     readonly lists: RowSchemas<V>;
@@ -1227,11 +1279,11 @@ function nestShapes<V, T, L extends string>(
  * holds written by a declared variant's schemas. `declared` names each head
  * line a part may open with, its listing's included.
  */
-export function parts<I, K extends string, L extends string>(
+export function parts<I, K extends string, L extends string, H extends string>(
   key: K,
-  heads: (item: I) => readonly Head[],
-  nested: NestSpec<I, I, L>,
-  declared: readonly HeadShape[],
+  heads: (item: I) => readonly Head<NoInfer<H>>[],
+  nested: NestSpec<I, I, L, NoInfer<H>>,
+  declared: readonly HeadShape<H>[],
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, SchemaKeys<I>> {
   return {
@@ -1266,12 +1318,13 @@ export function partsOf<
   K extends string,
   M extends keyof I & string,
   L extends string,
+  H extends string,
 >(
   key: K,
-  heads: (item: I) => readonly Head[],
+  heads: (item: I) => readonly Head<NoInfer<H>>[],
   member: OneMember<M>,
-  nested: NestSpec<Exclude<I[OneMember<M>], undefined>, I, L>,
-  declared: readonly HeadShape[],
+  nested: NestSpec<Exclude<I[OneMember<M>], undefined>, I, L, NoInfer<H>>,
+  declared: readonly HeadShape<H>[],
   header?: readonly string[] | undefined,
 ): Bound<Holding<K, I>, K, M> {
   return {

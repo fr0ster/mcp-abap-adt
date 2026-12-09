@@ -216,6 +216,7 @@ const DOCU_READINGS: DetailTable<string | IDocuPage> = (() => {
   };
   const listed = written(pageOf, (page: IDocuPage | undefined) =>
     writeListing({
+      declared: DOCU_HEADS,
       heads:
         page === undefined
           ? []

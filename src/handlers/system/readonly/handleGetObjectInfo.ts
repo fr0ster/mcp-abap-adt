@@ -896,11 +896,11 @@ export const OBJECT_INFO_LISTS = infoTreeSchemas();
 const OBJECT_INFO_LIST_CALL_LISTS = {
   asked: partsOf(
     'asked',
-    ({ asked, failed }: AskedInfo): Head[] => [
-      { head: 'asked', value: asked },
+    ({ asked, failed }: AskedInfo) => [
+      { head: 'asked' as const, value: asked },
       ...(failed === undefined
         ? []
-        : [{ head: 'error', value: JSON.stringify(failed.error) }]),
+        : [{ head: 'error' as const, value: JSON.stringify(failed.error) }]),
     ],
     'tree',
     {
@@ -987,9 +987,18 @@ function wholeAnswer({ listed, entries }: InfoRead): InfoEntry | InfoEntry[] {
  */
 const INFO_ANSWERS: ListAnswerTable<InfoRead, string | object> = {
   terse: (read) => {
-    const [first] = read.entries;
-    if (!read.listed && first !== undefined && !isFailedTree(first)) {
+    // A single call writes its tree, a list call its parts: the two declared
+    // modes. A single call's failure never reaches here: the handler answers
+    // it as the failure.
+    if (!read.listed) {
+      const [first] = read.entries;
+      if (first === undefined || isFailedTree(first)) {
+        throw new Error(
+          'GetObjectInfo: a single call answers its failure, never a listing',
+        );
+      }
       return writeListing({
+        declared: [],
         heads: [],
         reading: first,
         root: { columns: INFO_COLUMNS },
@@ -997,6 +1006,7 @@ const INFO_ANSWERS: ListAnswerTable<InfoRead, string | object> = {
       });
     }
     return writeListing({
+      declared: [],
       heads: [],
       reading: {
         asked: read.entries.map(

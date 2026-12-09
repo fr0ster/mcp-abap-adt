@@ -122,6 +122,7 @@ export const TOOL_DEFINITION = {
 /** The list at terse: a TSV row per object — its type, name and owner. */
 function terseInactive(read: IInactiveObjectsResponse): Written<string> {
   return writeListing({
+    declared: INACTIVE_HEADS,
     heads: [{ head: 'count', value: String(read.objects.length) }],
     reading: read,
     lists: INACTIVE_LISTS,

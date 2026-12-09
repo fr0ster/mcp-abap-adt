@@ -171,6 +171,7 @@ const RESULTS_ANSWERS: ListAnswerTable<string, string | object> = {
   terse: (document) => {
     const reading = parseAtcResultList(document);
     return writeListing({
+      declared: ATC_RESULTS_HEADS,
       heads: [{ head: 'count', value: String(reading.results.length) }],
       reading,
       lists: ATC_RESULTS_LISTS,

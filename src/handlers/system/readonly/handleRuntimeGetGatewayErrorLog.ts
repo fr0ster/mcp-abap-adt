@@ -215,6 +215,7 @@ export function detailKindOf(entry: IGatewayErrorEntry): string {
 /** The list at terse: a TSV row per error. */
 function terseErrors(errors: readonly IGatewayErrorEntry[]): Written<string> {
   return writeListing({
+    declared: GATEWAY_ERRORS_HEADS,
     heads: [{ head: 'count', value: String(errors.length) }],
     reading: { errors },
     lists: GATEWAY_ERRORS_LISTS,

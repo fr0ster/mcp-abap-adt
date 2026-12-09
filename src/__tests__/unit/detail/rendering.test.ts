@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  headShape,
   marks,
   omitted,
   type RowSchemas,
@@ -21,6 +22,7 @@ import { cellsOf } from '../../../lib/detail/tsvCells';
 type Cells = { readonly cells: readonly string[] };
 const rowsOf = (...lines: (readonly string[])[]) =>
   writeListing({
+    declared: [],
     heads: [],
     reading: { lines: lines.map((cells) => ({ cells })) },
     lists: {
@@ -41,6 +43,7 @@ const rowsOf = (...lines: (readonly string[])[]) =>
 describe('the writers escape every value', () => {
   it('a line break in a head value or a cell adds no line', () => {
     const text = writeListing({
+      declared: [headShape('object', 'a test head')],
       heads: [{ head: 'object', value: 'ZA\n# injected' }],
       reading: { lines: [{ cells: ['a\tb\nc'] }] },
       lists: {
@@ -82,6 +85,7 @@ describe('the writers escape every value', () => {
       }),
     };
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: { name: '# forged', children: [{ name: '# forged' }] },
       root: { columns: [{ name: 'name', cell: (n: N) => n.name }] },
@@ -94,6 +98,7 @@ describe('the writers escape every value', () => {
 
   it('head labels and header cells are escaped like every value', () => {
     const text = writeListing({
+      declared: [headShape('a\nb', 'a test head')],
       heads: [{ head: 'a\nb', value: 'v' }],
       reading: { lines: [] },
       lists: {
@@ -115,6 +120,7 @@ describe('the writers escape every value', () => {
   // row's is — no header reads as a `#` line.
   it('a header cell starting with # is escaped', () => {
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: { lines: [] },
       lists: {
@@ -135,6 +141,7 @@ describe('the writers escape every value', () => {
   it('two lists of mark words never render alike', () => {
     const markOf = (words: readonly string[]) =>
       writeListing({
+        declared: [],
         heads: [],
         reading: { marked: [words] },
         lists: {

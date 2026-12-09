@@ -277,6 +277,7 @@ function completeTreeText(
   const nodes = flatNodesOf(value);
   if (nodes.length === 0) {
     return writeListing({
+      declared: [],
       heads: [],
       reading: {},
       lists: {},
@@ -284,6 +285,7 @@ function completeTreeText(
     });
   }
   return writeListing({
+    declared: [],
     heads: [],
     reading: { tree: buildNestedTree(nodes, root) },
     lists: objectStructureLists(withOwner),

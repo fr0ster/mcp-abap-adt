@@ -156,11 +156,11 @@ export const PACKAGE_TREE_LISTS = {
 const PACKAGE_TREE_LIST_CALL_LISTS = {
   asked: partsOf(
     'asked',
-    ({ name, failed }: AskedTree): Head[] => [
-      { head: 'asked', value: name },
+    ({ name, failed }: AskedTree) => [
+      { head: 'asked' as const, value: name },
       ...(failed === undefined
         ? []
-        : [{ head: 'error', value: JSON.stringify(failed) }]),
+        : [{ head: 'error' as const, value: JSON.stringify(failed) }]),
     ],
     'tree',
     {
@@ -581,14 +581,15 @@ const treeListing = ({
   packageName,
   walked,
   options,
-}: TreeAnswerRead): Listing<PackageNode> =>
+}: TreeAnswerRead): Listing<PackageNode, never> =>
   treeListingOf(assembleTree(packageName, walked), options.includeDescriptions);
 
 /** An assembled tree's terse listing: its root a row, every node below it. */
 const treeListingOf = (
   tree: PackageNode,
   includeDescriptions: boolean,
-): Listing<PackageNode> => ({
+): Listing<PackageNode, never> => ({
+  declared: [],
   heads: [],
   reading: tree,
   root: { columns: treeColumns(includeDescriptions) },
@@ -669,6 +670,7 @@ const jsonTrees = ({ outcomes, shown }: TreeList) =>
 const TREE_LISTS: ListAnswerTable<TreeList, string> = {
   terse: ({ packageNames, outcomes }) =>
     writeListing({
+      declared: [],
       heads: [],
       reading: {
         asked: outcomes.map(

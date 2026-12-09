@@ -174,6 +174,7 @@ export function functionGroupListAnswers(
   return {
     terse: (objects: GroupChild[]) =>
       writeListing({
+        declared: GROUP_CHILD_HEADS,
         heads: [
           { head: 'function_group', value: functionGroupName },
           { head: 'total', value: String(objects.length) },

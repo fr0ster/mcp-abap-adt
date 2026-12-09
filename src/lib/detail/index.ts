@@ -49,6 +49,7 @@ export {
   type KindShape,
   type KindSpec,
   kinds,
+  type LabelOf,
   type Listing,
   type ListKeys,
   type ListShape,

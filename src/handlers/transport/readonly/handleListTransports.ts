@@ -260,6 +260,7 @@ const LIST_READINGS: ListDetailTable<ListAnswer> = (() => {
     terse: written(listingOf, (tree) => {
       const requests = listedRequests(tree);
       return writeListing({
+        declared: TRANSPORTS_HEADS,
         heads: [{ head: 'count', value: String(counted(requests)) }],
         reading: { requests },
         lists: TRANSPORTS_LISTS,

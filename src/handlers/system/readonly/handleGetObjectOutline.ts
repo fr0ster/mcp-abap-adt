@@ -387,9 +387,12 @@ function outlineAnswers(
       if (root === undefined) return writeWhole({ document });
       const source = definitionOf(root)?.source;
       return writeListing({
+        declared: OUTLINE_HEADS,
         heads: [
-          { head: 'object', value: `${objectType} ${objectName}` },
-          ...(source === undefined ? [] : [{ head: 'source', value: source }]),
+          { head: 'object' as const, value: `${objectType} ${objectName}` },
+          ...(source === undefined
+            ? []
+            : [{ head: 'source' as const, value: source }]),
         ],
         reading: { tree: [root] },
         lists: outlineLists(source),

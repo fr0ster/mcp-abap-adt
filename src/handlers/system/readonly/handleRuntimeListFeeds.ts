@@ -48,6 +48,7 @@ import {
   type Head,
   headLines,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
@@ -321,7 +322,7 @@ type FeedAnswer<F extends FeedShown['feed']> = Extract<
 
 /** A feed's answer as its terse listing reads it: under the member its feed names. */
 interface FeedTerse {
-  readonly heads: readonly Head[];
+  readonly heads: readonly Head<LabelOf<typeof FEED_HEADS>>[];
   readonly descriptors?: FeedAnswer<'descriptors'> | undefined;
   readonly variants?: VariantRows | undefined;
   readonly dumps?: FeedAnswer<'dumps'> | undefined;
@@ -346,10 +347,21 @@ function feedTerse(shown: FeedShown): FeedTerse {
   }
 }
 
+/** The heads a feed's listing opens with. */
+export const FEED_HEADS = [
+  headShape('feed', 'the feed read'),
+  headShape('count', 'how many items it holds'),
+  headShape('next_to', 'where the next read starts when more remain'),
+  headShape(
+    'incomplete_second',
+    'the second holding more items than one read gives',
+  ),
+];
+
 /** Each feed's entries: one row per entry — a feed without variants one row with none. */
 export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
   // The feed, its count and SAP's paging, before its entries.
-  heads: headLines('heads'),
+  heads: headLines('heads', FEED_HEADS),
   descriptors: within<FeedAnswer<'descriptors'>, 'descriptors'>('descriptors', {
     entries: about(
       'for each feed there is',
@@ -506,17 +518,6 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
   ),
 };
 
-/** The heads a feed's listing opens with. */
-export const FEED_HEADS = [
-  headShape('feed', 'the feed read'),
-  headShape('count', 'how many items it holds'),
-  headShape('next_to', 'where the next read starts when more remain'),
-  headShape(
-    'incomplete_second',
-    'the second holding more items than one read gives',
-  ),
-];
-
 /** What a feed's terse answer writes: its heads, then its entries. */
 export const FEED_LISTING = terseListing({
   heads: FEED_HEADS,
@@ -540,12 +541,12 @@ export const FEED_PAGE_PARTS: DescriptionParts = {
 const FEEDS_LIST_CALL_LISTS = {
   answered: partsOf(
     'answered',
-    ({ feed, answer, read }: AnsweredFeed): Head[] =>
+    ({ feed, answer, read }: AnsweredFeed) =>
       read === undefined
         ? [
-            { head: 'feed', value: feed },
+            { head: 'feed' as const, value: feed },
             {
-              head: 'error',
+              head: 'error' as const,
               value: JSON.stringify(answer),
             },
           ]
@@ -588,8 +589,8 @@ export const TOOL_DEFINITION = {
 } as const;
 
 /** A feed's entries as written, under its heads. */
-function feedListing(read: FeedTerse): Listing<FeedTerse> {
-  return { heads: [], reading: read, lists: FEED_SCHEMAS };
+function feedListing(read: FeedTerse): Listing<FeedTerse, never> {
+  return { declared: [], heads: [], reading: read, lists: FEED_SCHEMAS };
 }
 
 /** A dump entry as the dumps feed answers it. */
@@ -600,17 +601,19 @@ interface DumpEntry {
 }
 
 /** A feed's heads: the feed, its count, and SAP's paging where it has more. */
-function feedHeads(shown: FeedShown): Head[] {
+function feedHeads(shown: FeedShown): Head<LabelOf<typeof FEED_HEADS>>[] {
   const paged =
     shown.feed === 'descriptors' || shown.feed === 'variants'
       ? { next_to: undefined, incomplete_second: undefined }
       : shown.answered;
   return [
-    { head: 'feed', value: shown.feed },
-    { head: 'count', value: String(shown.answered.count) },
-    ...(paged.next_to ? [{ head: 'next_to', value: paged.next_to }] : []),
+    { head: 'feed' as const, value: shown.feed },
+    { head: 'count' as const, value: String(shown.answered.count) },
+    ...(paged.next_to
+      ? [{ head: 'next_to' as const, value: paged.next_to }]
+      : []),
     ...(paged.incomplete_second
-      ? [{ head: 'incomplete_second', value: paged.incomplete_second }]
+      ? [{ head: 'incomplete_second' as const, value: paged.incomplete_second }]
       : []),
   ];
 }
@@ -1145,6 +1148,7 @@ function terseList({ feedTypes, results }: ListOf): Written<TextResult> {
   // escaped `# feed` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
+    declared: [],
     heads: [],
     reading: {
       answered: results.map((result, i) => ({

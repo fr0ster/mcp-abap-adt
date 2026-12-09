@@ -35,6 +35,8 @@ import { XMLParser } from 'fast-xml-parser';
 import {
   about,
   type Column,
+  type Head,
+  type HeadShape,
   headShape,
   type RowSchemas,
   rows,
@@ -180,16 +182,18 @@ export const PRIORITY_HEAD = headShape(
  * priority as `priority N count` lines), then a row per finding — every
  * finding, by the listing writer.
  */
-export function findingsText(
-  heads: readonly { head: string; value?: string | undefined }[],
+export function findingsText<L extends string>(
+  declared: readonly HeadShape<L | typeof PRIORITY_HEAD.label>[],
+  heads: readonly Head<NoInfer<L>>[],
   byPriority: Record<string, number>,
   findings: readonly AtcFindingFull[],
 ): Written<string> {
   return writeListing({
+    declared,
     heads: [
       ...heads,
       ...Object.entries(byPriority).map(([priority, count]) => ({
-        head: 'priority',
+        head: PRIORITY_HEAD.label,
         value: `${priority} ${count}`,
       })),
     ],

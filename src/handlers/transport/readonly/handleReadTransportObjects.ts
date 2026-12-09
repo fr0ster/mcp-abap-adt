@@ -162,6 +162,7 @@ function transportRows(
 ): Written<string> {
   const incomplete = list.incompleteEntries ?? [];
   return writeListing({
+    declared: TRANSPORT_OBJECTS_HEADS,
     heads: [
       { head: 'transport', value: transportNumber },
       { head: 'count', value: String(list.entries.length + incomplete.length) },

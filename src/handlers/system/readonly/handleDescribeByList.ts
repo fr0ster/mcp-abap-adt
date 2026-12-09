@@ -291,6 +291,7 @@ const DESCRIBE_ANSWERS: ListAnswerTable<readonly DescribedItem[], McpResult> = {
   terse: (items) =>
     asTextResult(
       writeListing({
+        declared: [],
         heads: [],
         reading: { lines: describedLines(items) },
         lists: DESCRIBED_LISTS,

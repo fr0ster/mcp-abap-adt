@@ -36,6 +36,7 @@ import {
   type Head,
   headShape,
   jsonText,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
@@ -426,12 +427,12 @@ export const STRUCTURES_HEADS = [
 const STRUCTURES_LIST_CALL_LISTS = {
   answered: partsOf(
     'answered',
-    ({ name, answer, read }: AnsweredStructure): Head[] =>
+    ({ name, answer, read }: AnsweredStructure) =>
       read === undefined
         ? [
-            { head: 'structure', value: name },
+            { head: 'structure' as const, value: name },
             {
-              head: 'error',
+              head: 'error' as const,
               value: JSON.stringify(answer),
             },
           ]
@@ -480,10 +481,15 @@ export const TOOL_DEFINITION = {
  * A structure's terse text, written from its read: its heads, a mark per
  * append candidate SAP refused to read, then the tree from its root.
  */
-const structuresListing = (read: StructuresRead): Listing<StructuresRead> => ({
+const structuresListing = (
+  read: StructuresRead,
+): Listing<StructuresRead, LabelOf<typeof STRUCTURES_HEADS>> => ({
+  declared: STRUCTURES_HEADS,
   heads: [
-    { head: 'structure', value: read.structure_name },
-    ...(read.appends_unavailable ? [{ head: 'appends_unavailable' }] : []),
+    { head: 'structure' as const, value: read.structure_name },
+    ...(read.appends_unavailable
+      ? [{ head: 'appends_unavailable' as const }]
+      : []),
   ],
   reading: read,
   lists: STRUCTURES_LISTS,
@@ -1345,6 +1351,7 @@ function terseList({ names, results }: ListOf): Written<TextResult> {
   // its escaped `# structure` line and one `# error` line; an answered one
   // as its own terse listing.
   const text = writeListing({
+    declared: [],
     heads: [],
     reading: {
       answered: results.map((result, i) => ({

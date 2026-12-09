@@ -156,14 +156,15 @@ export async function handleGetTransaction(
           const read = transactionPropertiesOf(reading.value);
           const { object } = read;
           return writeListing({
+            declared: TRANSACTION_HEADS,
             heads: [
-              { head: 'transaction', value: name },
+              { head: 'transaction' as const, value: name },
               ...(object?.text === undefined
                 ? []
-                : [{ head: 'text', value: object.text }]),
+                : [{ head: 'text' as const, value: object.text }]),
               ...(object?.package === undefined
                 ? []
-                : [{ head: 'package', value: object.package }]),
+                : [{ head: 'package' as const, value: object.package }]),
             ],
             reading: read,
             lists: TRANSACTION_LISTS,

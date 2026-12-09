@@ -3,6 +3,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   type Head,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   listAnswerAt,
   listingModes,
@@ -229,13 +230,14 @@ function nodeAnswers(
     terse: (read) => {
       const count =
         nodeItemsOf(read.level).length + (read.level.notLoaded ?? []).length;
-      const heads: Head[] = [
-        { head: 'count', value: String(count) },
+      const heads: Head<LabelOf<typeof NODE_STRUCTURE_HEADS>>[] = [
+        { head: 'count' as const, value: String(count) },
         ...(read.blank === undefined
           ? []
-          : [{ head: 'blank', value: read.blank }]),
+          : [{ head: 'blank' as const, value: read.blank }]),
       ];
       return writeListing({
+        declared: NODE_STRUCTURE_HEADS,
         heads,
         reading: read.level,
         lists: OBJECTS_BY_TYPE_LISTS[descriptions ? 'described' : 'bare'],

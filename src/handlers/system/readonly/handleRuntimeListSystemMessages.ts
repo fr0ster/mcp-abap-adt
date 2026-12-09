@@ -146,6 +146,7 @@ const SYSTEM_MESSAGE_READINGS: ListDetailTable<string | object> = (() => {
     // Every message the feed held, written by the listing writer.
     terse: written(feedSystemMessages, (messages: ISystemMessageEntry[]) =>
       writeListing({
+        declared: SYSTEM_MESSAGES_HEADS,
         heads: [{ head: 'count', value: String(messages.length) }],
         reading: { messages },
         lists: SYSTEM_MESSAGES_LISTS,

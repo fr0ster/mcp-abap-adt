@@ -101,6 +101,7 @@ const TYPE_READINGS: ListDetailTable<INamedItem[] | XmlNode | string> = {
   // Every type the list held, written by the listing writer.
   terse: written(utilNamedItems, (items: INamedItem[]) =>
     writeListing({
+      declared: TYPES_HEADS,
       heads: [{ head: 'count', value: String(items.length) }],
       reading: { items },
       lists: TYPES_LISTS,

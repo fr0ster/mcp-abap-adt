@@ -49,6 +49,7 @@ import {
   type Head,
   headShape,
   type JsonSchemas,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
@@ -821,10 +822,17 @@ interface EnhancementsShown {
 }
 
 /** One object's heads: its `# object`, its context where SAP gave one, and its count. */
-const objectHeads = (response: EnhancementResponse): Head[] => [
-  { head: 'object', value: `${response.object_type} ${response.object_name}` },
-  ...(response.context ? [{ head: 'context', value: response.context }] : []),
-  { head: 'count', value: String(response.enhancements.length) },
+const objectHeads = (
+  response: EnhancementResponse,
+): Head<LabelOf<typeof OBJECT_ENHANCEMENTS_HEADS>>[] => [
+  {
+    head: 'object' as const,
+    value: `${response.object_type} ${response.object_name}`,
+  },
+  ...(response.context
+    ? [{ head: 'context' as const, value: response.context }]
+    : []),
+  { head: 'count' as const, value: String(response.enhancements.length) },
 ];
 
 /** The heads {@link objectHeads} writes, with what each tells. */
@@ -912,15 +920,15 @@ const ENHANCEMENTS_LISTS: RowSchemas<EnhancementsTerse> = {
 const ENHANCEMENTS_LIST_CALL_LISTS = {
   answered: partsOf(
     'answered',
-    ({ asked, answer, read }: AnsweredObject): Head[] =>
+    ({ asked, answer, read }: AnsweredObject) =>
       read === undefined
         ? [
             {
-              head: 'object',
+              head: 'object' as const,
               value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
             },
             {
-              head: 'error',
+              head: 'error' as const,
               value: JSON.stringify(answer),
             },
           ]
@@ -1017,8 +1025,15 @@ export const TOOL_DEFINITION = {
  * heads and lists, or — with its includes — the total, each object's
  * section, and every include whose enhancements could not be read.
  */
-function terseListing(read: EnhancementsTerse): Listing<EnhancementsTerse> {
+function terseListing(
+  read: EnhancementsTerse,
+): Listing<
+  EnhancementsTerse,
+  | LabelOf<typeof OBJECT_ENHANCEMENTS_HEADS>
+  | LabelOf<typeof NESTED_ENHANCEMENTS_HEADS>
+> {
   return {
+    declared: [...OBJECT_ENHANCEMENTS_HEADS, ...NESTED_ENHANCEMENTS_HEADS],
     heads:
       read.single !== undefined
         ? objectHeads(read.single)
@@ -2256,6 +2271,7 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
   // escaped `# object` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
+    declared: [],
     heads: [],
     reading: {
       answered: results.map((result, i) => ({

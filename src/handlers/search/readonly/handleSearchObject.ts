@@ -165,6 +165,7 @@ export const TOOL_DEFINITION = {
  */
 function hitLines(hits: readonly ISearchResult[]): Written<string> {
   return writeListing({
+    declared: OBJECT_COUNT_HEADS,
     // The count heads from the structured totals' own value.
     heads: objectCountHeads(searchRecords(hits).totals),
     reading: { hits },

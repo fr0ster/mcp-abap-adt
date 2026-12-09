@@ -129,6 +129,7 @@ interface VersionsRead {
 const VERSION_ANSWERS: ListAnswerTable<VersionsRead, string> = {
   terse: (read) =>
     writeListing({
+      declared: VERSIONS_HEADS,
       heads: [
         { head: 'object', value: `${read.object_type} ${read.object_name}` },
       ],

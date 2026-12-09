@@ -137,6 +137,7 @@ function mainProgramReadings(
   return {
     terse: written(programsOf, (programs: MainProgram[]) =>
       writeListing({
+        declared: MAIN_PROGRAMS_HEADS,
         heads: [{ head: 'include', value: includeName }],
         reading: { programs },
         lists: MAIN_PROGRAMS_LISTS,

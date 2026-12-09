@@ -146,9 +146,19 @@ export const REPOS_ANSWERS: ListAnswerTable<
   string
 > = table({
   terse: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: REPOS_TERSE }),
+    writeListing({
+      declared: [],
+      heads: [],
+      reading: value.facts,
+      lists: REPOS_TERSE,
+    }),
   medium: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: REPOS_MEDIUM }),
+    writeListing({
+      declared: [],
+      heads: [],
+      reading: value.facts,
+      lists: REPOS_MEDIUM,
+    }),
   full: facts,
 });
 
@@ -160,7 +170,7 @@ type InfoBranch = IAbapGitBranchInfoFacts['branches'][number];
 
 /** The access mode of an external repository, its head line. */
 const accessMode = (value: { readonly accessMode: string }) => [
-  { head: 'access_mode', value: value.accessMode },
+  { head: 'access_mode' as const, value: value.accessMode },
 ];
 
 /** The heads R13 and R14 write: the repository's access mode. */
@@ -232,12 +242,14 @@ export const EXTERNAL_REPO_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
+      declared: ACCESS_MODE_HEADS,
       heads: accessMode(value.facts),
       reading: value.facts,
       lists: EXTERNAL_REPO_TERSE,
     }),
   medium: (value) =>
     writeListing({
+      declared: ACCESS_MODE_HEADS,
       heads: accessMode(value.facts),
       reading: value.facts,
       lists: EXTERNAL_REPO_MEDIUM,
@@ -311,12 +323,14 @@ export const BRANCH_INFO_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
+      declared: ACCESS_MODE_HEADS,
       heads: accessMode(value.facts),
       reading: value.facts,
       lists: BRANCH_INFO_TERSE,
     }),
   medium: (value) =>
     writeListing({
+      declared: ACCESS_MODE_HEADS,
       heads: accessMode(value.facts),
       reading: value.facts,
       lists: BRANCH_INFO_MEDIUM,
@@ -333,7 +347,7 @@ function modifiedSchemas(
     overwriteObjects: about(
       `for each object a pull would overwrite${besides}`,
       rows('overwriteObjects', {
-        heading: { head: 'list', value: 'overwrite' },
+        heading: { head: 'list' as const, value: 'overwrite' },
         columns,
         header: 'when-rows',
       }),
@@ -341,7 +355,7 @@ function modifiedSchemas(
     packageWarningObjects: about(
       `for each object a pull would move to another package${besides}`,
       rows('packageWarningObjects', {
-        heading: { head: 'list', value: 'package_warning' },
+        heading: { head: 'list' as const, value: 'package_warning' },
         columns,
         header: 'when-rows',
       }),
@@ -382,9 +396,19 @@ export const MODIFIED_OBJECTS_ANSWERS: ListAnswerTable<
   string
 > = table({
   terse: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: MODIFIED_TERSE }),
+    writeListing({
+      declared: [],
+      heads: [],
+      reading: value.facts,
+      lists: MODIFIED_TERSE,
+    }),
   medium: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: MODIFIED_MEDIUM }),
+    writeListing({
+      declared: [],
+      heads: [],
+      reading: value.facts,
+      lists: MODIFIED_MEDIUM,
+    }),
   full: facts,
 });
 
@@ -429,7 +453,7 @@ function stagingSchemas(
     about(
       `${noun}${besides}`,
       rows(key, {
-        heading: { head: 'list', value: key },
+        heading: { head: 'list' as const, value: key },
         columns,
         header: 'when-rows',
         lists: {
@@ -454,11 +478,11 @@ function stagingSchemas(
 /** SAP's proposed author and committer, as head lines. */
 const people = (value: IAbapGitStagingFacts) => [
   {
-    head: 'author',
+    head: 'author' as const,
     value: `${value.author.name} <${value.author.email}>`,
   },
   {
-    head: 'committer',
+    head: 'committer' as const,
     value: `${value.committer.name} <${value.committer.email}>`,
   },
 ];
@@ -534,12 +558,14 @@ export const STAGING_ANSWERS: ListAnswerTable<
 > = table({
   terse: (value) =>
     writeListing({
+      declared: STAGING_HEADS,
       heads: people(value.facts),
       reading: stagingRows(value.facts),
       lists: STAGING_TERSE,
     }),
   medium: (value) =>
     writeListing({
+      declared: STAGING_HEADS,
       heads: people(value.facts),
       reading: stagingRows(value.facts),
       lists: STAGING_MEDIUM,
@@ -604,9 +630,19 @@ export const RUN_LOG_ANSWERS: ListAnswerTable<
   string
 > = table({
   terse: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: RUN_LOG_TERSE }),
+    writeListing({
+      declared: [],
+      heads: [],
+      reading: value.facts,
+      lists: RUN_LOG_TERSE,
+    }),
   medium: (value) =>
-    writeListing({ heads: [], reading: value.facts, lists: RUN_LOG_MEDIUM }),
+    writeListing({
+      declared: [],
+      heads: [],
+      reading: value.facts,
+      lists: RUN_LOG_MEDIUM,
+    }),
   full: facts,
 });
 

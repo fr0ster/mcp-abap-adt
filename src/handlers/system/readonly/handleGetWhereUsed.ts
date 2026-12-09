@@ -68,6 +68,7 @@ import {
   entries,
   type Head,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
@@ -373,15 +374,15 @@ export const IN_OBJECT_FIELD = z
 const WHERE_USED_LIST_CALL_LISTS = {
   answered: partsOf(
     'answered',
-    ({ asked, answer, read }: AnsweredObject): Head[] => [
+    ({ asked, answer, read }: AnsweredObject) => [
       {
-        head: 'object',
+        head: 'object' as const,
         value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
       },
       ...(read === undefined
         ? [
             {
-              head: 'error',
+              head: 'error' as const,
               value: JSON.stringify(answer),
             },
           ]
@@ -869,11 +870,12 @@ function fullWhereUsed(result: WhereUsedListResult, args: WhereUsedArgs) {
  */
 function whereUsedListing(
   result: WhereUsedRows,
-  counts: readonly Head[],
-): Listing<WhereUsedRows> {
+  counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
+): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_HEADS>> {
   return {
+    declared: WHERE_USED_HEADS,
     heads: [
-      { head: 'total', value: String(result.totalReferences) },
+      { head: 'total' as const, value: String(result.totalReferences) },
       ...counts,
     ],
     reading: result,
@@ -891,13 +893,14 @@ function inObjectListing(
   usages: number,
   absent: number,
   inObject: { object_type: string; object_name: string },
-  counts: readonly Head[],
-): Listing<WhereUsedRows> {
+  counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
+): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_IN_OBJECT_HEADS>> {
   return {
+    declared: WHERE_USED_IN_OBJECT_HEADS,
     heads: [
-      { head: 'total', value: String(result.totalReferences) },
+      { head: 'total' as const, value: String(result.totalReferences) },
       {
-        head: 'in_object',
+        head: 'in_object' as const,
         value: `${inObject.object_type} ${inObject.object_name}: ${usages} usage(s)`,
       },
       // An identifier SAP's usageSnippets answer left out: said, never
@@ -906,7 +909,7 @@ function inObjectListing(
         ? []
         : [
             {
-              head: 'no_snippet_sent',
+              head: 'no_snippet_sent' as const,
               value: `${absent} usage(s): SAP sent no code line for them`,
             },
           ]),
@@ -1499,6 +1502,7 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
   // its `# object` line, its usages as its own terse listing, a failure as
   // one escaped `# error` line — a name cannot add a row.
   const text = writeListing({
+    declared: [],
     heads: [],
     reading: {
       answered: results.map((result, i): AnsweredObject => {

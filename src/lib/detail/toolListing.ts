@@ -74,6 +74,8 @@ export interface ListingWholeMarks extends ListingListBase {
 /** One head line per item, written as the item states it. */
 export interface ListingHeadLines extends ListingListBase {
   readonly kind: 'heads';
+  /** The head lines an item may be. */
+  readonly heads: readonly ListingHead[];
 }
 
 /** A list the answer leaves out whole, and why. */
@@ -160,6 +162,8 @@ export type ListingKind =
   | {
       readonly value: string;
       readonly written: 'section';
+      /** The head lines a section of this kind may open with. */
+      readonly heads: readonly ListingHead[];
       readonly lists: readonly ListingList[];
     };
 
@@ -285,7 +289,7 @@ function listOf(
     case 'whole-marks':
       return { ...base, kind: shape.kind, mark: shape.mark };
     case 'heads':
-      return { ...base, kind: 'heads' };
+      return { ...base, kind: 'heads', heads: shape.heads.map(headOf) };
     case 'omitted':
       return { ...base, kind: 'omitted', reason: shape.reason };
     case 'bullets':
@@ -343,6 +347,7 @@ function kindOf(
   return {
     value: shape.kind,
     written: 'section',
+    heads: shape.heads.map(headOf),
     lists: listsOf(shape.lists(), enclosing),
   };
 }

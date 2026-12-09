@@ -12,6 +12,7 @@ import {
   entries,
   type Head,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
@@ -218,15 +219,15 @@ export const OBJECTS_LIST_OF = "the parent's";
 const OBJECTS_LIST_CALL_LISTS = {
   outcomes: partsOf(
     'outcomes',
-    (outcome: ParentOutcome): Head[] =>
+    (outcome: ParentOutcome) =>
       outcome.list !== undefined
         ? []
         : [
             {
-              head: 'parent',
+              head: 'parent' as const,
               value: `${outcome.parent_type ?? ''} ${outcome.parent_name ?? ''}`,
             },
-            { head: 'error', value: JSON.stringify(outcome.error) },
+            { head: 'error' as const, value: JSON.stringify(outcome.error) },
           ],
     'list',
     byListing(OBJECTS_LIST_LISTS, (list) => parentListing(list)),
@@ -637,8 +638,11 @@ export function parentListOf(
  * One parent's objects as TSV, written from its list by `writeListing`:
  * type, name, the technical name where it differs, a nameless one's URI.
  */
-function parentListing(list: ParentList): Listing<ParentList> {
+function parentListing(
+  list: ParentList,
+): Listing<ParentList, LabelOf<typeof OBJECTS_LIST_HEADS>> {
   return {
+    declared: OBJECTS_LIST_HEADS,
     heads: [
       {
         head: 'parent',
@@ -1005,6 +1009,7 @@ const jsonParents = ({ outcomes, shown }: ParentLists) =>
 const PARENT_LISTS: ListAnswerTable<ParentLists, string | object> = {
   terse: ({ outcomes }) =>
     writeListing({
+      declared: [],
       heads: [],
       reading: { outcomes },
       lists: OBJECTS_LIST_CALL_LISTS,

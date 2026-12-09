@@ -184,6 +184,7 @@ export async function handleReadTransportActionLog(
       terse: (reading: AdtReading<XmlRead>) => {
         const entries = entriesOf(reading.value);
         return writeListing({
+          declared: ACTION_LOG_HEADS,
           heads: [
             { head: 'transport', value: args.transport_number },
             {

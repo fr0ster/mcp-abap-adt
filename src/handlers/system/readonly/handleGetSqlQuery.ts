@@ -13,6 +13,7 @@ import {
   type Column,
   type Head,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   listAnswerAt,
   type RowSchemas,
@@ -266,20 +267,21 @@ export const DATA_ANSWERS: ListAnswerTable<
   terse: (read) => {
     const preview = read.reading.value;
     const cut = cutOf(read);
-    const heads: Head[] = [
+    const heads: Head<LabelOf<typeof DATA_HEADS>>[] = [
       ...(preview.total_rows === undefined
         ? []
-        : [{ head: 'total_rows', value: String(preview.total_rows) }]),
+        : [{ head: 'total_rows' as const, value: String(preview.total_rows) }]),
       ...(cut === undefined
         ? []
         : [
             {
-              head: 'rows',
+              head: 'rows' as const,
               value: `${preview.rows.length} of ${preview.total_rows}, cut at ${cut}`,
             },
           ]),
     ];
     return writeListing({
+      declared: DATA_HEADS,
       heads,
       reading: { records: preview.rows },
       lists: dataLists(preview.columns.map((column) => column.name)),

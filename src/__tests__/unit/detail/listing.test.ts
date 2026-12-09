@@ -83,6 +83,7 @@ describe('writeListing: every item of every list, by construction', () => {
     it(`${count} objects and ${missing} nodes not loaded: one line each`, () => {
       const reading = readingOf(count, missing);
       const text = writeListing({
+        declared: [headShape('package', 'a test head')],
         heads: [{ head: 'package', value: reading.name }],
         reading,
         lists: { objects, notLoaded },
@@ -105,6 +106,7 @@ describe('writeListing: every item of every list, by construction', () => {
   it('gathered groups: every item under its value, values in first-appearance order', () => {
     const reading = readingOf(5, 0);
     const text = writeListing({
+      declared: [],
       heads: [],
       reading,
       lists: {
@@ -148,6 +150,7 @@ describe('writeListing: every item of every list, by construction', () => {
       ],
     };
     const text = writeListing({
+      declared: [],
       heads: [],
       reading,
       lists: {
@@ -182,6 +185,7 @@ describe('writeListing: every item of every list, by construction', () => {
       }),
     };
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: {
         name: 'ROOT',
@@ -212,12 +216,14 @@ describe('writeListing: every item of every list, by construction', () => {
       ],
     };
     const text = writeListing({
+      declared: [],
       heads: [],
       reading,
       lists: {
-        parts: kinds<Part, 'parts', 'kind'>('parts', 'kind', {
+        parts: kinds<Part, 'parts', 'kind', 'asked'>('parts', 'kind', {
           answered: {
             heads: (p: Part) => [{ head: 'asked', value: p.name }],
+            declared: [headShape('asked', 'the part asked')],
             lists: {
               rows: rows('rows', {
                 columns: [{ name: 'v', cell: (v: string) => v }],
@@ -234,6 +240,7 @@ describe('writeListing: every item of every list, by construction', () => {
     }).answer;
     assert.equal(text, '# asked A\na1\na2\n# error\tB');
     const sectioned = writeListing({
+      declared: [],
       heads: [],
       reading,
       lists: {
@@ -383,7 +390,7 @@ describe('round 12: no item misses the output', () => {
     parts(
       'items',
       () => [],
-      byListing<Item, Item>(
+      byListing<Item, Item, never>(
         // @ts-expect-error an item that may be a list has no schemas.
         { kids: marks('kids', 'kid', (kid: string) => [kid]) },
         () => ({ heads: [] }),
@@ -785,6 +792,7 @@ describe('nested listings, conditional cells, JSON trees', () => {
   it('parts: each part its heads, then its own nested listing', () => {
     type Asked = { readonly name: string; readonly tree?: N | undefined };
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: {
         asked: [
@@ -845,6 +853,7 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
   };
   it('rows: every item visited, only the omitted kind writes no row', () => {
     const text = writeListing({
+      declared: [],
       heads: [],
       reading,
       lists: {
@@ -871,6 +880,7 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
       ],
     };
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: kinded,
       lists: {

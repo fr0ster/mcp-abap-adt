@@ -105,6 +105,7 @@ function mediumEntry(entry: IAbapTraceEntry) {
 const TRACE_READINGS: ListDetailTable<string | object> = {
   terse: written(profilerTraceEntries, (entries: IAbapTraceEntry[]) =>
     writeListing({
+      declared: TRACE_FILES_HEADS,
       heads: [{ head: 'count', value: String(entries.length) }],
       reading: { entries },
       lists: TRACE_FILES_LISTS,

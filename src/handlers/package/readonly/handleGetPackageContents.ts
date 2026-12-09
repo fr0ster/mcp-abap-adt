@@ -23,6 +23,7 @@ import {
   type Head,
   headShape,
   jsonText,
+  type LabelOf,
   type ListAnswerTable,
   listAnswerAt,
   listingModes,
@@ -143,11 +144,11 @@ function contentsSections(descriptions: boolean) {
   return {
     parts: sections(
       'parts',
-      (part: ContentsPart): Head[] => [
-        { head: 'asked', value: part.name },
+      (part: ContentsPart) => [
+        { head: 'asked' as const, value: part.name },
         ...(part.error === undefined
           ? []
-          : [{ head: 'error', value: JSON.stringify(part.error) }]),
+          : [{ head: 'error' as const, value: JSON.stringify(part.error) }]),
         ...contentsCounts(part, descriptions),
       ],
       CONTENTS_LISTS[descriptions ? 'described' : 'bare'],
@@ -342,7 +343,10 @@ function contentsRecords(part: ContentsPart, descriptions: boolean) {
 }
 
 /** A part's count heads: none for a failed walk. */
-function contentsCounts(part: ContentsPart, descriptions: boolean): Head[] {
+function contentsCounts(
+  part: ContentsPart,
+  descriptions: boolean,
+): Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[] {
   const { totals } = contentsRecords(part, descriptions);
   return totals === undefined ? [] : objectCountHeads(totals);
 }
@@ -406,6 +410,7 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
     if (read.single) {
       const part = onlyPart(read);
       return writeListing({
+        declared: OBJECT_COUNT_HEADS,
         // The count heads from the structured totals' own value.
         heads: contentsCounts(part, read.descriptions),
         reading: part,
@@ -413,6 +418,7 @@ const CONTENTS_ANSWERS: ListAnswerTable<ContentsRead, string> = {
       });
     }
     return writeListing({
+      declared: [],
       heads: [],
       reading: { parts: partsOf(read) } satisfies ContentsParts,
       lists: CONTENTS_LIST_CALL_LISTS[read.descriptions ? 'described' : 'bare'],

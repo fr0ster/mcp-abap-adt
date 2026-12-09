@@ -289,16 +289,17 @@ function includeColumn(hit: OrchestratorResult['results'][number]): string {
  */
 export function searchSourceRows(result: OrchestratorResult): Written<string> {
   return writeListing({
+    declared: SEARCH_SOURCE_HEADS,
     heads: [
       {
         head: 'scanned',
         value: `objects ${result.scanned.objects} sources ${result.scanned.sources} objects_with_hits ${result.scanned.objects_with_hits}`,
       },
       ...(result.truncated.by_object_cap
-        ? [{ head: 'truncated', value: 'by_object_cap' }]
+        ? [{ head: 'truncated' as const, value: 'by_object_cap' }]
         : []),
       ...(result.truncated.by_max_hits === true
-        ? [{ head: 'truncated', value: 'by_max_hits' }]
+        ? [{ head: 'truncated' as const, value: 'by_max_hits' }]
         : []),
     ],
     reading: result,

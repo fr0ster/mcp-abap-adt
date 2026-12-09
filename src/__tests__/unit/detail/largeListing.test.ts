@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { WHERE_USED_LISTS } from '../../../handlers/system/readonly/handleGetWhereUsed';
-import { rows, writeListing } from '../../../lib/detail';
+import { headShape, rows, writeListing } from '../../../lib/detail';
 import {
   type WhereUsedReference,
   type WhereUsedRow,
@@ -42,6 +42,7 @@ const rowCount = (text: string) =>
 describe('a terse list of 200,000 items', () => {
   it('gathered under their group, each written', () => {
     const text = writeListing({
+      declared: [headShape('total', 'a test head')],
       heads: [{ head: 'total', value: String(COUNT) }],
       reading: { items },
       lists: {
@@ -64,6 +65,7 @@ describe('a terse list of 200,000 items', () => {
 
   it('in runs of their group, each written', () => {
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: { items },
       lists: {
@@ -81,6 +83,7 @@ describe('a terse list of 200,000 items', () => {
 
   it('under a tree root, each written', () => {
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: { name: 'ROOT', items },
       root: {
@@ -102,6 +105,7 @@ describe('a terse list of 200,000 items', () => {
       }),
     );
     const text = writeListing({
+      declared: [headShape('total', 'a test head')],
       heads: [{ head: 'total', value: String(COUNT) }],
       reading: { totalReferences: COUNT, references },
       lists: WHERE_USED_LISTS,
@@ -142,6 +146,7 @@ describe('a terse list of 200,000 items', () => {
     );
     const shown = whereUsedRows({ totalReferences: USAGES, references });
     const text = writeListing({
+      declared: [headShape('total', 'a test head')],
       heads: [{ head: 'total', value: String(USAGES) }],
       reading: shown,
       lists: WHERE_USED_LISTS,
@@ -151,6 +156,7 @@ describe('a terse list of 200,000 items', () => {
     // The same usages with the class's type and name on every row and no
     // `# in` line: the shape the grouping replaced.
     const perRow = writeListing({
+      declared: [headShape('total', 'a test head')],
       heads: [{ head: 'total', value: String(USAGES) }],
       reading: shown,
       lists: {

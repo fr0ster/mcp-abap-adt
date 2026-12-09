@@ -761,6 +761,7 @@ describe('GetWhereUsed: the code lines are never read in envelopes', () => {
 describe('the # in line names only a resolved object', () => {
   it('a row with an element but no type is a plain row with its URI', () => {
     const text = writeListing({
+      declared: [],
       heads: [],
       reading: {
         totalReferences: 1,

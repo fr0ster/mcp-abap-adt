@@ -72,7 +72,7 @@ export type SourcePart = z.infer<typeof SourcePart>;
 /** What `by_type` and `untyped` count for one group of result records. */
 export const ObjectCounts = z.object({
   objects: Count.describe(
-    'Distinct objects among these result records, told apart by their uri.',
+    'Distinct objects among these result records, told apart by their uri; an object whose records carry several types is counted under the first.',
   ),
   usage_rows: Count.describe('These result records.'),
   unidentified: Count.describe(

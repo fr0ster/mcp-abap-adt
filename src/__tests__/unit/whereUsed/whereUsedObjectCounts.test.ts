@@ -4,9 +4,13 @@
  * `uri` its record resolves to — never by name and package — and the terse
  * text carries the same numbers, written from the same totals.
  *
- * The answer is built in the shape SAP gives where-used (the measured
- * shapes of `whereUsedElements.test.ts`): no recorded where-used answer
- * holds Web Dynpro objects, so the WDYN addresses follow the URI templates
+ * First, SAP's own answer, recorded on premise (`where-used-wdyn-same-names`
+ * in the ADT corpus): the Web Dynpro usages of one function module, where
+ * twenty components each hold a `COMPONENTCONTROLLER` and four a view
+ * `MAIN` — 21 and 22 distinct uris, counted from the document itself.
+ *
+ * Then answers built in the shape SAP gives where-used (the measured
+ * shapes of `whereUsedElements.test.ts`), the WDYN addresses following the URI templates
  * SAP's type structure answered (`system-description-s4-2025--07-
  * typestructure`): `…/object_type/wdynwz/object_name/` + the component
  * name padded to 30 characters + the view name. Two components each have a
@@ -28,6 +32,7 @@ import {
   NO_BATCH_ENDPOINT_STATUS,
 } from '../../../lib/batch/availability';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { corpusBody } from '../../helpers/adtCorpus';
 import { assertCountsAddUp, countedTotals } from '../../helpers/objectCounts';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { terseOf } from '../../integration/helpers/terseAnswer';
@@ -189,6 +194,33 @@ const EXPECTED_BY_TYPE = {
   'WDYN/WZ': { objects: 2, usage_rows: 2, unidentified: 0 },
   'WDYN/YT': { objects: 2, usage_rows: 2, unidentified: 0 },
 };
+
+describe("GetWhereUsed counts SAP's recorded answer by uri", () => {
+  const CASE = 'where-used-wdyn-same-names';
+  const documents = [
+    corpusBody(`${CASE}--01-function-module`),
+    corpusBody(`${CASE}--02-informationsystem-usagereferences`),
+  ];
+
+  for (const detail of ['terse', 'full'] as const) {
+    it(`${detail}: twenty COMPONENTCONTROLLERs and four views MAIN of different components are as many objects`, async () => {
+      const { text, totals } = await whereUsed(detail, documents, [
+        { object_name: 'SU_USER|BAPI_USER_GET_DETAIL', object_type: 'FUGR/FF' },
+      ]);
+      const [query] = totals;
+      assert.ok(query !== undefined, text);
+      assert.deepStrictEqual(query.by_type, {
+        'WDYN/WZ': { objects: 22, usage_rows: 22, unidentified: 0 },
+        'WDYN/YT': { objects: 21, usage_rows: 21, unidentified: 0 },
+      });
+      assert.equal(query.objects, 43);
+      assert.equal(query.usage_rows, 43);
+      assert.equal(query.unidentified, 0);
+      assert.equal(query.untyped, undefined);
+      assertCountsAddUp(query);
+    });
+  }
+});
 
 describe('GetWhereUsed counts distinct objects by their uri', () => {
   for (const detail of ['terse', 'medium', 'full'] as const) {

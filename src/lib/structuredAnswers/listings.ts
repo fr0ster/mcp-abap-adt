@@ -280,11 +280,110 @@ export function identity<T extends string = string>(
   };
 }
 
+/** A record as its totals read it: its role alone. */
+interface RoleRecord {
+  readonly role: 'result' | 'container';
+}
+
+/** A record whose object is counted: its role, its type and its uri where it has one. */
+interface IdentifiedRecord extends RoleRecord {
+  readonly object_type: string | null;
+  readonly uri?: string | undefined;
+}
+
+/**
+ * `recordTotals`' option to count the distinct objects of the result
+ * records, stated by the listing that asks for it (where-used, search,
+ * package contents) — never inferred from the records.
+ */
+export interface CountObjects {
+  readonly objects: true;
+}
+
+/** The totals of a listing that counts objects: every count present. */
+export type ObjectTotals = Totals & {
+  readonly [K in
+    | 'usage_rows'
+    | 'objects'
+    | 'unidentified'
+    | 'by_type']-?: NonNullable<Totals[K]>;
+};
+
+/** The record and container counts of `items`. */
+export function recordTotals(items: readonly RoleRecord[]): Totals;
+/**
+ * The same, with the distinct objects of the result records counted (see
+ * {@link objectCounts}): its records must declare a `uri` field.
+ */
+export function recordTotals<T extends IdentifiedRecord>(
+  items: readonly T[],
+  count: 'uri' extends keyof T ? CountObjects : never,
+): ObjectTotals;
 export function recordTotals(
-  items: readonly { role: 'result' | 'container' }[],
-): z.infer<typeof Totals> {
+  ...[items, count]:
+    | [items: readonly RoleRecord[], count?: undefined]
+    | [items: readonly IdentifiedRecord[], count: CountObjects]
+): Totals {
   const results = items.filter((item) => item.role === 'result').length;
-  return { items: results, containers: items.length - results };
+  const totals = { items: results, containers: items.length - results };
+  return count === undefined ? totals : { ...totals, ...objectCounts(items) };
+}
+
+/** The counts of one group of result records, while they are counted. */
+type Tally = { objects: number; usage_rows: number; unidentified: number };
+
+/**
+ * The distinct objects of the result records: an object is told apart by
+ * its `uri` alone (never by its name or package), and counted under the
+ * type of its first record; a record without a uri is `unidentified`,
+ * never an object. `by_type` by real ADT type code, sorted; `untyped` for
+ * records whose `object_type` is null, present only when there is one.
+ * Every record counts once in `usage_rows`, so the groups add up to the
+ * top-level counts.
+ */
+function objectCounts(
+  items: readonly IdentifiedRecord[],
+): Pick<ObjectTotals, 'usage_rows' | 'objects' | 'unidentified' | 'by_type'> &
+  Pick<Totals, 'untyped'> {
+  const seen = new Set<string>();
+  const typed = new Map<string, Tally>();
+  let untyped: Tally | undefined;
+  const all: Tally = { objects: 0, usage_rows: 0, unidentified: 0 };
+  for (const item of items) {
+    if (item.role !== 'result') continue;
+    let tally: Tally;
+    if (item.object_type === null) {
+      untyped ??= { objects: 0, usage_rows: 0, unidentified: 0 };
+      tally = untyped;
+    } else {
+      const known = typed.get(item.object_type);
+      tally = known ?? { objects: 0, usage_rows: 0, unidentified: 0 };
+      if (known === undefined) typed.set(item.object_type, tally);
+    }
+    tally.usage_rows += 1;
+    all.usage_rows += 1;
+    if (item.uri === undefined || item.uri === '') {
+      tally.unidentified += 1;
+      all.unidentified += 1;
+    } else if (!seen.has(item.uri)) {
+      seen.add(item.uri);
+      tally.objects += 1;
+      all.objects += 1;
+    }
+  }
+  const types = [...typed.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return {
+    usage_rows: all.usage_rows,
+    objects: all.objects,
+    unidentified: all.unidentified,
+    by_type: Object.fromEntries(
+      types.flatMap((type) => {
+        const tally = typed.get(type);
+        return tally === undefined ? [] : [[type, { ...tally }]];
+      }),
+    ),
+    untyped: untyped === undefined ? undefined : { ...untyped },
+  };
 }
 
 function listingValue(value: AnswerValue): JsonValue {

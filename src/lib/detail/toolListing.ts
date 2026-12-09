@@ -181,8 +181,8 @@ export interface TerseListing {
 
 /**
  * An argument a mode is selected by: its value (`equals`; an argument left
- * out holds its schema's default), or whether the call states it at all
- * (`given`).
+ * out holds the value it defaults to at the terse level), or whether the
+ * call states it at all (`given`).
  */
 export type ArgumentSelector =
   | { readonly argument: string; readonly equals: string | boolean }

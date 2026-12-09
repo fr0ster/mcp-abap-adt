@@ -124,7 +124,7 @@ export const TOOL_DEFINITION = {
     outline: {
       when: [{ argument: 'view', given: false }],
       // The tool's listing states no source value: none is shown.
-      declaration: family(outlineDeclaration, undefined),
+      declaration: family({ heads: OUTLINE_HEADS }, outlineLists, undefined),
     },
   }),
   outputSchema: GetObjectOutlineSchema,
@@ -347,17 +347,12 @@ function outlineSchemas(source: string | undefined): {
   return { columns, below };
 }
 
-/** The lists an outline's listing writes: what its description states. */
 /**
- * An outline's listing: its heads and its components' tree, a component's
- * source cell written where it differs from `source` (the include the
- * `# source` line names; none for the tool's listing, which states no
- * value).
+ * The lists an outline's listing writes: its components' tree, a
+ * component's source cell written where it differs from `source` (the
+ * include the `# source` line names; none for the tool's listing, which
+ * states no value).
  */
-function outlineDeclaration(source: string | undefined) {
-  return { heads: OUTLINE_HEADS, lists: outlineLists(source) };
-}
-
 export function outlineLists(
   source: string | undefined,
 ): RowSchemas<{ tree: AnsweredComponent[] }> {

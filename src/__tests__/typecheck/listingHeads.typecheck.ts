@@ -13,6 +13,7 @@
  */
 import {
   byListing,
+  family,
   headShape,
   type ListAnswerTable,
   marks,
@@ -21,6 +22,7 @@ import {
   partsOf,
   sections,
   shownBeside,
+  toolListing,
   writeEmpty,
   writeListing,
   writeMediumListing,
@@ -198,3 +200,19 @@ export const WRAPPED_MEDIUM_AS_TERSE: ListAnswerTable<object, object> = {
   full: () => ({}),
   raw: () => ({}),
 };
+
+// A family varies its lists alone: a builder that would add a head for
+// another value than the one its listing shows does not compile.
+export const EXTRA_HEAD_FAMILY = family(
+  { heads: [] },
+  // @ts-expect-error a family's heads are its own, not a value's.
+  (value: boolean) => ({
+    heads: value ? [headShape('extra', 'a head for one value')] : [],
+    lists: {},
+  }),
+  false,
+);
+
+export const LISTS_ONLY_FAMILY = toolListing(
+  family({ heads: [] }, (_value: boolean) => ({}), false),
+);

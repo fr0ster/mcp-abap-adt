@@ -205,18 +205,13 @@ export const DATA_HEADS = [
 
 /**
  * What a data read's terse answer writes: the heads, then a row per record
- * under the columns the selection names.
+ * under the columns the selection names — a family: the heads fixed, the
+ * rows' columns the selection's own each call (none for the tools'
+ * listing).
  */
-export const DATA_LISTING = toolListing(family(dataDeclaration, []));
-
-/**
- * The data listing of a selection of `columns`: its heads and a row per
- * record under those columns — the one declaration of the tools' listing
- * (no column) and of each answer (the selection's own).
- */
-function dataDeclaration(columns: readonly string[]) {
-  return { heads: DATA_HEADS, lists: dataLists(columns) };
-}
+export const DATA_LISTING = toolListing(
+  family({ heads: DATA_HEADS }, dataLists, []),
+);
 
 /** The answer of a data read before `detail` shaped it: the rows, and each column's type and description. */
 function dataAnswerOf(read: DataRead) {

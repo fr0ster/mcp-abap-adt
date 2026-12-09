@@ -541,8 +541,11 @@ const familyMark: unique symbol = Symbol('declaration family');
  * A declaration that depends on a value of the call (a selection's
  * columns, the include an outline is in): the tool's listing is projected
  * from its declaration for `shown`, and the writer is handed the family,
- * a declaration for its value each call — every one built by the same
- * function, so of the same shape. Nothing is recorded per call.
+ * a declaration for its value each call. Only its lists vary: the heads and
+ * fixed lines are the family's own, given once, and the lists' keys and
+ * reading are one type for every value; what varies is what the builder
+ * makes of a list (a selection's columns, a cell's comparison). Nothing is
+ * recorded per call.
  */
 export interface Family<P, D extends DeclarationShape> {
   readonly [familyMark]: true;
@@ -550,11 +553,24 @@ export interface Family<P, D extends DeclarationShape> {
   readonly shown: D;
 }
 
-/** The declarations `of` builds, the tool's listing projected from the one for `shown`. */
-export function family<P, D extends DeclarationShape>(
-  of: (value: P) => D,
+/**
+ * The declarations of `fixed` — its heads and fixed lines, every value's —
+ * with the lists `lists` builds for a value; the tool's listing projected
+ * from the one for `shown`.
+ */
+export function family<
+  P,
+  const F extends Omit<DeclarationShape, 'lists'>,
+  L extends DeclarationShape['lists'],
+>(
+  fixed: F,
+  lists: (value: P) => L,
   shown: NoInfer<P>,
-): Family<P, D> {
+): Family<P, F & { readonly lists: L }> {
+  const of = (value: P): F & { readonly lists: L } => ({
+    ...fixed,
+    lists: lists(value),
+  });
   return { [familyMark]: true, of, shown: of(shown) };
 }
 

@@ -17,13 +17,18 @@ import { recordingConnection } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
 import { SIZED_READS, SIZED_SOURCE, type SizedRead } from './sizedReads';
 
-/** A whole read of `read` (no `part`) on premise: its answer's text and its requests. */
+/** A whole read of `read` (no `part`) on `variant`: its answer and its requests. */
 async function wholeRead(
   read: SizedRead,
-): Promise<{ text: string; requests: readonly PinnedRequest[] }> {
+  variant: 'onprem' | 'cloud' = 'onprem',
+): Promise<{
+  isError: boolean;
+  text: string;
+  requests: readonly PinnedRequest[];
+}> {
   const recorded = await recordCase({
     tool: read.tool,
-    variant: 'onprem',
+    variant,
     stand: 'recording',
     args: read.args,
     answers: [...(read.before ?? []), { status: 200, data: SIZED_SOURCE }],
@@ -34,6 +39,7 @@ async function wholeRead(
   assert.ok(answer !== undefined);
   return JSON.parse(
     JSON.stringify({
+      isError: answer.isError,
       text: answer.content.map((part) => part.text).join('\n'),
       requests: recorded.requests,
     }),
@@ -166,4 +172,30 @@ describe('part "size" on every source read', () => {
       assert.deepStrictEqual(connection.requests, [], read.tool);
     }
   });
+});
+
+describe('the whole read beside it: the source, whole', () => {
+  for (const read of SIZED_READS) {
+    for (const variant of ['onprem', 'cloud'] as const) {
+      it(`${read.tool} on ${variant}: success, part source, the active version, the source as SAP sent it`, async () => {
+        const whole = await wholeRead(read, variant);
+        assert.equal(whole.isError, false);
+        if (read.tool === 'GetInclude') {
+          // GetInclude answers its source as text.
+          assert.equal(whole.text, SIZED_SOURCE);
+          return;
+        }
+        const { success, part, version, source } = JSON.parse(whole.text);
+        assert.deepStrictEqual(
+          { success, part, version, source },
+          {
+            success: true,
+            part: 'source',
+            version: 'active',
+            source: SIZED_SOURCE,
+          },
+        );
+      });
+    }
+  }
 });

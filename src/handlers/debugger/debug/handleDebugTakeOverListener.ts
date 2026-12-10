@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { OutOfFlowContext } from '../../../lib/debugger/access';
 // src/handlers/debugger/debug/handleDebugTakeOverListener.ts
 import {
   heldStateHandle,
@@ -17,7 +18,6 @@ import {
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
-import type { HandlerContext } from '../../interfaces';
 
 export const TOOL_DEFINITION = {
   name: 'DebugTakeOverListener',
@@ -39,7 +39,7 @@ export const TOOL_DEFINITION = {
 } as const;
 
 export async function handleDebugTakeOverListener(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: z.output<typeof TOOL_DEFINITION.inputSchema>,
 ) {
   return debugStateAnswer(

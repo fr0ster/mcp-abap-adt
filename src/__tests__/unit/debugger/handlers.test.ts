@@ -22,6 +22,10 @@ import { handleDebugTakeOverListener } from '../../../handlers/debugger/debug/ha
 import { handleDebugTerminate } from '../../../handlers/debugger/debug/handleDebugTerminate';
 import { handleDebugWait } from '../../../handlers/debugger/debug/handleDebugWait';
 import { AmdpSession } from '../../../lib/debugger/AmdpSession';
+import {
+  outOfFlowContext,
+  outOfFlowHandler,
+} from '../../../lib/debugger/access';
 import { DebuggerInstance } from '../../../lib/debugger/DebuggerInstance';
 import {
   DebugCleanupError,
@@ -70,7 +74,9 @@ async function startedListening(
   world: ReturnType<typeof fakeWorld>,
   context: any,
 ) {
-  const started = handleDebugStartListener(context, { breakpoints: BP });
+  const started = handleDebugStartListener(outOfFlowContext(context), {
+    breakpoints: BP,
+  });
   await until(() => world.polls.length === 1);
   world.polls[0].resolve(LISTEN_NOTHING());
   return json(await started);
@@ -136,7 +142,7 @@ describe('debugger handlers', () => {
     world.polls[1].resolve(LISTEN_CATCH());
     await until(() => world.calls.includes('getStack'));
     const waited = json(
-      await handleDebugWait(context as any, {
+      await handleDebugWait(outOfFlowContext(context as any), {
         state_handle: state.handle,
         hold_seconds: 0,
       }),
@@ -152,7 +158,7 @@ describe('debugger handlers', () => {
     assertNoProperty(waited, 'stack_depth');
     assert.ok(
       (
-        await handleDebugGetStack(context as any, {
+        await handleDebugGetStack(outOfFlowContext(context as any), {
           state_handle: state.handle,
           detail: 'raw',
         })
@@ -163,10 +169,13 @@ describe('debugger handlers', () => {
   it('every detail of the start answers the state handle', async () => {
     for (const detail of ['terse', 'full', 'raw'] as const) {
       const { world, state, context } = install();
-      const started = handleDebugStartListener(context as any, {
-        breakpoints: BP,
-        detail,
-      });
+      const started = handleDebugStartListener(
+        outOfFlowContext(context as any),
+        {
+          breakpoints: BP,
+          detail,
+        },
+      );
       await until(() => world.polls.length === 1);
       world.polls[0].resolve(LISTEN_NOTHING());
       const r: any = await started;
@@ -199,7 +208,7 @@ describe('debugger handlers', () => {
         ]),
       ),
     );
-    const started = handleDebugStartListener(context as any, {
+    const started = handleDebugStartListener(outOfFlowContext(context as any), {
       breakpoints: [
         { object_type: 'CLAS', object_name: 'class_a', line: 32 },
         { object_type: 'CLAS', object_name: 'class_a', line: 1 },
@@ -230,7 +239,7 @@ describe('debugger handlers', () => {
       seen.push(l);
       return okResponse('<dbg:breakpoints xmlns:dbg="x"/>');
     };
-    await handleDebugSetBreakpoints(context as any, {
+    await handleDebugSetBreakpoints(outOfFlowContext(context as any), {
       state_handle: state.handle,
       breakpoints: [{ object_type: 'CLAS', object_name: 'CLASS_A', line: 7 }],
     });
@@ -248,7 +257,7 @@ describe('debugger handlers', () => {
   it('a foreign handle is not available and nothing is sent', async () => {
     const { world, context } = install();
     const before = world.calls.length;
-    const r: any = await handleDebugGetStack(context as any, {
+    const r: any = await handleDebugGetStack(outOfFlowContext(context as any), {
       state_handle: 'F'.repeat(32),
     });
     assert.equal(r.isError, true);
@@ -259,9 +268,11 @@ describe('debugger handlers', () => {
   it('after a complete stop the old handle is not available, for good', async () => {
     const { world, state, context } = install();
     const { state_handle: old } = await startedListening(world, context);
-    await handleDebugStop(context as any, { state_handle: old });
+    await handleDebugStop(outOfFlowContext(context as any), {
+      state_handle: old,
+    });
     assert.notEqual(state.handle, old);
-    const r: any = await handleDebugWait(context as any, {
+    const r: any = await handleDebugWait(outOfFlowContext(context as any), {
       state_handle: old,
       hold_seconds: 0,
     });
@@ -270,7 +281,7 @@ describe('debugger handlers', () => {
 
   it('a conflict at the start is a tool error, and the breakpoints it armed are gone', async () => {
     const { world, context } = install();
-    const started = handleDebugStartListener(context as any, {
+    const started = handleDebugStartListener(outOfFlowContext(context as any), {
       breakpoints: [
         { object_type: 'CLAS', object_name: 'ZCL_CV_DBG_MEASURE', line: 32 },
       ],
@@ -287,7 +298,7 @@ describe('debugger handlers', () => {
     const { world, context } = install();
     world.override.stopListener = async () => CONFLICT();
     world.override.deleteBreakpoint = async () => CONFLICT();
-    const started = handleDebugStartListener(context as any, {
+    const started = handleDebugStartListener(outOfFlowContext(context as any), {
       breakpoints: [
         { object_type: 'CLAS', object_name: 'ZCL_CV_DBG_MEASURE', line: 32 },
       ],
@@ -302,9 +313,12 @@ describe('debugger handlers', () => {
     assert.ok(all.includes(context.state.handle));
     delete world.override.stopListener;
     delete world.override.deleteBreakpoint;
-    const stopped: any = await handleDebugStop(context as any, {
-      state_handle: context.state.handle,
-    });
+    const stopped: any = await handleDebugStop(
+      outOfFlowContext(context as any),
+      {
+        state_handle: context.state.handle,
+      },
+    );
     assert.ok(!stopped.isError);
     assert.equal(context.state.holdsState(), false);
   });
@@ -314,7 +328,7 @@ describe('debugger handlers', () => {
     await startedListening(world, context);
     await until(() => world.polls.length === 2);
     world.override.stopListener = async () => INVALID_USER();
-    const stopping = handleDebugStop(context as any, {
+    const stopping = handleDebugStop(outOfFlowContext(context as any), {
       state_handle: context.state.handle,
     });
     await until(() => world.log.some((c) => c.call === 'stopListener'));
@@ -364,7 +378,7 @@ describe('debugger handlers', () => {
     await startedListening(world, context);
     await until(() => world.polls.length === 2);
     world.override.stopListener = async () => INVALID_USER();
-    const stopping = handleDebugStop(context as any, {
+    const stopping = handleDebugStop(outOfFlowContext(context as any), {
       state_handle: state.handle,
     });
     await until(() => world.log.some((c) => c.call === 'stopListener'));
@@ -388,7 +402,7 @@ describe('debugger handlers', () => {
 
   it('a refused start that left nothing answers no handle', async () => {
     const { world, context } = install();
-    const started = handleDebugStartListener(context as any, {
+    const started = handleDebugStartListener(outOfFlowContext(context as any), {
       breakpoints: BP,
     });
     await until(() => world.polls.length === 1);
@@ -412,11 +426,15 @@ describe('debugger handlers', () => {
     };
     const first = instance();
     const second = instance();
-    const a = handleDebugStartListener(first as any, { breakpoints: BP });
+    const a = handleDebugStartListener(outOfFlowContext(first as any), {
+      breakpoints: BP,
+    });
     await until(() => world.polls.length === 1);
     world.polls[0].resolve(LISTEN_NOTHING());
     assert.ok(!(await a).isError);
-    const b = handleDebugStartListener(second as any, { breakpoints: BP });
+    const b = handleDebugStartListener(outOfFlowContext(second as any), {
+      breakpoints: BP,
+    });
     await until(() => world.polls.length === 3);
     // The fake scripts SAP's answer to the second listener; which ids SAP keys on is not this test's.
     world.polls[2].resolve(CONFLICT());
@@ -428,7 +446,7 @@ describe('debugger handlers', () => {
 
   it('a start takes the request user, the mode and the settings; the answer names the identity', async () => {
     const { world, context } = install();
-    const started = handleDebugStartListener(context as any, {
+    const started = handleDebugStartListener(outOfFlowContext(context as any), {
       breakpoints: BP,
       request_user: 'sapuser02',
       debugging_mode: 'user',
@@ -475,10 +493,13 @@ describe('debugger handlers', () => {
       ),
       async () => {
         const { world, context } = install();
-        const r: any = await handleDebugStartListener(context as any, {
-          breakpoints: BP,
-          ...extra,
-        });
+        const r: any = await handleDebugStartListener(
+          outOfFlowContext(context as any),
+          {
+            breakpoints: BP,
+            ...extra,
+          },
+        );
         assert.equal(r.isError, true);
         assert.equal(r.content.length, 1);
         assert.ok(r.content[0].text.includes(text));
@@ -491,9 +512,12 @@ describe('debugger handlers', () => {
   it('a start the listener check refuses answers the error of the check as it is, with its step, before any change', async () => {
     const { world, context } = install();
     world.checkAnswers.push(CONFLICT_409);
-    const r: any = await handleDebugStartListener(context as any, {
-      breakpoints: BP,
-    });
+    const r: any = await handleDebugStartListener(
+      outOfFlowContext(context as any),
+      {
+        breakpoints: BP,
+      },
+    );
     assert.equal(r.isError, true);
     const payload = JSON.parse(r.content[0].text);
     // The method's error as the strategy made it — its message, origin and
@@ -510,7 +534,7 @@ describe('debugger handlers', () => {
 
   it('terminal mode needs no configured terminal id: the start is accepted under the session ids', async () => {
     const { world, context } = install();
-    const started = handleDebugStartListener(context as any, {
+    const started = handleDebugStartListener(outOfFlowContext(context as any), {
       breakpoints: BP,
       debugging_mode: 'terminal',
     });
@@ -537,9 +561,12 @@ describe('debugger handlers', () => {
   describe('every tool reaches its port', () => {
     async function stopped() {
       const k = install();
-      const started = handleDebugStartListener(k.context as any, {
-        breakpoints: BP,
-      });
+      const started = handleDebugStartListener(
+        outOfFlowContext(k.context as any),
+        {
+          breakpoints: BP,
+        },
+      );
       await until(() => k.world.polls.length === 1);
       k.world.polls[0].resolve(LISTEN_CATCH());
       await started;
@@ -560,9 +587,12 @@ describe('debugger handlers', () => {
 
     it('the take-over start opens its debugger in take-over mode', async () => {
       const { world, context } = install();
-      const started = handleDebugTakeOverListener(context as any, {
-        breakpoints: BP,
-      });
+      const started = handleDebugTakeOverListener(
+        outOfFlowContext(context as any),
+        {
+          breakpoints: BP,
+        },
+      );
       await until(() => world.polls.length === 1);
       world.polls[0].resolve(LISTEN_NOTHING());
       await started;
@@ -579,8 +609,8 @@ describe('debugger handlers', () => {
 
     it('an empty breakpoint list at a start is a tool error before the wire, with no handle (a missing one the boundary refuses)', async () => {
       for (const start of [
-        handleDebugStartListener,
-        handleDebugTakeOverListener,
+        outOfFlowHandler(handleDebugStartListener),
+        outOfFlowHandler(handleDebugTakeOverListener),
       ])
         for (const args of [{ breakpoints: [] }]) {
           const { world, context } = install();
@@ -604,7 +634,7 @@ describe('debugger handlers', () => {
         ['return', 'stepReturn'],
         ['continue', 'stepContinue'],
       ] as const) {
-        await call(handleDebugStep, { action });
+        await call(outOfFlowHandler(handleDebugStep), { action });
         assert.ok(world.calls.includes(`step:${method}:analysed`));
       }
     });
@@ -612,7 +642,9 @@ describe('debugger handlers', () => {
     it('Step: detach and release_debugger reach the session and answer the listening state', async () => {
       const { world, call } = await stopped();
       assert.deepStrictEqual(
-        json(await call(handleDebugStep, { action: 'detach' })),
+        json(
+          await call(outOfFlowHandler(handleDebugStep), { action: 'detach' }),
+        ),
         {
           state: 'listening',
         },
@@ -624,7 +656,11 @@ describe('debugger handlers', () => {
         () => world.calls.filter((c) => c === 'getStack').length === 2,
       );
       assert.deepStrictEqual(
-        json(await call(handleDebugStep, { action: 'release_debugger' })),
+        json(
+          await call(outOfFlowHandler(handleDebugStep), {
+            action: 'release_debugger',
+          }),
+        ),
         { state: 'listening' },
       );
       assert.ok(world.calls.includes('terminateDebugger:freed'));
@@ -655,7 +691,7 @@ describe('debugger handlers', () => {
         debugger: () => dbg,
       };
       for (const action of ['detach', 'release_debugger'] as const) {
-        const r: any = await handleDebugStep(context as any, {
+        const r: any = await handleDebugStep(outOfFlowContext(context as any), {
           state_handle: state.handle,
           action,
         });
@@ -672,7 +708,7 @@ describe('debugger handlers', () => {
     it('SetSettings maps its fields and answers the settings in force under the tool names', async () => {
       const { world, call } = await stopped();
       const r = json(
-        await call(handleDebugSetSettings, {
+        await call(outOfFlowHandler(handleDebugSetSettings), {
           system_debugging: false,
           background_rfc: true,
         }),
@@ -695,8 +731,14 @@ describe('debugger handlers', () => {
     it('StepToLine runs or jumps to the line URI', async () => {
       const { world, call } = await stopped();
       const target = { object_type: 'CLAS', object_name: 'CLASS_A', line: 9 };
-      await call(handleDebugStepToLine, { mode: 'run', ...target });
-      await call(handleDebugStepToLine, { mode: 'jump', ...target });
+      await call(outOfFlowHandler(handleDebugStepToLine), {
+        mode: 'run',
+        ...target,
+      });
+      await call(outOfFlowHandler(handleDebugStepToLine), {
+        mode: 'jump',
+        ...target,
+      });
       assert.ok(
         world.calls.includes(
           'stepToLine:stepRunToLine:/sap/bc/adt/oo/classes/class_a/source/main#start=9',
@@ -711,14 +753,20 @@ describe('debugger handlers', () => {
 
     it('GetVariables reads by names, and by parents with @ROOT as the default', async () => {
       const { world, call } = await stopped();
-      await call(handleDebugGetVariables, { names: ['lv_counter'] });
+      await call(outOfFlowHandler(handleDebugGetVariables), {
+        names: ['lv_counter'],
+      });
       assert.ok(world.calls.includes('getVariables'));
       const names = json(
-        await call(handleDebugGetVariables, { names: ['lv_counter'] }),
+        await call(outOfFlowHandler(handleDebugGetVariables), {
+          names: ['lv_counter'],
+        }),
       );
       assertMatchObject(names[0], { id: 'LV_COUNTER', name: 'LV_COUNTER' });
       const seen: string[][] = [];
-      const root = json(await call(handleDebugGetVariables, {}));
+      const root = json(
+        await call(outOfFlowHandler(handleDebugGetVariables), {}),
+      );
       assert.ok(world.calls.includes('getChildVariables'));
       // the variable and the two scopes that have no variable row: every id is one a second read can take
       assert.deepStrictEqual(
@@ -735,12 +783,14 @@ describe('debugger handlers', () => {
           corpusBody('debugger-conversation--07-children-root'),
         );
       };
-      await call(handleDebugGetVariables, {
+      await call(outOfFlowHandler(handleDebugGetVariables), {
         parents: root.map((r: any) => r.id),
       });
       assert.deepStrictEqual(seen[0], ['ME', '@PARAMETERS', '@LOCALS']);
       const several = json(
-        await call(handleDebugGetVariables, { parents: ['@ROOT', 'X'] }),
+        await call(outOfFlowHandler(handleDebugGetVariables), {
+          parents: ['@ROOT', 'X'],
+        }),
       );
       assert.equal(several[0].parent, '@ROOT');
     });
@@ -748,13 +798,18 @@ describe('debugger handlers', () => {
     it('SetStackPosition, SetVariable, Terminate reach their ports', async () => {
       const { world, call } = await stopped();
       const moved = json(
-        await call(handleDebugSetStackPosition, { position: 7 }),
+        await call(outOfFlowHandler(handleDebugSetStackPosition), {
+          position: 7,
+        }),
       );
       assert.ok(world.calls.includes('setStackPosition:7'));
       assert.ok(moved.frames.length > 5);
-      await call(handleDebugSetVariable, { name: 'lv_counter', value: '3' });
+      await call(outOfFlowHandler(handleDebugSetVariable), {
+        name: 'lv_counter',
+        value: '3',
+      });
       assert.ok(world.calls.includes('setVariableValue:LV_COUNTER'));
-      const ended = json(await call(handleDebugTerminate));
+      const ended = json(await call(outOfFlowHandler(handleDebugTerminate)));
       assert.ok(world.calls.includes('terminate:analysed'));
       assert.equal(ended.state, 'ended');
     });
@@ -763,15 +818,17 @@ describe('debugger handlers', () => {
       const { world, state, context } = install();
       await startedListening(world, context);
       const h = { state_handle: state.handle };
-      await handleDebugSetBreakpoints(context as any, {
+      await handleDebugSetBreakpoints(outOfFlowContext(context as any), {
         ...h,
         breakpoints: [
           { object_type: 'CLAS', object_name: 'ZCL_CV_DBG_MEASURE', line: 32 },
         ],
       });
-      const listed = json(await handleDebugListBreakpoints(context as any, h));
+      const listed = json(
+        await handleDebugListBreakpoints(outOfFlowContext(context as any), h),
+      );
       assert.ok(listed.length > 0);
-      await handleDebugDeleteBreakpoint(context as any, {
+      await handleDebugDeleteBreakpoint(outOfFlowContext(context as any), {
         ...h,
         breakpoint_id: listed[0].id,
       });
@@ -802,14 +859,16 @@ describe('debugger handlers', () => {
       world.override.createMemorySnapshot = async () => (
         seen.push('snapshot'), { ok: true, data: '<dbg:action xmlns:dbg="x"/>' }
       );
-      await call(handleDebugCreateWatchpoint, {
+      await call(outOfFlowHandler(handleDebugCreateWatchpoint), {
         name: 'lv_a',
         condition: 'lv_a > 1',
       });
-      await call(handleDebugListWatchpoints);
-      await call(handleDebugDeleteWatchpoint, { watchpoint_id: 'W1' });
-      await call(handleDebugGetMemorySizes);
-      await call(handleDebugCreateMemorySnapshot);
+      await call(outOfFlowHandler(handleDebugListWatchpoints));
+      await call(outOfFlowHandler(handleDebugDeleteWatchpoint), {
+        watchpoint_id: 'W1',
+      });
+      await call(outOfFlowHandler(handleDebugGetMemorySizes));
+      await call(outOfFlowHandler(handleDebugCreateMemorySnapshot));
       assert.deepStrictEqual(seen, [
         'create:LV_A:lv_a > 1',
         'list',
@@ -821,16 +880,23 @@ describe('debugger handlers', () => {
 
     it('memory sizes: terse is three sizes of the recorded answer, full the document', async () => {
       const { call } = await stopped();
-      assert.deepStrictEqual(json(await call(handleDebugGetMemorySizes)), {
-        abap_objects_used: 236362,
-        internal_used: 4271832,
-        internal_peak_used: 5526872,
-      });
+      assert.deepStrictEqual(
+        json(await call(outOfFlowHandler(handleDebugGetMemorySizes))),
+        {
+          abap_objects_used: 236362,
+          internal_used: 4271832,
+          internal_peak_used: 5526872,
+        },
+      );
       const full = json(
-        await call(handleDebugGetMemorySizes, { detail: 'full' }),
+        await call(outOfFlowHandler(handleDebugGetMemorySizes), {
+          detail: 'full',
+        }),
       );
       assert.equal(full.memorySizes.external.numberOfInternalSessions, '1');
-      const raw: any = await call(handleDebugGetMemorySizes, { detail: 'raw' });
+      const raw: any = await call(outOfFlowHandler(handleDebugGetMemorySizes), {
+        detail: 'raw',
+      });
       assert.ok(raw.content[0].text.includes('<dbg:memorySizes'));
     });
 
@@ -843,7 +909,7 @@ describe('debugger handlers', () => {
           '<dbg:breakpoints xmlns:dbg="http://www.sap.com/adt/debugger"><breakpoint kind="exception" id="E1" exceptionClass="CX_A" condition="x = 1"/><breakpoint kind="statement" id="S1" statement="WRITE"/></dbg:breakpoints>',
         );
       const r = json(
-        await handleDebugSetBreakpoints(context as any, {
+        await handleDebugSetBreakpoints(outOfFlowContext(context as any), {
           state_handle: state.handle,
           breakpoints: [{ exception_class: 'cx_a' }, { statement: 'write' }],
         }),

@@ -10,13 +10,15 @@
  * (`requestUserOf`, which sends nothing).
  * The debugger batch tools (`DebugBatchBegin`, `DebugBatchEnd`,
  * `HandlerDebugBatch`) work on the stop's connection.
- * `src/__tests__/unit/sources/debuggerOwnConnection.test.ts` holds each listed
- * handler to that. The memory-snapshot tools (`MemorySnapshotList`, `…Get`,
+ * Each listed tool is registered with `defineOutOfFlowTool`: its handler is
+ * handed an `OutOfFlowContext`, which has no `connection` — reading it does
+ * not compile —, and `defineTool` refuses a listed name. The memory-snapshot tools (`MemorySnapshotList`, `…Get`,
  * `…Delta`) read the instance's connection and stay in the flow.
  */
 
 import type { ToolArgs } from '../handlers/interfaces.js';
-export const DEBUGGER_OWN_CONNECTION_TOOLS: readonly string[] = [
+
+const OWN_CONNECTION_TOOLS = [
   'AmdpDebugCancel',
   'AmdpDebugGetTable',
   'AmdpDebugSetBreakpoints',
@@ -51,7 +53,17 @@ export const DEBUGGER_OWN_CONNECTION_TOOLS: readonly string[] = [
   'HandlerDebugMaintain',
   'HandlerDebugSession',
   'HandlerDebugStep',
-];
+] as const;
+
+/**
+ * The name of a debugger tool outside the main flow: such a tool is
+ * registered with `defineOutOfFlowTool`, whose handler is handed a context
+ * without the call's `connection`; `defineTool` refuses the name.
+ */
+export type OwnConnectionToolName = (typeof OWN_CONNECTION_TOOLS)[number];
+
+export const DEBUGGER_OWN_CONNECTION_TOOLS: readonly string[] =
+  OWN_CONNECTION_TOOLS;
 
 const LISTED = new Set(DEBUGGER_OWN_CONNECTION_TOOLS);
 

@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { OutOfFlowContext } from '../../../lib/debugger/access';
 // src/handlers/debugger/debug/handleDebugSetVariable.ts
 import {
   debugBatchRecorder,
@@ -10,7 +11,6 @@ import { STATE_HANDLE_PROPERTY } from '../../../lib/debugger/schemas';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
-import type { HandlerContext } from '../../interfaces';
 
 export const TOOL_DEFINITION = {
   name: 'DebugSetVariable',
@@ -34,7 +34,7 @@ export const TOOL_DEFINITION = {
 } as const;
 
 export async function handleDebugSetVariable(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: z.output<typeof TOOL_DEFINITION.inputSchema>,
 ) {
   return debugAnswer(

@@ -10,9 +10,10 @@
  * It is a stateful group: the launcher hands the same instance state to it as to
  * the object-oriented debug set, so a handle belongs to the server instance.
  */
+
 import {
   BaseHandlerGroup,
-  defineTool,
+  defineOutOfFlowTool,
   type HandlerEntry,
   stateCreatingCalls,
 } from '../../handlers/index';
@@ -46,7 +47,7 @@ import {
 export function compactDebugEntries(): HandlerEntry[] {
   return excludedFromScripts('debugger', [
     {
-      ...defineTool(
+      ...defineOutOfFlowTool(
         HandlerDebugBreakpoints_Tool,
         handleHandlerDebugBreakpoints,
       ),
@@ -61,7 +62,10 @@ export function compactDebugEntries(): HandlerEntry[] {
       ),
     },
     {
-      ...defineTool(HandlerDebugSession_Tool, handleHandlerDebugSession),
+      ...defineOutOfFlowTool(
+        HandlerDebugSession_Tool,
+        handleHandlerDebugSession,
+      ),
       // The operations that open the debug state (its state_handle answered).
       // Each kind's own: abap checkListener, listen, stopListener and attach
       // fix the debugger identity and open its control connection; amdp
@@ -83,8 +87,8 @@ export function compactDebugEntries(): HandlerEntry[] {
         ),
       ],
     },
-    defineTool(HandlerDebugStep_Tool, handleHandlerDebugStep),
-    defineTool(HandlerDebugMaintain_Tool, handleHandlerDebugMaintain),
+    defineOutOfFlowTool(HandlerDebugStep_Tool, handleHandlerDebugStep),
+    defineOutOfFlowTool(HandlerDebugMaintain_Tool, handleHandlerDebugMaintain),
   ]);
 }
 
@@ -104,7 +108,7 @@ export class CompactDebugHandlersGroup extends BaseHandlerGroup {
 export function compactDebugBatchEntries(): HandlerEntry[] {
   return excludedFromScripts('debugger', [
     {
-      ...defineTool(HandlerDebugBatch_Tool, handleHandlerDebugBatch),
+      ...defineOutOfFlowTool(HandlerDebugBatch_Tool, handleHandlerDebugBatch),
       // begin starts the instance's debugger batch recording.
       createsState: stateCreatingCalls(HandlerDebugBatch_Tool, 'action', [
         'begin',

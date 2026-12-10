@@ -19,6 +19,7 @@ import { AuthRefusedError } from '@mcp-abap-adt/connection';
 import { handleDebugStartListener } from '../../../handlers/debugger/debug/handleDebugStartListener';
 import { handleDebugStop } from '../../../handlers/debugger/debug/handleDebugStop';
 import { AmdpSession } from '../../../lib/debugger/AmdpSession';
+import { outOfFlowContext } from '../../../lib/debugger/access';
 import { DebuggerInstance } from '../../../lib/debugger/DebuggerInstance';
 import { DebugSession } from '../../../lib/debugger/DebugSession';
 import { InstanceState } from '../../../lib/state/InstanceState';
@@ -101,7 +102,7 @@ describe("the debugger stop's second stopListener refused by the credential", ()
 
   it('DebugStop ends stopped, sends nothing more, asks the credential nothing more, holds nothing', async () => {
     const { world, credential, dbg, context } = install();
-    const started = handleDebugStartListener(context as any, {
+    const started = handleDebugStartListener(outOfFlowContext(context as any), {
       breakpoints: [{ statement: 'WRITE' }],
     });
     await until(() => world.polls.length === 1);
@@ -145,7 +146,9 @@ describe("the debugger stop's second stopListener refused by the credential", ()
     };
 
     const stopping = track(
-      handleDebugStop(context as any, { state_handle: handle }),
+      handleDebugStop(outOfFlowContext(context as any), {
+        state_handle: handle,
+      }),
     );
     await runAllTimersAsync();
     assert.ok(stopping.settled);

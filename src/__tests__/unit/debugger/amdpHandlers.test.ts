@@ -8,6 +8,10 @@ import { handleAmdpDebugStep } from '../../../handlers/debugger/debug/handleAmdp
 import { handleAmdpDebugStop } from '../../../handlers/debugger/debug/handleAmdpDebugStop';
 import { handleAmdpDebugWait } from '../../../handlers/debugger/debug/handleAmdpDebugWait';
 import { AmdpSession } from '../../../lib/debugger/AmdpSession';
+import {
+  outOfFlowContext,
+  outOfFlowHandler,
+} from '../../../lib/debugger/access';
 import { DebuggerInstance } from '../../../lib/debugger/DebuggerInstance';
 import { DebugHandlersGroup } from '../../../lib/handlers/groups/DebugHandlersGroup';
 import { InstanceState } from '../../../lib/state/InstanceState';
@@ -120,7 +124,7 @@ describe('AMDP debugger handlers', () => {
   it('start passes stop_existing, the breakpoints and the run, and answers the handle', async () => {
     const f = fakeAmdp();
     const { context, state } = install(f.amdp);
-    const r: any = await handleAmdpDebugStart(context, {
+    const r: any = await handleAmdpDebugStart(outOfFlowContext(context), {
       stop_existing: true,
       breakpoints: [{ class_name: 'zcl_a', line: 14 }],
       run: { kind: 'class', name: 'zcl_a' },
@@ -148,7 +152,7 @@ describe('AMDP debugger handlers', () => {
       throw new Error('socket hang up; not undone: stop: not stopped');
     };
     const { context, state } = install(f.amdp);
-    const r: any = await handleAmdpDebugStart(context, {
+    const r: any = await handleAmdpDebugStart(outOfFlowContext(context), {
       breakpoints: [{ class_name: 'zcl_a', line: 14 }],
     });
     assert.equal(r.isError, true);
@@ -164,9 +168,12 @@ describe('AMDP debugger handlers', () => {
       throw new Error('socket hang up');
     };
     const other = install(g.amdp);
-    const r2: any = await handleAmdpDebugStart(other.context, {
-      breakpoints: [{ class_name: 'zcl_a', line: 14 }],
-    });
+    const r2: any = await handleAmdpDebugStart(
+      outOfFlowContext(other.context),
+      {
+        breakpoints: [{ class_name: 'zcl_a', line: 14 }],
+      },
+    );
     assert.equal(r2.isError, true);
     assert.equal(r2.content.length, 1);
   });
@@ -174,7 +181,7 @@ describe('AMDP debugger handlers', () => {
   it('start without stop_existing does not stop an existing one', async () => {
     const f = fakeAmdp();
     const { context } = install(f.amdp);
-    await handleAmdpDebugStart(context, {
+    await handleAmdpDebugStart(outOfFlowContext(context), {
       breakpoints: [{ class_name: 'ZCL_A', line: 1 }],
     });
     assert.equal((f.calls[0][1] as any).stopExisting, false);
@@ -183,10 +190,13 @@ describe('AMDP debugger handlers', () => {
   it('set breakpoints replaces the list on the session', async () => {
     const f = fakeAmdp();
     const { context, state } = install(f.amdp);
-    const r: any = await handleAmdpDebugSetBreakpoints(context, {
-      state_handle: state.handle,
-      breakpoints: [{ class_name: 'ZCL_A', line: 20 }],
-    });
+    const r: any = await handleAmdpDebugSetBreakpoints(
+      outOfFlowContext(context),
+      {
+        state_handle: state.handle,
+        breakpoints: [{ class_name: 'ZCL_A', line: 20 }],
+      },
+    );
     assert.deepStrictEqual(f.calls, [
       ['setBreakpoints', [{ class_name: 'ZCL_A', line: 20 }]],
     ]);
@@ -198,11 +208,13 @@ describe('AMDP debugger handlers', () => {
   it('wait passes hold_seconds (10 by default); terse events keep the ids that tell them apart', async () => {
     const f = fakeAmdp();
     const { context, state } = install(f.amdp);
-    const r: any = await handleAmdpDebugWait(context, {
+    const r: any = await handleAmdpDebugWait(outOfFlowContext(context), {
       state_handle: state.handle,
       hold_seconds: 3,
     });
-    await handleAmdpDebugWait(context, { state_handle: state.handle });
+    await handleAmdpDebugWait(outOfFlowContext(context), {
+      state_handle: state.handle,
+    });
     assert.deepStrictEqual(f.calls, [
       ['wait', 3],
       ['wait', 10],
@@ -224,11 +236,11 @@ describe('AMDP debugger handlers', () => {
   it('step passes over and continue', async () => {
     const f = fakeAmdp();
     const { context, state } = install(f.amdp);
-    const a: any = await handleAmdpDebugStep(context, {
+    const a: any = await handleAmdpDebugStep(outOfFlowContext(context), {
       state_handle: state.handle,
       action: 'over',
     });
-    await handleAmdpDebugStep(context, {
+    await handleAmdpDebugStep(outOfFlowContext(context), {
       state_handle: state.handle,
       action: 'continue',
     });
@@ -242,13 +254,13 @@ describe('AMDP debugger handlers', () => {
   it('get table passes the variable and the query; a blank variable is an error', async () => {
     const f = fakeAmdp();
     const { context, state } = install(f.amdp);
-    const r: any = await handleAmdpDebugGetTable(context, {
+    const r: any = await handleAmdpDebugGetTable(outOfFlowContext(context), {
       state_handle: state.handle,
       variable: 'lt_x',
       query: 'SELECT 1 FROM :lt_x',
       row_number: 5,
     });
-    await handleAmdpDebugGetTable(context, {
+    await handleAmdpDebugGetTable(outOfFlowContext(context), {
       state_handle: state.handle,
       variable: 'lt_x',
       row_number: 5,
@@ -259,7 +271,7 @@ describe('AMDP debugger handlers', () => {
     ]);
     assert.deepStrictEqual(json(r), [{ A: '1' }]);
     for (const variable of ['', '  ']) {
-      const e: any = await handleAmdpDebugGetTable(context, {
+      const e: any = await handleAmdpDebugGetTable(outOfFlowContext(context), {
         state_handle: state.handle,
         variable,
         row_number: 5,
@@ -272,7 +284,7 @@ describe('AMDP debugger handlers', () => {
   it('cancel cancels the debuggee', async () => {
     const f = fakeAmdp();
     const { context, state } = install(f.amdp);
-    const r: any = await handleAmdpDebugCancel(context, {
+    const r: any = await handleAmdpDebugCancel(outOfFlowContext(context), {
       state_handle: state.handle,
     });
     assert.deepStrictEqual(f.calls, [['cancel']]);
@@ -290,12 +302,12 @@ describe('AMDP debugger handlers', () => {
       breakpoints: [{ class_name: 'ZCL_A', line: 1 }],
     };
     for (const h of [
-      handleAmdpDebugSetBreakpoints,
-      handleAmdpDebugWait,
-      handleAmdpDebugStep,
-      handleAmdpDebugGetTable,
-      handleAmdpDebugCancel,
-      handleAmdpDebugStop,
+      outOfFlowHandler(handleAmdpDebugSetBreakpoints),
+      outOfFlowHandler(handleAmdpDebugWait),
+      outOfFlowHandler(handleAmdpDebugStep),
+      outOfFlowHandler(handleAmdpDebugGetTable),
+      outOfFlowHandler(handleAmdpDebugCancel),
+      outOfFlowHandler(handleAmdpDebugStop),
     ]) {
       const r: any = await h(context, args);
       assert.equal(r.isError, true);
@@ -309,7 +321,9 @@ describe('AMDP debugger handlers', () => {
       const f = fakeAmdp();
       const { context, state } = install(f.amdp, abapHolds);
       const old = state.handle;
-      await handleAmdpDebugStop(context, { state_handle: old });
+      await handleAmdpDebugStop(outOfFlowContext(context), {
+        state_handle: old,
+      });
       assert.deepStrictEqual(f.calls, [['stop']]);
       assert.equal(state.handle === old, abapHolds);
     }
@@ -332,7 +346,11 @@ describe('AMDP debugger handlers', () => {
     });
     state.attach(instance);
     const r: any = await handleAmdpDebugStep(
-      { connection: {}, state, debugger: () => instance } as any,
+      outOfFlowContext({
+        connection: {},
+        state,
+        debugger: () => instance,
+      } as any),
       { state_handle: state.handle, action: 'over' },
     );
     assert.equal(r.isError, true);

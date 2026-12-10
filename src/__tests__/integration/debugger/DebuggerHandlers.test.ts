@@ -77,6 +77,7 @@ import type { HandlerContext } from '../../../handlers/interfaces';
 import { createAdtClient } from '../../../lib/clients';
 import { credentialFromSapConfig } from '../../../lib/credentialSources';
 import { AmdpSession } from '../../../lib/debugger/AmdpSession';
+import { outOfFlowHandler } from '../../../lib/debugger/access';
 import { DebuggerInstance } from '../../../lib/debugger/DebuggerInstance';
 import {
   DEBUGGEE_KEPT_WORDS,
@@ -211,24 +212,24 @@ interface Answer {
 }
 
 const HANDLERS: Record<string, (ctx: HandlerContext, args: any) => any> = {
-  DebugStartListener: handleDebugStartListener,
-  DebugTakeOverListener: handleDebugTakeOverListener,
-  DebugWait: handleDebugWait,
-  DebugGetStack: handleDebugGetStack,
-  DebugGetVariables: handleDebugGetVariables,
-  DebugStep: handleDebugStep,
-  DebugStepToLine: handleDebugStepToLine,
-  DebugSetBreakpoints: handleDebugSetBreakpoints,
-  DebugSetSettings: handleDebugSetSettings,
-  DebugStop: handleDebugStop,
-  DebugGetMemorySizes: handleDebugGetMemorySizes,
-  DebugCreateMemorySnapshot: handleDebugCreateMemorySnapshot,
+  DebugStartListener: outOfFlowHandler(handleDebugStartListener),
+  DebugTakeOverListener: outOfFlowHandler(handleDebugTakeOverListener),
+  DebugWait: outOfFlowHandler(handleDebugWait),
+  DebugGetStack: outOfFlowHandler(handleDebugGetStack),
+  DebugGetVariables: outOfFlowHandler(handleDebugGetVariables),
+  DebugStep: outOfFlowHandler(handleDebugStep),
+  DebugStepToLine: outOfFlowHandler(handleDebugStepToLine),
+  DebugSetBreakpoints: outOfFlowHandler(handleDebugSetBreakpoints),
+  DebugSetSettings: outOfFlowHandler(handleDebugSetSettings),
+  DebugStop: outOfFlowHandler(handleDebugStop),
+  DebugGetMemorySizes: outOfFlowHandler(handleDebugGetMemorySizes),
+  DebugCreateMemorySnapshot: outOfFlowHandler(handleDebugCreateMemorySnapshot),
   MemorySnapshotList: handleMemorySnapshotList,
-  AmdpDebugStart: handleAmdpDebugStart,
-  AmdpDebugWait: handleAmdpDebugWait,
-  AmdpDebugStep: handleAmdpDebugStep,
-  AmdpDebugGetTable: handleAmdpDebugGetTable,
-  AmdpDebugStop: handleAmdpDebugStop,
+  AmdpDebugStart: outOfFlowHandler(handleAmdpDebugStart),
+  AmdpDebugWait: outOfFlowHandler(handleAmdpDebugWait),
+  AmdpDebugStep: outOfFlowHandler(handleAmdpDebugStep),
+  AmdpDebugGetTable: outOfFlowHandler(handleAmdpDebugGetTable),
+  AmdpDebugStop: outOfFlowHandler(handleAmdpDebugStop),
   CreateClass: handleCreateClass,
   UpdateClass: handleUpdateClass,
   DeleteClass: handleDeleteClass,

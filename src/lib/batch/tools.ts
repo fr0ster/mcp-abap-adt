@@ -24,7 +24,11 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { HandlerContext } from '../../handlers/interfaces';
 import type { McpResult } from '../answer';
 import { ServerRefusal } from '../auth/serverRefusal';
-import { requireDebugger } from '../debugger/access';
+import {
+  type ContextWithoutConnection,
+  type OutOfFlowContext,
+  requireDebugger,
+} from '../debugger/access';
 import { DebugStateError } from '../debugger/DebugSession';
 import { thrownAs } from '../thrownValue';
 import { type AnswersAsk, batchAnswersAnswer, readAnswers } from './answers';
@@ -34,7 +38,7 @@ import type { InstanceBatch, OpenBatch } from './InstanceBatch';
 import { LateBoundConnection } from './lateBound';
 
 /** The instance's owner; refused `batch_mode_unavailable` where the host gave none. */
-function ownerOf(context: HandlerContext): InstanceBatch {
+function ownerOf(context: ContextWithoutConnection): InstanceBatch {
   const owner = context.batch;
   if (owner === undefined) throw new ServerRefusal('batch_mode_unavailable');
   return owner;
@@ -87,7 +91,7 @@ export async function endBatch(context: HandlerContext): Promise<McpResult> {
  * (`batch_mode_on` / `batch_mode_other`) and with neither stop held.
  */
 export async function beginDebugBatch(
-  context: HandlerContext,
+  context: OutOfFlowContext,
 ): Promise<McpResult> {
   const owner = ownerOf(context);
   owner.refuseBegin('debugger');
@@ -124,7 +128,7 @@ export async function beginDebugBatch(
 
 /** `DebugBatchEnd`: the open debugger batch executed on the connection it was opened on. */
 export async function endDebugBatch(
-  context: HandlerContext,
+  context: ContextWithoutConnection,
 ): Promise<McpResult> {
   const owner = ownerOf(context);
   const open = openBatchOf(owner, 'debugger');
@@ -133,7 +137,7 @@ export async function endDebugBatch(
 
 /** The answers read: the last batch's numbers, each answered when read. */
 export async function answersOf(
-  context: HandlerContext,
+  context: ContextWithoutConnection,
   ask: AnswersAsk,
 ): Promise<McpResult> {
   return batchAnswersAnswer(await readAnswers(ownerOf(context), ask));

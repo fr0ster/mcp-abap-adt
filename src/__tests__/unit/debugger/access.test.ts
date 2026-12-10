@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { requireDebugger } from '../../../lib/debugger/access';
+import {
+  outOfFlowContext,
+  requireDebugger,
+} from '../../../lib/debugger/access';
 import { DebuggerInstance } from '../../../lib/debugger/DebuggerInstance';
 import { DebugCleanupError } from '../../../lib/debugger/DebugSession';
 import {
@@ -37,22 +40,39 @@ function ctx(holds: boolean) {
 describe('requireDebugger', () => {
   it('create gives the debugger, whatever the state holds', () => {
     const { context, dbg } = ctx(false);
-    assert.equal(requireDebugger(context, {}, { create: 'abap' }), dbg);
+    assert.equal(
+      requireDebugger(outOfFlowContext(context), {}, { create: 'abap' }),
+      dbg,
+    );
   });
   it('use wants this instance handle with state held', () => {
     const { context, state, dbg } = ctx(true);
     assert.equal(
-      requireDebugger(context, { state_handle: state.handle }, 'use'),
+      requireDebugger(
+        outOfFlowContext(context),
+        { state_handle: state.handle },
+        'use',
+      ),
       dbg,
     );
     assertThrows(
-      () => requireDebugger(context, { state_handle: 'F'.repeat(32) }, 'use'),
+      () =>
+        requireDebugger(
+          outOfFlowContext(context),
+          { state_handle: 'F'.repeat(32) },
+          'use',
+        ),
       StateUnavailableError,
     );
   });
   it('a server instance without state or debugger refuses plainly', () => {
     assertThrows(
-      () => requireDebugger({ connection: {} as any }, {}, { create: 'abap' }),
+      () =>
+        requireDebugger(
+          outOfFlowContext({ connection: {} as any }),
+          {},
+          { create: 'abap' },
+        ),
       /debugging is not served/,
     );
   });
@@ -65,7 +85,10 @@ describe('requireDebugger', () => {
     const dbg = new DebuggerInstance({ abap, amdp });
     state.attach(dbg);
     const context = { connection: {} as any, state, debugger: () => dbg };
-    assert.equal(requireDebugger(context, {}, { create: 'amdp' }), dbg);
+    assert.equal(
+      requireDebugger(outOfFlowContext(context), {}, { create: 'amdp' }),
+      dbg,
+    );
     assert.ok(
       abapBind.mock.calls.some((c) =>
         isDeepStrictEqual(c.arguments, [context]),
@@ -81,7 +104,7 @@ describe('requireDebugger', () => {
     const { context } = ctx(true);
     const answers = ['0'.repeat(32), ''].map((h) => {
       try {
-        requireDebugger(context, { state_handle: h }, 'use');
+        requireDebugger(outOfFlowContext(context), { state_handle: h }, 'use');
         return 'served';
       } catch (e) {
         return (e as Error).message;

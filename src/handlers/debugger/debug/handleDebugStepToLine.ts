@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { OutOfFlowContext } from '../../../lib/debugger/access';
 // src/handlers/debugger/debug/handleDebugStepToLine.ts
 import {
   debugBatchRecorder,
@@ -18,7 +19,6 @@ import {
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
-import type { HandlerContext } from '../../interfaces';
 
 export const TOOL_DEFINITION = {
   name: 'DebugStepToLine',
@@ -48,7 +48,7 @@ export const TOOL_DEFINITION = {
 } as const;
 
 export async function handleDebugStepToLine(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: z.output<typeof TOOL_DEFINITION.inputSchema>,
 ) {
   const method = args.mode === 'jump' ? 'stepJumpToLine' : 'stepRunToLine';

@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { OutOfFlowContext } from '../../../lib/debugger/access';
 // src/handlers/debugger/debug/handleDebugStep.ts
 import {
   debugBatchRecorder,
@@ -13,7 +14,6 @@ import { STATE_HANDLE_PROPERTY } from '../../../lib/debugger/schemas';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
-import type { HandlerContext } from '../../interfaces';
 
 export const TOOL_DEFINITION = {
   name: 'DebugStep',
@@ -52,7 +52,7 @@ const STEPS = {
 } as const;
 
 export async function handleDebugStep(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: z.output<typeof TOOL_DEFINITION.inputSchema>,
 ) {
   const recorder = debugBatchRecorder(context);

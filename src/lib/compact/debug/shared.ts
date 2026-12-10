@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import type { McpResult } from '../../answer';
-import type { DebugExtra } from '../../debugger/access';
+import type { DebugExtra, OutOfFlowContext } from '../../debugger/access';
 import {
   type DebuggerInstance,
   type DebugView,
@@ -8,7 +8,6 @@ import {
   type OnceIdentity,
   requireDebugger,
 } from '../../debugger/index';
-import type { HandlerContext } from '../../handlers/index';
 import type { DetailArgs } from '../../strategies/detail';
 
 /**
@@ -54,7 +53,7 @@ export const IDENTITY_PROPERTIES = {
 
 /** A call of one kind is refused while the instance holds the other. */
 export function refuseOtherKind(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   wanted: DebugKind,
 ): void {
   const held = context.debugger?.();
@@ -73,7 +72,7 @@ export function refuseOtherKind(
  * checked as on every other call.
  */
 export function debuggerFor(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: { state_handle?: string | undefined },
   kind: DebugKind,
   opens: boolean,
@@ -115,7 +114,7 @@ export function identityOf(args: {
 }
 
 /** The handle while the state holds something, and the ABAP identity once fixed. */
-function heldExtra(context: HandlerContext): DebugExtra {
+function heldExtra(context: OutOfFlowContext): DebugExtra {
   if (!context.state?.holdsState()) return {};
   const identity = context.debugger?.().abap.currentIdentity();
   return {
@@ -146,7 +145,7 @@ export function needed<T>(value: T | undefined, what: string): T {
  * request, or failed, is the tool error.
  */
 export function onceAnswer<T, P = T>(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: { state_handle?: string | undefined } & DetailArgs,
   kind: DebugKind,
   opens: boolean,
@@ -184,7 +183,7 @@ export function refuseOperation(
  * nothing is held.
  */
 export function endAnswer(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: { state_handle?: string | undefined } & DetailArgs,
 ): Promise<McpResult> {
   return debugAnswer(

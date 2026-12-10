@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { OutOfFlowContext } from '../../debugger/access';
 import {
   debugBatchRecorder,
   placeOf,
@@ -14,7 +15,6 @@ import {
   pairsPurpose,
   toolDescription,
 } from '../../description/index';
-import type { HandlerContext } from '../../handlers/index';
 import { listedValues } from '../../handlers/listedValues';
 import { DETAIL_SHAPE } from '../../strategies/detail';
 import { either, textsOf } from '../memberTexts';
@@ -203,7 +203,7 @@ function newValueOf(value: string | undefined): string {
 }
 
 export async function handleHandlerDebugMaintain(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: Args,
 ) {
   const op = args.operation;

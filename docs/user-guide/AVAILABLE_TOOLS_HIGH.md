@@ -2490,7 +2490,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.
 - `script` (string, optional) - The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.
-- `script_uri` (string, optional) - The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them), or of an operator script (mcp-abap://scripts/<name>.js). Supply either script or script_uri.
+- `script_uri` (string, optional) - The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them), or another script URI the server's store reads. Supply either script or script_uri.
 
 ---
 
@@ -3671,4 +3671,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio or SSE binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-10*

@@ -5,6 +5,24 @@
  * `MCP_SCRIPT_DIR`. Nothing expires and nothing is counted: the one bound is
  * the size of one resource's text.
  *
+ * ## The scopes (`standaloneResourceStore`)
+ *
+ * - A **session** resource lives in memory under the session key: every
+ *   `transfer`, and a `script` or `checkpoint` where no directory is
+ *   configured or the write asks for `session`. It ends by its discard or
+ *   by its session's end (`endSession`).
+ * - A **global** resource is a `script` or `checkpoint` on disk, where the
+ *   operator configured a directory: every caller of the server reads,
+ *   lists and discards it, from any long session, and with no session at
+ *   all.
+ * - An **operator** script (`mcp-abap://scripts/<name>.js`) is read only;
+ *   it is neither listed nor discarded, and no write reaches its catalog.
+ *
+ * The store offers `session`, and `global` where a directory is
+ * configured: WriteResource shows them as its `scope` argument. A call
+ * outside a long session (no key) reaches the global resources and the
+ * operator scripts only.
+ *
  * ## The global directory: start and confinement (spec §3.4)
  *
  * At construction the configured directory and its `scripts/` and
@@ -66,13 +84,15 @@ import {
   mimeTypeOf,
   OPERATOR_SCRIPT_URI_PREFIX,
   RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
+  RESOURCE_KINDS,
   RESOURCE_URI_LENGTH,
   RESOURCE_URI_PREFIX,
   type ResourceInput,
   type ResourceKind,
   type ResourceRecord,
   type ResourceReference,
-  type ResourceScope,
+  type ResourceRefused,
+  type ResourceScopeInfo,
   type ResourceTooLarge,
   recordMaxBytes,
   resourceInputProblem,
@@ -115,7 +135,10 @@ function admitted(
     : undefined;
 }
 
-function newRecord(input: ResourceInput, scope: ResourceScope): ResourceRecord {
+function newRecord(
+  input: ResourceInput,
+  scope: 'session' | 'global',
+): ResourceRecord {
   return {
     uri: RESOURCE_URI_PREFIX + randomBytes(16).toString('hex'),
     kind: input.kind,
@@ -644,13 +667,31 @@ export interface StandaloneResourceStoreOptions extends ResourceStoreOptions {
   readonly scriptDirectory?: string | undefined;
 }
 
+/** The scope of the session's resources, in memory: every kind. */
+export const SESSION_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
+  name: 'session',
+  description:
+    'kept for this long session only, until it is discarded or the session ends; any kind; without scope, every transfer, and a script or checkpoint where the server keeps no global resources',
+  kinds: RESOURCE_KINDS,
+});
+
+/** The scope of the global resources, on disk where a directory is configured. */
+export const GLOBAL_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
+  name: 'global',
+  description:
+    'kept on the server for every caller, from any session, until it is discarded; script and checkpoint only; without scope, every script and checkpoint',
+  kinds: Object.freeze(['script', 'checkpoint'] as const),
+});
+
 /**
  * The launchers' store: transfers — and scripts and checkpoints where no
  * directory is configured — are session resources in memory; scripts and
  * checkpoints are global on disk where one is; operator scripts are read
- * from their catalog. Throws `ResourceDirectoryRefusal` when the configured
- * directory cannot be used, and in `resourceMaxMbRefusal`'s words for a
- * bound out of range.
+ * from their catalog. It offers `session`, and `global` where a directory
+ * is configured; a write naming one goes there, and a write naming another
+ * scope, or a kind its scope does not take, is refused (`ResourceRefused`).
+ * Throws `ResourceDirectoryRefusal` when the configured directory cannot be
+ * used, and in `resourceMaxMbRefusal`'s words for a bound out of range.
  */
 export function standaloneResourceStore(
   options: StandaloneResourceStoreOptions = {},
@@ -666,11 +707,32 @@ export function standaloneResourceStore(
     : undefined;
   const isOperatorScript = (uri: string) =>
     uri.startsWith(OPERATOR_SCRIPT_URI_PREFIX);
+  const scopes: readonly ResourceScopeInfo[] = Object.freeze(
+    files === undefined
+      ? [SESSION_RESOURCE_SCOPE]
+      : [SESSION_RESOURCE_SCOPE, GLOBAL_RESOURCE_SCOPE],
+  );
   return {
-    write: (key, input) =>
-      files !== undefined && input.kind !== 'transfer'
+    scopes,
+    write: async (
+      key,
+      input,
+    ): Promise<ResourceReference | ResourceTooLarge | ResourceRefused> => {
+      const asked = input.scope;
+      if (asked === undefined) {
+        // No scope asked for: by kind, as before scopes were offered.
+        return files !== undefined && input.kind !== 'transfer'
+          ? files.write(input)
+          : memory.write(key, input);
+      }
+      const scope = scopes.find((offered) => offered.name === asked);
+      if (scope === undefined || !scope.kinds.includes(input.kind)) {
+        return { refused: 'scope', scope: asked };
+      }
+      return files !== undefined && scope === GLOBAL_RESOURCE_SCOPE
         ? files.write(input)
-        : memory.write(key, input),
+        : memory.write(key, input);
+    },
     read: async (key, uri) => {
       if (isOperatorScript(uri)) {
         return namedDirectory === undefined

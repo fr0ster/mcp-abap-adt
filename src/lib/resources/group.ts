@@ -4,7 +4,12 @@ import { ServerRefusal } from '../auth/serverRefusal.js';
 import { purpose, toolDescription } from '../description/index.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
-import { RESOURCE_KINDS, type ResourceReference } from './index.js';
+import {
+  RESOURCE_KINDS,
+  type ResourceInput,
+  type ResourceReference,
+  type ResourceScopeInfo,
+} from './index.js';
 
 export const READ_RESOURCE = 'ReadResource';
 export const WRITE_RESOURCE = 'WriteResource';
@@ -26,18 +31,43 @@ function referenceOf(reference: ResourceReference) {
 }
 
 /**
+ * WriteResource's `scope` description: what the argument is, then each
+ * offered scope's name and the store's words for it.
+ */
+function scopeDescription(scopes: readonly ResourceScopeInfo[]): string {
+  const offered = scopes
+    .map((scope) => `${scope.name}: ${scope.description}`)
+    .join('; ');
+  return `Where the resource is kept; absent, the server chooses. ${offered}`;
+}
+
+/**
  * The four resource tools (spec §4), served under the same names in the
  * full and the compact sets. Each is `read-only` in the access policy — it
  * changes no SAP object —, `connectionless` (no SAP connection is opened,
  * no SAP user resolved) and callable from a script (`scriptResource`).
- * Each reaches the store through the call's key-bound port: a session
- * resource of the caller's long session, every global one, and (reading
- * only) an operator script. Outside a long session (Streamable HTTP without
- * a `state_handle`) a read reaches global resources and operator scripts, a
- * list or a discard global resources; a write needs a long session.
+ * Each reaches the store through the call's key-bound port; what a call
+ * reaches is the store's to decide. Outside a long session (Streamable HTTP
+ * without a `state_handle`) the store is asked without a key, and a write
+ * is refused: it needs a long session.
+ *
+ * WriteResource shows the scopes the server's store offers (`scopes`, as
+ * `offeredResourceScopes` answers them) as an optional `scope` argument —
+ * the enum of their names, each name's description in the schema — and
+ * passes it to the store as given; none offered: no `scope` argument. The
+ * group routes nothing.
  */
 export class ResourceHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'ResourceHandlers';
+  private readonly scopes: readonly ResourceScopeInfo[];
+
+  constructor(
+    context: HandlerContext,
+    scopes: readonly ResourceScopeInfo[] = [],
+  ) {
+    super(context);
+    this.scopes = scopes;
+  }
 
   getHandlers(): HandlerEntry[] {
     const read = defineTool(
@@ -52,7 +82,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             .string()
             .min(1)
             .describe(
-              'The URI WriteResource or ListResources gave, or an operator script (mcp-abap://scripts/<name>.js).',
+              "The URI WriteResource or ListResources gave, or another URI the server's store reads.",
             ),
         }),
       },
@@ -68,36 +98,56 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         };
       },
     );
-    const write = defineTool(
-      {
-        name: WRITE_RESOURCE,
-        description: toolDescription({
-          tag: 'read-only',
-          purpose: purpose(
-            'Writes text to a resource for later retrieval by URI.',
-          ),
-        }),
-        inputSchema: z.object({
-          kind: z
-            .enum(RESOURCE_KINDS)
-            .default('transfer')
-            .describe(
-              'transfer: data kept for this session only; script (JavaScript, run by its uri as script_uri) or checkpoint (saved results): kept on the server for every caller where its operator configured a resource directory (scope global), else for this session.',
-            ),
-          text: z.string().describe('The text to store.'),
-          mime_type: z
-            .string()
-            .min(1)
-            .max(127)
-            .optional()
-            .describe('The MIME type of the text.'),
-        }),
-      },
-      async (context, input) => {
-        const reference = await port(context).write(input);
-        return { content: [{ type: 'json', json: referenceOf(reference) }] };
-      },
-    );
+    const writeDefinition = {
+      name: WRITE_RESOURCE,
+      description: toolDescription({
+        tag: 'read-only',
+        purpose: purpose(
+          'Writes text to a resource for later retrieval by URI.',
+        ),
+      }),
+    };
+    const writeFields = {
+      kind: z
+        .enum(RESOURCE_KINDS)
+        .default('transfer')
+        .describe(
+          "transfer: data handed between calls; script: JavaScript, run by its uri as script_uri; checkpoint: saved results. Where it is kept is the server's store's.",
+        ),
+      text: z.string().describe('The text to store.'),
+      mime_type: z
+        .string()
+        .min(1)
+        .max(127)
+        .optional()
+        .describe('The MIME type of the text.'),
+    };
+    const written = async (context: HandlerContext, input: ResourceInput) => {
+      const reference = await port(context).write(input);
+      return {
+        content: [{ type: 'json' as const, json: referenceOf(reference) }],
+      };
+    };
+    const [first, ...rest] = this.scopes;
+    const write =
+      first === undefined
+        ? defineTool(
+            { ...writeDefinition, inputSchema: z.object(writeFields) },
+            written,
+          )
+        : defineTool(
+            {
+              ...writeDefinition,
+              inputSchema: z.object({
+                ...writeFields,
+                scope: z
+                  .enum([first.name, ...rest.map((scope) => scope.name)])
+                  .optional()
+                  .describe(scopeDescription(this.scopes)),
+              }),
+            },
+            written,
+          );
     const writeScript = defineTool(
       {
         name: WRITE_SCRIPT,
@@ -128,9 +178,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         name: LIST_RESOURCES,
         description: toolDescription({
           tag: 'read-only',
-          purpose: purpose(
-            "Lists this session's resources and the server's global ones.",
-          ),
+          purpose: purpose('Lists the resources this caller reaches.'),
         }),
         inputSchema: z.object({}),
       },
@@ -148,9 +196,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         name: DISCARD_RESOURCE,
         description: toolDescription({
           tag: 'read-only',
-          purpose: purpose(
-            "Discards a resource of this session or one of the server's global ones.",
-          ),
+          purpose: purpose('Discards a resource this caller reaches.'),
         }),
         inputSchema: z.object({
           uri: z

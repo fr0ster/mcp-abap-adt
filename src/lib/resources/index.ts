@@ -2,18 +2,12 @@
  * The resource store's contract (spec §2.2, §3): what an embedder's store
  * answers, keyed by the long session's key, never by a SAP user.
  *
- * - A **session** resource lives in memory under the session key: every
- *   `transfer`, and a `script` or `checkpoint` where no file store is
- *   configured. It ends by its discard or by its session's end
- *   (`endSession`).
- * - A **global** resource is a `script` or `checkpoint` on disk, where the
- *   operator configured a directory: every caller of the server reads, lists
- *   and discards it, from any long session, and with no session at all.
- * - An **operator** script (`mcp-abap://scripts/<name>.js`) is read only;
- *   it is neither listed nor discarded.
- *
- * Nothing expires and nothing is counted: the one bound is the size of one
- * resource's text (`maxMegabytes`, at least 4 MiB).
+ * The contract names the operations only. Where a resource goes, who
+ * reaches it, how long it is kept and what its URI looks like are each
+ * implementation's: the library routes nothing and parses no URI. A store
+ * may offer scopes (`scopes`), which WriteResource shows the model as its
+ * optional `scope` argument; a write that names one is the store's to
+ * honour or refuse (`ResourceRefused`).
  */
 import '../instance.js';
 import type { SessionKey, SessionScopedStore } from '../state/sessionKeys.js';
@@ -21,11 +15,23 @@ import type { SessionKey, SessionScopedStore } from '../state/sessionKeys.js';
 export const RESOURCE_KINDS = ['transfer', 'script', 'checkpoint'] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
-/** Whose a resource is: the session's, every caller's, or the operator's catalog's. */
+/**
+ * The scope names this project's servers use (`standaloneResourceStore`):
+ * `session`, `global` and `operator`.
+ *
+ * @deprecated A scope is any name a store offers (`IResourceStore.scopes`);
+ * nothing in the library depends on these. Kept as the names our servers
+ * use.
+ */
 export const RESOURCE_SCOPES = ['session', 'global', 'operator'] as const;
+/**
+ * @deprecated A reference's `scope` is a `string`, the store's name; see
+ * `RESOURCE_SCOPES`. Code that assigned `ResourceReference.scope` to this
+ * type needs a `string` (or a check of its own).
+ */
 export type ResourceScope = (typeof RESOURCE_SCOPES)[number];
 
-/** The prefix of a written resource's URI, both scopes; 32 lowercase hex follow it. */
+/** The prefix of a written resource's URI in this project's servers; 32 lowercase hex follow it. */
 export const RESOURCE_URI_PREFIX = 'mcp-abap://resource/';
 /** A written resource's URI: the prefix and 32 lowercase hex characters. */
 export const RESOURCE_URI_LENGTH = RESOURCE_URI_PREFIX.length + 32;
@@ -40,16 +46,29 @@ const MEBIBYTE = 1024 * 1024;
 /** The bound of one resource's text by default, in MiB (spec §3.3, the owner's exception). */
 export const DEFAULT_RESOURCE_MAX_MB = 4;
 
+/** One scope a store offers: what WriteResource shows the model. */
+export interface ResourceScopeInfo {
+  /** A value of WriteResource's `scope` argument. */
+  readonly name: string;
+  /** Its words in the tool's schema. */
+  readonly description: string;
+  /** The kinds a write may name with this scope. */
+  readonly kinds: readonly ResourceKind[];
+}
+
 export interface ResourceInput {
   readonly kind: ResourceKind;
   readonly text: string;
   readonly mime_type?: string | undefined;
+  /** The scope the write asks for; absent: the store decides where it goes. */
+  readonly scope?: string | undefined;
 }
 
 export interface ResourceReference {
   readonly uri: string;
   readonly kind: ResourceKind;
-  readonly scope: ResourceScope;
+  /** The scope the write actually got: a name of the store's. */
+  readonly scope: string;
   readonly mime_type: string;
   readonly bytes: number;
 }
@@ -66,31 +85,116 @@ export interface ResourceTooLarge {
 }
 
 /**
+ * A write refused for its scope. Why — no such scope, the kind is not
+ * taken there, the caller is refused — is the store's and is never stated:
+ * the server answers it in fixed words.
+ */
+export interface ResourceRefused {
+  readonly refused: 'scope';
+  /** The scope the write asked for. */
+  readonly scope: string;
+}
+
+/**
  * The store of resources. Every operation takes the session key the server
- * resolved for the call — `undefined` for a call outside a long session,
- * which reaches the global resources and the operator scripts only. The
- * server calls it through its one port, which refuses a key that is not
- * live; the store trusts the key it is given and keeps no record of ended
- * ones. Under a key, an unknown URI and another session's answer alike: not
- * available.
+ * resolved for the call — `undefined` for a call outside a long session.
+ * The server calls it through its one port, which refuses a key that is
+ * not live; the store trusts the key it is given and keeps no record of
+ * ended ones. What a key reaches, and what a call without one reaches, is
+ * the store's to decide.
  */
 export interface IResourceStore extends SessionScopedStore {
-  /** A new resource: its reference (with its `scope`), or refused for its size. */
+  /**
+   * The scopes this store offers. The library only shows them: as
+   * WriteResource's optional `scope` argument, each name with its
+   * description. Absent or empty: WriteResource has no `scope`. Read once,
+   * when a server is built.
+   */
+  readonly scopes?: readonly ResourceScopeInfo[] | undefined;
+  /**
+   * A new resource: its reference (with the `scope` it got), refused for
+   * its size, or refused for its scope. `input.scope` absent: the store
+   * decides where it goes. A caller reading `maxMegabytes` after
+   * `'refused' in` the answer distinguishes `refused === 'too-large'` from
+   * `refused === 'scope'` first.
+   */
   write(
     key: SessionKey,
     input: ResourceInput,
-  ): Promise<ResourceReference | ResourceTooLarge>;
+  ): Promise<ResourceReference | ResourceTooLarge | ResourceRefused>;
   /** The record at `uri` the caller reaches; `undefined` when none is available. */
   read(
     key: SessionKey | undefined,
     uri: string,
   ): Promise<ResourceRecord | undefined>;
-  /** The key's session resources and every global one (no operator script). */
+  /** The resources the caller reaches. */
   list(key: SessionKey | undefined): Promise<readonly ResourceReference[]>;
-  /** Whether a resource the caller reaches at `uri` was discarded (a global one by any caller). */
+  /** Whether a resource the caller reaches at `uri` was discarded. */
   discard(key: SessionKey | undefined, uri: string): Promise<boolean>;
-  /** Every session resource of `key` dropped; globals untouched. */
+  /** The session of `key` ended: what the store kept for it alone may go. */
   endSession(key: SessionKey): Promise<void>;
+}
+
+/** The words a server is refused in when its store offers a malformed set of scopes. */
+export const RESOURCE_SCOPES_REFUSAL_WORDS =
+  "the resource store's scopes must be a list of distinct non-empty string names, each with a string description and kinds among transfer, script and checkpoint";
+
+/**
+ * The scopes `store` offers, read once and checked for what WriteResource's
+ * schema needs — the store is an embedder's value, outside the schema: a
+ * list; each name a non-empty string, distinct; each description a string;
+ * each kind one of `RESOURCE_KINDS`. No other rule on names. A frozen copy;
+ * `[]` when none is offered. Throws a `TypeError` in
+ * `RESOURCE_SCOPES_REFUSAL_WORDS` for a malformed set.
+ */
+export function offeredResourceScopes(
+  store: IResourceStore,
+): readonly ResourceScopeInfo[] {
+  const offered: unknown = store.scopes;
+  if (offered === undefined) return Object.freeze([]);
+  if (!Array.isArray(offered)) {
+    throw new TypeError(RESOURCE_SCOPES_REFUSAL_WORDS);
+  }
+  const entries: readonly unknown[] = offered;
+  const names = new Set<string>();
+  const scopes: ResourceScopeInfo[] = [];
+  for (const entry of entries) {
+    const scope = scopeInfoOf(entry);
+    if (scope === undefined || names.has(scope.name)) {
+      throw new TypeError(RESOURCE_SCOPES_REFUSAL_WORDS);
+    }
+    names.add(scope.name);
+    scopes.push(scope);
+  }
+  return Object.freeze(scopes);
+}
+
+/** One offered scope, copied, when its fields are what the schema needs. */
+function scopeInfoOf(entry: unknown): ResourceScopeInfo | undefined {
+  if (typeof entry !== 'object' || entry === null) return undefined;
+  const name: unknown = Reflect.get(entry, 'name');
+  const description: unknown = Reflect.get(entry, 'description');
+  const kinds: unknown = Reflect.get(entry, 'kinds');
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    typeof description !== 'string' ||
+    !Array.isArray(kinds)
+  ) {
+    return undefined;
+  }
+  const listed: readonly unknown[] = kinds;
+  const taken: ResourceKind[] = [];
+  for (const kind of listed) {
+    const known = RESOURCE_KINDS.find((candidate) => candidate === kind);
+    if (known === undefined) return undefined;
+    taken.push(known);
+  }
+  return Object.freeze({
+    name,
+    description,
+    kinds: Object.freeze(taken),
+  });
 }
 
 /**

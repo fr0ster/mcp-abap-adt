@@ -33,6 +33,7 @@ import {
   RESOURCE_MAX_MB_LIMIT,
   type ResourceInput,
   type ResourceReference,
+  type ResourceRefused,
   type ResourceTooLarge,
   recordMaxBytes,
   resourceMaxMbRefusal,
@@ -40,9 +41,11 @@ import {
 import { LiveSessionKeys, type SessionKey } from '@mcp-abap-adt/lib/state';
 import {
   FileResourceStore,
+  GLOBAL_RESOURCE_SCOPE,
   MemoryResourceStore,
   RESOURCE_DIRECTORY_REFUSAL_WORDS,
   ResourceDirectoryRefusal,
+  SESSION_RESOURCE_SCOPE,
   standaloneResourceStore,
 } from '../../resourceStore.js';
 
@@ -54,7 +57,7 @@ const alice: SessionKey = keys.begin();
 const bob: SessionKey = keys.begin();
 
 function written(
-  answer: ResourceReference | ResourceTooLarge,
+  answer: ResourceReference | ResourceTooLarge | ResourceRefused,
 ): ResourceReference {
   assert.ok(!('refused' in answer), 'the write was refused');
   return answer;
@@ -677,5 +680,103 @@ describe('operator scripts (MCP_SCRIPT_DIR)', () => {
         undefined,
       );
     }
+  });
+});
+
+describe('scopes (#474): session, and global where a directory is configured', () => {
+  it('offers session alone without a directory, session and global with one; the memory store offers none', () => {
+    assert.deepEqual(standaloneResourceStore().scopes, [
+      SESSION_RESOURCE_SCOPE,
+    ]);
+    assert.deepEqual(
+      standaloneResourceStore({ directory: join(root, 'dir') }).scopes,
+      [SESSION_RESOURCE_SCOPE, GLOBAL_RESOURCE_SCOPE],
+    );
+    assert.deepEqual(SESSION_RESOURCE_SCOPE.kinds, [
+      'transfer',
+      'script',
+      'checkpoint',
+    ]);
+    assert.deepEqual(GLOBAL_RESOURCE_SCOPE.kinds, ['script', 'checkpoint']);
+    const memory: IResourceStore = new MemoryResourceStore();
+    assert.equal(memory.scopes, undefined);
+  });
+
+  it('without scope: by kind, as before — a transfer in the session, a script and a checkpoint global', async () => {
+    const store = standaloneResourceStore({ directory: join(root, 'dir') });
+    for (const [kind, scope] of [
+      ['transfer', 'session'],
+      ['script', 'global'],
+      ['checkpoint', 'global'],
+    ] as const) {
+      assert.equal(
+        written(await store.write(alice, { kind, text: 'x' })).scope,
+        scope,
+      );
+    }
+    const memoryOnly = standaloneResourceStore();
+    assert.equal(
+      written(await memoryOnly.write(alice, { kind: 'script', text: 'x' }))
+        .scope,
+      'session',
+    );
+  });
+
+  it('with scope: session keeps a script in the session, global keeps a checkpoint on disk', async () => {
+    const directory = join(root, 'dir');
+    const store = standaloneResourceStore({ directory });
+    const session = written(
+      await store.write(alice, { kind: 'script', text: 's', scope: 'session' }),
+    );
+    assert.equal(session.scope, 'session');
+    assert.equal((await store.read(alice, session.uri))?.text, 's');
+    assert.equal(await store.read(bob, session.uri), undefined);
+    assert.deepEqual(await readdir(join(directory, 'scripts')), []);
+
+    const global = written(
+      await store.write(alice, {
+        kind: 'checkpoint',
+        text: 'g',
+        scope: 'global',
+      }),
+    );
+    assert.equal(global.scope, 'global');
+    assert.equal((await store.read(bob, global.uri))?.text, 'g');
+    assert.deepEqual(await readdir(join(directory, 'checkpoints')), [
+      `${idOf(global.uri)}.json`,
+    ]);
+  });
+
+  it('refused: global without a directory, a transfer into global, an unknown scope — nothing kept', async () => {
+    const memoryOnly = standaloneResourceStore();
+    assert.deepEqual(
+      await memoryOnly.write(alice, {
+        kind: 'script',
+        text: 'x',
+        scope: 'global',
+      }),
+      { refused: 'scope', scope: 'global' },
+    );
+    assert.deepEqual(await memoryOnly.list(alice), []);
+
+    const directory = join(root, 'dir');
+    const store = standaloneResourceStore({ directory });
+    assert.deepEqual(
+      await store.write(alice, {
+        kind: 'transfer',
+        text: 'x',
+        scope: 'global',
+      }),
+      { refused: 'scope', scope: 'global' },
+    );
+    for (const scope of ['operator', 'user', '']) {
+      assert.deepEqual(
+        await store.write(alice, { kind: 'script', text: 'x', scope }),
+        { refused: 'scope', scope },
+      );
+    }
+    assert.deepEqual(await store.list(alice), []);
+    assert.deepEqual(await readdir(join(directory, 'scripts')), []);
+    assert.deepEqual(await readdir(join(directory, 'checkpoints')), []);
   });
 });

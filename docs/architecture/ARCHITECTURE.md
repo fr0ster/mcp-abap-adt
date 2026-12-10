@@ -576,14 +576,18 @@ through the same admission as the model's own calls
 
 `@mcp-abap-adt/lib/resources` exposes `IResourceStore` (26.5.1: `write(key, input)`,
 `read(key | undefined, uri)`, `list(key | undefined)`, `discard(key | undefined, uri)`,
-`endSession(key)`; answers carry `scope`). server-runtime implements it:
+`endSession(key)`; answers carry `scope`; #474: an optional `scopes` the store offers, shown by
+`WriteResource` as its `scope` argument and passed to `write` as given — the library routes
+nothing, a `{ refused: 'scope' }` is answered `resource_scope_refused` in fixed words; see
+[the resource contract](../../src/embeddable/docs/ARCHITECTURE.md#script-resources)). server-runtime implements it:
 `MemoryResourceStore` keeps session resources under the session key, with no TTL, count or total;
 `FileResourceStore(directory)` keeps global ones (scripts and checkpoints when `MCP_RESOURCE_DIR`
 is set) in `scripts/` and `checkpoints/`, every file opened only after its subdirectory's device
 and inode are checked against those recorded at start, with `O_NOFOLLOW`, and its descriptor
 compared with the entry (`fstat` = `lstat`), read no further than `RECORD_MAX(bound)`;
 `standaloneResourceStore` joins the two with the operator's `MCP_SCRIPT_DIR` (scope `operator`,
-read-only). One resource is bounded by `--resource-max-mb` (default 4, at least 4). The tools reach
+read-only), offers the scopes `session` and, with `MCP_RESOURCE_DIR`, `global`, routes a write
+without `scope` by kind and refuses a kind the named scope does not take. One resource is bounded by `--resource-max-mb` (default 4, at least 4). The tools reach
 a store only through `resourceTools` (`src/lib/resources/port.ts`), bound to the call's session key:
 the model's direct call and a script's `mcp.call` act under the same key; a run's calls under the
 key captured at its start.

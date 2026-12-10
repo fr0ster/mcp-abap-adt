@@ -61,7 +61,10 @@ import {
   type SystemContextRules,
 } from '../requestSystemResolution.js';
 import { READ_RESOURCE, ResourceHandlersGroup } from '../resources/group.js';
-import type { IResourceStore } from '../resources/index.js';
+import {
+  type IResourceStore,
+  offeredResourceScopes,
+} from '../resources/index.js';
 import { resourceTools } from '../resources/port.js';
 import {
   exporterCaller,
@@ -750,7 +753,14 @@ export class HandlerExporter {
         store === undefined
           ? []
           : withoutDenied(
-              [new ResourceHandlersGroup(dummyContext)],
+              [
+                new ResourceHandlersGroup(
+                  dummyContext,
+                  // The store's scopes, an embedder's values: checked
+                  // once, here — a malformed set refuses the construction.
+                  offeredResourceScopes(store),
+                ),
+              ],
               denied,
               options,
             ).flatMap((group) => group.getHandlers());

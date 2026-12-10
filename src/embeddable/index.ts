@@ -107,7 +107,9 @@ export {
 /**
  * The resource store's contract (spec §2.2, §3), keyed by the long
  * session's key, and what a store checks and computes: the input domain,
- * the bound of one resource and the largest global record on disk.
+ * the bound of one resource and the largest global record on disk. The
+ * scopes a store offers (`ResourceScopeInfo`) are shown by WriteResource
+ * and checked once when a server is built (`offeredResourceScopes`).
  */
 export {
   DEFAULT_RESOURCE_MAX_MB,
@@ -116,17 +118,21 @@ export {
   MIME_TYPE_MAX_LENGTH,
   mimeTypeOf,
   OPERATOR_SCRIPT_URI_PREFIX,
+  offeredResourceScopes,
   RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
   RESOURCE_KINDS,
   RESOURCE_MAX_MB_LIMIT,
   RESOURCE_SCOPES,
+  RESOURCE_SCOPES_REFUSAL_WORDS,
   RESOURCE_URI_LENGTH,
   RESOURCE_URI_PREFIX,
   type ResourceInput,
   type ResourceKind,
   type ResourceRecord,
   type ResourceReference,
+  type ResourceRefused,
   type ResourceScope,
+  type ResourceScopeInfo,
   type ResourceTooLarge,
   recordMaxBytes,
   resourceInputProblem,

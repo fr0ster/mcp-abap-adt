@@ -217,6 +217,10 @@ import {
   READ_RESOURCE,
   ResourceHandlersGroup,
 } from '../lib/resources/group.js';
+import {
+  offeredResourceScopes,
+  type ResourceScopeInfo,
+} from '../lib/resources/index.js';
 import { resourceTools } from '../lib/resources/port.js';
 import {
   detachedContext,
@@ -543,6 +547,11 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** The process's script runs (`scriptRunOwner` option); absent: none. */
   protected readonly scriptRunOwner: ScriptRunOwner | undefined;
+  /**
+   * The scopes the owner's resource store offers, read once at
+   * construction (`offeredResourceScopes`): what WriteResource shows.
+   */
+  private readonly resourceScopes: readonly ResourceScopeInfo[];
 
   /** The script-run tools the host stated (`scriptRunTools`). */
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
@@ -994,6 +1003,11 @@ export abstract class BaseMcpServer extends McpServer {
     this.statementLineBreak = options.sqlLineBreak;
     this.runOwner = options.backgroundRunOwner ?? new BackgroundRunOwner();
     this.scriptRunOwner = options.scriptRunOwner;
+    // The store's scopes, an embedder's values: checked once, here — a
+    // malformed set refuses the construction in fixed words.
+    const resourceStore = options.scriptRunOwner?.resources;
+    this.resourceScopes =
+      resourceStore === undefined ? [] : offeredResourceScopes(resourceStore);
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
     this.state = new InstanceState({
@@ -2521,7 +2535,9 @@ export abstract class BaseMcpServer extends McpServer {
         this.withBackgroundRunTools(registered),
       ).slice(registered.length);
       if (this.scriptRunOwner?.resources !== undefined) {
-        inferred.push(new ResourceHandlersGroup(noConnectionContext()));
+        inferred.push(
+          new ResourceHandlersGroup(noConnectionContext(), this.resourceScopes),
+        );
       }
       const groups = [
         ...registered,

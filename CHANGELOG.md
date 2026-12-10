@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.13] - 2026-12-10
+
+### Fixed
+
+- **Resources: a scope contract, the scopes the store's own** (#474).
+  - **The problem.** The resource contract fixed the scopes (`session`, `global`, `operator`) and their meaning, and `WriteResource` could not choose one. An embedder with other scopes, for example a user's own resources that outlive the session, could only report `session` or `global`, and either was untrue.
+  - **The contract.** `IResourceStore` may offer `scopes` (`ResourceScopeInfo`: `name`, `description`, `kinds`).
+    - `ResourceInput.scope?` names the scope asked for. Where a resource goes without one is the store's decision.
+    - `ResourceReference.scope` is a string: the scope the write actually got.
+    - A store may refuse a write in a scope with `ResourceRefused` (`{ refused: 'scope', scope }`). The caller gets `resource_scope_refused` in fixed words; the store's reason is never stated.
+  - **The library only shows and passes.** `WriteResource` shows the offered scopes as an optional `scope` argument: the enum of their names, each with its description. It passes `scope` to the store as given.
+    - It routes nothing and parses no URI. Access, URI shape and defaults are the store's.
+    - A store that offers no scopes gets no `scope` argument.
+    - A malformed `scopes` set (duplicate or empty name, an unknown kind) refuses building the server, in fixed words.
+  - **The tool words describe the contract, not one store.** `WriteResource`'s `kind`, `ListResources` and `DiscardResource` no longer state our servers' routing. Each scope's description carries it.
+  - **Our servers' store** (`standaloneResourceStore`) offers `session`, and `global` where `MCP_RESOURCE_DIR` is set. Without `scope` it routes by kind as before. A named scope is honoured, and a kind it does not take is refused. The operator script catalog stays read-only.
+  - **Migrating.**
+    - **A store implementation on the old contract** compiles unchanged, because `scopes` is optional.
+    - **Code that reads the contract** may need two changes:
+      - It assigns `ResourceReference.scope` to the closed `ResourceScope`. That field is now a `string`, so the code takes a `string` or checks the value itself.
+      - It reads `maxMegabytes` after `'refused' in` a write answer. It must first tell `refused === 'too-large'` from `refused === 'scope'`.
+    - `RESOURCE_SCOPES` and `ResourceScope` stay exported, deprecated, as the names our servers use.
+    - See "Migrating (patch)" in `src/embeddable/docs/ARCHITECTURE.md`.
+
+### Changed
+
+- **The library loads `@abaplint/core` only when a free SQL query is first parsed for its table lists** (#470).
+  - Importing the library, its handlers or a tool set no longer loads its ~1,650 modules, which was about half of what a tool set loaded.
+  - `sqlTablesOf` now returns a promise.
+
 ## [26.5.12] - 2026-12-09
 
 ### Fixed

@@ -305,7 +305,8 @@ debugger, background-run or script tools. Runs are their long session's, 16 exec
 per session, with no timeout. The installed servers serve the tools on Node 22.13 or later; a portable
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
 Use `WriteScript` to save a script once and run it by its URI (`script_uri`) with other `args`,
-`WriteResource` and `ReadResource` to pass data between requests and scripts by URI, and
+`WriteResource` and `ReadResource` to pass data between requests and scripts by URI (its optional
+`scope` chooses where a resource is kept among the scopes the server's store offers), and
 `ListResources` and `DiscardResource` to find and end what is kept.
 To run saved source, pass `script_uri` in place of inline `script`. Either takes `args`, a JSON
 object the program reads as its global `args` (`{}` when absent), so one saved script runs for
@@ -930,7 +931,8 @@ When `--mcp=<destination>` is specified, automatic fallback loading of `./.env` 
 
 For script resource persistence, set the process variable `MCP_RESOURCE_DIR` to a private
 directory: its resources are global, read, listed and discarded by every caller who can reach the
-server, so it is recommended for stdio or a single-user container only. `MCP_RESOURCE_MAX_MB`
+server, so it is recommended for stdio or a single-user container only; `WriteResource` then
+offers the scopes `session` and `global`, `session` alone without it. `MCP_RESOURCE_MAX_MB`
 (`--resource-max-mb`, YAML `resources.max-mb`, at least 4, default 4) bounds one resource. Set
 `MCP_SCRIPT_DIR` to load existing `.js` files by name.
 See [Resources for scripts](docs/user-guide/SCRIPT_RUNS.md#resources-for-scripts).

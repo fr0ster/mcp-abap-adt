@@ -28,6 +28,7 @@ export type ServerRefusalCode =
   | 'resource_not_available'
   | 'resource_kind_mismatch'
   | 'resource_too_large'
+  | 'resource_scope_refused'
   | 'script_owner_unknown'
   | 'script_tool_name_conflict'
   | 'script_tools_unavailable'
@@ -253,6 +254,13 @@ export const SCRIPT_RUN_NOT_AVAILABLE_WORDS =
 /** A discard of an ended script run the store refused: nothing changed. */
 export const SCRIPT_RUN_DISCARD_FAILED_WORDS =
   'the store refused to discard this script run: it stays readable and can be discarded again';
+
+/**
+ * A write the resource store refused for the scope it asked for. The
+ * store's reason is never stated: the words are fixed.
+ */
+export const RESOURCE_SCOPE_REFUSED_WORDS =
+  'the resource store refused this write in the scope asked for; nothing was stored';
 
 /**
  * A resource whose text is larger than the store's bound of one resource
@@ -585,6 +593,7 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
     'resource storage is unavailable or refused the operation',
   resource_not_available: 'no resource is available to you at this URI',
   resource_kind_mismatch: 'script_uri must name a resource of kind script',
+  resource_scope_refused: RESOURCE_SCOPE_REFUSED_WORDS,
   script_owner_unknown: SCRIPT_OWNER_UNKNOWN_WORDS,
   script_tool_name_conflict: SCRIPT_TOOL_NAME_CONFLICT_WORDS,
   script_tools_unavailable: SCRIPT_TOOLS_UNAVAILABLE_WORDS,

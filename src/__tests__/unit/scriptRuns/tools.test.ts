@@ -717,7 +717,7 @@ describe('the descriptions (spec §8)', () => {
         | undefined
     )?.properties?.kind?.description;
     assert.ok(
-      kind?.includes('script (JavaScript, run by its uri as script_uri)') &&
+      kind?.includes('script: JavaScript, run by its uri as script_uri') &&
         !kind.includes('RunScript'),
       kind,
     );

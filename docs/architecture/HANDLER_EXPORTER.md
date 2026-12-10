@@ -381,7 +381,9 @@ the long session that entry list or server began; an `EmbeddableMcpServer` given
 adds them itself. `deniedActions` apply to the five as to any tool. Where `ReadResource` is served,
 `RunScript` takes `script_uri` (a resource of kind `script`; another kind is refused
 `resource_kind_mismatch`), and a script's own resource calls reach the store under its run's
-session. Without a store none of this changes. Before 26.5.2 only a server instance served them:
+session. `WriteResource` lists the store's scopes (`IResourceStore.scopes`) as its optional
+`scope` argument on every path, read once when the exporter is built, and a malformed set refuses
+the construction. Without a store none of this changes. Before 26.5.2 only a server instance served them:
 on `getHandlerEntries()` and `registerOnServer()` there were no resource tools, `script_uri` was
 refused `resource_not_available` and a script's resource call answered `<tool> is not a tool of
 this channel; nothing was sent` (the tools were not in the run's map). See the

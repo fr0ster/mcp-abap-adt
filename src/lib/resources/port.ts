@@ -28,8 +28,8 @@ export interface ResourceToolsOptions {
   /**
    * The session key the server resolved for the call — for a script's own
    * call, the key captured at its start. `undefined` outside a long
-   * session: the global resources and the operator scripts only, and no
-   * write.
+   * session: the store is asked without a key (what it reaches is the
+   * store's), and a write is refused.
    */
   readonly key: SessionKey | undefined;
   readonly signal?: AbortSignal | undefined;
@@ -42,7 +42,10 @@ export interface ResourceToolsOptions {
  * operation as in flight until it settles. Without a key the store is asked
  * for what no session owns; a write is refused `long_session_required`. A
  * store's own failure is `resource_store_unavailable`; a write larger than
- * the store's bound `resource_too_large`.
+ * the store's bound `resource_too_large`; a write the store refused for its
+ * scope `resource_scope_refused`, in fixed words (the store's reason is
+ * never stated). The input, its `scope` included, reaches the store as
+ * given: the port routes nothing.
  */
 export function resourceTools(options: ResourceToolsOptions): ResourceTools {
   const { store, keys, key, signal } = { ...options };
@@ -74,6 +77,9 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
       if (key === undefined) throw new ServerRefusal('long_session_required');
       const written = await operation(() => store.write(key, input));
       if ('refused' in written) {
+        if (written.refused === 'scope') {
+          throw new ServerRefusal('resource_scope_refused');
+        }
         throw new ServerRefusal(
           'resource_too_large',
           resourceTooLargeWords(written.maxMegabytes),

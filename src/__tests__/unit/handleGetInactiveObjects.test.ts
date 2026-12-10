@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handleGetInactiveObjects } from '../../handlers/system/readonly/handleGetInactiveObjects';
+import { corpusBody } from '../helpers/adtCorpus';
 import { recordingConnection } from '../helpers/recordingConnection';
 
 // The process declares its system type, as every launcher requires: the ADT
@@ -19,17 +20,14 @@ const ONE_INACTIVE_BDEF =
   '<ioc:ref adtcore:uri="/sap/bc/adt/bo/behaviordefinitions/zi_mcp_shr_root" adtcore:type="BDEF/BDO" adtcore:name="ZI_MCP_SHR_ROOT" xmlns:adtcore="http://www.sap.com/adt/core"/>' +
   '</ioc:object><ioc:transport/></ioc:entry></ioc:inactiveObjects>';
 
-const TWO_INACTIVE =
-  '<?xml version="1.0" encoding="utf-8"?><ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects">' +
-  '<ioc:entry><ioc:object ioc:user="OKYSLYTSIA" ioc:deleted="false">' +
-  '<ioc:ref adtcore:uri="/sap/bc/adt/bo/behaviordefinitions/zi_mcp_shr_root" adtcore:type="BDEF/BDO" adtcore:name="ZI_MCP_SHR_ROOT" xmlns:adtcore="http://www.sap.com/adt/core"/>' +
-  '</ioc:object><ioc:transport/></ioc:entry>' +
-  '<ioc:entry><ioc:object ioc:user="OKYSLYTSIA" ioc:deleted="false">' +
-  '<ioc:ref adtcore:uri="/sap/bc/adt/functions/groups/zmcp_shr_fgrp" adtcore:type="FUGR/F" adtcore:name="ZMCP_SHR_FGRP" xmlns:adtcore="http://www.sap.com/adt/core"/>' +
-  '</ioc:object><ioc:transport/></ioc:entry></ioc:inactiveObjects>';
-
-const NONE =
-  '<?xml version="1.0" encoding="utf-8"?><ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects"/>';
+// The recorded answers of an S/4HANA 2025 system: three entries (a transport
+// with no object, a function group, its main include) and an empty list.
+const THREE_ENTRIES = corpusBody(
+  'activation-group-alone-s4-2025--02-inactiveobjects',
+);
+const NONE = corpusBody(
+  'activation-reactivate-active-s4-2025--02-inactiveobjects',
+);
 
 async function run(body: string) {
   const conn = recordingConnection([{ data: body }]);
@@ -43,7 +41,7 @@ async function run(body: string) {
 
 describe('GetInactiveObjects', () => {
   it('terse, by default: a TSV row per object, its type, name and owner', async () => {
-    const conn = recordingConnection([{ data: TWO_INACTIVE }]);
+    const conn = recordingConnection([{ data: THREE_ENTRIES }]);
     const result: any = await handleGetInactiveObjects(
       { connection: conn, logger: undefined } as any,
       {},
@@ -53,8 +51,8 @@ describe('GetInactiveObjects', () => {
       [
         '# count 2',
         'type\tname\tparent',
-        'BDEF/BDO\tZI_MCP_SHR_ROOT\t',
-        'FUGR/F\tZMCP_SHR_FGRP\t',
+        'FUGR/F\tZACT751P9325\t',
+        'FUGR/I\tSAPLZACT751P9325\tZACT751P9325',
       ].join('\n'),
     );
   });
@@ -65,8 +63,27 @@ describe('GetInactiveObjects', () => {
   it('refuses a list whose reference names no address', async () => {
     const conn = recordingConnection([
       {
-        data: TWO_INACTIVE.replace(
-          ' adtcore:uri="/sap/bc/adt/functions/groups/zmcp_shr_fgrp"',
+        data: THREE_ENTRIES.replace(
+          ' adtcore:uri="/sap/bc/adt/functions/groups/zact751p9325"',
+          '',
+        ),
+      },
+    ]);
+    const result: any = await handleGetInactiveObjects(
+      { connection: conn, logger: undefined } as any,
+      {},
+    );
+    assert.equal(result.isError, true);
+  });
+
+  it('refuses a list whose later reference names no address, though an earlier one was read', async () => {
+    const conn = recordingConnection([
+      {
+        data: THREE_ENTRIES.replace(
+          ' adtcore:uri="/sap/bc/adt/functions/groups/zact751p9325/source/main"',
+          '',
+        ).replace(
+          ' adtcore:parentUri="/sap/bc/adt/functions/groups/zact751p9325"',
           '',
         ),
       },
@@ -86,10 +103,13 @@ describe('GetInactiveObjects', () => {
     });
   });
 
-  it('lists every entry', async () => {
-    assert.deepStrictEqual((await run(TWO_INACTIVE)).objects, [
-      { type: 'BDEF/BDO', name: 'ZI_MCP_SHR_ROOT' },
-      { type: 'FUGR/F', name: 'ZMCP_SHR_FGRP' },
+  // The first of the three recorded entries names a transport and no object:
+  // it is no inactive object, so the list holds the other two, the include
+  // carrying its group.
+  it('lists every entry that names an object', async () => {
+    assert.deepStrictEqual((await run(THREE_ENTRIES)).objects, [
+      { type: 'FUGR/F', name: 'ZACT751P9325' },
+      { type: 'FUGR/I', name: 'SAPLZACT751P9325', parentName: 'ZACT751P9325' },
     ]);
   });
 

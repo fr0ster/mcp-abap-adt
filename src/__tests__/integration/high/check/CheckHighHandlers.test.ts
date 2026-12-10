@@ -84,7 +84,7 @@ const CheckParams = z.looseObject({
  *
  * The three fields this used to require — `success`, `message`,
  * `check_result` — were the pre-migration handler's own envelope, built by
- * `parseCheckRunResponse` around a boolean this repository derived itself.
+ * the former check-run parser around a boolean this repository derived itself.
  * The verdict now belongs to `analyseException`: a check run that reports
  * errors is a refusal and never reaches here, which is why no `success`
  * boolean survives on the success path. `check_result` is gone with the

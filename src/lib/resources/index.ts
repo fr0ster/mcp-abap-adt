@@ -26,7 +26,8 @@ export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 export const RESOURCE_SCOPES = ['session', 'global', 'operator'] as const;
 /**
  * @deprecated A reference's `scope` is a `string`, the store's name; see
- * `RESOURCE_SCOPES`.
+ * `RESOURCE_SCOPES`. Code that assigned `ResourceReference.scope` to this
+ * type needs a `string` (or a check of its own).
  */
 export type ResourceScope = (typeof RESOURCE_SCOPES)[number];
 
@@ -113,7 +114,9 @@ export interface IResourceStore extends SessionScopedStore {
   /**
    * A new resource: its reference (with the `scope` it got), refused for
    * its size, or refused for its scope. `input.scope` absent: the store
-   * decides where it goes.
+   * decides where it goes. A caller reading `maxMegabytes` after
+   * `'refused' in` the answer distinguishes `refused === 'too-large'` from
+   * `refused === 'scope'` first.
    */
   write(
     key: SessionKey,
@@ -148,7 +151,7 @@ export function offeredResourceScopes(
   store: IResourceStore,
 ): readonly ResourceScopeInfo[] {
   const offered: unknown = store.scopes;
-  if (offered === undefined) return [];
+  if (offered === undefined) return Object.freeze([]);
   if (!Array.isArray(offered)) {
     throw new TypeError(RESOURCE_SCOPES_REFUSAL_WORDS);
   }

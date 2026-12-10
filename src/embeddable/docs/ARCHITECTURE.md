@@ -605,11 +605,18 @@ This project's servers (`standaloneResourceStore`, `@mcp-abap-adt/server-runtime
 is a read-only catalog entry, never written. Without `scope` they route by kind, as before: a
 `transfer` in the session, a `script` or `checkpoint` global where a directory is configured.
 
-**Migrating an embedder's store (patch: nothing breaks).** A store written against the earlier
-contract compiles and behaves as before: `scopes` is optional, the write answer and
-`ResourceReference.scope` (now `string`) only widen, and without `scopes` `WriteResource` has no
-`scope` argument. To offer scopes, set `scopes` on the store and honour `input.scope` in `write`:
-answer the reference with the scope the write got, or `{ refused: 'scope', scope }`.
+**Migrating (patch).** A store implemented against the earlier contract still compiles and
+behaves as before: `scopes` is optional, and without it `WriteResource` has no `scope` argument.
+Two widened types change what code *reading* the contract must handle:
+
+- `ResourceReference.scope` is now `string`: code that assigns it to `ResourceScope` (or relies on
+  it being one of `session`, `global`, `operator`) needs a `string` type, or a check of its own.
+- `IResourceStore.write` may now answer `{ refused: 'scope', scope }` besides
+  `{ refused: 'too-large', maxMegabytes }`: code that reads `maxMegabytes` after `'refused' in
+  result` must first distinguish `refused === 'too-large'` from `refused === 'scope'`.
+
+To offer scopes, set `scopes` on the store and honour `input.scope` in `write`: answer the
+reference with the scope the write got, or `{ refused: 'scope', scope }`.
 
 The store checks its input domain on every write (`kind` one of the three, `mime_type` absent or
 1–127 UTF-16 code units, `text` a string within its bound; `resourceInputProblem`), since an

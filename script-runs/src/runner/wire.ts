@@ -45,6 +45,41 @@ export type RunError = {
   readonly stack?: string;
 };
 
+/**
+ * Why the runner failed outside the script (#478): one cause per class of
+ * fault, so an operator can tell them apart in the server's log.
+ * - `guest-host-exception`: an exception of the host in the worker;
+ * - `quickjs-abort`: QuickJS aborted (a WebAssembly trap or abort);
+ * - `worker-out-of-memory`: Node ended the worker out of memory;
+ * - `worker-error`: another uncaught error of the worker;
+ * - `worker-exit`: the worker exited;
+ * - `ipc`: a message between the runner's two threads it could not read.
+ */
+export const RUNNER_FAULT_CAUSES = [
+  'guest-host-exception',
+  'quickjs-abort',
+  'worker-out-of-memory',
+  'worker-error',
+  'worker-exit',
+  'ipc',
+] as const;
+
+export type RunnerFaultCause = (typeof RUNNER_FAULT_CAUSES)[number];
+
+/**
+ * A runner fault's cause, on the `failed` message (`fault`): for the
+ * server's log only, never the caller's.
+ */
+export type RunnerFault = {
+  readonly cause: RunnerFaultCause;
+  /** `worker-exit`: the worker's exit code. */
+  readonly exit_code?: number;
+  /** The class of what was thrown (`error.name`, else its `typeof`). */
+  readonly error_class?: string;
+  /** `quickjs-abort`: what QuickJS's abort said (the runner's own text). */
+  readonly abort?: string;
+};
+
 /** Child → parent. */
 export type ChildToParent =
   | { readonly type: 'ready' }
@@ -64,6 +99,8 @@ export type ChildToParent =
       readonly type: 'failed';
       readonly error: RunError;
       readonly log: string[];
+      /** A fault of the runner itself: its cause. */
+      readonly fault?: RunnerFault;
     };
 
 /** The fixed words of a malformed message from the parent. */
@@ -72,6 +109,37 @@ export const MALFORMED_MESSAGE =
 
 /** The fixed words of a fault of the runner itself, outside the script. */
 export const RUNNER_FAULT = 'the script runner failed outside the script';
+
+/** The fixed words of a QuickJS that aborted. */
+export const QUICKJS_ABORTED =
+  'the script runner failed outside the script: QuickJS aborted';
+
+/** The fixed words of a worker Node ended out of memory. */
+export const WORKER_OUT_OF_MEMORY =
+  'the script runner failed outside the script: its worker ran out of memory';
+
+/** The fixed words of another uncaught error of the worker. */
+export const WORKER_FAILED =
+  'the script runner failed outside the script: its worker failed';
+
+/** The fixed words of a worker that exited. */
+export const WORKER_EXITED =
+  'the script runner failed outside the script: its worker exited';
+
+/** The fixed words of a message between the runner's threads it could not read. */
+export const THREADS_MESSAGE_UNREAD =
+  'the script runner failed outside the script: a message between its threads could not be read';
+
+/** The fixed words of each cause: what the caller reads. */
+export const RUNNER_FAULT_WORDS: { readonly [C in RunnerFaultCause]: string } =
+  {
+    'guest-host-exception': RUNNER_FAULT,
+    'quickjs-abort': QUICKJS_ABORTED,
+    'worker-out-of-memory': WORKER_OUT_OF_MEMORY,
+    'worker-error': WORKER_FAILED,
+    'worker-exit': WORKER_EXITED,
+    ipc: THREADS_MESSAGE_UNREAD,
+  };
 
 /** The fixed words of a message the IPC channel could not carry. */
 export const MESSAGE_NOT_SENT =
@@ -220,22 +288,65 @@ export function readChildMessage(raw: unknown): ChildToParent | undefined {
         : undefined;
     }
     case 'failed': {
-      if (!hasExactKeys(raw, ['type', 'error', 'log'])) return undefined;
-      const { error, log } = raw;
+      const { error, log, fault } = raw;
+      const keys =
+        fault === undefined
+          ? ['type', 'error', 'log']
+          : ['type', 'error', 'log', 'fault'];
+      if (!hasExactKeys(raw, keys)) return undefined;
       if (!isRecord(error) || !isLog(log)) return undefined;
+      const read = fault === undefined ? undefined : readFault(fault);
+      if (fault !== undefined && read === undefined) return undefined;
+      const faultPart = read === undefined ? {} : { fault: read };
       const { message, stack } = error;
       if (typeof message !== 'string') return undefined;
       if (stack === undefined) {
         return hasExactKeys(error, ['message'])
-          ? { type: 'failed', error: { message }, log }
+          ? { type: 'failed', error: { message }, log, ...faultPart }
           : undefined;
       }
       return typeof stack === 'string' &&
         hasExactKeys(error, ['message', 'stack'])
-        ? { type: 'failed', error: { message, stack }, log }
+        ? { type: 'failed', error: { message, stack }, log, ...faultPart }
         : undefined;
     }
     default:
       return undefined;
   }
+}
+
+/** A runner fault's cause. */
+function isFaultCause(value: unknown): value is RunnerFaultCause {
+  return RUNNER_FAULT_CAUSES.some((cause) => cause === value);
+}
+
+/**
+ * A `failed` message's `fault` as the wire states it, or `undefined` when it
+ * is malformed: `cause` one of the causes, `exit_code` a safe integer,
+ * `error_class` and `abort` strings, no other key.
+ */
+function readFault(raw: unknown): RunnerFault | undefined {
+  if (!isRecord(raw)) return undefined;
+  const { cause, exit_code, error_class, abort } = raw;
+  if (!isFaultCause(cause)) return undefined;
+  const keys: string[] = ['cause'];
+  let fault: RunnerFault = { cause };
+  if (exit_code !== undefined) {
+    if (typeof exit_code !== 'number' || !Number.isSafeInteger(exit_code)) {
+      return undefined;
+    }
+    keys.push('exit_code');
+    fault = { ...fault, exit_code };
+  }
+  if (error_class !== undefined) {
+    if (typeof error_class !== 'string') return undefined;
+    keys.push('error_class');
+    fault = { ...fault, error_class };
+  }
+  if (abort !== undefined) {
+    if (typeof abort !== 'string') return undefined;
+    keys.push('abort');
+    fault = { ...fault, abort };
+  }
+  return hasExactKeys(raw, keys) ? fault : undefined;
 }

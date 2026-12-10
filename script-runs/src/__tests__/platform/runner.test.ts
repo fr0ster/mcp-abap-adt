@@ -20,8 +20,10 @@ import {
   MALFORMED_MESSAGE,
   type McpResult,
   MESSAGE_NOT_SENT,
+  QUICKJS_ABORTED,
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT,
+  RUNNER_FAULT_WORDS,
 } from '../../runner/wire';
 import { Inbox } from '../helpers/inbox';
 
@@ -32,7 +34,7 @@ const RUNNER_WORDS: readonly string[] = [
   MALFORMED_MESSAGE,
   MESSAGE_NOT_SENT,
   QUICKJS_NOT_STARTED,
-  RUNNER_FAULT,
+  ...Object.values(RUNNER_FAULT_WORDS),
 ];
 
 /** The runner forked with the plain options of these tests. */
@@ -678,6 +680,30 @@ describe('the script runner', () => {
         result: JSON.stringify(answer).length,
         log: [],
       });
+    });
+
+    it('a QuickJS abort ends the run failed in its words, the abort its cause on the wire', async () => {
+      // #478 item 1, reproduced: after an await, a JSON.stringify whose text
+      // is a few MB long leaves QuickJS (2025-09-13, quickjs-emscripten
+      // 0.32.0) an object its runtime's release asserts on; the script
+      // itself returned. Measured 2026-12-10.
+      const outcome = await runScript(
+        'await null;\n' +
+          'const items = [];\n' +
+          "for (let i = 0; i < 10000; i += 1) items.push('d'.repeat(270));\n" +
+          'return JSON.stringify(items).length;',
+      );
+      assert.equal(failedWith(outcome), QUICKJS_ABORTED);
+      if (outcome.end.type !== 'failed') return;
+      assert.equal(outcome.end.fault?.cause, 'quickjs-abort');
+      assert.ok(
+        outcome.end.fault?.abort?.startsWith('Assertion failed'),
+        JSON.stringify(outcome.end.fault),
+      );
+      assert.deepEqual(Object.keys(outcome.end.fault ?? {}).sort(), [
+        'abort',
+        'cause',
+      ]);
     });
 
     it('a cycle below a deep path is named at its depth', async () => {

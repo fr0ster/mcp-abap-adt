@@ -19,6 +19,7 @@
 
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { workerErrorFault, workerExitFault } from './faults';
 import { jsonText } from './json';
 import {
   GUEST_NATIVE_STACK_MB,
@@ -30,7 +31,8 @@ import {
   MALFORMED_MESSAGE,
   MESSAGE_NOT_SENT,
   QUICKJS_NOT_STARTED,
-  RUNNER_FAULT,
+  RUNNER_FAULT_WORDS,
+  type RunnerFault,
   readChildMessage,
   readParentMessage,
 } from './wire';
@@ -82,12 +84,14 @@ class Runner {
 
   constructor(private readonly guest: Worker) {
     guest.on('message', (message: GuestToMain) => this.fromGuest(message));
-    guest.on('error', () =>
-      this.fault(this.ready ? RUNNER_FAULT : QUICKJS_NOT_STARTED),
-    );
-    guest.on('exit', () =>
-      this.fault(this.ready ? RUNNER_FAULT : QUICKJS_NOT_STARTED),
-    );
+    guest.on('error', (error: Error) => {
+      if (this.ready) this.faultOf(workerErrorFault(error));
+      else this.fault(QUICKJS_NOT_STARTED);
+    });
+    guest.on('exit', (exitCode: number) => {
+      if (this.ready) this.faultOf(workerExitFault(exitCode));
+      else this.fault(QUICKJS_NOT_STARTED);
+    });
   }
 
   private toGuest(message: MainToGuest): void {
@@ -135,7 +139,7 @@ class Runner {
         process.exit(0);
         return;
       case 'fault':
-        this.fault(message.words, message.log);
+        this.fault(message.words, message.log, message.fault);
         return;
       case 'call':
       case 'end': {
@@ -153,7 +157,7 @@ class Runner {
           this.over = true;
           finish(read, 0, read.log);
         } else {
-          this.fault(RUNNER_FAULT);
+          this.faultOf({ cause: 'ipc' });
         }
         return;
       }
@@ -164,10 +168,21 @@ class Runner {
    * Ends the run `failed` with fixed `words`. The worker is not asked to
    * free QuickJS first: it may be computing, and the process exit ends it.
    */
-  private fault(words: string, log: string[] = []): void {
+  private fault(words: string, log: string[] = [], fault?: RunnerFault): void {
     if (this.over) return;
     this.over = true;
-    finish({ type: 'failed', error: { message: words }, log }, 1, log);
+    finish(
+      fault === undefined
+        ? { type: 'failed', error: { message: words }, log }
+        : { type: 'failed', error: { message: words }, log, fault },
+      1,
+      log,
+    );
+  }
+
+  /** Ends the run `failed` in the fixed words of `fault`'s cause, the cause on the message. */
+  private faultOf(fault: RunnerFault): void {
+    this.fault(RUNNER_FAULT_WORDS[fault.cause], [], fault);
   }
 }
 

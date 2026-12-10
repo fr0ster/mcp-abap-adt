@@ -7,6 +7,8 @@
  * would overflow.
  */
 
+import type { RunnerFault } from './wire';
+
 /**
  * The worker's native stack, in MB. The guest's own stack limit is
  * QuickJS's default (1 MiB); the runner sets none. Measured on Linux x64
@@ -46,7 +48,15 @@ export type GuestToMain =
   | { readonly kind: 'ready' }
   /** A `call` or the run's end (`done` / `failed`), as JSON text. */
   | { readonly kind: 'call' | 'end'; readonly text: string }
-  /** A fault of the runner in the worker: fixed words, the lines not yet sent. */
-  | { readonly kind: 'fault'; readonly words: string; readonly log: string[] }
+  /**
+   * A fault of the runner in the worker: fixed words, the lines not yet
+   * sent, and its cause when it is one of `RunnerFault`'s.
+   */
+  | {
+      readonly kind: 'fault';
+      readonly words: string;
+      readonly log: string[];
+      readonly fault?: RunnerFault;
+    }
   /** The interrupt handler found the server gone. */
   | { readonly kind: 'parent-gone' };

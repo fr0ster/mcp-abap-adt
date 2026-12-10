@@ -14,16 +14,39 @@
 import { parentPort } from 'node:worker_threads';
 import variant from '@jitl/quickjs-wasmfile-release-sync';
 import {
+  type CustomizeVariantOptions,
   newQuickJSWASMModuleFromVariant,
+  newVariant,
   type QuickJSWASMModule,
 } from 'quickjs-emscripten-core';
+import { guestFault } from './faults';
 import { jsonText } from './json';
 import { parentGone } from './parentCheck';
 import { ScriptPump } from './pump';
 import type { GuestToMain, MainToGuest } from './threads';
-import { QUICKJS_NOT_STARTED, RUNNER_FAULT } from './wire';
+import {
+  QUICKJS_NOT_STARTED,
+  RUNNER_FAULT_WORDS,
+  type RunnerFault,
+} from './wire';
 
 const port = parentPort;
+
+/** What QuickJS's last abort said (Emscripten's `onAbort`), for the fault's cause. */
+let abortText: string | undefined;
+
+/**
+ * The module's Emscripten options: `onAbort`, which Emscripten calls with
+ * the abort's text before it throws its `WebAssembly.RuntimeError` (the
+ * loader options' type does not list it; the loader passes every option on).
+ */
+const emscriptenModule: NonNullable<
+  CustomizeVariantOptions['emscriptenModule']
+> & { onAbort(what: unknown): void } = {
+  onAbort: (what) => {
+    abortText = typeof what === 'string' ? what : undefined;
+  },
+};
 
 function post(message: GuestToMain): void {
   port?.postMessage(message);
@@ -42,12 +65,12 @@ class Guest {
       if (message.kind === 'start') {
         this.start(message.script, message.argsText, message.recordedPpid);
       } else if (!this.pump?.answer(message.id, message.resultText)) {
-        this.fault(RUNNER_FAULT);
+        this.fault({ cause: 'ipc' });
       }
-    } catch {
+    } catch (thrown) {
       // A host exception may have left QuickJS half-unwound: it is not
       // freed (its leak assertion would abort); the process exit frees it.
-      this.fault(RUNNER_FAULT);
+      this.fault(guestFault(thrown, abortText));
     }
   }
 
@@ -72,17 +95,24 @@ class Guest {
     this.pump.start(script, argsText);
   }
 
-  private fault(words: string): void {
+  private fault(fault: RunnerFault): void {
     if (this.over) return;
     this.over = true;
-    post({ kind: 'fault', words, log: this.pump?.pendingLog() ?? [] });
+    post({
+      kind: 'fault',
+      words: RUNNER_FAULT_WORDS[fault.cause],
+      log: this.pump?.pendingLog() ?? [],
+      fault,
+    });
   }
 }
 
 async function main(): Promise<void> {
   let module: QuickJSWASMModule;
   try {
-    module = await newQuickJSWASMModuleFromVariant(variant);
+    module = await newQuickJSWASMModuleFromVariant(
+      newVariant(variant, { emscriptenModule }),
+    );
   } catch {
     post({ kind: 'fault', words: QUICKJS_NOT_STARTED, log: [] });
     return;

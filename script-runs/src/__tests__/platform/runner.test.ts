@@ -653,6 +653,33 @@ describe('the script runner', () => {
       assert.deepEqual(outcome.end, { type: 'done', result: depth, log: [] });
     });
 
+    it('a JSON.stringify of a 30,000-deep tool answer completes in the script', async (t) => {
+      // Deeper than Node's default worker stack (4 MB) lets QuickJS's
+      // JSON.stringify recurse: there the run ended in the runner's fault.
+      const depth = 30_000;
+      if (!carries(depth + 3)) {
+        t.skip("this Node's IPC channel cannot carry the answer");
+        return;
+      }
+      let value: JsonValue[] = [];
+      for (let i = 1; i < depth; i += 1) value = [value];
+      const answer: McpResult = {
+        content: [],
+        structuredContent: { v: value },
+      };
+      const outcome = await runScript(
+        "const r = await mcp.call('T', {});\n" +
+          'try { return JSON.stringify(r).length; }' +
+          ' catch (e) { return String(e); }',
+        () => answer,
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: JSON.stringify(answer).length,
+        log: [],
+      });
+    });
+
     it('a cycle below a deep path is named at its depth', async () => {
       const message = failedWith(
         await runScript(

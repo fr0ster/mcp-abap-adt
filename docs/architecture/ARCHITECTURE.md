@@ -606,8 +606,10 @@ key captured at its start.
   script tool. Node's permission model is a second line; the trust boundary is QuickJS and the
   runner's two host bindings, `mcp.call` and `console.log`.
 - **The worker.** Inside the child, QuickJS runs in one `worker_threads` Worker with a native
-  stack large enough (`resourceLimits.stackSizeMb`) that the guest's own 1 MB limit
-  (`setMaxStackSize`) is reached first: a deep recursion is the guest's catchable
+  stack large enough (`resourceLimits.stackSizeMb`, 64 MB) that the guest's own stack limit —
+  QuickJS's default, 1 MiB; the runner sets none — is reached first: under Node's default
+  worker stack (4 MB) QuickJS's `JSON.stringify` of a value about 20,000 levels deep overflows
+  the native stack first. A deep recursion is the guest's catchable
   `InternalError`, never a crash of the runner. The runner pumps QuickJS's jobs one at a time
   and ends the run the moment the top-level promise settles. No timer, no instruction or memory
   limit.

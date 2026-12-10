@@ -313,7 +313,8 @@ element, a function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
 
 ### The stack
 
-The script's call stack is about 1 MB, as Node's own. A recursion too deep throws the script's own
+The script's call stack is QuickJS's own (1 MiB); the server sets no limit of its own. A recursion
+too deep throws the script's own
 `InternalError: stack overflow`, which the script can catch; uncaught, it ends the run `failed`
 like any throw.
 

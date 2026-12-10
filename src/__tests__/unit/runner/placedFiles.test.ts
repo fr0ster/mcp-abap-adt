@@ -308,16 +308,6 @@ describe('files production code reads beside itself', () => {
       ],
       4,
     );
-    refusedWhole(
-      'the module required',
-      ["export const S: unknown = require('./base');"],
-      3,
-    );
-    refusedWhole(
-      'the module imported dynamically',
-      ["export const S = import('./base.js');"],
-      3,
-    );
   });
 
   describe('the members of process that name the program are resolved by symbol', () => {

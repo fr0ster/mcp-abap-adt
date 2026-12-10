@@ -244,6 +244,33 @@ describe('files production code reads beside itself', () => {
         { target: 'pkg/secret.json', by: 'pkg/src/user.ts' },
       ]);
     });
+    // The module is resolved through the real file system (`moduleNamed`:
+    // ts.resolveModuleName over ts.sys) and matched to the program's file, so
+    // a path canonicalisation of the platform decides it.
+    const refusedWhole = (
+      name: string,
+      lines: readonly string[],
+      line: number,
+    ) =>
+      it(name, () => {
+        const { unstated } = scan({
+          ...base,
+          'pkg/src/user.ts': [FS, PATH, ...lines],
+        });
+        assert.deepEqual(unstated, [
+          `pkg/src/user.ts:${line}: ${WHY.moduleWhole}`,
+        ]);
+      });
+    refusedWhole(
+      'the module required',
+      ["export const S: unknown = require('./base');"],
+      3,
+    );
+    refusedWhole(
+      'the module imported dynamically',
+      ["export const S = import('./base.js');"],
+      3,
+    );
   });
 
   describe('a computed part is taken only when it cannot leave its base', () => {

@@ -618,9 +618,12 @@ key captured at its start.
   and a stopped script has no result. The runner drains QuickJS's jobs (`executePendingJobs()`),
   sends the script's calls one at a time, and ends the run once the top-level promise has settled,
   no job is pending and no call is queued or waiting; the value is then read without running guest
-  code and converted, which runs only the value's own `toJSON` and getters (their log lines count,
-  a call they make is never sent). The interrupt handler serves the parent check alone. No timer,
-  no instruction or memory limit.
+  code and converted, which runs only the value's own `toJSON` and getters (their log lines count;
+  a call they make is never sent, a job they queue is discarded). An uncaught exception in a job
+  fails the run at once, abandoning the jobs and calls still queued; a rejected detached promise
+  does not; a detached promise that never settles does not hold the run once the top-level promise
+  has settled and nothing runnable or awaited remains. The interrupt handler serves the parent
+  check alone. No timer, no instruction or memory limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
   `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
   JSON data only, validated on arrival in both directions; one message in flight per run in each

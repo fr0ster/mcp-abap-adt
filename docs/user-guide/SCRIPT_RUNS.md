@@ -263,10 +263,21 @@ The script's work is done when its top-level promise has settled (the body retur
 the promise it returned settled), no job it queued is pending and no call it made waits for an
 answer: a job queued before or after its return runs, and a call it did not await is sent and
 answered. The run then ends `done` with the returned value (`failed` with what was thrown). Work
-that never completes — a promise pending forever, a loop of jobs — runs until the run is stopped
-(`StopScript`, the session's end, the server's shutdown). The returned value is converted by the
-JSON rule below, which runs its own `toJSON` methods and getters: a line they log is part of the
-run's `log`, and a call they make is never sent.
+that never completes — a top-level promise that never settles, a loop of jobs — runs until the run
+is stopped (`StopScript`, the session's end, the server's shutdown). The returned value is
+converted by the JSON rule below, which runs its own `toJSON` methods and getters: a line they log
+is part of the run's `log`; a call they make is never sent, and a job they queue is discarded.
+
+Precisely:
+
+- An uncaught exception in a job (one thrown in a `queueMicrotask` callback, say) fails the run at
+  once with that error; the jobs and calls still queued are abandoned, and a failed script has no
+  result either.
+- A rejected promise the script does not await (a detached reaction that rejects) does not fail the
+  run; only an uncaught exception in a job does.
+- A detached promise that never settles does not hold the run: once the top-level promise has
+  settled and nothing is left to run or to answer, the run ends.
+- Jobs and calls the value's conversion schedules (its getters, `toJSON`) are discarded.
 
 ### Which tools a script may call
 

@@ -15,10 +15,13 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, before, describe, it, mock } from 'node:test';
+import {
+  listedByTool,
+  registryListing,
+} from '../../../helpers/registryListing';
 import { repositoryRoot } from '../../../helpers/repoRoot';
 import { type ServedTool, servedTools } from '../../../helpers/servedTools';
 import { assertEquals } from '../../../integration/helpers/liveAssert';
-import { LISTED_SCHEMAS } from '../../coverage/coverageKeys';
 import {
   type Check,
   type CheckInput,
@@ -45,13 +48,6 @@ const INTEGRATION = path.join(REPO, 'src', '__tests__', 'integration');
 
 const readJson = (file: string): unknown =>
   JSON.parse(fs.readFileSync(file, 'utf8'));
-
-/** A JSON value's member, read by shape. */
-function member(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null && key in value
-    ? Reflect.get(value, key)
-    : undefined;
-}
 
 /** The source paths the runner selects with `args` (`run-tests.mjs --list`). */
 function runnerSelection(args: readonly string[]): string[] {
@@ -90,7 +86,7 @@ describe('the coverage ledger guard', () => {
     discovered = unitDiscovery();
     const input: CheckInput = {
       served,
-      listed: member(readJson(LISTED_SCHEMAS), 'schemas'),
+      listed: listedByTool(registryListing()),
       ledger: readJson(LEDGER),
       discovered,
       scanned: [...discovered, ...integrationFiles()],
@@ -104,7 +100,7 @@ describe('the coverage ledger guard', () => {
     mock.restoreAll();
   });
 
-  it('the served list is the listed-schema fixture', () => {
+  it('the served list is what the registry declares every binary lists', () => {
     // 24.0.0: GetObjectDraft, one more; BatchBegin, BatchEnd and
     // BatchAnswers left the full sets, three fewer; DebugBatchAnswers, one
     // more; compact HandlerSearch and HandlerWhereUsed left for

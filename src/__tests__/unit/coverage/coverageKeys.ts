@@ -10,15 +10,13 @@
  * before any type); one left out at the end is dropped (`HandlerUpdate#CLASS`,
  * no `part`).
  *
- * Which dimensions a tool declares is read from the listed-schema fixture
- * (`tests/fixtures/tools/listed-schemas.json`): every top-level property of
- * those four names that lists an `enum`, in any listing of the tool. The
- * guard asserts the served list is that fixture, so `keyOf` and
- * `requiredKeys` read the same schemas.
+ * Which dimensions a tool declares is read from what the registry declares
+ * every binary lists (`registryListing`, on every system type): every
+ * top-level property of those four names that lists an `enum`, in any
+ * listing of the tool. The guard asserts the served list is that declared
+ * listing, so `keyOf` and `requiredKeys` read the same schemas.
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import {
   hasSourcePart,
   partsFor,
@@ -27,7 +25,8 @@ import { PART_TYPES } from '../../../handlers/common/low/handleUpdateUnderLock';
 import { COMPACT_READ } from '../../../lib/adtProjections';
 import { EMPTIED_INCLUDE_TYPES } from '../../../lib/compact/compactSchemas';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { listedJson } from '../../helpers/listedJson';
+import { registryListing } from '../../helpers/registryListing';
 import type {
   ListedSchema,
   ServedTool,
@@ -51,15 +50,6 @@ export type Dimension = (typeof DIMENSIONS)[number];
 /** Whether `name` is one of the key dimensions. */
 export const isDimension = (name: string): name is Dimension =>
   DIMENSIONS.some((dimension) => dimension === name);
-
-const REPO = repositoryRoot(__dirname);
-export const LISTED_SCHEMAS = path.join(
-  REPO,
-  'tests',
-  'fixtures',
-  'tools',
-  'listed-schemas.json',
-);
 
 /** A JSON value's member, read by shape. */
 function member(value: unknown, key: string): unknown {
@@ -93,28 +83,20 @@ let declared: ReadonlyMap<string, readonly Dimension[]> | undefined;
 
 function declaredDimensions(tool: string): readonly Dimension[] {
   if (declared === undefined) {
-    const fixture: unknown = JSON.parse(
-      fs.readFileSync(LISTED_SCHEMAS, 'utf8'),
-    );
-    const schemas = member(fixture, 'schemas');
-    const table = new Map<string, readonly Dimension[]>();
-    if (typeof schemas === 'object' && schemas !== null) {
-      for (const [name, listed] of Object.entries(schemas)) {
-        const found = new Set<Dimension>();
-        if (Array.isArray(listed)) {
-          for (const each of listed) {
-            for (const dimension of schemaEnums(member(each, 'value')).keys()) {
-              found.add(dimension);
-            }
-          }
-        }
-        table.set(
-          name,
-          DIMENSIONS.filter((dimension) => found.has(dimension)),
-        );
+    const found = new Map<string, Set<Dimension>>();
+    for (const { name, inputSchema } of registryListing()) {
+      const dimensions = found.get(name) ?? new Set<Dimension>();
+      for (const dimension of schemaEnums(listedJson(inputSchema)).keys()) {
+        dimensions.add(dimension);
       }
+      found.set(name, dimensions);
     }
-    declared = table;
+    declared = new Map(
+      [...found].map(([name, dimensions]) => [
+        name,
+        DIMENSIONS.filter((dimension) => dimensions.has(dimension)),
+      ]),
+    );
   }
   return declared.get(tool) ?? [];
 }

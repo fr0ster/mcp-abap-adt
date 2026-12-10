@@ -435,7 +435,7 @@ there.
 
 - `src/lib/prompts/`: the nine MCP prompts, built from the listed tools (`PromptSource`), the steps as data and the text rendered from them; the typed rows (`FULL_ROWS`, `COMPACT_ROWS`, `READ_AS`, `LOCKED_AS`, `RUN_TARGET`, `WHERE_USED_AS`, `OBJECT_DIRECTORY_TYPE`, `ENTRY_ARGUMENT`, `TRANSPORT_ACTIONS`).
 - `BaseMcpServer` registers the prompts after the tools (`prompts: false` turns them off); a plain registration only through `registerAbapPrompts`.
-- `listed-prompts.json` and `prompt-texts.json`, with their writers, and test 14 (`promptCallsParse.test.ts`), which pins every generated call against its listed schema.
+- `listed-prompts.json`, with its writer, the prompt families' own tests for the texts, and test 14 (`promptCallsParse.test.ts`), which pins every generated call against its listed schema.
 
 ## Plans and Specs
 

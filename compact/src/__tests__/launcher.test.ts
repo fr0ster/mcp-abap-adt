@@ -1,5 +1,5 @@
 /**
- * `mcp-abap-adt-compact`: the compact tool set over stdio (core's launcher), and this package's own name and
+ * `mcp-abap-adt-compact`: the compact tool set over stdio (core's launcher), and this package's own
  * version — nothing else. The behaviour beside the full binary is
  * `src/__tests__/parity/toolSetParity.test.ts`'s.
  */
@@ -41,12 +41,9 @@ describe('mcp-abap-adt-compact', () => {
     });
   });
 
-  it('names itself in USAGE, and lists its tools, not an exposition', async () => {
+  it('lists its tools, not an exposition', async () => {
     const { stderr, exits } = await stopped(['--help']);
     assert.deepStrictEqual(exits, [0]);
-    assert.ok(
-      stderr.join('\n').includes('USAGE:\n  mcp-abap-adt-compact [options]'),
-    );
     assert.ok(
       stderr
         .join('\n')

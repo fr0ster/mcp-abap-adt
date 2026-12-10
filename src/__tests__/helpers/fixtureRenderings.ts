@@ -1,11 +1,8 @@
 /**
  * What each tool-surface fixture holds, rendered as its `WRITE_*` mode
- * writes it: `listed-schemas.json` (`listedSchemas.test.ts`),
- * `variant-surface.json` (`variantSurface.test.ts`), `http-surface.json`
- * and `stdio-sse-surface.json` (`transportSurface.test.ts`). Those tests
- * and the byte test (`unit/toolSet/fixtureBytes.test.ts`) read them from
- * here, so the bytes a fixture is compared with are the bytes its writer
- * writes.
+ * writes it: `listed-prompts.json` (`promptListing.test.ts`) and
+ * `variant-surface.json` (`variantSurface.test.ts`); and the surfaces each
+ * transport registers (`transportSurface.test.ts`), read from the servers.
  */
 
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
@@ -39,7 +36,7 @@ import { scriptRunsOf } from './listingScriptRuns';
 import { argumentSchema, PROJECTED_ARGUMENTS } from './projectedArguments';
 import type { ListedTool, Listing, PromptListing } from './servedTools';
 
-// ---- listed-schemas.json ----
+// ---- what every binary lists, grouped by tool ----
 
 /** One distinct listed value of a tool, and every `<system type> <binary>` listing it. */
 export interface Listed {
@@ -95,21 +92,6 @@ export function grouped(
   );
 }
 
-/** A fixture: one line per distinct value of a tool, so a change reads as that line. */
-export function renderListedSchemas(fixture: {
-  schemas: Grouped;
-  search: Grouped;
-}): string {
-  const section = (values: Grouped): string =>
-    Object.entries(values)
-      .map(([name, listed]) => {
-        const lines = listed.map((each) => `      ${JSON.stringify(each)}`);
-        return `    ${JSON.stringify(name)}: [\n${lines.join(',\n')}\n    ]`;
-      })
-      .join(',\n');
-  return `{\n  "schemas": {\n${section(fixture.schemas)}\n  },\n  "search": {\n${section(fixture.search)}\n  }\n}\n`;
-}
-
 // ---- listed-prompts.json ----
 
 /**
@@ -161,38 +143,6 @@ export function renderListedPrompts(
     })
     .join(',\n');
   return `{\n  "listings": {\n${listed}\n  },\n  "prompts": {\n${values}\n  }\n}\n`;
-}
-
-/** Texts keyed `<prompt> <value>`: each distinct text with every listing answering it. */
-export type PromptTexts = Map<string, Map<string, Listed>>;
-
-/** Records `text` as answered for `key` by `listing`. */
-export function recordText(
-  texts: PromptTexts,
-  key: string,
-  listing: string,
-  text: string,
-): void {
-  const values = texts.get(key) ?? new Map<string, Listed>();
-  texts.set(key, values);
-  const known = values.get(text);
-  if (known === undefined)
-    values.set(text, { listedBy: [listing], value: text });
-  else known.listedBy.push(listing);
-}
-
-/** `prompt-texts.json`: per `<prompt> <value>`, each distinct text and every listing answering it, one line each. */
-export function renderPromptTexts(texts: PromptTexts): string {
-  const keys = [...texts]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, each]) => {
-      const lines = [...each.values()].map(
-        (value) => `    ${JSON.stringify(value)}`,
-      );
-      return `  ${JSON.stringify(key)}: [\n${lines.join(',\n')}\n  ]`;
-    })
-    .join(',\n');
-  return `{\n${keys}\n}\n`;
 }
 
 // ---- variant-surface.json ----
@@ -314,7 +264,7 @@ export async function variantSurface(): Promise<VariantSurface> {
   };
 }
 
-// ---- http-surface.json, stdio-sse-surface.json ----
+// ---- the surfaces each transport registers ----
 
 export type Schema = {
   type?: string;
@@ -548,62 +498,6 @@ async function httpSurface(
 
 export const binOf = (transport: ServedTransport, kind: ToolSetKind) =>
   BINARIES[transport][kind].bin;
-
-/** `name*` for a required parameter, `name` for an optional one. */
-export function inputsOf(schema: Schema): string {
-  const required = new Set(schema.required ?? []);
-  const names = Object.keys(schema.properties ?? {}).map((name) =>
-    required.has(name) ? `${name}*` : name,
-  );
-  return names.length === 0 ? '(none)' : names.join(', ');
-}
-
-/** A fixture: one line per binary's tool, so a change reads as that line. */
-export function renderSurface(
-  fixture: Record<string, Record<string, unknown>>,
-): string {
-  const binaries = Object.entries(fixture).map(([bin, tools]) => {
-    const lines = Object.entries(tools).map(
-      ([name, value]) =>
-        `    ${JSON.stringify(name)}: ${JSON.stringify(value)}`,
-    );
-    return `  ${JSON.stringify(bin)}: {\n${lines.join(',\n')}\n  }`;
-  });
-  return `{\n${binaries.join(',\n')}\n}\n`;
-}
-
-/** The HTTP fixture: each HTTP binary's tools and their inputs. */
-export function httpFixture(
-  http: Surface,
-): Record<string, Record<string, unknown>> {
-  return Object.fromEntries(
-    Object.entries(http).map(([bin, tools]) => [
-      bin,
-      Object.fromEntries(
-        Object.entries(tools).map(([name, schema]) => [name, inputsOf(schema)]),
-      ),
-    ]),
-  );
-}
-
-/**
- * The stdio/SSE fixture: each stdio binary's schemas in full, and each SSE
- * binary's tool names (its schemas are checked equal to stdio's).
- */
-export function stdioSseFixture(
-  stdio: Surface,
-  sse: Surface,
-): Record<string, Record<string, unknown>> {
-  return {
-    ...stdio,
-    ...Object.fromEntries(
-      Object.entries(sse).map(([bin, tools]) => [
-        bin,
-        Object.fromEntries(Object.keys(tools).map((name) => [name, true])),
-      ]),
-    ),
-  };
-}
 
 /** Every binary's surface on each transport, as the transport test reads them. */
 export async function transportSurfaces(

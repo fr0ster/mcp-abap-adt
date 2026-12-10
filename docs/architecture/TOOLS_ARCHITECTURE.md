@@ -195,8 +195,8 @@ lists, with the arguments their listed schemas take. The tables that map an oper
 registration registers them only through `registerAbapPrompts(server, registry)`, the one export
 of `@mcp-abap-adt/lib/prompts`; the rows, steps and builders stay internal. A denied tool
 or value leaves the prompt's `object_type` values, and a prompt with none left is not
-registered. `listed-prompts.json` and `prompt-texts.json` (`tests/fixtures/tools/`) pin the
-listing and the texts per binary and kind. See
+registered. `listed-prompts.json` (`tests/fixtures/tools/`) pins the listing per binary and
+kind; the texts are asserted by each prompt family's own tests. See
 [PROMPTS.md](../user-guide/PROMPTS.md).
 
 ## Benefits
@@ -242,9 +242,8 @@ listing and the texts per binary and kind. See
    defineTool(YourTool_Tool, handleYourTool),
    ```
 
-4. **Update the fixtures** that record what is listed — the listed schemas
-   (`WRITE_LISTED_SCHEMAS=1`), the transport and variant surfaces — and the tool search table
-   (`tools/tool-search.json`), as their tests say.
+4. **Update the variant surface fixture** (`WRITE_VARIANT_SURFACE=1`, as its test says) and the
+   tool search table (`tools/tool-search.json`).
 
 5. **Regenerate documentation:**
    ```bash

@@ -59,9 +59,7 @@
       "includes": [
         "tests/fixtures/tools/listed-schemas.json",
         "tests/fixtures/tools/variant-surface.json",
-        "tests/fixtures/tools/stdio-sse-surface.json",
-        "tests/fixtures/tools/listed-prompts.json",
-        "tests/fixtures/tools/prompt-texts.json"
+        "tests/fixtures/tools/listed-prompts.json"
       ],
       "formatter": {
         "enabled": false

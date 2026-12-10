@@ -195,8 +195,8 @@ lists, with the arguments their listed schemas take. The tables that map an oper
 registration registers them only through `registerAbapPrompts(server, registry)`, the one export
 of `@mcp-abap-adt/lib/prompts`; the rows, steps and builders stay internal. A denied tool
 or value leaves the prompt's `object_type` values, and a prompt with none left is not
-registered. `listed-prompts.json` and `prompt-texts.json` (`tests/fixtures/tools/`) pin the
-listing and the texts per binary and kind. See
+registered. `listed-prompts.json` (`tests/fixtures/tools/`) pins the listing per binary and
+kind; the texts are asserted by each prompt family's own tests. See
 [PROMPTS.md](../user-guide/PROMPTS.md).
 
 ## Benefits

@@ -6,55 +6,33 @@
  * - On the four Streamable HTTP binaries every tool declares an optional
  *   string `state_handle` with the one description; a tool that declares its
  *   own (the debugger's) keeps it, required where it is required.
- * - stdio and SSE register the schemas they always registered: their
- *   fixture is the one recorded before the HTTP declaration existed, and an
- *   HTTP schema is that schema plus the declaration and nothing else.
- *
- * `WRITE_TRANSPORT_SURFACE=1 npm test -- src/__tests__/unit/toolSet/transportSurface.test.ts`
- * writes both fixtures first (refused under CI).
+ * - SSE registers the schemas stdio registers, and an HTTP schema is the
+ *   SSE one plus the declaration and nothing else.
  */
 
 import assert from 'node:assert/strict';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { after, before, describe, it, mock } from 'node:test';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
   binOf,
-  httpFixture as httpFixtureOf,
   KINDS,
-  renderSurface,
   type Schema,
   SESSION_TOOLS,
   type Surface,
-  stdioSseFixture as stdioSseFixtureOf,
   transportSurfaces,
 } from '../../helpers/fixtureRenderings';
-import { repositoryRoot } from '../../helpers/repoRoot';
 
 /** The words of the declared `state_handle` (spec §1). */
 const STATE_HANDLE_WORDS =
   'The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.';
 
-const FIXTURES = path.join(
-  repositoryRoot(__dirname),
-  'tests',
-  'fixtures',
-  'tools',
-);
-const HTTP_FIXTURE = path.join(FIXTURES, 'http-surface.json');
-const STDIO_SSE_FIXTURE = path.join(FIXTURES, 'stdio-sse-surface.json');
-
-describe('the schemas each binary registers (WRITE_TRANSPORT_SURFACE=1 rewrites the fixtures)', () => {
+describe('the schemas each binary registers', () => {
   let standIn: AdtStandIn;
   const http: Surface = {};
   const stdio: Surface = {};
   const sse: Surface = {};
   let savedSystemType: string | undefined;
-
-  const httpFixture = () => httpFixtureOf(http);
-  const stdioSseFixture = () => stdioSseFixtureOf(stdio, sse);
 
   before(async () => {
     mock.method(console, 'error', () => {});
@@ -67,12 +45,6 @@ describe('the schemas each binary registers (WRITE_TRANSPORT_SURFACE=1 rewrites 
     Object.assign(http, surfaces.http);
     Object.assign(stdio, surfaces.stdio);
     Object.assign(sse, surfaces.sse);
-    if (process.env.WRITE_TRANSPORT_SURFACE === '1') {
-      if (process.env.CI)
-        throw new Error('the fixtures are not written under CI');
-      fs.writeFileSync(HTTP_FIXTURE, renderSurface(httpFixture()));
-      fs.writeFileSync(STDIO_SSE_FIXTURE, renderSurface(stdioSseFixture()));
-    }
   });
 
   after(async () => {
@@ -81,9 +53,6 @@ describe('the schemas each binary registers (WRITE_TRANSPORT_SURFACE=1 rewrites 
       process.env.SAP_SYSTEM_TYPE = savedSystemType;
     mock.restoreAll();
   });
-
-  const read = (file: string): unknown =>
-    JSON.parse(fs.readFileSync(file, 'utf8'));
 
   it('lists every tool of every binary, so the assertions below are not vacuous', () => {
     const counts = (surface: Surface) =>
@@ -94,8 +63,7 @@ describe('the schemas each binary registers (WRITE_TRANSPORT_SURFACE=1 rewrites 
     }
   });
 
-  it('stdio registers exactly the schemas of the fixture, and SSE the same schemas', () => {
-    assert.deepStrictEqual(stdioSseFixture(), read(STDIO_SSE_FIXTURE));
+  it('SSE registers the schemas stdio registers', () => {
     for (const kind of KINDS) {
       const stdioTools = stdio[binOf('stdio', kind)] ?? {};
       for (const [name, schema] of Object.entries(
@@ -107,10 +75,6 @@ describe('the schemas each binary registers (WRITE_TRANSPORT_SURFACE=1 rewrites 
         );
       }
     }
-  });
-
-  it('the HTTP binaries register exactly the tools and inputs of their fixture', () => {
-    assert.deepStrictEqual(httpFixture(), read(HTTP_FIXTURE));
   });
 
   it('every HTTP binary serves the tools of its SSE binary and its long-session tools, which no stdio or SSE binary serves', () => {

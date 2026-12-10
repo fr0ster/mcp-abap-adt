@@ -16,7 +16,8 @@
  * first, and when the module required does not carry every replacement,
  * that mock is restored and `namedExports` is used.
  *
- * Proven by `unit/testHelpers/moduleMock.test.ts`, the Node 22 path through
+ * Proven by `unit/platform/testHelpers/moduleMock.test.ts` on the running
+ * line, and by `unit/testHelpers/moduleMock.test.ts`, the Node 22 path through
  * an injected `mock.module` that ignores `exports` as Node 22 does.
  *
  * Workspace names after a mock (measured, Node 26). The first `mock.module`

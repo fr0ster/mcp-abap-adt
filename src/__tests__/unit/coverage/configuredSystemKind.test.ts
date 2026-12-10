@@ -3,7 +3,8 @@
  * C2 Step 4c): the config's `environment.system_type`, then
  * `SAP_SYSTEM_TYPE` in the environment or the session file. A credential
  * type is not a statement of the kind, and nothing defaults to `onprem`.
- * Hard mode's refusal before it starts a server is the platform part:
+ * Hard mode's refusal before it starts a server, and a session file named by
+ * its path, are the platform part:
  * `unit/platform/coverage/configuredSystemKind.test.ts`.
  */
 
@@ -120,24 +121,6 @@ describe('testDestinationName', () => {
   it('is the name of the session file environment.env names, without .env', () => {
     assert.equal(testDestinationName(named('your-system.env')), 'your-system');
     assert.equal(testDestinationName(named('other-system')), 'other-system');
-  });
-
-  it("a path into the stores' sessions directory names its file's destination", () => {
-    assert.equal(
-      testDestinationName(named(path.join(base, 'sessions', 'DEST.env'))),
-      'DEST',
-    );
-  });
-
-  it('a path elsewhere, or a file not named .env, names no destination', () => {
-    assert.equal(
-      testDestinationName(named(path.join(base, 'elsewhere', 'DEST.env'))),
-      undefined,
-    );
-    assert.equal(
-      testDestinationName(named(path.join(base, 'sessions', 'DEST.ENV'))),
-      undefined,
-    );
   });
 
   it('auth_broker.abap.destination is not read: without environment.env there is none', () => {

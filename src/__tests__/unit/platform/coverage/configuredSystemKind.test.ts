@@ -2,7 +2,8 @@
  * The platform part of the system kind of a test run (the rest:
  * `unit/coverage/configuredSystemKind.test.ts`): hard mode, whose client
  * starts a server process, refuses before it starts one when no kind is
- * stated.
+ * stated; and the destination of a session file named by its native path,
+ * compared with the stores' sessions directory.
  */
 
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { adtStandIn } from '../../../helpers/adtStandIn';
 import { assertRejects } from '../../../helpers/assertions';
+import { testDestinationName } from '../../../integration/helpers/configuredSystemKind';
 import { createHardModeClient } from '../../../integration/helpers/testers/hardMode';
 
 let base: string;
@@ -80,5 +82,31 @@ describe('hard mode', () => {
     } finally {
       await stand.close();
     }
+  });
+});
+
+describe('testDestinationName, by path', () => {
+  /** A config whose `environment.env` is `env`, its stores under `base`. */
+  const named = (env: string): Record<string, unknown> => ({
+    auth_broker: { paths: { service_keys_dir: base } },
+    environment: { env },
+  });
+
+  it("a path into the stores' sessions directory names its file's destination", () => {
+    assert.equal(
+      testDestinationName(named(path.join(base, 'sessions', 'DEST.env'))),
+      'DEST',
+    );
+  });
+
+  it('a path elsewhere, or a file not named .env, names no destination', () => {
+    assert.equal(
+      testDestinationName(named(path.join(base, 'elsewhere', 'DEST.env'))),
+      undefined,
+    );
+    assert.equal(
+      testDestinationName(named(path.join(base, 'sessions', 'DEST.ENV'))),
+      undefined,
+    );
   });
 });

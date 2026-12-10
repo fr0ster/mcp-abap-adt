@@ -605,14 +605,14 @@ key captured at its start.
   serialisation. Node 22.13 or later; on an older Node the launchers create no owner and list no
   script tool. Node's permission model is a second line; the trust boundary is QuickJS and the
   runner's two host bindings, `mcp.call` and `console.log`.
-- **The worker.** Inside the child, QuickJS runs in one `worker_threads` Worker with a native
-  stack large enough (`resourceLimits.stackSizeMb`, 64 MB) that the guest's own stack limit —
-  QuickJS's default, 1 MiB; the runner sets none — is reached first: under Node's default
-  worker stack (4 MB) QuickJS's `JSON.stringify` of a value about 20,000 levels deep overflows
-  the native stack first. A deep recursion is the guest's catchable
-  `RangeError`, never a crash of the runner. The runner pumps QuickJS's jobs one at a time
-  and ends the run the moment the top-level promise settles. No timer, no instruction or memory
-  limit.
+- **The worker.** Inside the child, QuickJS (quickjs-ng) runs in one `worker_threads` Worker. The
+  runner sets no limit of its own: the worker has Node's default resource limits, and QuickJS its
+  own stack limit (1 MiB). A deep recursion is the guest's catchable `RangeError`. Work QuickJS
+  recurses in C — a `JSON.stringify` or `JSON.parse` tens of thousands of levels deep — can
+  exhaust the worker's native stack before that limit: the run then ends `failed` in the runner's
+  fixed words, its cause `guest-host-exception` (`RangeError`) in the server's log. The runner
+  pumps QuickJS's jobs one at a time and ends the run the moment the top-level promise settles. No
+  timer, no instruction or memory limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
   `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
   JSON data only, validated on arrival in both directions; one message in flight per run in each

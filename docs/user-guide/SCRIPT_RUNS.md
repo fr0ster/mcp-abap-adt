@@ -327,9 +327,13 @@ element, a function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
 
 ### The stack
 
-The script's call stack is QuickJS's own (1 MiB); the server sets no limit of its own. A recursion
-too deep throws the script's own `RangeError: Maximum call stack size exceeded`, which the script
-can catch; uncaught, it ends the run `failed` like any throw.
+The script's call stack is QuickJS's own (1 MiB); the server sets no limit of its own, and the
+script runner's worker runs on Node's default stack. A recursion too deep throws the script's own
+`RangeError: Maximum call stack size exceeded`, which the script can catch; uncaught, it ends the
+run `failed` like any throw. Work QuickJS does in native code on a value nested tens of thousands
+of levels deep — `JSON.stringify` or `JSON.parse` — can run out of the worker's own stack first:
+that run ends `failed` in the runner's fixed words ("the script runner failed outside the script"),
+which the script cannot catch.
 
 ## Channels an embedder serves
 

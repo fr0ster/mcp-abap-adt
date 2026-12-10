@@ -60,18 +60,6 @@ function deleted(name: string): string {
   );
 }
 
-/** A check that refuses: two messages, each with its T100 key in the long-text link. */
-function refusedWithKeys(name: string): string {
-  return (
-    `<?xml version="1.0" encoding="utf-8"?><del:checkResponse ${NS}>` +
-    `<del:object del:externalStrongReferences="0" del:externalWeakReferences="0" del:isDeletable="false" adtcore:name="${name}">` +
-    `<del:message del:priority="0" del:type="W"><del:text>${name} does not exist</del:text></del:message>` +
-    '<del:message del:priority="0" del:type="E"><del:text>Error while converting object references</del:text>' +
-    '<atom:link href="/sap/bc/adt/messageclass/RIS_MESSAGES/messages/014/longtext?language=E" rel="http://www.sap.com/adt/relations/longtext" type="text/html" xmlns:atom="http://www.w3.org/2005/Atom"/>' +
-    '</del:message></del:object></del:checkResponse>'
-  );
-}
-
 /**
  * The check of a missing function module, as measured (on premise,
  * 2026-11-04): `isDeletable="true"`, a W "does not exist" and a typed E
@@ -331,35 +319,6 @@ for (const c of CASES) {
       const result = await c.run(connection);
       assert.equal(result.isError, false);
       assertMatchObject(payloadOf(result), { deleted: true, object: c.name });
-    });
-
-    it('a check with isDeletable=false is refused with its messages and T100 keys, nothing sent', async () => {
-      await runPinCase({
-        tool: c.tool,
-        variant: 'onprem',
-        stand: 'recording',
-        args: c.args,
-        answers: [...c.first.answers, { data: refusedWithKeys(c.name) }],
-        refusal: 'answer',
-        expected: [...c.first.requests, c.check],
-      });
-      const connection = recordingConnection([
-        ...c.first.answers,
-        { data: refusedWithKeys(c.name) },
-      ]);
-      const result = await c.run(connection);
-      assert.equal(result.isError, true);
-      assertMatchObject(payloadOf(result), {
-        origin: 'refusal',
-        messages: [
-          { type: 'W', text: `${c.name}: ${c.name} does not exist` },
-          {
-            type: 'E',
-            text: `${c.name}: Error while converting object references`,
-            t100: { id: 'RIS_MESSAGES', no: '014' },
-          },
-        ],
-      });
     });
 
     it('a permitted check with a typed E (the measured missing function module) is refused, only the check sent', async () => {

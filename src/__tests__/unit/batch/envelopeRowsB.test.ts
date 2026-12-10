@@ -9,8 +9,8 @@
  *   number and go in the one envelope;
  * - with a background strategy, a listed long read given a handle and no
  *   `background` is recorded in the main flow, no run created, while without
- *   a handle it runs in the background; `background: true` with a handle is
- *   refused;
+ *   a handle `background: true` runs it in the background; `background: true`
+ *   with a handle is refused;
  * - the data tools: admitted where served, unlisted where they are off;
  * - access restrictions: a refused read takes no number and sends nothing.
  */
@@ -173,7 +173,7 @@ describe('group B reads in an envelope', () => {
     await s.close();
   });
 
-  it('with a background strategy a listed long read given a handle is recorded, no run created; without a handle it runs in the background', async () => {
+  it('with a background strategy a listed long read given a handle is recorded, no run created; without a handle, background: true runs it in the background', async () => {
     const runs = new InMemoryBackgroundRuns();
     const s = await batchStand({
       tools: ['SearchObject'],
@@ -198,9 +198,13 @@ describe('group B reads in an envelope', () => {
       background: true,
     });
     assert.equal(payloadOf(refused).error, 'batch_no_background');
-    // Without a handle the same call goes to the background strategy: it
+    // Without a handle the same call with background: true goes to the
+    // background strategy: it
     // asks for the caller a run is kept for, which a recorded call never does.
-    const background = await s.call('SearchObject', { object_name: 'Z*' });
+    const background = await s.call('SearchObject', {
+      object_name: 'Z*',
+      background: true,
+    });
     assert.match(
       background.content?.[0]?.text ?? '',
       /run_handle|system_user_unknown/,

@@ -16,7 +16,7 @@ This directory contains all documentation for the `mcp-abap-adt` project, organi
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle — [Script runs](user-guide/SCRIPT_RUNS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](user-guide/BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](user-guide/SOURCE_PARTS.md)
-- **Background long reads**: a handle at once, the result read or cancelled later — [Background runs](user-guide/README.md#background-runs-of-the-long-reads)
+- **Background long reads**: with `background: true`, a handle at once, the result read or cancelled later (by default the result in the call) — [Background runs](user-guide/README.md#background-runs-of-the-long-reads)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](user-guide/TOOL_SEARCH.md)
 - **Long session over Streamable HTTP**: one SAP session across calls by `state_handle` — [`@mcp-abap-adt/http`](../http/README.md#held-state-and-the-long-session)

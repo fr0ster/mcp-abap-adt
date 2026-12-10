@@ -543,8 +543,8 @@ async function runCall(
     // A run tool's `background` is the wrapper's: read, refused
     // when it is not a boolean or when the host gave no strategy —
     // before any connection — and never handed to the handler. A
-    // listed long read's is too: `true` by default, in the call
-    // when the host gave no strategy or a batch is open.
+    // listed long read's is too: `false` by default (in the call),
+    // and in the call when the host gave no strategy or a batch is open.
     // A call recorded into an envelope never runs in the
     // background: it is recorded, in the main flow.
     const runsInBackground =

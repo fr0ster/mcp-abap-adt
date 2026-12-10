@@ -1,7 +1,7 @@
 /**
  * The approved list of long tools: `tools/long-handlers.json` names every
  * tool the user approved, tool by tool, with its handler and what it sends.
- * Every tool on it declares `background` (default true) and carries the
+ * Every tool on it declares `background` (default false) and carries the
  * long-tool words in its description; no tool off it does either, but the
  * code-running tools' own `background` — whichever group registers it,
  * full or compact. No tool declares `timeout` (24.0.0). The server's own

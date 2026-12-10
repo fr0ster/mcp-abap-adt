@@ -1,6 +1,6 @@
 /**
  * `HandlerSystem`'s background runs, read as the live cases read them: a
- * call without `background` starts a run on a session of its own and
+ * call with `background: true` starts a run on a session of its own and
  * answers its `run_handle` at once; the run's answer is read once with
  * `HandlerBackgroundRunGet`, after the in-process server's store has kept
  * it (`backgroundRunsEnded`: waited for on the store, never polled).
@@ -25,7 +25,7 @@ function itemOf(answer: LiveAnswer, at: number): unknown {
   return JSON.parse(item.text);
 }
 
-/** The run a call without `background` started: running, `HandlerSystem`'s, its handle. */
+/** The run a call with `background: true` started: running, `HandlerSystem`'s, its handle. */
 export function startedRun(answer: LiveAnswer): string {
   const started = itemOf(succeeded('HandlerSystem (background)', answer), 0);
   assert.equal(member(started, 'state'), 'running');

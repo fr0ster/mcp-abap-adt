@@ -1,15 +1,17 @@
 /**
- * A listed long tool runs in the background by default, one case per tool
+ * A listed long tool answers its result in the call by default and runs in
+ * the background with `background: true`, one case per tool
  * on the approved list, against the ADT stand-in, on a host that gave a
  * background-run strategy:
  *
- * - called **without** `background`, it answers a `run_handle` at once,
+ * - called with `background: true`, it answers a `run_handle` at once,
  *   while its first request is still held at the stand-in; the read runs on
  *   an ABAP session of its own, logged off after SAP's answer; the run's
  *   tool (`GetBackgroundRun`, compact's `HandlerBackgroundRunGet`) answers
  *   it `finished` once, and then it is gone;
- * - with `background: false` it answers the result in the call, on a
- *   session of its own, logged off after the answer, and keeps nothing.
+ * - without `background`, as with `background: false`, it answers the
+ *   result in the call, on a session of its own, logged off after the
+ *   answer, and keeps nothing.
  *
  * `HandlerGet`'s run-reading parts (`UNIT_TEST` / `CDS_UNIT_TEST`,
  * `activation_status` / `activation_results`) are read in the call: a
@@ -90,13 +92,13 @@ for (const tool of LONG_TOOLS) {
     const args = LONG_TOOL_ARGS[tool] ?? {};
     const names = runToolsOf(tool);
 
-    it('a long tool called without background answers a run_handle at once, and the read runs on its own session', async () => {
+    it('a long tool called with background: true answers a run_handle at once, and the read runs on its own session', async () => {
       const stand = await longStand(tool, {
         backgroundRuns: new InMemoryBackgroundRuns(),
       });
       try {
         const hold = stand.standIn.hold(stand.isToolRequest);
-        const started = await stand.call(tool, args);
+        const started = await stand.call(tool, { ...args, background: true });
         await hold.arrived;
 
         // At once: the read's first request is still held.
@@ -142,30 +144,56 @@ for (const tool of LONG_TOOLS) {
       }
     });
 
-    it('background: false answers the result in the call, on its own session, and keeps nothing', async () => {
-      const stand = await longStand(tool, {
-        backgroundRuns: new InMemoryBackgroundRuns(),
+    for (const [form, given] of [
+      ['without background', args],
+      ['background: false', { ...args, background: false }],
+    ] as const) {
+      it(`${form} answers the result in the call, on its own session, and keeps nothing`, async () => {
+        const stand = await longStand(tool, {
+          backgroundRuns: new InMemoryBackgroundRuns(),
+        });
+        try {
+          // The call stays unanswered while SAP holds the read.
+          const hold = stand.standIn.hold(stand.isToolRequest);
+          let settled = false;
+          const pending = stand.call(tool, given).finally(() => {
+            settled = true;
+          });
+          await hold.arrived;
+          assert.equal(settled, false);
+          hold.release();
+          const answer = await pending;
+          assert.equal(payloadOf(answer).run_handle, undefined);
+          const own = stand.standIn.requests.filter(stand.isToolRequest);
+          assert.ok(own.length > 0);
+          const sessions = [...new Set(own.map((r) => r.session))];
+          assert.equal(sessions.length, 1);
+          assert.notEqual(sessions[0], stand.instanceSession);
+          await until(() => stand.standIn.loggedOff().length === 1);
+          assert.deepStrictEqual(stand.standIn.loggedOff(), sessions);
+          assert.deepStrictEqual(
+            payloadOf(await stand.call(listToolOf(tool), {})),
+            {
+              runs: [],
+            },
+          );
+          // Its answer is the read's result: what the same read run in the
+          // background keeps, below the run's own header.
+          const handle = handleOf(
+            await stand.call(tool, { ...args, background: true }),
+          );
+          await until(
+            async () => (await listedState(stand, tool, handle)) === 'finished',
+          );
+          const read = await stand.call(names.get, { run_handle: handle });
+          assert.ok((answer.content ?? []).length > 0);
+          assert.equal(read.isError, answer.isError);
+          assert.deepStrictEqual((read.content ?? []).slice(1), answer.content);
+        } finally {
+          await stand.close();
+        }
       });
-      try {
-        const answer = await stand.call(tool, { ...args, background: false });
-        assert.equal(payloadOf(answer).run_handle, undefined);
-        const own = stand.standIn.requests.filter(stand.isToolRequest);
-        assert.ok(own.length > 0);
-        const sessions = [...new Set(own.map((r) => r.session))];
-        assert.equal(sessions.length, 1);
-        assert.notEqual(sessions[0], stand.instanceSession);
-        await until(() => stand.standIn.loggedOff().length === 1);
-        assert.deepStrictEqual(stand.standIn.loggedOff(), sessions);
-        assert.deepStrictEqual(
-          payloadOf(await stand.call(listToolOf(tool), {})),
-          {
-            runs: [],
-          },
-        );
-      } finally {
-        await stand.close();
-      }
-    });
+    }
 
     it('with no strategy, a long tool lists no background and answers its result in the call', async () => {
       const stand = await longStand(tool);
@@ -204,7 +232,10 @@ describe('a strategy and a registry that carries no tool reading the runs', () =
           assert.ok((await stand.described(tool)).includes('run_handle'));
           const names = runToolsOf(tool);
           assert.ok((await stand.inputs(names.get)).includes('run_handle'));
-          const started = await stand.call(tool, LONG_TOOL_ARGS[tool] ?? {});
+          const started = await stand.call(tool, {
+            ...(LONG_TOOL_ARGS[tool] ?? {}),
+            background: true,
+          });
           const handle = handleOf(started);
           assert.notEqual(handle, '');
           await until(

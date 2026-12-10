@@ -1,7 +1,7 @@
 /**
  * The listed long tools in the call: a tool on the user-approved list
- * (`tools/long-handlers.json`) — a read — called with `background: false`,
- * or on an instance whose host gave no background-run strategy, runs in the
+ * (`tools/long-handlers.json`) — a read — called without `background` or
+ * with `background: false`, or on an instance whose host gave no background-run strategy, runs in the
  * call on an ABAP session of its own.
  *
  * One implementation, `runLongCall`, used by every registration path:

@@ -215,11 +215,10 @@ const LAUNCHERS: Record<TransportName, Record<SetName, Launcher>> = {
  * not, so those two no longer share a failure path.
  */
 /**
- * The sample read, in the call (`background: false`). Every set keeps
- * background runs, so by default all four would answer a `run_handle`
- * alike; the read is asked in the call so each observation counts its
- * requests — and their credentials — when the call answers, not when a
- * background run gets to them.
+ * The sample read, in the call (`background: false`, stated though it is
+ * the default). Every set keeps background runs; the read is asked in the
+ * call so each observation counts its requests — and their credentials —
+ * when the call answers, not when a background run gets to them.
  */
 const readCall = (
   set: SetName,

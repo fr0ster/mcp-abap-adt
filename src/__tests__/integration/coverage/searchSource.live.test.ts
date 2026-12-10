@@ -33,7 +33,7 @@
  * - **`HandlerSystem` `search_source`, on both systems, through the server's
  *   dispatch (`throughServer`):** the shared module searched by its own name
  *   in the shared package answers its hit, with `background: false` in the
- *   call and without `background` as a run read once with
+ *   call and with `background: true` as a run read once with
  *   `HandlerBackgroundRunGet`.
  *
  * Nothing is created, changed or deleted.
@@ -710,7 +710,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem search_source', () => {
       await expectModuleHits(answer);
     });
 
-    it('without background it starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('with background true it starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         action: 'search_source',
         detail: 'full',
@@ -718,6 +718,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem search_source', () => {
         include_subpackages: false,
         object_types: ['FUGR'],
         query: sharedModule(),
+        background: true,
       });
       await expectModuleHits(await finishedRun(startedRun(started)));
     });

@@ -1,7 +1,7 @@
 /**
  * `HandlerGet`'s `background` says which reads take it. Every call of the
- * tool runs on the long path (an ABAP session of its own, in the background
- * by default) but a unit-test run's result (`UNIT_TEST`, `CDS_UNIT_TEST`)
+ * tool runs on the long path (an ABAP session of its own, in the call by
+ * default, in the background with `background: true`) but a unit-test run's result (`UNIT_TEST`, `CDS_UNIT_TEST`)
  * and an activation run's parts (`isLongRead`), so the sentence names every
  * other member.
  */

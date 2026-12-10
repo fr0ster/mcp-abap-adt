@@ -26,7 +26,11 @@ import {
 } from './harness';
 
 const PACKAGES = ['ZPLACEHOLDER_A', 'ZPLACEHOLDER_B', 'ZPLACEHOLDER_C'];
-const TREE = { package_names: PACKAGES, include_subpackages: false };
+const TREE = {
+  package_names: PACKAGES,
+  include_subpackages: false,
+  background: true,
+};
 
 /** The communication batch endpoint: answered `404` — no batch, read one by one. */
 const isBatch = (r: StandInRequest): boolean =>

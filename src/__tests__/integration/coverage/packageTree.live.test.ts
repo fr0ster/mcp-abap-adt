@@ -2,7 +2,7 @@
  * `HandlerSystem` `package_tree`, live, on both systems, read only: the
  * tree of the shared package the configuration names (`shared_dependencies`
  * `package`), through the server's dispatch (`throughServer`) — with
- * `background: false` in the call, and without `background` as a run read
+ * `background: false` in the call, and with `background: true` as a run read
  * once with `HandlerBackgroundRunGet`. The tree is the package's: its name,
  * and its objects as children (the shared package holds the shared
  * objects).
@@ -60,10 +60,11 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem package_tree', () => {
       expectSharedTree(answer);
     });
 
-    it('without background it starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('with background true it starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         action: 'package_tree',
         package_name: sharedPackage(),
+        background: true,
       });
       expectSharedTree(await finishedRun(startedRun(started)));
     });

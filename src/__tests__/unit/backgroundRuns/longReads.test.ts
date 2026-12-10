@@ -1,6 +1,7 @@
 /**
- * Background runs of the listed long reads: a long tool runs in the
- * background by default, on one connection of its own; its run is read
+ * Background runs of the listed long reads: a long tool called with
+ * background: true runs in the background, on one connection of its own
+ * (without it, the call answers the result); its run is read
  * once (a finished or cancelled read is removed when Get answers it), and
  * `DiscardBackgroundRun` cancels it while it runs — the caller checked
  * first, then the run's session logged off, then the cancelled answer kept,
@@ -47,6 +48,8 @@ import {
 } from './harness';
 
 const SQL = { sql_query: 'SELECT * FROM placeholder_table', row_number: 5 };
+/** The read with background: true: answered a run_handle at once. */
+const IN_BACKGROUND = { ...SQL, background: true };
 const RUN = { class_name: 'PLACEHOLDER_CLASS' };
 
 /** Whether a request is the SQL read (`POST …/datapreview/freestyle`). */
@@ -191,15 +194,22 @@ describe('a long read in the background', () => {
     stand = await backgroundStand();
   });
 
-  it('a long tool called without background answers a run_handle; Get answers its result once, as background: false answers it', async () => {
-    const foreground = await stand.a.call('GetSqlQuery', {
+  it('a long tool called without background answers its result in the call, as background: false does; background: true answers a run_handle, and Get answers that result once', async () => {
+    const foreground = await stand.a.call('GetSqlQuery', SQL);
+    assert.equal(foreground.payload.run_handle, undefined);
+    const inCall = await stand.a.call('GetSqlQuery', {
       ...SQL,
       background: false,
     });
-    assert.equal(foreground.payload.run_handle, undefined);
+    assert.equal(inCall.payload.run_handle, undefined);
+    assert.equal(inCall.isError, foreground.isError);
+    assert.deepStrictEqual(inCall.content, foreground.content);
+    assert.deepStrictEqual((await stand.a.call('ListBackgroundRuns')).payload, {
+      runs: [],
+    });
 
     const held = stand.standIn.hold(isSqlRead);
-    const started = await stand.a.call('GetSqlQuery', SQL);
+    const started = await stand.a.call('GetSqlQuery', IN_BACKGROUND);
     await held.arrived;
     assert.equal(started.isError, false);
     assertMatchObject(started.payload, {
@@ -224,7 +234,7 @@ describe('a long read in the background', () => {
   });
 
   it('a second Get after a finished read answers not available', async () => {
-    const started = await stand.a.call('GetSqlQuery', SQL);
+    const started = await stand.a.call('GetSqlQuery', IN_BACKGROUND);
     const handle = handleOf(started);
     await until(async () => (await listed(stand.a, handle)) === 'finished');
     const first = await stand.a.call('GetBackgroundRun', {
@@ -242,9 +252,9 @@ describe('a long read in the background', () => {
     assert.equal(await listed(stand.a, handle), undefined);
   });
 
-  it('seventeen sequential default-background reads, each read once, never hit the limit', async () => {
+  it('seventeen sequential background reads, each read once, never hit the limit', async () => {
     for (let i = 0; i < 17; i += 1) {
-      const started = await stand.a.call('GetSqlQuery', SQL);
+      const started = await stand.a.call('GetSqlQuery', IN_BACKGROUND);
       assert.equal(started.isError, false);
       const handle = handleOf(started);
       assert.notEqual(handle, '');
@@ -262,7 +272,7 @@ describe('a long read in the background', () => {
   it('a background long run uses one connection: one fresh connection per run, no second from runLongCall', async (t) => {
     const fresh = t.mock.method(packageSessions, 'openFreshConnection');
     const inCall = t.mock.method(longCall, 'runLongCall');
-    const started = await stand.a.call('GetSqlQuery', SQL);
+    const started = await stand.a.call('GetSqlQuery', IN_BACKGROUND);
     const handle = handleOf(started);
     await until(async () => (await listed(stand.a, handle)) === 'finished');
     assert.equal(fresh.mock.callCount(), 1);
@@ -275,7 +285,7 @@ describe('a long read in the background', () => {
 
   it('Discard of a running read run cancels it: its session logged off, listed and read cancelled, then consumed', async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const started = await stand.a.call('GetSqlQuery', SQL);
+    const started = await stand.a.call('GetSqlQuery', IN_BACKGROUND);
     const handle = handleOf(started);
     await held.arrived;
     const session = readSession();
@@ -314,7 +324,7 @@ describe('a long read in the background', () => {
   });
 
   it('Discard of a finished run removes its answer', async () => {
-    const started = await stand.a.call('GetSqlQuery', SQL);
+    const started = await stand.a.call('GetSqlQuery', IN_BACKGROUND);
     const handle = handleOf(started);
     await until(async () => (await listed(stand.a, handle)) === 'finished');
     const discarded = await stand.a.call('DiscardBackgroundRun', {
@@ -389,7 +399,7 @@ describe('a long read in the background', () => {
     });
     try {
       const held = stand.standIn.hold(isSqlRead);
-      const started = await stand.a.call('GetSqlQuery', SQL);
+      const started = await stand.a.call('GetSqlQuery', IN_BACKGROUND);
       const handle = handleOf(started);
       await held.arrived;
       const session = readSession();
@@ -477,7 +487,7 @@ describe('a strategy whose get answers late', () => {
 
   it('a discard whose get answered running after the cancel kept cancelled reads the store again and acts on the fresh state', async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await held.arrived;
     // The second discard's read of the store answers late: it read running.
     const release = runs.holdNextGet();
@@ -507,7 +517,7 @@ describe('a strategy whose get answers late', () => {
 
   it('a discard whose get answered running after the run finished reads the store again and removes its answer', async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await held.arrived;
     const release = runs.holdNextGet();
     const late = stand.a.call('DiscardBackgroundRun', { run_handle: handle });
@@ -548,7 +558,7 @@ describe('the owner of the running runs', () => {
     });
     try {
       const held = stand.standIn.hold(isSqlRead);
-      const handle = handleOf(await first.call('GetSqlQuery', SQL));
+      const handle = handleOf(await first.call('GetSqlQuery', IN_BACKGROUND));
       await held.arrived;
       for (const other of [alone, shared]) {
         const refused = await other.call('DiscardBackgroundRun', {
@@ -587,7 +597,7 @@ describe('which end wins', () => {
 
   it('the logoff makes the in-flight request reject, and the kept state stays cancelled', async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await held.arrived;
     // SAP ended the read with its session: the request answers an error.
     stand.standIn.answer(isSqlRead, 500);
@@ -601,7 +611,7 @@ describe('which end wins', () => {
 
   it('an answer arriving after the cancel does not overwrite it', async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await held.arrived;
     await stand.a.call('DiscardBackgroundRun', { run_handle: handle });
     held.release();
@@ -616,7 +626,7 @@ describe('which end wins', () => {
   });
 
   it("Discard racing the run's completion ends in one state: completion first answers finished and the discard removes it", async () => {
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await until(async () => (await listed(stand.a, handle)) === 'finished');
     const discarded = await stand.a.call('DiscardBackgroundRun', {
       run_handle: handle,
@@ -631,7 +641,7 @@ describe('which end wins', () => {
 
   it("Discard racing the run's completion ends in one state: released and discarded at once, finish is called once", async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await held.arrived;
     held.release();
     const discarded = await stand.a.call('DiscardBackgroundRun', {
@@ -651,7 +661,7 @@ describe('which end wins', () => {
   });
 
   it('two concurrent Gets of one finished read: exactly one answers it, the other answers not available', async () => {
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await until(async () => (await listed(stand.a, handle)) === 'finished');
     const both = await Promise.all([
       stand.a.call('GetBackgroundRun', { run_handle: handle }),
@@ -670,7 +680,7 @@ describe('which end wins', () => {
 
   it('two overlapping Discards of one running read: both answer cancelled, the session is logged off once, finish is called once', async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await held.arrived;
     const session = readSession();
     const both = await Promise.all([
@@ -702,7 +712,7 @@ describe('which end wins', () => {
 
   it('the contract: with a custom strategy the cancel arrives as finish with cancelled: true and its listing answers cancelled', async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const handle = handleOf(await stand.a.call('GetSqlQuery', SQL));
+    const handle = handleOf(await stand.a.call('GetSqlQuery', IN_BACKGROUND));
     await held.arrived;
     await stand.a.call('DiscardBackgroundRun', { run_handle: handle });
     assert.deepStrictEqual(runs.finished, [
@@ -727,8 +737,11 @@ describe('compact', () => {
 
   const TABLE = { object_name: 'PLACEHOLDER_TABLE', max_rows: 5 };
 
-  it("the compact long tools' background default: HandlerGetData answers a run_handle read by HandlerBackgroundRunGet, once", async () => {
-    const started = await stand.a.call('HandlerGetData', TABLE);
+  it("the compact long tools' background: true: HandlerGetData answers a run_handle read by HandlerBackgroundRunGet, once", async () => {
+    const started = await stand.a.call('HandlerGetData', {
+      ...TABLE,
+      background: true,
+    });
     assert.equal(started.isError, false);
     assert.ok(
       String(started.payload.message).includes('HandlerBackgroundRunGet'),
@@ -753,7 +766,9 @@ describe('compact', () => {
 
   it('HandlerBackgroundRunDiscard cancels a running compact read; HandlerBackgroundRunList and HandlerBackgroundRunGet answer cancelled', async () => {
     const held = stand.standIn.hold(isSqlRead);
-    const handle = handleOf(await stand.a.call('HandlerGetData', TABLE));
+    const handle = handleOf(
+      await stand.a.call('HandlerGetData', { ...TABLE, background: true }),
+    );
     await held.arrived;
     const session = readSession();
     const discarded = await stand.a.call('HandlerBackgroundRunDiscard', {

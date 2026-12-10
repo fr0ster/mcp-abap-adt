@@ -3423,7 +3423,7 @@ export abstract class BaseMcpServer extends McpServer {
 
   /**
    * Whether a listed long read runs in the background: its `background`,
-   * `true` by default; refused in fixed words when it is not a boolean. In
+   * `false` by default; refused in fixed words when it is not a boolean. In
    * the call when the host gave no strategy, and while a batch is open (the
    * read is recorded; `background: true` there is refused by `recordCall`).
    */

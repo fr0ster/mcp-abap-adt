@@ -17,7 +17,7 @@ It is [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core)'s
 - the **leftover-session list** (`ListLeftoverSessions`): the SAP sessions a killed server
   process left open, only the caller's own. Their logoff (`LogoffLeftoverSession`) releases every
   lock a session holds, so it is `mcp-abap-adt`'s;
-- the background-run tools of the long reads (`GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun`): a long read runs in the background by default and is read, listed and cancelled by them.
+- the background-run tools of the long reads (`GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun`): a long read called with `background: true` runs in the background and is read, listed and cancelled by them (without it, the call answers its result).
 
 Batch mode is the compact binaries' (`HandlerBatch`, in `mcp-abap-adt-compact-ro`): none is served here.
 

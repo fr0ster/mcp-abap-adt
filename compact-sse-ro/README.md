@@ -17,7 +17,7 @@ It is [`@mcp-abap-adt/sse`](https://www.npmjs.com/package/@mcp-abap-adt/sse)'s l
   where-used, package tree, transports, ATC findings and results), and `HandlerAbapGitGet`, the abapGit reads
   (repositories, an external repository, modified objects, staging, checks, a file, the error log)
   (from [`@mcp-abap-adt/compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries));
-- the **background-run tools** (`HandlerBackgroundRunGet`, `HandlerBackgroundRunList`, `HandlerBackgroundRunDiscard`): a long read runs in the background by default and is read, listed and cancelled by them;
+- the **background-run tools** (`HandlerBackgroundRunGet`, `HandlerBackgroundRunList`, `HandlerBackgroundRunDiscard`): a long read called with `background: true` runs in the background and is read, listed and cancelled by them (without it, the call answers its result);
 - **`HandlerBatch`** (`action: 'begin' | 'end' | 'answers'`): batch mode.
 
 21 tools in all (one more, `HandlerGetData`, with `--enable-data-tools`) (listed against an on-premise system). No create, update, delete, activate, lock, unlock, unit-test run or profiler run

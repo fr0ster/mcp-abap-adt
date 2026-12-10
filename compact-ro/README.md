@@ -20,7 +20,7 @@ It is [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core)'s
 - the **leftover-session list** (`HandlerLeftoverSessionList`): the SAP sessions a killed server
   process left open, only the caller's own. Their logoff (`HandlerLeftoverSessionLogoff`)
   releases every lock a session holds, so it is `mcp-abap-adt-compact`'s;
-- the **background-run tools** (`HandlerBackgroundRunGet`, `HandlerBackgroundRunList`, `HandlerBackgroundRunDiscard`): a long read runs in the background by default and is read, listed and cancelled by them;
+- the **background-run tools** (`HandlerBackgroundRunGet`, `HandlerBackgroundRunList`, `HandlerBackgroundRunDiscard`): a long read called with `background: true` runs in the background and is read, listed and cancelled by them (without it, the call answers its result);
 - **`HandlerBatch`** (`action: 'begin' | 'end' | 'answers'`): batch mode.
 
 22 tools in all (one more, `HandlerGetData`, with `--enable-data-tools`) (listed against an on-premise system). No create, update, delete, activate, lock, unlock, unit-test run, trace schedule, profiler run or leftover-session logoff

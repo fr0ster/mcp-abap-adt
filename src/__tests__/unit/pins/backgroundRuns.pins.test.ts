@@ -13,7 +13,8 @@
  * - `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun`,
  *   `HandlerBackgroundRunGet`, `HandlerBackgroundRunList`,
  *   `HandlerBackgroundRunDiscard`: inside a long session (`SessionOpen`
- *   first: a run is its long session's), the run a `before` step started has ended
+ *   first: a run is its long session's), the run a `before` step started
+ *   with `background: true` has ended
  *   and its session is logged off before the case (`settle:
  *   'background-runs'`); the run tool sends nothing, and the case asserts
  *   what it answered.
@@ -308,7 +309,12 @@ describe('onprem', () => {
         OPEN,
         {
           tool: 'GetSqlQuery',
-          args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            row_number: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
@@ -325,7 +331,12 @@ describe('onprem', () => {
         OPEN,
         {
           tool: 'GetSqlQuery',
-          args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            row_number: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       args: {},
@@ -347,7 +358,12 @@ describe('onprem', () => {
         OPEN,
         {
           tool: 'GetSqlQuery',
-          args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            row_number: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
@@ -365,7 +381,12 @@ describe('onprem', () => {
         OPEN,
         {
           tool: 'HandlerGetData',
-          args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            max_rows: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
@@ -382,7 +403,12 @@ describe('onprem', () => {
         OPEN,
         {
           tool: 'HandlerGetData',
-          args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            max_rows: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       args: {},
@@ -404,7 +430,12 @@ describe('onprem', () => {
         OPEN,
         {
           tool: 'HandlerGetData',
-          args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            max_rows: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
@@ -740,7 +771,12 @@ describe('cloud', () => {
         OPEN,
         {
           tool: 'GetSqlQuery',
-          args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            row_number: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
@@ -757,7 +793,12 @@ describe('cloud', () => {
         OPEN,
         {
           tool: 'GetSqlQuery',
-          args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            row_number: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       args: {},
@@ -779,7 +820,12 @@ describe('cloud', () => {
         OPEN,
         {
           tool: 'GetSqlQuery',
-          args: { sql_query: QUERY, row_number: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            row_number: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
@@ -797,7 +843,12 @@ describe('cloud', () => {
         OPEN,
         {
           tool: 'HandlerGetData',
-          args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            max_rows: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },
@@ -814,7 +865,12 @@ describe('cloud', () => {
         OPEN,
         {
           tool: 'HandlerGetData',
-          args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            max_rows: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       args: {},
@@ -836,7 +892,12 @@ describe('cloud', () => {
         OPEN,
         {
           tool: 'HandlerGetData',
-          args: { sql_query: QUERY, max_rows: 5, detail: 'medium' },
+          args: {
+            sql_query: QUERY,
+            max_rows: 5,
+            detail: 'medium',
+            background: true,
+          },
         },
       ],
       bind: { run_handle: { from: 1, field: 'run_handle' } },

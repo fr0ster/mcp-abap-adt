@@ -11,7 +11,7 @@
  * - `HandlerSystem` `search_object`: the shared class by its name;
  *   `where_used`: the shared domain, used by the shared data element — each
  *   through the server's dispatch (`throughServer`), with `background: false`
- *   in the call and without `background` as a run read once with
+ *   in the call and with `background: true` as a run read once with
  *   `HandlerBackgroundRunGet`.
  */
 import assert from 'node:assert/strict';
@@ -182,11 +182,12 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
       expectSharedClassFound(answer);
     });
 
-    it('search_object without background starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('search_object with background true starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         action: 'search_object',
         object_name: 'ZCL_MCP_SHARED_CLS',
         object_type: 'CLAS',
+        background: true,
       });
       expectSharedClassFound(await finishedRun(startedRun(started)));
     });
@@ -201,11 +202,12 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
       expectDomainUsed(answer);
     });
 
-    it('where_used without background starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
+    it('where_used with background true starts a run, whose answer HandlerBackgroundRunGet reads once', async () => {
       const started = await liveCall('HandlerSystem', {
         action: 'where_used',
         object_name: sharedDomain(),
         object_type: 'DOMA/DD',
+        background: true,
       });
       expectDomainUsed(await finishedRun(startedRun(started)));
     });

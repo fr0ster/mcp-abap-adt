@@ -268,7 +268,7 @@ export interface StandOptions {
   stateHandleArgument?: boolean;
   /** Each built connection gives a connection of its own on asking (a long read in the call). */
   freshConnections?: boolean;
-  /** A background-run strategy: a listed long read runs in the background by default. */
+  /** A background-run strategy: a listed long read runs in the background with `background: true`. */
   backgroundRuns?: IBackgroundRuns;
   /** The host's access checks. */
   accessChecks?: IAccessChecks;

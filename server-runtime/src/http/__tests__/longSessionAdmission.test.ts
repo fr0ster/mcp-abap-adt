@@ -18,8 +18,9 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
  * - a handle of an open long session: runs inside it.
  *
  * A compact tool whose actions differ (`HandlerLock`: lock creates state,
- * unlock does not), and long reads: in the call without a session,
- * `background: true` refused there, in the background inside one.
+ * unlock does not), and long reads: in the call by default, with or
+ * without a session; `background: true` refused without one, in the
+ * background inside one.
  *
  * Runs in `npm test` over real sockets against the ADT stand-in; no system.
  */

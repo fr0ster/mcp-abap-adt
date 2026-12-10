@@ -126,7 +126,7 @@ The public store interface is available from `@mcp-abap-adt/lib/resources`.
 
 ### `RunScript`
 
-Runs JavaScript in QuickJS. The script calls the session's MCP tools, including available
+Runs JavaScript in QuickJS (the quickjs-ng engine). The script calls the session's MCP tools, including available
 resource tools, through `mcp.call`.
 
 ```json
@@ -328,9 +328,8 @@ element, a function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
 ### The stack
 
 The script's call stack is QuickJS's own (1 MiB); the server sets no limit of its own. A recursion
-too deep throws the script's own
-`InternalError: stack overflow`, which the script can catch; uncaught, it ends the run `failed`
-like any throw.
+too deep throws the script's own `RangeError: Maximum call stack size exceeded`, which the script
+can catch; uncaught, it ends the run `failed` like any throw.
 
 ## Channels an embedder serves
 

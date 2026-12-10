@@ -44,7 +44,7 @@ scriptRuns?.killAll();
   and its QuickJS packages only, an empty environment, no stdio but the IPC channel, and JSON
   serialisation. The script has `mcp.call` and `console.log` and nothing else.
 - **Dependencies, pinned exactly:** `quickjs-emscripten-core` and
-  `@jitl/quickjs-wasmfile-release-sync`, both `0.32.0`.
+  `@jitl/quickjs-ng-wasmfile-release-sync`, both `0.32.0`.
 
 The user guide: [Script runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/SCRIPT_RUNS.md).
 The embedder's part: [Script runs: the owner](https://github.com/fr0ster/mcp-abap-adt/blob/main/src/embeddable/docs/ARCHITECTURE.md#script-runs-the-owner-2620).

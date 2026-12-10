@@ -610,7 +610,7 @@ key captured at its start.
   QuickJS's default, 1 MiB; the runner sets none — is reached first: under Node's default
   worker stack (4 MB) QuickJS's `JSON.stringify` of a value about 20,000 levels deep overflows
   the native stack first. A deep recursion is the guest's catchable
-  `InternalError`, never a crash of the runner. The runner pumps QuickJS's jobs one at a time
+  `RangeError`, never a crash of the runner. The runner pumps QuickJS's jobs one at a time
   and ends the run the moment the top-level promise settles. No timer, no instruction or memory
   limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent

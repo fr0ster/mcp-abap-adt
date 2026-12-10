@@ -112,8 +112,7 @@ export async function answerScriptStarted(
   }
   const wait = typeof source === 'string' ? false : source.wait === true;
   if (!wait) return json(startDocument(started));
-  await port.ended(started.handle);
-  return json(runDocument(started.handle, await port.get(started.handle)));
+  return json(runDocument(started.handle, await started.ended()));
 }
 
 /** Reads the caller's run `handle`, or lists the caller's runs without one (spec §2.2). */

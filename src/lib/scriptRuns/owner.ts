@@ -180,17 +180,6 @@ export class ScriptRunOwner implements ScriptRunChildren {
     return runs.get(handle);
   }
 
-  /**
-   * Settles once the session's run `handle` ended (its record asked), or
-   * at once when the owner holds no such run of the caller's: an ended
-   * run, an unknown handle, another session's. No timer: the run's own end
-   * — its script, a stop, its session's end, the shutdown — settles it.
-   */
-  async ended(handle: string, runs: SessionScriptRuns): Promise<void> {
-    const run = this.runs.get(handle);
-    if (run !== undefined && sameSession(run, runs)) await run.ended;
-  }
-
   /** The session's runs, `starting` ones included: the held ones as held. */
   async list(runs: SessionScriptRuns): Promise<ScriptRunListing[]> {
     const held = [...this.runs.values()].filter((run) =>

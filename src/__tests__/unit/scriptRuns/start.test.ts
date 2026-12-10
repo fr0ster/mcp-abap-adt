@@ -525,6 +525,76 @@ describe('a script run starts', () => {
   });
 });
 
+describe("a start's ended answer (RunScript wait): read from the run itself", () => {
+  /** A run started and handed its script. */
+  async function running(s: Stand) {
+    const answer = s.owner.start(s.input());
+    await until(() => s.runner.children.length === 1);
+    const child = s.runner.children[0];
+    assert.ok(child !== undefined);
+    child.ready();
+    const started = await answer;
+    assert.ok('handle' in started && started.state === 'running');
+    return { started, child };
+  }
+
+  /** Ends the stand's session as the server does: retire, stop its runs, then the stores. */
+  function endSession(s: Stand): Promise<void> {
+    const retired = s.keys.retire(s.key);
+    assert.ok(retired !== undefined);
+    return retired.end(() => s.owner.cutSession(s.key, 'session_closed'));
+  }
+
+  it('the session ends while it is awaited: stopped, stopped_by session_closed, though the store dropped the record', async () => {
+    const s = stand();
+    const { started } = await running(s);
+    const ended = started.ended();
+    await endSession(s);
+    const answer = await ended;
+    assert.equal(answer.state, 'stopped');
+    assert.equal(answer.stopped_by, 'session_closed');
+    // The session's store is gone: a read by the handle is refused.
+    await assert.rejects(s.owner.get(started.handle, s.runs), {
+      serverRefusal: 'state_unavailable',
+    });
+  });
+
+  it("the session retired before the wait began: it still settles only at the run's end", async () => {
+    const s = stand();
+    const { started } = await running(s);
+    const retired = s.keys.retire(s.key);
+    assert.ok(retired !== undefined);
+    let settled = false;
+    const ended = started.ended().then((answer) => {
+      settled = true;
+      return answer;
+    });
+    await turns();
+    assert.equal(settled, false);
+    await retired.end(() => s.owner.cutSession(s.key, 'session_closed'));
+    const answer = await ended;
+    assert.equal(answer.state, 'stopped');
+    assert.equal(answer.stopped_by, 'session_closed');
+  });
+
+  it('a discard of the ended run takes nothing from the answer awaited', async () => {
+    const s = stand();
+    const { started, child } = await running(s);
+    const ended = started.ended();
+    child.done({ n: 1 }, ['a line']);
+    // Kept by the store: the owner holds it no more.
+    await until(() => s.owner.heldRuns() === 0);
+    assert.deepEqual(await s.owner.stop(started.handle, s.runs, 'stop'), {
+      handle: started.handle,
+      state: 'discarded',
+    });
+    const answer = await ended;
+    assert.equal(answer.state, 'finished');
+    assert.deepEqual(answer.result, { n: 1 });
+    assert.deepEqual(answer.log, ['a line']);
+  });
+});
+
 describe('a run built from a context, and its start failures', () => {
   /** The stand's own context, handed over as a builder. */
   const contextOf =

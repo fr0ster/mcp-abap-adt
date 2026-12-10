@@ -42,8 +42,6 @@ export interface ScriptRunTools {
   readScript?: (uri: string) => Promise<string>;
   /** The session's run `handle`; refused `script_run_not_available` otherwise. */
   get(handle: string): Promise<ScriptRunAnswer>;
-  /** Settles once the session's run `handle` ended; at once when it is not held. */
-  ended(handle: string): Promise<void>;
   /** The session's runs, `starting` ones included. */
   list(): Promise<ScriptRunListing[]>;
   /** Stops the session's run `handle`, or discards it once ended. */
@@ -121,7 +119,6 @@ export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
       }
       return answer;
     },
-    ended: (handle) => from.owner.ended(handle, runs),
     list: async () => from.owner.list(runs),
     stop: async (handle) => {
       const stopped = await from.owner.stop(handle, runs, 'stop');

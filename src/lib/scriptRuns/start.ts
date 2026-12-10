@@ -96,6 +96,12 @@ export interface StartAnswer {
   readonly state: 'running' | 'stopped' | 'failed';
   readonly started_at: string;
   readonly error?: ScriptRunAnswer['error'];
+  /**
+   * The run's answer once it ended (its record asked), read from the run
+   * itself: neither its session's end nor a discard of its record takes it
+   * away. Settles only by the run's own end, never by a timer.
+   */
+  readonly ended: () => Promise<ScriptRunAnswer>;
 }
 
 /** A start refused with nothing reserved. */
@@ -158,14 +164,18 @@ export async function startScriptRun(
   port.hold(started);
   settled();
 
-  const ended = async (): Promise<StartAnswer> => {
+  const endedAnswer = async (): Promise<ScriptRunAnswer> => {
     await started.ended;
-    const answer = started.answer();
+    return started.answer();
+  };
+  const ended = async (): Promise<StartAnswer> => {
+    const answer = await endedAnswer();
     const state = answer.state === 'stopped' ? 'stopped' : 'failed';
     return {
       handle: started.handle,
       state,
       started_at: startedAt,
+      ended: endedAnswer,
       ...(state === 'failed' && answer.error !== undefined
         ? { error: answer.error }
         : {}),
@@ -257,5 +267,10 @@ export async function startScriptRun(
   // 6. The script handed over: a submission the channel refused at once
   // failed the run, and the start answers so.
   if (!started.sendStart(input.script, input.args)) return ended();
-  return { handle: started.handle, state: 'running', started_at: startedAt };
+  return {
+    handle: started.handle,
+    state: 'running',
+    started_at: startedAt,
+    ended: endedAnswer,
+  };
 }

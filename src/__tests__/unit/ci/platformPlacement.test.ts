@@ -14,7 +14,8 @@
  *   default one or a namespace — from a process module (`PROCESS_MODULES`:
  *   `node:child_process`, `child_process`, the MCP SDK's stdio client), or a
  *   process-starting export of a named helper (`PROCESS_HELPERS`, the
- *   relative specifier resolved to its repository path); and a `require(…)`
+ *   relative specifier resolved to its repository path, `./x` and `./x.js`
+ *   alike to `x.ts`); and a `require(…)`
  *   or `import(…)` of a process module written with its specifier as a
  *   quoted literal;
  * - in every other TypeScript source under those `__tests__` directories
@@ -31,7 +32,8 @@
  *
  * What it does not detect: a test that starts a process through production
  * code other than `launchRunner` or a script it calls in its own process, an `export … from`
- * re-export, a `require` of a helper, a helper under the live roots that is
+ * re-export (a package's index re-exporting a starter, such as
+ * `@mcp-abap-adt/script-runs`'s), a `require` of a helper, a helper under the live roots that is
  * not named (they serve the live suites; `testers/hardMode.ts` is named), a
  * specifier built at run time, an
  * import whose line does not start with `import `, and anything else that
@@ -301,10 +303,17 @@ function importsOf(text: string): Import[] {
   return found;
 }
 
-/** The repository path a relative specifier of `file` names, else the specifier. */
+/**
+ * The repository path a relative specifier of `file` names, else the
+ * specifier: its TypeScript source, whether the specifier names it bare
+ * (`./launch`) or by its compiled name (`./launch.js`).
+ */
 function resolved(file: string, specifier: string): string {
   if (!specifier.startsWith('.')) return specifier;
-  return `${path.posix.join(path.posix.dirname(file), specifier)}.ts`;
+  const joined = path.posix.join(path.posix.dirname(file), specifier);
+  return joined.endsWith('.js')
+    ? `${joined.slice(0, -'.js'.length)}.ts`
+    : `${joined}.ts`;
 }
 
 /** What of `file`'s imports starts a process: `module: binding` lines. */
@@ -517,6 +526,11 @@ describe('the placement check reads imports as stated', () => {
       'the runner launch a helper calls',
       "import { launchConfiguration, launchRunner } from '../../../../script-runs/src/launch';",
       ['script-runs/src/launch.ts: launchRunner'],
+    ],
+    [
+      'a helper named by its compiled name',
+      "import { realRunner } from '../scriptRuns/runHarness.js';",
+      ['src/__tests__/unit/scriptRuns/runHarness.ts: realRunner'],
     ],
     [
       'a helper export that starts none',

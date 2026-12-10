@@ -109,7 +109,18 @@ export type AuthTypes = [
 /**
  * Removed in 24.0.0 on purpose (MIGRATION-24.0): it wrote the env file into
  * `process.env` (D26 B4); `readEnvFileContext` and `withEnvFileContext` read
- * it instead.
+ * it instead. Absent from all three entries, as a value (`typeof`) and as a
+ * type.
  */
 // @ts-expect-error
-export const removed = core.hydrateSystemContextFromEnvFile;
+export type CoreValue = typeof core.hydrateSystemContextFromEnvFile;
+// @ts-expect-error
+export type CoreType = core.hydrateSystemContextFromEnvFile;
+// @ts-expect-error
+export type LauncherValue = typeof launcher.hydrateSystemContextFromEnvFile;
+// @ts-expect-error
+export type LauncherType = launcher.hydrateSystemContextFromEnvFile;
+// @ts-expect-error
+export type AuthModuleValue = typeof auth.hydrateSystemContextFromEnvFile;
+// @ts-expect-error
+export type AuthModuleType = auth.hydrateSystemContextFromEnvFile;

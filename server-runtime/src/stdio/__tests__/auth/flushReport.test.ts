@@ -6,10 +6,13 @@
  */
 
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { SessionWriteFailure } from '@mcp-abap-adt/auth-broker';
 import { classify } from '@mcp-abap-adt/auth-errors';
+import { repositoryRoot } from '../../../../../src/__tests__/helpers/repoRoot';
 import { AuthBrokerFactory } from '../../auth/brokerFactory';
 import {
   type BrokerBase,
@@ -95,5 +98,23 @@ describe('settle: flush({ signal })', () => {
     assert.deepStrictEqual(report.notStored, [
       `"dest": ${classify(empty, 'persisting-tokens').reason}`,
     ]);
+  });
+
+  it('reads no error class: no errorClassOf in brokerFactory', () => {
+    // errorClassOf is live (lib/auth exports it): a report built from it
+    // compiles, so this stays a check. The old reader's notStoredOf and its
+    // ENTRY regex are gone, a regex is Biome's to refuse.
+    const source = fs.readFileSync(
+      path.join(
+        repositoryRoot(__dirname),
+        'server-runtime',
+        'src',
+        'stdio',
+        'auth',
+        'brokerFactory.ts',
+      ),
+      'utf8',
+    );
+    assert.ok(!source.includes('errorClassOf'));
   });
 });

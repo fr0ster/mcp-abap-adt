@@ -20,6 +20,15 @@ export type Kept = [
   embeddable.ClosableInstance,
 ];
 
+/** `true` only when `T` is a function. */
+type IsFunction<T> = T extends (...args: never[]) => unknown ? true : false;
+
+/** `closeInstance` and `activeTools` are functions, not merely names. */
+export const keptAreFunctions: [
+  IsFunction<typeof embeddable.closeInstance>,
+  IsFunction<typeof embeddable.activeTools>,
+] = [true, true];
+
 /** The launchers reach what they need through `lib/state`. */
 export type ThroughState = [
   typeof state.isLatched,

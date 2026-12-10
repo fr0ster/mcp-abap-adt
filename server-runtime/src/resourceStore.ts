@@ -671,7 +671,7 @@ export interface StandaloneResourceStoreOptions extends ResourceStoreOptions {
 export const SESSION_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
   name: 'session',
   description:
-    'kept for this session only, until it is discarded or the session ends; any kind',
+    'kept for this long session only, until it is discarded or the session ends; any kind; without scope, every transfer, and a script or checkpoint where the server keeps no global resources',
   kinds: RESOURCE_KINDS,
 });
 
@@ -679,7 +679,7 @@ export const SESSION_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
 export const GLOBAL_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
   name: 'global',
   description:
-    'kept on the server for every caller until it is discarded; kind script or checkpoint',
+    'kept on the server for every caller, from any session, until it is discarded; script and checkpoint only; without scope, every script and checkpoint',
   kinds: Object.freeze(['script', 'checkpoint'] as const),
 });
 

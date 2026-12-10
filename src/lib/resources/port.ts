@@ -28,8 +28,8 @@ export interface ResourceToolsOptions {
   /**
    * The session key the server resolved for the call — for a script's own
    * call, the key captured at its start. `undefined` outside a long
-   * session: the global resources and the operator scripts only, and no
-   * write.
+   * session: the store is asked without a key (what it reaches is the
+   * store's), and a write is refused.
    */
   readonly key: SessionKey | undefined;
   readonly signal?: AbortSignal | undefined;

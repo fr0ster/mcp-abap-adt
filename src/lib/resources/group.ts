@@ -82,7 +82,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             .string()
             .min(1)
             .describe(
-              'The URI WriteResource or ListResources gave, or an operator script (mcp-abap://scripts/<name>.js).',
+              "The URI WriteResource or ListResources gave, or another URI the server's store reads.",
             ),
         }),
       },
@@ -112,7 +112,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         .enum(RESOURCE_KINDS)
         .default('transfer')
         .describe(
-          'transfer: data kept for this session only; script (JavaScript, run by its uri as script_uri) or checkpoint (saved results): kept on the server for every caller where its operator configured a resource directory (scope global), else for this session.',
+          "transfer: data handed between calls; script: JavaScript, run by its uri as script_uri; checkpoint: saved results. Where it is kept is the server's store's.",
         ),
       text: z.string().describe('The text to store.'),
       mime_type: z
@@ -178,9 +178,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         name: LIST_RESOURCES,
         description: toolDescription({
           tag: 'read-only',
-          purpose: purpose(
-            "Lists this session's resources and the server's global ones.",
-          ),
+          purpose: purpose('Lists the resources this caller reaches.'),
         }),
         inputSchema: z.object({}),
       },
@@ -198,9 +196,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         name: DISCARD_RESOURCE,
         description: toolDescription({
           tag: 'read-only',
-          purpose: purpose(
-            "Discards a resource of this session or one of the server's global ones.",
-          ),
+          purpose: purpose('Discards a resource this caller reaches.'),
         }),
         inputSchema: z.object({
           uri: z

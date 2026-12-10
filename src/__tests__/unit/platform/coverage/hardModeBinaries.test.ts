@@ -5,9 +5,10 @@
  * Per transport (stdio, Streamable HTTP), set (full, compact) and kind
  * (`--system-type=onprem`, `--system-type=cloud`): the child is ready by its
  * own answer, its complete `tools/list` — every tool's name and listed
- * schema — equals the projection of `listed-schemas.json` for that binary
- * and kind (the data tools among them: hard mode starts every child with
- * `--enable-data-tools`), and a tool call reaches the stand carrying the destination's
+ * schema — equals what the same binary's server lists in the process
+ * (`servedTools()`) on that kind (the data tools among them: hard mode
+ * starts every child with `--enable-data-tools`, and the in-process servers
+ * serve them too), and a tool call reaches the stand carrying the destination's
  * credential (stdio: its session file; HTTP: the request's headers). Each
  * child is stopped by `SIGTERM` and its exit awaited.
  */
@@ -23,8 +24,11 @@ import {
   adtStandIn,
   basicOf,
 } from '../../../helpers/adtStandIn';
-import { repositoryRoot } from '../../../helpers/repoRoot';
-import type { SystemKind } from '../../../helpers/servedTools';
+import {
+  type ServedTool,
+  type SystemKind,
+  servedTools,
+} from '../../../helpers/servedTools';
 import { assertEquals } from '../../../integration/helpers/liveAssert';
 import { endTestConnection } from '../../../integration/helpers/openConnections';
 import { guardedTestConnection } from '../../../integration/helpers/refusalGuard';
@@ -36,11 +40,10 @@ import {
   launchStdio,
 } from '../../../integration/helpers/testers/hardMode';
 
-const REPO = repositoryRoot(__dirname);
 const USER = 'HARD_USER';
 const PASSWORD = 'hard-password';
 
-/** The binary each transport and set start, as `listed-schemas.json` names it. */
+/** The binary each transport and set start, as `servedTools()` names it. */
 const COMMANDS: Record<'stdio' | 'http', Record<HardModeSet, string>> = {
   stdio: { full: 'mcp-abap-adt', compact: 'mcp-abap-adt-compact' },
   http: { full: 'mcp-abap-adt-http', compact: 'mcp-abap-adt-compact-http' },
@@ -58,30 +61,16 @@ const CALLS: Record<
   },
 };
 
-/** `listed-schemas.json`'s tools for one binary on one kind: name → schema. */
+/** What the in-process servers list: every binary on onprem and cloud. */
+let served: readonly ServedTool[] = [];
+
+/** The in-process listing of one binary on one kind: name → schema. */
 function projection(command: string, kind: SystemKind): Map<string, unknown> {
-  const listed: unknown = JSON.parse(
-    fs.readFileSync(
-      path.join(REPO, 'tests', 'fixtures', 'tools', 'listed-schemas.json'),
-      'utf8',
-    ),
+  return new Map(
+    served
+      .filter((tool) => tool.binary === command && tool.variant === kind)
+      .map((tool) => [tool.name, tool.schema]),
   );
-  const schemas: unknown =
-    typeof listed === 'object' && listed !== null
-      ? Reflect.get(listed, 'schemas')
-      : undefined;
-  const out = new Map<string, unknown>();
-  if (typeof schemas !== 'object' || schemas === null) return out;
-  for (const [tool, variants] of Object.entries(schemas)) {
-    if (!Array.isArray(variants)) continue;
-    for (const variant of variants) {
-      const by: unknown = Reflect.get(variant, 'listedBy');
-      if (Array.isArray(by) && by.includes(`${kind} ${command}`)) {
-        out.set(tool, Reflect.get(variant, 'value'));
-      }
-    }
-  }
-  return out;
 }
 
 let stand: AdtStandIn;
@@ -101,6 +90,7 @@ const logOn = async (): Promise<void> => {
 };
 
 before(async () => {
+  served = await servedTools();
   runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hard-mode-run-'));
   process.env.MCP_ABAP_ADT_COVERAGE_RUN = runDir;
   stand = await adtStandIn();
@@ -127,7 +117,7 @@ after(async () => {
   fs.rmSync(base, { recursive: true, force: true });
 });
 
-/** The child's listing against the fixture's, then a call reaching the stand. */
+/** The child's listing against the in-process one, then a call reaching the stand. */
 async function check(
   launched: HardModeClient,
   command: string,

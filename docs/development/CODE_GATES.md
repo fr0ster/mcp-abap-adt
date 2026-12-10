@@ -103,6 +103,15 @@ and the GritQL plugins under `tools/biome/` — never from a pattern over text:
 | No SDK `Client` | an import of the SDK's `Client` (it arms a request timer) | `testers/hardMode.ts`, `helpers/pinServer.ts` |
 | Live skips | a `testSkip` call or a string saying it skips (`liveSkipLogged.grit`), `skipRunningTest` in a hook (`liveSkipInHook.grit`) | `src/__tests__/integration`, `admin`; `helpers/runningTest.ts` aside for the first |
 
+## Rules the types hold
+
+What the type checker can verify is a type, checked by `tsc` in `npm run build` and
+`npm run test:check`, not a scan of the sources.
+
+| Rule | The type | Refused at compile time |
+|---|---|---|
+| A debugger tool outside the main flow never reads the call's connection | `OutOfFlowContext` (`src/lib/debugger/access.ts`): the call's context without `connection`; the call's own context stays behind a module-private symbol, read only by `requireDebugger` and `debugBatchRecorder`. Such a tool is registered with `defineOutOfFlowTool`, typed to `OwnConnectionToolName` (`DEBUGGER_OWN_CONNECTION_TOOLS`) | `context.connection` in such a handler or in any helper it is handed to; `defineTool` with a listed name; `defineOutOfFlowTool` with a name not listed (`unit/debugger/defineTool.test.ts` keeps each as `@ts-expect-error`) |
+
 ## The test infrastructure: no `any`
 
 The helpers and testers hold no `any`: Biome's `noExplicitAny` and `noImplicitAnyLet` are errors

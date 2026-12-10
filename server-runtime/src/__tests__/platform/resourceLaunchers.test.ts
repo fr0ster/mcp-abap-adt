@@ -22,14 +22,14 @@ import {
 } from '@mcp-abap-adt/lib/embeddable';
 import { LiveSessionKeys } from '@mcp-abap-adt/lib/state';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
-import { readHttpConfig } from '../http/config/httpParameters';
-import { main as httpMain } from '../http/launcher';
-import { RESOURCE_DIRECTORY_REFUSED_LINE } from '../scriptRuns';
-import { readSseConfig } from '../sse/config/sseParameters';
-import { main as sseMain } from '../sse/launcher';
-import { readCoreConfig } from '../stdio/config/coreParameters';
-import { launch } from '../stdio/launcher';
-import { StdioServer } from '../stdio/StdioServer';
+import { readHttpConfig } from '../../http/config/httpParameters';
+import { main as httpMain } from '../../http/launcher';
+import { RESOURCE_DIRECTORY_REFUSED_LINE } from '../../scriptRuns';
+import { readSseConfig } from '../../sse/config/sseParameters';
+import { main as sseMain } from '../../sse/launcher';
+import { readCoreConfig } from '../../stdio/config/coreParameters';
+import { launch } from '../../stdio/launcher';
+import { StdioServer } from '../../stdio/StdioServer';
 
 const MiB = 1024 * 1024;
 const posix = process.platform !== 'win32';

@@ -14,12 +14,15 @@ import {
   type ParameterTable,
   readStartupConfig,
 } from '@mcp-abap-adt/lib/config';
-import { HTTP_PARAMETERS, readHttpConfig } from '../http/config/httpParameters';
-import { readSseConfig, SSE_PARAMETERS } from '../sse/config/sseParameters';
+import {
+  HTTP_PARAMETERS,
+  readHttpConfig,
+} from '../../http/config/httpParameters';
+import { readSseConfig, SSE_PARAMETERS } from '../../sse/config/sseParameters';
 import {
   CORE_PARAMETERS,
   readCoreConfig,
-} from '../stdio/config/coreParameters';
+} from '../../stdio/config/coreParameters';
 
 interface Launcher {
   readonly name: string;

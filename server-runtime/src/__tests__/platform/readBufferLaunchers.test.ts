@@ -10,11 +10,11 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, it, mock } from 'node:test';
 import type { InstanceReadBuffer } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
-import { main as httpMain } from '../http/launcher';
-import { main as sseMain } from '../sse/launcher';
-import { readCoreConfig } from '../stdio/config/coreParameters';
-import { launch } from '../stdio/launcher';
-import { StdioServer } from '../stdio/StdioServer';
+import { main as httpMain } from '../../http/launcher';
+import { main as sseMain } from '../../sse/launcher';
+import { readCoreConfig } from '../../stdio/config/coreParameters';
+import { launch } from '../../stdio/launcher';
+import { StdioServer } from '../../stdio/StdioServer';
 
 const MB = 1024 * 1024;
 

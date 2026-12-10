@@ -17,11 +17,11 @@ import {
   type AdtStandIn,
   adtStandIn,
   probeGroup,
-} from '../../../src/__tests__/helpers/adtStandIn';
-import { SESSION_KEEP_ALIVE_URL } from '../../../src/lib/sessionKeepAlive';
-import { sseStand } from '../sse/__tests__/shutdown/harness';
-import type { IDestinations } from '../stdio/auth/IAuthBrokerFactory.js';
-import { StdioServer } from '../stdio/StdioServer.js';
+} from '../../../../src/__tests__/helpers/adtStandIn';
+import { SESSION_KEEP_ALIVE_URL } from '../../../../src/lib/sessionKeepAlive';
+import { sseStand } from '../../sse/__tests__/shutdown/harness';
+import type { IDestinations } from '../../stdio/auth/IAuthBrokerFactory.js';
+import { StdioServer } from '../../stdio/StdioServer.js';
 
 const INTERVAL_MS = 20;
 

@@ -11,8 +11,8 @@ import { EventEmitter } from 'node:events';
 import { afterEach, it } from 'node:test';
 import { format } from 'node:util';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
-import { main as httpMain } from '../http/launcher';
-import { main as sseMain } from '../sse/launcher';
+import { main as httpMain } from '../../http/launcher';
+import { main as sseMain } from '../../sse/launcher';
 
 const savedEnv = process.env;
 const running: Array<{ stop(): Promise<void> }> = [];

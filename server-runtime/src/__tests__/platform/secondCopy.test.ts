@@ -16,11 +16,11 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { LauncherEdges, LibInstance } from '@mcp-abap-adt/lib/config';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
-import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
-import { main as httpMain } from '../http/launcher';
-import { secondCopyLine } from '../secondCopy';
-import { main as sseMain } from '../sse/launcher';
-import { main as stdioMain } from '../stdio/launcher';
+import { repositoryRoot } from '../../../../src/__tests__/helpers/repoRoot';
+import { main as httpMain } from '../../http/launcher';
+import { secondCopyLine } from '../../secondCopy';
+import { main as sseMain } from '../../sse/launcher';
+import { main as stdioMain } from '../../stdio/launcher';
 
 const REGISTRY = Symbol.for('@mcp-abap-adt/lib/instances');
 
@@ -175,15 +175,18 @@ describe('each binary passes its own package name', () => {
   const wrappers: ReadonlyArray<
     readonly [string, (edges: LauncherEdges) => Promise<unknown>]
   > = [
-    ['compact', require('../../../compact/src/launcher').main],
-    ['compact-http', require('../../../compact-http/src/launcher').main],
-    ['compact-sse', require('../../../compact-sse/src/launcher').main],
-    ['core-ro', require('../../../core-ro/src/launcher').main],
-    ['http-ro', require('../../../http-ro/src/launcher').main],
-    ['sse-ro', require('../../../sse-ro/src/launcher').main],
-    ['compact-ro', require('../../../compact-ro/src/launcher').main],
-    ['compact-http-ro', require('../../../compact-http-ro/src/launcher').main],
-    ['compact-sse-ro', require('../../../compact-sse-ro/src/launcher').main],
+    ['compact', require('../../../../compact/src/launcher').main],
+    ['compact-http', require('../../../../compact-http/src/launcher').main],
+    ['compact-sse', require('../../../../compact-sse/src/launcher').main],
+    ['core-ro', require('../../../../core-ro/src/launcher').main],
+    ['http-ro', require('../../../../http-ro/src/launcher').main],
+    ['sse-ro', require('../../../../sse-ro/src/launcher').main],
+    ['compact-ro', require('../../../../compact-ro/src/launcher').main],
+    [
+      'compact-http-ro',
+      require('../../../../compact-http-ro/src/launcher').main,
+    ],
+    ['compact-sse-ro', require('../../../../compact-sse-ro/src/launcher').main],
   ];
 
   for (const [dir, main] of wrappers) {
@@ -198,9 +201,12 @@ describe('each binary passes its own package name', () => {
   }
 
   for (const [dir, read] of [
-    ['server', () => require('../../../server/src/coreVersion').CORE_PACKAGE],
-    ['http', () => require('../../../http/src/httpVersion').HTTP_PACKAGE],
-    ['sse', () => require('../../../sse/src/sseVersion').SSE_PACKAGE],
+    [
+      'server',
+      () => require('../../../../server/src/coreVersion').CORE_PACKAGE,
+    ],
+    ['http', () => require('../../../../http/src/httpVersion').HTTP_PACKAGE],
+    ['sse', () => require('../../../../sse/src/sseVersion').SSE_PACKAGE],
   ] as const) {
     it(`${dir}'s version module names its manifest's package`, () => {
       assert.equal(read(), manifestName(dir));
@@ -243,17 +249,17 @@ describe("the old launcher paths: 19.1.0's options, the path's own package", () 
     [
       '@mcp-abap-adt/core/launcher',
       'server',
-      require('../../../server/src/launcher').main,
+      require('../../../../server/src/launcher').main,
     ],
     [
       '@mcp-abap-adt/http/launcher',
       'http',
-      require('../../../http/src/launcher').main,
+      require('../../../../http/src/launcher').main,
     ],
     [
       '@mcp-abap-adt/sse/launcher',
       'sse',
-      require('../../../sse/src/launcher').main,
+      require('../../../../sse/src/launcher').main,
     ],
   ];
 

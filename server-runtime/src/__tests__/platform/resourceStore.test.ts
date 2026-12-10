@@ -44,7 +44,7 @@ import {
   RESOURCE_DIRECTORY_REFUSAL_WORDS,
   ResourceDirectoryRefusal,
   standaloneResourceStore,
-} from '../resourceStore.js';
+} from '../../resourceStore.js';
 
 const MiB = 1024 * 1024;
 const posix = process.platform !== 'win32';

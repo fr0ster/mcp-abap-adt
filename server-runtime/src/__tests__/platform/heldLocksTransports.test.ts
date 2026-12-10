@@ -23,10 +23,10 @@ import { HeldLocks } from '@mcp-abap-adt/lib/state';
 import type {
   AdtStandIn,
   StandInRequest,
-} from '../../../src/__tests__/helpers/adtStandIn';
-import { httpStand } from '../http/__tests__/shutdown/harness';
-import { sseStand } from '../sse/__tests__/shutdown/harness';
-import { stand as stdioStand } from '../stdio/__tests__/helpers/loginStand';
+} from '../../../../src/__tests__/helpers/adtStandIn';
+import { httpStand } from '../../http/__tests__/shutdown/harness';
+import { sseStand } from '../../sse/__tests__/shutdown/harness';
+import { stand as stdioStand } from '../../stdio/__tests__/helpers/loginStand';
 
 // The words a write or an unlock under a handle the instance does not hold
 // answers, copied here, never imported: the test is the copy. Streamable

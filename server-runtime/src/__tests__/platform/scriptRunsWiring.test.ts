@@ -23,17 +23,17 @@ import { headerContext } from '@mcp-abap-adt/lib/http-transport';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import * as launchModule from '../../../script-runs/src/launch';
-import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
-import { main as httpMain } from '../http/launcher';
+import * as launchModule from '../../../../script-runs/src/launch';
+import { resetProcessLatchForTests } from '../../../../src/lib/activeTools';
+import { main as httpMain } from '../../http/launcher';
 import {
   SCRIPT_RUNS_NOT_INSTALLED_LINE,
   SCRIPT_RUNS_NOT_SERVED_LINE,
-} from '../scriptRuns';
-import { main as sseMain } from '../sse/launcher';
-import { readCoreConfig } from '../stdio/config/coreParameters';
-import { launch } from '../stdio/launcher';
-import { StdioServer } from '../stdio/StdioServer';
+} from '../../scriptRuns';
+import { main as sseMain } from '../../sse/launcher';
+import { readCoreConfig } from '../../stdio/config/coreParameters';
+import { launch } from '../../stdio/launcher';
+import { StdioServer } from '../../stdio/StdioServer';
 
 const FULL = ['RunScript', 'StopScript', 'GetScriptRun'];
 /** What a stream's GET states: an SSE instance's connection source. */

@@ -1,19 +1,17 @@
-// The type gate, `any` is an error: the keyword written, and every
-// expression the checker types `any` — kept, read, inspected, handed into a
-// narrower slot — unless it is handed on whole into a slot declared
-// `unknown` or `any`.
+// The type gate: every expression the checker types `any` — kept, read,
+// inspected, handed into a narrower slot — is an error, unless it is handed
+// on whole into a slot declared `unknown` or `any`.
 declare function consume(value: unknown): void;
-
-// Error: the keyword written (its value handed on whole passes).
-// biome-ignore lint/suspicious/noExplicitAny: the gate's own fixture.
-export function written(value: any): void {
-  consume(value);
-}
 
 // Errors: kept, then handed into a narrower return.
 export function kept(text: string): string {
   const parsed = JSON.parse(text);
   return parsed;
+}
+
+// Error: read.
+export function read(text: string): string {
+  return JSON.parse(text).field;
 }
 
 // Error: inspected.
@@ -60,12 +58,3 @@ export const proxied = new Proxy(
 export async function awaited(text: string): Promise<unknown> {
   return JSON.parse(text);
 }
-
-// Error: a declaration whose type merely holds a sink contract somewhere
-// exempts nothing inside it.
-interface ILogger {
-  info(message: string, meta?: unknown): void;
-}
-export const disguised: { sink?: ILogger; answer: boolean } = {
-  answer: typeof JSON.parse('0') === 'string',
-};

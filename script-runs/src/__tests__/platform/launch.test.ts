@@ -15,22 +15,22 @@ import fsModule, * as fs from 'node:fs';
 import * as path from 'node:path';
 import seaModule from 'node:sea';
 import { describe, it, mock } from 'node:test';
-import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
-import * as scriptRuns from '../index';
+import { repositoryRoot } from '../../../../src/__tests__/helpers/repoRoot';
+import * as scriptRuns from '../../index';
 import {
   launchConfiguration,
   launchRunner,
   SCRIPT_RUNNER_FILES_MISSING,
-} from '../launch';
-import { type ChildToParent, QUICKJS_NOT_STARTED } from '../runner/wire';
-import type { ProbeReport } from './fixtures/permissionProbe';
-import { Inbox } from './helpers/inbox';
+} from '../../launch';
+import { type ChildToParent, QUICKJS_NOT_STARTED } from '../../runner/wire';
+import type { ProbeReport } from '../fixtures/permissionProbe';
+import { Inbox } from '../helpers/inbox';
 
 /** The runner package as the test build holds it: `script-runs/`. */
-const PACKAGE_DIR = path.join(__dirname, '..', '..');
+const PACKAGE_DIR = path.join(__dirname, '..', '..', '..');
 /** The runner the test build compiled. */
 const RUNNER = path.join(PACKAGE_DIR, 'src', 'runner', 'runner.js');
-const PROBE = path.join(__dirname, 'fixtures', 'permissionProbe.js');
+const PROBE = path.join(__dirname, '..', 'fixtures', 'permissionProbe.js');
 const REPO = repositoryRoot(__dirname);
 
 /** The directory of the package `name` whose entry is `entry`. */

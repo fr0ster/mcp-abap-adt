@@ -34,9 +34,9 @@
   // `index.test.ts` loads three, with `lib/utils` and `lib/logger`). The
   // launchers and version modules `server-runtime/src/__tests__/platform/secondCopy.test.ts`
   // requires at run time are built for the same reason, and so is the script
-  // runner and its worker, which `script-runs/src/__tests__/runner.test.ts`
+  // runner and its worker, which `script-runs/src/__tests__/platform/runner.test.ts`
   // forks by its compiled path, and the permission probe
-  // `script-runs/src/__tests__/launch.test.ts` forks the same way.
+  // `script-runs/src/__tests__/platform/launch.test.ts` forks the same way.
   "include": [
     "script-runs/src/runner/runner.ts",
     "script-runs/src/runner/guest.ts",

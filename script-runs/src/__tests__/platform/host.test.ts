@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
 import type { SessionKey } from '@mcp-abap-adt/lib/state';
-import * as scriptRuns from '../index';
+import * as scriptRuns from '../../index';
 
 const KEY = 'a'.repeat(32) as SessionKey;
 

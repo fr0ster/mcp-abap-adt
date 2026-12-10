@@ -13,7 +13,7 @@ import { fork, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { parentGone } from '../runner/parentCheck';
+import { parentGone } from '../../runner/parentCheck';
 import {
   type ChildToParent,
   type JsonValue,
@@ -22,10 +22,10 @@ import {
   MESSAGE_NOT_SENT,
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT,
-} from '../runner/wire';
-import { Inbox } from './helpers/inbox';
+} from '../../runner/wire';
+import { Inbox } from '../helpers/inbox';
 
-const RUNNER = path.join(__dirname, '..', 'runner', 'runner.js');
+const RUNNER = path.join(__dirname, '..', '..', 'runner', 'runner.js');
 
 /** The runner's own fixed words: an end that is not the script's. */
 const RUNNER_WORDS: readonly string[] = [

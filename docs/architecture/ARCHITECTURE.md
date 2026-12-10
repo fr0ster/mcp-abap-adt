@@ -613,12 +613,14 @@ key captured at its start.
   without the guard a deep recursion crashes the instance), and a 64 MB native stack for the
   worker (`resourceLimits.stackSizeMb`: on Node's default 4 MB a `JSON.stringify` 20,000 levels
   deep overflows the host before the guard). With both, a deep recursion is the guest's catchable
-  `RangeError` (about 2,180 plain calls). The runner pumps QuickJS's jobs one at a time — through
-  the binary's one-job export (`qjs_execute_pending_job`, via `_getExports()`), since the
-  package's `executePendingJobs()` runs them all — and ends the run the moment the top-level
-  promise settles; its value is read without running guest code, then converted, which runs only
-  the value's own `toJSON` and getters (their log lines count, a call they make is never sent).
-  The interrupt handler serves the parent check alone. No timer, no instruction or memory limit.
+  `RangeError` (about 2,180 plain calls). The result is the value the script returns once all of
+  its work is done. The runner never interrupts a script; only closing or stopping the run does,
+  and a stopped script has no result. The runner drains QuickJS's jobs (`executePendingJobs()`),
+  sends the script's calls one at a time, and ends the run once the top-level promise has settled,
+  no job is pending and no call is queued or waiting; the value is then read without running guest
+  code and converted, which runs only the value's own `toJSON` and getters (their log lines count,
+  a call they make is never sent). The interrupt handler serves the parent check alone. No timer,
+  no instruction or memory limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
   `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
   JSON data only, validated on arrival in both directions; one message in flight per run in each

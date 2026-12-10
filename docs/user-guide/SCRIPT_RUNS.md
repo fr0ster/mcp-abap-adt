@@ -257,16 +257,16 @@ environment — only the language, the three names above, and the few globals th
 the language, none of them a way out: `performance` (a millisecond clock, as `Date`),
 `queueMicrotask`, `atob` / `btoa` and `DOMException`.
 
-**The result is the value the script returns; work still queued at that moment is dropped and
-changes nothing.** There is one return: the value is taken when the script's body returns (or
-throws), and the run ends `done` with it (`failed` with what was thrown). A script that returns a
-promise (`return mcp.call(...)`, `return Promise.resolve(obj)`) returns the value that promise
-settles with: work that runs before it settles is part of computing the result; work still queued
-once it settled is dropped. Nothing queued then runs, and leftover work is no failure. A call the
-script made but did not await, still queued at that moment, is not started; a call already sent
-completes in SAP and is counted. The returned value is then converted by the JSON rule below, which
-runs its own `toJSON` methods and getters: a line they log is part of the run's `log`, and a call
-they make is never sent.
+**The result is the value the script returns once all of its work is done. The runner never
+interrupts a script; only closing or stopping the run does, and a stopped script has no result.**
+The script's work is done when its top-level promise has settled (the body returned or threw, or
+the promise it returned settled), no job it queued is pending and no call it made waits for an
+answer: a job queued before or after its return runs, and a call it did not await is sent and
+answered. The run then ends `done` with the returned value (`failed` with what was thrown). Work
+that never completes — a promise pending forever, a loop of jobs — runs until the run is stopped
+(`StopScript`, the session's end, the server's shutdown). The returned value is converted by the
+JSON rule below, which runs its own `toJSON` methods and getters: a line they log is part of the
+run's `log`, and a call they make is never sent.
 
 ### Which tools a script may call
 

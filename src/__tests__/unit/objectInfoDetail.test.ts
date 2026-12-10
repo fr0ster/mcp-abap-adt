@@ -167,6 +167,12 @@ describe('GetObjectInfo answers terse by default: the tree as indented rows', ()
     }
   });
 
+  it('one object whose read SAP refused: its failure, never the list form', async () => {
+    const terse = await info([REFUSED], CLASS);
+    assert.equal(terse.isError, true, terse.text);
+    assert.ok(!terse.text.includes('# asked'), terse.text);
+  });
+
   it('several objects: each under its # asked line, a failed one with its # error', async () => {
     const terse = await info([...CLASS_ANSWERS, REFUSED], {
       objects: [

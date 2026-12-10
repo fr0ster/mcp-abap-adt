@@ -15,6 +15,8 @@ export const TOOL_DEFINITION = {
   name: 'HandlerGetData',
   available_in: ['onprem', 'cloud'] as const,
   ...handlerGetDataWithSqlDefinition(),
+  // Both reads write the same listing: the selection's rows.
+  listing: READ_DEFINITIONS.GetSqlQuery.listing,
 } as const;
 
 /** The two reads' entries: each one's schema parses its call. */

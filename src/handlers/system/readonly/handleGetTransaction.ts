@@ -5,10 +5,12 @@ import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
+  declared,
   headShape,
   listAnswerAt,
   type RowSchemas,
   rows,
+  toolListing,
   values,
   writeJson,
   writeListing,
@@ -70,8 +72,15 @@ export const TRANSACTION_HEADS = [
   headShape('package', 'package'),
 ];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const TRANSACTION_DECLARATION = {
+  heads: TRANSACTION_HEADS,
+  lists: TRANSACTION_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetTransaction',
+  listing: toolListing(TRANSACTION_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -154,17 +163,17 @@ export async function handleGetTransaction(
           const read = transactionPropertiesOf(reading.value);
           const { object } = read;
           return writeListing({
+            declaration: TOOL_DEFINITION.listing[declared],
             heads: [
-              { head: 'transaction', value: name },
+              { head: 'transaction' as const, value: name },
               ...(object?.text === undefined
                 ? []
-                : [{ head: 'text', value: object.text }]),
+                : [{ head: 'text' as const, value: object.text }]),
               ...(object?.package === undefined
                 ? []
-                : [{ head: 'package', value: object.package }]),
+                : [{ head: 'package' as const, value: object.package }]),
             ],
             reading: read,
-            lists: TRANSACTION_LISTS,
           });
         },
         // The object and every property, the properties by the JSON writer.

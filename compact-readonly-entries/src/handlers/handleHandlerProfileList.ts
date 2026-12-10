@@ -16,6 +16,7 @@ export const TOOL_DEFINITION = {
     READ_DEFINITIONS.RuntimeListProfilerTraceFiles.description,
   ),
   inputSchema: compactProfileListSchema,
+  listing: READ_DEFINITIONS.RuntimeListProfilerTraceFiles.listing,
 } as const;
 
 export async function handleHandlerProfileList(

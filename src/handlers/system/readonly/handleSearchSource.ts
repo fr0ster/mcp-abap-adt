@@ -12,13 +12,16 @@ import {
   answerAt,
   type Column,
   type DetailLevel,
+  declared,
   headShape,
   jsonText,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
   marks,
   type RowSchemas,
   rows,
+  terseListing,
   type Written,
   wireAnswer,
   writeListing,
@@ -52,13 +55,6 @@ import { return_error } from '../../../lib/utils';
 
 /** One hit of a scan. */
 type Hit = OrchestratorResult['results'][number];
-
-/** The answer level a scan was read at, by its first hit's shape (`lines` when none). */
-function answerLevelOf(first: Hit | undefined): AnswerLevel {
-  if (first === undefined) return 'lines';
-  if ('snippet' in first) return 'snippets';
-  return 'line' in first ? 'lines' : 'objects';
-}
 
 const includeCell: Column<Hit> = {
   name: 'include',
@@ -98,6 +94,7 @@ function searchSourceLists(
         groups: [
           {
             label: 'object',
+            means: 'the package, type and name of the object its hits are in',
             of: (hit: Hit) =>
               `${hit.devclass} ${hit.object_type} ${hit.object_name}`,
             mode: 'gathered',
@@ -151,8 +148,29 @@ export const SEARCH_SOURCE_HEADS = [
   headShape('truncated', 'which limit stopped the search, when one did'),
 ];
 
+/** A scan's listing at each answer level: its heads and that level's lists. */
+const SEARCH_SOURCE_DECLARATIONS = {
+  lines: { heads: SEARCH_SOURCE_HEADS, lists: SEARCH_SOURCE_LISTS.lines },
+  snippets: { heads: SEARCH_SOURCE_HEADS, lists: SEARCH_SOURCE_LISTS.snippets },
+  objects: { heads: SEARCH_SOURCE_HEADS, lists: SEARCH_SOURCE_LISTS.objects },
+} as const satisfies Readonly<Record<AnswerLevel, object>>;
+
 export const TOOL_DEFINITION = {
   name: 'SearchSource',
+  listing: listingModes({
+    objects: {
+      when: [{ argument: 'answer', equals: 'objects', default: 'lines' }],
+      declaration: SEARCH_SOURCE_DECLARATIONS.objects,
+    },
+    lines: {
+      when: [{ argument: 'answer', equals: 'lines', default: 'lines' }],
+      declaration: SEARCH_SOURCE_DECLARATIONS.lines,
+    },
+    snippets: {
+      when: [{ argument: 'answer', equals: 'snippets', default: 'lines' }],
+      declaration: SEARCH_SOURCE_DECLARATIONS.snippets,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -274,24 +292,28 @@ function includeColumn(hit: OrchestratorResult['results'][number]): string {
  * `# not loaded by SAP<TAB>PACKAGE<TAB>TYPE` line per node the walk could not read,
  * then the hits under `# object PACKAGE TYPE NAME` group lines — at lines
  * `include\tline`, at snippets `include\tline\tsnippet`, at objects
- * `include\thits`. Every hit is answered.
+ * `include\thits`, by the level the scan was asked at (`answer`) — with no
+ * hit as with any. Every hit is answered.
  */
-export function searchSourceRows(result: OrchestratorResult): Written<string> {
+export function searchSourceRows(
+  result: OrchestratorResult,
+  answer: AnswerLevel,
+): Written<string> {
   return writeListing({
+    declaration: TOOL_DEFINITION.listing[declared][answer],
     heads: [
       {
         head: 'scanned',
         value: `objects ${result.scanned.objects} sources ${result.scanned.sources} objects_with_hits ${result.scanned.objects_with_hits}`,
       },
       ...(result.truncated.by_object_cap
-        ? [{ head: 'truncated', value: 'by_object_cap' }]
+        ? [{ head: 'truncated' as const, value: 'by_object_cap' }]
         : []),
       ...(result.truncated.by_max_hits === true
-        ? [{ head: 'truncated', value: 'by_max_hits' }]
+        ? [{ head: 'truncated' as const, value: 'by_max_hits' }]
         : []),
     ],
     reading: result,
-    lists: SEARCH_SOURCE_LISTS[answerLevelOf(result.results[0])],
   });
 }
 
@@ -313,14 +335,16 @@ function incompleteWords(target: IncompleteTarget): string[] {
  * answer before `detail`. A scan reads many documents, so
  * raw never reaches this table: the handler answers it as the wire documents (`wireAnswer`).
  */
-const SEARCH_SOURCE_ANSWERS: ListAnswerTable<OrchestratorResult, string> = {
-  terse: searchSourceRows,
+const searchSourceAnswers = (
+  answer: AnswerLevel,
+): ListAnswerTable<OrchestratorResult, string> => ({
+  terse: (result) => searchSourceRows(result, answer),
   // The scan whole, as it is — typed as the reading itself, so no
   // projection of it passes for it.
   medium: (result) => jsonText(writeWhole<OrchestratorResult>(result)),
   full: (result) => JSON.stringify(result),
   raw: (result) => JSON.stringify(result),
-};
+});
 
 /**
  * The tool's answer; at `raw` what ADT sent — the documents the call's
@@ -349,11 +373,11 @@ async function answeredSearchSource(
 ): Promise<McpResult> {
   const { logger } = context;
   const level = levelOf(args);
-  const shown = listAnswerAt(SEARCH_SOURCE_ANSWERS, levelOf(args));
   const asked = {
     ...args,
     answer: searchSourceAnswerLevel(level, args.answer),
   };
+  const shown = listAnswerAt(searchSourceAnswers(asked.answer), levelOf(args));
   try {
     const result = await runSearchSourceWithContext(
       context,

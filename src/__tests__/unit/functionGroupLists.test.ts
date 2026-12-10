@@ -6,7 +6,8 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { listAnswerAt } from '../../lib/detail';
+import { TOOL_DEFINITION as INCLUDES_TOOL } from '../../handlers/function_include/readonly/handleListFunctionGroupIncludes';
+import { declared, listAnswerAt } from '../../lib/detail';
 import {
   fetchFunctionGroupChildren,
   functionGroupListAnswers,
@@ -46,9 +47,11 @@ describe('a function group list', () => {
   });
 
   it('terse: two nameless includes stay apart by their URI', async () => {
-    const terse = functionGroupListAnswers('ZFG', 'includes').terse(
-      await children(),
-    ).answer;
+    const terse = functionGroupListAnswers(
+      'ZFG',
+      'includes',
+      INCLUDES_TOOL.listing[declared],
+    ).terse(await children()).answer;
     const lines = String(terse).split('\n');
     assert.ok(lines.includes('\t/sap/bc/adt/x/one\t'), lines.join('\n'));
     assert.ok(lines.includes('\t/sap/bc/adt/x/two\t'), lines.join('\n'));
@@ -57,7 +60,11 @@ describe('a function group list', () => {
   for (const level of ['terse', 'medium', 'full'] as const) {
     it(`${level}: the node SAP could not load is in the answer`, async () => {
       const answered = listAnswerAt(
-        functionGroupListAnswers('ZFG', 'includes'),
+        functionGroupListAnswers(
+          'ZFG',
+          'includes',
+          INCLUDES_TOOL.listing[declared],
+        ),
         level,
       )(await children());
       const text =

@@ -1,12 +1,17 @@
-import type { CompactObjectType } from '@mcp-abap-adt/lib/compact-shared';
+import type {
+  CompactObjectType,
+  CompactRoute,
+} from '@mcp-abap-adt/lib/compact-shared';
 import {
   acceptedOf,
   byVariant,
   COMPACT_MAIN_PROGRAMS,
+  COMPACT_OBJECT_TYPES,
   COMPACT_READ,
   compactGetParts,
   compactGetSchemaWithNamesFor,
   HANDLER_GET_DRAFT_TYPES,
+  routedListing,
   subResourceRefusal,
   supported,
   TABLE_CODES,
@@ -22,6 +27,7 @@ import {
   schemaOn as schemaOnVariant,
   structuredGetRoute,
   type ToolDefinition,
+  type ToolListing,
   variantOf,
   withInCallSchema,
 } from '@mcp-abap-adt/lib/handlers';
@@ -45,12 +51,21 @@ import {
   URL_REFUSALS,
 } from './compactGetRefusals';
 import {
+  compactContentsRoutes,
+  compactDraftRoutes,
+  compactMainProgramsRoutes,
+  compactMetadataRoutes,
+  compactUrlRoutes,
   hasSizePart,
   hasSourcePart,
   partsFor,
   routeCompactPart,
 } from './compactPartRoutes';
-import { readIncludePart, routeCompactRead } from './compactReadRoutes';
+import {
+  compactSourceEntries,
+  includePartRoute,
+  routeCompactRead,
+} from './compactReadRoutes';
 
 /** HandlerGet's fields on `variant`, before its rules. */
 function fieldsOn(variant: AbapSystemKind) {
@@ -76,6 +91,22 @@ function schemaOn(variant: AbapSystemKind) {
   );
 }
 
+/** The address parts' targets: each tool's entry, so its schema parses the call. */
+export const ADDRESS_ROUTES = {
+  virtual_folders: defineTool(
+    READ_DEFINITIONS.GetVirtualFoldersLow,
+    handleGetVirtualFolders,
+  ),
+  node_structure: defineTool(
+    READ_DEFINITIONS.GetNodeStructureLow,
+    handleGetNodeStructureOnce,
+  ),
+  object_structure: defineTool(
+    READ_DEFINITIONS.GetObjectStructure,
+    handleGetObjectStructure,
+  ),
+} as const satisfies Readonly<Record<string, CompactRoute>>;
+
 export const TOOL_DEFINITION = {
   name: 'HandlerGet',
   available_in: ['onprem', 'cloud'] as const,
@@ -94,26 +125,70 @@ export const TOOL_DEFINITION = {
   // No variant stated: the fields alone, the members' rules unread (the
   // call refuses `system_type_required`).
   inputSchema: fieldsOn('onprem'),
+  listing: handlerGetListing(),
 } as const;
+
+/** A route table: each object type's route, with the tool it calls. */
+type RouteTable = Partial<Record<CompactObjectType, CompactRoute>>;
+
+/** The listing of each route of `table` whose tool writes one, by its object type. */
+function byObjectType(table: RouteTable): ToolListing {
+  return routedListing(
+    'object_type',
+    Object.fromEntries(
+      Object.entries(table).map(([member, route]) => [
+        member,
+        route?.toolDefinition.listing,
+      ]),
+    ),
+  );
+}
+
+/** The routes of `variant`'s table and of the other's, joined: a part's listing is the same on every variant. */
+function onEveryVariant(
+  table: (variant: AbapSystemKind) => RouteTable,
+): RouteTable {
+  return { ...table('onprem'), ...table('cloud') };
+}
+
+/**
+ * HandlerGet's listing, walked from the tables it dispatches with: for each
+ * part and object type, the listing of the tool its route calls, where
+ * that tool's terse answer is one. A source read is routed only for a type
+ * with a source (`hasSourcePart`); `size` answers a size, never a listing.
+ */
+function handlerGetListing(): ToolListing {
+  const source: RouteTable = compactSourceEntries;
+  const sourced: RouteTable = Object.fromEntries(
+    COMPACT_OBJECT_TYPES.filter((member) => hasSourcePart(member)).map(
+      (member) => [member, source[member]],
+    ),
+  );
+  // A call that names no part reads the source.
+  return routedListing(
+    'part',
+    {
+      source: byObjectType(sourced),
+      metadata: byObjectType(compactMetadataRoutes),
+      urls: byObjectType(compactUrlRoutes),
+      contents: byObjectType(compactContentsRoutes),
+      main_programs: byObjectType(onEveryVariant(compactMainProgramsRoutes)),
+      draft: byObjectType(onEveryVariant(compactDraftRoutes)),
+      ...Object.fromEntries(
+        Object.entries(ADDRESS_ROUTES).map(([part, route]) => [
+          part,
+          route.toolDefinition.listing,
+        ]),
+      ),
+    },
+    'source',
+  );
+}
 
 /** The arguments past the boundary of object_type: the member it names. */
 type HandlerGetArgs = Omit<HandlerGetGiven, 'object_type'> & {
   object_type?: CompactObjectType | undefined;
 };
-
-/** The address parts' targets: each tool's entry, so its schema parses the call. */
-const virtualFolders = defineTool(
-  READ_DEFINITIONS.GetVirtualFoldersLow,
-  handleGetVirtualFolders,
-).call;
-const nodeStructure = defineTool(
-  READ_DEFINITIONS.GetNodeStructureLow,
-  handleGetNodeStructureOnce,
-).call;
-const objectStructure = defineTool(
-  READ_DEFINITIONS.GetObjectStructure,
-  handleGetObjectStructure,
-).call;
 
 /** The source-parts reads' entries: each tool's, so its schema parses the call. */
 /** An address part's read: its target and the arguments it hands it, or the refusal. */
@@ -177,13 +252,7 @@ function routeAddressPart(
 ): Promise<ToolResultLike> | ToolResultLike {
   const read = addressReadOf(part, args);
   if ('refusal' in read) return return_error(new Error(read.refusal));
-  if (read.target === 'virtual_folders') {
-    return virtualFolders(context, read.args);
-  }
-  if (read.target === 'node_structure') {
-    return nodeStructure(context, read.args);
-  }
-  return objectStructure(context, read.args);
+  return ADDRESS_ROUTES[read.target].call(context, read.args);
 }
 
 /**
@@ -334,7 +403,7 @@ async function dispatchHandlerGet(
     // The type's source read with part "size": its own requests, the size
     // answered. The include's source route names its part itself.
     return args.object_type === 'INCLUDE'
-      ? readIncludePart('size')(context, read)
+      ? includePartRoute('size').call(context, read)
       : routeCompactRead(context, read);
   }
 

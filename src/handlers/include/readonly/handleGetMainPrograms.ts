@@ -8,6 +8,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   answered,
+  declared,
   entries,
   formatted,
   headShape,
@@ -16,6 +17,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   writeJson,
   writeListing,
   written,
@@ -57,8 +59,15 @@ export const MAIN_PROGRAMS_LISTS: RowSchemas<{ programs: MainProgram[] }> = {
 /** The head every main programs listing opens with. */
 export const MAIN_PROGRAMS_HEADS = [headShape('include', "the include's name")];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const MAIN_PROGRAMS_DECLARATION = {
+  heads: MAIN_PROGRAMS_HEADS,
+  lists: MAIN_PROGRAMS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetMainPrograms',
+  listing: toolListing(MAIN_PROGRAMS_DECLARATION),
   // On premise and on ABAP cloud: both tables list `mainPrograms` on
   // `PROG/I` (interfaces-adt 34.2.0; measured on ABAP cloud, 2026-11-29).
   available_in: ['onprem', 'cloud'] as const,
@@ -132,9 +141,9 @@ function mainProgramReadings(
   return {
     terse: written(programsOf, (programs: MainProgram[]) =>
       writeListing({
+        declaration: TOOL_DEFINITION.listing[declared],
         heads: [{ head: 'include', value: includeName }],
         reading: { programs },
-        lists: MAIN_PROGRAMS_LISTS,
       }),
     ),
     medium: written(programsOf, (programs: MainProgram[]) =>

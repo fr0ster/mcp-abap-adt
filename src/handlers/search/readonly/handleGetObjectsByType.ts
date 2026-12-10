@@ -11,10 +11,13 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   type Column,
+  declared,
   headShape,
+  listingModes,
   marks,
   type RowSchemas,
   rows,
+  terseListing,
   writeListing,
 } from '../../../lib/detail';
 import {
@@ -70,6 +73,8 @@ function formatObjects(
   // list left without a schema.
   const notLoaded = level.notLoaded ?? [];
   const text = writeListing({
+    declaration:
+      TOOL_DEFINITION.listing[declared][descriptions ? 'described' : 'bare'],
     heads: [
       { head: 'parent', value: `${parentType} ${parentName}` },
       { head: 'node_id', value: nodeId },
@@ -79,7 +84,7 @@ function formatObjects(
       level.childNodes.length === 0
         ? [
             {
-              head: 'note',
+              head: 'note' as const,
               value:
                 'SAP returned no entries; cannot tell whether this node_id exists or is empty.',
             },
@@ -87,7 +92,6 @@ function formatObjects(
         : []),
     ],
     reading: level,
-    lists: OBJECTS_BY_TYPE_LISTS[descriptions ? 'described' : 'bare'],
   }).answer;
   return { text, cached };
 }
@@ -190,8 +194,31 @@ export const OBJECTS_BY_TYPE_HEADS = [
   headShape('note', 'whether an empty level is conclusive'),
 ];
 
+/** A type's listing, with descriptions and without: its heads and its lists. */
+const OBJECTS_BY_TYPE_DECLARATIONS = {
+  described: {
+    heads: OBJECTS_BY_TYPE_HEADS,
+    lists: OBJECTS_BY_TYPE_LISTS.described,
+  },
+  bare: { heads: OBJECTS_BY_TYPE_HEADS, lists: OBJECTS_BY_TYPE_LISTS.bare },
+} as const;
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectsByType',
+  listing: listingModes({
+    described: {
+      when: [
+        { argument: 'with_short_descriptions', equals: true, default: true },
+      ],
+      declaration: OBJECTS_BY_TYPE_DECLARATIONS.described,
+    },
+    bare: {
+      when: [
+        { argument: 'with_short_descriptions', equals: false, default: true },
+      ],
+      declaration: OBJECTS_BY_TYPE_DECLARATIONS.bare,
+    },
+  }),
   outputSchema: ObjectsByTypeSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({

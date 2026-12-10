@@ -51,14 +51,17 @@ import {
   byListing,
   type Column,
   type DetailLevel,
+  declared,
   entries,
   type Head,
   headShape,
   type JsonSchemas,
   jsonText,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   marks,
   member,
   node,
@@ -66,6 +69,7 @@ import {
   type RowSchemas,
   rows,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wireAnswer,
@@ -112,7 +116,10 @@ const includeColumns: Column<IncludeNode>[] = [
     name: 'mark',
     means: 'whether it includes itself again or was met before elsewhere',
     cell: markOf,
-    when: (node) => markOf(node) !== '',
+    when: {
+      holds: (node) => markOf(node) !== '',
+      means: 'where it includes itself again or was met before elsewhere',
+    },
   },
 ];
 
@@ -184,8 +191,53 @@ export const INCLUDES_HEADS = [
   headShape('object', "the object's type and name"),
 ];
 
+/** One object's listing: its heads and its lists, its tool's and its writer's. */
+const INCLUDES_DECLARATION = { heads: INCLUDES_HEADS, lists: INCLUDES_LISTS };
+
+/** A list call's lists: each object asked a part, its listing or its failure. */
+const INCLUDES_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ asked, answer, read }: AnsweredObject) =>
+      read === undefined
+        ? [
+            {
+              head: 'object' as const,
+              value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
+            },
+            {
+              head: 'error' as const,
+              value: JSON.stringify(answer),
+            },
+          ]
+        : [],
+    'read',
+    byListing(INCLUDES_DECLARATION, (read) => includesListing(read).heads),
+    [
+      ...INCLUDES_HEADS,
+      headShape('error', 'what SAP answered when its read failed'),
+    ],
+  ),
+};
+
+/** A list call's listing: no heads of its own, a part per object. */
+const INCLUDES_LIST_CALL_DECLARATION = {
+  heads: [],
+  lists: INCLUDES_LIST_CALL_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'GetIncludesList',
+  listing: listingModes({
+    includes: {
+      when: [{ argument: 'objects', stated: false }],
+      declaration: INCLUDES_DECLARATION,
+    },
+    includesListCall: {
+      when: [{ argument: 'objects', stated: true }],
+      declaration: INCLUDES_LIST_CALL_DECLARATION,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   ...byVariant((variant) => ({
     description: toolDescription({
@@ -453,10 +505,12 @@ function readAnswer(shown: IncludesShown, read: IncludesRead): McpResult {
  * One object's terse text, written from its read: its `# object` line, a
  * mark per include that could not be read, then the tree from its root.
  */
-const includesListing = (read: IncludesRead): Listing<IncludesRead> => ({
+const includesListing = (
+  read: IncludesRead,
+): Listing<IncludesRead, LabelOf<typeof INCLUDES_HEADS>> => ({
+  declaration: TOOL_DEFINITION.listing[declared].includes,
   heads: [{ head: 'object', value: `${read.object_type} ${read.object_name}` }],
   reading: read,
-  lists: INCLUDES_LISTS,
 });
 
 // Every node (and, at terse, every unreadable include), written from the
@@ -1154,6 +1208,7 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
   // escaped `# object` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
+    declaration: TOOL_DEFINITION.listing[declared].includesListCall,
     heads: [],
     reading: {
       answered: results.map((result, i) => ({
@@ -1161,26 +1216,6 @@ function terseList({ objects, results }: ListOf): Written<TextResult> {
         answer: answerPayload(result),
         read: result.isError ? undefined : readsOf.get(result),
       })),
-    },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ asked, answer, read }: AnsweredObject): Head[] =>
-          read === undefined
-            ? [
-                {
-                  head: 'object',
-                  value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
-                },
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : [],
-        'read',
-        byListing(INCLUDES_LISTS, includesListing),
-      ),
     },
   });
   return asTextResult(text);

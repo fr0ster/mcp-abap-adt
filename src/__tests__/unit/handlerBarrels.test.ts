@@ -99,8 +99,9 @@ describe("lib's read and write handler barrels", () => {
     // outline's and the part read's, for `HandlerGet` parts `outline` and
     // `source_part` (75). A type group's read with its part, for
     // `HandlerGet` TYPE_GROUP (76). The keyword documentation, for
-    // `HandlerSystem` `keyword_documentation` (77).
-    assert.equal(read.length, 77);
+    // `HandlerSystem` `keyword_documentation` (77). 26.5.12: a feed's
+    // listing, for `HandlerDumpList` (78).
+    assert.equal(read.length, 78);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the

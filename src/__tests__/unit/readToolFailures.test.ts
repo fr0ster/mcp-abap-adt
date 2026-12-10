@@ -317,45 +317,50 @@ describe('GetObjectNodeFromCache: the OBJECT_URI read SAP refused', () => {
 });
 
 describe('GetEnhancements include_nested: the nested walk threw', () => {
-  it('the partial answer carries the throw as client_threw with its step, not a bare message', async () => {
-    fakeClient = fakeClientOf({
-      fetchNodeStructure: async () => okResponse(levelOf([], [])),
+  for (const detail of ['terse', 'full'] as const) {
+    it(`${detail}: an error carrying the throw as client_threw with its step, no partial result`, async () => {
+      fakeClient = fakeClientOf({
+        fetchNodeStructure: async () => okResponse(levelOf([], [])),
+      });
+      const connection = {
+        async makeAdtRequest() {
+          return {
+            status: 200,
+            data: '<enh:enhancements xmlns:enh="http://www.sap.com/adt/enhancements"/>',
+          };
+        },
+      };
+      const logger = {
+        info: (line: unknown) => {
+          if (typeof line === 'string' && line.startsWith('Found '))
+            throw new Error('logger down');
+        },
+        warn: () => undefined,
+        error: () => undefined,
+        debug: () => undefined,
+      };
+      // The sequential version: a destination known to have no communication
+      // batch. (The batched version: `unit/batch/includeTrees.test.ts`.)
+      const notServed = createBatchAvailability();
+      notServed.noteOuterStatus(404);
+      const result: any = await handleGetEnhancements(
+        { connection, logger, batchAvailability: notServed } as any,
+        {
+          object_name: 'ZPROG',
+          object_type: 'program',
+          include_nested: true,
+          detail,
+        },
+      );
+      // The whole result or an error: the step's failure as it is.
+      assert.equal(result.isError, true);
+      assert.deepStrictEqual(payloadOf(result), {
+        error: 'client_threw',
+        message: 'logger down',
+        step: 'list includes',
+      });
     });
-    const connection = {
-      async makeAdtRequest() {
-        return {
-          status: 200,
-          data: '<enh:enhancements xmlns:enh="http://www.sap.com/adt/enhancements"/>',
-        };
-      },
-    };
-    const logger = {
-      info: (line: unknown) => {
-        if (typeof line === 'string' && line.startsWith('Found '))
-          throw new Error('logger down');
-      },
-      warn: () => undefined,
-      error: () => undefined,
-      debug: () => undefined,
-    };
-    // The sequential version: a destination known to have no communication
-    // batch. (The batched version: `unit/batch/includeTrees.test.ts`.)
-    const notServed = createBatchAvailability();
-    notServed.noteOuterStatus(404);
-    const result: any = await handleGetEnhancements(
-      { connection, logger, batchAvailability: notServed } as any,
-      { object_name: 'ZPROG', object_type: 'program', include_nested: true },
-    );
-    const body = payloadOf(result);
-    assert.equal(body.partial_result, true);
-    assert.deepStrictEqual(body.error, {
-      error: 'client_threw',
-      message: 'logger down',
-      step: 'list includes',
-    });
-    // A partial answer is not a failure, and says so as every answer does.
-    assert.equal(result.isError, false);
-  });
+  }
 });
 
 describe('GetIncludesList: SAP answered 401 to an include', () => {

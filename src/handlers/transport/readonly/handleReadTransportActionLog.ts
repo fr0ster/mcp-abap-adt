@@ -18,11 +18,13 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
   about,
+  declared,
   headShape,
   listAnswerAt,
   omitting,
   type RowSchemas,
   rows,
+  toolListing,
   values,
   writeJson,
   writeListing,
@@ -104,8 +106,15 @@ export const ACTION_LOG_HEADS = [
   headShape('count', 'number of events'),
 ];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const ACTION_LOG_DECLARATION = {
+  heads: ACTION_LOG_HEADS,
+  lists: ACTION_LOG_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'ReadTransportActionLog',
+  listing: toolListing(ACTION_LOG_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -182,6 +191,7 @@ export async function handleReadTransportActionLog(
       terse: (reading: AdtReading<XmlRead>) => {
         const entries = entriesOf(reading.value);
         return writeListing({
+          declaration: TOOL_DEFINITION.listing[declared],
           heads: [
             { head: 'transport', value: args.transport_number },
             {
@@ -192,7 +202,6 @@ export async function handleReadTransportActionLog(
             },
           ],
           reading: { entries },
-          lists: ACTION_LOG_LISTS,
         });
       },
       medium: (reading) => mediumLog(reading.value),

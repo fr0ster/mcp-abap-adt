@@ -11,11 +11,13 @@ import { runParts } from '../../../lib/description/runs';
 import {
   about,
   type Column,
+  declared,
   headShape,
   type ListAnswerTable,
   listAnswerAt,
   type RowSchemas,
   rows,
+  toolListing,
   writeListing,
   writeWhole,
 } from '../../../lib/detail';
@@ -34,6 +36,56 @@ import {
 } from '../../../lib/strategies/detail';
 import { ourAtc } from '../../../lib/strategies/resultSets';
 
+/** What a result's row is written with: what tells it apart, and its counts. */
+const RESULT_COLUMNS: readonly Column<AtcResultEntry>[] = [
+  {
+    name: 'display_id',
+    means: 'its display ID',
+    cell: (result) => result.display_id,
+  },
+  { name: 'title', means: 'its title', cell: (result) => result.title ?? '' },
+  {
+    name: 'check_variant',
+    means: 'its check variant',
+    cell: (result) => result.check_variant ?? '',
+  },
+  {
+    name: 'created_at',
+    means: 'when it was created',
+    cell: (result) => result.created_at ?? '',
+  },
+  // How many findings of each priority, and how many failures: which
+  // result to open.
+  ...(['1', '2', '3', '4'] as const).map(
+    (priority): Column<AtcResultEntry> => ({
+      name: `priority_${priority}`,
+      means: `how many findings of priority ${priority}`,
+      cell: (result) => countCell(result.by_priority?.[priority]),
+    }),
+  ),
+  {
+    name: 'failures',
+    means: 'how many failures',
+    cell: (result) => countCell(result.failures),
+  },
+];
+
+/** A count as a cell: empty when SAP sent none. */
+function countCell(count: number | undefined): string {
+  return count === undefined ? '' : String(count);
+}
+
+/** The lists the result listing writes: a row per result. */
+export const ATC_RESULTS_LISTS: RowSchemas<AtcResultListReading> = {
+  results: about(
+    'for each result',
+    rows('results', { columns: RESULT_COLUMNS, header: 'always' }),
+  ),
+};
+
+/** The head the result listing opens with. */
+export const ATC_RESULTS_HEADS = [headShape('count', 'how many there are')];
+
 /**
  * The ATC results the system holds, newest first as SAP sends them.
  *
@@ -46,8 +98,15 @@ import { ourAtc } from '../../../lib/strategies/resultSets';
 const AGE_MIN_WORDS = 'age_min is a whole number of days from 0 up.';
 const AGE_MAX_WORDS = 'age_max is a whole number of days from 0 up.';
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const ATC_RESULTS_DECLARATION = {
+  heads: ATC_RESULTS_HEADS,
+  lists: ATC_RESULTS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'ListATCResults',
+  listing: toolListing(ATC_RESULTS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription(
     runParts({
@@ -110,56 +169,6 @@ export async function handleListATCResults(
   );
 }
 
-/** What a result's row is written with: what tells it apart, and its counts. */
-const RESULT_COLUMNS: readonly Column<AtcResultEntry>[] = [
-  {
-    name: 'display_id',
-    means: 'its display ID',
-    cell: (result) => result.display_id,
-  },
-  { name: 'title', means: 'its title', cell: (result) => result.title ?? '' },
-  {
-    name: 'check_variant',
-    means: 'its check variant',
-    cell: (result) => result.check_variant ?? '',
-  },
-  {
-    name: 'created_at',
-    means: 'when it was created',
-    cell: (result) => result.created_at ?? '',
-  },
-  // How many findings of each priority, and how many failures: which
-  // result to open.
-  ...(['1', '2', '3', '4'] as const).map(
-    (priority): Column<AtcResultEntry> => ({
-      name: `priority_${priority}`,
-      means: `how many findings of priority ${priority}`,
-      cell: (result) => countCell(result.by_priority?.[priority]),
-    }),
-  ),
-  {
-    name: 'failures',
-    means: 'how many failures',
-    cell: (result) => countCell(result.failures),
-  },
-];
-
-/** A count as a cell: empty when SAP sent none. */
-function countCell(count: number | undefined): string {
-  return count === undefined ? '' : String(count);
-}
-
-/** The lists the result listing writes: a row per result. */
-export const ATC_RESULTS_LISTS: RowSchemas<AtcResultListReading> = {
-  results: about(
-    'for each result',
-    rows('results', { columns: RESULT_COLUMNS, header: 'always' }),
-  ),
-};
-
-/** The head the result listing opens with. */
-export const ATC_RESULTS_HEADS = [headShape('count', 'how many there are')];
-
 /**
  * What the list answers at each `detail` (`src/lib/detail`): terse a row
  * per result, written by the listing writer; medium and full every field
@@ -169,9 +178,9 @@ const RESULTS_ANSWERS: ListAnswerTable<string, string | object> = {
   terse: (document) => {
     const reading = parseAtcResultList(document);
     return writeListing({
+      declaration: TOOL_DEFINITION.listing[declared],
       heads: [{ head: 'count', value: String(reading.results.length) }],
       reading,
-      lists: ATC_RESULTS_LISTS,
     });
   },
   // The reading whole, as full gives it: complete by construction.

@@ -10,6 +10,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   answered,
+  declared,
   formatted,
   headShape,
   type ListDetailTable,
@@ -17,6 +18,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   whole,
   writeListing,
   written,
@@ -66,8 +68,15 @@ export const SYSTEM_MESSAGES_LISTS: RowSchemas<{
 /** The heads the listing opens with. */
 export const SYSTEM_MESSAGES_HEADS = [headShape('count', 'how many there are')];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const SYSTEM_MESSAGES_DECLARATION = {
+  heads: SYSTEM_MESSAGES_HEADS,
+  lists: SYSTEM_MESSAGES_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'RuntimeListSystemMessages',
+  listing: toolListing(SYSTEM_MESSAGES_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -141,9 +150,9 @@ const SYSTEM_MESSAGE_READINGS: ListDetailTable<string | object> = (() => {
     // Every message the feed held, written by the listing writer.
     terse: written(feedSystemMessages, (messages: ISystemMessageEntry[]) =>
       writeListing({
+        declaration: TOOL_DEFINITION.listing[declared],
         heads: [{ head: 'count', value: String(messages.length) }],
         reading: { messages },
-        lists: SYSTEM_MESSAGES_LISTS,
       }),
     ),
     // The feed's messages whole, as read.

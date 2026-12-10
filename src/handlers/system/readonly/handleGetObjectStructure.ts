@@ -3,10 +3,14 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   bullets,
+  declared,
   listAnswerAt,
   type RowSchemas,
+  toolListing,
   type Written,
+  writeEmpty,
   writeListing,
+  writeMediumListing,
 } from '../../../lib/detail';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
 /**
@@ -31,8 +35,30 @@ import {
   type XmlRead,
 } from '../../../lib/xml/tree';
 
+/**
+ * An object structure's listing: the `tree:` line, every node a bullet at
+ * its depth, the empty structure one line instead; nodes named with their
+ * owner where `withOwner` (the medium answer).
+ */
+function objectStructureDeclaration(withOwner: boolean) {
+  return {
+    heads: [],
+    title: 'tree:' as const,
+    end: '' as const,
+    empty: 'No nodes found in object structure response.' as const,
+    lists: objectStructureLists(withOwner),
+  };
+}
+
+/** The terse listing: each node by its type and name. */
+const OBJECT_STRUCTURE_DECLARATION = objectStructureDeclaration(false);
+
+/** The medium listing: each node named with its owner. */
+const OBJECT_STRUCTURE_OWNED_DECLARATION = objectStructureDeclaration(true);
+
 export const TOOL_DEFINITION = {
   name: 'GetObjectStructure',
+  listing: toolListing(OBJECT_STRUCTURE_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -57,7 +83,7 @@ interface FlatObjectStructureNode {
   isfolder: boolean;
 }
 
-interface ObjectStructureTreeNode {
+export interface ObjectStructureTreeNode {
   objecttype?: string | undefined;
   objectname?: string | undefined;
   description?: string | undefined;
@@ -264,24 +290,35 @@ export function objectStructureLists(
 function completeTreeText(
   value: XmlRead,
   root: { objecttype: string; objectname: string },
-  withOwner: boolean,
 ): Written<string> {
   assertObjectStructurePresent(value);
   const nodes = flatNodesOf(value);
-  if (nodes.length === 0) {
-    return writeListing({
-      heads: [],
-      reading: {},
-      lists: {},
-      title: 'No nodes found in object structure response.',
-    });
-  }
+  const declaration = TOOL_DEFINITION.listing[declared];
+  if (nodes.length === 0) return writeEmpty(declaration);
   return writeListing({
+    declaration,
     heads: [],
     reading: { tree: buildNestedTree(nodes, root) },
-    lists: objectStructureLists(withOwner),
-    title: 'tree:',
-    end: '',
+  });
+}
+
+/**
+ * {@link completeTreeText} at medium: each node named with its owner — a
+ * declaration the tool's listing does not state, so written as medium.
+ */
+function ownedTreeText(
+  value: XmlRead,
+  root: { objecttype: string; objectname: string },
+): Written<string, boolean> {
+  assertObjectStructurePresent(value);
+  const nodes = flatNodesOf(value);
+  if (nodes.length === 0) {
+    return writeEmpty(TOOL_DEFINITION.listing[declared]);
+  }
+  return writeMediumListing({
+    declaration: OBJECT_STRUCTURE_OWNED_DECLARATION,
+    heads: [],
+    reading: { tree: buildNestedTree(nodes, root) },
   });
 }
 
@@ -318,8 +355,8 @@ export async function handleGetObjectStructure(
   // parse; raw the document.
   const shown = listAnswerAt<AdtReading<XmlRead>, XmlRead | string>(
     {
-      terse: (reading) => completeTreeText(reading.value, root, false),
-      medium: (reading) => completeTreeText(reading.value, root, true),
+      terse: (reading) => completeTreeText(reading.value, root),
+      medium: (reading) => ownedTreeText(reading.value, root),
       full: (reading) => reading.value ?? reading.raw,
       raw: (reading) => reading.raw,
     },

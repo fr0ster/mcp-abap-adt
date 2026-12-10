@@ -17,13 +17,16 @@ import {
   about,
   answered,
   type Column,
+  declared,
   fullLevel,
   type ListDetailTable,
+  OBJECT_COUNT_HEADS,
   objectCountHeads,
   type RowSchemas,
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   type Written,
   whole,
   writeListing,
@@ -138,8 +141,15 @@ export const SEARCH_HITS_LISTS: RowSchemas<{
   ),
 };
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const SEARCH_HITS_DECLARATION = {
+  heads: OBJECT_COUNT_HEADS,
+  lists: SEARCH_HITS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'SearchObject',
+  listing: toolListing(SEARCH_HITS_DECLARATION),
   outputSchema: SearchObjectSchema,
   available_in: ['onprem', 'cloud'] as const,
   ...onEveryVariant(
@@ -162,10 +172,10 @@ export const TOOL_DEFINITION = {
  */
 function hitLines(hits: readonly ISearchResult[]): Written<string> {
   return writeListing({
+    declaration: TOOL_DEFINITION.listing[declared],
     // The count heads from the structured totals' own value.
     heads: objectCountHeads(searchRecords(hits).totals),
     reading: { hits },
-    lists: SEARCH_HITS_LISTS,
   });
 }
 

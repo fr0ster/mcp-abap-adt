@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.12] - 2026-12-09
+
+### Fixed
+
+- **Tool metadata on the public `@mcp-abap-adt/lib/handlers` entry point** (#465).
+  - **The problem.** A consumer that describes the tools to a model (arguments and answer shape) had to `require` internal `dist/` paths.
+  - **What it now imports, typed:**
+    - **`listedTool(definition, environment)` and `ListedTool`.** These apply the same rule as registration. They tell whether a tool is served on a system type, and with which description and schemas. They cover `available_in`, `variants` and the served projection.
+    - **The step answer types:** `StepError`, `StepResponse` and `StepSuccess`.
+    - **`ToolDefinition.listing` (`ToolListing`).**
+      - It states what a tool's terse answer writes, as plain frozen data, and `listedTool` passes it on.
+      - It is given for every tool whose terse answer is a listing, and for every compact tool that routes to one.
+      - It holds one mode per argument value that changes the answer.
+  - **How a mode is selected.** `when` selectors on the call's arguments pick the mode:
+    - `equals`, with the `default` an omitted argument holds;
+    - `stated`, for a non-empty list or a non-blank string;
+    - `given`.
+  - **What a mode describes:**
+    - its `#` head lines;
+    - its lists, with their columns, including when a conditional column is written;
+    - the header policy and fixed headings;
+    - groups and tree-ness;
+    - parts, their opening heads, and parts by kind;
+    - a recursive list, stated as `repeat`.
+  - **What it leaves unchanged:** `tools/list` output, tool descriptions and generated documents.
+  - **Declared is written, by construction.**
+    - A handler writes its listing only from the branded declaration its own tool's `listing` carries.
+    - Its head labels, opening heads and part kinds are typed by that declaration, so a mismatch fails `tsc`.
+    - Which mode a call's values select is covered by tests.
+    - How to write a listing: `src/lib/handlers/README.md`.
+- **Script runs: each run's embedder tools and dispatcher are bound at its start** (#466).
+  - **The new answer.** `IEmbedderScriptTools.list(caller, { signal })` now answers the run's reach, `EmbedderScriptRunTools`: `{ tools, call(name, args, { signal }) }`.
+    - It is asked inside the starting call.
+    - Every embedder call of that run goes through that run's `call`.
+  - **What it gives.** Callers with different rights on one exporter each reach only their own tools, under their own policy, with no state kept per run.
+  - **Migration.**
+    - The object-level `call`, and `caller` on it, are gone. An embedder on the old contract moves its `call` into `list`'s answer.
+    - An answer of the tools alone, or one with no callable `call`, refuses the start with `script_tools_unavailable`.
+  - **Unchanged.** `RunScript`'s read-only scope still depends only on whether `embedderTools` is given.
+- **GetEnhancements with `include_nested` answers an error when listing the includes fails.** It no longer answers a partial result marked successful (`partial_result`), at any detail level.
+- **SearchSource terse with no match writes the columns of the `answer` level asked.**
+  - `objects` gives `include	hits`.
+  - `snippets` gives `include	line	snippet`.
+  - Before, every level wrote the columns of `lines`.
+
+### Changed
+
+- **`compactReadRouterMap` is read-only** (`@mcp-abap-adt/compact-readonly-entries/routes`).
+  - It is read-only by type and frozen at runtime, so HandlerGet's dispatch and its `listing` always describe the shipped routes.
+  - A consumer that replaced entries must wrap HandlerGet instead.
+  - The exported route functions keep their types.
+  - The routes that carry their tool's definition are exported beside them: `compactSourceEntries`, `includePartRoute`, `typeGroupPartRoute`, `mainProgramsRoute`, `transportRoute` and `tableTypeRoute`.
+
 ## [26.5.11] - 2026-12-09
 
 ### Fixed

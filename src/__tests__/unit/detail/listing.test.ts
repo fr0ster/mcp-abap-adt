@@ -12,6 +12,7 @@ import {
   byListing,
   entries,
   formatted,
+  headShape,
   type JsonSchemas,
   kinds,
   type ListAnswerTable,
@@ -20,6 +21,7 @@ import {
   nest,
   omitting,
   parts,
+  partsByKind,
   partsOf,
   type RowSchemas,
   rawLevel,
@@ -34,6 +36,7 @@ import {
   writeListing,
   writeWhole,
 } from '../../../lib/detail';
+import { listed } from '../../helpers/listedDeclaration';
 
 interface Obj {
   readonly type: string;
@@ -82,9 +85,12 @@ describe('writeListing: every item of every list, by construction', () => {
     it(`${count} objects and ${missing} nodes not loaded: one line each`, () => {
       const reading = readingOf(count, missing);
       const text = writeListing({
+        declaration: listed({
+          heads: [headShape('package', 'a test head')],
+          lists: { objects, notLoaded },
+        }),
         heads: [{ head: 'package', value: reading.name }],
         reading,
-        lists: { objects, notLoaded },
       }).answer;
       const lines = text.split('\n');
       assert.equal(lines[0], '# package P');
@@ -104,18 +110,26 @@ describe('writeListing: every item of every list, by construction', () => {
   it('gathered groups: every item under its value, values in first-appearance order', () => {
     const reading = readingOf(5, 0);
     const text = writeListing({
+      declaration: listed({
+        heads: [],
+        lists: {
+          objects: rows('objects', {
+            columns: [{ name: 'name', cell: (o: Obj) => o.name }],
+            header: 'none',
+            groups: [
+              {
+                label: 'package',
+                means: 'its package',
+                of: (o: Obj) => o.pkg,
+                mode: 'gathered',
+              },
+            ],
+          }),
+          notLoaded,
+        },
+      }),
       heads: [],
       reading,
-      lists: {
-        objects: rows('objects', {
-          columns: [{ name: 'name', cell: (o: Obj) => o.name }],
-          header: 'none',
-          groups: [
-            { label: 'package', of: (o: Obj) => o.pkg, mode: 'gathered' },
-          ],
-        }),
-        notLoaded,
-      },
     }).answer;
     assert.equal(
       text,
@@ -147,18 +161,31 @@ describe('writeListing: every item of every list, by construction', () => {
       ],
     };
     const text = writeListing({
+      declaration: listed({
+        heads: [],
+        lists: {
+          entries: rows('entries', {
+            columns: [{ name: 'name', cell: (e: E) => e.name }],
+            header: 'none',
+            groups: [
+              {
+                label: 'task',
+                means: 'its task',
+                of: (e: E) => e.task,
+                mode: 'run',
+              },
+              {
+                label: 'pgmid',
+                means: 'its pgmid',
+                of: (e: E) => e.pgmid,
+                mode: 'run',
+              },
+            ],
+          }),
+        },
+      }),
       heads: [],
       reading,
-      lists: {
-        entries: rows('entries', {
-          columns: [{ name: 'name', cell: (e: E) => e.name }],
-          header: 'none',
-          groups: [
-            { label: 'task', of: (e: E) => e.task, mode: 'run' },
-            { label: 'pgmid', of: (e: E) => e.pgmid, mode: 'run' },
-          ],
-        }),
-      },
     }).answer;
     assert.equal(
       text,
@@ -181,13 +208,16 @@ describe('writeListing: every item of every list, by construction', () => {
       }),
     };
     const text = writeListing({
+      declaration: listed({
+        heads: [],
+        lists: tree,
+        root: { columns: [{ name: 'name', cell: (n: N) => n.name }] },
+      }),
       heads: [],
       reading: {
         name: 'ROOT',
         children: [{ name: 'a', children: [{ name: '#b' }] }, { name: 'c' }],
       },
-      lists: tree,
-      root: { columns: [{ name: 'name', cell: (n: N) => n.name }] },
     }).answer;
     assert.equal(text, 'ROOT\n  a\n    \\#b\n  c');
   });
@@ -211,59 +241,71 @@ describe('writeListing: every item of every list, by construction', () => {
       ],
     };
     const text = writeListing({
+      declaration: listed({
+        heads: [],
+        lists: {
+          parts: kinds<Part, 'parts', 'kind', 'asked'>('parts', 'kind', {
+            answered: {
+              heads: (p: Part) => [{ head: 'asked', value: p.name }],
+              declared: [headShape('asked', 'the part asked')],
+              lists: {
+                rows: rows('rows', {
+                  columns: [{ name: 'v', cell: (v: string) => v }],
+                  header: 'none',
+                }),
+              },
+            },
+            failed: {
+              mark: 'error',
+              words: (p: Part) => [p.name],
+            },
+          }),
+        },
+      }),
       heads: [],
       reading,
-      lists: {
-        parts: kinds<Part, 'parts', 'kind'>('parts', 'kind', {
-          answered: {
-            heads: (p: Part) => [{ head: 'asked', value: p.name }],
-            lists: {
+    }).answer;
+    assert.equal(text, '# asked A\na1\na2\n# error\tB');
+    const sectioned = writeListing({
+      declaration: listed({
+        heads: [],
+        lists: {
+          parts: sections(
+            'parts',
+            (p: Part) => [{ head: 'asked', value: p.name }],
+            {
               rows: rows('rows', {
                 columns: [{ name: 'v', cell: (v: string) => v }],
                 header: 'none',
               }),
             },
-          },
-          failed: {
-            mark: 'error',
-            words: (p: Part) => [p.name],
-          },
-        }),
-      },
-    }).answer;
-    assert.equal(text, '# asked A\na1\na2\n# error\tB');
-    const sectioned = writeListing({
+            [headShape('asked', 'the part asked')],
+          ),
+        },
+      }),
       heads: [],
       reading,
-      lists: {
-        parts: sections(
-          'parts',
-          (p: Part) => [{ head: 'asked', value: p.name }],
-          {
-            rows: rows('rows', {
-              columns: [{ name: 'v', cell: (v: string) => v }],
-              header: 'none',
-            }),
-          },
-        ),
-      },
     }).answer;
     assert.equal(sectioned, '# asked A\na1\na2\n# asked B');
   });
 
   it('a list of the reading left without a schema does not compile', () => {
     const reading = readingOf(1, 1);
-    // @ts-expect-error `notLoaded` is a list of the reading and has no schema.
-    writeListing({ heads: [], reading, lists: { objects } });
+    writeListing({
+      // @ts-expect-error `notLoaded` is a list of the reading and has no schema.
+      declaration: { heads: [], lists: { objects } },
+      heads: [],
+      reading,
+    });
   });
 
   it('a schema bound to another list does not compile', () => {
     const reading = readingOf(1, 1);
     writeListing({
+      // @ts-expect-error the `notLoaded` key holds a schema of `objects`.
+      declaration: { heads: [], lists: { objects, notLoaded: objects } },
       heads: [],
       reading,
-      // @ts-expect-error the `notLoaded` key holds a schema of `objects`.
-      lists: { objects, notLoaded: objects },
     });
   });
 
@@ -291,15 +333,10 @@ describe('round 12: no item misses the output', () => {
     readonly primary?: Listed | undefined;
     readonly secondary?: Listed | undefined;
   };
-  const listedListing = (value: Listed) => ({
+  const listedDeclaration = {
     heads: [],
-    reading: value,
-    lists: {
-      kids: marks('kids', 'kid', (kid: string) => [kid]),
-    },
-  });
-
-  const NO_KIDS: Listed = { name: '', kids: [] };
+    lists: { kids: marks('kids', 'kid', (kid: string) => [kid]) },
+  };
 
   it('a part writes one member: a union selector does not compile', () => {
     const either = (): 'primary' | 'secondary' => 'primary';
@@ -308,7 +345,8 @@ describe('round 12: no item misses the output', () => {
       (item: Two) => [{ head: 'item', value: item.name }],
       // @ts-expect-error a union of members is no one member.
       either(),
-      byListing(listedListing(NO_KIDS).lists, listedListing),
+      byListing(listedDeclaration, () => []),
+      [headShape('item', 'the item')],
     );
   });
 
@@ -319,7 +357,8 @@ describe('round 12: no item misses the output', () => {
         'items',
         (item: Two) => [{ head: 'item', value: item.name }],
         'primary',
-        byListing(listedListing(NO_KIDS).lists, listedListing),
+        byListing(listedDeclaration, () => []),
+        [headShape('item', 'the item')],
       ),
     };
     void schemas;
@@ -327,10 +366,10 @@ describe('round 12: no item misses the output', () => {
 
   it('nest takes no list as its reading', () => {
     nest({
+      // @ts-expect-error a list has no member a schema is bound to.
+      declaration: { heads: [], lists: {} },
       heads: [],
       reading: ['a', 'b'],
-      // @ts-expect-error a list has no member a schema is bound to.
-      lists: {},
     });
   });
 
@@ -379,11 +418,15 @@ describe('round 12: no item misses the output', () => {
     parts(
       'items',
       () => [],
-      byListing<Item, Item>(
-        // @ts-expect-error an item that may be a list has no schemas.
-        { kids: marks('kids', 'kid', (kid: string) => [kid]) },
-        () => ({ heads: [] }),
+      byListing<Item, Item, never>(
+        {
+          heads: [],
+          // @ts-expect-error an item that may be a list has no schemas.
+          lists: { kids: marks('kids', 'kid', (kid: string) => [kid]) },
+        },
+        () => [],
       ),
+      [],
     );
   });
 
@@ -574,8 +617,12 @@ describe('the schemas leave no hole', () => {
       objects: readonly { name: string }[];
       more: readonly { name: string }[] | false;
     } = { objects: [], more: false };
-    // @ts-expect-error `more` is a list (or false) and has no schema.
-    writeListing({ heads: [], reading, lists: { objects } });
+    writeListing({
+      // @ts-expect-error `more` is a list (or false) and has no schema.
+      declaration: { heads: [], lists: { objects } },
+      heads: [],
+      reading,
+    });
   });
 
   it('a list on one arm of a union needs its schema', () => {
@@ -584,8 +631,12 @@ describe('the schemas leave no hole', () => {
       | { kind: 'b'; others: readonly { name: string }[] };
     const armOf = (): Arms => ({ kind: 'a', objects: [] });
     const reading = armOf();
-    // @ts-expect-error `others` is a list on one arm and has no schema.
-    writeListing({ heads: [], reading, lists: { objects } });
+    writeListing({
+      // @ts-expect-error `others` is a list on one arm and has no schema.
+      declaration: { heads: [], lists: { objects } },
+      heads: [],
+      reading,
+    });
   });
 
   it('a list under a nested object needs its schema', () => {
@@ -593,8 +644,12 @@ describe('the schemas leave no hole', () => {
       objects: readonly { name: string }[];
       inner: { deeper: readonly { name: string }[] };
     } = { objects: [], inner: { deeper: [] } };
-    // @ts-expect-error `inner` holds a list and has no schema.
-    writeListing({ heads: [], reading, lists: { objects } });
+    writeListing({
+      // @ts-expect-error `inner` holds a list and has no schema.
+      declaration: { heads: [], lists: { objects } },
+      heads: [],
+      reading,
+    });
   });
 
   it('a Map or a Set cannot be written at all', () => {
@@ -602,8 +657,12 @@ describe('the schemas leave no hole', () => {
       objects: readonly { name: string }[];
       byName: Map<string, string>;
     } = { objects: [], byName: new Map() };
-    // @ts-expect-error a Map has no schema that writes it.
-    writeListing({ heads: [], reading, lists: { objects } });
+    writeListing({
+      // @ts-expect-error a Map has no schema that writes it.
+      declaration: { heads: [], lists: { objects } },
+      heads: [],
+      reading,
+    });
   });
 
   it("a tree item's child list is required", () => {
@@ -645,10 +704,13 @@ describe('the schemas leave no hole', () => {
   it('a binding is made by the factories alone', () => {
     const reading = { objects: [{ name: 'A' }] };
     writeListing({
+      declaration: {
+        heads: [],
+        // @ts-expect-error a plain object is no binding: it could write nothing.
+        lists: { objects: { key: 'objects', write: () => [] } },
+      },
       heads: [],
       reading,
-      // @ts-expect-error a plain object is no binding: it could write nothing.
-      lists: { objects: { key: 'objects', write: () => [] } },
     });
   });
 
@@ -760,7 +822,11 @@ describe('nested listings, conditional cells, JSON trees', () => {
     children: rows('children', {
       columns: [
         { name: 'name', cell: (n: N) => n.name },
-        { name: 'uri', cell: () => '/u', when: (n: N) => n.name === '' },
+        {
+          name: 'uri',
+          cell: () => '/u',
+          when: { holds: (n: N) => n.name === '', means: 'a nameless node' },
+        },
       ],
       header: 'none',
       get lists() {
@@ -780,25 +846,27 @@ describe('nested listings, conditional cells, JSON trees', () => {
   it('parts: each part its heads, then its own nested listing', () => {
     type Asked = { readonly name: string; readonly tree?: N | undefined };
     const text = writeListing({
+      declaration: listed({
+        heads: [],
+        lists: {
+          asked: partsOf(
+            'asked',
+            (a: Asked) => [{ head: 'asked', value: a.name }],
+            'tree',
+            byListing(
+              { heads: [], lists: tree, root: listingOf(TREE_ROOT).root },
+              () => [],
+            ),
+            [headShape('asked', 'the part asked')],
+          ),
+        },
+      }),
       heads: [],
       reading: {
         asked: [
           { name: 'A', tree: { name: 'A', children: [{ name: '' }] } },
           { name: 'B' },
         ],
-      },
-      lists: {
-        asked: partsOf(
-          'asked',
-          (a: Asked) => [{ head: 'asked', value: a.name }],
-          'tree',
-          {
-            variants: {
-              only: { lists: tree, root: listingOf(TREE_ROOT).root },
-            },
-            frame: () => ({ variant: 'only' }),
-          },
-        ),
       },
     }).answer;
     assert.equal(text, '# asked A\nA\n  \t/u\n# asked B');
@@ -839,17 +907,23 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
   };
   it('rows: every item visited, only the omitted kind writes no row', () => {
     const text = writeListing({
+      declaration: listed({
+        heads: [],
+        lists: {
+          refs: rows('refs', {
+            columns: [{ name: 'name', cell: (r: R) => r.name }],
+            header: 'none',
+            omit: omitting(
+              (r: R) => (r.usage === undefined ? 'node' : 'usage'),
+              {
+                node: 'no usage',
+              },
+            ),
+          }),
+        },
+      }),
       heads: [],
       reading,
-      lists: {
-        refs: rows('refs', {
-          columns: [{ name: 'name', cell: (r: R) => r.name }],
-          header: 'none',
-          omit: omitting((r: R) => (r.usage === undefined ? 'node' : 'usage'), {
-            node: 'no usage',
-          }),
-        }),
-      },
     }).answer;
     assert.equal(text, 'A\nB');
   });
@@ -865,15 +939,84 @@ describe('omit: a kind the shape leaves out, stated with its reason', () => {
       ],
     };
     const text = writeListing({
+      declaration: listed({
+        heads: [],
+        lists: {
+          refs: kinds<K, 'refs', 'kind'>('refs', 'kind', {
+            node: { omit: 'no usage' },
+            usage: { mark: 'ref', words: (r: K) => [r.name] },
+          }),
+        },
+      }),
       heads: [],
       reading: kinded,
-      lists: {
-        refs: kinds<K, 'refs', 'kind'>('refs', 'kind', {
-          node: { omit: 'no usage' },
-          usage: { mark: 'ref', words: (r: K) => [r.name] },
-        }),
-      },
     }).answer;
     assert.equal(text, '# ref\tA\n# ref\tB');
+  });
+});
+
+describe('parts by kind: each part written by its own kind', () => {
+  type Alpha = {
+    readonly kind: 'alpha';
+    readonly read: { readonly rows: readonly string[] } | undefined;
+  };
+  type Beta = {
+    readonly kind: 'beta';
+    readonly read: { readonly marks: readonly string[] } | undefined;
+  };
+  type Part = Alpha | Beta;
+  const alpha = {
+    heads: [headShape('rows', 'how many rows')],
+    lists: {
+      rows: rows('rows', {
+        columns: [{ name: 'v', cell: (v: string) => v }],
+        header: 'always',
+      }),
+    },
+  };
+  const beta = {
+    heads: [],
+    lists: { marks: marks('marks', 'mark', (v: string) => [v]) },
+  };
+  const failed = [headShape('failed', 'the kind that failed')];
+  const declaration = {
+    heads: [],
+    lists: {
+      parts: partsByKind<Part, 'parts', 'kind'>('parts', 'kind', (kind) => ({
+        alpha: kind(
+          'alpha',
+          (part) =>
+            part.read === undefined ? [{ head: 'failed', value: 'alpha' }] : [],
+          'read',
+          byListing(alpha, (read) => [
+            { head: 'rows' as const, value: String(read.rows.length) },
+          ]),
+          failed,
+        ),
+        beta: kind(
+          'beta',
+          (part) =>
+            part.read === undefined ? [{ head: 'failed', value: 'beta' }] : [],
+          'read',
+          byListing(beta, () => []),
+          failed,
+        ),
+      })),
+    },
+  };
+
+  it('writes each part by its kind, a failed one by its heads alone', () => {
+    const text = writeListing({
+      declaration: listed(declaration),
+      heads: [],
+      reading: {
+        parts: [
+          { kind: 'alpha', read: { rows: ['a1'] } },
+          { kind: 'beta', read: { marks: ['b1'] } },
+          { kind: 'beta', read: undefined },
+        ] satisfies readonly Part[],
+      },
+    }).answer;
+    assert.equal(text, '# rows 1\nv\na1\n# mark\tb1\n# failed beta');
   });
 });

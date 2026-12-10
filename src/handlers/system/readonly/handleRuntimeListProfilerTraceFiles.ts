@@ -10,6 +10,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import {
   about,
   answered,
+  declared,
   entries,
   formatted,
   headShape,
@@ -18,6 +19,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   writeJson,
   writeListing,
   written,
@@ -70,8 +72,15 @@ export const TRACE_FILES_LISTS: RowSchemas<{ entries: IAbapTraceEntry[] }> = {
 /** The heads the listing opens with. */
 export const TRACE_FILES_HEADS = [headShape('count', 'how many there are')];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const TRACE_FILES_DECLARATION = {
+  heads: TRACE_FILES_HEADS,
+  lists: TRACE_FILES_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'RuntimeListProfilerTraceFiles',
+  listing: toolListing(TRACE_FILES_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -103,9 +112,9 @@ function mediumEntry(entry: IAbapTraceEntry) {
 const TRACE_READINGS: ListDetailTable<string | object> = {
   terse: written(profilerTraceEntries, (entries: IAbapTraceEntry[]) =>
     writeListing({
+      declaration: TOOL_DEFINITION.listing[declared],
       heads: [{ head: 'count', value: String(entries.length) }],
       reading: { entries },
-      lists: TRACE_FILES_LISTS,
     }),
   ),
   medium: written(profilerTraceEntries, (traces: IAbapTraceEntry[]) =>

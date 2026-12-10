@@ -43,13 +43,16 @@ import {
 import { ATC_OBJECT_TYPES } from '../../lib/adtProjections';
 import { defineTool } from '../../lib/handlers/interfaces';
 import {
+  FINDINGS_LISTS,
   findingsText,
+  PRIORITY_HEAD,
   parseAtcWorklist,
 } from '../../lib/strategies/atcFindings';
 import { declareSystemKind } from '../../lib/systemKind';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
 import { okResponse, refusedResponse } from '../helpers/fakeClient';
+import { listed } from '../helpers/listedDeclaration';
 import { jsonAt, listedJson } from '../helpers/listedJson';
 import { recordingConnection } from '../helpers/recordingConnection';
 
@@ -810,7 +813,12 @@ describe('the two readers', () => {
       check: 'Extended check',
       message: 'unused',
     });
-    const rows = findingsText([], {}, [at(9, 0), at(10, 0), at(9, 4)])
+    const rows = findingsText(
+      listed({ heads: [PRIORITY_HEAD], lists: FINDINGS_LISTS }),
+      [],
+      {},
+      [at(9, 0), at(10, 0), at(9, 4)],
+    )
       .answer.split('\n')
       .slice(1);
     assert.equal(new Set(rows).size, 3, rows.join('\n'));

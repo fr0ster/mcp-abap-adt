@@ -8,15 +8,18 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import {
+  declared,
   headShape,
   type ListAnswerTable,
   listAnswerAt,
+  toolListing,
   writeWhole,
 } from '../../../lib/detail';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import {
+  FINDINGS_LISTS,
   findingsText,
   PRIORITY_HEAD,
 } from '../../../lib/strategies/atcFindings';
@@ -44,10 +47,17 @@ export const ATC_RESULT_HEADS = [
   headShape('objects_checked', 'how many objects it covered'),
   headShape('finding_count', 'how many findings there are'),
   PRIORITY_HEAD,
-];
+] as const;
+
+/** The findings listing: its heads and a row per finding. */
+const ATC_RESULT_DECLARATION = {
+  heads: ATC_RESULT_HEADS,
+  lists: FINDINGS_LISTS,
+};
 
 export const TOOL_DEFINITION = {
   name: 'GetATCResult',
+  listing: toolListing(ATC_RESULT_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -115,21 +125,24 @@ const RESULT_ANSWERS: ListAnswerTable<string, string | object> = (() => {
     terse: (document: string) => {
       const reading = parseAtcResult(document);
       return findingsText(
+        TOOL_DEFINITION.listing[declared],
         [
-          { head: 'result', value: reading.display_id },
-          ...(reading.title ? [{ head: 'title', value: reading.title }] : []),
+          { head: 'result' as const, value: reading.display_id },
+          ...(reading.title
+            ? [{ head: 'title' as const, value: reading.title }]
+            : []),
           ...(reading.check_variant
-            ? [{ head: 'check_variant', value: reading.check_variant }]
+            ? [{ head: 'check_variant' as const, value: reading.check_variant }]
             : []),
           ...(reading.created_at
-            ? [{ head: 'created_at', value: reading.created_at }]
+            ? [{ head: 'created_at' as const, value: reading.created_at }]
             : []),
           {
-            head: 'objects_checked',
+            head: 'objects_checked' as const,
             value: String(reading.objects_checked),
           },
           {
-            head: 'finding_count',
+            head: 'finding_count' as const,
             value: String(reading.findings.length),
           },
         ],

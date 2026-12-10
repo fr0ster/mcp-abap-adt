@@ -12,6 +12,7 @@ import {
   about,
   answered,
   type DetailTable,
+  declared,
   formatted,
   headShape,
   type ListDetailTable,
@@ -19,6 +20,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   type Written,
   writeListing,
   writeWhole,
@@ -80,8 +82,15 @@ export const GATEWAY_ERRORS_LISTS: RowSchemas<{
 /** The heads the listing opens with. */
 export const GATEWAY_ERRORS_HEADS = [headShape('count', 'how many there are')];
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const GATEWAY_ERRORS_DECLARATION = {
+  heads: GATEWAY_ERRORS_HEADS,
+  lists: GATEWAY_ERRORS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'RuntimeGetGatewayErrorLog',
+  listing: toolListing(GATEWAY_ERRORS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -210,9 +219,9 @@ export function detailKindOf(entry: IGatewayErrorEntry): string {
 /** The list at terse: a TSV row per error. */
 function terseErrors(errors: readonly IGatewayErrorEntry[]): Written<string> {
   return writeListing({
+    declaration: TOOL_DEFINITION.listing[declared],
     heads: [{ head: 'count', value: String(errors.length) }],
     reading: { errors },
-    lists: GATEWAY_ERRORS_LISTS,
   });
 }
 

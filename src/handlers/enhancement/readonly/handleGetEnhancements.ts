@@ -30,6 +30,7 @@ import {
   messageOf,
   thrownEntry,
 } from '../../../lib/answer';
+import { failureAnswerFromPayload } from '../../../lib/auth/answerFailure';
 import { failureOf } from '../../../lib/auth/failures';
 import {
   type PhaseResult,
@@ -44,18 +45,23 @@ import {
   asTextResult,
   byListing,
   type DetailLevel,
+  declared,
   entries,
   type Head,
+  headShape,
   type JsonSchemas,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
   marks,
   partsOf,
   type RowSchemas,
   rows,
   sections,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wholeEntries,
@@ -818,10 +824,29 @@ interface EnhancementsShown {
 }
 
 /** One object's heads: its `# object`, its context where SAP gave one, and its count. */
-const objectHeads = (response: EnhancementResponse): Head[] => [
-  { head: 'object', value: `${response.object_type} ${response.object_name}` },
-  ...(response.context ? [{ head: 'context', value: response.context }] : []),
-  { head: 'count', value: String(response.enhancements.length) },
+const objectHeads = (
+  response: EnhancementResponse,
+): Head<LabelOf<typeof OBJECT_ENHANCEMENTS_HEADS>>[] => [
+  {
+    head: 'object' as const,
+    value: `${response.object_type} ${response.object_name}`,
+  },
+  ...(response.context
+    ? [{ head: 'context' as const, value: response.context }]
+    : []),
+  { head: 'count' as const, value: String(response.enhancements.length) },
+];
+
+/** The heads {@link objectHeads} writes, with what each tells. */
+export const OBJECT_ENHANCEMENTS_HEADS = [
+  headShape('object', "the object's type and name"),
+  headShape('context', "the object's context, where SAP gives one"),
+  headShape('count', 'how many enhancements it has'),
+];
+
+/** The head a response with its includes opens with. */
+export const NESTED_ENHANCEMENTS_HEADS = [
+  headShape('total', 'how many enhancements all the objects read have'),
 ];
 
 /** One object's lists: its enhancements as rows (no source), then each probe that was refused. */
@@ -860,7 +885,10 @@ const objectSchemas: RowSchemas<EnhancementResponse> = {
 
 /** The lists of a response with its includes: each object's section, then every include not read. */
 const nestedSchemas: RowSchemas<NestedEnhancements> = {
-  objects: sections('objects', objectHeads, objectSchemas),
+  objects: about(
+    'for each object read, the main one first',
+    sections('objects', objectHeads, objectSchemas, OBJECT_ENHANCEMENTS_HEADS),
+  ),
   // Each include whose enhancements could not be read, whole: its
   // failures inside it.
   includes_unread: about(
@@ -872,26 +900,142 @@ const nestedSchemas: RowSchemas<NestedEnhancements> = {
   ),
 };
 
-/** A read as its terse listing reads it: one object's response, or one with its includes. */
-interface EnhancementsTerse {
-  readonly single?: EnhancementResponse | undefined;
-  readonly nested?: NestedEnhancements | undefined;
+/** One object's read as its terse listing reads it. */
+interface SingleTerse {
+  readonly single: EnhancementResponse;
 }
 
-/** A read's response under the member its kind names. */
-const terseOf = (read: EnhancementsRead): EnhancementsTerse =>
-  read.kind === 'single'
-    ? { single: read.response }
-    : { nested: read.response };
+/** A read with its includes as its terse listing reads it. */
+interface NestedTerse {
+  readonly nested: NestedEnhancements;
+}
 
-/** The lists a EnhancementsTerse listing writes: what its description states. */
-const ENHANCEMENTS_LISTS: RowSchemas<EnhancementsTerse> = {
-  single: within<EnhancementResponse, 'single'>('single', objectSchemas),
-  nested: within<NestedEnhancements, 'nested'>('nested', nestedSchemas),
+/** One object's listing: its heads, its enhancements and its refused probes. */
+const ENHANCEMENTS_SINGLE_DECLARATION = {
+  heads: OBJECT_ENHANCEMENTS_HEADS,
+  lists: {
+    single: within<EnhancementResponse, 'single'>('single', objectSchemas),
+  },
 };
+
+/** A listing with the includes: the total, each object's section, each include not read. */
+const ENHANCEMENTS_NESTED_DECLARATION = {
+  heads: NESTED_ENHANCEMENTS_HEADS,
+  lists: {
+    nested: within<NestedEnhancements, 'nested'>('nested', nestedSchemas),
+  },
+};
+
+/** One object's listing, written. */
+const singleListing = (
+  read: SingleTerse,
+): Listing<SingleTerse, LabelOf<typeof OBJECT_ENHANCEMENTS_HEADS>> => ({
+  declaration: TOOL_DEFINITION.listing[declared].single,
+  heads: objectHeads(read.single),
+  reading: read,
+});
+
+/** A listing with the includes, written. */
+const nestedListing = (
+  read: NestedTerse,
+): Listing<NestedTerse, LabelOf<typeof NESTED_ENHANCEMENTS_HEADS>> => ({
+  declaration: TOOL_DEFINITION.listing[declared].nested,
+  heads: [
+    { head: 'total', value: String(read.nested.total_enhancements_found) },
+  ],
+  reading: read,
+});
+
+/** A list call's part heads: a failed object under its `# object` line and its `# error`. */
+const LIST_CALL_PART_HEADS = [
+  headShape('object', "the object's type and name, when its read failed"),
+  headShape('error', 'what SAP answered when its read failed'),
+];
+
+/** A list call's lists without includes: each object asked a part, its listing or its failure. */
+const ENHANCEMENTS_SINGLE_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ asked, answer, read }: AnsweredSingle) =>
+      read === undefined
+        ? [
+            {
+              head: 'object' as const,
+              value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
+            },
+            { head: 'error' as const, value: JSON.stringify(answer) },
+          ]
+        : [],
+    'read',
+    byListing(
+      ENHANCEMENTS_SINGLE_DECLARATION,
+      (read) => singleListing(read).heads,
+    ),
+    LIST_CALL_PART_HEADS,
+  ),
+};
+
+/** A list call's lists with the includes: each object asked a part, its listing or its failure. */
+const ENHANCEMENTS_NESTED_LIST_CALL_LISTS = {
+  answered: partsOf(
+    'answered',
+    ({ asked, answer, read }: AnsweredNested) =>
+      read === undefined
+        ? [
+            {
+              head: 'object' as const,
+              value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
+            },
+            { head: 'error' as const, value: JSON.stringify(answer) },
+          ]
+        : [],
+    'read',
+    byListing(
+      ENHANCEMENTS_NESTED_DECLARATION,
+      (read) => nestedListing(read).heads,
+    ),
+    LIST_CALL_PART_HEADS,
+  ),
+};
+
+/** A list call's listings, without and with the includes. */
+const ENHANCEMENTS_LIST_CALL_DECLARATIONS = {
+  single: { heads: [], lists: ENHANCEMENTS_SINGLE_LIST_CALL_LISTS },
+  nested: { heads: [], lists: ENHANCEMENTS_NESTED_LIST_CALL_LISTS },
+} as const;
 
 export const TOOL_DEFINITION = {
   name: 'GetEnhancements',
+  listing: listingModes({
+    single: {
+      when: [
+        { argument: 'objects', stated: false },
+        { argument: 'include_nested', equals: false, default: false },
+      ],
+      declaration: ENHANCEMENTS_SINGLE_DECLARATION,
+    },
+    nested: {
+      when: [
+        { argument: 'objects', stated: false },
+        { argument: 'include_nested', equals: true, default: false },
+      ],
+      declaration: ENHANCEMENTS_NESTED_DECLARATION,
+    },
+    listCallSingle: {
+      when: [
+        { argument: 'objects', stated: true },
+        { argument: 'include_nested', equals: false, default: false },
+      ],
+      declaration: ENHANCEMENTS_LIST_CALL_DECLARATIONS.single,
+    },
+    listCallNested: {
+      when: [
+        { argument: 'objects', stated: true },
+        { argument: 'include_nested', equals: true, default: false },
+      ],
+      declaration: ENHANCEMENTS_LIST_CALL_DECLARATIONS.nested,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -948,32 +1092,11 @@ export const TOOL_DEFINITION = {
   }),
 } as const;
 
-/**
- * The terse listing of a read, written from its own lists: one object's
- * heads and lists, or — with its includes — the total, each object's
- * section, and every include whose enhancements could not be read.
- */
-function terseListing(read: EnhancementsTerse): Listing<EnhancementsTerse> {
-  return {
-    heads:
-      read.single !== undefined
-        ? objectHeads(read.single)
-        : read.nested !== undefined
-          ? [
-              {
-                head: 'total',
-                value: String(read.nested.total_enhancements_found),
-              },
-            ]
-          : [],
-    reading: read,
-    lists: ENHANCEMENTS_LISTS,
-  };
-}
-
 /** The terse text of a read. */
 const terseText = ({ read }: EnhancementsShown): Written<string> =>
-  writeListing(terseListing(terseOf(read)));
+  read.kind === 'single'
+    ? writeListing(singleListing({ single: read.response }))
+    : writeListing(nestedListing({ nested: read.response }));
 
 /**
  * What `GetEnhancements` answers at each `detail`, selected before the reads
@@ -1167,31 +1290,9 @@ async function enhancementsOf(
     } catch (error) {
       if (credentialFailure(error)) throw error; // as it came
       logger?.error('Nested enhancement processing failed:', error);
-      // Return partial results with just the main object
-      const fallbackResult: McpResult = {
-        isError: false,
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              main_object: {
-                name: objectName,
-                type: mainEnhancementResponse.object_type,
-              },
-              include_nested: true,
-              // A refusal: the method's error as it is, with its step; a
-              // throw of our own `client_threw` with the step.
-              error: thrownEntry(error, 'list includes'),
-              partial_result: true,
-              total_objects_analyzed: 1,
-              total_enhancements_found:
-                mainEnhancementResponse.enhancements.length,
-              objects: [mainEnhancementResponse],
-            }),
-          },
-        ],
-      };
-      return fallbackResult;
+      // The whole result or an error: the step's failure as it is, with
+      // its step — never the main object alone as a partial result.
+      return failureAnswerFromPayload(thrownEntry(error, 'list includes'));
     }
 
     // Create combined response
@@ -1914,7 +2015,7 @@ function enhancementOptionsOf(
 /**
  * One object's answer from the phases' answers — the sequential version's
  * assembly: the same response, the same nested objects and `includes_unread`,
- * the same partial result, the same failure answer.
+ * the same failure answer.
  */
 function enhancementsAnswerFrom(
   context: HandlerContext,
@@ -1969,27 +2070,8 @@ function enhancementsAnswerFrom(
     } catch (error) {
       if (credentialFailure(error)) throw error;
       logger?.error('Nested enhancement processing failed:', error);
-      return {
-        isError: false,
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              main_object: {
-                name: objectName,
-                type: mainEnhancementResponse.object_type,
-              },
-              include_nested: true,
-              error: thrownEntry(error, 'list includes'),
-              partial_result: true,
-              total_objects_analyzed: 1,
-              total_enhancements_found:
-                mainEnhancementResponse.enhancements.length,
-              objects: [mainEnhancementResponse],
-            }),
-          },
-        ],
-      };
+      // The whole result or an error, as the sequential version answers.
+      return failureAnswerFromPayload(thrownEntry(error, 'list includes'));
     }
     const combinedResponse: NestedEnhancements = {
       main_object: {
@@ -2160,6 +2242,8 @@ interface ListOf {
     readonly object_type: string;
   }>;
   readonly results: readonly McpResult[];
+  /** Whether the call asked each object's includes: every read is of that kind. */
+  readonly includeNested: boolean;
 }
 
 /**
@@ -2182,56 +2266,68 @@ function listAnswer(
   }>,
   results: readonly McpResult[],
   level: DetailLevel,
+  includeNested: boolean,
 ): McpResult {
-  return listAnswerAt(LIST_ANSWERS, level)({ objects, results });
+  return listAnswerAt(LIST_ANSWERS, level)({ objects, results, includeNested });
 }
 
 /** A list call's terse text. */
-function terseList({ objects, results }: ListOf): Written<TextResult> {
+function terseList({
+  objects,
+  results,
+  includeNested,
+}: ListOf): Written<TextResult> {
   // Every object's text written by the listing writer: a failure under its
   // escaped `# object` line and one `# error` line; an answered one as its
   // own terse listing.
-  const text = writeListing({
-    heads: [],
-    reading: {
-      answered: results.map((result, i) => ({
-        asked: objects[i],
-        answer: answerPayload(result),
-        read: (() => {
-          const shown = result.isError ? undefined : readsOf.get(result);
-          return shown === undefined ? undefined : terseOf(shown.read);
-        })(),
-      })),
-    },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ asked, answer, read }: AnsweredObject): Head[] =>
-          read === undefined
-            ? [
-                {
-                  head: 'object',
-                  value: `${asked?.object_type ?? ''} ${asked?.object_name ?? ''}`,
-                },
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : [],
-        'read',
-        byListing(ENHANCEMENTS_LISTS, terseListing),
-      ),
-    },
-  });
+  const readOf = (result: McpResult) =>
+    result.isError ? undefined : readsOf.get(result)?.read;
+  const text = includeNested
+    ? writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].listCallNested,
+        heads: [],
+        reading: {
+          answered: results.map((result, i): AnsweredNested => {
+            const read = readOf(result);
+            return {
+              asked: objects[i],
+              answer: answerPayload(result),
+              read:
+                read?.kind === 'nested' ? { nested: read.response } : undefined,
+            };
+          }),
+        },
+      })
+    : writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].listCallSingle,
+        heads: [],
+        reading: {
+          answered: results.map((result, i): AnsweredSingle => {
+            const read = readOf(result);
+            return {
+              asked: objects[i],
+              answer: answerPayload(result),
+              read:
+                read?.kind === 'single' ? { single: read.response } : undefined,
+            };
+          }),
+        },
+      });
   return asTextResult(text);
 }
 
-/** One object of a list call: what was asked, its answer, and its read when answered. */
-interface AnsweredObject {
+/** One object of a list call without includes: what was asked, its answer, and its read when answered. */
+interface AnsweredSingle {
   readonly asked: ListOf['objects'][number] | undefined;
   readonly answer: JsonValue;
-  readonly read: EnhancementsTerse | undefined;
+  readonly read: SingleTerse | undefined;
+}
+
+/** One object of a list call with includes: what was asked, its answer, and its read when answered. */
+interface AnsweredNested {
+  readonly asked: ListOf['objects'][number] | undefined;
+  readonly answer: JsonValue;
+  readonly read: NestedTerse | undefined;
 }
 
 /** A list call's entries as a JSON array. */
@@ -2316,7 +2412,12 @@ async function answeredGetEnhancements(
         if (endsList(result)) return result;
         results.push(result);
       }
-      return listAnswer(objects, results, levelOf(args));
+      return listAnswer(
+        objects,
+        results,
+        levelOf(args),
+        args.include_nested === true,
+      );
     };
     // A list naming one object — two spellings of one name and type are
     // one — reads as the single call does.
@@ -2347,7 +2448,12 @@ async function answeredGetEnhancements(
           if (endsList(result)) return result;
           results.push(result);
         }
-        return listAnswer(objects, results, levelOf(args));
+        return listAnswer(
+          objects,
+          results,
+          levelOf(args),
+          args.include_nested === true,
+        );
       },
       oneByOne,
     );

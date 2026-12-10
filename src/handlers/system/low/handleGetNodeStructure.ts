@@ -1,9 +1,14 @@
 import * as z from 'zod';
 import { purpose, toolDescription } from '../../../lib/description';
 import {
+  declared,
   type Head,
+  headShape,
+  type LabelOf,
   type ListAnswerTable,
   listAnswerAt,
+  listingModes,
+  terseListing,
   wireAnswer,
   writeListing,
   writeWhole,
@@ -104,8 +109,40 @@ import { return_error } from '../../../lib/utils';
 import { bodyTextOf } from '../../../lib/wireValue';
 import { OBJECTS_BY_TYPE_LISTS } from '../../search/readonly/handleGetObjectsByType';
 
+/** The heads a level's listing opens with. */
+export const NODE_STRUCTURE_HEADS = [
+  headShape('count', 'how many objects and unloaded nodes the level holds'),
+  headShape(
+    'blank',
+    'what a blank answer for a package means, when SAP sent one',
+  ),
+];
+
+/** A level's listing, with descriptions and without: its heads and its lists. */
+const NODE_STRUCTURE_DECLARATIONS = {
+  described: {
+    heads: NODE_STRUCTURE_HEADS,
+    lists: OBJECTS_BY_TYPE_LISTS.described,
+  },
+  bare: { heads: NODE_STRUCTURE_HEADS, lists: OBJECTS_BY_TYPE_LISTS.bare },
+} as const;
+
 export const TOOL_DEFINITION = {
   name: 'GetNodeStructureLow',
+  listing: listingModes({
+    described: {
+      when: [
+        { argument: 'with_short_descriptions', equals: true, default: true },
+      ],
+      declaration: NODE_STRUCTURE_DECLARATIONS.described,
+    },
+    bare: {
+      when: [
+        { argument: 'with_short_descriptions', equals: false, default: true },
+      ],
+      declaration: NODE_STRUCTURE_DECLARATIONS.bare,
+    },
+  }),
   outputSchema: NodeStructureSchema,
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
@@ -208,16 +245,19 @@ function nodeAnswers(
     terse: (read) => {
       const count =
         nodeItemsOf(read.level).length + (read.level.notLoaded ?? []).length;
-      const heads: Head[] = [
-        { head: 'count', value: String(count) },
+      const heads: Head<LabelOf<typeof NODE_STRUCTURE_HEADS>>[] = [
+        { head: 'count' as const, value: String(count) },
         ...(read.blank === undefined
           ? []
-          : [{ head: 'blank', value: read.blank }]),
+          : [{ head: 'blank' as const, value: read.blank }]),
       ];
       return writeListing({
+        declaration:
+          TOOL_DEFINITION.listing[declared][
+            descriptions ? 'described' : 'bare'
+          ],
         heads,
         reading: read.level,
-        lists: OBJECTS_BY_TYPE_LISTS[descriptions ? 'described' : 'bare'],
       });
     },
     medium: (read) => writeWhole(levelAnswer(read)),

@@ -45,16 +45,22 @@ import {
   asTextResult,
   byListing,
   type DetailLevel,
+  declared,
   type Head,
   headLines,
   headShape,
+  type LabelOf,
   type ListAnswerTable,
   type Listing,
   listAnswerAt,
+  listingModes,
+  partsByKind,
   partsOf,
   type RowSchemas,
   rows,
+  type TerseListing,
   type TextResult,
+  terseListing,
   values,
   type Written,
   wireAnswer,
@@ -318,8 +324,8 @@ type FeedAnswer<F extends FeedShown['feed']> = Extract<
 >['answered'];
 
 /** A feed's answer as its terse listing reads it: under the member its feed names. */
-interface FeedTerse {
-  readonly heads: readonly Head[];
+export interface FeedTerse {
+  readonly heads: readonly Head<LabelOf<typeof FEED_HEADS>>[];
   readonly descriptors?: FeedAnswer<'descriptors'> | undefined;
   readonly variants?: VariantRows | undefined;
   readonly dumps?: FeedAnswer<'dumps'> | undefined;
@@ -327,27 +333,21 @@ interface FeedTerse {
   readonly gateway_errors?: FeedAnswer<'gateway_errors'> | undefined;
 }
 
-/** A feed read as its terse listing reads it. */
-function feedTerse(shown: FeedShown): FeedTerse {
-  const heads = feedHeads(shown);
-  switch (shown.feed) {
-    case 'descriptors':
-      return { heads, descriptors: shown.answered };
-    case 'variants':
-      return { heads, variants: { rows: variantRows(shown.answered.entries) } };
-    case 'dumps':
-      return { heads, dumps: shown.answered };
-    case 'system_messages':
-      return { heads, system_messages: shown.answered };
-    case 'gateway_errors':
-      return { heads, gateway_errors: shown.answered };
-  }
-}
+/** The heads a feed's listing opens with. */
+export const FEED_HEADS = [
+  headShape('feed', 'the feed read'),
+  headShape('count', 'how many items it holds'),
+  headShape('next_to', 'where the next read starts when more remain'),
+  headShape(
+    'incomplete_second',
+    'the second holding more items than one read gives',
+  ),
+];
 
 /** Each feed's entries: one row per entry — a feed without variants one row with none. */
 export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
   // The feed, its count and SAP's paging, before its entries.
-  heads: headLines('heads'),
+  heads: headLines('heads', FEED_HEADS),
   descriptors: within<FeedAnswer<'descriptors'>, 'descriptors'>('descriptors', {
     entries: about(
       'for each feed there is',
@@ -504,15 +504,71 @@ export const FEED_SCHEMAS: RowSchemas<FeedTerse> = {
   ),
 };
 
-/** The heads a feed's listing opens with. */
-export const FEED_HEADS = [
-  headShape('count', 'how many items it holds'),
-  headShape('next_to', 'where the next read starts when more remain'),
-  headShape(
-    'incomplete_second',
-    'the second holding more items than one read gives',
-  ),
-];
+/** The feeds a call reads one of, by `feed_type`. */
+const FEEDS = [
+  'descriptors',
+  'variants',
+  'dumps',
+  'system_messages',
+  'gateway_errors',
+] as const satisfies readonly FeedShown['feed'][];
+
+/** A feed's reading holding that feed's answer alone, beside its heads. */
+type FeedTerseOf<F extends FeedShown['feed']> = Pick<FeedTerse, 'heads' | F>;
+
+/**
+ * Each feed's listing — its tool's mode and its writer's declaration: its
+ * head lines, then its entries, by the writer's own schemas
+ * (`FEED_SCHEMAS`) of the heads and of that feed, the only member its
+ * reading holds.
+ */
+const FEED_DECLARATIONS = {
+  descriptors: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      descriptors: FEED_SCHEMAS.descriptors,
+    } satisfies RowSchemas<FeedTerseOf<'descriptors'>>,
+  },
+  variants: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      variants: FEED_SCHEMAS.variants,
+    } satisfies RowSchemas<FeedTerseOf<'variants'>>,
+  },
+  dumps: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      dumps: FEED_SCHEMAS.dumps,
+    } satisfies RowSchemas<FeedTerseOf<'dumps'>>,
+  },
+  system_messages: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      system_messages: FEED_SCHEMAS.system_messages,
+    } satisfies RowSchemas<FeedTerseOf<'system_messages'>>,
+  },
+  gateway_errors: {
+    heads: [],
+    lists: {
+      heads: FEED_SCHEMAS.heads,
+      gateway_errors: FEED_SCHEMAS.gateway_errors,
+    } satisfies RowSchemas<FeedTerseOf<'gateway_errors'>>,
+  },
+} as const;
+
+/** Each feed's terse listing. */
+export const FEED_LISTINGS: Readonly<Record<FeedShown['feed'], TerseListing>> =
+  {
+    descriptors: terseListing(FEED_DECLARATIONS.descriptors),
+    variants: terseListing(FEED_DECLARATIONS.variants),
+    dumps: terseListing(FEED_DECLARATIONS.dumps),
+    system_messages: terseListing(FEED_DECLARATIONS.system_messages),
+    gateway_errors: terseListing(FEED_DECLARATIONS.gateway_errors),
+  };
 
 /**
  * One page of one feed of entries, as the compact `HandlerDumpList` reads it:
@@ -527,8 +583,128 @@ export const FEED_PAGE_PARTS: DescriptionParts = {
   notes: [longRunning],
 };
 
+/** A list call's part heads: a failed feed under its `# feed` line and its `# error`. */
+const FEED_PART_HEADS = [
+  headShape('feed', 'the feed asked, when its read failed'),
+  headShape('error', 'what SAP answered when its read failed'),
+];
+
+/** A failed feed's heads: its name and what SAP answered. */
+const failedFeedHeads = ({ feed, answer, read }: AnsweredFeed) =>
+  read === undefined
+    ? [
+        { head: 'feed' as const, value: feed },
+        { head: 'error' as const, value: JSON.stringify(answer) },
+      ]
+    : [];
+
+/**
+ * A list call's lists: each feed asked a part of its feed's kind — its
+ * failure, or its own listing, by that feed's declaration.
+ */
+const FEEDS_LIST_CALL_LISTS = {
+  answered: partsByKind<AnsweredFeed, 'answered', 'feed'>(
+    'answered',
+    'feed',
+    (kind) => ({
+      descriptors: kind(
+        'descriptors',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.descriptors, () => []),
+        FEED_PART_HEADS,
+      ),
+      variants: kind(
+        'variants',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.variants, () => []),
+        FEED_PART_HEADS,
+      ),
+      dumps: kind(
+        'dumps',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.dumps, () => []),
+        FEED_PART_HEADS,
+      ),
+      system_messages: kind(
+        'system_messages',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.system_messages, () => []),
+        FEED_PART_HEADS,
+      ),
+      gateway_errors: kind(
+        'gateway_errors',
+        failedFeedHeads,
+        'read',
+        byListing(FEED_DECLARATIONS.gateway_errors, () => []),
+        FEED_PART_HEADS,
+      ),
+    }),
+    'feed',
+  ),
+};
+
+/** A list call's listing: no heads of its own, a part per feed. */
+const FEEDS_LIST_CALL_DECLARATION = { heads: [], lists: FEEDS_LIST_CALL_LISTS };
+
 export const TOOL_DEFINITION = {
   name: 'RuntimeListFeeds',
+  listing: listingModes({
+    descriptors: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        {
+          argument: 'feed_type',
+          equals: 'descriptors',
+          default: 'descriptors',
+        },
+      ],
+      declaration: FEED_DECLARATIONS.descriptors,
+    },
+    variants: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        { argument: 'feed_type', equals: 'variants', default: 'descriptors' },
+      ],
+      declaration: FEED_DECLARATIONS.variants,
+    },
+    dumps: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        { argument: 'feed_type', equals: 'dumps', default: 'descriptors' },
+      ],
+      declaration: FEED_DECLARATIONS.dumps,
+    },
+    system_messages: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        {
+          argument: 'feed_type',
+          equals: 'system_messages',
+          default: 'descriptors',
+        },
+      ],
+      declaration: FEED_DECLARATIONS.system_messages,
+    },
+    gateway_errors: {
+      when: [
+        { argument: 'feed_types', stated: false },
+        {
+          argument: 'feed_type',
+          equals: 'gateway_errors',
+          default: 'descriptors',
+        },
+      ],
+      declaration: FEED_DECLARATIONS.gateway_errors,
+    },
+    listCall: {
+      when: [{ argument: 'feed_types', stated: true }],
+      declaration: FEEDS_LIST_CALL_DECLARATION,
+    },
+  }),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -545,11 +721,6 @@ export const TOOL_DEFINITION = {
   ),
 } as const;
 
-/** A feed's entries as written, under its heads. */
-function feedListing(read: FeedTerse): Listing<FeedTerse> {
-  return { heads: [], reading: read, lists: FEED_SCHEMAS };
-}
-
 /** A dump entry as the dumps feed answers it. */
 interface DumpEntry {
   readonly dump_id: string;
@@ -558,24 +729,61 @@ interface DumpEntry {
 }
 
 /** A feed's heads: the feed, its count, and SAP's paging where it has more. */
-function feedHeads(shown: FeedShown): Head[] {
+function feedHeads(shown: FeedShown): Head<LabelOf<typeof FEED_HEADS>>[] {
   const paged =
     shown.feed === 'descriptors' || shown.feed === 'variants'
       ? { next_to: undefined, incomplete_second: undefined }
       : shown.answered;
   return [
-    { head: 'feed', value: shown.feed },
-    { head: 'count', value: String(shown.answered.count) },
-    ...(paged.next_to ? [{ head: 'next_to', value: paged.next_to }] : []),
+    { head: 'feed' as const, value: shown.feed },
+    { head: 'count' as const, value: String(shown.answered.count) },
+    ...(paged.next_to
+      ? [{ head: 'next_to' as const, value: paged.next_to }]
+      : []),
     ...(paged.incomplete_second
-      ? [{ head: 'incomplete_second', value: paged.incomplete_second }]
+      ? [{ head: 'incomplete_second' as const, value: paged.incomplete_second }]
       : []),
   ];
 }
 
 /** A feed's terse text: TSV under its `# feed` and `# count` lines, every entry a row. */
 export function terseFeedText(shown: FeedShown): Written<string> {
-  return writeListing(feedListing(feedTerse(shown)));
+  const heads = feedHeads(shown);
+  switch (shown.feed) {
+    case 'descriptors':
+      return writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].descriptors,
+        heads: [],
+        reading: { heads, descriptors: shown.answered },
+      });
+    case 'variants':
+      return writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].variants,
+        heads: [],
+        reading: {
+          heads,
+          variants: { rows: variantRows(shown.answered.entries) },
+        },
+      });
+    case 'dumps':
+      return writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].dumps,
+        heads: [],
+        reading: { heads, dumps: shown.answered },
+      });
+    case 'system_messages':
+      return writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].system_messages,
+        heads: [],
+        reading: { heads, system_messages: shown.answered },
+      });
+    case 'gateway_errors':
+      return writeListing({
+        declaration: TOOL_DEFINITION.listing[declared].gateway_errors,
+        heads: [],
+        reading: { heads, gateway_errors: shown.answered },
+      });
+  }
 }
 
 /**
@@ -1072,7 +1280,7 @@ function endsList(result: McpResult): boolean {
 
 /** What a list call answers from: the entries asked, and each one's answer. */
 interface ListOf {
-  readonly feedTypes: readonly string[];
+  readonly feedTypes: readonly FeedShown['feed'][];
   readonly results: readonly McpResult[];
 }
 
@@ -1090,7 +1298,7 @@ const LIST_ANSWERS: ListAnswerTable<ListOf, McpResult> = {
 
 /** A list call's answer: one entry per asked, in the order asked, at the level asked. */
 function listAnswer(
-  feedTypes: readonly string[],
+  feedTypes: readonly FeedShown['feed'][],
   results: readonly McpResult[],
   level: DetailLevel,
 ): McpResult {
@@ -1103,43 +1311,72 @@ function terseList({ feedTypes, results }: ListOf): Written<TextResult> {
   // escaped `# feed` line and one `# error` line; an answered one as its
   // own terse listing.
   const text = writeListing({
+    declaration: TOOL_DEFINITION.listing[declared].listCall,
     heads: [],
     reading: {
-      answered: results.map((result, i) => ({
-        feed: feedTypes[i] ?? '',
-        answer: answerPayload(result),
-        read: (() => {
-          const shown = result.isError ? undefined : readsOf.get(result);
-          return shown === undefined ? undefined : feedTerse(shown);
-        })(),
-      })),
-    },
-    lists: {
-      answered: partsOf(
-        'answered',
-        ({ feed, answer, read }: AnsweredFeed): Head[] =>
-          read === undefined
-            ? [
-                { head: 'feed', value: feed },
-                {
-                  head: 'error',
-                  value: JSON.stringify(answer),
-                },
-              ]
-            : [],
-        'read',
-        byListing(FEED_SCHEMAS, feedListing),
-      ),
+      answered: results.flatMap((result, i): AnsweredFeed[] => {
+        const feed = feedTypes[i];
+        if (feed === undefined) return [];
+        const shown = result.isError ? undefined : readsOf.get(result);
+        return [answeredFeedOf(feed, answerPayload(result), shown)];
+      }),
     },
   });
   return asTextResult(text);
 }
 
 /** One feed of a list call: its type, its answer, and its read when answered. */
-interface AnsweredFeed {
-  readonly feed: string;
+export interface AnsweredFeedOf<F extends FeedShown['feed']> {
+  readonly feed: F;
   readonly answer: JsonValue;
-  readonly read: FeedTerse | undefined;
+  readonly read: FeedTerseOf<F> | undefined;
+}
+
+/** One feed of a list call, of whichever feed. */
+type AnsweredFeed = {
+  readonly [F in FeedShown['feed']]: AnsweredFeedOf<F>;
+}[FeedShown['feed']];
+
+/** A list call's part of `feed`: its read, of that feed alone, where answered. */
+function answeredFeedOf(
+  feed: FeedShown['feed'],
+  answer: JsonValue,
+  shown: FeedShown | undefined,
+): AnsweredFeed {
+  const heads = shown === undefined ? [] : feedHeads(shown);
+  switch (shown?.feed) {
+    case 'descriptors':
+      return {
+        feed: 'descriptors',
+        answer,
+        read: { heads, descriptors: shown.answered },
+      };
+    case 'variants':
+      return {
+        feed: 'variants',
+        answer,
+        read: {
+          heads,
+          variants: { rows: variantRows(shown.answered.entries) },
+        },
+      };
+    case 'dumps':
+      return { feed: 'dumps', answer, read: { heads, dumps: shown.answered } };
+    case 'system_messages':
+      return {
+        feed: 'system_messages',
+        answer,
+        read: { heads, system_messages: shown.answered },
+      };
+    case 'gateway_errors':
+      return {
+        feed: 'gateway_errors',
+        answer,
+        read: { heads, gateway_errors: shown.answered },
+      };
+    case undefined:
+      return { feed, answer, read: undefined };
+  }
 }
 
 /** A list call's entries as a JSON array. */

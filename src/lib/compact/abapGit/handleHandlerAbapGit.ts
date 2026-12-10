@@ -8,12 +8,21 @@
 import type * as z from 'zod';
 import { abapGitWriteEntries } from '../../handlers/groups/AbapGitHandlersGroup';
 import type { HandlerContext } from '../../handlers/interfaces';
-import { ABAPGIT_ACTION_TOOLS, handlerAbapGitDefinition } from './definitions';
-import { runFullTool } from './runFullTool';
+import {
+  ABAPGIT_ACTION_TOOLS,
+  ABAPGIT_WRITE_ACTIONS,
+  handlerAbapGitDefinition,
+} from './definitions';
+import { actionsListing, runFullTool } from './runFullTool';
 
 export const TOOL_DEFINITION = {
   name: 'HandlerAbapGit',
   ...handlerAbapGitDefinition(),
+  listing: actionsListing(
+    abapGitWriteEntries(),
+    ABAPGIT_WRITE_ACTIONS,
+    ABAPGIT_ACTION_TOOLS,
+  ),
 } as const;
 
 export async function handleHandlerAbapGit(

@@ -23,7 +23,12 @@ import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
-import { listAnswerAt, wireAnswer } from '../../../lib/detail';
+import {
+  declared,
+  listAnswerAt,
+  toolListing,
+  wireAnswer,
+} from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import {
   ASSEMBLED_DETAIL_SHAPE,
@@ -33,6 +38,7 @@ import {
 import {
   fetchFunctionGroupChildren,
   functionGroupListAnswers,
+  GROUP_CHILD_DECLARATIONS,
 } from '../../../lib/strategies/functionGroupChildren';
 import { nodeStructureOn } from '../../../lib/strategies/packageWalk';
 import { ourUtils } from '../../../lib/strategies/resultSets';
@@ -42,6 +48,7 @@ import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
   name: 'ListFunctionGroupIncludes',
+  listing: toolListing(GROUP_CHILD_DECLARATIONS.includes),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -112,7 +119,11 @@ async function answeredListFunctionGroupIncludes(
         ),
       ),
     listAnswerAt(
-      functionGroupListAnswers(functionGroupName, 'includes'),
+      functionGroupListAnswers(
+        functionGroupName,
+        'includes',
+        TOOL_DEFINITION.listing[declared],
+      ),
       levelOf(args),
     ),
   );

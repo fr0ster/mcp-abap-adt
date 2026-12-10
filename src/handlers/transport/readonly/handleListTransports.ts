@@ -21,6 +21,7 @@ import {
 import {
   about,
   answered,
+  declared,
   entries,
   fullLevel,
   headShape,
@@ -30,6 +31,7 @@ import {
   rawLevel,
   readingAt,
   rows,
+  toolListing,
   writeJson,
   writeListing,
   written,
@@ -112,7 +114,7 @@ function entryOf(request: ITransportTree['requests'][number]): TransportEntry {
 }
 
 /** A request listed, and whether it repeats one listed before it. */
-interface ListedRequest {
+export interface ListedRequest {
   readonly entry: TransportEntry;
   /** The same request again through another branch: the same number, the same content and tasks. */
   readonly repeat: boolean;
@@ -212,8 +214,15 @@ export function parseTransportListXml(xmlData: string): TransportEntry[] {
   );
 }
 
+/** What the listing writes besides the reading: its heads and its lists. */
+export const TRANSPORTS_DECLARATION = {
+  heads: TRANSPORTS_HEADS,
+  lists: TRANSPORTS_LISTS,
+};
+
 export const TOOL_DEFINITION = {
   name: 'ListTransports',
+  listing: toolListing(TRANSPORTS_DECLARATION),
   available_in: ['onprem', 'cloud'] as const,
   description: toolDescription({
     tag: 'read-only',
@@ -258,9 +267,9 @@ const LIST_READINGS: ListDetailTable<ListAnswer> = (() => {
     terse: written(listingOf, (tree) => {
       const requests = listedRequests(tree);
       return writeListing({
+        declaration: TOOL_DEFINITION.listing[declared],
         heads: [{ head: 'count', value: String(counted(requests)) }],
         reading: { requests },
-        lists: TRANSPORTS_LISTS,
       });
     }),
     medium: written(listingOf, (tree) => {

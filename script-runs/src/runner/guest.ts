@@ -1,7 +1,8 @@
 /**
  * The runner's one worker (spec §3.3): QuickJS and the job pump run here,
- * on a native stack large enough that the guest's own stack limit is
- * reached first, so a recursion too deep is the guest's catchable
+ * on a native stack large enough that the guest's own stack limit —
+ * QuickJS's default, which the runner leaves as it is — is reached first,
+ * so a recursion too deep is the guest's catchable
  * `InternalError: stack overflow`.
  *
  * The main thread validates the server's messages and keeps one call in
@@ -19,11 +20,7 @@ import {
 import { jsonText } from './json';
 import { parentGone } from './parentCheck';
 import { ScriptPump } from './pump';
-import {
-  GUEST_STACK_BYTES,
-  type GuestToMain,
-  type MainToGuest,
-} from './threads';
+import type { GuestToMain, MainToGuest } from './threads';
 import { QUICKJS_NOT_STARTED, RUNNER_FAULT } from './wire';
 
 const port = parentPort;
@@ -56,7 +53,6 @@ class Guest {
 
   private start(script: string, argsText: string, recordedPpid: number): void {
     const runtime = this.module.newRuntime();
-    runtime.setMaxStackSize(GUEST_STACK_BYTES);
     runtime.setInterruptHandler(() => {
       if (!parentGone(recordedPpid)) return false;
       if (!this.parentReported) {

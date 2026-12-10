@@ -6,8 +6,14 @@
  * adds, the background-run and script-run tools where the set serves them,
  * and each tool as `listedTool` lists it on that system type.
  *
+ * What it gives is the declared membership (which binary lists which tool
+ * on which system type) and each tool's schema as `listedTool` projects it:
+ * enough for the coverage keys' dimension enums. It is not the complete
+ * served schema: a server adds more at registration (`state_handle` over
+ * Streamable HTTP, `envelope_handle`, `additionalProperties`), which only
+ * `servedTools()` — the surface read as a client reads it — carries.
  * Synchronous, so a coverage key (`coverageKeys.ts`) can be read from it at
- * any call; `servedTools()` is the same surface read as a client reads it.
+ * any call.
  */
 
 import { isBackgroundRunTool } from '../../lib/backgroundRuns/tools';

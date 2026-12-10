@@ -248,6 +248,25 @@ describe('the script runner', () => {
       });
     });
 
+    it('a script that replaces Object.is changes nothing in the conversion', async () => {
+      const outcome = await runScript(
+        'Object.is = () => true;\n' +
+          'const s = { x: 1 };\n' +
+          'return { n: null, t: true, f: false, a: [s, s], o: { s } };',
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: {
+          n: null,
+          t: true,
+          f: false,
+          a: [{ x: 1 }, { x: 1 }],
+          o: { s: { x: 1 } },
+        },
+        log: [],
+      });
+    });
+
     it('a throwing getter is an error naming its path', async () => {
       const message = failedWith(
         await runScript(

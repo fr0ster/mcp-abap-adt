@@ -6,8 +6,11 @@
  * a property read that runs a getter, a `toJSON` call, `Object.keys`,
  * `Array.isArray`, the primitive a wrapper object holds, `String(value)`,
  * `JSON.parse` of a tool's result, the async function the script's body
- * becomes, and a `Set` the JSON walk keeps its open containers in. A guest exception in any of them comes back as a thrown handle,
- * never as a host exception.
+ * becomes, a `Set` the JSON walk keeps its open containers in, and
+ * `Object.is` — QuickJS's own equality is not exposed by every engine build
+ * (quickjs-ng's answers only a handle compared with itself). A guest
+ * exception in any of them comes back as a thrown handle, never as a host
+ * exception.
  */
 
 import type { QuickJSContext, QuickJSHandle } from 'quickjs-emscripten-core';
@@ -36,6 +39,7 @@ const INTRINSICS = `(() => {
   const setHas = Set.prototype.has;
   const setAdd = Set.prototype.add;
   const setDelete = Set.prototype.delete;
+  const objectIs = Object.is;
   return {
     get: (o, k) => o[k],
     invoke: (f, self, key) => apply(f, self, [key]),
@@ -56,6 +60,7 @@ const INTRINSICS = `(() => {
     setHas: (s, v) => apply(setHas, s, [v]),
     setAdd: (s, v) => { apply(setAdd, s, [v]); },
     setDelete: (s, v) => { apply(setDelete, s, [v]); },
+    is: (a, b) => (objectIs(a, b) ? 1 : 0),
   };
 })()`;
 
@@ -74,6 +79,7 @@ const NAMES = [
   'setHas',
   'setAdd',
   'setDelete',
+  'is',
 ] as const;
 
 type Name = (typeof NAMES)[number];
@@ -113,6 +119,7 @@ export class GuestRealm {
       setHas: read('setHas'),
       setAdd: read('setAdd'),
       setDelete: read('setDelete'),
+      is: read('is'),
     };
     table.dispose();
     return new GuestRealm(context, functions);
@@ -128,6 +135,24 @@ export class GuestRealm {
     return result.error !== undefined
       ? { thrown: result.error }
       : { value: result.value };
+  }
+
+  /**
+   * `Object.is(a, b)` in the guest, as the intrinsic taken before any script
+   * code ran: the engine's own SameValue, which a script replacing
+   * `Object.is` cannot change. Its answer is a number (1 or 0), read
+   * without comparing guest values on the host.
+   */
+  same(a: QuickJSHandle, b: QuickJSHandle): boolean {
+    const answer = this.call('is', a, b);
+    if ('thrown' in answer) {
+      // `Object.is` does not throw; a throw here is no equality.
+      answer.thrown.dispose();
+      return false;
+    }
+    const same = this.context.getNumber(answer.value) === 1;
+    answer.value.dispose();
+    return same;
   }
 
   /** `String(value)`, or `undefined` when that throws. */

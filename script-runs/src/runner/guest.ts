@@ -88,7 +88,14 @@ class Guest {
   private start(script: string, argsText: string, recordedPpid: number): void {
     this.recordedPpid = recordedPpid;
     this.pump = new ScriptPump(this.vm, this.engine, {
-      sendCall: (message) => post({ kind: 'call', text: jsonText(message) }),
+      sendCall: (message) => {
+        // A call that cannot be written or posted is the channel's: `ipc`.
+        try {
+          post({ kind: 'call', text: jsonText(message) });
+        } catch (thrown) {
+          this.fault(ipcFault(thrown));
+        }
+      },
       end: (message) => {
         // Written and posted before the run is over: a failure here (a
         // result whose text is longer than a string can be) is the run's
@@ -112,12 +119,18 @@ class Guest {
   private fault(fault: RunnerFault): void {
     if (this.over) return;
     this.over = true;
-    post({
-      kind: 'fault',
-      words: RUNNER_FAULT_WORDS[fault.cause],
-      log: this.pump?.pendingLog() ?? [],
-      fault,
-    });
+    try {
+      post({
+        kind: 'fault',
+        words: RUNNER_FAULT_WORDS[fault.cause],
+        log: this.pump?.pendingLog() ?? [],
+        fault,
+      });
+    } catch {
+      // Not even the fault reaches the main thread: the worker ends, and
+      // the main thread's handling of its exit ends the run (`worker-exit`).
+      process.exit(1);
+    }
   }
 }
 

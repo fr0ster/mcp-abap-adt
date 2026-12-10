@@ -108,8 +108,16 @@ class Runner {
     });
   }
 
-  private toGuest(message: MainToGuest): void {
-    this.guest.postMessage(message);
+  /**
+   * Writes and posts a message to the worker; a message that cannot be
+   * written (its JSON text) or posted ends the run, cause `ipc`.
+   */
+  private toGuest(build: () => MainToGuest): void {
+    try {
+      this.guest.postMessage(build());
+    } catch (thrown) {
+      this.faultOf(ipcFault(thrown));
+    }
   }
 
   /** A message of the server's. */
@@ -124,21 +132,21 @@ class Runner {
         return;
       }
       this.started = true;
-      this.toGuest({
+      this.toGuest(() => ({
         kind: 'start',
         script: message.script,
         argsText: jsonText(message.args ?? {}),
         recordedPpid,
-      });
+      }));
     } else if (this.inFlight === undefined || this.inFlight !== message.id) {
       this.fault(MALFORMED_MESSAGE);
     } else {
       this.inFlight = undefined;
-      this.toGuest({
+      this.toGuest(() => ({
         kind: 'answer',
         id: message.id,
         resultText: jsonText(message.result),
-      });
+      }));
     }
   }
 

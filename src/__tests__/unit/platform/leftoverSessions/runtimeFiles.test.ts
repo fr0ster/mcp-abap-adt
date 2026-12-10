@@ -21,21 +21,21 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { createAbapConnection } from '../../../lib/connectionFactory';
-import { liveDebugPorts } from '../../../lib/debugger/ports';
-import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { createAbapConnection } from '../../../../lib/connectionFactory';
+import { liveDebugPorts } from '../../../../lib/debugger/ports';
+import type { HandlerContext } from '../../../../lib/handlers/interfaces';
 import {
   LeftoverSessions,
   sessionIdentity,
-} from '../../../lib/leftoverSessions/LeftoverSessions';
+} from '../../../../lib/leftoverSessions/LeftoverSessions';
 import {
   endConnection,
   forceClose,
   logoffsAnswered,
   own,
-} from '../../../lib/ownedConnections';
-import { isLogoff, PROBE_PATH } from '../../helpers/adtStandIn';
-import { assertMatchObject } from '../../helpers/assertions';
+} from '../../../../lib/ownedConnections';
+import { isLogoff, PROBE_PATH } from '../../../helpers/adtStandIn';
+import { assertMatchObject } from '../../../helpers/assertions';
 import {
   DESTINATION,
   fakeProbe,
@@ -44,7 +44,7 @@ import {
   OUR_PID,
   settingsFor,
   until,
-} from './harness';
+} from '../../leftoverSessions/harness';
 
 let stand: LeftoverStand | undefined;
 

@@ -18,7 +18,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { fixtureRepo, REPO, runTool, temporaryDir, writeAt } from './toolRuns';
+import {
+  fixtureRepo,
+  REPO,
+  runTool,
+  temporaryDir,
+  writeAt,
+} from '../../runner/toolRuns';
 
 const scratch = temporaryDir('selection-');
 after(() => scratch.remove());

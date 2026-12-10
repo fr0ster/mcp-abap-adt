@@ -15,7 +15,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { environment, REPO, temporaryDir } from './toolRuns';
+import { environment, REPO, temporaryDir } from '../../runner/toolRuns';
 
 const MODULE = pathToFileURL(path.join(REPO, 'tools', 'file-bound.mjs')).href;
 

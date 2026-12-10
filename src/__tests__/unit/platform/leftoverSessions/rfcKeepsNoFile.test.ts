@@ -17,13 +17,13 @@ import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
-import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
-import * as connectionFactory from '../../../lib/connectionFactory';
-import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
-import { LeftoverSessions } from '../../../lib/leftoverSessions/LeftoverSessions';
-import { probeGroup } from '../../helpers/adtStandIn';
-import { stateSystemKind } from '../../helpers/systemKind';
-import { fakeProbe, OUR_PID } from './harness';
+import { BaseMcpServer } from '../../../../embeddable/BaseMcpServer';
+import * as connectionFactory from '../../../../lib/connectionFactory';
+import { CompositeHandlersRegistry } from '../../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { LeftoverSessions } from '../../../../lib/leftoverSessions/LeftoverSessions';
+import { probeGroup } from '../../../helpers/adtStandIn';
+import { stateSystemKind } from '../../../helpers/systemKind';
+import { fakeProbe, OUR_PID } from '../../leftoverSessions/harness';
 
 // lib/connectionFactory's names replaced on the module that defines them
 // (mock.method; their callers read them at call time); the names not replaced stay real.

@@ -13,19 +13,19 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
-import { LEFTOVER_SESSION_NOT_AVAILABLE_WORDS } from '../../../lib/auth/serverRefusal';
+import { LEFTOVER_SESSION_NOT_AVAILABLE_WORDS } from '../../../../lib/auth/serverRefusal';
 import {
   LeftoverSessions,
   type SessionIdentity,
-} from '../../../lib/leftoverSessions/LeftoverSessions';
-import { rejectionOf } from '../../helpers/assertions';
-import { fakeProbe } from '../../helpers/leftoverSession';
+} from '../../../../lib/leftoverSessions/LeftoverSessions';
+import { rejectionOf } from '../../../helpers/assertions';
+import { fakeProbe } from '../../../helpers/leftoverSession';
 import {
   DESTINATION,
   json,
   type LeftoverStand,
   leftoverStand,
-} from './harness';
+} from '../../leftoverSessions/harness';
 
 const HANDLE = '0123456789abcdef0123456789abcdef';
 const IDENTITY: SessionIdentity = {

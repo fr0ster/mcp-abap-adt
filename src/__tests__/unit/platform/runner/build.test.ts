@@ -13,7 +13,7 @@ import * as path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
 import * as ts from 'typescript';
-import { readNameTable } from '../../helpers/nameTable';
+import { readNameTable } from '../../../helpers/nameTable';
 import {
   environment,
   filesUnder,
@@ -24,7 +24,7 @@ import {
   runTool,
   temporaryDir,
   writeAt,
-} from './toolRuns';
+} from '../../runner/toolRuns';
 
 const scratch = temporaryDir('node-test-build-');
 after(() => scratch.remove());

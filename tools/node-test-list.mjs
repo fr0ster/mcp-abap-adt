@@ -7,7 +7,7 @@
 // `.test-build` and `__fixtures__` wherever they occur. A source path is
 // written with `/`, relative to the repository; its compiled file is the
 // same path under `.test-build/tree/`, `.js` for `.ts`. The guard
-// (`src/__tests__/unit/runner/selection.test.ts`) holds the walk to the files
+// (`src/__tests__/unit/platform/runner/selection.test.ts`) holds the walk to the files
 // git tracks.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -123,7 +123,7 @@ export function walkSources(repo) {
  * registry and installs) and the source checks (`check:sources`: the scans
  * of the code's text, run once in CI's static-checks). The runner leaves them
  * out of every selection that does not name them, so the unit run never
- * reaches one; the guard (`unit/runner/separateRuns.test.ts`) holds the
+ * reaches one; the guard (`unit/platform/runner/separateRuns.test.ts`) holds the
  * unit selection to it. A repository without the file has none.
  */
 export function readSeparateRuns(repo) {
@@ -159,7 +159,7 @@ export function separateSources(repo) {
  * `tools/node-test-placed.json`, the repository paths (files or directories,
  * written with `/`) that production code reads by its own location. The
  * build places each at the same path under `.test-build/tree/`, beside the
- * compiled code that reads it; the guard (`unit/runner/placedFiles.test.ts`)
+ * compiled code that reads it; the guard (`unit/platform/runner/placedFiles.test.ts`)
  * holds the list to the reads.
  */
 export function placedFile(repo) {

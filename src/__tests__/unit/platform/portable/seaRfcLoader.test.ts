@@ -10,8 +10,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, it, mock } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { assertThrows } from '../../helpers/assertions';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { assertThrows } from '../../../helpers/assertions';
+import { repositoryRoot } from '../../../helpers/repoRoot';
 
 const loader = require(
   path.join(

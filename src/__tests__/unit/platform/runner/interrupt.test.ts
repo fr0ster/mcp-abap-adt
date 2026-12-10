@@ -24,7 +24,7 @@ import {
   recorded,
   runTool,
   temporaryDir,
-} from './toolRuns';
+} from '../../runner/toolRuns';
 
 const scratch = temporaryDir('interrupt-');
 after(() => scratch.remove());

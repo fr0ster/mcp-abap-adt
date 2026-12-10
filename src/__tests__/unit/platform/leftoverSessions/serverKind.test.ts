@@ -9,10 +9,13 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { systemKindOf } from '../../../lib/connectionFactory';
-import { assertMatchObject } from '../../helpers/assertions';
-import { type LeftoverStand, leftoverStand } from './harness';
+import { resetProcessLatchForTests } from '../../../../lib/activeTools';
+import { systemKindOf } from '../../../../lib/connectionFactory';
+import { assertMatchObject } from '../../../helpers/assertions';
+import {
+  type LeftoverStand,
+  leftoverStand,
+} from '../../leftoverSessions/harness';
 
 let stand: LeftoverStand | undefined;
 const previousType = process.env.SAP_SYSTEM_TYPE;

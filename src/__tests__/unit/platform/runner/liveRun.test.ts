@@ -20,7 +20,7 @@ import {
   runTool,
   temporaryDir,
   writeAt,
-} from './toolRuns';
+} from '../../runner/toolRuns';
 
 const scratch = temporaryDir('live-run-');
 after(() => scratch.remove());

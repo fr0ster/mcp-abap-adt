@@ -3,7 +3,7 @@
  * repository: the production program (`locationReads.ts`, the sources from
  * the source scans' shared listing) reads by its own location exactly the
  * files `tools/node-test-placed.json` places in the test build. The guard's
- * own cases, on fixture trees: `unit/runner/placedFiles.test.ts`.
+ * own cases, on fixture trees: `unit/platform/runner/placedFiles.test.ts`.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';

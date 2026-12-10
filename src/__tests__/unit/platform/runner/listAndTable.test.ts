@@ -11,8 +11,8 @@ import type { ResolveFnOutput, ResolveHookContext } from 'node:module';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { repositoryRoot } from '../../helpers/repoRoot';
-import { tableResolve } from '../../helpers/resolveHook';
+import { repositoryRoot } from '../../../helpers/repoRoot';
+import { tableResolve } from '../../../helpers/resolveHook';
 
 const REPO = repositoryRoot(__dirname);
 

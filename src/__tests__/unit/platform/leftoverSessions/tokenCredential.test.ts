@@ -7,13 +7,13 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, it, mock } from 'node:test';
-import { assertMatchObject } from '../../helpers/assertions';
+import { assertMatchObject } from '../../../helpers/assertions';
 import {
   DESTINATION,
   json,
   type LeftoverStand,
   leftoverStand,
-} from './harness';
+} from '../../leftoverSessions/harness';
 
 const isLookup = (r: { url: string }) => r.url.includes('systeminformation');
 

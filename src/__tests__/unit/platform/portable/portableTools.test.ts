@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { assertThrows } from '../../helpers/assertions';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { assertThrows } from '../../../helpers/assertions';
+import { repositoryRoot } from '../../../helpers/repoRoot';
 
 const elf = require(
   path.join(repositoryRoot(__dirname), 'scripts', 'portable', 'elf.cjs'),

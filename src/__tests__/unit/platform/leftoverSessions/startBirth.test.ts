@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import * as z from 'zod';
-import { assertMatchObject, rejectionOf } from '../../helpers/assertions';
+import { assertMatchObject, rejectionOf } from '../../../helpers/assertions';
 /**
  * A stdio instance's connection is born at its start, before any tool call
  * (`bornAtStart`): the one leftover session of its destination — a dead
@@ -15,23 +15,23 @@ import { assertMatchObject, rejectionOf } from '../../helpers/assertions';
  * Against the stand-in, whose request log shows every request SAP got.
  */
 
-import { latch, resetProcessLatchForTests } from '../../../lib/activeTools';
-import { ClosedInstanceRefusal } from '../../../lib/auth/failures';
-import { ServerRefusal } from '../../../lib/auth/serverRefusal';
-import { ownedConnections } from '../../../lib/ownedConnections';
-import { requireSystemContextForCreate } from '../../../lib/systemContextGuard';
+import { latch, resetProcessLatchForTests } from '../../../../lib/activeTools';
+import { ClosedInstanceRefusal } from '../../../../lib/auth/failures';
+import { ServerRefusal } from '../../../../lib/auth/serverRefusal';
+import { ownedConnections } from '../../../../lib/ownedConnections';
+import { requireSystemContextForCreate } from '../../../../lib/systemContextGuard';
 import {
   isLogoff,
   PROBE_PATH,
   type StandInRequest,
-} from '../../helpers/adtStandIn';
+} from '../../../helpers/adtStandIn';
 import {
   json,
   type LeftoverStand,
   leftoverStand,
   OUR_PID,
   until,
-} from './harness';
+} from '../../leftoverSessions/harness';
 
 let stand: LeftoverStand;
 let previousType: string | undefined;

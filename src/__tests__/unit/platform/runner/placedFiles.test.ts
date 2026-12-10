@@ -24,8 +24,8 @@ import {
   productionSources,
   programOver,
   WHY,
-} from './locationReads';
-import { REPO, temporaryDir, writeAt } from './toolRuns';
+} from '../../runner/locationReads';
+import { REPO, temporaryDir, writeAt } from '../../runner/toolRuns';
 
 const scratch = temporaryDir('placed-files-');
 after(() => scratch.remove());

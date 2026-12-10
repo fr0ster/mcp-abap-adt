@@ -30,7 +30,7 @@ import {
   recorded,
   runTool,
   temporaryDir,
-} from './toolRuns';
+} from '../../runner/toolRuns';
 
 const scratch = temporaryDir('file-timeout-');
 after(() => scratch.remove());

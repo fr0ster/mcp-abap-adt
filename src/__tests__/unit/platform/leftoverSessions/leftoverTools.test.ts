@@ -15,10 +15,10 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { AdtOnPremConnector } from '@mcp-abap-adt/connection';
-import { LEFTOVER_LOGOFF_NOT_COMPLETED_WORDS } from '../../../embeddable/BaseMcpServer';
-import { LEFTOVER_SESSION_NOT_AVAILABLE_WORDS } from '../../../lib/auth/serverRefusal';
-import { isLogoff, PROBE_PATH } from '../../helpers/adtStandIn';
-import { assertMatchObject } from '../../helpers/assertions';
+import { LEFTOVER_LOGOFF_NOT_COMPLETED_WORDS } from '../../../../embeddable/BaseMcpServer';
+import { LEFTOVER_SESSION_NOT_AVAILABLE_WORDS } from '../../../../lib/auth/serverRefusal';
+import { isLogoff, PROBE_PATH } from '../../../helpers/adtStandIn';
+import { assertMatchObject } from '../../../helpers/assertions';
 import {
   DESTINATION,
   json,
@@ -26,7 +26,7 @@ import {
   leftoverStand,
   OUR_PID,
   until,
-} from './harness';
+} from '../../leftoverSessions/harness';
 
 let stand: LeftoverStand;
 

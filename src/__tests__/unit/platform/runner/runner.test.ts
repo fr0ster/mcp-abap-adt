@@ -16,7 +16,7 @@ import {
   runTool,
   temporaryDir,
   writeAt,
-} from './toolRuns';
+} from '../../runner/toolRuns';
 
 const scratch = temporaryDir('run-tests-');
 after(() => scratch.remove());

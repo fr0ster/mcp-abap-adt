@@ -13,8 +13,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { assertThrows } from '../../helpers/assertions';
-import { repositoryRoot } from '../../helpers/repoRoot';
+import { assertThrows } from '../../../helpers/assertions';
+import { repositoryRoot } from '../../../helpers/repoRoot';
 
 const staging = require(
   path.join(repositoryRoot(__dirname), 'scripts', 'portable', 'staging.cjs'),

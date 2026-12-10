@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { environment, REPO, runTool } from './toolRuns';
+import { environment, REPO, runTool } from '../../runner/toolRuns';
 
 /** The table: each npm script and the files it alone runs. */
 function separateRuns(): Map<string, string[]> {

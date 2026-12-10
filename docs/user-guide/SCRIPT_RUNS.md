@@ -192,6 +192,9 @@ With a handle, the run as it is now:
 When the script runner itself fails outside the script, `error.message` is one of these fixed
 words, one per cause. Nothing else of the cause reaches the answer; the server logs the cause
 (`warn`, through its logger: the cause, the worker's exit code, the class of what was thrown).
+The same causes are logged when the runner fails before it is ready (the start then fails
+`script_runner_unavailable`) and when it cannot send a message (`ipc`, the words "the script
+runner could not send its message to the server").
 
 | `error.message` | Cause |
 |---|---|
@@ -249,11 +252,16 @@ The `script` argument is the body of an async function. Three names reach outsid
 **`return`** gives the run's `result`. Returning nothing (`undefined`) finishes the run without
 one. A throw ends the run `failed`, with the error's message and the script's stack.
 
-There is nothing else: no `require` or `import`, no timers, no files, no network, no processes,
-no environment, no host globals — only the language and the three names above.
+There is nothing else: no `require` or `import`, no timers, no files, no network, no processes, no
+environment — only the language, the three names above, and the few globals the engine adds beyond
+the language, none of them a way out: `performance` (a millisecond clock, as `Date`),
+`queueMicrotask`, `atob` / `btoa` and `DOMException`.
 
-The run ends when its top-level promise settles. A call the script made but did not await, still
-queued at that moment, is not started; a call already sent completes in SAP and is counted.
+The run ends when its top-level promise settles: no job still queued then runs, so the value
+returned is the one at that moment. A call the script made but did not await, still queued at that
+moment, is not started; a call already sent completes in SAP and is counted. The returned value is
+then converted by the JSON rule below, which runs its own `toJSON` methods and getters: a line they
+log is part of the run's `log`, and a call they make is never sent.
 
 ### Which tools a script may call
 

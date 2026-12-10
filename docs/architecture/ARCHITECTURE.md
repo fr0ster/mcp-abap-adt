@@ -613,17 +613,19 @@ key captured at its start.
   without the guard a deep recursion crashes the instance), and a 64 MB native stack for the
   worker (`resourceLimits.stackSizeMb`: on Node's default 4 MB a `JSON.stringify` 20,000 levels
   deep overflows the host before the guard). With both, a deep recursion is the guest's catchable
-  `RangeError` (about 2,180 plain calls). The engine drains its jobs as a whole; the runner ends
-  the run at the top-level promise's settlement by its interrupt handler, which cuts the guest
-  code running once the promise is settled, and by dropping every log line and call from then on
-  (`pump.ts`). No timer, no instruction or memory limit.
+  `RangeError` (about 2,180 plain calls). The runner pumps QuickJS's jobs one at a time — through
+  the binary's one-job export (`qjs_execute_pending_job`, via `_getExports()`), since the
+  package's `executePendingJobs()` runs them all — and ends the run the moment the top-level
+  promise settles; its value is read without running guest code, then converted, which runs only
+  the value's own `toJSON` and getters (their log lines count, a call they make is never sent).
+  The interrupt handler serves the parent check alone. No timer, no instruction or memory limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
   `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
   JSON data only, validated on arrival in both directions; one message in flight per run in each
   direction — a tool call and its answer, then the next — which is the run's flow control. A
   malformed message ends the run `failed`. `fault` names why the runner itself failed outside the
   script (`cause`: `guest-host-exception`, `quickjs-abort`, `worker-out-of-memory`,
-  `worker-error`, `worker-exit`, `ipc`; `exit_code`, `error_class`, `abort` where known): the
+  `worker-error`, `worker-exit`, `ipc`; `exit_code`, `error_class` where known): the
   run's `error` keeps one fixed sentence per cause, and the server logs the cause (`warn`, the run
   context's logger).
 - **The admission path.** A script's call goes through `admitAndExecute`

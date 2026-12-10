@@ -259,11 +259,14 @@ the language, none of them a way out: `performance` (a millisecond clock, as `Da
 
 **The result is the value the script returns; work still queued at that moment is dropped and
 changes nothing.** There is one return: the value is taken when the script's body returns (or
-throws), and the run ends `done` with it (`failed` with what was thrown). Nothing queued then runs,
-and leftover work is no failure. A call the script made but did not await, still queued at that
-moment, is not started; a call already sent completes in SAP and is counted. The returned value is
-then converted by the JSON rule below, which runs its own `toJSON` methods and getters: a line they
-log is part of the run's `log`, and a call they make is never sent.
+throws), and the run ends `done` with it (`failed` with what was thrown). A script that returns a
+promise (`return mcp.call(...)`, `return Promise.resolve(obj)`) returns the value that promise
+settles with: work that runs before it settles is part of computing the result; work still queued
+once it settled is dropped. Nothing queued then runs, and leftover work is no failure. A call the
+script made but did not await, still queued at that moment, is not started; a call already sent
+completes in SAP and is counted. The returned value is then converted by the JSON rule below, which
+runs its own `toJSON` methods and getters: a line they log is part of the run's `log`, and a call
+they make is never sent.
 
 ### Which tools a script may call
 

@@ -15,7 +15,7 @@ import {
 } from 'node:test';
 import { format } from 'node:util';
 import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
-import { SseServer } from '../SseServer.js';
+import { SseServer } from '../../../sse/SseServer.js';
 
 function connects(port: number): Promise<boolean> {
   return new Promise((resolve) => {

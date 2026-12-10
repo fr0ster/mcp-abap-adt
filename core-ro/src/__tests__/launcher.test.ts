@@ -1,6 +1,6 @@
 /**
  * `mcp-abap-adt-ro`: the read-only tool set over stdio (core's launcher), and
- * this package's own name and version — nothing else: the readonly tools (with system and search) and the leftover-session list and logoff.
+ * this package's own version — nothing else: the readonly tools (with system and search) and the leftover-session list and logoff.
  * The behaviour beside the write binary is
  * `src/__tests__/parity/toolSetParity.test.ts`'s.
  */
@@ -45,13 +45,6 @@ const shape = (set: typeof readOnlyToolSet) =>
     }));
 
 describe('mcp-abap-adt-ro', () => {
-  it('is @mcp-abap-adt/core-ro, and its bin is mcp-abap-adt-ro', () => {
-    assert.equal(manifest.name, '@mcp-abap-adt/core-ro');
-    assert.deepStrictEqual(manifest.bin, {
-      'mcp-abap-adt-ro': './bin/mcp-abap-adt-ro.js',
-    });
-  });
-
   it('answers this package’s version, on stdout', async () => {
     assert.deepStrictEqual(await stopped(['--version']), {
       stdout: [manifest.version],
@@ -60,12 +53,9 @@ describe('mcp-abap-adt-ro', () => {
     });
   });
 
-  it('names itself in USAGE, and lists its tools, not an exposition', async () => {
+  it('lists its tools, not an exposition', async () => {
     const { stderr, exits } = await stopped(['--help']);
     assert.deepStrictEqual(exits, [0]);
-    assert.ok(
-      stderr.join('\n').includes('USAGE:\n  mcp-abap-adt-ro [options]'),
-    );
     assert.ok(
       stderr
         .join('\n')

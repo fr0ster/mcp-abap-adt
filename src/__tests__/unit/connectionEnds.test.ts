@@ -22,7 +22,10 @@ import { BaseMcpServer } from '../../embeddable/BaseMcpServer';
 import type { ConnectionContext } from '../../embeddable/ConnectionContext';
 import * as connectionFactory from '../../lib/connectionFactory';
 /** The connections the factory built, each recorded. */
-import { credentialFromDestination } from '../../lib/credentialSources';
+import {
+  credentialFromDestination,
+  type SourcedCredential,
+} from '../../lib/credentialSources';
 import { LOGOFF_NOT_WRITTEN, liveDebugPorts } from '../../lib/debugger/ports';
 import {
   closeOwnedConnections,
@@ -66,9 +69,9 @@ beforeEach(() => {
   mock.method(
     connectionFactory,
     'createAbapConnection',
-    (settings: SapConfig, credential?: IAuthProvider) => {
+    (settings: SapConfig, credential?: SourcedCredential) => {
       const connection = closable(settings.connectionType === 'rfc');
-      records.set(connection, { settings, credential });
+      records.set(connection, { settings, credential: credential?.provider });
       built.push(connection);
       return connection;
     },
@@ -299,14 +302,14 @@ describe("BaseMcpServer.getConnection: the instance's own connection", () => {
   it('a new credential while the connect is still running: the call waits for the same connect, nothing logged off', async (t) => {
     const connecting = gate();
     const real = connectionFactory as unknown as {
-      createAbapConnection: (s: SapConfig, c?: IAuthProvider) => Closable;
+      createAbapConnection: (s: SapConfig, c?: SourcedCredential) => Closable;
     };
     const held = closable(true);
     held.connectGate = connecting.promise;
     t.mock
       .method(real, 'createAbapConnection')
       .mock.mockImplementationOnce((settings, credential) => {
-        records.set(held, { settings, credential });
+        records.set(held, { settings, credential: credential?.provider });
         built.push(held);
         return held;
       }, 0);

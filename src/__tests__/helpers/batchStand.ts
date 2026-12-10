@@ -21,6 +21,7 @@
  * A file that calls `mock.restoreAll()` after each case takes the stand's
  * replacement back with the rest.
  */
+
 import { type Mock, mock } from 'node:test';
 import type { AdtBatchConnection } from '@mcp-abap-adt/adt-clients';
 import type {
@@ -45,6 +46,7 @@ import type { InstanceEnvelopes } from '../../lib/batch/InstanceEnvelopes';
 import { communicationBatch } from '../../lib/batch/tools';
 import { CompactBatchHandlersGroup } from '../../lib/compact/batch/group';
 import * as connectionFactory from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import {
   DataHandlersGroup,
   HighLevelHandlersGroup,
@@ -306,7 +308,7 @@ export async function batchStand(options: StandOptions): Promise<Stand> {
       if (failing !== undefined) throw failing.error;
       return {
         settings: { url: 'https://system.invalid', authType: 'jwt' },
-        credential: current,
+        credential: credentialFromDestination(current),
       } as never;
     },
   };

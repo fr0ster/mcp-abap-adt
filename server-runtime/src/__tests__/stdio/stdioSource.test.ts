@@ -25,8 +25,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { presented } from '../../../../src/__tests__/helpers/presented';
 import * as connectionFactory from '../../../../src/lib/connectionFactory';
-import type { IDestinations } from '../auth/IAuthBrokerFactory.js';
-import { StdioServer } from '../StdioServer.js';
+import type { IDestinations } from '../../stdio/auth/IAuthBrokerFactory.js';
+import { StdioServer } from '../../stdio/StdioServer.js';
 
 // lib/connectionFactory's names replaced on the module that defines them
 // (mock.method; their callers read them at call time); the names not replaced stay real.

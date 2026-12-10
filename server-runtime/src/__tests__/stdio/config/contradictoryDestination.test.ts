@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { ParameterRefusal } from '@mcp-abap-adt/lib/config';
-import { readCoreConfig } from '../../config/coreParameters';
+import { readCoreConfig } from '../../../stdio/config/coreParameters';
 
 const KIND = '--system-type=onprem';
 

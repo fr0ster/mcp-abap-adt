@@ -15,7 +15,7 @@ import {
   type YamlConfig,
 } from '@mcp-abap-adt/lib/config';
 import { load } from 'js-yaml';
-import { CORE_PARAMETERS } from '../../config/coreParameters';
+import { CORE_PARAMETERS } from '../../../stdio/config/coreParameters';
 
 /** The YAML text as `loadYamlConfig` reads it: its top-level mapping. */
 function yaml(text: string): YamlConfig {

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readCoreConfig } from '../config/coreParameters';
+import { readCoreConfig } from '../../stdio/config/coreParameters';
 
 describe('the login callback port', () => {
   it('stays 1-65535: 0 is refused', () => {

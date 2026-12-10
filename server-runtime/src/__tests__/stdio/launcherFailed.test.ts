@@ -11,7 +11,7 @@ import {
   authError,
   logFields,
 } from '@mcp-abap-adt/auth-errors';
-import { launcherFailedLine } from '../launcher';
+import { launcherFailedLine } from '../../stdio/launcher';
 
 const SECRET = 'SECRET-IN-A-MESSAGE-9';
 

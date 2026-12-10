@@ -10,7 +10,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InstanceReadBuffer } from '@mcp-abap-adt/lib/embeddable';
 import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
-import { StdioServer, type StdioServerOptions } from '../StdioServer.js';
+import {
+  StdioServer,
+  type StdioServerOptions,
+} from '../../stdio/StdioServer.js';
 
 const bufferOf = (options?: StdioServerOptions) =>
   (

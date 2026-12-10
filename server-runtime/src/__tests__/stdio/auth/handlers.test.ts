@@ -9,13 +9,13 @@ import type {
 } from '@mcp-abap-adt/interfaces-auth';
 import { SettingsError } from '@mcp-abap-adt/lib/auth';
 import { assertThrows } from '../../../../../src/__tests__/helpers/assertions';
-import { UnsupportedAuthenticationError } from '../../auth/destinationFailure';
+import { UnsupportedAuthenticationError } from '../../../stdio/auth/destinationFailure';
 import {
   type AuthHandlerContext,
   HANDLERS,
   handlerFor,
-} from '../../auth/handlers';
-import type { LoginStrategyOptions } from '../../auth/IAuthBrokerFactoryConfig';
+} from '../../../stdio/auth/handlers';
+import type { LoginStrategyOptions } from '../../../stdio/auth/IAuthBrokerFactoryConfig';
 
 const BROWSER: IBrowser = { open: async () => {} };
 const silent = { info() {}, warn() {}, error() {}, debug() {} };

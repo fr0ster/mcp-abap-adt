@@ -15,7 +15,7 @@ import {
   windowsDefaultBrowser,
 } from '@mcp-abap-adt/auth-providers';
 import { assertThrows } from '../../../../../src/__tests__/helpers/assertions';
-import { BrowserChoiceError, browserFor } from '../../auth/browser';
+import { BrowserChoiceError, browserFor } from '../../../stdio/auth/browser';
 
 const NONE = {};
 

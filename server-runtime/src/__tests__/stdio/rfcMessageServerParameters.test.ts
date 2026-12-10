@@ -20,8 +20,11 @@ import {
   validateYamlConfig,
 } from '@mcp-abap-adt/lib/config';
 import { assertThrows } from '../../../../src/__tests__/helpers/assertions';
-import { CORE_PARAMETERS, readCoreConfig } from '../config/coreParameters';
-import { coreHelp } from '../launcher';
+import {
+  CORE_PARAMETERS,
+  readCoreConfig,
+} from '../../stdio/config/coreParameters';
+import { coreHelp } from '../../stdio/launcher';
 
 /** Each field with its three forms. */
 const FORMS = [

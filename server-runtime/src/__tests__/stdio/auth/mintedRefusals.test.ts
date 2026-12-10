@@ -16,8 +16,11 @@ import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as connectionFactory from '../../../../../src/lib/connectionFactory';
-import { countedProvider, ProviderGate } from '../../auth/countedProvider';
-import { StdioServer } from '../../StdioServer';
+import {
+  countedProvider,
+  ProviderGate,
+} from '../../../stdio/auth/countedProvider';
+import { StdioServer } from '../../../stdio/StdioServer';
 
 describe('the closed gate', () => {
   function inner(): IAuthProvider & { calls: number } {

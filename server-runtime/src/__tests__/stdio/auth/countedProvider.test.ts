@@ -19,7 +19,7 @@ import {
   countedProvider,
   ProviderGate,
   SHUTDOWN_REFUSAL,
-} from '../../auth/countedProvider';
+} from '../../../stdio/auth/countedProvider';
 
 const OK: AuthOutcome = { ok: true };
 const OOPS: AuthOutcome = {

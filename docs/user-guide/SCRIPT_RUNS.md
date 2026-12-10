@@ -126,8 +126,8 @@ The public store interface is available from `@mcp-abap-adt/lib/resources`.
 
 ### `RunScript`
 
-Runs JavaScript in QuickJS (the quickjs-ng engine). The script calls the session's MCP tools, including available
-resource tools, through `mcp.call`.
+Runs JavaScript in QuickJS (the quickjs-ng engine, as `quickjs-wasi` compiles it to WebAssembly).
+The script calls the session's MCP tools, including available resource tools, through `mcp.call`.
 
 ```json
 { "handle": "…", "state": "running", "started_at": "2026-12-04T09:15:02.118Z" }
@@ -191,8 +191,7 @@ With a handle, the run as it is now:
 
 When the script runner itself fails outside the script, `error.message` is one of these fixed
 words, one per cause. Nothing else of the cause reaches the answer; the server logs the cause
-(`warn`, through its logger: the cause, the worker's exit code, the class of what was thrown,
-what QuickJS's abort said).
+(`warn`, through its logger: the cause, the worker's exit code, the class of what was thrown).
 
 | `error.message` | Cause |
 |---|---|
@@ -327,13 +326,11 @@ element, a function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
 
 ### The stack
 
-The script's call stack is QuickJS's own (1 MiB); the server sets no limit of its own, and the
-script runner's worker runs on Node's default stack. A recursion too deep throws the script's own
-`RangeError: Maximum call stack size exceeded`, which the script can catch; uncaught, it ends the
-run `failed` like any throw. Work QuickJS does in native code on a value nested tens of thousands
-of levels deep — `JSON.stringify` or `JSON.parse` — can run out of the worker's own stack first:
-that run ends `failed` in the runner's fixed words ("the script runner failed outside the script"),
-which the script cannot catch.
+A recursion too deep throws the script's own `RangeError: Maximum call stack size exceeded`, which
+the script can catch; uncaught, it ends the run `failed` like any throw. A plain recursive function
+reaches about 2,180 calls; `JSON.stringify` and `JSON.parse` reach far deeper (200,000 levels throw
+the same `RangeError`). The server sets no stack limit of its own: the two settings behind this are
+what the engine requires of its host (see [Requirements and limits](#requirements-and-limits)).
 
 ## Channels an embedder serves
 
@@ -425,6 +422,15 @@ answer, handed to the script as it is.
   refused before it reaches the server — the script with its JSON encoding and the rest of the MCP
   request. This follows from Express's documented default and has not been measured here. stdio
   sets no such limit.
+- **What the engine requires of its host** — neither a limit of the server's:
+  - QuickJS's own stack guard is set to 512 KiB (524,288 bytes), the most `quickjs-wasi` allows:
+    its binary has a 1 MiB stack, half of it kept for native frames and for handling the overflow.
+    Without the guard a deep recursion crashes the engine instead of throwing the script's
+    `RangeError`.
+  - The script runner's worker thread runs on a 64 MB native stack. Node's default (4 MB) is the
+    real limit otherwise: on it, a `JSON.stringify` of a value 20,000 levels deep overflows the
+    runner's own stack before QuickJS's guard, and the run ends in the runner's fault instead of
+    the script's `RangeError`.
 - **The trust boundary** is QuickJS (its WebAssembly build) and the runner's two bindings: the
   script has no other way out. Node's permission model around the process (no writes, no child
   processes, reads only of the runner's own packages) is a second line, not the sandbox; before

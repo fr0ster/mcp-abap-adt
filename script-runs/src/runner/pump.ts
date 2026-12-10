@@ -2,23 +2,22 @@
  * The job pump (spec §3.3, §3.4, §7): one script run inside one QuickJS VM
  * (quickjs-wasi).
  *
- * The body is evaluated as an async function; the pump then runs the
- * pending jobs and reads the top-level promise after evaluation and after
- * each drain. The run ends at the top-level promise's settlement, whatever
- * jobs are still queued — they are dropped with the VM:
- * - the engine drains its jobs as a whole (it has no one-job step), so the
- *   pump cuts the drain itself: the VM's interrupt handler asks the pump,
- *   and once the top-level promise is settled the guest code running is
- *   interrupted at its next interrupt check, which stops the drain;
- * - from the settlement on, nothing the guest does leaves the run: a
- *   `console.log` line is dropped and a call is never sent;
- * - the settled value is read the moment the drain stops (the engine reads
- *   a settled promise's result without running guest code) and converted;
- *   a job queued before the settlement that ran up to its interrupt check
- *   may have changed it.
- * A tool answer resolves its call's deferred and pumps again. A promise
- * that stays pending with nothing queued and no call in flight waits:
- * nothing detects it.
+ * The body is evaluated as an async function; the pump then runs pending
+ * jobs one at a time and reads the top-level promise after evaluation and
+ * after each job. The moment it is settled the run ends, whatever jobs are
+ * still queued — they are dropped with the VM. Its value is read then,
+ * without running guest code, and converted: the conversion runs the
+ * value's own `toJSON` and getters, whose `console.log` lines are part of
+ * the run's log; a call they make is never sent. Nothing else of the guest
+ * runs after the settlement. A tool answer resolves its call's deferred and
+ * pumps again. A promise that stays pending with nothing queued and no call
+ * in flight waits: nothing detects it.
+ *
+ * quickjs-wasi's public `executePendingJobs()` runs every queued job; the
+ * one-job step is the engine binary's own (`qjs_is_job_pending`,
+ * `qjs_execute_pending_job`), the export that method loops over, reached
+ * through `_getExports()` (typed by the package, marked internal; the
+ * version is pinned exactly).
  *
  * The program's global `args` is the start's JSON object (`{}` when the
  * start gave none), parsed in the guest realm before the body runs.
@@ -69,13 +68,9 @@ export class ScriptPump {
     | undefined;
   private calls = 0;
   private top: QuickJSHandle | undefined;
-  /** The settled value is being read and converted: guest code runs for it. */
-  private converting = false;
   /** The top-level promise was found settled: its value is being read. */
   private settling = false;
   private ended = false;
-  /** Handles a host function returned: the guest holds its own reference. */
-  private readonly returned: QuickJSHandle[] = [];
 
   constructor(
     private readonly vm: QuickJS,
@@ -84,20 +79,6 @@ export class ScriptPump {
   ) {
     this.realm = GuestRealm.take(vm, engine);
     this.install();
-  }
-
-  /**
-   * The VM's interrupt handler's question: whether the guest code running
-   * now runs after the top-level promise settled (and not to read its
-   * value), so that it is cut.
-   */
-  cutting(): boolean {
-    return !this.converting && this.topSettled();
-  }
-
-  /** Whether the top-level promise is settled. */
-  private topSettled(): boolean {
-    return this.top !== undefined && this.top.promiseState !== 0;
   }
 
   /** The log lines not yet sent. */
@@ -166,7 +147,6 @@ export class ScriptPump {
     this.inFlight = undefined;
     this.top?.dispose();
     this.top = undefined;
-    for (const handle of this.returned.splice(0)) handle.dispose();
     this.realm.dispose();
     this.vm.dispose();
   }
@@ -175,20 +155,24 @@ export class ScriptPump {
   private install(): void {
     const { vm } = this;
     const mcp = vm.newObject();
-    const call = vm.newFunction(
+    // The guest's `mcp.call` is the realm's wrapper around this host
+    // function: a refusal thrown here becomes a promise the wrapper rejects
+    // with a `TypeError` of its words, in the guest.
+    const hostCall = vm.newFunction(
       'call',
       (name?: QuickJSHandle, args?: QuickJSHandle) => this.call(name, args),
     );
-    vm.setProp(mcp, 'call', call);
-    call.dispose();
+    const call = this.realm.call('callOf', hostCall);
+    hostCall.dispose();
+    // Our own intrinsic over a function: a throw is the runner's.
+    if ('thrown' in call) this.realm.throwGuest(call.thrown);
+    vm.setProp(mcp, 'call', call.value);
+    call.value.dispose();
     vm.setProp(vm.global, 'mcp', mcp);
     mcp.dispose();
 
     const console = vm.newObject();
     const log = vm.newFunction('log', (...values: QuickJSHandle[]) => {
-      // A line logged after the settlement never leaves the run; one the
-      // settled value's conversion logs does, as before the end.
-      if (this.cutting()) return vm.undefined;
       this.log.push(values.map((value) => this.logText(value)).join(' '));
       return vm.undefined;
     });
@@ -210,14 +194,20 @@ export class ScriptPump {
     return this.realm.text(value) ?? 'a value that cannot be shown';
   }
 
-  /** `mcp.call(name, args)`: a promise of the tool's result. */
+  /**
+   * `mcp.call(name, args)`: a promise of the tool's result, or a refusal
+   * thrown as an `Error` of its words: the engine makes it a guest error,
+   * whose message the guest's wrapper rejects its promise with, as a
+   * `TypeError`; nothing else of the host error reaches the script. No
+   * handle is kept for a refusal; a call keeps its own promise's.
+   */
   private call(
     name: QuickJSHandle | undefined,
     args: QuickJSHandle | undefined,
   ): QuickJSHandle {
     const { vm } = this;
     if (name === undefined || vm.typeof(name) !== 'string') {
-      return this.rejectType('mcp.call: the tool name must be a string');
+      throw new Error('mcp.call: the tool name must be a string');
     }
     // The conversion runs the script's getters and `toJSON`: one that calls
     // `mcp.call` queues its call before this one, which is queued only once
@@ -226,11 +216,8 @@ export class ScriptPump {
       args === undefined
         ? ({ ok: true, value: undefined } as const)
         : toJsonValue(this.realm, args);
-    if (!converted.ok) return this.rejectType(converted.error);
+    if (!converted.ok) throw new Error(converted.error);
     const deferred = vm.newPromise();
-    // Its host promise rejects when the VM is disposed with the call
-    // unanswered: the run is over then, nothing waits on it.
-    deferred.settled.catch(() => undefined);
     this.queue.push({
       name: name.toString(),
       // Args omitted, or `undefined` at the top: a tool called with no
@@ -244,43 +231,26 @@ export class ScriptPump {
     return deferred.handle;
   }
 
-  /** A promise rejected with a guest `TypeError` of `words`. */
-  private rejectType(words: string): QuickJSHandle {
-    const message = this.vm.newString(words);
-    const rejected = this.realm.call('rejectType', message);
-    message.dispose();
-    // Our own intrinsic over a string: a throw is the guest's, thrown on.
-    if ('thrown' in rejected) this.realm.throwGuest(rejected.thrown);
-    this.returned.push(rejected.value);
-    return rejected.value;
-  }
-
   /**
-   * Drains the pending jobs until the run ends or waits. The drain stops at
-   * the settlement's cut (see the file header), at the parent's end (the
-   * interrupt handler reported it), or at a job's own uncatchable
-   * exception, which fails the run.
+   * Runs pending jobs one at a time until the run ends or waits. A job's
+   * own uncatchable exception fails the run; once the server is gone (the
+   * interrupt handler reported it) the process ends, nothing more is run.
    */
   private pump(): void {
-    for (const handle of this.returned.splice(0)) handle.dispose();
-    if (this.ended || this.settling || this.settle()) return;
-    try {
-      this.vm.executePendingJobs();
-    } catch (thrown) {
-      if (!this.realm.isGuestException(thrown)) throw thrown;
-      if (!this.topSettled()) {
+    const engine = this.vm._getExports();
+    for (;;) {
+      if (this.ended || this.settling || this.settle()) return;
+      if (engine.qjs_is_job_pending() === 0) break;
+      if (engine.qjs_execute_pending_job() < 0) {
+        const thrown = this.vm.getException();
         if (this.host.serverGone()) {
-          // The server is gone: the worker reported it, the process ends.
           thrown.dispose();
           return;
         }
-        this.fail(thrown.handle);
+        this.fail(thrown);
         return;
       }
-      thrown.dispose();
     }
-    for (const handle of this.returned.splice(0)) handle.dispose();
-    if (this.settle()) return;
     this.sendNext();
   }
 
@@ -326,7 +296,6 @@ export class ScriptPump {
 
   /** The settled value (disposed here), converted: the run's `done`. */
   private finish(value: QuickJSHandle): void {
-    this.converting = true;
     const converted = toJsonValue(this.realm, value);
     value.dispose();
     if (!converted.ok) {

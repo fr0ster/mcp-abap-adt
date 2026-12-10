@@ -113,7 +113,10 @@ const INTRINSICS = `(() => {
     text: (v) => text(v),
     toNumber: (v) => +v,
     parse: (s) => parse(s),
-    rejectType: (m) => reject(new TypeErrorOf(m)),
+    callOf: (hostCall) => (name, args) => {
+      try { return hostCall(name, args); }
+      catch (e) { return reject(new TypeErrorOf(e.message)); }
+    },
     run: (body) => new AsyncFunction(body)(),
     newSet: () => new SetOf(),
     setHas: (s, v) => apply(setHas, s, [v]),
@@ -132,7 +135,7 @@ const NAMES = [
   'text',
   'toNumber',
   'parse',
-  'rejectType',
+  'callOf',
   'run',
   'newSet',
   'setHas',
@@ -182,7 +185,7 @@ export class GuestRealm {
       text: read('text'),
       toNumber: read('toNumber'),
       parse: read('parse'),
-      rejectType: read('rejectType'),
+      callOf: read('callOf'),
       run: read('run'),
       newSet: read('newSet'),
       setHas: read('setHas'),

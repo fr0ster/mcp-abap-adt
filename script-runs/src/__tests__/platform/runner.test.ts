@@ -407,6 +407,52 @@ describe('the script runner', () => {
     assert.deepEqual(outcome.end, { type: 'done', result: 1, log: ['early'] });
   });
 
+  it('the value returned is the one at the settlement: a job queued before it does not run', async () => {
+    const outcome = await runScript(
+      'await null;\n' +
+        'const obj = { n: 1 };\n' +
+        'Promise.resolve().then(() => { obj.n = 2; });\n' +
+        'return obj;',
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: { n: 1 },
+      log: [],
+    });
+  });
+
+  it("a rejection's message read by a getter that computes is the script's", async () => {
+    const outcome = await runScript(
+      'class Computed extends Error {\n' +
+        '  get message() {\n' +
+        '    let sum = 0;\n' +
+        '    for (let i = 0; i < 1000000; i += 1) sum += i;\n' +
+        '    return `computed ${sum}`;\n' +
+        '  }\n' +
+        '}\n' +
+        'await null;\n' +
+        'throw new Computed();',
+    );
+    assert.equal(failedWith(outcome), 'computed 499999500000');
+  });
+
+  it("the value's conversion: a line its toJSON logs is sent, a call it makes is not", async () => {
+    const outcome = await runScript(
+      'await null;\n' +
+        'return { toJSON() {\n' +
+        "  console.log('converting');\n" +
+        "  mcp.call('Never', {});\n" +
+        '  return 1;\n' +
+        '} };',
+    );
+    assert.deepEqual(outcome.calls, []);
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: 1,
+      log: ['converting'],
+    });
+  });
+
   it('a pending-forever promise sends nothing more', async () => {
     const inbox = forkRunner();
     assert.deepEqual(await inbox.next(), { type: 'ready' });

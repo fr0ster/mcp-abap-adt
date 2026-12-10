@@ -8,9 +8,8 @@
  *
  * The main thread validates the server's messages and keeps one call in
  * flight; this worker takes `start` and `answer`, and posts `call`, the
- * end, a fault of its own, or — from the interrupt handler — that the
- * server is gone. The interrupt handler also cuts guest code that runs
- * after the top-level promise settled (`pump.ts`).
+ * end, a fault of its own, or — from the interrupt handler, whose one
+ * purpose is the parent check — that the server is gone.
  *
  * quickjs-wasi is an ES module and this runner CommonJS: the worker loads
  * it with `import()` and reads its `quickjs.wasm` by the path Node resolves
@@ -72,12 +71,11 @@ class Guest {
   }
 
   /**
-   * The VM's interrupt handler: `true` interrupts the guest code running —
-   * code after the top-level promise settled, or any once the server is
-   * gone (reported once).
+   * The VM's interrupt handler, whose one purpose is the parent check:
+   * `true` interrupts the guest code running once the server is gone
+   * (reported once).
    */
   interrupt(): boolean {
-    if (this.pump?.cutting() === true) return true;
     const recordedPpid = this.recordedPpid;
     if (recordedPpid === undefined || !parentGone(recordedPpid)) return false;
     if (!this.parentReported) {

@@ -3,6 +3,9 @@
  * launcher's table an unknown argument, a positional and a parameter given
  * twice are refused naming them; an unknown YAML key is refused naming it
  * and, where one is close, the key it may mean.
+ *
+ * The platform part: a config file on disk. The arguments alone:
+ * `server-runtime/src/__tests__/unreadInput.test.ts`.
  */
 
 import assert from 'node:assert/strict';
@@ -96,67 +99,6 @@ function startWith(
   } finally {
     if (dir !== undefined) fs.rmSync(dir, { recursive: true, force: true });
   }
-}
-
-for (const launcher of LAUNCHERS) {
-  describe(`${launcher.name}: unknown, positional and repeated arguments`, () => {
-    it('an unknown argument is refused, naming it and the program', () => {
-      const { lines, exits } = startWith(launcher, ['--zzzz-qqq']);
-      assert.deepStrictEqual(exits, [1]);
-      assert.deepStrictEqual(lines, [
-        `[MCP] --zzzz-qqq is not an argument of ${launcher.name}`,
-      ]);
-    });
-
-    it('a close misspelling names the argument it may mean', () => {
-      const { lines, exits } = startWith(launcher, ['--sytem-type=onprem']);
-      assert.deepStrictEqual(exits, [1]);
-      assert.deepStrictEqual(lines, [
-        `[MCP] --sytem-type is not an argument of ${launcher.name}; did you mean --system-type?`,
-      ]);
-    });
-
-    it('a positional argument is refused, naming it', () => {
-      const { lines, exits } = startWith(launcher, [
-        '--system-type=onprem',
-        'stray',
-      ]);
-      assert.deepStrictEqual(exits, [1]);
-      assert.deepStrictEqual(lines, [
-        `[MCP] "stray" is not an argument of ${launcher.name}: every argument is --name or --name=<value>`,
-      ]);
-    });
-
-    it('a single-dash argument other than -h and -v is refused', () => {
-      const { lines, exits } = startWith(launcher, ['-x']);
-      assert.deepStrictEqual(exits, [1]);
-      assert.deepStrictEqual(lines, [
-        `[MCP] -x is not an argument of ${launcher.name}`,
-      ]);
-    });
-
-    it('a parameter given twice is refused, naming both forms', () => {
-      const { lines, exits } = startWith(launcher, [
-        '--system-type=onprem',
-        '--system-type',
-        'cloud',
-      ]);
-      assert.deepStrictEqual(exits, [1]);
-      assert.deepStrictEqual(lines, [
-        '[MCP] --system-type is given twice (--system-type=onprem, --system-type cloud): state it once',
-      ]);
-    });
-
-    it("a value given in a parameter's two-word form is not a positional", () => {
-      const { exits, config } = startWith(launcher, ['--system-type', 'cloud']);
-      assert.deepStrictEqual(exits, []);
-      assert.ok('systemType' in Object(config));
-      assert.deepStrictEqual(
-        Reflect.get(Object(config), 'systemType'),
-        'cloud',
-      );
-    });
-  });
 }
 
 for (const launcher of LAUNCHERS) {

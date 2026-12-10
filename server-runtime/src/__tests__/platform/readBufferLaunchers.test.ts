@@ -3,6 +3,8 @@
  * `--read-buffer-mb` as the bound, `--read-buffer=false` as none, nothing
  * given as the default bound; a bound beside the buffer off stops the start
  * before anything listens (docs/user-guide/CLI_OPTIONS.md "Read Buffer").
+ * The reader's own refusal:
+ * `server-runtime/src/__tests__/readBufferLaunchers.test.ts`.
  */
 
 import assert from 'node:assert/strict';
@@ -180,12 +182,5 @@ describe('stdio: the launcher’s read buffer', () => {
   });
   it('--read-buffer=false: none', async () => {
     assert.equal(await launched(['--read-buffer=false']), undefined);
-  });
-  it('a bound beside the buffer off is refused at the read of the configuration', () => {
-    assert.throws(
-      () =>
-        readCoreConfig(['--read-buffer=false', '--read-buffer-mb=5'], {}, null),
-      /--read-buffer-mb is given while --read-buffer turns the read buffer off/,
-    );
   });
 });

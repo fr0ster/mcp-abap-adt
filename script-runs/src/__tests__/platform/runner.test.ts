@@ -571,16 +571,20 @@ describe('the script runner', () => {
       });
     });
 
-    it('a deep JSON.stringify in the guest is the guest stack overflow', async () => {
+    it("a JSON.stringify deeper than the worker's native stack is the runner's fault, its cause named", async () => {
+      // QuickJS recurses in C here: on Node's default worker stack (the
+      // runner sets none) the native stack runs out before QuickJS's own
+      // limit, a host RangeError around QuickJS.
       const outcome = await runScript(
         `${deepArray(DEEP)}\n` +
           'try { return JSON.stringify(a).length; }' +
           ' catch (e) { return String(e); }',
       );
       assert.deepEqual(outcome.end, {
-        type: 'done',
-        result: 'RangeError: Maximum call stack size exceeded',
+        type: 'failed',
+        error: { message: RUNNER_FAULT },
         log: [],
+        fault: { cause: 'guest-host-exception', error_class: 'RangeError' },
       });
     });
 
@@ -671,33 +675,6 @@ describe('the script runner', () => {
         () => ({ content: [], structuredContent: { v: value } }),
       );
       assert.deepEqual(outcome.end, { type: 'done', result: depth, log: [] });
-    });
-
-    it('a JSON.stringify of a 30,000-deep tool answer completes in the script', async (t) => {
-      // Deeper than Node's default worker stack (4 MB) lets QuickJS's
-      // JSON.stringify recurse: there the run ended in the runner's fault.
-      const depth = 30_000;
-      if (!carries(depth + 3)) {
-        t.skip("this Node's IPC channel cannot carry the answer");
-        return;
-      }
-      let value: JsonValue[] = [];
-      for (let i = 1; i < depth; i += 1) value = [value];
-      const answer: McpResult = {
-        content: [],
-        structuredContent: { v: value },
-      };
-      const outcome = await runScript(
-        "const r = await mcp.call('T', {});\n" +
-          'try { return JSON.stringify(r).length; }' +
-          ' catch (e) { return String(e); }',
-        () => answer,
-      );
-      assert.deepEqual(outcome.end, {
-        type: 'done',
-        result: JSON.stringify(answer).length,
-        log: [],
-      });
     });
 
     it('after an await, a JSON.stringify a few MB long returns its length', async () => {

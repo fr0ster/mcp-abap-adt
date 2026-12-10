@@ -5,8 +5,8 @@
  * guest's worker has loaded QuickJS, takes one `start { script }`, relays
  * each `call` the guest makes and its `answer`, one in flight, and ends
  * with the guest's `done` or `failed` and exits. The guest runs in the
- * runner's one worker (`guest.ts`), whose native stack outlasts the guest's
- * own stack limit (spec §3.3).
+ * runner's one worker (`guest.ts`), with Node's default resource limits
+ * (spec §3.3).
  *
  * Every message from the server is read as data from outside the type
  * system; a malformed or unexpected one, a message the channel cannot carry,
@@ -21,11 +21,7 @@ import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { workerErrorFault, workerExitFault } from './faults';
 import { jsonText } from './json';
-import {
-  GUEST_NATIVE_STACK_MB,
-  type GuestToMain,
-  type MainToGuest,
-} from './threads';
+import type { GuestToMain, MainToGuest } from './threads';
 import {
   type ChildToParent,
   MALFORMED_MESSAGE,
@@ -190,9 +186,7 @@ function main(): void {
   process.on('disconnect', () => process.exit(0));
   let guest: Worker;
   try {
-    guest = new Worker(path.join(__dirname, 'guest.js'), {
-      resourceLimits: { stackSizeMb: GUEST_NATIVE_STACK_MB },
-    });
+    guest = new Worker(path.join(__dirname, 'guest.js'));
   } catch {
     // Refused at creation — under `--permission` without `--allow-worker`,
     // say: the run ends `failed` in fixed words, never Node's stack trace.

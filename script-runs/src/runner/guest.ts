@@ -1,9 +1,11 @@
 /**
  * The runner's one worker (spec §3.3): QuickJS and the job pump run here,
- * on a native stack large enough that the guest's own stack limit —
- * QuickJS's default, which the runner leaves as it is — is reached first,
- * so a recursion too deep is the guest's catchable
- * `RangeError: Maximum call stack size exceeded`.
+ * on Node's default worker stack, under QuickJS's own stack limit — the
+ * runner sets neither. A recursion too deep is the guest's catchable
+ * `RangeError: Maximum call stack size exceeded`; work QuickJS recurses in
+ * C (a `JSON.stringify` or `JSON.parse` tens of thousands of levels deep)
+ * can exhaust the worker's native stack first, which ends the run in the
+ * runner's fault, its cause `guest-host-exception` (`RangeError`).
  *
  * The main thread validates the server's messages and keeps one call in
  * flight; this worker takes `start` and `answer`, and posts `call`, the

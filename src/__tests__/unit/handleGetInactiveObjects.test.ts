@@ -76,6 +76,25 @@ describe('GetInactiveObjects', () => {
     assert.equal(result.isError, true);
   });
 
+  it('refuses a list whose later reference names no address, though an earlier one was read', async () => {
+    const conn = recordingConnection([
+      {
+        data: THREE_ENTRIES.replace(
+          ' adtcore:uri="/sap/bc/adt/functions/groups/zact751p9325/source/main"',
+          '',
+        ).replace(
+          ' adtcore:parentUri="/sap/bc/adt/functions/groups/zact751p9325"',
+          '',
+        ),
+      },
+    ]);
+    const result: any = await handleGetInactiveObjects(
+      { connection: conn, logger: undefined } as any,
+      {},
+    );
+    assert.equal(result.isError, true);
+  });
+
   it('lists an inactive object (on premise answer, one entry)', async () => {
     assert.deepStrictEqual(await run(ONE_INACTIVE_BDEF), {
       success: true,

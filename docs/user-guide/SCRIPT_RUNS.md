@@ -189,6 +189,20 @@ With a handle, the run as it is now:
 | `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a process not confirmed ended — the server keeps it and kills it at its shutdown —; a connection not logged off completely — a logoff that failed is recorded here; the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send it again) |
 | `store_failure` | only when the store refused the run's final record: the server keeps the run until it is discarded |
 
+When the script runner itself fails outside the script, `error.message` is one of these fixed
+words, one per cause. Nothing else of the cause reaches the answer; the server logs the cause
+(`warn`, through its logger: the cause, the worker's exit code, the class of what was thrown,
+what QuickJS's abort said).
+
+| `error.message` | Cause |
+|---|---|
+| `the script runner failed outside the script` | an exception of the runner's host code around QuickJS |
+| `the script runner failed outside the script: QuickJS aborted` | QuickJS aborted (a WebAssembly abort or trap) |
+| `the script runner failed outside the script: its worker ran out of memory` | Node ended the runner's worker out of memory |
+| `the script runner failed outside the script: its worker failed` | another uncaught error of the runner's worker |
+| `the script runner failed outside the script: its worker exited` | the runner's worker exited before the run's end |
+| `the script runner failed outside the script: a message between its threads could not be read` | a message between the runner's two threads could not be read |
+
 Without a handle: `{ "runs": [{ "handle", "state", "started_at", "ended_at"? }] }` — this long
 session's runs in every state, without their output.
 

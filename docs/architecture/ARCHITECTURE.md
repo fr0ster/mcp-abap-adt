@@ -614,10 +614,14 @@ key captured at its start.
   and ends the run the moment the top-level promise settles. No timer, no instruction or memory
   limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
-  `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log }`. JSON
-  data only, validated on arrival in both directions; one message in flight per run in each
+  `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
+  JSON data only, validated on arrival in both directions; one message in flight per run in each
   direction — a tool call and its answer, then the next — which is the run's flow control. A
-  malformed message ends the run `failed`.
+  malformed message ends the run `failed`. `fault` names why the runner itself failed outside the
+  script (`cause`: `guest-host-exception`, `quickjs-abort`, `worker-out-of-memory`,
+  `worker-error`, `worker-exit`, `ipc`; `exit_code`, `error_class`, `abort` where known): the
+  run's `error` keeps one fixed sentence per cause, and the server logs the cause (`warn`, the run
+  context's logger).
 - **The admission path.** A script's call goes through `admitAndExecute`
   (`src/embeddable/admission/admitAndExecute.ts`), the one function a model's call runs through
   too — the session's tool set, the raw abapGit refusals, the argument parse, the access checks,

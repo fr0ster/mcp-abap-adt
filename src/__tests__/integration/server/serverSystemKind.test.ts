@@ -47,7 +47,10 @@ import type {
   IBackgroundRuns,
 } from '../../../lib/backgroundRuns/contract';
 import { systemKindOf } from '../../../lib/connectionFactory';
-import { credentialFromSapConfig } from '../../../lib/credentialSources';
+import {
+  credentialFromDestination,
+  credentialFromSapConfig,
+} from '../../../lib/credentialSources';
 import type { SapEnvironment } from '../../../lib/handlers/interfaces';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import type { SessionKey } from '../../../lib/state/sessionKeys';
@@ -203,7 +206,7 @@ async function destinationSource(): Promise<Source> {
     return { settings: target.settings, credential: target.credential };
   }
   const settings = getSapConfigFromEnv();
-  return { settings, credential: credentialFromSapConfig(settings) };
+  return { settings, credential: credentialFromSapConfig(settings).provider };
 }
 
 // ---------------------------------------------------------------------------

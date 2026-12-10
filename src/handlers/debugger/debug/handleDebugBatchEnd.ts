@@ -1,9 +1,9 @@
 import * as z from 'zod';
 // src/handlers/debugger/debug/handleDebugBatchEnd.ts
 import { endDebugBatch } from '../../../lib/batch/tools';
+import type { OutOfFlowContext } from '../../../lib/debugger/access';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
-import type { HandlerContext } from '../../interfaces';
 
 export const TOOL_DEFINITION = {
   name: 'DebugBatchEnd',
@@ -25,7 +25,7 @@ export const TOOL_DEFINITION = {
  * thrown: the dispatch answers it.
  */
 export async function handleDebugBatchEnd(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   _args: z.output<typeof TOOL_DEFINITION.inputSchema>,
 ) {
   return endDebugBatch(context);

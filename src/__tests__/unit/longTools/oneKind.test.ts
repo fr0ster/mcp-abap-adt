@@ -20,6 +20,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { ReadOnlyHandlersGroup } from '../../../lib/handlers/groups/ReadOnlyHandlersGroup';
 import { SearchHandlersGroup } from '../../../lib/handlers/groups/SearchHandlersGroup';
 import { SystemHandlersGroup } from '../../../lib/handlers/groups/SystemHandlersGroup';
@@ -118,7 +119,9 @@ for (const [tool, args] of CALLS) {
           client: '100',
           authType: 'basic',
         },
-        new BasicAuthProvider('KIND_USER', 'kind-password'),
+        credentialFromDestination(
+          new BasicAuthProvider('KIND_USER', 'kind-password'),
+        ),
         null,
         undefined,
         undefined,

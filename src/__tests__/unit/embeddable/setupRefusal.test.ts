@@ -16,6 +16,7 @@ import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type { ConnectionSource } from '../../../embeddable/ConnectionContext';
 import { failureOf } from '../../../lib/auth/failures';
 import * as connectionFactory from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import {
   getSystemContext,
   resetSystemContextCache,
@@ -61,7 +62,10 @@ const SETTINGS: SapConfig = {
 
 function sourceOf(provider: IAuthProvider): ConnectionSource {
   return {
-    resolve: async () => ({ settings: { ...SETTINGS }, credential: provider }),
+    resolve: async () => ({
+      settings: { ...SETTINGS },
+      credential: credentialFromDestination(provider),
+    }),
   };
 }
 

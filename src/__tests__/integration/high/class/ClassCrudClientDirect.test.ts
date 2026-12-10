@@ -142,9 +142,13 @@ describe('Class AdtClient Direct (Reference Implementation)', () => {
 
       // Create connection directly (same as in adt-clients tests)
       connection = trackConnection(
-        guardedTestConnection(config, credentialFromSapConfig(config), {
-          logger: connectionLogger,
-        }),
+        guardedTestConnection(
+          config,
+          credentialFromSapConfig(config).provider,
+          {
+            logger: connectionLogger,
+          },
+        ),
       );
 
       // connection 19 has no canRefreshToken() or getSessionState(): the

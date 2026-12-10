@@ -8,6 +8,7 @@ import {
   mock,
 } from 'node:test';
 import * as z from 'zod';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 /**
  * Failures outside a handler (the connect phase), each through a
  * real request: a provider's failure from a token endpoint stand-in, and
@@ -80,7 +81,9 @@ class TestServer extends BaseMcpServer {
       source: {
         resolve: async () => ({
           settings: await destinations.settingsFor(),
-          credential: await destinations.getProvider(),
+          credential: credentialFromDestination(
+            await destinations.getProvider(),
+          ),
         }),
       },
     });

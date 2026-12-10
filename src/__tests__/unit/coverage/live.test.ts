@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { corpusBody } from '../../helpers/adtCorpus';
 import {
@@ -84,7 +85,7 @@ beforeEach(async (t) => {
   stand = await adtStandIn();
   const connection = createAbapConnection(
     settingsOf(stand.url),
-    new BasicAuthProvider(USER, 'live-password'),
+    credentialFromDestination(new BasicAuthProvider(USER, 'live-password')),
     undefined,
     undefined,
     undefined,

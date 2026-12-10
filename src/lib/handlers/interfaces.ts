@@ -2,6 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type * as z from 'zod';
 import type { HandlerContext } from '../../handlers/interfaces.js';
 import { systemKindOf } from '../connectionFactory.js';
+import { type OutOfFlowContext, outOfFlowHandler } from '../debugger/access.js';
+import type { OwnConnectionToolName } from '../debugger/ownConnectionTools.js';
 import type { ToolListing } from '../detail/toolListing.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
@@ -246,7 +248,54 @@ export type ScriptExclusion =
  * are refused, naming each issue, and the handler does not run. The call
  * answers what the handler answers.
  */
-export function defineTool<S extends z.ZodObject, R extends ToolResultLike>(
+export function defineTool<
+  S extends z.ZodObject,
+  R extends ToolResultLike,
+  N extends string = string,
+>(
+  toolDefinition: ToolDefinition<S> & { readonly name: N },
+  handler: (context: HandlerContext, args: z.output<S>) => Promise<R>,
+  // A debugger tool outside the main flow takes `defineOutOfFlowTool`.
+  ...outOfFlow: N extends OwnConnectionToolName ? [never] : []
+): HandlerEntry<R> {
+  void outOfFlow;
+  return entryOf(toolDefinition, handler);
+}
+
+/**
+ * `defineTool` for a debugger tool outside the main flow
+ * (`DEBUGGER_OWN_CONNECTION_TOOLS`, and only those): its handler is handed
+ * the call's context without its `connection` (`OutOfFlowContext`), so it
+ * cannot read it.
+ */
+export function defineOutOfFlowTool<
+  S extends z.ZodObject,
+  R extends ToolResultLike,
+>(
+  toolDefinition: ToolDefinition<S> & { readonly name: OwnConnectionToolName },
+  handler: (context: OutOfFlowContext, args: z.output<S>) => Promise<R>,
+): HandlerEntry<R> {
+  const entry = entryOf(toolDefinition, outOfFlowHandler(handler));
+  outOfFlowCalls.add(entry.call);
+  return entry;
+}
+
+/** The calls of the entries `defineOutOfFlowTool` made: kept by an entry spread into another. */
+const outOfFlowCalls = new WeakSet<HandlerEntry['call']>();
+
+/**
+ * Whether `defineOutOfFlowTool` made `entry`: its handler is handed the
+ * call's context without the connection. A tool set's registration test
+ * holds each name in `DEBUGGER_OWN_CONNECTION_TOOLS` to it, so a listed
+ * name with no such entry — stale, or registered through a definition
+ * whose name is typed `string` — is found.
+ */
+export function definedOutOfFlow(entry: HandlerEntry): boolean {
+  return outOfFlowCalls.has(entry.call);
+}
+
+/** The entry of a tool and its handler (`defineTool`, `defineOutOfFlowTool`). */
+function entryOf<S extends z.ZodObject, R extends ToolResultLike>(
   toolDefinition: ToolDefinition<S>,
   handler: (context: HandlerContext, args: z.output<S>) => Promise<R>,
 ): HandlerEntry<R> {

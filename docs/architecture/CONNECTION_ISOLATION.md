@@ -24,11 +24,11 @@ A connection belongs to the `BaseMcpServer` instance that built it, and that ins
 
 **State is the long session's, not the user's** (26.5.1). Each instance's long session — stdio's process, an SSE connection's session, a Streamable HTTP `SessionOpen` — has a session key of its own, and every piece of caller-visible state (locks, read envelopes, the debug session, session resources, script and background runs) is stored under it. Two sessions of one technical SAP user see nothing of each other's state; a new session inherits nothing. The SAP user still identifies a connection — a script run's own connection must authenticate as the starting session's user (`script_owner_mismatch`) — but owns nothing. Global resources (`MCP_RESOURCE_DIR`) are the one exception by design: every caller who can reach the server reads, lists and discards them.
 
-Each instance has one **connection source** (`ConnectionSource`, `src/embeddable/ConnectionContext.ts`), filled by its package; per call it answers the **settings** (URL, client, authentication type, connection type -- no secret) and the **credential** (an `IAuthProvider`):
+Each instance has one **connection source** (`ConnectionSource`, `src/embeddable/ConnectionContext.ts`), filled by its package; per call it answers the **settings** (URL, client, authentication type, connection type -- no secret) and the **credential** (a `SourcedCredential`: the `IAuthProvider` one of the three sources made — `credentialFromDestination`, `credentialFromHeaders`, `credentialFromSapConfig` — the only credential the connection factory takes):
 
 | Package | Source | Settings | Credential |
 |:---|:---|:---|:---|
-| core (stdio) | `destinationSource` | `IDestinations.settingsFor(destination)` | `IDestinations.getProvider(destination, { signal })` |
+| core (stdio) | `destinationSource` | `IDestinations.settingsFor(destination)` | `IDestinations.getProvider(destination, { signal })`, as `credentialFromDestination` |
 | http, sse | `headerSource` (`@mcp-abap-adt/lib/http-transport`) | `x-sap-url`, `x-sap-client` | built from `x-sap-jwt-token`, or `x-sap-login` and `x-sap-password`, owned by that request (http) or connection (sse) |
 | an embedder | `{ kind: 'injected', connection }` | — | the consumer's connection, used as given |
 

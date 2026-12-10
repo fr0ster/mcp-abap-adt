@@ -33,6 +33,7 @@ import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IHttpApplication } from '../../../embeddable/IHttpApplication';
 import { activeTools } from '../../../lib/activeTools';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import {
@@ -215,7 +216,9 @@ const SERVERS: Record<string, () => Promise<Served>> = {
   embedded: async () => {
     const connection = createAbapConnection(
       settings(),
-      new BasicAuthProvider('CANCEL_USER', 'cancel-password'),
+      credentialFromDestination(
+        new BasicAuthProvider('CANCEL_USER', 'cancel-password'),
+      ),
     );
     // A consumer's connection comes connected.
     await connection.connect();

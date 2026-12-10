@@ -8,6 +8,7 @@
  * Runs in the unit suite on a fake runner child (`runHarness.ts`) and fake
  * connections; nothing leaves the process.
  */
+
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -22,6 +23,7 @@ import { refusalOf } from '../../../lib/access/listedAccessChecks';
 import { adtSystemKey } from '../../../lib/adtHeaders/systemKey';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import {
@@ -95,7 +97,7 @@ describe('exporterCaller', () => {
     };
     const built = createAbapConnection(
       settings,
-      new BasicAuthProvider('user', 'secret'),
+      credentialFromDestination(new BasicAuthProvider('user', 'secret')),
       null,
       undefined,
       undefined,

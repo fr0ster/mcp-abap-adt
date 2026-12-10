@@ -22,6 +22,7 @@ import {
 } from '../../../../compact-readonly-entries/src/group';
 import { notATableType } from '../../../lib/adtTypeCode';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import type { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
 import { ReadOnlyHandlersGroup } from '../../../lib/handlers/groups/ReadOnlyHandlersGroup';
@@ -237,7 +238,9 @@ describe('registered on a plain McpServer', () => {
         stateSystemKind();
         const connection = createAbapConnection(
           { url: standIn.url, client: '100', authType: 'basic' },
-          new BasicAuthProvider('LONG_USER', 'long-password'),
+          credentialFromDestination(
+            new BasicAuthProvider('LONG_USER', 'long-password'),
+          ),
         );
         const asked: string[] = [];
         const context: HandlerContext = {

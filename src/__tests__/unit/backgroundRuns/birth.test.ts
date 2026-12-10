@@ -14,6 +14,7 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { closeInstance } from '../../../lib/instanceClose';
 import { ownedConnections } from '../../../lib/ownedConnections';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
@@ -64,7 +65,9 @@ async function embedder(factory: () => Promise<IAbapConnection>) {
   );
   const built = createAbapConnection(
     { url: standIn.url, client: '100', authType: 'basic' },
-    new BasicAuthProvider('EMBEDDED_USER', 'embedded-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('EMBEDDED_USER', 'embedded-password'),
+    ),
   );
   await built.connect();
   // Not the factory's own object: the host's factory alone gives a fresh one.

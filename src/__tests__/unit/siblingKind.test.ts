@@ -20,6 +20,7 @@ import {
   createAbapConnection,
   systemKindOf,
 } from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { openFreshConnection } from '../../lib/packageSessions';
 
 const previous = process.env.SAP_SYSTEM_TYPE;
@@ -74,7 +75,10 @@ for (const [built, now, connector] of [
         'user',
         'secret',
       ) as IAuthProvider;
-      const main = createAbapConnection(settings, credential);
+      const main = createAbapConnection(
+        settings,
+        credentialFromDestination(credential),
+      );
       sendNothing(main);
       process.env.SAP_SYSTEM_TYPE = now;
       const sibling = await openFreshConnection(main, undefined as never);
@@ -89,7 +93,9 @@ it('opened with SAP_SYSTEM_TYPE gone: still the recorded kind, not refused', asy
   process.env.SAP_SYSTEM_TYPE = 'cloud';
   const main = createAbapConnection(
     settings,
-    new BasicAuthProvider('user', 'secret') as IAuthProvider,
+    credentialFromDestination(
+      new BasicAuthProvider('user', 'secret') as IAuthProvider,
+    ),
   );
   sendNothing(main);
   delete process.env.SAP_SYSTEM_TYPE;

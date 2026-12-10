@@ -22,6 +22,7 @@ import { format } from 'node:util';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { createAbapConnection } from '../../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../../lib/credentialSources';
 import { liveDebugPorts } from '../../../../lib/debugger/ports';
 import type { HandlerContext } from '../../../../lib/handlers/interfaces';
 import {
@@ -229,7 +230,9 @@ describe('a debugger connection', () => {
     const settings = settingsFor(stand.standIn.url, 'LEFT_USER');
     const origin = createAbapConnection(
       settings,
-      new BasicAuthProvider('LEFT_USER', 'left-password'),
+      credentialFromDestination(
+        new BasicAuthProvider('LEFT_USER', 'left-password'),
+      ),
     );
     await (origin as unknown as { connect(): Promise<void> }).connect();
     own(origin, { role: 'built' });

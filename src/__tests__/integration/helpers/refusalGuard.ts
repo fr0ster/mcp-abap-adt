@@ -34,6 +34,7 @@ import {
   createAbapConnection,
   systemKindOf,
 } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { markerExists, writeMarker } from '../coverageReport/reportFormat';
@@ -253,7 +254,7 @@ export function guardedTestConnection(
   refuseAfterMarker('a connection');
   const built = createAbapConnection(
     settings,
-    credential,
+    credentialFromDestination(credential),
     options.logger,
     undefined,
     options.session,
@@ -263,7 +264,7 @@ export function guardedTestConnection(
   return refusalGuardedConnection(built, () =>
     createAbapConnection(
       settings,
-      credential,
+      credentialFromDestination(credential),
       options.logger,
       undefined,
       undefined,

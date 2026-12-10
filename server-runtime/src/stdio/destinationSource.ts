@@ -28,6 +28,7 @@ import type {
 } from '@mcp-abap-adt/connection';
 import {
   type ConnectionSource,
+  credentialFromDestination,
   raceRequestSignal,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { IDestinations } from './auth/IAuthBrokerFactory.js';
@@ -52,9 +53,11 @@ export function destinationSource(
         destinations.settingsFor(destination),
         signal,
       );
-      const credential = await raceRequestSignal(
-        destinations.getProvider(destination, { signal }),
-        signal,
+      const credential = credentialFromDestination(
+        await raceRequestSignal(
+          destinations.getProvider(destination, { signal }),
+          signal,
+        ),
       );
       const systemContext =
         destinations.systemContextFor === undefined

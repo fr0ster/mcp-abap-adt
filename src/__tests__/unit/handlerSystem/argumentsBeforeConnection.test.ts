@@ -19,6 +19,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CompactReadOnlyHandlersGroup } from '../../../../compact-readonly-entries/src/group';
 import type { SystemAction } from '../../../lib/compact';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import * as packageSessions from '../../../lib/packageSessions';
 import { adtStandIn } from '../../helpers/adtStandIn';
@@ -168,7 +169,9 @@ describe('HandlerSystem registered on a plain McpServer', () => {
         stateSystemKind();
         const connection = createAbapConnection(
           { url: standIn.url, client: '100', authType: 'basic' },
-          new BasicAuthProvider('LONG_USER', 'long-password'),
+          credentialFromDestination(
+            new BasicAuthProvider('LONG_USER', 'long-password'),
+          ),
         );
         const asked: string[] = [];
         const context: HandlerContext = {

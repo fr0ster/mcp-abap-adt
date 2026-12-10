@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [26.5.14] - 2026-12-10
+
+### Changed
+
+- **Two rules move from source scans to the compiler.**
+  - **Out-of-flow debugger tools never read the call's connection.** The tools that run on their own debugger connection take an `OutOfFlowContext`, which has no `connection` and no `recordedFrom`, in the type and on the object. They are registered through `defineOutOfFlowTool`. `defineTool` refuses their names, and a test checks that every listed tool is registered out of the flow. This replaces the `debuggerOwnConnection` scan.
+  - **The connection factory takes only a credential from an approved producer.** `createAbapConnection` and the connection records take a `SourcedCredential`. It is made only by `credentialFromSapConfig`, `credentialFromHeaders`, `credentialFromDestination` and the held credential. The connection is handed the same provider object as before. The type guarantees the producer, not which destination a credential belongs to: that stays the caller's. Importing `@mcp-abap-adt/auth-providers` outside the credential sources is refused by Biome. This replaces the `providerSources` scan.
+  - **Kept as a scan:** `noDerivationFromAuthorization`. A brand cannot hold its rule, because the system kind is stated from strings.
+- **Two guards of settled moves are removed:** `abapGit/hostAgnostic` and `packages/coreModulesOutOfLib`.
+- **Migrating:**
+  - **`ResolvedConnection.credential`** (`@mcp-abap-adt/lib/embeddable`) is now a `SourcedCredential`.
+    - A `ConnectionSource` of your own answers `credential: credentialFromDestination(provider)`.
+    - Code that read it as a provider reads `.provider`.
+  - **The debugger helpers** (`@mcp-abap-adt/lib/debugger`):
+    - `requireDebugger` and `debugBatchRecorder` take an `OutOfFlowContext`: pass `outOfFlowContext(context)`.
+    - The other helpers take a `ContextWithoutConnection`, which a `HandlerContext` still satisfies.
+  - **`defineTool`:**
+    - It has a third generic, defaulted to `string`. Two explicit generics still compile.
+    - A listed debugger name is refused. A definition widened to a plain `ToolDefinition` is not refused, because the shipped definitions are `as const`.
+  - **New exports:**
+    - `defineOutOfFlowTool` and `definedOutOfFlow`;
+    - `OutOfFlowContext`, `ContextWithoutConnection`, `outOfFlowContext` and `outOfFlowHandler`;
+    - `SourcedCredential` and `credentialFromDestination`.
+  - See "Migrating (after 26.5.13)" in `src/embeddable/docs/ARCHITECTURE.md`.
+
 ## [26.5.13] - 2026-12-10
 
 ### Fixed

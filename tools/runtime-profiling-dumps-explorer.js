@@ -16,7 +16,10 @@ const {
 } = require('./readings.js');
 const { XMLParser } = require('fast-xml-parser');
 const { createAbapConnection } = require('../dist/lib/connectionFactory.js');
-const { credentialFromSapConfig } = require('../dist/lib/credentialSources.js');
+const {
+  credentialFromDestination,
+  credentialFromSapConfig,
+} = require('../dist/lib/credentialSources.js');
 const {
   isAlreadyExistsError: takenNameRefused,
 } = require('../dist/lib/utils.js');
@@ -326,7 +329,10 @@ async function buildConnectionConfigFromMcpDestination(destination, logger) {
 
   logger.info(`Using auth broker path: ${resolvedAuthBrokerPath}`);
   const settings = await factory.settingsFor(destination);
-  const credential = await factory.getProvider(destination);
+  // The broker's answer as a sourced credential: the factory takes no other.
+  const credential = credentialFromDestination(
+    await factory.getProvider(destination),
+  );
   return { settings, credential };
 }
 

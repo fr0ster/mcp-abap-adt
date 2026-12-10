@@ -94,6 +94,7 @@ and the GritQL plugins under `tools/biome/` — never from a pattern over text:
 | Rule | Refused | Where |
 |---|---|---|
 | No timers module | an import, `require` or `import()` of `timers`, `node:timers` or their `/promises` forms (the fake-time helper counts only the globals it wraps) | production |
+| Credentials built by their sources | an import of `@mcp-abap-adt/auth-providers` (a type-only one too) | production but the credential sources and the broker's handlers: `src/lib/credentialSources.ts`, `src/lib/auth`, `server-runtime/src/stdio/auth` |
 | Listing writers | an import of `detail/complete` or `detail/tsvCells` from outside `src/lib/detail`, an inline type import of either too (`detailImportType.grit`); a string naming `incomplete_answer`, the guard they replaced (`noIncompleteAnswer.grit`) | `src`, `compact-readonly-entries`, `compact-modify`, `server-runtime`, outside `__tests__` (typechecks included) |
 | Minified answers | `JSON.stringify` with a third argument (`indentedStringify.grit`) | production but `scripts/list-tools.ts` and the two hand-run explorers in `tools/` |
 | `McpError` | the identifier anywhere (`mcpError.grit`); in `src/lib/utils.ts` anywhere but its `export … from` re-export (`mcpErrorReexportOnly.grit`) | `src` outside `__tests__` (typechecks and declarations included), `src/lib/prompts/refusals.ts` aside |
@@ -102,6 +103,16 @@ and the GritQL plugins under `tools/biome/` — never from a pattern over text:
 | Live launches | `child_process`, the MCP SDK client module, `StdioClientTransport` imported or read off a namespace import, `startChild` (`liveLaunch.grit`) | `src/__tests__/integration`, `admin`, `testers/hardMode.ts` aside |
 | No SDK `Client` | an import of the SDK's `Client` (it arms a request timer) | `testers/hardMode.ts`, `helpers/pinServer.ts` |
 | Live skips | a `testSkip` call or a string saying it skips (`liveSkipLogged.grit`), `skipRunningTest` in a hook (`liveSkipInHook.grit`) | `src/__tests__/integration`, `admin`; `helpers/runningTest.ts` aside for the first |
+
+## Rules the types hold
+
+What the type checker can verify is a type, checked by `tsc` in `npm run build` and
+`npm run test:check`, not a scan of the sources.
+
+| Rule | The type | Refused at compile time |
+|---|---|---|
+| A debugger tool outside the main flow never reads the call's connection | `OutOfFlowContext` (`src/lib/debugger/access.ts`): the call's context without `connection` and `recordedFrom` (a recorded call's own context, which holds the connection) — absent from the type and, by `outOfFlowContext`, from the object; the call's own context stays behind a module-private symbol, read only by `requireDebugger` and `debugBatchRecorder`. Such a tool is registered with `defineOutOfFlowTool`, typed to `OwnConnectionToolName` (`DEBUGGER_OWN_CONNECTION_TOOLS`) | `context.connection` and `context.recordedFrom` in such a handler or in any helper it is handed to; `defineTool` with a listed literal name; `defineOutOfFlowTool` with a name not listed (`unit/debugger/defineTool.test.ts` keeps each as `@ts-expect-error`). Its limit: `defineTool` reads a literal name only — a definition typed as a plain `ToolDefinition` passes; the shipped definitions are `as const`, and `unit/debugger/outOfFlowRegistrations.test.ts` checks at run time that each listed name is registered through `defineOutOfFlowTool` and each so registered is listed |
+| A credential reaches the connection factory only through an approved producer | `SourcedCredential` (`src/lib/credentialSources.ts`): nominal, made only by `credentialFromSapConfig`, `credentialFromHeaders`, `credentialFromDestination` (the broker's `getProvider` answer) and, for a held connection, `heldCredential` over a `CurrentCredential` that takes only sourced ones. `createAbapConnection`, `ResolvedConnection.credential` and the factory's sibling record take it. It guarantees the producer, not the provenance: `credentialFromDestination` takes any `IAuthProvider`, and which destination or request a credential belongs to stays the caller's to keep right | any `IAuthProvider` that went through no producer, handed to the connection factory, a `ConnectionSource`'s answer or `CurrentCredential` |
 
 ## The test infrastructure: no `any`
 

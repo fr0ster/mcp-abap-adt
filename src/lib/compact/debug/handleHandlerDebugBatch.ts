@@ -9,13 +9,13 @@ import * as z from 'zod';
 
 import { asksNumbers } from '../../batch/batchTools';
 import { answersOf, beginDebugBatch, endDebugBatch } from '../../batch/tools';
+import type { OutOfFlowContext } from '../../debugger/access';
 import {
   type DescriptionParts,
   pairsPurpose,
   stateHandleAnswered,
   toolDescription,
 } from '../../description/index';
-import type { HandlerContext } from '../../handlers/index';
 import { listedValues } from '../../handlers/listedValues';
 import { NUMBER_WITHOUT_ANSWERS_WORDS } from '../batch/handleHandlerBatch';
 import { textsOf } from '../memberTexts';
@@ -107,7 +107,7 @@ export const TOOL_DEFINITION = {
 type DebugBatchArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 export async function handleHandlerDebugBatch(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: DebugBatchArgs,
 ) {
   if (args.action !== 'answers' && asksNumbers(args)) {

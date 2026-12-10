@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { OutOfFlowContext } from '../../debugger/access';
 import {
   SETTINGS_OBJECT,
   settingsFromArgs,
@@ -9,7 +10,6 @@ import {
   pairsPurpose,
   toolDescription,
 } from '../../description/index';
-import type { HandlerContext } from '../../handlers/index';
 import { listedValues } from '../../handlers/listedValues';
 import { DETAIL_SHAPE } from '../../strategies/detail';
 import { either, listed } from '../memberTexts';
@@ -249,7 +249,7 @@ export const TOOL_DEFINITION = {
 type Args = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 export async function handleHandlerDebugSession(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: Args,
 ) {
   const op = args.operation;

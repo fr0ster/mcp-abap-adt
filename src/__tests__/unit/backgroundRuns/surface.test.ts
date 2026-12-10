@@ -37,6 +37,7 @@ import { compactAbapGitEntries } from '../../../lib/compact/abapGit/group';
 import { compactDebugEntries } from '../../../lib/compact/debug/group';
 import type { HandlerSet } from '../../../lib/config/IServerConfig';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { AbapGitHandlersGroup } from '../../../lib/handlers/groups/AbapGitHandlersGroup';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
@@ -98,7 +99,9 @@ describe('an embedder', () => {
     );
     const built = createAbapConnection(
       { url: standIn.url, client: '100', authType: 'basic' },
-      new BasicAuthProvider('EMBEDDED_USER', 'embedded-password'),
+      credentialFromDestination(
+        new BasicAuthProvider('EMBEDDED_USER', 'embedded-password'),
+      ),
     );
     await built.connect();
     const strategy = new InMemoryBackgroundRuns({ prefix: 'replica-1.' });
@@ -141,7 +144,9 @@ describe('an embedder', () => {
     const standIn = await adtStandIn();
     const built = createAbapConnection(
       { url: standIn.url, client: '100', authType: 'basic' },
-      new BasicAuthProvider('EMBEDDED_USER', 'embedded-password'),
+      credentialFromDestination(
+        new BasicAuthProvider('EMBEDDED_USER', 'embedded-password'),
+      ),
     );
     standIn.body(
       (r) => r.url.startsWith('/sap/bc/adt/core/http/systeminformation'),
@@ -234,7 +239,9 @@ describe('a group registered on its own (no server instance, no strategy)', () =
 const unconnected = () =>
   createAbapConnection(
     { url: 'http://127.0.0.1:9', client: '100', authType: 'basic' },
-    new BasicAuthProvider('LIST_USER', 'list-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('LIST_USER', 'list-password'),
+    ),
   );
 
 describe('where the background-run tools are served: beside the run tools and the long reads', () => {

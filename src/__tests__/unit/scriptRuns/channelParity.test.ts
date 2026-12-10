@@ -32,6 +32,7 @@ import { refusalOf } from '../../../lib/access/listedAccessChecks';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { JsonObject } from '../../../lib/json';
@@ -671,7 +672,7 @@ describe('connection identity is not ownership', () => {
   function libBuilt(): IAbapConnection {
     const built = createAbapConnection(
       { url: 'https://example.com', client: '100', authType: 'basic' },
-      new BasicAuthProvider('user', 'secret'),
+      credentialFromDestination(new BasicAuthProvider('user', 'secret')),
       null,
       undefined,
       undefined,

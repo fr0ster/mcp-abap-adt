@@ -51,6 +51,7 @@ import type {
 } from '../../lib/backgroundRuns/contract';
 import { InstanceBatch } from '../../lib/batch/InstanceBatch';
 import { InstanceEnvelopes } from '../../lib/batch/InstanceEnvelopes';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import type { ToolArgs } from '../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
@@ -315,7 +316,12 @@ class PinMcpServer extends BaseMcpServer {
           }
         : {
             kind: 'built',
-            source: { resolve: async () => source },
+            source: {
+              resolve: async () => ({
+                ...source,
+                credential: credentialFromDestination(source.credential),
+              }),
+            },
             destination: PIN_DESTINATION,
           },
     );

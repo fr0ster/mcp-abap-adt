@@ -22,6 +22,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { runPhase, withSequentialFallback } from '../../../lib/batch/phases';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -92,7 +93,12 @@ class StandServer extends BaseMcpServer {
     stateSystemKind();
     this.setConnectionContext({
       kind: 'built',
-      source: { resolve: async () => this.source },
+      source: {
+        resolve: async () => ({
+          ...this.source,
+          credential: credentialFromDestination(this.source.credential),
+        }),
+      },
     });
     this.registerHandlers(
       new CompositeHandlersRegistry([

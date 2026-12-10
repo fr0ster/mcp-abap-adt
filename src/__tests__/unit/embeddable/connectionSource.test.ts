@@ -23,7 +23,6 @@ import {
   type SapConfig,
 } from '@mcp-abap-adt/connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
-
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type {
   ConnectionContext,
@@ -31,6 +30,7 @@ import type {
 } from '../../../embeddable/ConnectionContext';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import * as connectionFactory from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { presented } from '../../helpers/presented';
 import { stateSystemKind } from '../../helpers/systemKind';
@@ -119,7 +119,7 @@ describe("'built': the source resolves, the connection is built from its answer"
     const credential = provider();
     const resolve = mock.fn(async (_signal: AbortSignal) => ({
       settings: SETTINGS,
-      credential,
+      credential: credentialFromDestination(credential),
     }));
     const source: ConnectionSource = { resolve };
     const server = new TestServer();

@@ -3,6 +3,57 @@ import type { HandlerContext } from '../../handlers/interfaces';
 import type { DebuggerInstance } from './DebuggerInstance';
 import type { DebuggingMode } from './DebugSession';
 
+/** Only this module reaches the call's own context behind an out-of-flow one. */
+const call: unique symbol = Symbol('the call behind an out-of-flow context');
+
+/**
+ * A call's context without its connection: what a helper that never reads it
+ * takes. `recordedFrom` goes too — a recorded call's own context, a whole
+ * `HandlerContext` whose `connection` is the call's.
+ */
+export type ContextWithoutConnection = Omit<
+  HandlerContext,
+  'connection' | 'recordedFrom'
+>;
+
+/**
+ * The context a debugger tool outside the main flow
+ * (`DEBUGGER_OWN_CONNECTION_TOOLS`) is handed: the call's context without
+ * `connection` and `recordedFrom`. Neither is in its type — reading
+ * `context.connection` or `context.recordedFrom` does not compile — and
+ * neither is on the object (`outOfFlowContext` leaves them out). The call's
+ * own context stays behind a module-private symbol, for this module alone:
+ * `requireDebugger` binds the debug sessions to it (or to the context a
+ * recorded call came from; they open their own connections from it) and
+ * `debugBatchRecorder` hands on the recorder a recorded call is given as its
+ * connection. What this does not hold: a definition typed as a plain
+ * `ToolDefinition` (its name a `string`) passes `defineTool`'s refusal of
+ * a listed name — the shipped definitions are `as const`, their names
+ * literals; the registration test checks each listed name is registered
+ * out of the flow.
+ */
+export type OutOfFlowContext = ContextWithoutConnection & {
+  readonly [call]: HandlerContext;
+};
+
+/** The out-of-flow context of a call: its context, its connection and `recordedFrom` left out. */
+export function outOfFlowContext(context: HandlerContext): OutOfFlowContext {
+  const { connection, recordedFrom, ...rest } = context;
+  void connection;
+  void recordedFrom;
+  return { ...rest, [call]: context };
+}
+
+/**
+ * A debugger tool's handler outside the main flow, registered as an ordinary
+ * one: each call hands it the out-of-flow context of the call's context.
+ */
+export function outOfFlowHandler<A, R>(
+  handler: (context: OutOfFlowContext, args: A) => Promise<R>,
+): (context: HandlerContext, args: A) => Promise<R> {
+  return (context, args) => handler(outOfFlowContext(context), args);
+}
+
 /**
  * create: a starting tool — nothing of ours refuses it; SAP's answer to a
  * listener of the same user (see `ids.ts`) reaches the model as it is.
@@ -10,17 +61,17 @@ import type { DebuggingMode } from './DebugSession';
  * sessions are bound to this call's context.
  */
 export function requireDebugger(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: { state_handle: string },
   mode: 'use',
 ): DebuggerInstance;
 export function requireDebugger(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: object,
   mode: { create: 'abap' | 'amdp' },
 ): DebuggerInstance;
 export function requireDebugger(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: { state_handle?: string | undefined },
   mode: { create: 'abap' | 'amdp' } | 'use',
 ): DebuggerInstance {
@@ -30,7 +81,8 @@ export function requireDebugger(
   if (mode === 'use') context.state.check(args.state_handle);
   const instance = context.debugger();
   // A recorded call binds its own context, never its recorder.
-  const origin = context.recordedFrom ?? context;
+  const own = context[call];
+  const origin = own.recordedFrom ?? own;
   instance.abap.bind(origin);
   instance.amdp.bind(origin);
   return instance;
@@ -41,8 +93,8 @@ export function requireDebugger(
  * with; refused in its words where the server serves no debugging.
  */
 export function debugState(
-  context: HandlerContext,
-): NonNullable<HandlerContext['state']> {
+  context: ContextWithoutConnection,
+): NonNullable<ContextWithoutConnection['state']> {
   if (!context.state) throw new Error('debugging is not served by this server');
   return context.state;
 }
@@ -59,7 +111,7 @@ export type DebugExtra = Readonly<Record<string, string | undefined>>;
  * something (a start that could not undo everything) — the model stops it
  * with this handle. Nothing held: nothing to answer.
  */
-export function heldStateHandle(context: HandlerContext): DebugExtra {
+export function heldStateHandle(context: ContextWithoutConnection): DebugExtra {
   return context.state?.holdsState()
     ? { state_handle: context.state.handle }
     : {};
@@ -75,7 +127,7 @@ export type StartedExtra = {
   readonly request_user?: string | undefined;
 };
 
-export function startedExtra(context: HandlerContext): StartedExtra {
+export function startedExtra(context: ContextWithoutConnection): StartedExtra {
   const { debugger: debuggerOf, state } = context;
   if (debuggerOf === undefined || state === undefined) {
     throw new Error('A started debug session has no debugger or state here');
@@ -99,9 +151,11 @@ export function startedExtra(context: HandlerContext): StartedExtra {
  * connection. `undefined` outside the debugger batch.
  */
 export function debugBatchRecorder(
-  context: HandlerContext,
+  context: OutOfFlowContext,
 ): IAbapConnection | undefined {
-  return context.batch?.mode() === 'debugger' ? context.connection : undefined;
+  return context.batch?.mode() === 'debugger'
+    ? context[call].connection
+    : undefined;
 }
 
 /**
@@ -109,7 +163,7 @@ export function debugBatchRecorder(
  * more, the kept answers of a debugger batch go with it, so the state's
  * handle ends with the stop. A communication batch's answers stay.
  */
-export function endDebugBatchAnswers(context: HandlerContext): void {
+export function endDebugBatchAnswers(context: ContextWithoutConnection): void {
   const held = context.debugger?.();
   if (held === undefined || held.holdsState()) return;
   context.batch?.dropDebuggerAnswers();

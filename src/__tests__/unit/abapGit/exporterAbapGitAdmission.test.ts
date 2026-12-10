@@ -37,6 +37,7 @@ import type {
 } from '../../../lib/access/accessChecks';
 import { notifyConnectionResetListeners } from '../../../lib/connectionEvents';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
 import {
   HandlerExporter,
@@ -97,7 +98,9 @@ type Connection = ReturnType<typeof createAbapConnection>;
 async function connectionTo(stand: AdtStandIn): Promise<Connection> {
   const connection = createAbapConnection(
     { url: stand.url, client: '100', authType: 'basic' },
-    new BasicAuthProvider('SAP_USER', 'sap-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('SAP_USER', 'sap-password'),
+    ),
     undefined,
     undefined,
     undefined,

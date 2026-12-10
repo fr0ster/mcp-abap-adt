@@ -15,6 +15,7 @@ import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
@@ -39,7 +40,7 @@ async function connectionAnswering(
 ): Promise<{ connection: IAbapConnection; end: () => Promise<void> }> {
   const built = createAbapConnection(
     { url: standIn.url, client: '100', authType: 'basic' },
-    new BasicAuthProvider(USER, 'embedded-password'),
+    credentialFromDestination(new BasicAuthProvider(USER, 'embedded-password')),
   );
   await built.connect();
   const connection = new Proxy(built, {

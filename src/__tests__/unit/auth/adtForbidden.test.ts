@@ -16,6 +16,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { defaultSystemContextResolver } from '../../../lib/requestSystemResolution';
 import { adtStandIn } from '../../helpers/adtStandIn';
@@ -138,7 +139,7 @@ describe('a 403 with an ADT exception body', () => {
         authType: 'basic',
         username: 'FORBIDDEN_USER',
       },
-      provider,
+      credentialFromDestination(provider),
     );
     await connection.connect();
     standIn.answer(

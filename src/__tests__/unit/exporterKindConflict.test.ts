@@ -11,6 +11,7 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import * as z from 'zod';
 import { createAbapConnection } from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { ReadOnlyHandlersGroup } from '../../lib/handlers/groups/ReadOnlyHandlersGroup';
 import { HandlerExporter } from '../../lib/handlers/HandlerExporter';
 import type {
@@ -53,7 +54,7 @@ afterEach(() => mock.restoreAll());
 function call(exporterKind: 'onprem' | 'cloud' | undefined) {
   const connection = createAbapConnection(
     SETTINGS,
-    new BasicAuthProvider('user', 'secret'),
+    credentialFromDestination(new BasicAuthProvider('user', 'secret')),
     null,
     undefined,
     undefined,

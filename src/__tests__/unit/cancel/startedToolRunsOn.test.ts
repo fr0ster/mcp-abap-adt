@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import * as z from 'zod';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { assertMatchObject } from '../../helpers/assertions';
 /**
  * A started tool runs to its end: a tool call cannot be cancelled. A
@@ -215,7 +216,9 @@ describe('no request of a started tool carries a signal', () => {
     const owner = requestOwner(
       createAbapConnection(
         settings(),
-        new BasicAuthProvider('SIGNAL_USER', 'signal-password'),
+        credentialFromDestination(
+          new BasicAuthProvider('SIGNAL_USER', 'signal-password'),
+        ),
       ),
     );
     const seen: Array<{ on: unknown; options: IAbapRequestOptions }> = [];
@@ -278,7 +281,9 @@ describe('no request of a started tool carries a signal', () => {
     process.env.SAP_SYSTEM_TYPE = 'onprem';
     const connection = createAbapConnection(
       settings(),
-      new BasicAuthProvider('SIGNAL_USER', 'signal-password'),
+      credentialFromDestination(
+        new BasicAuthProvider('SIGNAL_USER', 'signal-password'),
+      ),
     );
     await connection.connect();
     const real = connection.makeAdtRequest.bind(connection);

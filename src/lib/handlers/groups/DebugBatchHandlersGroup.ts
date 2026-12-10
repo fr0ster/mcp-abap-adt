@@ -21,6 +21,7 @@ import {
 import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
+  defineOutOfFlowTool,
   defineTool,
   type HandlerContext,
   type HandlerEntry,
@@ -31,10 +32,10 @@ export function debugBatchToolEntries(): HandlerEntry[] {
   return excludedFromScripts('debugger', [
     // Starts the instance's debugger batch recording.
     {
-      ...defineTool(DebugBatchBegin_Tool, handleDebugBatchBegin),
+      ...defineOutOfFlowTool(DebugBatchBegin_Tool, handleDebugBatchBegin),
       createsState: true,
     },
-    defineTool(DebugBatchEnd_Tool, handleDebugBatchEnd),
+    defineOutOfFlowTool(DebugBatchEnd_Tool, handleDebugBatchEnd),
     {
       ...defineTool(DebugBatchAnswers_Tool, handleDebugBatchAnswers),
       connectionless: true as const,

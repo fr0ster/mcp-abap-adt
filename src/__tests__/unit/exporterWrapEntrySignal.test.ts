@@ -12,6 +12,7 @@ import type { SapConfig } from '@mcp-abap-adt/connection';
 import * as z from 'zod';
 import * as packageReader from '../../lib/access/packageReader';
 import { createAbapConnection } from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { HighLevelHandlersGroup } from '../../lib/handlers/groups/HighLevelHandlersGroup';
 import { HandlerExporter } from '../../lib/handlers/HandlerExporter';
 import type {
@@ -52,7 +53,7 @@ const ARGS = { package_name: 'ZPKG' } as never;
 function contextOf(): HandlerContext {
   const connection = createAbapConnection(
     SETTINGS,
-    new BasicAuthProvider('user', 'secret'),
+    credentialFromDestination(new BasicAuthProvider('user', 'secret')),
     null,
     undefined,
     undefined,

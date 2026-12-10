@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { OutOfFlowContext } from '../../../lib/debugger/access';
 import {
   debugState,
   endDebugBatchAnswers,
@@ -8,7 +9,6 @@ import { debugAnswer } from '../../../lib/debugger/answer';
 import { STATE_HANDLE_PROPERTY } from '../../../lib/debugger/schemas';
 import { purpose, toolDescription } from '../../../lib/description';
 import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
-import type { HandlerContext } from '../../interfaces';
 
 export const TOOL_DEFINITION = {
   name: 'AmdpDebugStop',
@@ -23,7 +23,7 @@ export const TOOL_DEFINITION = {
 } as const;
 
 export async function handleAmdpDebugStop(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: z.output<typeof TOOL_DEFINITION.inputSchema>,
 ) {
   return debugAnswer(

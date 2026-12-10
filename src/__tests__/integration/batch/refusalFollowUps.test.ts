@@ -89,8 +89,12 @@ import { handleDebugStartListener } from '../../../handlers/debugger/debug/handl
 import { handleDebugStop } from '../../../handlers/debugger/debug/handleDebugStop';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import { createAbapConnection } from '../../../lib/connectionFactory';
-import { credentialFromSapConfig } from '../../../lib/credentialSources';
+import {
+  credentialFromDestination,
+  credentialFromSapConfig,
+} from '../../../lib/credentialSources';
 import { AmdpSession } from '../../../lib/debugger/AmdpSession';
+import { outOfFlowHandler } from '../../../lib/debugger/access';
 import { DebuggerInstance } from '../../../lib/debugger/DebuggerInstance';
 import { DebugSession } from '../../../lib/debugger/DebugSession';
 import {
@@ -291,7 +295,7 @@ async function basicTarget(
   }
   return {
     settings,
-    real: credentialFromSapConfig(settings),
+    real: credentialFromSapConfig(settings).provider,
     username: settings.username,
   };
 }
@@ -317,7 +321,7 @@ async function logOffFromOutside(
 ): Promise<string> {
   const outside = createAbapConnection(
     settings,
-    real,
+    credentialFromDestination(real),
     null,
     undefined,
     cookies,
@@ -336,7 +340,11 @@ async function logOnOnce(
   settings: SapConfig,
   real: IAuthProvider,
 ): Promise<string> {
-  const connection = createAbapConnection(settings, real, null);
+  const connection = createAbapConnection(
+    settings,
+    credentialFromDestination(real),
+    null,
+  );
   try {
     await connection.connect();
     await readSystemInformation(connection);
@@ -353,8 +361,16 @@ async function logOnOnce(
 async function logoffAfterRefusalOn(kind: Kind): Promise<void> {
   const { settings, real, username } = await basicTarget(kind);
   const credential = new SwitchableCredential(real, username);
-  const live = createAbapConnection(settings, credential, null);
-  const refused = createAbapConnection(settings, credential, null);
+  const live = createAbapConnection(
+    settings,
+    credentialFromDestination(credential),
+    null,
+  );
+  const refused = createAbapConnection(
+    settings,
+    credentialFromDestination(credential),
+    null,
+  );
   let failure: unknown;
   try {
     await live.connect();
@@ -504,7 +520,11 @@ async function secondStopListenerOn(kind: Kind, testCase: any): Promise<void> {
   const credential = new SwitchableCredential(real, username);
   const logger = createTestLogger('refusal-follow-ups-debugger');
 
-  const base = createAbapConnection(settings, credential, null);
+  const base = createAbapConnection(
+    settings,
+    credentialFromDestination(credential),
+    null,
+  );
   const observer = new Observer();
   const live = liveDebugPorts();
   const state = new InstanceState({ logger: stderrStateLogger });
@@ -550,11 +570,15 @@ async function secondStopListenerOn(kind: Kind, testCase: any): Promise<void> {
     const source = String(read.json?.source ?? read.text);
     const stopLine = lineOfText(source, STOP_TEXT, className);
 
-    const started = await local(handleDebugStartListener, ctx, {
-      breakpoints: [
-        { object_type: 'CLAS', object_name: className, line: stopLine },
-      ],
-    });
+    const started = await local(
+      outOfFlowHandler(handleDebugStartListener),
+      ctx,
+      {
+        breakpoints: [
+          { object_type: 'CLAS', object_name: className, line: stopLine },
+        ],
+      },
+    );
     if (typeof started.json?.state_handle === 'string')
       handle = started.json.state_handle;
     say(kind, 'start', {
@@ -620,7 +644,7 @@ async function secondStopListenerOn(kind: Kind, testCase: any): Promise<void> {
       }
     };
 
-    const stopped = await local(handleDebugStop, ctx, {
+    const stopped = await local(outOfFlowHandler(handleDebugStop), ctx, {
       state_handle: handle,
     });
     observer.onStop = undefined;
@@ -676,7 +700,7 @@ async function secondStopListenerOn(kind: Kind, testCase: any): Promise<void> {
     credential.useConfiguredPassword();
     try {
       if (ctx !== undefined && handle !== undefined && dbg.holdsState()) {
-        const again = await local(handleDebugStop, ctx, {
+        const again = await local(outOfFlowHandler(handleDebugStop), ctx, {
           state_handle: handle,
         });
         say(kind, 'DebugStop in cleanup', again.text.slice(0, 800));

@@ -28,6 +28,7 @@ import {
   type StartedConnection,
 } from '../../../embeddable/BaseMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { LeftoverSessionHandlersGroup } from '../../../lib/handlers/groups/LeftoverSessionHandlersGroup';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
@@ -74,7 +75,12 @@ class StandServer extends BaseMcpServer {
   use(source: { settings: SapConfig; credential: IAuthProvider }): void {
     this.setConnectionContext({
       kind: 'built',
-      source: { resolve: async () => source },
+      source: {
+        resolve: async () => ({
+          ...source,
+          credential: credentialFromDestination(source.credential),
+        }),
+      },
       destination: DESTINATION,
     });
   }
@@ -258,7 +264,9 @@ export async function leftoverStand(
       const settings = settingsFor(standIn.url, leftUser);
       const connection = createAbapConnection(
         settings,
-        new BasicAuthProvider(leftUser, 'left-password'),
+        credentialFromDestination(
+          new BasicAuthProvider(leftUser, 'left-password'),
+        ),
       );
       await (connection as unknown as { connect(): Promise<void> }).connect();
       const identity = sessionIdentity(

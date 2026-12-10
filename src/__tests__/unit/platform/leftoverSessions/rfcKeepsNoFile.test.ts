@@ -16,9 +16,9 @@ import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-
 import { BaseMcpServer } from '../../../../embeddable/BaseMcpServer';
 import * as connectionFactory from '../../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../../lib/credentialSources';
 import { CompositeHandlersRegistry } from '../../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { LeftoverSessions } from '../../../../lib/leftoverSessions/LeftoverSessions';
 import { probeGroup } from '../../../helpers/adtStandIn';
@@ -57,7 +57,12 @@ class Server extends BaseMcpServer {
     const source = { settings, credential: {} as IAuthProvider };
     this.setConnectionContext({
       kind: 'built',
-      source: { resolve: async () => source },
+      source: {
+        resolve: async () => ({
+          ...source,
+          credential: credentialFromDestination(source.credential),
+        }),
+      },
       ...(destination !== undefined ? { destination } : {}),
     });
     this.registerHandlers(new CompositeHandlersRegistry([probeGroup()]));

@@ -25,6 +25,7 @@ import {
   createAbapConnection,
   resolveSystemKind,
 } from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { assertThrows } from '../helpers/assertions';
 
 const settings = (
@@ -47,7 +48,10 @@ describe('createAbapConnection', () => {
 
   it('builds the cloud connector on the cloud transport, holding the given credential', () => {
     process.env.SAP_SYSTEM_TYPE = 'cloud';
-    const connection = createAbapConnection(settings(), credential) as any;
+    const connection = createAbapConnection(
+      settings(),
+      credentialFromDestination(credential),
+    ) as any;
     assert.ok(connection instanceof AdtCloudConnector);
     assert.ok(connection.transport instanceof CloudHttpTransport);
     assert.equal(connection.credential, credential);
@@ -55,7 +59,10 @@ describe('createAbapConnection', () => {
 
   it('builds the on-premise connector on the HTTP transport, holding the given credential', () => {
     process.env.SAP_SYSTEM_TYPE = 'onprem';
-    const connection = createAbapConnection(settings(), credential) as any;
+    const connection = createAbapConnection(
+      settings(),
+      credentialFromDestination(credential),
+    ) as any;
     assert.ok(connection instanceof AdtOnPremConnector);
     assert.ok(connection.transport instanceof OnPremHttpTransport);
     assert.equal(connection.credential, credential);
@@ -72,7 +79,7 @@ describe('createAbapConnection', () => {
         ashost: 'sap.example.invalid',
         sysnr: '00',
       },
-      credential,
+      credentialFromDestination(credential),
     ) as any;
     assert.ok(connection instanceof AdtOnPremConnector);
     assert.ok(connection.transport instanceof RfcTransport);
@@ -83,14 +90,14 @@ describe('createAbapConnection', () => {
     process.env.SAP_SYSTEM_TYPE = 'onprem';
     const connection = createAbapConnection(
       settings({ authType: 'jwt' }),
-      credential,
+      credentialFromDestination(credential),
     ) as any;
     assert.equal(connection.credential, credential);
     const cloud = (() => {
       process.env.SAP_SYSTEM_TYPE = 'cloud';
       return createAbapConnection(
         settings({ authType: 'basic' }),
-        credential,
+        credentialFromDestination(credential),
       ) as any;
     })();
     assert.equal(cloud.credential, credential);
@@ -169,7 +176,9 @@ describe('createAbapConnection without a stated kind', () => {
           () =>
             createAbapConnection(
               settings({ authType }),
-              new BasicAuthProvider('user', 'secret') as IAuthProvider,
+              credentialFromDestination(
+                new BasicAuthProvider('user', 'secret') as IAuthProvider,
+              ),
             ),
           SYSTEM_TYPE_REQUIRED_WORDS,
         );

@@ -150,9 +150,13 @@ export async function createTestConnectionAndSession(): Promise<{
 
       // Create connection directly (fallback when AuthBroker is not available)
       connection = trackConnection(
-        guardedTestConnection(config, credentialFromSapConfig(config), {
-          logger: connectionLoggerWithCsrf,
-        }),
+        guardedTestConnection(
+          config,
+          credentialFromSapConfig(config).provider,
+          {
+            logger: connectionLoggerWithCsrf,
+          },
+        ),
       );
       connectionSource = 'env';
     }

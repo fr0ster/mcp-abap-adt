@@ -120,7 +120,11 @@ import {
 } from '../../../handlers/debugger/debug/handleMemorySnapshotList';
 import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
-import { defineTool, type HandlerEntry } from '../interfaces.js';
+import {
+  defineOutOfFlowTool,
+  defineTool,
+  type HandlerEntry,
+} from '../interfaces.js';
 
 /**
  * The debugger tools — served by the full write binaries (`fullToolSet`),
@@ -149,46 +153,73 @@ export class DebugHandlersGroup extends BaseHandlerGroup {
     return excludedFromScripts('debugger', [
       // Begins a debug session.
       {
-        ...defineTool(DebugStartListener_Tool, handleDebugStartListener),
+        ...defineOutOfFlowTool(
+          DebugStartListener_Tool,
+          handleDebugStartListener,
+        ),
         createsState: true,
       },
       // Begins a debug session.
       {
-        ...defineTool(DebugTakeOverListener_Tool, handleDebugTakeOverListener),
+        ...defineOutOfFlowTool(
+          DebugTakeOverListener_Tool,
+          handleDebugTakeOverListener,
+        ),
         createsState: true,
       },
-      defineTool(DebugWait_Tool, handleDebugWait),
-      defineTool(DebugSetBreakpoints_Tool, handleDebugSetBreakpoints),
-      defineTool(DebugDeleteBreakpoint_Tool, handleDebugDeleteBreakpoint),
-      defineTool(DebugListBreakpoints_Tool, handleDebugListBreakpoints),
-      defineTool(DebugGetStack_Tool, handleDebugGetStack),
-      defineTool(DebugSetStackPosition_Tool, handleDebugSetStackPosition),
-      defineTool(DebugGetVariables_Tool, handleDebugGetVariables),
-      defineTool(DebugSetVariable_Tool, handleDebugSetVariable),
-      defineTool(DebugStep_Tool, handleDebugStep),
-      defineTool(DebugStepToLine_Tool, handleDebugStepToLine),
-      defineTool(DebugTerminate_Tool, handleDebugTerminate),
-      defineTool(DebugSetSettings_Tool, handleDebugSetSettings),
-      defineTool(DebugCreateWatchpoint_Tool, handleDebugCreateWatchpoint),
-      defineTool(DebugListWatchpoints_Tool, handleDebugListWatchpoints),
-      defineTool(DebugDeleteWatchpoint_Tool, handleDebugDeleteWatchpoint),
-      defineTool(DebugGetMemorySizes_Tool, handleDebugGetMemorySizes),
-      defineTool(
+      defineOutOfFlowTool(DebugWait_Tool, handleDebugWait),
+      defineOutOfFlowTool(DebugSetBreakpoints_Tool, handleDebugSetBreakpoints),
+      defineOutOfFlowTool(
+        DebugDeleteBreakpoint_Tool,
+        handleDebugDeleteBreakpoint,
+      ),
+      defineOutOfFlowTool(
+        DebugListBreakpoints_Tool,
+        handleDebugListBreakpoints,
+      ),
+      defineOutOfFlowTool(DebugGetStack_Tool, handleDebugGetStack),
+      defineOutOfFlowTool(
+        DebugSetStackPosition_Tool,
+        handleDebugSetStackPosition,
+      ),
+      defineOutOfFlowTool(DebugGetVariables_Tool, handleDebugGetVariables),
+      defineOutOfFlowTool(DebugSetVariable_Tool, handleDebugSetVariable),
+      defineOutOfFlowTool(DebugStep_Tool, handleDebugStep),
+      defineOutOfFlowTool(DebugStepToLine_Tool, handleDebugStepToLine),
+      defineOutOfFlowTool(DebugTerminate_Tool, handleDebugTerminate),
+      defineOutOfFlowTool(DebugSetSettings_Tool, handleDebugSetSettings),
+      defineOutOfFlowTool(
+        DebugCreateWatchpoint_Tool,
+        handleDebugCreateWatchpoint,
+      ),
+      defineOutOfFlowTool(
+        DebugListWatchpoints_Tool,
+        handleDebugListWatchpoints,
+      ),
+      defineOutOfFlowTool(
+        DebugDeleteWatchpoint_Tool,
+        handleDebugDeleteWatchpoint,
+      ),
+      defineOutOfFlowTool(DebugGetMemorySizes_Tool, handleDebugGetMemorySizes),
+      defineOutOfFlowTool(
         DebugCreateMemorySnapshot_Tool,
         handleDebugCreateMemorySnapshot,
       ),
-      defineTool(DebugStop_Tool, handleDebugStop),
+      defineOutOfFlowTool(DebugStop_Tool, handleDebugStop),
       // Begins a debug session.
       {
-        ...defineTool(AmdpDebugStart_Tool, handleAmdpDebugStart),
+        ...defineOutOfFlowTool(AmdpDebugStart_Tool, handleAmdpDebugStart),
         createsState: true,
       },
-      defineTool(AmdpDebugSetBreakpoints_Tool, handleAmdpDebugSetBreakpoints),
-      defineTool(AmdpDebugWait_Tool, handleAmdpDebugWait),
-      defineTool(AmdpDebugStep_Tool, handleAmdpDebugStep),
-      defineTool(AmdpDebugGetTable_Tool, handleAmdpDebugGetTable),
-      defineTool(AmdpDebugCancel_Tool, handleAmdpDebugCancel),
-      defineTool(AmdpDebugStop_Tool, handleAmdpDebugStop),
+      defineOutOfFlowTool(
+        AmdpDebugSetBreakpoints_Tool,
+        handleAmdpDebugSetBreakpoints,
+      ),
+      defineOutOfFlowTool(AmdpDebugWait_Tool, handleAmdpDebugWait),
+      defineOutOfFlowTool(AmdpDebugStep_Tool, handleAmdpDebugStep),
+      defineOutOfFlowTool(AmdpDebugGetTable_Tool, handleAmdpDebugGetTable),
+      defineOutOfFlowTool(AmdpDebugCancel_Tool, handleAmdpDebugCancel),
+      defineOutOfFlowTool(AmdpDebugStop_Tool, handleAmdpDebugStop),
     ]);
   }
 }

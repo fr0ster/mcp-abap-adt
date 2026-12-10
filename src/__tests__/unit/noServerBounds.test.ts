@@ -136,7 +136,7 @@ describe('AmdpDebugGetTable (#391, item 14): row_number is the consumer’s, and
   });
 
   it('row_number is handed on as given', async () => {
-    await handleAmdpDebugGetTable(context, {
+    await handleAmdpDebugGetTable(debuggerAccess.outOfFlowContext(context), {
       variable: 'LT',
       state_handle: 'H',
       row_number: 7,

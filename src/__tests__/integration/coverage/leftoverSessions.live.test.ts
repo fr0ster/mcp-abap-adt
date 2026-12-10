@@ -20,6 +20,7 @@
  * handle — the only session it logs off — and lists again: it is gone. Every
  * session the suite opened is logged off after, whatever happened.
  */
+
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -29,6 +30,7 @@ import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import {
@@ -71,7 +73,7 @@ class LeftoverServer extends BaseMcpServer {
       source: {
         resolve: async () => ({
           settings: resolved.settings,
-          credential: resolved.credential,
+          credential: credentialFromDestination(resolved.credential),
         }),
       },
       destination,

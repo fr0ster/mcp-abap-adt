@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { OutOfFlowContext } from '../../debugger/access';
 import {
   debugBatchRecorder,
   LINE_TARGET_PROPERTIES,
@@ -11,7 +12,6 @@ import {
   pairsPurpose,
   toolDescription,
 } from '../../description/index';
-import type { HandlerContext } from '../../handlers/index';
 import { listedValues } from '../../handlers/listedValues';
 import { DETAIL_SHAPE } from '../../strategies/detail';
 import { either } from '../memberTexts';
@@ -136,7 +136,7 @@ const STEPS = {
 } as const;
 
 export async function handleHandlerDebugStep(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   args: Args,
 ) {
   const op = args.operation;

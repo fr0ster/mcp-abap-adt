@@ -1,13 +1,13 @@
 import * as z from 'zod';
 // src/handlers/debugger/debug/handleDebugBatchBegin.ts
 import { beginDebugBatch } from '../../../lib/batch/tools';
+import type { OutOfFlowContext } from '../../../lib/debugger/access';
 import {
   purpose,
   stateHandleAnswered,
   toolDescription,
 } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
-import type { HandlerContext } from '../../interfaces';
 
 export const TOOL_DEFINITION = {
   name: 'DebugBatchBegin',
@@ -26,7 +26,7 @@ export const TOOL_DEFINITION = {
 
 /** Opens the debugger batch on the ABAP stop's connection or the AMDP session's command connection; answers `{ debug_batch: 'on', state_handle }`. */
 export async function handleDebugBatchBegin(
-  context: HandlerContext,
+  context: OutOfFlowContext,
   _args: z.output<typeof TOOL_DEFINITION.inputSchema>,
 ) {
   return beginDebugBatch(context);

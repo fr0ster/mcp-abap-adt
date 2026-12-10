@@ -143,25 +143,23 @@ const TEST_RUN = {
 
 /**
  * The platform part of the unit suite (`npm run test:platform`), selected by
- * directory, so a new test in one is picked up: the script runner's launch,
- * IPC and kill (scriptRuns, script-runs), the runtime directory and its
- * files (leftoverSessions), the portable build's SEA and RFC loader
- * (portable), the test runner's interrupt and file bound (runner), every
- * other unit test that starts a process or depends on the platform's file
- * semantics (platform; the CI's own in ci/platform, beside the CI's tests,
- * so a CI-only run runs them too; `platformPlacement.test.ts` holds a test
- * that starts a process to these roots), and server-runtime's launchers,
- * resource store and stdio transport.
+ * directory, so a new test in one is picked up. A root holds platform tests
+ * only, so nothing platform-independent runs twice: every unit test that
+ * starts a process or depends on the platform's sockets, file semantics,
+ * paths or module loading (platform: the script runner's launch, IPC and
+ * kill, the runtime directory and its files, the portable build's SEA and
+ * RFC loader, the test runner's interrupt and file bound, …; the CI's own in
+ * ci/platform, beside the CI's tests, so a CI-only run runs them too;
+ * `platformPlacement.test.ts` holds a test that starts a process to these
+ * roots), the script runner's (script-runs' platform directory), and
+ * server-runtime's launchers, listeners, resource store and stdio
+ * transport.
  */
 const PLATFORM_ROOTS = [
-  'src/__tests__/unit/scriptRuns',
-  'src/__tests__/unit/leftoverSessions',
-  'src/__tests__/unit/portable',
-  'src/__tests__/unit/runner',
   'src/__tests__/unit/platform',
   'src/__tests__/unit/ci/platform',
-  'script-runs/src',
-  'server-runtime/src/__tests__',
+  'script-runs/src/__tests__/platform',
+  'server-runtime/src/__tests__/platform',
   'server-runtime/src/stdio/__tests__',
 ];
 
@@ -884,17 +882,18 @@ for (const file of TESTING) {
 }
 
 /**
- * Script runs (spec §3.6, §9): the runner's suites (`script-runs/src`) run
- * in the Run tests of every cell — `npm test` on Linux / Node 22,
- * `npm run test:platform` (PLATFORM_ROOTS) on Linux / Node 24, macOS and
- * Windows on Node 22 — and the run runs a script from a clean install of packed tarballs
+ * Script runs (spec §3.6, §9): the runner's launch, runner and host suites
+ * (`script-runs/src/__tests__/platform`) run in the Run tests of every cell
+ * — `npm test` on Linux / Node 22, `npm run test:platform` (PLATFORM_ROOTS)
+ * on Linux / Node 24, macOS and Windows on Node 22; the in-memory store's
+ * rules once, in `npm test` — and the run runs a script from a clean install of packed tarballs
  * (`scripts/ci/script-runs-install.mjs`) once, in release-checks.
  */
 describe('ci.yml runs the script runner in every cell and from a packed install', () => {
   const lines = read('ci.yml');
 
   it('Run tests runs ungated, so in every cell, and test:platform holds script-runs', () => {
-    assert.ok(PLATFORM_ROOTS.includes('script-runs/src'));
+    assert.ok(PLATFORM_ROOTS.includes('script-runs/src/__tests__/platform'));
     const body = step(jobLines(lines, 'build-and-test'), 'Run tests').map(
       (line) => line.trim(),
     );

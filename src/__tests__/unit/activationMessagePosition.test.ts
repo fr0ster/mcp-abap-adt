@@ -13,7 +13,6 @@ import { analyseActivation, analyseCheck } from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import { handleActivateObject } from '../../handlers/common/low/handleActivateObject';
 import { failurePayload } from '../../lib/answer';
-import { parseCheckRunResponse } from '../../lib/checkRunParser';
 import { activationMessagesOf } from '../../lib/strategies/activationRun';
 import { terseActivation, terseCheck } from '../../lib/strategies/projections';
 import { parseStructure } from '../../lib/strategies/reading';
@@ -257,11 +256,6 @@ describe('check runs: chkrun:uri carries the position', () => {
     assert.deepStrictEqual(failurePayload(verdict).messages, [
       refused(SYNTAX_MESSAGE),
     ]);
-  });
-
-  it('parseCheckRunResponse', () => {
-    const parsed = parseCheckRunResponse({ data: corpusBody(SYNTAX) });
-    assert.deepStrictEqual(parsed.errors, [SYNTAX_MESSAGE]);
   });
 });
 

@@ -1,24 +1,16 @@
 /**
  * `@mcp-abap-adt/http` keeps every name it exported before its code moved to
- * `@mcp-abap-adt/server-runtime` (19.2.0): an importer of `@mcp-abap-adt/http`
- * or `/launcher` sees no change.
+ * `@mcp-abap-adt/server-runtime` (19.2.0): the compiler checks the names
+ * (`exports.typecheck.ts`, `npm --prefix http run test:check`).
  *
- * The lists below are written from 19.1.0's published `dist` (`index.d.ts`,
- * `launcher.d.ts`), values and types apart. Values are read from the loaded
- * modules; types (and values again) from the TypeScript checker over http's
- * sources, so a type that stops being re-exported fails here too, not only in
- * a type-check.
- *
- * And the one export that is not a plain re-export: http's
+ * Here, the one export that is not a plain re-export: http's
  * `StreamableHttpServer` answers http's version when it is constructed without
  * one, whatever version the runtime has.
  */
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import * as path from 'node:path';
 import { describe, it, mock } from 'node:test';
-import { format } from 'node:util';
 import * as runtimeVersion from '../../../server-runtime/src/runtimeVersion';
 
 // server-runtime's RUNTIME_VERSION replaced on its module before the servers
@@ -30,93 +22,8 @@ import type { IHttpApplication } from '@mcp-abap-adt/lib/embeddable';
 import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
 import * as runtime from '@mcp-abap-adt/server-runtime/http/server';
 import express from 'express';
-import * as ts from 'typescript';
-import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import { HTTP_VERSION } from '../httpVersion';
 import * as http from '../index';
-import * as launcher from '../launcher';
-
-/** 19.1.0's `@mcp-abap-adt/http` (`dist/index.d.ts`). */
-const HTTP_19_1_0 = {
-  values: [
-    'HTTP_PARAMETERS',
-    'HTTP_ROWS',
-    'StreamableHttpServer',
-    'httpParameters',
-    'readHttpConfig',
-  ],
-  types: ['HttpConfig', 'StreamableHttpServerOptions'],
-};
-
-/** 19.1.0's `@mcp-abap-adt/http/launcher` (`dist/launcher.d.ts`). */
-const LAUNCHER_19_1_0 = {
-  values: ['httpHelp', 'launch', 'main'],
-  types: ['HttpLauncherDeps', 'HttpLauncherOptions'],
-};
-
-const SRC = path.resolve(repositoryRoot(__dirname), 'http', 'src');
-const ENTRIES = [
-  ['@mcp-abap-adt/http', 'index.ts', http, HTTP_19_1_0],
-  ['@mcp-abap-adt/http/launcher', 'launcher.ts', launcher, LAUNCHER_19_1_0],
-] as const;
-
-/** Every name each entry's source exports, as the TypeScript checker reads it. */
-function checkedExports(): Map<string, string[]> {
-  const configFile = ts.getParsedCommandLineOfConfigFile(
-    path.resolve(SRC, '..', 'tsconfig.test.json'),
-    {},
-    {
-      ...ts.sys,
-      onUnRecoverableConfigFileDiagnostic: (d) => {
-        throw new Error(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-      },
-    },
-  );
-  if (!configFile) throw new Error('http/tsconfig.test.json not read');
-  const files = ENTRIES.map(([, file]) => path.join(SRC, file));
-  const program = ts.createProgram(files, configFile.options);
-  const checker = program.getTypeChecker();
-  const names = new Map<string, string[]>();
-  for (const file of files) {
-    const source = program.getSourceFile(file);
-    const symbol = source && checker.getSymbolAtLocation(source);
-    if (!symbol) throw new Error(`no module symbol for ${file}`);
-    names.set(
-      file,
-      checker.getExportsOfModule(symbol).map((s) => s.name),
-    );
-  }
-  return names;
-}
-
-describe('@mcp-abap-adt/http keeps every name 19.1.0 exported', () => {
-  for (const [_name, _file, loaded, before] of ENTRIES) {
-    describe(format('%s', _name), () => {
-      for (const name of before.values) {
-        it(format('exports the value %s', name), () => {
-          assert.ok(
-            typeof loaded === 'object' && loaded !== null && name in loaded,
-          );
-          assert.notEqual((loaded as Record<string, unknown>)[name], undefined);
-        });
-      }
-    });
-  }
-
-  // One program for both entries: the checker follows each re-export into
-  // server-runtime's sources through tsconfig.test.json's paths.
-  const checked = checkedExports();
-  for (const [_name, file, _l, before] of ENTRIES) {
-    describe(format('%s, as the checker reads it', _name), () => {
-      const exported = checked.get(path.join(SRC, file)) ?? [];
-      for (const name of [...before.values, ...before.types]) {
-        it(format('exports %s', name), () => {
-          assert.ok(exported.includes(name));
-        });
-      }
-    });
-  }
-});
 
 /** The version the server's `/health` answers. */
 async function versionAnswered(server: {

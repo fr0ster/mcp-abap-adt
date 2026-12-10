@@ -257,8 +257,10 @@ environment — only the language, the three names above, and the few globals th
 the language, none of them a way out: `performance` (a millisecond clock, as `Date`),
 `queueMicrotask`, `atob` / `btoa` and `DOMException`.
 
-The run ends when its top-level promise settles: no job still queued then runs, so the value
-returned is the one at that moment. A call the script made but did not await, still queued at that
+**The result is the value the script returns; work still queued at that moment is dropped and
+changes nothing.** There is one return: the value is taken when the script's body returns (or
+throws), and the run ends `done` with it (`failed` with what was thrown). Nothing queued then runs,
+and leftover work is no failure. A call the script made but did not await, still queued at that
 moment, is not started; a call already sent completes in SAP and is counted. The returned value is
 then converted by the JSON rule below, which runs its own `toJSON` methods and getters: a line they
 log is part of the run's `log`, and a call they make is never sent.

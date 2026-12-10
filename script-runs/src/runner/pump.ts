@@ -2,16 +2,19 @@
  * The job pump (spec §3.3, §3.4, §7): one script run inside one QuickJS VM
  * (quickjs-wasi).
  *
- * The body is evaluated as an async function; the pump then runs pending
- * jobs one at a time and reads the top-level promise after evaluation and
- * after each job. The moment it is settled the run ends, whatever jobs are
- * still queued — they are dropped with the VM. Its value is read then,
- * without running guest code, and converted: the conversion runs the
- * value's own `toJSON` and getters, whose `console.log` lines are part of
- * the run's log; a call they make is never sent. Nothing else of the guest
- * runs after the settlement. A tool answer resolves its call's deferred and
- * pumps again. A promise that stays pending with nothing queued and no call
- * in flight waits: nothing detects it.
+ * The result is the value the script returns; work still queued at that
+ * moment is dropped and changes nothing. The body is evaluated as an async
+ * function; the pump then runs pending jobs one at a time and reads the
+ * top-level promise after evaluation and after each job, so the value is
+ * taken in the job in which the body returns (or throws), before any other
+ * job runs. The run then ends `done` with that value (`failed` with what
+ * was thrown): whatever is still queued is dropped with the VM, and is no
+ * failure. The value is read without running guest code and converted: the
+ * conversion runs the value's own `toJSON` and getters, whose
+ * `console.log` lines are part of the run's log; a call they make is never
+ * sent. A tool answer resolves its call's deferred and pumps again. A
+ * promise that stays pending with nothing queued and no call in flight
+ * waits: nothing detects it.
  *
  * quickjs-wasi's public `executePendingJobs()` runs every queued job; the
  * one-job step is the engine binary's own (`qjs_is_job_pending`,

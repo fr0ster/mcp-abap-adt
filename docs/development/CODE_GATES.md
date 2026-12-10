@@ -94,12 +94,12 @@ and the GritQL plugins under `tools/biome/` — never from a pattern over text:
 | Rule | Refused | Where |
 |---|---|---|
 | No timers module | an import, `require` or `import()` of `timers`, `node:timers` or their `/promises` forms (the fake-time helper counts only the globals it wraps) | production |
-| Listing writers | an import of `detail/complete` or `detail/tsvCells` from outside `src/lib/detail` (terse text is written by the listing writers alone) | `src`, `compact-readonly-entries`, `compact-modify`, `server-runtime` |
+| Listing writers | an import of `detail/complete` or `detail/tsvCells` from outside `src/lib/detail`, an inline type import of either too (`detailImportType.grit`); a string naming `incomplete_answer`, the guard they replaced (`noIncompleteAnswer.grit`) | `src`, `compact-readonly-entries`, `compact-modify`, `server-runtime`, outside `__tests__` (typechecks included) |
 | Minified answers | `JSON.stringify` with a third argument (`indentedStringify.grit`) | production but `scripts/list-tools.ts` and the two hand-run explorers in `tools/` |
-| `McpError` | the identifier anywhere (`mcpError.grit`); in `src/lib/utils.ts` anywhere but its `export … from` re-export (`mcpErrorReexportOnly.grit`) | `src` production, `src/lib/prompts/refusals.ts` aside |
-| Prompts read no deny entry | an import of `src/lib/access` | `src/lib/prompts` |
-| The client contract | an import of anything but `@mcp-abap-adt/interfaces-adt` (#216) | `src/lib/adtClientContract.ts` |
-| Live launches | `child_process`, the MCP SDK client module, `StdioClientTransport`, `startChild` (`liveLaunch.grit`) | `src/__tests__/integration`, `admin`, `testers/hardMode.ts` aside |
+| `McpError` | the identifier anywhere (`mcpError.grit`); in `src/lib/utils.ts` anywhere but its `export … from` re-export (`mcpErrorReexportOnly.grit`) | `src` outside `__tests__` (typechecks and declarations included), `src/lib/prompts/refusals.ts` aside |
+| Prompts read no deny entry | an import of `src/lib/access`, an inline type import too (`promptsAccessImportType.grit`) | `src/lib/prompts` |
+| The client contract | an import of anything but `@mcp-abap-adt/interfaces-adt` (#216), an inline type import too (`contractImportType.grit`) | `src/lib/adtClientContract.ts` |
+| Live launches | `child_process`, the MCP SDK client module, `StdioClientTransport` imported or read off a namespace import, `startChild` (`liveLaunch.grit`) | `src/__tests__/integration`, `admin`, `testers/hardMode.ts` aside |
 | No SDK `Client` | an import of the SDK's `Client` (it arms a request timer) | `testers/hardMode.ts`, `helpers/pinServer.ts` |
 | Live skips | a `testSkip` call or a string saying it skips (`liveSkipLogged.grit`), `skipRunningTest` in a hook (`liveSkipInHook.grit`) | `src/__tests__/integration`, `admin`; `helpers/runningTest.ts` aside for the first |
 

@@ -1,0 +1,12 @@
+// Completeness by construction (plan step 9.8): the guard the listing
+// writers replaced stays gone, and with it its refusal code — no string
+// names `incomplete_answer`.
+language js
+
+or {
+  JsStringLiteralExpression(),
+  JsTemplateChunkElement()
+} as $text where {
+  $text <: includes "incomplete_answer",
+  register_diagnostic(span=$text, message="incomplete_answer was the guard the listing writers replaced: a terse list is complete by construction.")
+}

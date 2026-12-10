@@ -1,6 +1,8 @@
 // Every server a live test launches is launched guarded (plan C2 step 4a):
 // only testers/hardMode.ts, left out of this plugin's override, reaches the
-// launcher's unguarded primitive `startChild`. The modules that spawn or
+// launcher's unguarded primitive `startChild` or the SDK's
+// `StdioClientTransport` — imported, or read off a namespace import
+// (`stdio.StdioClientTransport`). The modules that spawn or
 // speak MCP unguarded are noRestrictedImports' in the same override.
 language js
 
@@ -10,6 +12,9 @@ or {
   JsIdentifierBinding(),
   JsName()
 } as $name where {
-  $name <: "startChild",
-  register_diagnostic(span=$name, message="A live test launches a server only through testers/hardMode.ts's guarded launches, never its startChild.")
+  $name <: or {
+    "startChild",
+    "StdioClientTransport"
+  },
+  register_diagnostic(span=$name, message="A live test launches a server only through testers/hardMode.ts's guarded launches, never its startChild or the SDK's StdioClientTransport.")
 }

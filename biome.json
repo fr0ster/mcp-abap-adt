@@ -180,12 +180,6 @@
         "src/**",
         "!**/__tests__/**",
         "!**/__fixtures__/**",
-        "!**/__typechecks__/**",
-        "!**/*.test.ts",
-        "!**/*.spec.ts",
-        "!**/*.typecheck.ts",
-        "!**/*.d.ts",
-        "!**/docs/**",
         "!src/lib/utils.ts",
         "!src/lib/prompts/refusals.ts"
       ],
@@ -203,12 +197,7 @@
         "server-runtime/src/**",
         "!**/__tests__/**",
         "!**/__fixtures__/**",
-        "!**/__typechecks__/**",
-        "!**/*.test.ts",
-        "!**/*.spec.ts",
-        "!**/*.typecheck.ts",
-        "!**/*.d.ts",
-        "!**/docs/**"
+        "!**/*.d.ts"
       ],
       "linter": {
         "rules": {
@@ -238,6 +227,39 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "src/**",
+        "compact-readonly-entries/src/**",
+        "compact-modify/src/**",
+        "server-runtime/src/**",
+        "!**/__tests__/**",
+        "!**/__fixtures__/**",
+        "!**/*.d.ts"
+      ],
+      "plugins": ["./tools/biome/noIncompleteAnswer.grit"]
+    },
+    {
+      "includes": [
+        "src/**",
+        "compact-readonly-entries/src/**",
+        "compact-modify/src/**",
+        "server-runtime/src/**",
+        "!**/__tests__/**",
+        "!**/__fixtures__/**",
+        "!**/*.d.ts",
+        "!src/lib/detail/**"
+      ],
+      "plugins": ["./tools/biome/detailImportType.grit"]
+    },
+    {
+      "includes": ["src/lib/prompts/**"],
+      "plugins": ["./tools/biome/promptsAccessImportType.grit"]
+    },
+    {
+      "includes": ["src/lib/adtClientContract.ts"],
+      "plugins": ["./tools/biome/contractImportType.grit"]
     },
     {
       "includes": ["src/lib/detail/**"],

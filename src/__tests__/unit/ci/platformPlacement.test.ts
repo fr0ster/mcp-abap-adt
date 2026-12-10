@@ -20,11 +20,17 @@
  * - in every other TypeScript source under those `__tests__` directories
  *   outside the live roots (a helper of the unit run; fixtures aside), the
  *   same imports: such a helper is named in `PROCESS_HELPERS`, so a new
- *   process-starting helper is found; and each named export of
- *   `PROCESS_HELPERS` is still exported by its file.
+ *   process-starting helper is found; and every value export of a named
+ *   source (a line starting `export function`, `export const`, `export
+ *   class`, …; any other non-type `export` line kept whole) is classified
+ *   there as starting a process or not, and every classified name is
+ *   exported, so a new export of a named helper is classified when it is
+ *   added. `script-runs/src/launch.ts` is named beside the helpers: its
+ *   `launchRunner` forks the script runner, and the script-run harness's
+ *   `realRunner` calls it.
  *
  * What it does not detect: a test that starts a process through production
- * code or a script it calls in its own process, an `export … from`
+ * code other than `launchRunner` or a script it calls in its own process, an `export … from`
  * re-export, a `require` of a helper, a helper under the live roots that is
  * not named (they serve the live suites; `testers/hardMode.ts` is named), a
  * specifier built at run time, an
@@ -66,31 +72,163 @@ const PROCESS_MODULES: Readonly<Record<string, readonly string[]>> = {
   '@modelcontextprotocol/sdk/client/stdio.js': ['StdioClientTransport'],
 };
 
-/** The test helpers that start a process, by repository path, and the exports that do. */
-const PROCESS_HELPERS: Readonly<Record<string, readonly string[]>> = {
-  'src/__tests__/helpers/installedRelease.ts': [
-    'packRelease',
-    'installPackedRelease',
-  ],
-  'src/__tests__/helpers/plainNode.ts': ['runPlainNode'],
-  'src/__tests__/helpers/platform.ts': ['spawnOptionsForNpm', 'tsxCommand'],
-  'src/__tests__/helpers/scenarioOutput.ts': ['runScenarioOutput'],
-  'src/__tests__/integration/helpers/testers/hardMode.ts': [
-    'startChild',
-    'launchStdio',
-    'launchHttp',
-    'launchStdioScript',
-    'launchHttpScript',
-    'createHardModeClient',
-  ],
-  'src/__tests__/unit/platform/httpTransport/helpers/selfSignedCert.ts': [
-    'createSelfSignedCert',
-  ],
-  'src/__tests__/unit/runner/toolRuns.ts': ['runNode', 'runTool'],
-  'server-runtime/src/stdio/__tests__/helpers/launcherStdout.ts': [
-    'childStart',
-  ],
+/**
+ * A registered helper's value exports, every one classified: those that
+ * start a process (`starts`) and those that do not (`startsNone`).
+ */
+interface ProcessHelper {
+  readonly starts: readonly string[];
+  readonly startsNone: readonly string[];
+}
+
+/**
+ * The sources that start a process, by repository path — the test helpers,
+ * and `script-runs/src/launch.ts`, whose `launchRunner` a helper calls —
+ * with every value export classified, so a new export is classified when
+ * it is added.
+ */
+const PROCESS_HELPERS: Readonly<Record<string, ProcessHelper>> = {
+  'src/__tests__/helpers/installedRelease.ts': {
+    starts: ['packRelease', 'installPackedRelease'],
+    startsNone: ['ROOT', 'RELEASE_DIRS', 'installedFile'],
+  },
+  'src/__tests__/helpers/plainNode.ts': {
+    starts: ['runPlainNode'],
+    startsNone: ['killPlainNodeChildren'],
+  },
+  'src/__tests__/helpers/platform.ts': {
+    starts: ['spawnOptionsForNpm', 'tsxCommand'],
+    startsNone: ['globSync'],
+  },
+  'src/__tests__/helpers/scenarioOutput.ts': {
+    starts: ['runScenarioOutput'],
+    startsNone: ['killScenarioChildren'],
+  },
+  'src/__tests__/integration/helpers/testers/hardMode.ts': {
+    starts: [
+      'startChild',
+      'launchStdio',
+      'launchHttp',
+      'launchStdioScript',
+      'launchHttpScript',
+      'createHardModeClient',
+    ],
+    startsNone: [
+      'getHardModeConfig',
+      'binaryPath',
+      'siblingModules',
+      'childEnvironment',
+      'McpSession',
+      'childOf',
+      'stdioReady',
+      'LISTENING_LINE',
+      'httpReady',
+      'destinationArgs',
+      'sessionHeaders',
+      'isHardModeEnabled',
+      'resolveEntityFromHandlerName',
+      'testConnectionLogOn',
+      'toolCandidates',
+      'callTool',
+      'parseToolText',
+    ],
+  },
+  'src/__tests__/unit/platform/httpTransport/helpers/selfSignedCert.ts': {
+    starts: ['createSelfSignedCert'],
+    startsNone: [],
+  },
+  'src/__tests__/unit/runner/toolRuns.ts': {
+    starts: ['runNode', 'runTool'],
+    startsNone: [
+      'REPO',
+      'environment',
+      'FIXTURES',
+      'temporaryDir',
+      'writeAt',
+      'recorded',
+      'filesUnder',
+      'fixtureRepo',
+      'nodeTestSource',
+    ],
+  },
+  'src/__tests__/unit/scriptRuns/runHarness.ts': {
+    starts: ['realRunner'],
+    startsNone: [
+      'CALLER',
+      'deferred',
+      'settledWithin',
+      'until',
+      'turns',
+      'FakeChild',
+      'fakeRunner',
+      'fakeConnection',
+      'RecordingStore',
+      'siteTool',
+      'testTools',
+      'TestGroup',
+      'sapConnection',
+      'testEntries',
+      'stand',
+      'boundRuns',
+    ],
+  },
+  'script-runs/src/launch.ts': {
+    starts: ['launchRunner'],
+    startsNone: [
+      'scriptRunsSupported',
+      'SCRIPT_RUNS_UNSUPPORTED',
+      'SCRIPT_RUNNER_FILES_MISSING',
+      'launchConfiguration',
+    ],
+  },
+  'server-runtime/src/stdio/__tests__/helpers/launcherStdout.ts': {
+    starts: ['childStart'],
+    startsNone: [],
+  },
 };
+
+/** The declarations a value export starts with; a type or interface is none. */
+const VALUE_EXPORTS = [
+  'export async function ',
+  'export function ',
+  'export const ',
+  'export let ',
+  'export class ',
+  'export abstract class ',
+  'export enum ',
+];
+
+/**
+ * The value exports of `text`, by name: a line that starts with one of
+ * `VALUE_EXPORTS` names the identifier after it; any other `export` line
+ * that is not a type's (`export default`, `export {`, `export *`) is kept
+ * whole, so it is never classified by accident.
+ */
+function valueExports(text: string): string[] {
+  const names: string[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.startsWith('export ')) continue;
+    if (
+      line.startsWith('export interface ') ||
+      line.startsWith('export type ') ||
+      line.startsWith('export declare ')
+    )
+      continue;
+    const head = VALUE_EXPORTS.find((each) => line.startsWith(each));
+    if (head === undefined) {
+      names.push(line.trim());
+      continue;
+    }
+    let end = head.length;
+    while (end < line.length && IDENTIFIER.includes(line.charAt(end))) end += 1;
+    names.push(line.slice(head.length, end));
+  }
+  return names;
+}
+
+/** The characters of an identifier. */
+const IDENTIFIER =
+  'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$';
 
 /** The directories a helper scan never enters: fixtures are no helpers. */
 const FIXTURE_DIRECTORIES = ['__fixtures__', 'fixtures'];
@@ -174,7 +312,7 @@ function processStarts(file: string, text: string): string[] {
   const starts: string[] = [];
   for (const { specifier, bindings } of importsOf(text)) {
     const target = resolved(file, specifier);
-    const starting = PROCESS_MODULES[target] ?? PROCESS_HELPERS[target];
+    const starting = PROCESS_MODULES[target] ?? PROCESS_HELPERS[target]?.starts;
     if (starting === undefined) continue;
     const taken =
       bindings === 'all'
@@ -319,7 +457,7 @@ describe('the platform part holds every test that starts a process', () => {
     );
   });
 
-  it('every helper that starts a process is named, and names what it exports', () => {
+  it('every helper that starts a process is named', () => {
     assert.deepStrictEqual(
       helpers.filter(
         (file) =>
@@ -329,18 +467,15 @@ describe('the platform part holds every test that starts a process', () => {
       ),
       [],
     );
-    for (const [file, names] of Object.entries(PROCESS_HELPERS)) {
-      const text = readFileSync(path.join(REPO, file), 'utf8');
-      for (const name of names) {
-        assert.ok(
-          [
-            `export function ${name}(`,
-            `export async function ${name}(`,
-            `export const ${name} `,
-          ].some((head) => text.includes(head)),
-          `${file} exports no ${name}`,
-        );
-      }
+  });
+
+  it('every value export of a named helper is classified, and every one classified is exported', () => {
+    for (const [file, helper] of Object.entries(PROCESS_HELPERS)) {
+      assert.deepStrictEqual(
+        valueExports(readFileSync(path.join(REPO, file), 'utf8')).sort(),
+        [...helper.starts, ...helper.startsNone].sort(),
+        `${file}: its value exports against its classification`,
+      );
     }
   });
 });
@@ -379,6 +514,11 @@ describe('the placement check reads imports as stated', () => {
       ['src/__tests__/unit/runner/toolRuns.ts: runTool'],
     ],
     [
+      'the runner launch a helper calls',
+      "import { launchConfiguration, launchRunner } from '../../../../script-runs/src/launch';",
+      ['script-runs/src/launch.ts: launchRunner'],
+    ],
+    [
       'a helper export that starts none',
       "import { temporaryDir } from '../runner/toolRuns';",
       [],
@@ -398,6 +538,37 @@ describe('the placement check reads imports as stated', () => {
   for (const [name, text, expected] of cases) {
     it(name, () => {
       assert.deepStrictEqual(processStarts(file, text), expected);
+    });
+  }
+});
+
+describe('the placement check reads value exports as stated', () => {
+  const cases: [string, string, string[]][] = [
+    [
+      'functions, constants and classes by name',
+      [
+        'export function runIt(a: string): void {}',
+        'export async function waitIt(): Promise<void> {}',
+        'export const VALUE = 1;',
+        'export class Fake extends Base {}',
+      ].join('\n'),
+      ['runIt', 'waitIt', 'VALUE', 'Fake'],
+    ],
+    [
+      'types and interfaces are no value exports',
+      'export interface Shape {}\nexport type Alias = string;',
+      [],
+    ],
+    [
+      'a re-export is kept whole, never classified by a name',
+      "export { runIt } from './other';\nexport * from './all';",
+      ["export { runIt } from './other';", "export * from './all';"],
+    ],
+    ['an indented line is no export', '  export const inner = 1;', []],
+  ];
+  for (const [name, text, expected] of cases) {
+    it(name, () => {
+      assert.deepStrictEqual(valueExports(text), expected);
     });
   }
 });

@@ -32,6 +32,7 @@ import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { closeInstance } from '../../../lib/instanceClose';
 import {
   type IResourceStore,
+  offeredResourceScopes,
   RESOURCE_SCOPES_REFUSAL_WORDS,
   type ResourceInput,
   type ResourceReference,
@@ -76,9 +77,17 @@ const TWO_SCOPES: readonly ResourceScopeInfo[] = [
   },
 ];
 
+/** How an `OfferingStore` answers a write: its decision, taken before anything is kept. */
+interface Decision {
+  /** Refuse the write (nothing kept), with this extra field the store alone knows. */
+  readonly refuses?: (input: ResourceInput) => string | undefined;
+  /** The scope the store answers for a write it kept. */
+  readonly answers?: string;
+}
+
 /**
- * A store that offers `scopes`, records every write's input and answers
- * `answer(input)` — a hub-like store of an embedder's own.
+ * A store that offers `scopes`, records every write's input and decides on
+ * it before keeping anything — a hub-like store of an embedder's own.
  */
 class OfferingStore implements IResourceStore {
   readonly inputs: ResourceInput[] = [];
@@ -86,10 +95,7 @@ class OfferingStore implements IResourceStore {
 
   constructor(
     readonly scopes: readonly ResourceScopeInfo[] | undefined,
-    private readonly answer?: (
-      input: ResourceInput,
-      written: ResourceReference,
-    ) => ResourceReference | ResourceRefused,
+    private readonly decision: Decision = {},
   ) {}
 
   async write(
@@ -97,9 +103,21 @@ class OfferingStore implements IResourceStore {
     input: ResourceInput,
   ): Promise<ResourceReference | ResourceTooLarge | ResourceRefused> {
     this.inputs.push(input);
+    const reason = this.decision.refuses?.(input);
+    if (reason !== undefined) {
+      // Only the store knows why: the reason rides along, unread.
+      const refused = {
+        refused: 'scope' as const,
+        scope: input.scope ?? '',
+        reason,
+      };
+      return refused;
+    }
     const written = await this.memory.write(key, input);
-    if ('refused' in written || this.answer === undefined) return written;
-    return this.answer(input, written);
+    if ('refused' in written || this.decision.answers === undefined) {
+      return written;
+    }
+    return { ...written, scope: this.decision.answers };
   }
 
   read(key: SessionKey | undefined, uri: string) {
@@ -117,6 +135,53 @@ class OfferingStore implements IResourceStore {
   endSession(key: SessionKey) {
     return this.memory.endSession(key);
   }
+}
+
+/** A store with a URI form of its own, unrelated to this project's servers'. */
+class HubStore implements IResourceStore {
+  readonly scopes: readonly ResourceScopeInfo[] = [
+    { name: 'user', description: 'kept for the user', kinds: ['transfer'] },
+  ];
+  readonly asked: string[] = [];
+  private readonly records = new Map<
+    string,
+    ResourceReference & { text: string }
+  >();
+
+  async write(_key: SessionKey, input: ResourceInput) {
+    this.asked.push(`write ${input.text}`);
+    const uri = `hub://u/${this.records.size + 1}`;
+    const record = {
+      uri,
+      kind: input.kind,
+      scope: input.scope ?? 'user',
+      mime_type: 'text/plain',
+      bytes: input.text.length,
+      text: input.text,
+    };
+    this.records.set(uri, record);
+    const { text: _text, ...reference } = record;
+    return reference;
+  }
+
+  async read(_key: SessionKey | undefined, uri: string) {
+    this.asked.push(`read ${uri}`);
+    return this.records.get(uri);
+  }
+
+  async list() {
+    this.asked.push('list');
+    return [...this.records.values()].map(
+      ({ text: _text, ...reference }) => reference,
+    );
+  }
+
+  async discard(_key: SessionKey | undefined, uri: string) {
+    this.asked.push(`discard ${uri}`);
+    return this.records.delete(uri);
+  }
+
+  async endSession() {}
 }
 
 /** A script-run owner over `resources`, as the launchers build one. */
@@ -207,6 +272,34 @@ describe('WriteResource shows the scopes the store offers', () => {
     }
   });
 
+  it("the store's scopes are read once, at construction: a later change to them lists nothing new", async () => {
+    let reads = 0;
+    const offered: ResourceScopeInfo[] = [
+      { name: 'user', description: 'kept for the user', kinds: ['transfer'] },
+    ];
+    const store = new MemoryResourceStore();
+    Object.defineProperty(store, 'scopes', {
+      get: () => {
+        reads += 1;
+        return offered;
+      },
+    });
+    const served = await servedOver(store);
+    try {
+      offered.push({ name: 'later', description: 'added', kinds: [] });
+      const first = offered[0];
+      assert.ok(first !== undefined);
+      offered[0] = { ...first, description: 'changed' };
+      const scope = scopeProperty(await served.writeSchema());
+      assert.deepEqual(scope.enum, ['user']);
+      assert.ok(String(scope.description).includes('kept for the user'));
+      await served.writeSchema();
+      assert.equal(reads, 1);
+    } finally {
+      await served.close();
+    }
+  });
+
   it('two servers over different stores each show their own scopes', async () => {
     const hub = await servedOver(new OfferingStore(TWO_SCOPES));
     const ours = await servedOver(
@@ -230,10 +323,7 @@ describe('WriteResource shows the scopes the store offers', () => {
 
 describe('WriteResource passes scope through and maps the refusal', () => {
   it("scope reaches the store's write as given; the reference's scope is the store's answer", async () => {
-    const store = new OfferingStore(TWO_SCOPES, (_input, written) => ({
-      ...written,
-      scope: 'elsewhere',
-    }));
+    const store = new OfferingStore(TWO_SCOPES, { answers: 'elsewhere' });
     const served = await servedOver(store);
     try {
       const write = await served.call('WriteResource', {
@@ -246,6 +336,61 @@ describe('WriteResource passes scope through and maps the refusal', () => {
       assert.equal(store.inputs.at(-1)?.scope, 'team');
       await served.call('WriteResource', { text: 'y' });
       assert.equal(store.inputs.at(-1)?.scope, undefined);
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('the library refuses nothing itself: a kind the named scope does not list reaches the store, which decides', async () => {
+    // `team` lists checkpoint only; the store keeps a transfer there anyway.
+    const store = new OfferingStore(TWO_SCOPES, { answers: 'team' });
+    const served = await servedOver(store);
+    try {
+      const write = await served.call('WriteResource', {
+        kind: 'transfer',
+        text: 'x',
+        scope: 'team',
+      });
+      assert.equal(write.isError, false, JSON.stringify(write.payload));
+      assert.equal(write.payload.scope, 'team');
+      assert.equal(write.payload.kind, 'transfer');
+      assert.deepEqual(
+        store.inputs.map((input) => [input.kind, input.scope]),
+        [['transfer', 'team']],
+      );
+    } finally {
+      await served.close();
+    }
+  });
+
+  it("the library parses no URI: a store's own URI form is written, listed, read and discarded unchanged", async () => {
+    const store = new HubStore();
+    const served = await servedOver(store);
+    try {
+      const write = await served.call('WriteResource', {
+        text: 'hub text',
+        scope: 'user',
+      });
+      assert.equal(write.isError, false, JSON.stringify(write.payload));
+      assert.equal(write.payload.uri, 'hub://u/1');
+      assert.equal(write.payload.scope, 'user');
+      assert.deepEqual(
+        (await served.call('ListResources', {})).payload.resources,
+        [write.payload],
+      );
+      const read = await served.call('ReadResource', { uri: 'hub://u/1' });
+      assert.equal(read.isError, false, JSON.stringify(read.payload));
+      assert.equal(read.payload.text, 'hub text');
+      const discarded = await served.call('DiscardResource', {
+        uri: 'hub://u/1',
+      });
+      assert.equal(discarded.payload.discarded, 'hub://u/1');
+      assert.deepEqual(store.asked, [
+        'write hub text',
+        'list',
+        'read hub://u/1',
+        'discard hub://u/1',
+      ]);
     } finally {
       await served.close();
     }
@@ -268,10 +413,8 @@ describe('WriteResource passes scope through and maps the refusal', () => {
 
   it("ResourceRefused is the fixed refusal resource_scope_refused; the store's reason is never stated", async () => {
     const reason = 'REASON-ONLY-THE-STORE-KNOWS';
-    const store = new OfferingStore(TWO_SCOPES, (input) => {
-      const refused = { refused: 'scope' as const, scope: 'user', reason };
-      assert.equal(input.scope, 'user');
-      return refused;
+    const store = new OfferingStore(TWO_SCOPES, {
+      refuses: (input) => (input.scope === 'user' ? reason : undefined),
     });
     const served = await servedOver(store);
     try {
@@ -283,6 +426,12 @@ describe('WriteResource passes scope through and maps the refusal', () => {
       assert.equal(write.payload.error, 'resource_scope_refused');
       assert.equal(write.payload.message, RESOURCE_SCOPE_REFUSED_WORDS);
       assert.equal(JSON.stringify(write.payload).includes(reason), false);
+      assert.equal(store.inputs.at(-1)?.scope, 'user');
+      // The store refused before keeping anything.
+      assert.deepEqual(
+        (await served.call('ListResources', {})).payload.resources,
+        [],
+      );
     } finally {
       await served.close();
     }
@@ -324,6 +473,16 @@ describe('a malformed set of scopes refuses the construction', () => {
       assert.throws(() => exporterOf(s), refused);
     });
   }
+
+  it('the snapshot is frozen whether scopes are absent, empty or offered', () => {
+    for (const store of [
+      new MemoryResourceStore(),
+      new OfferingStore([]),
+      new OfferingStore(TWO_SCOPES),
+    ]) {
+      assert.equal(Object.isFrozen(offeredResourceScopes(store)), true);
+    }
+  });
 
   it('a well-formed set builds both', () => {
     assert.doesNotThrow(() => serverOver(new OfferingStore(TWO_SCOPES)));
@@ -397,9 +556,9 @@ describe('the exporter and script runs carry scope the same way', () => {
 
   it("a script's own WriteResource carries scope to the store; a refusal reaches the script in fixed words", async () => {
     const s = stand();
-    const store = new OfferingStore(TWO_SCOPES, (input, written) =>
-      input.scope === 'team' ? { refused: 'scope', scope: 'team' } : written,
-    );
+    const store = new OfferingStore(TWO_SCOPES, {
+      refuses: (input) => (input.scope === 'team' ? 'not here' : undefined),
+    });
     Object.assign(s.owner, { resources: store });
     const call = caller(exporterOf(s).getHandlerEntries());
     const before = s.runner.children.length;
@@ -420,10 +579,9 @@ describe('the exporter and script runs carry scope the same way', () => {
     });
     const refused = await answerTo(child, 2);
     assert.equal(refused.isError, true);
-    assert.ok(
-      refused.content[0]?.text.includes(RESOURCE_SCOPE_REFUSED_WORDS),
-      refused.content[0]?.text,
-    );
+    const text = refused.content[0]?.text ?? '';
+    assert.ok(text.includes(RESOURCE_SCOPE_REFUSED_WORDS), text);
+    assert.ok(text.includes('resource_scope_refused'), text);
     child.done(1);
   });
 });

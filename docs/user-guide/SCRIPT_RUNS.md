@@ -15,7 +15,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 
 | Full set | Compact set | Arguments | What it does |
 |---|---|---|---|
-| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional) | starts a run and answers its handle |
+| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional); `wait` (optional) | starts a run and answers its handle; with `wait: true`, answers once the run ended, with its result |
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
@@ -133,8 +133,8 @@ The script calls the session's MCP tools, including available resource tools, th
 { "handle": "…", "state": "running", "started_at": "2026-12-04T09:15:02.118Z" }
 ```
 
-The call answers as soon as the run has its own SAP connection and its process is ready; the
-session that started it is not blocked and goes on serving other calls. `state` is:
+Without `wait`, the call answers as soon as the run has its own SAP connection and its process is
+ready; the session that started it is not blocked and goes on serving other calls. `state` is:
 
 - `running` — the script was handed to its process;
 - `stopped` — a stop came while the run was still starting; no script code ran;
@@ -146,6 +146,16 @@ session that started it is not blocked and goes on serving other calls. `state` 
   or, on an exporter's own paths, `fresh_connection_unavailable` with its factory's connection not
   a new one. No script code ran. Such a run is kept and counted like any ended run; discard it
   with `StopScript`.
+
+**With `wait: true`** (new in 26.5.15) the call answers once the run ended, with the document
+`GetScriptRun` answers for it then ([below](#getscriptrun)): `state` `finished`, `failed` or
+`stopped`, the `result` or the `error`, `calls`, `log`. The run is the same as without `wait`: it
+is kept, its handle reads it again, `StopScript` discards it. The wait ends only by the run's own
+end — its script's, a `StopScript` from another call, its long session's end, the server's
+shutdown — never by a timer of the server's. A client that stops waiting for its call first (its
+own request timeout, a cancel) stops nothing: the run goes on, and `GetScriptRun` reads it by the
+handle `GetScriptRun` without a handle lists. A start that fails or is stopped while starting
+answers its ended document at once.
 
 Refused, with nothing kept:
 

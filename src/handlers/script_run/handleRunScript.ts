@@ -43,6 +43,12 @@ export const RUN_SCRIPT_SCHEMA = z
         'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
       )
       .optional(),
+    wait: z
+      .boolean()
+      .describe(
+        'true: the call answers once the run ended, with the run as it ended (its state, result or error, calls and log); its handle stays readable. Absent or false: the call answers as soon as the run started, with its handle.',
+      )
+      .optional(),
   })
   .refine(
     ({ script, script_uri }) =>

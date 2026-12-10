@@ -102,6 +102,12 @@ Run it after adding, removing or redescribing tools. The compact tool list is ge
   `npm run test:high -- <file>`, a live script against the system the test config names.
 - `bulk-update-interface-handlers.sh` — a one-time migration script, kept for history.
 - `sample-service-key.json` — the shape of a service key, with placeholder values.
+- `biome/*.grit` — the GritQL plugins `biome.json` loads: source rules no built-in Biome rule
+  expresses (`docs/development/CODE_GATES.md`, "Source rules in Biome"). Not scripts: Biome runs
+  them in `npm run lint:check` and the build.
+
+Every script here is production code to the source rules: Biome lints this directory (the `.js`
+scripts for the production rules alone, with no formatter or recommended set).
 
 ## Service keys and the `mcp-auth` CLI
 

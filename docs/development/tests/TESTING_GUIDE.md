@@ -279,13 +279,14 @@ before changing the setting.
 
 ### The source checks: `npm run check:sources`
 
-The scans that read the code's text and run none of it — the type escapes (`staticTypes`), the
-regular expressions, the indenting `JSON.stringify`, the `process.env` writes, the timers imports,
-the node:test `{ timeout }`, `exactOptionalPropertyTypes`, the type gate (`unknownSweep`), the
-chain `instanceof`, the kind derived from a credential, the prose matching, the RFC config
-construction, the connection acquisitions and ends, the stateful sites, the read deadlines, the
-live skips and bounds, the SDK client, the type-code literals, the listing writers, the assembled
-descriptions and the files production code reads beside itself — run over the repository in
+The scans that read the code's text and run none of it, and that neither Biome nor the compiler
+can carry — the type escapes (`staticTypes`), a string compiled to a regular expression (the
+regex literal and `RegExp` are Biome's), the `process.env` writes, the node:test `{ timeout }`,
+`exactOptionalPropertyTypes`, the type gate (`unknownSweep`: an expression typed `any`), the chain
+`instanceof`, the kind derived from a credential, the prose matching, the RFC config construction,
+the connection acquisitions and ends, the stateful sites, the read deadlines, the live bounds, the
+type-code literals, the assembled descriptions and the files production code reads beside
+itself — run over the repository in
 `src/__tests__/static/`, a run of its own: `npm run check:sources` (the test build, then the
 runner, one file at a time). CI runs it once, in `static-checks` (Ubuntu / Node 22), not in a
 cell's `Run tests`: what it reads is the same on every OS and Node.
@@ -297,6 +298,14 @@ no child process. Skipped wherever they lie: `node_modules`, `dist`, `build`, `.
 `.husky`, `.smithery`, `.locks`, `.sessions`, `logs`. Each scan narrows the listing to its own
 scope (extensions, `__tests__`, `__fixtures__`). The cases that test a scanner's own logic on its
 fixtures stay unit tests beside it, in `src/__tests__/unit/sources/` and the other unit directories.
+
+A rule a syntax tree alone decides is not a scan: it is a Biome rule, an error on every build
+(`docs/development/CODE_GATES.md`, "Source rules in Biome": the timers imports, the listing
+writers, the indenting `JSON.stringify`, `McpError`, the prompts' and the client contract's
+imports, the live launches, skips and SDK client, the regex literal and `RegExp`). A rule the
+types decide is the compiler's: the export surfaces of `core`, `http` and `sse`
+(`exports.typecheck.ts`, each package's `test:check`), of the embeddable entry and of the prompts
+subpath (`src/__typechecks__/`, `npm run test:check`).
 
 ### The install suites: `npm run test:install` (`SKIP_INSTALL_MATRIX`)
 

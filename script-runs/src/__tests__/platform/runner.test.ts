@@ -707,6 +707,7 @@ describe('the script runner', () => {
           type: 'failed',
           error: { message: MESSAGE_NOT_SENT },
           log: [],
+          fault: { cause: 'ipc', error_class: 'RangeError' },
         });
       }
       assert.equal(stderr.join(''), '');

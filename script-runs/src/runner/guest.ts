@@ -21,7 +21,7 @@ import { parentPort } from 'node:worker_threads';
 import type { QuickJS } from 'quickjs-wasi' with {
   'resolution-mode': 'import',
 };
-import { guestFault } from './faults';
+import { guestFault, ipcFault } from './faults';
 import { jsonText } from './json';
 import { parentGone } from './parentCheck';
 import { ScriptPump } from './pump';
@@ -66,7 +66,7 @@ class Guest {
     } catch (thrown) {
       // A host exception may have left QuickJS half-unwound: it is not
       // disposed; the process exit frees it.
-      this.fault(guestFault(thrown, undefined));
+      this.fault(guestFault(thrown));
     }
   }
 
@@ -90,10 +90,20 @@ class Guest {
     this.pump = new ScriptPump(this.vm, this.engine, {
       sendCall: (message) => post({ kind: 'call', text: jsonText(message) }),
       end: (message) => {
+        // Written and posted before the run is over: a failure here (a
+        // result whose text is longer than a string can be) is the run's
+        // `failed`, never a worker that stays without a message.
+        let text: string;
+        try {
+          text = jsonText(message);
+          post({ kind: 'end', text });
+        } catch (thrown) {
+          this.fault(ipcFault(thrown));
+          return;
+        }
         this.over = true;
-        post({ kind: 'end', text: jsonText(message) });
       },
-      fault: (thrown) => this.fault(guestFault(thrown, undefined)),
+      fault: (thrown) => this.fault(guestFault(thrown)),
       serverGone: () => this.parentReported,
     });
     this.pump.start(script, argsText);
@@ -121,8 +131,15 @@ async function main(): Promise<void> {
       interruptHandler: () => guest?.interrupt() === true,
     });
     guest = new Guest(vm, { JSException: engine.JSException });
-  } catch {
-    post({ kind: 'fault', words: QUICKJS_NOT_STARTED, log: [] });
+  } catch (thrown) {
+    // The words stay the start's (QuickJS did not start); the cause is
+    // what was thrown: a WebAssembly trap or abort, else the host's.
+    post({
+      kind: 'fault',
+      words: QUICKJS_NOT_STARTED,
+      log: [],
+      fault: guestFault(thrown),
+    });
     return;
   }
   const started = guest;

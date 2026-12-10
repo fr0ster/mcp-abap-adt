@@ -10,10 +10,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Logger } from '@mcp-abap-adt/logger';
-import { QUICKJS_ABORTED } from '../../../../script-runs/src/runner/wire';
+import {
+  QUICKJS_ABORTED,
+  QUICKJS_NOT_STARTED,
+} from '../../../../script-runs/src/runner/wire';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { detachedContext } from '../../../lib/scriptRuns/dispatcher';
-import type { RunContext } from '../../../lib/scriptRuns/run';
+import {
+  type RunContext,
+  SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+} from '../../../lib/scriptRuns/run';
 import type { ScriptRunStartInput } from '../../../lib/scriptRuns/start';
 import { type Stand, stand, until } from './runHarness';
 
@@ -38,10 +44,7 @@ const ABORTED = {
   type: 'failed',
   error: { message: QUICKJS_ABORTED },
   log: ['a line'],
-  fault: {
-    cause: 'quickjs-abort',
-    abort: 'Assertion failed: list_empty(&rt->gc_obj_list)',
-  },
+  fault: { cause: 'quickjs-abort' },
 };
 
 describe("a runner fault's cause", () => {
@@ -58,7 +61,7 @@ describe("a runner fault's cause", () => {
     child.exit(1);
     await until(() => s.events.includes('finish failed'));
     assert.deepEqual(lines, [
-      '[ScriptRun] the script runner failed outside the script: cause=quickjs-abort abort="Assertion failed: list_empty(&rt->gc_obj_list)"',
+      '[ScriptRun] the script runner failed outside the script: cause=quickjs-abort',
     ]);
     const [answer] = s.store.finished;
     assert.deepEqual(answer?.error, { message: QUICKJS_ABORTED });
@@ -118,5 +121,32 @@ describe("a runner fault's cause", () => {
     await until(() => s.events.includes('finish failed'));
     assert.deepEqual(lines, []);
     assert.deepEqual(s.store.finished[0]?.error, { message: QUICKJS_ABORTED });
+  });
+
+  it('a runner that fails before ready names its cause; the start fails in its own words', async () => {
+    const s = stand();
+    const lines: string[] = [];
+    const answer = s.owner.start({
+      instance: s.instance,
+      runs: s.runs,
+      script: 'return 1',
+      snapshot: { ...s.snapshot, logger: recordingLogger(lines) },
+    });
+    await until(() => s.runner.children.length === 1);
+    s.runner.children[0]?.say({
+      type: 'failed',
+      error: { message: QUICKJS_NOT_STARTED },
+      log: [],
+      fault: { cause: 'worker-error', error_class: 'Error' },
+    });
+    s.runner.children[0]?.exit(1);
+    const started = await answer;
+    assert.ok('handle' in started);
+    assert.deepEqual(started.error, {
+      message: SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+    });
+    assert.deepEqual(lines, [
+      '[ScriptRun] the script runner failed outside the script: cause=worker-error error_class="Error"',
+    ]);
   });
 });

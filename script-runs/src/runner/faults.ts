@@ -21,19 +21,18 @@ function classOf(thrown: unknown): string {
 
 /**
  * What the worker caught around QuickJS: a WebAssembly trap or abort is
- * QuickJS's (`abort`, what its abort said, when it said something); any
- * other throw is the host's.
+ * QuickJS's; any other throw is the host's.
  */
-export function guestFault(
-  thrown: unknown,
-  abort: string | undefined,
-): RunnerFault {
+export function guestFault(thrown: unknown): RunnerFault {
   if (thrown instanceof WebAssembly.RuntimeError) {
-    return abort === undefined
-      ? { cause: 'quickjs-abort' }
-      : { cause: 'quickjs-abort', abort };
+    return { cause: 'quickjs-abort' };
   }
   return { cause: 'guest-host-exception', error_class: classOf(thrown) };
+}
+
+/** A message the runner could not write or post (its JSON text, the IPC channel). */
+export function ipcFault(thrown: unknown): RunnerFault {
+  return { cause: 'ipc', error_class: classOf(thrown) };
 }
 
 /** The worker's `error`: Node's out-of-memory end, or another uncaught error. */
@@ -44,6 +43,11 @@ export function workerErrorFault(error: Error): RunnerFault {
     cause: outOfMemory ? 'worker-out-of-memory' : 'worker-error',
     error_class: error.name,
   };
+}
+
+/** The worker could not be created (under `--permission` without `--allow-worker`, say). */
+export function workerStartFault(thrown: unknown): RunnerFault {
+  return { cause: 'worker-error', error_class: classOf(thrown) };
 }
 
 /** The worker's `exit` before the run's end. */

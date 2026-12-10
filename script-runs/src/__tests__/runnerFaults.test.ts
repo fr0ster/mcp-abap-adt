@@ -51,21 +51,17 @@ function workerEnd(
 }
 
 describe('a runner fault', () => {
-  it('a WebAssembly RuntimeError around QuickJS is quickjs-abort, with what the abort said', () => {
-    const thrown = new WebAssembly.RuntimeError('Aborted(the abort)');
-    assert.deepEqual(guestFault(thrown, 'the abort'), {
-      cause: 'quickjs-abort',
-      abort: 'the abort',
-    });
-    assert.deepEqual(guestFault(thrown, undefined), { cause: 'quickjs-abort' });
+  it('a WebAssembly RuntimeError around QuickJS is quickjs-abort', () => {
+    const thrown = new WebAssembly.RuntimeError('unreachable');
+    assert.deepEqual(guestFault(thrown), { cause: 'quickjs-abort' });
   });
 
   it("any other throw around QuickJS is the host's, named by its class", () => {
-    assert.deepEqual(guestFault(new RangeError('deep'), 'an earlier abort'), {
+    assert.deepEqual(guestFault(new RangeError('deep')), {
       cause: 'guest-host-exception',
       error_class: 'RangeError',
     });
-    assert.deepEqual(guestFault('words', undefined), {
+    assert.deepEqual(guestFault('words'), {
       cause: 'guest-host-exception',
       error_class: 'string',
     });
@@ -123,7 +119,7 @@ describe("the wire's failed message and its fault", () => {
     fault,
   });
 
-  it('admits every cause, with its exit code, class and abort text', () => {
+  it('admits every cause, with its exit code and class', () => {
     for (const cause of RUNNER_FAULT_CAUSES) {
       assert.deepEqual(readChildMessage(failed({ cause })), failed({ cause }));
     }
@@ -131,7 +127,6 @@ describe("the wire's failed message and its fault", () => {
       cause: 'worker-exit',
       exit_code: 3,
       error_class: 'Error',
-      abort: 'the abort',
     };
     assert.deepEqual(readChildMessage(failed(full)), failed(full));
   });
@@ -160,7 +155,7 @@ describe("the wire's failed message and its fault", () => {
       { cause: 'worker-exit', exit_code: 1.5 },
       { cause: 'worker-exit', exit_code: '1' },
       { cause: 'worker-error', error_class: 1 },
-      { cause: 'quickjs-abort', abort: null },
+      { cause: 'quickjs-abort', abort: 'the abort' },
       { cause: 'ipc', words: 'more' },
     ];
     for (const fault of refused) {

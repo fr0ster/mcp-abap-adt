@@ -334,6 +334,34 @@ describe("the child's launch", () => {
       type: 'failed',
       error: { message: QUICKJS_NOT_STARTED },
       log: [],
+      fault: { cause: 'worker-error', error_class: 'Error' },
+    });
+    assert.equal(await inbox.exited, 1);
+  });
+
+  it("QuickJS not readable under the grant: failed in the start's words, the cause named", async () => {
+    const configuration = launchConfiguration();
+    const engineDir = path.dirname(
+      require.resolve('quickjs-wasi/package.json', { paths: [PACKAGE_DIR] }),
+    );
+    const execArgv = configuration.execArgv.filter(
+      (flag) =>
+        path.resolve(PACKAGE_DIR, flag.slice('--allow-fs-read='.length)) !==
+        engineDir,
+    );
+    assert.equal(execArgv.length, configuration.execArgv.length - 1);
+    const inbox = new Inbox(
+      fork(RUNNER, [], {
+        ...configuration.options,
+        execArgv,
+      }),
+    );
+    const end = await inbox.next();
+    assert.deepEqual(end, {
+      type: 'failed',
+      error: { message: QUICKJS_NOT_STARTED },
+      log: [],
+      fault: { cause: 'guest-host-exception', error_class: 'Error' },
     });
     assert.equal(await inbox.exited, 1);
   });

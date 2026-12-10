@@ -86,8 +86,6 @@ export interface RunnerFault {
     | 'ipc';
   readonly exit_code?: number;
   readonly error_class?: string;
-  /** What QuickJS's abort said: the runner's own text. */
-  readonly abort?: string;
 }
 
 /** What the runner sends the server, as the host's reader read it (spec §3.4). */
@@ -503,6 +501,11 @@ export class ScriptRun {
     if (!this.stoppable) return;
     const message = this.port.runner.readMessage(raw);
     if (this.phase === 'starting') {
+      // A runner that failed before `ready` (QuickJS not started) names its
+      // cause too: logged here, the start failing in its own words.
+      if (message?.type === 'failed' && message.fault !== undefined) {
+        this.logFault(message.fault);
+      }
       // Before `start` only `ready`, once.
       if (this.onReady !== undefined) {
         this.onReady(message?.type === 'ready' ? 'ready' : 'malformed');
@@ -546,8 +549,8 @@ export class ScriptRun {
 
   /**
    * A runner fault's cause, to the run's logger: the cause and what the
-   * runner says of it — its exit code, the class of what was thrown, what
-   * QuickJS's abort said. A logger that throws changes nothing.
+   * runner says of it — its exit code, the class of what was thrown. A
+   * logger that throws changes nothing.
    */
   private logFault(fault: RunnerFault): void {
     const logger = this.context?.logger;
@@ -558,9 +561,6 @@ export class ScriptRun {
     }
     if (fault.error_class !== undefined) {
       parts.push(`error_class=${JSON.stringify(fault.error_class)}`);
-    }
-    if (fault.abort !== undefined) {
-      parts.push(`abort=${JSON.stringify(fault.abort)}`);
     }
     try {
       logger.warn(

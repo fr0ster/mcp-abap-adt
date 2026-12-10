@@ -19,7 +19,12 @@
 
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { workerErrorFault, workerExitFault } from './faults';
+import {
+  ipcFault,
+  workerErrorFault,
+  workerExitFault,
+  workerStartFault,
+} from './faults';
 import { jsonText } from './json';
 import {
   GUEST_NATIVE_STACK_MB,
@@ -42,36 +47,43 @@ const recordedPpid = process.ppid;
 
 /**
  * Sends `message`; `then` runs once it is handed over or the channel is
- * gone. `false` when the message cannot be written at all — Node's JSON
- * serialisation of the IPC channel refuses it (on Node 22 and 24, a value
- * nested more than about four thousand levels deep).
+ * gone. What was thrown when the message cannot be written at all — Node's
+ * JSON serialisation of the IPC channel refuses it (on Node 22 and 24, a
+ * value nested more than about four thousand levels deep) —, else
+ * `undefined`.
  */
-function send(message: ChildToParent, then?: () => void): boolean {
+function send(
+  message: ChildToParent,
+  then?: () => void,
+): { readonly thrown: unknown } | undefined {
   const done = then ?? (() => undefined);
   if (process.send === undefined || !process.connected) {
     done();
-    return true;
+    return undefined;
   }
   try {
     process.send(message, undefined, {}, () => done());
-    return true;
-  } catch {
-    return false;
+    return undefined;
+  } catch (thrown) {
+    return { thrown };
   }
 }
 
 /**
  * Sends the last message and exits with `code` once it is handed over; a
- * message that cannot be written ends the run `failed` with fixed words.
+ * message that cannot be written ends the run `failed` with fixed words,
+ * its cause `ipc`.
  */
 function finish(message: ChildToParent, code: number, log: string[]): void {
-  if (send(message, () => process.exit(code))) return;
+  const refused = send(message, () => process.exit(code));
+  if (refused === undefined) return;
   const failed: ChildToParent = {
     type: 'failed',
     error: { message: MESSAGE_NOT_SENT },
     log,
+    fault: ipcFault(refused.thrown),
   };
-  if (!send(failed, () => process.exit(1))) process.exit(1);
+  if (send(failed, () => process.exit(1)) !== undefined) process.exit(1);
 }
 
 /** One run's lifetime in this process: the server's side of the worker. */
@@ -84,13 +96,15 @@ class Runner {
 
   constructor(private readonly guest: Worker) {
     guest.on('message', (message: GuestToMain) => this.fromGuest(message));
+    // Before `ready` the words stay the start's (QuickJS did not start);
+    // the cause is the worker's either way.
     guest.on('error', (error: Error) => {
       if (this.ready) this.faultOf(workerErrorFault(error));
-      else this.fault(QUICKJS_NOT_STARTED);
+      else this.fault(QUICKJS_NOT_STARTED, [], workerErrorFault(error));
     });
     guest.on('exit', (exitCode: number) => {
       if (this.ready) this.faultOf(workerExitFault(exitCode));
-      else this.fault(QUICKJS_NOT_STARTED);
+      else this.fault(QUICKJS_NOT_STARTED, [], workerExitFault(exitCode));
     });
   }
 
@@ -149,7 +163,10 @@ class Runner {
         const read = readChildMessage(parsed);
         if (read?.type === 'call' && message.kind === 'call') {
           this.inFlight = read.id;
-          if (!send(read)) this.fault(MESSAGE_NOT_SENT, read.log);
+          const refused = send(read);
+          if (refused !== undefined) {
+            this.fault(MESSAGE_NOT_SENT, read.log, ipcFault(refused.thrown));
+          }
         } else if (
           (read?.type === 'done' || read?.type === 'failed') &&
           message.kind === 'end'
@@ -193,11 +210,17 @@ function main(): void {
     guest = new Worker(path.join(__dirname, 'guest.js'), {
       resourceLimits: { stackSizeMb: GUEST_NATIVE_STACK_MB },
     });
-  } catch {
+  } catch (thrown) {
     // Refused at creation — under `--permission` without `--allow-worker`,
-    // say: the run ends `failed` in fixed words, never Node's stack trace.
+    // say: the run ends `failed` in fixed words, never Node's stack trace;
+    // the cause names the worker.
     finish(
-      { type: 'failed', error: { message: QUICKJS_NOT_STARTED }, log: [] },
+      {
+        type: 'failed',
+        error: { message: QUICKJS_NOT_STARTED },
+        log: [],
+        fault: workerStartFault(thrown),
+      },
       1,
       [],
     );

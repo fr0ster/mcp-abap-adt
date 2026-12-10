@@ -76,8 +76,6 @@ export type RunnerFault = {
   readonly exit_code?: number;
   /** The class of what was thrown (`error.name`, else its `typeof`). */
   readonly error_class?: string;
-  /** `quickjs-abort`: what QuickJS's abort said (the runner's own text). */
-  readonly abort?: string;
 };
 
 /** Child → parent. */
@@ -323,11 +321,11 @@ function isFaultCause(value: unknown): value is RunnerFaultCause {
 /**
  * A `failed` message's `fault` as the wire states it, or `undefined` when it
  * is malformed: `cause` one of the causes, `exit_code` a safe integer,
- * `error_class` and `abort` strings, no other key.
+ * `error_class` a string, no other key.
  */
 function readFault(raw: unknown): RunnerFault | undefined {
   if (!isRecord(raw)) return undefined;
-  const { cause, exit_code, error_class, abort } = raw;
+  const { cause, exit_code, error_class } = raw;
   if (!isFaultCause(cause)) return undefined;
   const keys: string[] = ['cause'];
   let fault: RunnerFault = { cause };
@@ -342,11 +340,6 @@ function readFault(raw: unknown): RunnerFault | undefined {
     if (typeof error_class !== 'string') return undefined;
     keys.push('error_class');
     fault = { ...fault, error_class };
-  }
-  if (abort !== undefined) {
-    if (typeof abort !== 'string') return undefined;
-    keys.push('abort');
-    fault = { ...fault, abort };
   }
   return hasExactKeys(raw, keys) ? fault : undefined;
 }

@@ -7,13 +7,72 @@
  * `Array.isArray`, the primitive a wrapper object holds, `String(value)`,
  * `JSON.parse` of a tool's result, the async function the script's body
  * becomes, a `Set` the JSON walk keeps its open containers in, and
- * `Object.is` — QuickJS's own equality is not exposed by every engine build
- * (quickjs-ng's answers only a handle compared with itself). A guest
- * exception in any of them comes back as a thrown handle, never as a host
- * exception.
+ * `Object.is` — the engine's own SameValue, which quickjs-wasi does not
+ * offer the host. A guest exception in any of them comes back as a thrown
+ * handle, never as a host exception.
  */
 
-import type { QuickJSContext, QuickJSHandle } from 'quickjs-emscripten-core';
+import type { JSException, JSValueHandle, QuickJS } from 'quickjs-wasi' with {
+  'resolution-mode': 'import',
+};
+
+/**
+ * What the realm needs of quickjs-wasi as the worker loaded it (`import()`:
+ * the package is an ES module, the runner CommonJS): its exception class.
+ */
+export interface Engine {
+  readonly JSException: typeof JSException;
+}
+
+/** A guest value as the runner holds it: owned, disposed by its holder. */
+export type QuickJSHandle = JSValueHandle;
+
+/**
+ * The engine calls the runner makes on guest values, over one quickjs-wasi
+ * VM. Reading a string or a number never runs guest code: a string is read
+ * only when its `typeof` is `string`, a number only from a number.
+ */
+export class GuestContext {
+  constructor(readonly vm: QuickJS) {}
+
+  get true(): QuickJSHandle {
+    return this.vm.true;
+  }
+
+  get null(): QuickJSHandle {
+    return this.vm.null;
+  }
+
+  get undefined(): QuickJSHandle {
+    return this.vm.undefined;
+  }
+
+  get global(): QuickJSHandle {
+    return this.vm.global;
+  }
+
+  newString(text: string): QuickJSHandle {
+    return this.vm.newString(text);
+  }
+
+  newNumber(value: number): QuickJSHandle {
+    return this.vm.newNumber(value);
+  }
+
+  typeof(value: QuickJSHandle): string {
+    return this.vm.typeof(value);
+  }
+
+  /** The text of a string value (its `typeof` checked first by the caller). */
+  getString(value: QuickJSHandle): string {
+    return value.toString();
+  }
+
+  /** The number of a number value. */
+  getNumber(value: QuickJSHandle): number {
+    return value.toNumber();
+  }
+}
 
 /**
  * Evaluated once, first: plain indexed loops, no iteration protocol, so a
@@ -92,18 +151,28 @@ export class GuestRealm {
   private readonly functions: Record<Name, QuickJSHandle>;
 
   private constructor(
-    readonly context: QuickJSContext,
+    readonly context: GuestContext,
+    private readonly guestException: typeof JSException,
     functions: Record<Name, QuickJSHandle>,
   ) {
     this.functions = functions;
   }
 
-  /** Takes the intrinsics of `context`; call before any script code runs. */
-  static take(context: QuickJSContext): GuestRealm {
-    const evaluated = context.evalCode(INTRINSICS, 'runner-intrinsics.js');
-    // Our own code over a fresh context: a failure here is the runner's.
-    const table = context.unwrapResult(evaluated);
-    const read = (name: Name): QuickJSHandle => context.getProp(table, name);
+  /** Throws `thrown` (a guest value) into the guest, from a host function. */
+  throwGuest(thrown: QuickJSHandle): never {
+    throw new this.guestException(thrown);
+  }
+
+  /** Whether `thrown` is a guest exception (the engine's `JSException`). */
+  isGuestException(thrown: unknown): thrown is JSException {
+    return thrown instanceof this.guestException;
+  }
+
+  /** Takes the intrinsics of `vm`; call before any script code runs. */
+  static take(vm: QuickJS, engine: Engine): GuestRealm {
+    // Our own code over a fresh VM: a throw here is the runner's.
+    const table = vm.evalCode(INTRINSICS, 'runner-intrinsics.js');
+    const read = (name: Name): QuickJSHandle => table.getProp(name);
     const functions: Record<Name, QuickJSHandle> = {
       get: read('get'),
       invoke: read('invoke'),
@@ -122,19 +191,24 @@ export class GuestRealm {
       is: read('is'),
     };
     table.dispose();
-    return new GuestRealm(context, functions);
+    return new GuestRealm(new GuestContext(vm), engine.JSException, functions);
   }
 
-  /** Calls the intrinsic `name` with `args`. */
+  /**
+   * Calls the intrinsic `name` with `args`. A guest exception comes back as
+   * its thrown handle (the caller's to dispose); a host exception — the
+   * worker's own stack exhausted, the VM gone — is thrown on.
+   */
   call(name: Name, ...args: QuickJSHandle[]): GuestCall {
-    const result = this.context.callFunction(
-      this.functions[name],
-      this.context.undefined,
-      ...args,
-    );
-    return result.error !== undefined
-      ? { thrown: result.error }
-      : { value: result.value };
+    const { vm } = this.context;
+    try {
+      return {
+        value: vm.callFunction(this.functions[name], vm.undefined, ...args),
+      };
+    } catch (thrown) {
+      if (this.isGuestException(thrown)) return { thrown: thrown.handle };
+      throw thrown;
+    }
   }
 
   /**

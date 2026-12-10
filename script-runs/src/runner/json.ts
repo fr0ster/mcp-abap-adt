@@ -18,8 +18,7 @@
  * same way.
  */
 
-import type { QuickJSHandle } from 'quickjs-emscripten-core';
-import type { GuestRealm } from './realm';
+import type { GuestRealm, QuickJSHandle } from './realm';
 import type { JsonValue } from './wire';
 
 /** A conversion: the value (`undefined` for a top-level `undefined`), or an error naming its path. */

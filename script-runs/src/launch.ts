@@ -136,10 +136,12 @@ function packageFrom(name: string, from: string): string {
 }
 
 /**
- * The QuickJS packages and every package they depend on, each where Node
- * finds it. The two this package depends on are named here, as in its
- * manifest (`launch.test.ts` holds the two lists equal); below them the
- * installed manifests are walked.
+ * The QuickJS package and every package it depends on, each where Node
+ * finds it. The one this package depends on is named here, as in its
+ * manifest (`launch.test.ts` holds the two lists equal); below it the
+ * installed manifests are walked. Its directory holds everything the
+ * worker reads of it: the ES module entry `import()` loads and
+ * `quickjs.wasm`.
  */
 function quickJsPackages(): string[] {
   const found = new Set<string>();
@@ -150,18 +152,7 @@ function quickJsPackages(): string[] {
       walk(packageFrom(name, dir));
     }
   };
-  walk(
-    packageHolding(
-      'quickjs-emscripten-core',
-      require.resolve('quickjs-emscripten-core'),
-    ),
-  );
-  walk(
-    packageHolding(
-      '@jitl/quickjs-ng-wasmfile-release-sync',
-      require.resolve('@jitl/quickjs-ng-wasmfile-release-sync'),
-    ),
-  );
+  walk(packageHolding('quickjs-wasi', require.resolve('quickjs-wasi')));
   return [...found];
 }
 

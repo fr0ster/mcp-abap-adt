@@ -384,6 +384,29 @@ describe('the script runner', () => {
     });
   });
 
+  it('guest code still queued when the top-level promise settles is cut, a loop included', async () => {
+    const outcome = await runScript(
+      'await null;\n' +
+        'Promise.resolve().then(() => { for (;;) {} });\n' +
+        "return 'settled';",
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: 'settled',
+      log: [],
+    });
+  });
+
+  it('a line logged after the top-level promise settled is not sent', async () => {
+    const outcome = await runScript(
+      'await null;\n' +
+        "Promise.resolve().then(() => console.log('late'));\n" +
+        "console.log('early');\n" +
+        'return 1;',
+    );
+    assert.deepEqual(outcome.end, { type: 'done', result: 1, log: ['early'] });
+  });
+
   it('a pending-forever promise sends nothing more', async () => {
     const inbox = forkRunner();
     assert.deepEqual(await inbox.next(), { type: 'ready' });
@@ -571,20 +594,16 @@ describe('the script runner', () => {
       });
     });
 
-    it("a JSON.stringify deeper than the worker's native stack is the runner's fault, its cause named", async () => {
-      // QuickJS recurses in C here: on Node's default worker stack (the
-      // runner sets none) the native stack runs out before QuickJS's own
-      // limit, a host RangeError around QuickJS.
+    it('a deep JSON.stringify in the guest is the guest stack overflow', async () => {
       const outcome = await runScript(
         `${deepArray(DEEP)}\n` +
           'try { return JSON.stringify(a).length; }' +
           ' catch (e) { return String(e); }',
       );
       assert.deepEqual(outcome.end, {
-        type: 'failed',
-        error: { message: RUNNER_FAULT },
+        type: 'done',
+        result: 'RangeError: Maximum call stack size exceeded',
         log: [],
-        fault: { cause: 'guest-host-exception', error_class: 'RangeError' },
       });
     });
 
@@ -681,7 +700,7 @@ describe('the script runner', () => {
       // #478 item 1: on Bellard's QuickJS (2025-09-13, quickjs-emscripten
       // 0.32.0) this left an object the runtime's release asserted on, and
       // the run ended in the runner's fault although the script had
-      // returned. quickjs-ng releases it cleanly.
+      // returned.
       const outcome = await runScript(
         'await null;\n' +
           'const items = [];\n' +
@@ -693,6 +712,45 @@ describe('the script runner', () => {
         result: 10_000 * 273 + 1,
         log: [],
       });
+    });
+
+    it('after an await, a 3 MB tool answer parsed and serialised returns its lengths', async () => {
+      // #478 item 1, the answer's shape: its text and its structured content
+      // together about 3 MB. On quickjs-ng through quickjs-emscripten 0.32.0
+      // the runtime's release asserted on what this left behind, as on
+      // Bellard's QuickJS.
+      const items: JsonValue[] = [];
+      for (let i = 0; i < 5_000; i += 1) {
+        items.push({
+          name: `OBJECT_${i}`,
+          type: 'TYPE/XX',
+          uri: `/objects/${i}`,
+          description: 'd'.repeat(250),
+        });
+      }
+      const data = { items, totals: { count: items.length } };
+      const answer: McpResult = {
+        content: [{ type: 'text', text: JSON.stringify(data) }],
+        structuredContent: data,
+      };
+      const outcome = await runScript(
+        'await null;\n' +
+          "const r = await mcp.call('T', {});\n" +
+          'const parsed = JSON.parse(r.content[0].text);\n' +
+          'return [JSON.stringify(parsed).length, JSON.stringify(r).length,' +
+          ' JSON.stringify(r, null, 2).length];',
+        () => answer,
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: [
+          JSON.stringify(data).length,
+          JSON.stringify(answer).length,
+          JSON.stringify(answer, null, 2).length,
+        ],
+        log: [],
+      });
+      assert.ok(JSON.stringify(answer).length > 3_000_000);
     });
 
     it('a cycle below a deep path is named at its depth', async () => {

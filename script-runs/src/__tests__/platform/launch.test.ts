@@ -195,17 +195,15 @@ describe("the child's launch", () => {
     });
   });
 
-  it('grants both QuickJS packages, the WASM file included, where npm put them', () => {
+  it('grants the QuickJS package, its ES module entry and WASM file included, where npm put it', () => {
     const { execArgv } = launchConfiguration();
     const dirs = execArgv
       .filter((flag) => flag.startsWith('--allow-fs-read='))
       .map((flag) => flag.slice('--allow-fs-read='.length))
       .map((dir) => path.resolve(PACKAGE_DIR, dir));
     for (const file of [
-      require.resolve('quickjs-emscripten-core', { paths: [PACKAGE_DIR] }),
-      require.resolve('@jitl/quickjs-ng-wasmfile-release-sync/wasm', {
-        paths: [PACKAGE_DIR],
-      }),
+      require.resolve('quickjs-wasi', { paths: [PACKAGE_DIR] }),
+      require.resolve('quickjs-wasi/quickjs.wasm', { paths: [PACKAGE_DIR] }),
     ]) {
       assert.ok(
         dirs.some((dir) => inside(dir, file)),

@@ -1,31 +1,37 @@
 /**
- * The runner's one worker (spec §3.3): QuickJS and the job pump run here,
- * on Node's default worker stack, under QuickJS's own stack limit — the
- * runner sets neither. A recursion too deep is the guest's catchable
- * `RangeError: Maximum call stack size exceeded`; work QuickJS recurses in
- * C (a `JSON.stringify` or `JSON.parse` tens of thousands of levels deep)
- * can exhaust the worker's native stack first, which ends the run in the
- * runner's fault, its cause `guest-host-exception` (`RangeError`).
+ * The runner's one worker (spec §3.3): QuickJS (quickjs-wasi) and the job
+ * pump run here. The engine needs two things of its host, neither a limit
+ * of the runner's (`threads.ts`): this worker's native stack
+ * (`GUEST_NATIVE_STACK_MB`) and its own stack guard set to the binary's
+ * maximum (`QUICKJS_STACK_BYTES`). With both, a recursion too deep is the
+ * guest's catchable `RangeError: Maximum call stack size exceeded`.
  *
  * The main thread validates the server's messages and keeps one call in
  * flight; this worker takes `start` and `answer`, and posts `call`, the
- * end, a fault of its own, or — from the interrupt handler, whose one
- * purpose is the parent check — that the server is gone.
+ * end, a fault of its own, or — from the interrupt handler — that the
+ * server is gone. The interrupt handler also cuts guest code that runs
+ * after the top-level promise settled (`pump.ts`).
+ *
+ * quickjs-wasi is an ES module and this runner CommonJS: the worker loads
+ * it with `import()` and reads its `quickjs.wasm` by the path Node resolves
+ * for it; the launch grants both (`launch.ts`).
  */
 
+import { readFileSync } from 'node:fs';
 import { parentPort } from 'node:worker_threads';
-import variant from '@jitl/quickjs-ng-wasmfile-release-sync';
-import {
-  type CustomizeVariantOptions,
-  newQuickJSWASMModuleFromVariant,
-  newVariant,
-  type QuickJSWASMModule,
-} from 'quickjs-emscripten-core';
+import type { QuickJS } from 'quickjs-wasi' with {
+  'resolution-mode': 'import',
+};
 import { guestFault } from './faults';
 import { jsonText } from './json';
 import { parentGone } from './parentCheck';
 import { ScriptPump } from './pump';
-import type { GuestToMain, MainToGuest } from './threads';
+import type { Engine } from './realm';
+import {
+  type GuestToMain,
+  type MainToGuest,
+  QUICKJS_STACK_BYTES,
+} from './threads';
 import {
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT_WORDS,
@@ -33,22 +39,6 @@ import {
 } from './wire';
 
 const port = parentPort;
-
-/** What QuickJS's last abort said (Emscripten's `onAbort`), for the fault's cause. */
-let abortText: string | undefined;
-
-/**
- * The module's Emscripten options: `onAbort`, which Emscripten calls with
- * the abort's text before it throws its `WebAssembly.RuntimeError` (the
- * loader options' type does not list it; the loader passes every option on).
- */
-const emscriptenModule: NonNullable<
-  CustomizeVariantOptions['emscriptenModule']
-> & { onAbort(what: unknown): void } = {
-  onAbort: (what) => {
-    abortText = typeof what === 'string' ? what : undefined;
-  },
-};
 
 function post(message: GuestToMain): void {
   port?.postMessage(message);
@@ -58,8 +48,13 @@ class Guest {
   private pump: ScriptPump | undefined;
   private over = false;
   private parentReported = false;
+  /** The server's pid, recorded by the main thread at its start. */
+  private recordedPpid: number | undefined;
 
-  constructor(private readonly module: QuickJSWASMModule) {}
+  constructor(
+    private readonly vm: QuickJS,
+    private readonly engine: Engine,
+  ) {}
 
   receive(message: MainToGuest): void {
     if (this.over) return;
@@ -71,28 +66,37 @@ class Guest {
       }
     } catch (thrown) {
       // A host exception may have left QuickJS half-unwound: it is not
-      // freed (its leak assertion would abort); the process exit frees it.
-      this.fault(guestFault(thrown, abortText));
+      // disposed; the process exit frees it.
+      this.fault(guestFault(thrown, undefined));
     }
   }
 
+  /**
+   * The VM's interrupt handler: `true` interrupts the guest code running —
+   * code after the top-level promise settled, or any once the server is
+   * gone (reported once).
+   */
+  interrupt(): boolean {
+    if (this.pump?.cutting() === true) return true;
+    const recordedPpid = this.recordedPpid;
+    if (recordedPpid === undefined || !parentGone(recordedPpid)) return false;
+    if (!this.parentReported) {
+      this.parentReported = true;
+      post({ kind: 'parent-gone' });
+    }
+    return true;
+  }
+
   private start(script: string, argsText: string, recordedPpid: number): void {
-    const runtime = this.module.newRuntime();
-    runtime.setInterruptHandler(() => {
-      if (!parentGone(recordedPpid)) return false;
-      if (!this.parentReported) {
-        this.parentReported = true;
-        post({ kind: 'parent-gone' });
-      }
-      return true;
-    });
-    const context = runtime.newContext();
-    this.pump = new ScriptPump(runtime, context, {
+    this.recordedPpid = recordedPpid;
+    this.pump = new ScriptPump(this.vm, this.engine, {
       sendCall: (message) => post({ kind: 'call', text: jsonText(message) }),
       end: (message) => {
         this.over = true;
         post({ kind: 'end', text: jsonText(message) });
       },
+      fault: (thrown) => this.fault(guestFault(thrown, undefined)),
+      serverGone: () => this.parentReported,
     });
     this.pump.start(script, argsText);
   }
@@ -110,17 +114,21 @@ class Guest {
 }
 
 async function main(): Promise<void> {
-  let module: QuickJSWASMModule;
+  let guest: Guest | undefined;
   try {
-    module = await newQuickJSWASMModuleFromVariant(
-      newVariant(variant, { emscriptenModule }),
-    );
+    const engine = await import('quickjs-wasi');
+    const vm = await engine.QuickJS.create({
+      wasm: readFileSync(require.resolve('quickjs-wasi/quickjs.wasm')),
+      maxStackSize: QUICKJS_STACK_BYTES,
+      interruptHandler: () => guest?.interrupt() === true,
+    });
+    guest = new Guest(vm, { JSException: engine.JSException });
   } catch {
     post({ kind: 'fault', words: QUICKJS_NOT_STARTED, log: [] });
     return;
   }
-  const guest = new Guest(module);
-  port?.on('message', (message: MainToGuest) => guest.receive(message));
+  const started = guest;
+  port?.on('message', (message: MainToGuest) => started.receive(message));
   post({ kind: 'ready' });
 }
 

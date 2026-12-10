@@ -8,7 +8,8 @@
  * is reserved.
  *
  * The wire cases run on fake runner children (`runHarness.ts`); the
- * end-to-end ones on the real runner, as the host launches it.
+ * end-to-end ones, on the real runner as the host launches it, are the
+ * platform part: `unit/platform/scriptRuns/runArgs.test.ts`.
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
@@ -25,7 +26,6 @@ import {
   type FakeChild,
   fakeRunner,
   RecordingStore,
-  realRunner,
   type Stand,
   sapConnection,
   stand,
@@ -354,53 +354,4 @@ describe('args: members named __proto__, and the listed schema', () => {
       }
     });
   }
-});
-
-describe('args end to end, on the real runner', () => {
-  /** Runs `script` with `args` through an exporter's entries; the run's result. */
-  async function resultOf(start: Record<string, unknown>): Promise<unknown> {
-    const s = stand({ runner: realRunner() });
-    // The run's end, as the store is told it.
-    const finished = new Promise<void>((resolve) => {
-      const finish = s.store.finish.bind(s.store);
-      s.store.finish = (key, handle, answer) => {
-        const kept = finish(key, handle, answer);
-        resolve();
-        return kept;
-      };
-    });
-    const call = caller(exporterOf(s).getHandlerEntries());
-    const answer = documentOf(await call('RunScript', start));
-    assert.equal(answer.state, 'running');
-    const handle = String(answer.handle);
-    await finished;
-    const read = documentOf(await call('GetScriptRun', { handle }));
-    assert.equal(read.state, 'finished', JSON.stringify(read));
-    return read.result;
-  }
-
-  it('the program reads them as the global args', async () => {
-    assert.deepEqual(
-      await resultOf({ script: 'return args', args: ARGS }),
-      ARGS,
-    );
-  });
-
-  it('absent: args is {}', async () => {
-    assert.deepEqual(await resultOf({ script: 'return args' }), {});
-  });
-
-  it('a member named __proto__ reaches the program as a member, top level and nested', async () => {
-    const result = await resultOf({
-      script:
-        'return [Object.keys(args), Object.keys(args.nested), Object.getPrototypeOf(args) === Object.prototype, args.__proto__.x];',
-      args: protoArgs(),
-    });
-    assert.deepEqual(result, [
-      ['__proto__', 'nested'],
-      ['__proto__', 'y'],
-      true,
-      1,
-    ]);
-  });
 });

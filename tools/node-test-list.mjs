@@ -159,8 +159,8 @@ export function separateSources(repo) {
  * `tools/node-test-placed.json`, the repository paths (files or directories,
  * written with `/`) that production code reads by its own location. The
  * build places each at the same path under `.test-build/tree/`, beside the
- * compiled code that reads it; the guard (`unit/platform/runner/placedFiles.test.ts`)
- * holds the list to the reads.
+ * compiled code that reads it; the guard (its cases: `unit/runner/placedFiles.test.ts`
+ * and `unit/platform/runner/placedFiles.test.ts`) holds the list to the reads.
  */
 export function placedFile(repo) {
   return join(repo, 'tools', 'node-test-placed.json');

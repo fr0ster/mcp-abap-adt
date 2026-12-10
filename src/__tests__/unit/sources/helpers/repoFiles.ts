@@ -8,7 +8,7 @@
  * are skipped by every one of them.
  */
 
-import { type Dirent, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import * as path from 'node:path';
 import { repositoryRoot } from '../../../helpers/repoRoot';
 
@@ -56,18 +56,13 @@ export function skippedDirectory(name: string, atRoot: boolean): boolean {
 /**
  * Every file under `dir`, as its path from `dir` with `/`, sorted: the
  * directories `skippedDirectory` names left out, the root-only ones when
- * `dir` is a listing's root.
+ * `dir` is a listing's root. A directory that cannot be read fails the
+ * listing: a scan that skipped it would pass over files it never read.
  */
 function walkFiles(dir: string, rootSkips: boolean): string[] {
   const found: string[] = [];
   const walk = (at: string, relative: string): void => {
-    let entries: Dirent[];
-    try {
-      entries = readdirSync(at, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
       const next = relative === '' ? entry.name : `${relative}/${entry.name}`;
       if (entry.isDirectory()) {
         if (!skippedDirectory(entry.name, rootSkips && relative === ''))

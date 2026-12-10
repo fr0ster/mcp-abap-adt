@@ -82,7 +82,9 @@ describe('args end to end, on the real runner', () => {
       };
     });
     const call = caller(exporterOf(s).getHandlerEntries());
-    const answer = documentOf(await call('RunScript', start));
+    const answer = documentOf(
+      await call('RunScript', { ...start, wait: false }),
+    );
     assert.equal(answer.state, 'running');
     const handle = String(answer.handle);
     await finished;

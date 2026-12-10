@@ -109,7 +109,7 @@ describe('args on the exporter path', () => {
     const s = stand();
     const call = caller(exporterOf(s).getHandlerEntries());
     const { child, answer } = await started(s.runner.children, () =>
-      call('RunScript', { script: 'return args', args: ARGS }),
+      call('RunScript', { wait: false, script: 'return args', args: ARGS }),
     );
     assert.equal(documentOf(answer).state, 'running');
     assert.deepEqual(child.sent[0], {
@@ -132,7 +132,7 @@ describe('args on the exporter path', () => {
     const s = stand();
     const call = caller(exporterOf(s).getHandlerEntries());
     const { child } = await started(s.runner.children, () =>
-      call('RunScript', { script: 'return args' }),
+      call('RunScript', { wait: false, script: 'return args' }),
     );
     assert.deepEqual(child.sent[0], { type: 'start', script: 'return args' });
     child.done({});
@@ -146,7 +146,11 @@ describe('args on the exporter path', () => {
       await call('WriteResource', { kind: 'script', text: 'return args' }),
     );
     const { child } = await started(s.runner.children, () =>
-      call('RunScript', { script_uri: script.uri, args: { a: 1 } }),
+      call('RunScript', {
+        wait: false,
+        script_uri: script.uri,
+        args: { a: 1 },
+      }),
     );
     assert.deepEqual(child.sent[0], {
       type: 'start',
@@ -208,7 +212,7 @@ describe('args on the server path', () => {
       const client = await clientOf(embedded(stand.owner, tools));
       try {
         const withArgs = await started(stand.runner.children, () =>
-          client.call(name, { script: 'return args', args: ARGS }),
+          client.call(name, { wait: false, script: 'return args', args: ARGS }),
         );
         assert.deepEqual(withArgs.child.sent[0], {
           type: 'start',
@@ -217,7 +221,7 @@ describe('args on the server path', () => {
         });
         withArgs.child.done(1);
         const without = await started(stand.runner.children, () =>
-          client.call(name, { script: 'return args' }),
+          client.call(name, { wait: false, script: 'return args' }),
         );
         assert.deepEqual(without.child.sent[0], {
           type: 'start',
@@ -277,7 +281,11 @@ describe('args: members named __proto__, and the listed schema', () => {
     const s = stand();
     const call = caller(exporterOf(s).getHandlerEntries());
     const { child } = await started(s.runner.children, () =>
-      call('RunScript', { script: 'return args', args: protoArgs() }),
+      call('RunScript', {
+        wait: false,
+        script: 'return args',
+        args: protoArgs(),
+      }),
     );
     const start = child.sent[0];
     assert.ok(start?.type === 'start');
@@ -290,7 +298,11 @@ describe('args: members named __proto__, and the listed schema', () => {
     const client = await clientOf(embedded(stand.owner, 'full'));
     try {
       const { child } = await started(stand.runner.children, () =>
-        client.call('RunScript', { script: 'return args', args: protoArgs() }),
+        client.call('RunScript', {
+          wait: false,
+          script: 'return args',
+          args: protoArgs(),
+        }),
       );
       const start = child.sent[0];
       assert.ok(start?.type === 'start');

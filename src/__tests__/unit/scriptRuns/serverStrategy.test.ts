@@ -98,7 +98,7 @@ async function startOn(
   client: Awaited<ReturnType<typeof clientOf>>,
 ): Promise<{ handle: string; child: FakeChild }> {
   const before = s.runner.children.length;
-  const answer = client.call('RunScript', { script: 'return 1' });
+  const answer = client.call('RunScript', { script: 'return 1', wait: false });
   await until(() => s.runner.children.length === before + 1);
   const child = s.runner.children[before];
   assert.ok(child !== undefined);

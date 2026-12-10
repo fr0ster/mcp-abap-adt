@@ -543,7 +543,10 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       member(payloadOf(succeeded('ReadResource', read)), 'text'),
       source,
     );
-    const started = await livePrepare('RunScript', { script_uri: uri });
+    const started = await livePrepare('RunScript', {
+      script_uri: uri,
+      wait: false,
+    });
     const handle = startedHandle('RunScript', started);
     try {
       await runs().ended(handle);
@@ -591,6 +594,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       const started = await livePrepare('RunScript', {
         script_uri: uri,
         args: { n },
+        wait: false,
       });
       const handle = startedHandle('RunScript', started);
       try {
@@ -624,6 +628,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     const { packageName, classNames } = named;
     const started = await liveCall('RunScript', {
       script: outlineScript(packageName, classNames),
+      wait: false,
     });
     const handle = startedHandle('RunScript', started);
     // Its end is waited for on the store, then read once.
@@ -666,6 +671,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       if (!scriptRunsHere()) return;
       const started = await liveCall('HandlerScriptRun', {
         script: writeScript(),
+        wait: false,
       });
       const handle = startedHandle('HandlerScriptRun', started);
       await runs().ended(handle);

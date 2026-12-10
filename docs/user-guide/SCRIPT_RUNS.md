@@ -15,7 +15,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 
 | Full set | Compact set | Arguments | What it does |
 |---|---|---|---|
-| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional); `wait` (optional) | starts a run and answers its handle; with `wait: true`, answers once the run ended, with its result |
+| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional); `wait` (optional) | runs a script and answers once it ended, with its result; with `wait: false`, answers its handle at once |
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
@@ -108,8 +108,9 @@ Both forms use the same runner and tool policy, and both take `args`
 The resource tools are read-only with respect to SAP and open no SAP connection. Resource
 writes store content on the MCP host.
 
-Tool calls return their regular answers. The run store keeps the value returned by the
-script, which the caller receives through `GetScriptRun` or `HandlerScriptGet`.
+Tool calls return their regular answers. The value the script returns is the run's `result`: by
+default the run call itself answers it once the run ended; the run store keeps it, and
+`GetScriptRun` or `HandlerScriptGet` reads it again by the run's handle.
 To retain a tool result separately, write it as a checkpoint and return its reference:
 
 ```javascript
@@ -128,13 +129,14 @@ The public store interface is available from `@mcp-abap-adt/lib/resources`.
 
 Runs JavaScript in QuickJS (the quickjs-ng engine, as `quickjs-wasi` compiles it to WebAssembly).
 The script calls the session's MCP tools, including available resource tools, through `mcp.call`.
+By default the call answers the run as it ended (below); with `wait: false` it answers at once:
 
 ```json
 { "handle": "…", "state": "running", "started_at": "2026-12-04T09:15:02.118Z" }
 ```
 
-Without `wait`, the call answers as soon as the run has its own SAP connection and its process is
-ready; the session that started it is not blocked and goes on serving other calls. `state` is:
+With `wait: false`, the call answers as soon as the run has its own SAP connection and its process
+is ready; the session that started it is not blocked and goes on serving other calls. `state` is:
 
 - `running` — the script was handed to its process;
 - `stopped` — a stop came while the run was still starting; no script code ran;
@@ -147,9 +149,10 @@ ready; the session that started it is not blocked and goes on serving other call
   a new one. No script code ran. Such a run is kept and counted like any ended run; discard it
   with `StopScript`.
 
-**With `wait: true`** (new in 26.5.15) the call answers once the run ended, with the document
+**By default** (`wait` absent or `true`; since 26.5.15 — before, a start always answered at once)
+the call answers once the run ended, with the document
 `GetScriptRun` answers for it then ([below](#getscriptrun)): `state` `finished`, `failed` or
-`stopped`, the `result` or the `error`, `calls`, `log`. The run is the same as without `wait`: it
+`stopped`, the `result` or the `error`, `calls`, `log`. The run is the same as with `wait: false`: it
 is kept, and `GetScriptRun` reads it again by its handle until it is discarded or its long session
 ends; the answer of the waiting call does not depend on either. The wait ends only by the run's own
 end — its script's, a `StopScript` from another call, its long session's end, the server's
@@ -304,8 +307,8 @@ Every tool this session offers, by the names and arguments its schema states, **
 Such a call is refused to the script, nothing sent. On a callable tool the arguments
 **`state_handle`** and **`background`** are refused too: a script's call runs in the script's own
 run, in the call. The long reads (`GetWhereUsed`, `SearchSource`, package walks, …), which answer
-a `run_handle` to a model by default, run in the call for a script and answer their result
-directly.
+a `run_handle` to a model only with `background: true`, always run in the call for a script and
+answer their result directly.
 
 **A strategy can refuse more, never less.** An application embedding the library may give a
 strategy ([Channels](#channels-an-embedder-serves)) that decides, call by call, whether a script may
@@ -533,9 +536,9 @@ console.log(`${objects.size} request entries, ${edges.length} usage edges, ${unr
 return { transport, request_objects: [...objects.values()], edges, unresolved };
 ```
 
-The model calls `RunScript` with that text and `args: { transport_number: "<transport_request>" }`,
-then `GetScriptRun` with the handle until `state` is
-no longer `running`, reads `result`, and discards the run with `StopScript`.
+The model calls `RunScript` with that text and `args: { transport_number: "<transport_request>" }`;
+the call answers once the run ended, with its `result`. The run stays readable by its handle until
+the model discards it with `StopScript`.
 
 - An entry `GetWhereUsed` cannot take as it is (a sub-object such as a `LIMU` method, a function
   module, which it names `GROUP|FM_NAME`, or a type code with several sub-types) comes back as an

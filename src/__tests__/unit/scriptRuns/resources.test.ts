@@ -65,7 +65,7 @@ it('shares resource tools with the script and runs a saved script by URI', async
     );
     assert.equal(s.runner.children.length, 0);
 
-    const start = alice.call('RunScript', { script_uri: uri });
+    const start = alice.call('RunScript', { script_uri: uri, wait: false });
     await until(() => s.runner.children.length === 1);
     const child = s.runner.children[0];
     assert.ok(child);

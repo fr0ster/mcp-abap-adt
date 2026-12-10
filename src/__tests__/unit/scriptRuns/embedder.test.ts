@@ -256,7 +256,10 @@ describe('an embedder’s runs belong to the instance’s session', () => {
       embedded({ scriptRuns: { owner, tools: 'full', scope: 'all' } }),
     );
     try {
-      const answer = client.call('RunScript', { script: 'return 1' });
+      const answer = client.call('RunScript', {
+        script: 'return 1',
+        wait: false,
+      });
       await until(() => runner.children.length > 0);
       (runner.children[0] as FakeChild).ready();
       assert.equal((await answer).isError, false);
@@ -283,7 +286,10 @@ describe('an embedder’s runs belong to the instance’s session', () => {
       }),
     );
     try {
-      const answer = starting.call('RunScript', { script: 'return 1' });
+      const answer = starting.call('RunScript', {
+        script: 'return 1',
+        wait: false,
+      });
       await until(() => stand.runner.children.length > 0);
       (stand.runner.children[0] as FakeChild).ready();
       const handle = String((await answer).payload.handle);

@@ -162,7 +162,7 @@ async function started(
   tool = 'RunScript',
 ) {
   const before = s.runner.children.length;
-  const answer = call(tool, { script: 'return 1' });
+  const answer = call(tool, { script: 'return 1', wait: false });
   await until(() => s.runner.children.length > before);
   const child = s.runner.children[before] as FakeChild;
   child.ready();
@@ -279,7 +279,7 @@ describe('the read-only sets', () => {
 });
 
 describe('RunScript (spec §2.1)', () => {
-  it('answers { handle, state: running, started_at } once the script was handed over', async () => {
+  it('wait: false answers { handle, state: running, started_at } once the script was handed over', async () => {
     const s = stand();
     const client = await clientOf(s.server);
     try {
@@ -306,7 +306,10 @@ describe('RunScript (spec §2.1)', () => {
     const s = stand(fullToolSet, { runnerFails: true });
     const client = await clientOf(s.server);
     try {
-      const answer = await client.call('RunScript', { script: 'return 1' });
+      const answer = await client.call('RunScript', {
+        script: 'return 1',
+        wait: false,
+      });
       assert.equal(answer.isError, false);
       assert.deepEqual(Object.keys(answer.payload), [
         'handle',
@@ -528,7 +531,45 @@ describe('RunScript with wait: the call answers once the run ended', () => {
     }
   });
 
-  it('wait: false answers at the start, as without it', async () => {
+  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+    it(`${tool} without wait waits: answers nothing while the script runs, then the ended document`, async () => {
+      const set = SETS.find(([kind]) =>
+        tool === 'RunScript' ? kind === 'core' : kind === 'compact',
+      )?.[1];
+      assert.ok(set);
+      const s = stand(set);
+      const client = await clientOf(s.server);
+      try {
+        const before = s.runner.children.length;
+        let settled = false;
+        const pending = client
+          .call(tool, { script: 'return 1' })
+          .then((value) => {
+            settled = true;
+            return value;
+          });
+        await until(() => s.runner.children.length > before);
+        const child = s.runner.children[before] as FakeChild;
+        child.ready();
+        await until(() => child.sent.length > 0);
+        await client.call(
+          tool === 'RunScript' ? 'GetScriptRun' : 'HandlerScriptGet',
+          {},
+        );
+        assert.equal(settled, false);
+        child.done(7);
+        const answer = await pending;
+        assert.equal(answer.isError, false);
+        assert.equal(answer.payload.state, 'finished');
+        assert.equal(answer.payload.result, 7);
+        assert.equal(typeof answer.payload.ended_at, 'string');
+      } finally {
+        await client.close();
+      }
+    });
+  }
+
+  it('wait: false answers at the start, with the start document', async () => {
     const s = stand();
     const client = await clientOf(s.server);
     try {

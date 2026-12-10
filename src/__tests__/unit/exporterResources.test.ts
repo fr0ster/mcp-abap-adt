@@ -237,7 +237,7 @@ describe('getHandlerEntries with a resource store', () => {
       await call('WriteResource', { kind: 'script', text: 'return 1' }),
     );
     const outcome = await settledBeforeAnyRun(s, () =>
-      call('RunScript', { script_uri: uri }),
+      call('RunScript', { wait: false, script_uri: uri }),
     );
     assert.ok(
       'rejected' in outcome &&
@@ -280,14 +280,14 @@ describe('getHandlerEntries with a resource store', () => {
       await call('WriteResource', { kind: 'transfer', text: 'return 0' }),
     );
     const outcome = await settledBeforeAnyRun(s, () =>
-      call('RunScript', { script_uri: transfer.uri }),
+      call('RunScript', { wait: false, script_uri: transfer.uri }),
     );
     assert.ok(
       'rejected' in outcome &&
         refusedWith('resource_kind_mismatch')(outcome.rejected),
     );
     const child = await started(s, () =>
-      call('RunScript', { script_uri: script.uri }),
+      call('RunScript', { wait: false, script_uri: script.uri }),
     );
     assert.deepEqual(child.sent[0], { type: 'start', script: 'return 42' });
     child.done(42);
@@ -306,7 +306,11 @@ describe('getHandlerEntries with a resource store', () => {
       'return args.n * 2',
     );
     const child = await started(s, () =>
-      call('RunScript', { script_uri: saved.uri, args: { n: 21 } }),
+      call('RunScript', {
+        wait: false,
+        script_uri: saved.uri,
+        args: { n: 21 },
+      }),
     );
     assert.deepEqual(child.sent[0], {
       type: 'start',
@@ -320,7 +324,7 @@ describe('getHandlerEntries with a resource store', () => {
     const s = withStore();
     const call = caller(exporterOf(s).getHandlerEntries());
     const child = await started(s, () =>
-      call('RunScript', { script: 'return 1' }),
+      call('RunScript', { wait: false, script: 'return 1' }),
     );
     child.call(1, 'WriteResource', { kind: 'transfer', text: 'from script' });
     const written = await answerTo(child, 1);
@@ -352,7 +356,7 @@ describe('getHandlerEntries with a resource store', () => {
       }).getHandlerEntries(),
     );
     const child = await started(s, () =>
-      call('RunScript', { script: 'return 1' }),
+      call('RunScript', { wait: false, script: 'return 1' }),
     );
     child.call(1, 'WriteResource', { kind: 'transfer', text: 'x' });
     await answerTo(child, 1);
@@ -460,7 +464,7 @@ describe('registerOnServer with a resource store', () => {
         await served.call('WriteResource', { kind: 'transfer', text: 'x' }),
       );
       const outcome = await settledBeforeAnyRun(s, () =>
-        served.call('RunScript', { script_uri: transfer.uri }),
+        served.call('RunScript', { wait: false, script_uri: transfer.uri }),
       );
       assert.ok('answered' in outcome);
       assert.equal(
@@ -468,7 +472,7 @@ describe('registerOnServer with a resource store', () => {
         'resource_kind_mismatch',
       );
       const child = await started(s, () =>
-        served.call('RunScript', { script_uri: script.uri }),
+        served.call('RunScript', { wait: false, script_uri: script.uri }),
       );
       assert.deepEqual(child.sent[0], { type: 'start', script: 'return 7' });
       child.call(1, 'ReadResource', { uri: transfer.uri });
@@ -624,7 +628,7 @@ describe('a denied resource tool is not in the run map', () => {
       exporterOf(r.s, { ...deniedWrite, keys: r.keys }).getHandlerEntries(),
     );
     const child = await started(r.s, () =>
-      call('RunScript', { script: 'return 1' }),
+      call('RunScript', { wait: false, script: 'return 1' }),
     );
     child.call(1, 'WriteResource', { kind: 'transfer', text: 'x' });
     assert.deepEqual(
@@ -647,7 +651,7 @@ describe('a denied resource tool is not in the run map', () => {
     );
     const call = caller(entries);
     const child = await started(r.s, () =>
-      call('RunScript', { script: 'return 1' }),
+      call('RunScript', { wait: false, script: 'return 1' }),
     );
     child.call(1, 'WriteScript', { script: 'x' });
     assert.deepEqual(
@@ -665,7 +669,7 @@ describe('a denied resource tool is not in the run map', () => {
     );
     try {
       const child = await started(r.s, () =>
-        served.call('RunScript', { script: 'return 1' }),
+        served.call('RunScript', { wait: false, script: 'return 1' }),
       );
       child.call(1, 'WriteResource', { kind: 'transfer', text: 'x' });
       assert.deepEqual(
@@ -690,7 +694,7 @@ describe('a denied resource tool is not in the run map', () => {
     try {
       assert.equal((await served.names()).includes('WriteScript'), false);
       const child = await started(r.s, () =>
-        served.call('RunScript', { script: 'return 1' }),
+        served.call('RunScript', { wait: false, script: 'return 1' }),
       );
       child.call(1, 'WriteScript', { script: 'x' });
       assert.deepEqual(
@@ -855,7 +859,7 @@ describe('createRegistry with a resource store: served by the hosting server', (
         (await client.call('ReadResource', { uri })).payload.text,
         'return 5',
       );
-      const start = client.call('RunScript', { script_uri: uri });
+      const start = client.call('RunScript', { wait: false, script_uri: uri });
       await until(() => s.runner.children.length === 1);
       const child = s.runner.children[0];
       assert.ok(child !== undefined);

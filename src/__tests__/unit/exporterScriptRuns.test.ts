@@ -129,7 +129,11 @@ function served(
     call,
     start: async (from) => {
       const before = s.runner.children.length;
-      const answer = call('RunScript', { script: 'return 1' }, from);
+      const answer = call(
+        'RunScript',
+        { script: 'return 1', wait: false },
+        from,
+      );
       await until(() => s.runner.children.length === before + 1);
       const child = s.runner.children[before];
       assert.ok(child !== undefined);

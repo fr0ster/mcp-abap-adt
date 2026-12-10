@@ -150,7 +150,8 @@ ready; the session that started it is not blocked and goes on serving other call
 **With `wait: true`** (new in 26.5.15) the call answers once the run ended, with the document
 `GetScriptRun` answers for it then ([below](#getscriptrun)): `state` `finished`, `failed` or
 `stopped`, the `result` or the `error`, `calls`, `log`. The run is the same as without `wait`: it
-is kept, its handle reads it again, `StopScript` discards it. The wait ends only by the run's own
+is kept, and `GetScriptRun` reads it again by its handle until it is discarded or its long session
+ends; the answer of the waiting call does not depend on either. The wait ends only by the run's own
 end — its script's, a `StopScript` from another call, its long session's end, the server's
 shutdown — never by a timer of the server's. A client that stops waiting for its call first (its
 own request timeout, a cancel) stops nothing: the run goes on, and `GetScriptRun` reads it by the

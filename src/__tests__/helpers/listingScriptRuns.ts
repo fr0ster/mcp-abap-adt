@@ -5,15 +5,17 @@
  */
 
 import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
-import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import { standaloneResourceStore } from '../../../server-runtime/src/resourceStore';
 import { ScriptRunOwner } from '../../lib/scriptRuns/owner';
 import type { ToolSet } from '../../lib/toolSet';
 
-/** An owner over the in-memory store whose runner launches nothing. */
+/** An owner over the launchers' store whose runner launches nothing. */
 export function listingScriptRunOwner(): ScriptRunOwner {
   return new ScriptRunOwner({
     store: new InMemoryScriptRuns(),
-    resources: new MemoryResourceStore(),
+    // The launchers' store, without a resource directory: it offers the
+    // scope `session`, which WriteResource lists.
+    resources: standaloneResourceStore(),
     runner: {
       launch: () => {
         throw new Error('a listing starts no script run');

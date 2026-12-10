@@ -307,7 +307,7 @@
     "UpdateTypeGroup": "type_group_name*, source_code*, transport_request, activate, detail, state_handle",
     "UpdateUnitTest": "class_name*, test_class_source*, transport_request, detail, state_handle",
     "ValidateServiceBinding": "service_binding_name*, description, service_definition_name*, package_name*, service_binding_version, detail, state_handle",
-    "WriteResource": "kind, text*, mime_type, state_handle",
+    "WriteResource": "kind, text*, mime_type, scope, state_handle",
     "WriteScript": "script*, state_handle"
   },
   "mcp-abap-adt-http-ro": {
@@ -461,7 +461,7 @@
     "SessionOpen": "state_handle",
     "StopScript": "handle*, state_handle",
     "ValidateServiceBinding": "service_binding_name*, description, service_definition_name*, package_name*, service_binding_version, detail, state_handle",
-    "WriteResource": "kind, text*, mime_type, state_handle",
+    "WriteResource": "kind, text*, mime_type, scope, state_handle",
     "WriteScript": "script*, state_handle"
   },
   "mcp-abap-adt-compact-http": {
@@ -512,7 +512,7 @@
     "HandlerValidate": "object_type*, object_name*, package_name, super_package, superclass, description, behavior_definition, root_entity, implementation_type, service_definition_name, service_binding_version, state_handle",
     "ListResources": "state_handle",
     "ReadResource": "uri*, state_handle",
-    "WriteResource": "kind, text*, mime_type, state_handle",
+    "WriteResource": "kind, text*, mime_type, scope, state_handle",
     "WriteScript": "script*, state_handle"
   },
   "mcp-abap-adt-compact-http-ro": {
@@ -545,7 +545,7 @@
     "HandlerValidate": "object_type*, object_name*, package_name, super_package, superclass, description, behavior_definition, root_entity, implementation_type, service_definition_name, service_binding_version, state_handle",
     "ListResources": "state_handle",
     "ReadResource": "uri*, state_handle",
-    "WriteResource": "kind, text*, mime_type, state_handle",
+    "WriteResource": "kind, text*, mime_type, scope, state_handle",
     "WriteScript": "script*, state_handle"
   }
 }

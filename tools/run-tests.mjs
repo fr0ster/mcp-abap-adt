@@ -22,9 +22,8 @@
 //   the variable). With neither, the run is refused: there is no default — the
 //   figure is the resources' of the machine running it. `--test-concurrency`
 //   given directly is refused for the same reason, and `--test-isolation`
-//   because every file runs in a process of its own: the runner's own
-//   `node --test --test-isolation=none` for that one file, which runs it in
-//   that process — no nested child per file.
+//   because every file runs in a process of its own, node:test's default,
+//   never overridden.
 // - An argument starting with `-` is an option, never a file, and so is the
 //   value after an option that takes one (`--test-name-pattern <x>`, …).
 //   Only node's `--test-*` options reach `node --test`; any other option, and
@@ -53,8 +52,7 @@
 //   (`tearDownLiveRun`); the run fails when either the run or the teardown
 //   fails.
 //
-// - Every file runs in a `node --test --test-isolation=none` of its own (the
-//   file in that process, no nested child), in a process group of its
+// - Every file runs in a `node --test` of its own, in a process group of its
 //   own (`detached`; on Windows a console process group of its own), at most
 //   `--concurrency` at once: a terminal's Ctrl-C reaches the runner alone
 //   (D27, P8). On the first interrupt the runner starts no further file,
@@ -190,9 +188,7 @@ for (let i = 0; i < args.length; i += 1) {
       `${arg}: the number of files at once is --concurrency <N> or ${CONCURRENCY_VARIABLE}`,
     );
   } else if (arg.startsWith('--test-isolation')) {
-    fail(
-      `${arg}: every file runs in a process of its own, the runner's, with no nested child`,
-    );
+    fail(`${arg}: every file runs in a process of its own`);
   } else if (VALUE_OPTIONS.includes(arg)) {
     // `--opt value`: both are node's, the value never a file.
     options.push(arg, optionValue(args, i));
@@ -573,9 +569,6 @@ async function runSelection() {
         '--require',
         runningPreload,
         '--test',
-        // The file runs in this process, the runner's own for it: node:test's
-        // default would start a second node per file (40-60 ms each).
-        '--test-isolation=none',
         '--test-concurrency=1',
         ...options,
         file,

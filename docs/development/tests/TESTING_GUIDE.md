@@ -157,12 +157,7 @@ the tests needs Node 22.15 or later (CI takes the latest 22 and 24).
   types do not declare does not compile; `noEmitOnError`, so a failed compile emits nothing).
   `npm test` runs it first. `tools/node-test-placed.json` names the files production code reads
   beside itself, which the build places in the tree.
-- **One process per file, the runner's own, no nested child.** The runner starts one
-  `node --test --test-isolation=none` per file, and the file runs in that process; node:test's
-  default would start a second node for it (40–60 ms per file, measured on Linux). The runner
-  refuses `--test-isolation` from its caller. node:test sets no `NODE_TEST_CONTEXT` in that
-  process, so a preload that registers hooks only in a file's process asks
-  `inTestFileProcess()` (`src/__tests__/integration/helpers/testFileProcess.ts`).
+- **One process per file.** node:test's default; the runner refuses `--test-isolation`.
 - **Concurrency is a setting, with no default.** The runner takes `--concurrency <N>`, or the
   variable `TEST_CONCURRENCY` when no option is given; with neither it refuses to run. The
   number is the resources' of the machine running it, so each run states it: `npm test` and

@@ -26,7 +26,6 @@ import { armNetworkCut } from './networkCut';
 import { registerOwnedReporter } from './openConnections';
 import { type GuardedConnection, observeWire } from './refusalGuard';
 import { answerOutcome, type StepOutcome, thrownOutcome } from './stepOutcome';
-import { inTestFileProcess } from './testFileProcess';
 
 /** A lock a case holds. */
 export interface HeldLock {
@@ -449,7 +448,7 @@ armNetworkCut(process.env, (onHeld) => heldListeners.push(onHeld));
 // sent during the test that did not reach SAP is the test's failure,
 // whichever suite or tester ran it. Only in a live run's file processes.
 if (
-  inTestFileProcess() &&
+  process.env.NODE_TEST_CONTEXT !== undefined &&
   LIVE_SCRIPTS.has(process.env.npm_lifecycle_event ?? '')
 ) {
   let before: ReadonlySet<string> = new Set();

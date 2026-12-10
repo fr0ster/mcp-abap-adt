@@ -421,6 +421,36 @@ describe('the script runner', () => {
     });
   });
 
+  it('a returned promise: work before it settles is part of the result', async () => {
+    const outcome = await runScript(
+      'const obj = { n: 1 };\n' +
+        'queueMicrotask(() => { obj.n = 2; });\n' +
+        'return Promise.resolve(obj);',
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: { n: 2 },
+      log: [],
+    });
+  });
+
+  it("an exception thrown in a microtask while the run is pending fails the run with the script's error", async () => {
+    const outcome = await runScript(
+      "queueMicrotask(() => { throw new Error('from a microtask'); });\n" +
+        'await null;\n' +
+        'await null;\n' +
+        "return 'after';",
+    );
+    assert.equal(failedWith(outcome), 'from a microtask');
+    if (outcome.end.type === 'failed') {
+      assert.ok(
+        outcome.end.error.stack?.includes('<input>'),
+        outcome.end.error.stack,
+      );
+    }
+    assert.equal(outcome.code, 0);
+  });
+
   it("a rejection's message read by a getter that computes is the script's", async () => {
     const outcome = await runScript(
       'class Computed extends Error {\n' +

@@ -2,7 +2,7 @@
  * Over Streamable HTTP the system kind is the process's parameter
  * (`--system-type`, `SAP_SYSTEM_TYPE`, YAML) — no request header states it —
  * and it is required. The binaries do not start without it
- * (`systemTypeAtStart.test.ts`); an embedder's own `StreamableHttpServer`
+ * (`server-runtime/src/__tests__/platform/http/systemTypeAtStart.test.ts`); an embedder's own `StreamableHttpServer`
  * fixes its one kind at construction (`SAP_SYSTEM_TYPE` as it was then,
  * never read again), so a call it lets through without one is refused
  * `system_type_required`, before anything is sent.

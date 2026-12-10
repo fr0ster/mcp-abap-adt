@@ -13,7 +13,7 @@ import { afterEach, it } from 'node:test';
 import { format } from 'node:util';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
-import { main } from '../launcher';
+import { main } from '../../../sse/launcher';
 
 const savedEnv = process.env;
 afterEach(() => {

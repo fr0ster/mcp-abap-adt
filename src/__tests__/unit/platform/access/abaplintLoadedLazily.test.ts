@@ -7,10 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import * as library from '../../../index';
-import { sqlTablesOf } from '../../../lib/access/sqlTables';
-import * as handlers from '../../../lib/handlers/index';
-import * as toolSet from '../../../lib/toolSet';
+import * as library from '../../../../index';
+import { sqlTablesOf } from '../../../../lib/access/sqlTables';
+import * as handlers from '../../../../lib/handlers/index';
+import * as toolSet from '../../../../lib/toolSet';
 
 /** The modules of `@abaplint/core` this process has loaded. */
 const abaplintModules = (): string[] =>

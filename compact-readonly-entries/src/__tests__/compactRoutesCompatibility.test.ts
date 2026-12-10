@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   COMPACT_OBJECT_TYPES,
+  type CompactHandler,
   type CompactObjectType,
   type CompactRoute,
 } from '@mcp-abap-adt/lib/compact-shared';
@@ -18,11 +19,28 @@ import { declareSystemKind } from '../../../src/lib/systemKind';
 import {
   compactReadRouterMap,
   compactSourceEntries,
+  compactSourceRoutes,
   includePartRoute,
   readIncludePart,
+  readMainPrograms,
+  readTableType,
+  readTransport,
+  readTypeGroupPart,
 } from '../handlers/compactReadRoutes';
 
 describe('the routes entry point keeps its names', () => {
+  it('each old name is a call, as before', () => {
+    const calls: readonly CompactHandler[] = [
+      ...Object.values(compactSourceRoutes),
+      readIncludePart('source'),
+      readTypeGroupPart('metadata'),
+      readMainPrograms,
+      readTransport,
+      readTableType,
+    ];
+    for (const call of calls) assert.equal(typeof call, 'function');
+  });
+
   it('an old call answers as its route does', async () => {
     const answers = [{ data: '<x/>', status: 404 }];
     const context = () => {

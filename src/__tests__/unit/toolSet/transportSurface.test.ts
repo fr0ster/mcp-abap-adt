@@ -27,6 +27,14 @@ import {
 const STATE_HANDLE_WORDS =
   'The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused.';
 
+/** The tools a stdio process serves and an SSE one does not: its leftover sessions. */
+const STDIO_ONLY: ReadonlySet<string> = new Set([
+  'ListLeftoverSessions',
+  'LogoffLeftoverSession',
+  'HandlerLeftoverSessionList',
+  'HandlerLeftoverSessionLogoff',
+]);
+
 describe('the schemas each binary registers', () => {
   let standIn: AdtStandIn;
   const http: Surface = {};
@@ -66,6 +74,14 @@ describe('the schemas each binary registers', () => {
   it('SSE registers the schemas stdio registers', () => {
     for (const kind of KINDS) {
       const stdioTools = stdio[binOf('stdio', kind)] ?? {};
+      // The leftover-session tools are a stdio process's alone
+      // (httpToolDocs: `stdioOnly`); SSE registers every other one.
+      assert.deepStrictEqual(
+        Object.keys(sse[binOf('sse', kind)] ?? {}).sort(),
+        Object.keys(stdioTools)
+          .filter((name) => !STDIO_ONLY.has(name))
+          .sort(),
+      );
       for (const [name, schema] of Object.entries(
         sse[binOf('sse', kind)] ?? {},
       )) {

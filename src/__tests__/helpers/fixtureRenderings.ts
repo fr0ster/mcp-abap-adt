@@ -36,7 +36,7 @@ import { scriptRunsOf } from './listingScriptRuns';
 import { argumentSchema, PROJECTED_ARGUMENTS } from './projectedArguments';
 import type { ListedTool, Listing, PromptListing } from './servedTools';
 
-// ---- listed-schemas.json ----
+// ---- what every binary lists, grouped by tool ----
 
 /** One distinct listed value of a tool, and every `<system type> <binary>` listing it. */
 export interface Listed {
@@ -90,21 +90,6 @@ export function grouped(
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([name, values]) => [name, [...values.values()]]),
   );
-}
-
-/** A fixture: one line per distinct value of a tool, so a change reads as that line. */
-export function renderListedSchemas(fixture: {
-  schemas: Grouped;
-  search: Grouped;
-}): string {
-  const section = (values: Grouped): string =>
-    Object.entries(values)
-      .map(([name, listed]) => {
-        const lines = listed.map((each) => `      ${JSON.stringify(each)}`);
-        return `    ${JSON.stringify(name)}: [\n${lines.join(',\n')}\n    ]`;
-      })
-      .join(',\n');
-  return `{\n  "schemas": {\n${section(fixture.schemas)}\n  },\n  "search": {\n${section(fixture.search)}\n  }\n}\n`;
 }
 
 // ---- listed-prompts.json ----

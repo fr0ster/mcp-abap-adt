@@ -4,10 +4,10 @@
  * SSE over a real SSE stream, Streamable HTTP over real HTTP — per declared
  * system type (`SAP_SYSTEM_TYPE`, which a launcher requires).
  *
- * `listBinaries` is what the listed-schema test compares with its fixture
- * (every system type, `legacy` included); `servedTools` is what the coverage
- * guard derives its required keys from (the on-premise and cloud variants,
- * the two system kinds a live run reaches).
+ * `listBinaries` is what the listed-schema test reads (every system type,
+ * `legacy` included); `servedTools` is what the coverage guard derives its
+ * required keys from (the on-premise and cloud variants, the two system
+ * kinds a live run reaches).
  */
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';

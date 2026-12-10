@@ -56,7 +56,6 @@
   "overrides": [
     {
       "includes": [
-        "tests/fixtures/tools/listed-schemas.json",
         "tests/fixtures/tools/variant-surface.json",
         "tests/fixtures/tools/listed-prompts.json"
       ],

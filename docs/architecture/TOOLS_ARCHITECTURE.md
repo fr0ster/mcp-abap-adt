@@ -242,9 +242,8 @@ kind; the texts are asserted by each prompt family's own tests. See
    defineTool(YourTool_Tool, handleYourTool),
    ```
 
-4. **Update the fixtures** that record what is listed — the listed schemas
-   (`WRITE_LISTED_SCHEMAS=1`), the transport and variant surfaces — and the tool search table
-   (`tools/tool-search.json`), as their tests say.
+4. **Update the variant surface fixture** (`WRITE_VARIANT_SURFACE=1`, as its test says) and the
+   tool search table (`tools/tool-search.json`).
 
 5. **Regenerate documentation:**
    ```bash

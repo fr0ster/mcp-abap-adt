@@ -34,7 +34,7 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 
 | Tool | Arguments | Answer |
 |---|---|---|
-| `WriteResource` | `text`, optional `kind` and `mime_type` | `uri`, `kind`, `scope`, `mime_type` and `bytes` |
+| `WriteResource` | `text`, optional `kind`, `mime_type` and `scope` | `uri`, `kind`, `scope`, `mime_type` and `bytes` |
 | `WriteScript` (new in 26.5.8) | `script` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
 | `ReadResource` | `uri` | The same fields and the original `text` |
 | `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `kind`, `scope`, `mime_type` and `bytes` of each resource you can reach |
@@ -59,6 +59,13 @@ and `text/plain` for other resources. The URI is `mcp-abap://resource/<id>`, its
   its file.
 - **`operator`** — a file of `MCP_SCRIPT_DIR` (below): read by `ReadResource`, never listed by
   `ListResources` and never discarded.
+
+**Choosing the scope.** `WriteResource` takes an optional `scope`: `session`, and `global` where
+the operator set `MCP_RESOURCE_DIR` (the tool's schema lists the ones this server offers). Without
+it a resource goes where its kind goes, as above. With it the resource goes there — a `script` can
+be kept in the session even where a directory is set —, and a write the scope does not take (a
+`transfer` into `global`) is refused `resource_scope_refused`, nothing stored. A server built from
+the library with a store of its own lists that store's scopes instead, or none.
 
 **Nothing expires** and the server keeps no count or total of resources: a resource ends only as
 above, or with the process (memory). **One resource** holds at most 4 MiB of UTF-8 text by

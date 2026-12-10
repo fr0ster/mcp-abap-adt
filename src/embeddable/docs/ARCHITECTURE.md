@@ -576,28 +576,54 @@ The `IResourceStore` contract
 (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`; keyed by session since
 26.5.1, 26.5.0's `ResourceOwner` gone) is:
 
-- `write(key, input)` → the reference (`uri`, `kind`, `scope`, `mime_type`, `bytes`), or
-  `{ refused: 'too-large', maxMegabytes }`;
-- `read(key | undefined, uri)` → the record or `undefined`; a global URI is read with or without
-  a key;
-- `list(key | undefined)` → the key's session resources and every global one (no operator script);
-- `discard(key | undefined, uri)` → whether it was discarded (a global one by any caller);
-- `endSession(key)` → every session resource of the key dropped, globals untouched.
+- `scopes?` → the scopes the store offers (`ResourceScopeInfo`: `name`, `description`, `kinds`);
+  absent or empty, `WriteResource` has no `scope` argument;
+- `write(key, input)` → the reference (`uri`, `kind`, `scope`, `mime_type`, `bytes`; `scope` is
+  the one the write actually got, a name of the store's), `{ refused: 'too-large', maxMegabytes }`
+  or `{ refused: 'scope', scope }`; `input.scope` absent, the store decides where it goes;
+- `read(key | undefined, uri)` → the record the caller reaches, or `undefined`;
+- `list(key | undefined)` → the resources the caller reaches;
+- `discard(key | undefined, uri)` → whether a resource the caller reaches was discarded;
+- `endSession(key)` → the session of the key ended: what the store kept for it alone may go.
 
-`scope` is `session` (the long session's alone), `global` (every caller of the instance) or
-`operator` (a read-only catalog entry). The store checks its input domain on every write (`kind`
-one of the three, `mime_type` absent or 1–127 UTF-16 code units, `text` a string within its bound;
-`resourceInputProblem`), since an embedder's values are not schema-checked. Under the caller's
-session key an unknown URI and another session's answer alike. The library calls the store only
-through its live-key port, with the key the server resolved for the call: a store needs no
+**The scope contract (#474).** Where a resource goes, who reaches it, how long it is kept and what
+its URI looks like are each store's: the library routes nothing and parses no URI. It only shows
+the store's scopes — `WriteResource` lists an optional `scope` argument, the enum of their names
+with each name's description in the schema — passes `scope` to `write` as given, and answers a
+`{ refused: 'scope' }` as `resource_scope_refused` in fixed words, never stating why (no such
+scope, the kind is not taken there, the caller is refused: the store's reason). The scopes are read
+once, when the server (or the exporter) is built (`offeredResourceScopes`): a list of distinct
+non-empty string names, each with a string description and kinds among `transfer`, `script` and
+`checkpoint`; anything else refuses the construction in fixed words
+(`RESOURCE_SCOPES_REFUSAL_WORDS`) — no other rule on names. A script's own `WriteResource` carries
+`scope` the same way. `RESOURCE_SCOPES` and `ResourceScope` stay exported, deprecated, as the names
+this project's servers use; nothing in the library depends on them.
+
+This project's servers (`standaloneResourceStore`, `@mcp-abap-adt/server-runtime`) offer `session`
+(the long session's alone, in memory; every kind) and, where the operator configured a directory,
+`global` (every caller of the instance, on disk; `script` and `checkpoint`); an `operator` script
+is a read-only catalog entry, never written. Without `scope` they route by kind, as before: a
+`transfer` in the session, a `script` or `checkpoint` global where a directory is configured.
+
+**Migrating an embedder's store (patch: nothing breaks).** A store written against the earlier
+contract compiles and behaves as before: `scopes` is optional, the write answer and
+`ResourceReference.scope` (now `string`) only widen, and without `scopes` `WriteResource` has no
+`scope` argument. To offer scopes, set `scopes` on the store and honour `input.scope` in `write`:
+answer the reference with the scope the write got, or `{ refused: 'scope', scope }`.
+
+The store checks its input domain on every write (`kind` one of the three, `mime_type` absent or
+1–127 UTF-16 code units, `text` a string within its bound; `resourceInputProblem`), since an
+embedder's values are not schema-checked. The library calls the store only through its live-key
+port, with the key the server resolved for the call: a store needs no
 lifecycle logic beyond `endSession` and no record of ended keys. A store given to a host must
 also be in the host's live-key registry (`LiveSessionKeys`'s `stores`; `sessionStoresOf({
 scriptRunOwner, backgroundRuns })` lists the stores an owner and a background-run strategy hold), so
 a session's end drops its records; the shipped hosts' own registries hold theirs. The tools'
 policy is the channel's for all five (`WriteResource`, `WriteScript`, `ReadResource`,
 `ListResources`, `DiscardResource`). A script URI is resolved on the server before it starts the
-run. Outside a long session `WriteResource` and `WriteScript` are refused `long_session_required`; reads, lists and discards reach
-global resources only.
+run. Outside a long session `WriteResource` and `WriteScript` are refused `long_session_required`;
+reads, lists and discards ask the store without a key (in this project's servers: global resources
+and operator scripts only).
 
 ### Script runs: the exporter's channels and the strategy (26.3.0)
 

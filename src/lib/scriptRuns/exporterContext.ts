@@ -336,6 +336,7 @@ export function exporterRunContext(
           source.drop();
         }
       },
+      logger: exporter.logger,
     };
   };
 }

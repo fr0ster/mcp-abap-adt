@@ -461,6 +461,7 @@ export function detachedContext(
       }
     },
     dispose,
+    logger: snapshot.logger,
   };
   return { site, context };
 }

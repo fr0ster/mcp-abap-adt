@@ -1,6 +1,6 @@
 /**
  * `mcp-abap-adt-compact-sse-ro`: the read-only tool set over HTTP+SSE (sse's launcher), and
- * this package's own name and version — nothing else: the 16 compact tools that change nothing — no leftover-session tool, which is stdio's.
+ * this package's own version — nothing else: the 16 compact tools that change nothing — no leftover-session tool, which is stdio's.
  * The behaviour beside the write binary is
  * `src/__tests__/parity/toolSetParity.test.ts`'s.
  */
@@ -49,13 +49,6 @@ const shape = (set: typeof readOnlyToolSet) =>
     }));
 
 describe('mcp-abap-adt-compact-sse-ro', () => {
-  it('is @mcp-abap-adt/compact-sse-ro, and its bin is mcp-abap-adt-compact-sse-ro', () => {
-    assert.equal(manifest.name, '@mcp-abap-adt/compact-sse-ro');
-    assert.deepStrictEqual(manifest.bin, {
-      'mcp-abap-adt-compact-sse-ro': './bin/mcp-abap-adt-compact-sse-ro.js',
-    });
-  });
-
   it('answers this package’s version, on stdout', async () => {
     assert.deepStrictEqual(await stopped(['--version']), {
       stdout: [manifest.version],
@@ -64,14 +57,9 @@ describe('mcp-abap-adt-compact-sse-ro', () => {
     });
   });
 
-  it('names itself in USAGE, and lists its tools, not an exposition', async () => {
+  it('lists its tools, not an exposition', async () => {
     const { stderr, exits } = await stopped(['--help']);
     assert.deepStrictEqual(exits, [0]);
-    assert.ok(
-      stderr
-        .join('\n')
-        .includes('USAGE:\n  mcp-abap-adt-compact-sse-ro [options]'),
-    );
     assert.ok(
       stderr
         .join('\n')

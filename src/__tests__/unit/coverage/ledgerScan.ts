@@ -909,7 +909,10 @@ export interface ReasonRow {
 export interface CheckInput {
   /** `servedTools()`: the onprem and cloud listings of all twelve binaries. */
   readonly served: readonly ServedTool[];
-  /** `listed-schemas.json`'s `schemas`, as the file states it. */
+  /**
+   * Who lists each tool, tool → `[{ listedBy }]` (`<system type> <binary>`):
+   * the registry's declaration (`listedByTool(registryListing())`).
+   */
   readonly listed: unknown;
   /** `coverage-ledger.json`, as the file states it. */
   readonly ledger: unknown;
@@ -977,7 +980,7 @@ export function reasonRows(ledger: unknown): ReasonRow[] {
     );
 }
 
-/** The served list against the fixture's `listedBy`, projected to onprem and cloud. */
+/** The served list against the declared `listedBy`, projected to onprem and cloud. */
 function servedFindings(input: CheckInput): Finding[] {
   const findings: Finding[] = [];
   const served = new Map<string, Set<string>>();

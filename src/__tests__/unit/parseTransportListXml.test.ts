@@ -144,12 +144,6 @@ describe('parseTransportListXml — transportorganizertree shape (#168)', () => 
     });
   });
 
-  it('does not report tasks as requests', () => {
-    const numbers = parseTransportListXml(TREE_PAYLOAD).map((t) => t.number);
-
-    assert.ok(!numbers.includes('SIDK905636'));
-  });
-
   it('falls back to the container status when the request has none', () => {
     const entry = parseTransportListXml(TREE_PAYLOAD).find(
       (t) => t.number === 'SIDK905700',

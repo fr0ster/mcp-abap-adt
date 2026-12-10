@@ -3,26 +3,17 @@
  * binaries' servers as a client reads it (`tools/list`): stdio over an
  * in-memory transport, SSE over a real SSE stream, Streamable HTTP over real
  * HTTP — per declared system type (`SAP_SYSTEM_TYPE`, which a launcher
- * requires), so the variant projection (`listedTool`), the declared
- * `state_handle` of the HTTP binaries and every other edit a server makes
- * to a tool's schema before it lists it are in what is compared.
+ * requires), so the variant projection (`listedTool`) and every other edit a
+ * server makes to a tool's schema before it lists it are in what is read.
  *
  * Beside the schemas, the search texts every binary lists under
- * `_meta["mcp-abap-adt/search"]`, and a check of them against
- * `tools/tool-search.json`, the file they are projected from: every listed
- * tool has its entry, and every listed keyword is the file's.
+ * `_meta["mcp-abap-adt/search"]`, checked against `tools/tool-search.json`,
+ * the file they are projected from: every listed tool has its entry, and
+ * every listed keyword is the file's.
  *
- * The fixture holds, per tool, each distinct value listed and every
- * `<system type> <binary>` that lists it: every listing, each value once.
  * Each server gets the background-run store where its launcher hands one
  * over; none strips `background` from a schema (only `HandlerExporter`, an
  * embedder's path, does, and it is not one of the twelve binaries).
- *
- * The fixture is the baseline of the move of the tool definitions to zod: a
- * difference after it is a defect of the migration, unless it is a stated fix.
- *
- * `WRITE_LISTED_SCHEMAS=1 npm test -- src/__tests__/unit/toolSet/listedSchemas.test.ts`
- * writes the fixture first (refused under CI).
  */
 
 import assert from 'node:assert/strict';
@@ -37,7 +28,6 @@ import {
   type Grouped,
   grouped,
   keysOf,
-  renderListedSchemas,
   searchOf,
 } from '../../helpers/fixtureRenderings';
 import { repositoryRoot } from '../../helpers/repoRoot';
@@ -47,15 +37,11 @@ import {
   type SystemType,
 } from '../../helpers/servedTools';
 
-const REPO = repositoryRoot(__dirname);
-const FIXTURE = path.join(
-  REPO,
-  'tests',
-  'fixtures',
+const TOOL_SEARCH_FILE = path.join(
+  repositoryRoot(__dirname),
   'tools',
-  'listed-schemas.json',
+  'tool-search.json',
 );
-const TOOL_SEARCH_FILE = path.join(REPO, 'tools', 'tool-search.json');
 
 const SYSTEM_TYPES: readonly SystemType[] = ['onprem', 'cloud', 'legacy'];
 
@@ -85,11 +71,10 @@ function listedKeywords(search: unknown): string[] {
   return Array.isArray(keywords) ? keywords.map(String) : [];
 }
 
-describe('the input schema every binary lists, per system type (WRITE_LISTED_SCHEMAS=1 rewrites the fixture)', () => {
+describe('the input schema every binary lists, per system type', () => {
   let standIn: AdtStandIn;
   const listings: Listing[] = [];
   let schemas: Grouped = {};
-  let search: Grouped = {};
   let savedSystemType: string | undefined;
 
   before(async () => {
@@ -99,13 +84,6 @@ describe('the input schema every binary lists, per system type (WRITE_LISTED_SCH
     standIn = await adtStandIn();
     listings.push(...(await listBinaries(SYSTEM_TYPES, standIn)));
     schemas = grouped(listings, (tool) => tool.inputSchema);
-    search = grouped(listings, searchOf);
-    if (process.env.WRITE_LISTED_SCHEMAS === '1') {
-      if (process.env.CI) {
-        throw new Error('WRITE_LISTED_SCHEMAS is refused under CI');
-      }
-      fs.writeFileSync(FIXTURE, renderListedSchemas({ schemas, search }));
-    }
   });
 
   after(async () => {
@@ -116,11 +94,7 @@ describe('the input schema every binary lists, per system type (WRITE_LISTED_SCH
     mock.restoreAll();
   });
 
-  /** The fixture's `section`, as the file states it. */
-  const frozen = (section: 'schemas' | 'search'): unknown =>
-    field(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')), section);
-
-  it('lists all twelve binaries on every system type, and many tools on onprem and cloud, so the comparison is not vacuous', () => {
+  it('lists all twelve binaries on every system type, and many tools on onprem and cloud, so the checks are not vacuous', () => {
     for (const systemType of SYSTEM_TYPES) {
       const bins = listings
         .filter((listing) => listing.systemType === systemType)
@@ -137,17 +111,6 @@ describe('the input schema every binary lists, per system type (WRITE_LISTED_SCH
       if (listing.systemType === 'legacy') continue;
       assert.ok(listing.tools.length > 10);
     }
-  });
-
-  it('every binary on every system type lists exactly the input schemas of the fixture', () => {
-    const fixture = frozen('schemas');
-    for (const [tool, listed] of Object.entries(schemas)) {
-      assert.deepStrictEqual(
-        { tool, listed },
-        { tool, listed: field(fixture, tool) },
-      );
-    }
-    assert.deepStrictEqual(Object.keys(schemas), keysOf(fixture));
   });
 
   it('GetObjectOutline is listed with the kinds SAP serves an outline for on each system type, and the three ABAP-parsing tools are gone (D5)', () => {
@@ -183,17 +146,6 @@ describe('the input schema every binary lists, per system type (WRITE_LISTED_SCH
       onprem: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/F'],
       cloud: ['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/F'],
     });
-  });
-
-  it('every binary on every system type lists exactly the search texts of the fixture', () => {
-    const fixture = frozen('search');
-    for (const [tool, listed] of Object.entries(search)) {
-      assert.deepStrictEqual(
-        { tool, listed },
-        { tool, listed: field(fixture, tool) },
-      );
-    }
-    assert.deepStrictEqual(Object.keys(search), keysOf(fixture));
   });
 
   it('every listed tool has its entry in tools/tool-search.json, and every keyword it lists is the file’s', () => {

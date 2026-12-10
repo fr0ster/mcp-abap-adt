@@ -11,8 +11,8 @@
  * served: the list only shrinks, to empty when the last family lands.
  *
  * The served list is read as a client reads it (`servedTools()`), and is
- * first compared with `listed-schemas.json`: an empty or partial list cannot
- * make the guard pass. The unit files `npm test` runs, and the live files
+ * first compared with what the registry declares every binary lists
+ * (`registryListing`): an empty or partial list cannot make the guard pass. The unit files `npm test` runs, and the live files
  * scanned beside them, come from the runner's own selection
  * (`tools/run-tests.mjs --list`, a child process): no pattern of ours is
  * evaluated. Files are read with the TypeScript compiler API
@@ -33,17 +33,14 @@ import { describe, it } from 'node:test';
 import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import { PART_TYPES } from '../../../handlers/common/low/handleUpdateUnderLock';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { listedJson } from '../../helpers/listedJson';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import { registryListing } from '../../helpers/registryListing';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import type { ServedTool } from '../../helpers/servedTools';
 import { toolAnswer } from '../../helpers/toolAnswer';
 import { assertEquals } from '../../integration/helpers/liveAssert';
-import {
-  INCLUDE_PARTS,
-  LISTED_SCHEMAS,
-  requiredKeys,
-  schemaEnums,
-} from './coverageKeys';
+import { INCLUDE_PARTS, requiredKeys, schemaEnums } from './coverageKeys';
 import {
   type Check,
   type CheckInput,
@@ -255,18 +252,17 @@ describe('each ratchet fixture is refused by its own check alone', () => {
 });
 
 describe('the declared key tables', () => {
-  /** The onprem listing of a compact tool in the listed-schema fixture. */
+  /** The onprem listing of a compact tool, as the registry declares it. */
   function onpremEnums(tool: string) {
-    const listed = member(member(readJson(LISTED_SCHEMAS), 'schemas'), tool);
-    const onprem = Array.isArray(listed)
-      ? listed.find((each) => {
-          const by = member(each, 'listedBy');
-          return (
-            Array.isArray(by) && by.includes('onprem mcp-abap-adt-compact')
-          );
-        })
-      : undefined;
-    return schemaEnums(member(onprem, 'value'));
+    const onprem = registryListing().find(
+      (each) =>
+        each.name === tool &&
+        each.systemType === 'onprem' &&
+        each.bin === 'mcp-abap-adt-compact',
+    );
+    return schemaEnums(
+      onprem === undefined ? undefined : listedJson(onprem.inputSchema),
+    );
   }
 
   it('every HandlerUpdate combination outside the table is refused', async () => {

@@ -9,9 +9,9 @@
  * - **Test 2.** One `prompts/get` per prompt and value of its closed argument
  *   (`object_type`, `transport`'s `action`), on the stdio binary of each
  *   family and kind, and on the Streamable HTTP compact binary for `update`
- *   and the class-include `delete`: the texts equal
- *   `tests/fixtures/tools/prompt-texts.json` (`WRITE_PROMPT_TEXTS=1`), and
- *   every tool a text names is in that binary's `tools/list`.
+ *   and the class-include `delete`: every tool a text names is in that
+ *   binary's `tools/list` (the texts themselves: the prompt families' own
+ *   tests, `objectPrompts`, `transportPrompt`, … and `promptCallsParse`).
  * - **Test 6.** Against the ADT stand-in, none of those `prompts/get` and
  *   `completion/complete` calls sends a request.
  * - **Review focus 4.** For every step of every text a stdio binary answers,
@@ -33,12 +33,7 @@ import { abapPrompts } from '../../../lib/prompts/prompts';
 import { statedSystemKind } from '../../../lib/systemKind';
 import { BINARIES, type ToolSetKind } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
-import {
-  type PromptTexts,
-  recordText,
-  renderListedPrompts,
-  renderPromptTexts,
-} from '../../helpers/fixtureRenderings';
+import { renderListedPrompts } from '../../helpers/fixtureRenderings';
 import {
   closedArgumentOf,
   promptArguments,
@@ -66,7 +61,6 @@ const FIXTURES = path.join(
   'tools',
 );
 const LISTED_PROMPTS = path.join(FIXTURES, 'listed-prompts.json');
-const PROMPT_TEXTS = path.join(FIXTURES, 'prompt-texts.json');
 
 const LISTED_TYPES: readonly DeclaredType[] = [
   'onprem',
@@ -157,11 +151,10 @@ async function answeredBy(
   };
 }
 
-describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1, WRITE_PROMPT_TEXTS=1 rewrite the fixtures)', () => {
+describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewrites the fixture)', () => {
   let standIn: AdtStandIn;
   let listings: PromptListing[] = [];
   const answered: Answered[] = [];
-  const texts: PromptTexts = new Map();
   let toolsOf: (listing: PromptListing, prompt: string) => readonly string[] =
     () => [];
   const saved = process.env.SAP_SYSTEM_TYPE;
@@ -187,21 +180,11 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1, WRI
         }
       }
     }
-    for (const { listing, texts: each } of answered) {
-      for (const { key, text } of each) recordText(texts, key, listing, text);
-    }
-    for (const [variable, file, rendered] of [
-      [
-        'WRITE_LISTED_PROMPTS',
-        LISTED_PROMPTS,
-        renderListedPrompts(listings, toolsOf),
-      ],
-      ['WRITE_PROMPT_TEXTS', PROMPT_TEXTS, renderPromptTexts(texts)],
-    ] as const) {
-      if (process.env[variable] === '1') {
-        if (process.env.CI) throw new Error(`${variable} is refused under CI`);
-        fs.writeFileSync(file, rendered);
+    if (process.env.WRITE_LISTED_PROMPTS === '1') {
+      if (process.env.CI) {
+        throw new Error('WRITE_LISTED_PROMPTS is refused under CI');
       }
+      fs.writeFileSync(LISTED_PROMPTS, renderListedPrompts(listings, toolsOf));
     }
   });
 
@@ -229,13 +212,6 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1, WRI
         else assert.ok(prompts.length > 0, `${systemType} ${bin}`);
       }
     }
-  });
-
-  it('test 2: the texts equal prompt-texts.json', () => {
-    assert.equal(
-      renderPromptTexts(texts),
-      fs.readFileSync(PROMPT_TEXTS, 'utf8'),
-    );
   });
 
   it('test 2: every text names tools, each listed by its binary', () => {

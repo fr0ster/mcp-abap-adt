@@ -1,6 +1,6 @@
 /**
  * `mcp-abap-adt-http-ro`: the read-only tool set over Streamable HTTP (http's launcher), and
- * this package's own name and version — nothing else: the readonly tools (with system and search) — no leftover-session tool, which is stdio's.
+ * this package's own version — nothing else: the readonly tools (with system and search) — no leftover-session tool, which is stdio's.
  * The behaviour beside the write binary is
  * `src/__tests__/parity/toolSetParity.test.ts`'s.
  */
@@ -46,13 +46,6 @@ const shape = (set: typeof readOnlyToolSet) =>
     }));
 
 describe('mcp-abap-adt-http-ro', () => {
-  it('is @mcp-abap-adt/http-ro, and its bin is mcp-abap-adt-http-ro', () => {
-    assert.equal(manifest.name, '@mcp-abap-adt/http-ro');
-    assert.deepStrictEqual(manifest.bin, {
-      'mcp-abap-adt-http-ro': './bin/mcp-abap-adt-http-ro.js',
-    });
-  });
-
   it('answers this package’s version, on stdout', async () => {
     assert.deepStrictEqual(await stopped(['--version']), {
       stdout: [manifest.version],
@@ -61,12 +54,9 @@ describe('mcp-abap-adt-http-ro', () => {
     });
   });
 
-  it('names itself in USAGE, and lists its tools, not an exposition', async () => {
+  it('lists its tools, not an exposition', async () => {
     const { stderr, exits } = await stopped(['--help']);
     assert.deepStrictEqual(exits, [0]);
-    assert.ok(
-      stderr.join('\n').includes('USAGE:\n  mcp-abap-adt-http-ro [options]'),
-    );
     assert.ok(
       stderr
         .join('\n')

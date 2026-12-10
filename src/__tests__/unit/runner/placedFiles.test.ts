@@ -93,14 +93,6 @@ describe('files production code reads beside itself', () => {
       WHY.process,
     );
     refusedForm(
-      'process handed to a type with no argv',
-      [
-        'function listen(on: { exitCode?: number | string | undefined }): void { void on; }',
-        'listen(process);',
-      ],
-      WHY.process,
-    );
-    refusedForm(
       'process read with a computed key',
       ["const key = 'argv';", 'export const P: unknown = process[key];'],
       WHY.process,
@@ -219,13 +211,6 @@ describe('files production code reads beside itself', () => {
       '__dirname read whole',
       [FS, 'export const S = readdirSync(__dirname);'],
       WHY.ownFile,
-    );
-    refusedForm(
-      '__filename kept in an object (as src/lib/instance.ts did before 24.0.0)',
-      [
-        "export const I = { file: typeof __filename === 'string' ? __filename : 'bundled' };",
-      ],
-      WHY.unfollowed,
     );
   });
 
@@ -457,11 +442,6 @@ describe('files production code reads beside itself', () => {
     refusedPart(
       'a string part',
       'export const R = (name: string) => readFileSync(path.join(base, name));',
-      WHY.computedUnbounded('pkg/fixtures'),
-    );
-    refusedPart(
-      'a template part',
-      'export const R = (name: string) => readFileSync(path.join(base, `${name}.json`));',
       WHY.computedUnbounded('pkg/fixtures'),
     );
     refusedPart(

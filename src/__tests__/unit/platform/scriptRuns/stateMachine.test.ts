@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ScriptRunner } from '../../../../lib/scriptRuns/run';
-import { realRunner, stand } from '../../scriptRuns/runHarness';
+import { realRunner, stand, until } from '../../scriptRuns/runHarness';
 
 describe('a script run ends', () => {
   it('stop a computing script', async () => {
@@ -44,17 +44,21 @@ describe('a script run ends', () => {
 
   it('a script that returned but keeps queuing work runs until it is stopped, then has no result', async () => {
     const s = stand({ runner: realRunner() });
-    // It returns at once; the jobs it queued never end. The runner does not
-    // cut them: the run is running until the stop.
+    // It returns at once; the work it queued never ends, and each round
+    // makes a call. The runner does not cut it: the run is running until the
+    // stop. The second call dispatched proves the work runs after the return.
     const started = await s.owner.start(
       s.input(
-        'const spin = async () => { for (;;) { await null; } };\n' +
+        'const spin = async () => {\n' +
+          "  for (;;) { await mcp.call('Echo', { text: 'round' }); }\n" +
+          '};\n' +
           'spin();\n' +
           'return 1;',
       ),
     );
     assert.ok('handle' in started);
     assert.equal(started.state, 'running');
+    await until(() => s.seen.length >= 2, 1_000_000);
     const running = await s.owner.get(started.handle, s.runs);
     assert.equal(running?.state, 'running');
     const stopped = await s.owner.stop(started.handle, s.runs, 'stop');

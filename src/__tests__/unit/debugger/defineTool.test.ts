@@ -90,6 +90,8 @@ describe('defineTool', () => {
     defineOutOfFlowTool(Wait, async (context) => {
       // @ts-expect-error an out-of-flow handler is handed no connection
       void context.connection;
+      // @ts-expect-error nor the context a recorded call came from, which holds it
+      void context.recordedFrom?.connection;
       return RAN;
     });
     // @ts-expect-error a tool in the main flow is not an out-of-flow one

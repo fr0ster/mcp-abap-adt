@@ -275,7 +275,23 @@ export function defineOutOfFlowTool<
   toolDefinition: ToolDefinition<S> & { readonly name: OwnConnectionToolName },
   handler: (context: OutOfFlowContext, args: z.output<S>) => Promise<R>,
 ): HandlerEntry<R> {
-  return entryOf(toolDefinition, outOfFlowHandler(handler));
+  const entry = entryOf(toolDefinition, outOfFlowHandler(handler));
+  outOfFlowCalls.add(entry.call);
+  return entry;
+}
+
+/** The calls of the entries `defineOutOfFlowTool` made: kept by an entry spread into another. */
+const outOfFlowCalls = new WeakSet<HandlerEntry['call']>();
+
+/**
+ * Whether `defineOutOfFlowTool` made `entry`: its handler is handed the
+ * call's context without the connection. A tool set's registration test
+ * holds each name in `DEBUGGER_OWN_CONNECTION_TOOLS` to it, so a listed
+ * name with no such entry — stale, or registered through a definition
+ * whose name is typed `string` — is found.
+ */
+export function definedOutOfFlow(entry: HandlerEntry): boolean {
+  return outOfFlowCalls.has(entry.call);
 }
 
 /** The entry of a tool and its handler (`defineTool`, `defineOutOfFlowTool`). */

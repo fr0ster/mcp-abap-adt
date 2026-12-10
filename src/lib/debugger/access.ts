@@ -6,26 +6,42 @@ import type { DebuggingMode } from './DebugSession';
 /** Only this module reaches the call's own context behind an out-of-flow one. */
 const call: unique symbol = Symbol('the call behind an out-of-flow context');
 
-/** A call's context without its connection: what a helper that never reads it takes. */
-export type ContextWithoutConnection = Omit<HandlerContext, 'connection'>;
+/**
+ * A call's context without its connection: what a helper that never reads it
+ * takes. `recordedFrom` goes too — a recorded call's own context, a whole
+ * `HandlerContext` whose `connection` is the call's.
+ */
+export type ContextWithoutConnection = Omit<
+  HandlerContext,
+  'connection' | 'recordedFrom'
+>;
 
 /**
  * The context a debugger tool outside the main flow
  * (`DEBUGGER_OWN_CONNECTION_TOOLS`) is handed: the call's context without
- * its `connection`, so the handler cannot read it — reading
- * `context.connection` does not compile. The call's own context stays
- * behind it for this module alone: `requireDebugger` binds the debug
- * sessions to it (they open their own connections from it) and
- * `debugBatchRecorder` hands on the recorder a recorded call is given as
- * its connection.
+ * `connection` and `recordedFrom`. Neither is in its type — reading
+ * `context.connection` or `context.recordedFrom` does not compile — and
+ * neither is on the object (`outOfFlowContext` leaves them out). The call's
+ * own context stays behind a module-private symbol, for this module alone:
+ * `requireDebugger` binds the debug sessions to it (or to the context a
+ * recorded call came from; they open their own connections from it) and
+ * `debugBatchRecorder` hands on the recorder a recorded call is given as its
+ * connection. What this does not hold: a definition typed as a plain
+ * `ToolDefinition` (its name a `string`) passes `defineTool`'s refusal of
+ * a listed name — the shipped definitions are `as const`, their names
+ * literals; the registration test checks each listed name is registered
+ * out of the flow.
  */
 export type OutOfFlowContext = ContextWithoutConnection & {
   readonly [call]: HandlerContext;
 };
 
-/** The out-of-flow context of a call: its context, the connection out of reach. */
+/** The out-of-flow context of a call: its context, its connection and `recordedFrom` left out. */
 export function outOfFlowContext(context: HandlerContext): OutOfFlowContext {
-  return { ...context, [call]: context };
+  const { connection, recordedFrom, ...rest } = context;
+  void connection;
+  void recordedFrom;
+  return { ...rest, [call]: context };
 }
 
 /**

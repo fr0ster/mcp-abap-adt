@@ -20,7 +20,6 @@ import {
   MALFORMED_MESSAGE,
   type McpResult,
   MESSAGE_NOT_SENT,
-  QUICKJS_ABORTED,
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT,
   RUNNER_FAULT_WORDS,
@@ -548,7 +547,7 @@ describe('the script runner', () => {
         stderr,
       );
       const message = failedWith(outcome);
-      assert.equal(message, 'stack overflow');
+      assert.equal(message, 'Maximum call stack size exceeded');
       assert.notEqual(message, RUNNER_FAULT);
       if (outcome.end.type === 'failed') {
         assert.ok(
@@ -563,11 +562,11 @@ describe('the script runner', () => {
       const outcome = await runScript(
         'function f(n) { return f(n + 1) + 1; }\n' +
           'try { f(0); return "no overflow"; }' +
-          ' catch (e) { return ["caught", e instanceof InternalError, e.message]; }',
+          ' catch (e) { return ["caught", e instanceof RangeError, e.message]; }',
       );
       assert.deepEqual(outcome.end, {
         type: 'done',
-        result: ['caught', true, 'stack overflow'],
+        result: ['caught', true, 'Maximum call stack size exceeded'],
         log: [],
       });
     });
@@ -580,7 +579,7 @@ describe('the script runner', () => {
       );
       assert.deepEqual(outcome.end, {
         type: 'done',
-        result: 'InternalError: stack overflow',
+        result: 'RangeError: Maximum call stack size exceeded',
         log: [],
       });
     });
@@ -589,11 +588,11 @@ describe('the script runner', () => {
       const outcome = await runScript(
         'const o = { toString() { return String(o); } };\n' +
           'try { String(o); return "no overflow"; }' +
-          ' catch (e) { return [e instanceof InternalError, e.message]; }',
+          ' catch (e) { return [e instanceof RangeError, e.message]; }',
       );
       assert.deepEqual(outcome.end, {
         type: 'done',
-        result: [true, 'stack overflow'],
+        result: [true, 'Maximum call stack size exceeded'],
         log: [],
       });
     });
@@ -615,7 +614,7 @@ describe('the script runner', () => {
       if (outcome.end.type === 'done') {
         assert.deepEqual(outcome.end, { type: 'done', result: depth, log: [] });
       } else {
-        assert.equal(failedWith(outcome), 'stack overflow');
+        assert.equal(failedWith(outcome), 'Maximum call stack size exceeded');
       }
     });
 
@@ -701,28 +700,22 @@ describe('the script runner', () => {
       });
     });
 
-    it('a QuickJS abort ends the run failed in its words, the abort its cause on the wire', async () => {
-      // #478 item 1, reproduced: after an await, a JSON.stringify whose text
-      // is a few MB long leaves QuickJS (2025-09-13, quickjs-emscripten
-      // 0.32.0) an object its runtime's release asserts on; the script
-      // itself returned. Measured 2026-12-10.
+    it('after an await, a JSON.stringify a few MB long returns its length', async () => {
+      // #478 item 1: on Bellard's QuickJS (2025-09-13, quickjs-emscripten
+      // 0.32.0) this left an object the runtime's release asserted on, and
+      // the run ended in the runner's fault although the script had
+      // returned. quickjs-ng releases it cleanly.
       const outcome = await runScript(
         'await null;\n' +
           'const items = [];\n' +
           "for (let i = 0; i < 10000; i += 1) items.push('d'.repeat(270));\n" +
           'return JSON.stringify(items).length;',
       );
-      assert.equal(failedWith(outcome), QUICKJS_ABORTED);
-      if (outcome.end.type !== 'failed') return;
-      assert.equal(outcome.end.fault?.cause, 'quickjs-abort');
-      assert.ok(
-        outcome.end.fault?.abort?.startsWith('Assertion failed'),
-        JSON.stringify(outcome.end.fault),
-      );
-      assert.deepEqual(Object.keys(outcome.end.fault ?? {}).sort(), [
-        'abort',
-        'cause',
-      ]);
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: 10_000 * 273 + 1,
+        log: [],
+      });
     });
 
     it('a cycle below a deep path is named at its depth', async () => {

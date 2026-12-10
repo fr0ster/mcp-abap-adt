@@ -203,7 +203,7 @@ describe("the child's launch", () => {
       .map((dir) => path.resolve(PACKAGE_DIR, dir));
     for (const file of [
       require.resolve('quickjs-emscripten-core', { paths: [PACKAGE_DIR] }),
-      require.resolve('@jitl/quickjs-wasmfile-release-sync/wasm', {
+      require.resolve('@jitl/quickjs-ng-wasmfile-release-sync/wasm', {
         paths: [PACKAGE_DIR],
       }),
     ]) {

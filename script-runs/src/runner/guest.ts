@@ -3,7 +3,7 @@
  * on a native stack large enough that the guest's own stack limit —
  * QuickJS's default, which the runner leaves as it is — is reached first,
  * so a recursion too deep is the guest's catchable
- * `InternalError: stack overflow`.
+ * `RangeError: Maximum call stack size exceeded`.
  *
  * The main thread validates the server's messages and keeps one call in
  * flight; this worker takes `start` and `answer`, and posts `call`, the
@@ -12,7 +12,7 @@
  */
 
 import { parentPort } from 'node:worker_threads';
-import variant from '@jitl/quickjs-wasmfile-release-sync';
+import variant from '@jitl/quickjs-ng-wasmfile-release-sync';
 import {
   type CustomizeVariantOptions,
   newQuickJSWASMModuleFromVariant,

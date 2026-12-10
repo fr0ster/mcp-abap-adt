@@ -158,8 +158,8 @@ function quickJsPackages(): string[] {
   );
   walk(
     packageHolding(
-      '@jitl/quickjs-wasmfile-release-sync',
-      require.resolve('@jitl/quickjs-wasmfile-release-sync'),
+      '@jitl/quickjs-ng-wasmfile-release-sync',
+      require.resolve('@jitl/quickjs-ng-wasmfile-release-sync'),
     ),
   );
   return [...found];

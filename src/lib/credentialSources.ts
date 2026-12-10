@@ -6,7 +6,11 @@
  *
  * Each answers a `SourcedCredential`, the one credential the connection
  * factory takes (`createAbapConnection`): only this module makes one, so a
- * credential built anywhere else does not compile there. Each is its own
+ * provider that went through none of its producers does not compile there.
+ * The type guarantees the producer, not the provenance:
+ * `credentialFromDestination` takes any `IAuthProvider`, and nothing in the
+ * type says which destination or request a credential belongs to — keeping
+ * that right is the caller's. Each is its own
  * function, none inside the connector construction: the factory is handed
  * a credential and builds nothing from `settings`.
  */

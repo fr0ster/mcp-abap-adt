@@ -35,21 +35,40 @@ interface ConnectionSource {
 ```
 
 **A credential comes from its sources alone.** `createAbapConnection` takes a
-`SourcedCredential`, and only the three sources make one (`src/lib/credentialSources.ts`): a
+`SourcedCredential`, and only the approved producers make one (`src/lib/credentialSources.ts`): a
 destination's provider as the broker's `getProvider` answered it (`credentialFromDestination`,
-exported from `@mcp-abap-adt/lib/embeddable`), the request headers (`credentialFromHeaders`) and a
-caller's `SapConfig` (`credentialFromSapConfig`). It is nominal: a provider built anywhere else
-does not compile where a connection is built, and the provider itself is its `provider`. A held
-connection's `CurrentCredential` takes only sourced credentials. Outside the sources and the
-broker's handlers (`src/lib/auth`, `server-runtime/src/stdio/auth`) no production code imports
-`@mcp-abap-adt/auth-providers` (Biome `noRestrictedImports`).
+exported from `@mcp-abap-adt/lib/embeddable`), the request headers (`credentialFromHeaders`), a
+caller's `SapConfig` (`credentialFromSapConfig`), and a held connection's `CurrentCredential`
+(`heldCredential`), which takes only sourced credentials. It is nominal: a provider that went
+through none of them does not compile where a connection is built; the provider itself is its
+`provider`, the same object. What the type guarantees is the producer, not the provenance:
+`credentialFromDestination` takes any `IAuthProvider`, and nothing in the type says which
+destination or which request a credential belongs to — keeping that right is the caller's.
+Outside the sources and the broker's handlers (`src/lib/auth`, `server-runtime/src/stdio/auth`) no
+production code imports `@mcp-abap-adt/auth-providers` (Biome `noRestrictedImports`).
 
-**Migrating (after 26.5.13).** `ResolvedConnection.credential` was an `IAuthProvider`; it is a
-`SourcedCredential` now. A `ConnectionSource` of your own (a subclass of `BaseMcpServer` that
-calls `setConnectionContext` with it) answers `credential: credentialFromDestination(provider)`
-with the provider it answered before, imported from `@mcp-abap-adt/lib/embeddable`; code that
-reads a resolved credential as a provider reads `resolved.credential.provider`. Nothing else
-changes: the provider is presented as it was, the same object.
+**Migrating (after 26.5.13).** Every public change of this step:
+
+- `ResolvedConnection.credential` (`@mcp-abap-adt/lib/embeddable`) was an `IAuthProvider`; it is a
+  `SourcedCredential` now. A `ConnectionSource` of your own (a subclass of `BaseMcpServer` that
+  calls `setConnectionContext` with it) answers `credential: credentialFromDestination(provider)`
+  with the provider it answered before; code that reads a resolved credential as a provider reads
+  `resolved.credential.provider`. The provider is presented as it was, the same object.
+- `requireDebugger` and `debugBatchRecorder` (`@mcp-abap-adt/lib/debugger`) take an
+  `OutOfFlowContext` instead of a `HandlerContext`: pass `outOfFlowContext(context)`. The other
+  debugger helpers of that module (`debugState`, `heldStateHandle`, `startedExtra`,
+  `endDebugBatchAnswers`) take a `ContextWithoutConnection`, which a `HandlerContext` still is.
+- `defineTool` (`@mcp-abap-adt/lib/handlers`, and the package root) has a third generic, the
+  definition's name, defaulted to `string`, and refuses a definition whose literal name is one of
+  `DEBUGGER_OWN_CONNECTION_TOOLS`: such a tool is registered with `defineOutOfFlowTool`. A call
+  with the two explicit generics of before still compiles. The refusal reads a literal name only —
+  a definition typed as a plain `ToolDefinition` (its name a `string`) passes it; the shipped
+  definitions are `as const`, and `unit/debugger/outOfFlowRegistrations.test.ts` checks every
+  listed name is registered out of the flow.
+- New exports: `defineOutOfFlowTool` and `definedOutOfFlow` (`@mcp-abap-adt/lib/handlers`);
+  `OutOfFlowContext`, `ContextWithoutConnection`, `outOfFlowContext` and `outOfFlowHandler`
+  (`@mcp-abap-adt/lib/debugger`); `SourcedCredential` and `credentialFromDestination`
+  (`@mcp-abap-adt/lib/embeddable`).
 
 A server sets its context with `setConnectionContext(context)`:
 

@@ -7,20 +7,22 @@
  * connection authenticates as another user fails `script_owner_mismatch`.
  * The run's owner is its session's key, never this identity.
  *
- * Runs in the unit suite: the caller's resolution, and an injected instance
- * on recording connections. A built instance against the ADT stand-in (a
- * local HTTP server) is the platform part:
- * `unit/platform/scriptRuns/identity.test.ts`.
+ * Runs in the unit suite: a built instance against the ADT stand-in (a
+ * local HTTP server), an injected instance on recording connections.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import { runWithRequestContext } from '../../../lib/requestContext';
 import { resolveScriptCaller } from '../../../lib/scriptRuns/identity';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { SCRIPT_OWNER_MISMATCH_WORDS } from '../../../lib/scriptRuns/run';
+import { adtStandIn } from '../../helpers/adtStandIn';
+import { StandServer, silent } from '../backgroundRuns/harness';
 import {
   boundRuns,
   fakeRunner,
@@ -29,6 +31,13 @@ import {
   settledWithin,
   until,
 } from './runHarness';
+
+/** A built instance whose script-run source a case reads. */
+class BuiltServer extends StandServer {
+  source() {
+    return this.scriptRunSource(new AbortController().signal);
+  }
+}
 
 /** An instance on an injected connection. */
 class InjectedServer extends BaseMcpServer {
@@ -82,6 +91,71 @@ describe('resolveScriptCaller', () => {
         }),
         { refused: 'script_owner_unknown' },
       );
+    }
+  });
+});
+
+describe("a built connection's identity", () => {
+  it('is the SAP user its session authenticates as: a stated responsible and the login change nothing', async () => {
+    const standIn = await adtStandIn();
+    try {
+      standIn.systemInformation('RUN_USER');
+      const server = new BuiltServer({
+        name: 'owner',
+        logger: silent,
+        systemType: 'onprem',
+      });
+      server.use({
+        settings: {
+          url: standIn.url,
+          client: '100',
+          authType: 'basic',
+          username: 'LOGIN_USER',
+        },
+        credential: new BasicAuthProvider('LOGIN_USER', 'secret'),
+        systemContext: { responsible: 'CONFIGURED_RESPONSIBLE' },
+      });
+      const source = await runWithRequestContext(
+        { responsible: 'HEADER_RESPONSIBLE', login: 'HEADER_LOGIN' },
+        () => server.source(),
+      );
+      assert.ok('snapshot' in source);
+      assert.equal(source.caller.user, 'RUN_USER');
+      assert.equal(source.caller.client, '100');
+      assert.equal(source.snapshot.expectedUser, 'RUN_USER');
+      await server.terminalClose();
+    } finally {
+      await standIn.close();
+    }
+  });
+
+  it('an unknown user (systeminformation absent) is refused before anything is reserved', async () => {
+    const standIn = await adtStandIn();
+    try {
+      standIn.systemInformation(null);
+      const server = new BuiltServer({
+        name: 'owner',
+        logger: silent,
+        systemType: 'onprem',
+        systemContextResolver: null,
+      });
+      server.use({
+        settings: {
+          url: standIn.url,
+          client: '100',
+          authType: 'basic',
+          username: 'LOGIN_USER',
+        },
+        credential: new BasicAuthProvider('LOGIN_USER', 'secret'),
+      });
+      // The identity check needs a known user: with none, nothing is
+      // reserved.
+      assert.deepEqual(await server.source(), {
+        refused: 'script_owner_unknown',
+      });
+      await server.terminalClose();
+    } finally {
+      await standIn.close();
     }
   });
 });

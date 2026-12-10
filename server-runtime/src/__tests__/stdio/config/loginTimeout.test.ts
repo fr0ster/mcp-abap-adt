@@ -9,9 +9,9 @@ import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import type { YamlConfig } from '@mcp-abap-adt/lib/config';
 import { assertThrows } from '../../../../../src/__tests__/helpers/assertions';
-import { readCoreConfig } from '../../config/coreParameters';
-import { factoryConfigFrom } from '../../launcher';
-import { silentLogger } from '../helpers/factoryFixture';
+import { silentLogger } from '../../../stdio/__tests__/helpers/factoryFixture';
+import { readCoreConfig } from '../../../stdio/config/coreParameters';
+import { factoryConfigFrom } from '../../../stdio/launcher';
 
 const read = (
   argv: string[],

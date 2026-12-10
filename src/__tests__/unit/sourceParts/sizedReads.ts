@@ -1,8 +1,7 @@
 /**
  * The 17 source reads that answer `part: "size"` (spec §5.2), each with the
  * arguments of one call and the ADT address of the source it reads: what the
- * whole-read pins (`wholeReadsUnchanged.test.ts`) and the size tests
- * (`sizePart.test.ts`) run.
+ * size tests (`sizePart.test.ts`) run, each beside its whole read.
  */
 
 import type { ToolArgs } from '../../../lib/handlers/interfaces';

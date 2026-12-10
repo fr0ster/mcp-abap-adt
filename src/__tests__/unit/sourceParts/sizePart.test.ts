@@ -8,38 +8,40 @@
  */
 
 import assert from 'node:assert/strict';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { type PinnedRequest, recordCase } from '../../helpers/pinCases';
 import { recordingConnection } from '../../helpers/recordingConnection';
-import { repositoryRoot } from '../../helpers/repoRoot';
 import { servedEntries } from '../../helpers/servedEntries';
 import { SIZED_READS, SIZED_SOURCE, type SizedRead } from './sizedReads';
 
-const WHOLE: Record<
-  string,
-  { text: string; requests: readonly PinnedRequest[] }
-> = JSON.parse(
-  fs.readFileSync(
-    path.join(
-      repositoryRoot(__dirname),
-      'tests',
-      'fixtures',
-      'source-parts',
-      'whole-reads.json',
-    ),
-    'utf8',
-  ),
-);
+/** A whole read of `read` (no `part`) on premise: its answer's text and its requests. */
+async function wholeRead(
+  read: SizedRead,
+): Promise<{ text: string; requests: readonly PinnedRequest[] }> {
+  const recorded = await recordCase({
+    tool: read.tool,
+    variant: 'onprem',
+    stand: 'recording',
+    args: read.args,
+    answers: [...(read.before ?? []), { status: 200, data: SIZED_SOURCE }],
+    expected: 'none',
+  });
+  if (recorded.thrown !== undefined) throw recorded.thrown;
+  const answer = recorded.answer;
+  assert.ok(answer !== undefined);
+  return JSON.parse(
+    JSON.stringify({
+      text: answer.content.map((part) => part.text).join('\n'),
+      requests: recorded.requests,
+    }),
+  );
+}
 
 /** The tool's own name fields, as its whole read answers them. */
-function fieldsOf(read: SizedRead): Record<string, unknown> {
-  const whole = WHOLE[`${read.tool} onprem`];
-  assert.ok(whole !== undefined);
+function fieldsOf(whole: { text: string }): Record<string, unknown> {
   try {
     const answered = JSON.parse(whole.text);
     const {
@@ -83,11 +85,12 @@ async function sizeOf(
 describe('part "size" on every source read', () => {
   for (const read of SIZED_READS) {
     it(`${read.tool}: the whole read's requests, the size, the etag, no text`, async () => {
+      const whole = await wholeRead(read);
       const sized = await sizeOf(read, SIZED_SOURCE, { etag: '"e-1"' });
       assert.equal(sized.isError, false);
       assert.deepStrictEqual(sized.payload, {
         success: true,
-        ...fieldsOf(read),
+        ...fieldsOf(whole),
         version: 'active',
         part: 'size',
         source: read.address,
@@ -96,10 +99,7 @@ describe('part "size" on every source read', () => {
         source_hash: sourceHash(SIZED_SOURCE),
         etag: '"e-1"',
       });
-      assert.deepStrictEqual(
-        sized.requests,
-        WHOLE[`${read.tool} onprem`]?.requests,
-      );
+      assert.deepStrictEqual(sized.requests, whole.requests);
       const sent = sized.requests.at(-1)?.url ?? '';
       assert.equal(sent.split('?')[0], read.address);
     });

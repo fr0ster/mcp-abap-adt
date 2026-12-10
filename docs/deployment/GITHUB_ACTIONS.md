@@ -22,7 +22,7 @@ while the branch moves; when the branch is behind its base it brings it up to da
 reports the new head; it refuses if the head changed again since; then it enables auto-merge with a
 merge commit for exactly that head (`gh pr merge --auto --merge --match-head-commit <head>`) — the
 `auto_merge_enabled` event, which starts CI on it — and prints the run's URL once it appears (bounded waits of this CLI helper: up to 30 asks, 10 s
-apart). It never pushes from the machine it runs on. `src/__tests__/unit/ci/prMerge.test.ts` runs it
+apart). It never pushes from the machine it runs on. `src/__tests__/unit/ci/platform/prMerge.test.ts` runs it
 against a scripted `gh`. **A push to the PR after `pr:merge` leaves
 the new head without `merge-ready`, so GitHub does not merge it: run `pr:merge` again.**
 
@@ -130,11 +130,18 @@ hung test ends the run instead of GitHub's 6-hour default.
      `__tests__` directory of the root `src` and every package's `src`;
    - Ubuntu / Node 24, macOS and Windows on Node 22: `npm run test:platform`, the same build and
      runner over the platform part, selected by directory (`--root`), so a new test there is
-     picked up: `src/__tests__/unit/scriptRuns`, `leftoverSessions`, `portable` and `runner`,
-     `script-runs/src`, `server-runtime/src/__tests__` and `server-runtime/src/stdio/__tests__` —
-     processes started, signalled and ended, the runtime directory and its files, the portable
-     build, the test runner's interrupt and file bound, the stdio transport. `script-runs/src` is
-     in both, so the script runner's launch tests run on Linux, macOS and Windows
+     picked up: `src/__tests__/unit/platform` and `src/__tests__/unit/ci/platform`,
+     `script-runs/src/__tests__/platform`, `server-runtime/src/__tests__/platform` and
+     `server-runtime/src/stdio/__tests__` — processes started, signalled and ended, sockets
+     listened on and closed, the runtime directory and its files, files and paths read the
+     platform's way, module loading, the portable build, the test runner's interrupt and file
+     bound, the script runner's launch, the stdio transport. Each root holds platform tests only,
+     so nothing platform-independent runs twice; a file with both kinds of case is split, its
+     pure cases in an ordinary directory. A unit test that starts a process lies under one of them
+     (`platformPlacement.test.ts` holds it there; TESTING_GUIDE.md, "The platform part"); the CI's
+     own (`pr:merge`'s) are in `src/__tests__/unit/ci/platform`, so `ci-tests` runs them too.
+     The script runner's launch, runner and host tests (`script-runs/src/__tests__/platform`)
+     run on Linux, macOS and Windows
 4. `npm run test:install` — bin smoke tests on all four cells; the install-layout
    matrix on Ubuntu / Node 22 only
 
@@ -150,6 +157,8 @@ every OS and Node — since 26.5.5 they no longer run in each cell, where the ro
 5. The server-runtime, server, http, sse, background-runs-memory, script-runs and responsible-rules test type-check:
    `npm --prefix <dir> run test:check` (since 19.2.0 the transports' launch code and its suites live in `server-runtime`;
    `server`, `http` and `sse` keep the test of their own entry points)
+6. The source checks: `npm run check:sources` (`src/__tests__/static/`; the testing guide, "The
+   source checks") — the scans that read the code's text, once, not in the cells
 
 Every step gates the run; none is `continue-on-error`.
 
@@ -158,11 +167,12 @@ Every step gates the run; none is `continue-on-error`.
   whole tree, dev dependencies included, fails the run
 - `npm pack` of all nineteen packages (`lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`,
   `compact-modify`, `server-runtime`, `http`, `sse`, `core`, `compact`, `compact-http`, `compact-sse`, `core-ro`,
-  `http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`, `compact-sse-ro`)
-- an install of the nineteen tarballs into an empty directory (`--ignore-scripts`: it is outside the
-  checkout and its `.npmrc`), a check that no package resolved a
-  sibling — a dependency or a peer — other than the one built in that run (a nested copy is one the
-  registry supplied), and
+  `http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`, `compact-sse-ro`), for the images below.
+  That the release packs and installs and runs is checked once, by the install tests of the Ubuntu /
+  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all nineteen and
+  installs them in every layout (`--ignore-scripts`), a local install's lockfile resolving every
+  package of the release to its tarball — a sibling the registry supplied fails it — and each
+  binary answering its version; `binSmoke.test.ts` installs the nineteen tarballs together and runs
   `--version` and `--help` of each of the twelve bins
 - the script runner from a clean install (`node scripts/ci/script-runs-install.mjs`, Node 22.13 or
   later): lib, script-runs and `core` packed and installed outside the checkout, then a script run

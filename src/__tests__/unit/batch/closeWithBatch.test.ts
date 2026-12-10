@@ -6,10 +6,9 @@
  *   its signal aborted, the batch connection and the answers gone — in the
  *   tick the close begins; no envelope goes out, and every recorded handler
  *   settles (the batch's signal ends its wait for parts that will never
- *   come) with no unhandled rejection — proven under plain node
- *   (`plainNode.ts`: inside the node:test runner an unhandled rejection
- *   fails the file instead),
- *   with handlers that do not guard their parts.
+ *   come) with no unhandled rejection — proven under plain node, with
+ *   handlers that do not guard their parts, in the platform part
+ *   (`unit/platform/batch/closeWithBatch.test.ts`).
  * - The idle bound ending held state with a batch open (Review Focus 4):
  *   nothing sent, the recorded handlers released, `HandlerBatch` end then refused
  *   `batch_mode_off`, `HandlerBatch` answers "no answer with that number" for the
@@ -18,7 +17,6 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { format } from 'node:util';
 import { BATCH_MODE_OFF_WORDS } from '../../../lib/auth/serverRefusal';
 import { NO_ANSWER_WORDS } from '../../../lib/batch/answers';
 import * as connectionFactory from '../../../lib/connectionFactory';
@@ -27,7 +25,6 @@ import type { InnerRequest, PartAnswer } from '../../helpers/batchEnvelope';
 import { batchStand, payloadOf } from '../../helpers/batchStand';
 import { useFakeTimers, useRealTimers } from '../../helpers/fakeTime';
 import { HandlerLedger } from '../../helpers/handlerLedger';
-import { runPlainNode } from '../../helpers/plainNode';
 
 // lib/connectionFactory's names replaced on the module that defines them
 // (mock.method; their callers read them at call time); the names not replaced stay real.
@@ -39,11 +36,6 @@ beforeEach(() => {
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
 process.env.SAP_SYSTEM_TYPE = 'onprem';
-
-const SCENARIO = 'src/__tests__/unit/batch/scenarios/batchDrop.scenario.ts';
-const DURING_END =
-  'src/__tests__/unit/batch/scenarios/closeDuringEnd.scenario.ts';
-const UNREAD = 'src/__tests__/unit/batch/scenarios/unreadNumbers.scenario.ts';
 
 const sap = (inner: InnerRequest): PartAnswer => ({
   status: 200,
@@ -110,50 +102,6 @@ describe('the instance close with a batch open', () => {
     assert.equal(s.owner.holdsState(), false);
     await s.close();
   });
-
-  for (const how of ['close', 'dispose']) {
-    it(
-      format(
-        'plain node, %s with a batch open: nothing sent, every recorded handler settled, no unhandled rejection',
-        how,
-      ),
-      async () => {
-        const report = await runPlainNode(SCENARIO, [how]);
-        assert.deepStrictEqual(report, {
-          callAnswers: [[], []],
-          numbers: [1, 2],
-          mode: 'off',
-          holdsState: false,
-          signalAborted: true,
-          executes: 0,
-          direct: [],
-          settled: true,
-          unhandled: [],
-        });
-      },
-    );
-  }
-});
-
-describe('the instance close while HandlerBatch end executes', () => {
-  it('plain node: nothing more sent after the drop, no answers afterwards, no unhandled rejection', async () => {
-    const report = await runPlainNode(DURING_END);
-    assert.deepStrictEqual(report, {
-      numbers: [1, 2],
-      // The batch's one envelope, both parts, was on the wire at the drop;
-      // nothing went after it.
-      envelopes: [2],
-      direct: [],
-      modeAtDrop: 'off',
-      mode: 'off',
-      holdsState: false,
-      // the batch end's end() after the drop re-installs nothing.
-      answers: [null, null],
-      settled: true,
-      endSettled: true,
-      unhandled: [],
-    });
-  });
 });
 
 describe('the idle bound with a batch open (Review Focus 4)', () => {
@@ -218,29 +166,4 @@ describe('the idle bound with a batch open (Review Focus 4)', () => {
     assert.equal(s.executes.mock.callCount(), 1);
     await s.close();
   });
-});
-
-describe('numbers never read (spec §6)', () => {
-  for (const how of ['replace', 'close']) {
-    it(
-      format(
-        'plain node, the map %s: a handler never read was waiting, awaited by nothing, and is let go with no unhandled rejection',
-        how,
-      ),
-      async () => {
-        const report = await runPlainNode(UNREAD, [how]);
-        assert.deepStrictEqual(report, {
-          numbers: [1, 2],
-          summary: { recorded: 2, sent: 3, received: 3 },
-          read: [[1, [{ type: 'text', text: 'a' }]]],
-          // The batch's one envelope; the replacing batch was empty.
-          envelopes: [3],
-          settledBefore: false,
-          settled: true,
-          holdsState: false,
-          unhandled: [],
-        });
-      },
-    );
-  }
 });

@@ -501,23 +501,26 @@ async function runSelection() {
   /**
    * The test files that hold a whole TypeScript program of the repository
    * (the source scans), with the peak resident memory each was measured at
-   * (Linux, Node 26, 2026-11-24): past the ~2 GB of heap a 7 GB macOS runner
+   * (Linux, Node 26, 2026-11-24; the two files split for the platform part,
+   * `noRunnerTimeout` and `noRegexOverInput`, again on 2026-12-10, each part
+   * on its own: the fixtures of `noRunnerTimeout` at 0.23 GB and the
+   * repository scan of `noRegexOverInput` at 0.60 GB keep the default; and
+   * `placedFiles`, split into its source check, 0.89 GB, and its fixture
+   * cases, 0.48 GB, both the default; the source checks moved to
+   * `src/__tests__/static/` with their figures): past
+   * the ~2 GB of heap a 7 GB macOS runner
    * gives a process by default (run 45269937223: out of memory at 2,025 MB
    * in `sources/unknownSweep`), so each gets 4 GB. Every other file keeps
    * Node's default; one that comes to need more is measured and named here.
    */
   const HEAVY_FILES = new Map([
-    ['src/__tests__/unit/sources/unknownSweep.test.ts', '2.99 GB'],
-    ['src/__tests__/unit/runner/placedFiles.test.ts', '1.65 GB'],
-    ['src/__tests__/unit/sources/noRunnerTimeout.test.ts', '1.57 GB'],
-    [
-      'src/__tests__/unit/sources/noDerivationFromAuthorization.test.ts',
-      '1.51 GB',
-    ],
-    ['src/__tests__/unit/sources/noRegexOverInput.test.ts', '1.44 GB'],
-    ['src/__tests__/unit/sources/noProseMatching.test.ts', '1.42 GB'],
-    ['src/__tests__/unit/sources/noChainInstanceof.test.ts', '1.37 GB'],
-    ['src/__tests__/unit/sources/rfcConfigConstruction.test.ts', '1.07 GB'],
+    ['src/__tests__/static/unknownSweep.test.ts', '2.99 GB'],
+    ['src/__tests__/static/noRunnerTimeout.test.ts', '1.83 GB'],
+    ['src/__tests__/static/noDerivationFromAuthorization.test.ts', '1.51 GB'],
+    ['src/__tests__/unit/sources/noRegexOverInput.test.ts', '1.52 GB'],
+    ['src/__tests__/static/noProseMatching.test.ts', '1.42 GB'],
+    ['src/__tests__/static/noChainInstanceof.test.ts', '1.37 GB'],
+    ['src/__tests__/static/rfcConfigConstruction.test.ts', '1.07 GB'],
   ]);
 
   /** The heap a file's process gets: 4 GB for a heavy file, else Node's default. */

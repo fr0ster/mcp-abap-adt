@@ -3,27 +3,19 @@
  * `running` and `finishing` (a result already reported kept beside
  * `stopped`), a stop racing the script's completion, a second stop joining
  * the first, a crash, a malformed message, the in-flight call completing
- * before cleanup on a normal end and a later call never started — and a
- * computing script stopped for real (`stop a computing script`, a real
- * fork of the runner under its permission flags).
+ * before cleanup on a normal end and a later call never started.
  *
- * Runs in the unit suite; the real fork is the runner of this repository's
- * test build, started by the launch the host uses.
+ * Runs in the unit suite on a fake runner. A computing script stopped for
+ * real (`stop a computing script`, a real fork of the runner) is the
+ * platform part: `unit/platform/scriptRuns/stateMachine.test.ts`.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { ScriptRunner } from '../../../lib/scriptRuns/run';
 import {
   childEndedWords,
   MALFORMED_CHILD_MESSAGE_WORDS,
 } from '../../../lib/scriptRuns/run';
-import {
-  type FakeChild,
-  realRunner,
-  type Stand,
-  stand,
-  until,
-} from './runHarness';
+import { type FakeChild, type Stand, stand, until } from './runHarness';
 
 /** A run started and committed on `s`: its handle and its child. */
 async function running(
@@ -42,37 +34,6 @@ async function running(
 }
 
 describe('a script run ends', () => {
-  it('stop a computing script', async () => {
-    const pids: number[] = [];
-    const real = realRunner();
-    const runner: ScriptRunner = {
-      launch: () => {
-        const child = real.launch();
-        if (child.pid !== undefined) pids.push(child.pid);
-        return child;
-      },
-      readMessage: real.readMessage,
-    };
-    const s = stand({ runner });
-    // A script that never awaits: it computes before its first call.
-    const started = await s.owner.start(s.input('while (true) {}'));
-    assert.ok('handle' in started);
-    assert.equal(started.state, 'running');
-    const stopped = await s.owner.stop(started.handle, s.runs, 'stop');
-    assert.deepEqual(stopped, { handle: started.handle, state: 'stopped' });
-    // Its exit was seen: the owner owns no child.
-    assert.equal(s.owner.liveChildren(), 0);
-    const pid = pids[0];
-    assert.ok(pid !== undefined);
-    assert.throws(
-      () => process.kill(pid, 0),
-      (error: NodeJS.ErrnoException) => error.code === 'ESRCH',
-    );
-    const kept = await s.owner.get(started.handle, s.runs);
-    assert.equal(kept?.state, 'stopped');
-    assert.equal(kept?.stopped_by, 'stop');
-  });
-
   it('a stop in running kills the child and records stopped', async () => {
     const s = stand();
     const { handle, child } = await running(s);

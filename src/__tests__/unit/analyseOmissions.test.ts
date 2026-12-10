@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { basename, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { analyseOmissions } from '../../../scripts/lib/analyseOmissions';
-import { globSync, tsxCommand } from '../helpers/platform';
+import { globSync } from '../helpers/platform';
 import { repositoryRoot } from '../helpers/repoRoot';
 import { assertEquals } from '../integration/helpers/liveAssert';
 
@@ -12,7 +11,8 @@ import { assertEquals } from '../integration/helpers/liveAssert';
  * not shipped code, and moving it out of `src/` keeps it (and its
  * `typescript` dependency, a devDependency) out of `dist/` and the published
  * tarball. The test stays under `src/__tests__`, where the test build
- * finds it; the module it imports does not.
+ * finds it; the module it imports does not. The script run in a process of
+ * its own is the platform part: `unit/platform/analyseOmissions.test.ts`.
  */
 const fixture = (name: string) =>
   join(
@@ -76,26 +76,6 @@ describe('analyseOmissions — the twelve verdict fixtures', () => {
   it('has a fixture for every verdict, and finds them all', () => {
     // A glob that matched nothing would make every assertion below vacuous.
     assert.equal(fixtures.length, 12);
-  });
-
-  it('inspects nothing when given nothing, and the script turns that into a failure', () => {
-    // The module reports the fact; the script decides it is a failure. Both
-    // halves are asserted, because the module answering `inspected: 0` is
-    // correct and the script exiting 0 on it would not be.
-    assertEquals(analyseOmissions([]), { offenders: [], inspected: 0 });
-
-    const run = (pattern: string) =>
-      spawnSync(...tsxCommand(['scripts/check-analyse.ts', pattern]), {
-        encoding: 'utf8',
-      });
-
-    const noMatch = run('src/handlers/**/handleNoSuchThing*.ts');
-    assert.equal(noMatch.status, 2);
-    assert.ok(noMatch.stderr.includes('no files matched'));
-
-    const noCalls = run('src/__tests__/fixtures/analyse/../../helpers/*.ts');
-    assert.equal(noCalls.status, 2);
-    assert.ok(noCalls.stderr.includes('no call accepted an analyse'));
   });
 
   for (const file of fixtures) {

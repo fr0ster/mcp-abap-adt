@@ -297,7 +297,7 @@ connection in force, reached through the late-bound target
 (`src/lib/batch/lateBound.ts`), restoring its session type afterwards. Every site is
 a row of `tools/stateful-sites.json` with the window it
 opens and where it returns to stateless — the recorder's and the late-bound
-target's forwards included; `src/__tests__/unit/sources/statefulSites.test.ts`
+target's forwards included; `src/__tests__/static/statefulSites.test.ts`
 holds the scan of the server's sources and adt-clients' installed `dist` equal to it.
 
 **One MCP session = one connector = one main flow.** The session type is the

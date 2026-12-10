@@ -181,7 +181,7 @@ terminal's Ctrl-C reaches the runner alone.
 - **The second interrupt** ends the process tree of every file still running (the process
   group on POSIX; `taskkill /T /F` on Windows): a cleanup still running is cut there.
 
-Tested on POSIX (`unit/runner/interrupt.test.ts`, which sends the interrupt to the runner's
+Tested on POSIX (`unit/platform/runner/interrupt.test.ts`, which sends the interrupt to the runner's
 group as a terminal does); on Windows the console Ctrl-C cannot be sent by a test, and the
 mechanism is not measured there yet (step 6's findings below are what was measured before it).
 

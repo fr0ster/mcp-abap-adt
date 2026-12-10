@@ -2,5 +2,30 @@
   "test:install": [
     "src/__tests__/unit/binSmoke.test.ts",
     "src/__tests__/unit/installMatrix.test.ts"
+  ],
+  "check:sources": [
+    "src/__tests__/static/assembledDescriptions.test.ts",
+    "src/__tests__/static/connectionAcquisition.test.ts",
+    "src/__tests__/static/connectionEndsSources.test.ts",
+    "src/__tests__/static/exactOptional.test.ts",
+    "src/__tests__/static/listingWriters.test.ts",
+    "src/__tests__/static/liveSkips.test.ts",
+    "src/__tests__/static/minifiedAnswers.test.ts",
+    "src/__tests__/static/noChainInstanceof.test.ts",
+    "src/__tests__/static/noDerivationFromAuthorization.test.ts",
+    "src/__tests__/static/noLiveBounds.test.ts",
+    "src/__tests__/static/noProcessEnvWrites.test.ts",
+    "src/__tests__/static/noProseMatching.test.ts",
+    "src/__tests__/static/noReadDeadlines.test.ts",
+    "src/__tests__/static/noRegexOverInput.test.ts",
+    "src/__tests__/static/noRunnerTimeout.test.ts",
+    "src/__tests__/static/noSdkClientTimer.test.ts",
+    "src/__tests__/static/noTimersImport.test.ts",
+    "src/__tests__/static/placedFiles.test.ts",
+    "src/__tests__/static/rfcConfigConstruction.test.ts",
+    "src/__tests__/static/statefulSites.test.ts",
+    "src/__tests__/static/staticTypes.test.ts",
+    "src/__tests__/static/typeCodeLiterals.test.ts",
+    "src/__tests__/static/unknownSweep.test.ts"
   ]
 }

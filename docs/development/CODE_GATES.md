@@ -29,10 +29,14 @@ against a `?: T`.
 | `any` value | an expression the checker types `any` that is not handed on whole into a slot declared `unknown` or `any`, outside the boundaries (an error); `unknown` written in a type position is listed as a warning | `unknownSweep.test.ts` |
 
 - **The scans read syntax trees, never text** (`src/__tests__/unit/sources/helpers/typeEscapeScan.ts`,
-  `regexScan.ts`), over every git-tracked or new production source, `.ts`, `.mts`, `.cts`, `.js`,
+  `regexScan.ts`), over every production source on disk, `.ts`, `.mts`, `.cts`, `.js`,
   `.mjs` and `.cjs`. The type gate (`helpers/unknownSweep.ts`) reads types, so it reads the
   TypeScript sources: every package's `src` and the root's `scripts`; a JavaScript source carries
-  no type for it to read.
+  no type for it to read. The scans list the sources in their own process, from what is on disk,
+  untracked files included, with one exclusion list (`helpers/repoFiles.ts`). Each scan's run over
+  the repository is a source check (`src/__tests__/static/`, `npm run check:sources`, once in CI's
+  `static-checks`; the testing guide, "The source checks"), and its fixtures stay beside the scan
+  in `src/__tests__/unit/sources/`.
 - **A value from outside the type system** — a tool's arguments from the model, SAP's answers, a
   parsed document, the environment, a file, a caught value — is checked at run time, in plain
   code, once, at the boundary where it enters; it is typed after. A value that has a contract type

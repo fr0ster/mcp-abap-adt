@@ -1,8 +1,8 @@
 /**
- * Every argument and every YAML key is read (D26, group C): on every
- * launcher's table an unknown argument, a positional and a parameter given
- * twice are refused naming them; an unknown YAML key is refused naming it
- * and, where one is close, the key it may mean.
+ * Every argument is read (D26, group C): on every launcher's table an
+ * unknown argument, a positional and a parameter given twice are refused
+ * naming them. The YAML keys, read from a config file on disk, are the
+ * platform part: `server-runtime/src/__tests__/platform/unreadInput.test.ts`.
  */
 
 import assert from 'node:assert/strict';
@@ -151,75 +151,6 @@ for (const launcher of LAUNCHERS) {
       assert.deepStrictEqual(
         Reflect.get(Object(config), 'systemType'),
         'cloud',
-      );
-    });
-  });
-}
-
-for (const launcher of LAUNCHERS) {
-  describe(`${launcher.name}: unknown YAML keys`, () => {
-    it('a top-level misspelling is refused, naming the key and the known one', () => {
-      const { lines, exits } = startWith(launcher, [], 'system_type: cloud\n');
-      assert.deepStrictEqual(exits, [1]);
-      assert.equal(lines.length, 1);
-      assert.ok(
-        lines[0].includes(
-          'Config file key "system_type" is not a parameter of this binary; did you mean "system-type"?',
-        ),
-      );
-    });
-
-    it('a nested misspelling is refused, naming its dotted path', () => {
-      const yaml = JSON.stringify(launcher.nested.yaml);
-      const { lines, exits } = startWith(launcher, [], `${yaml}\n`);
-      assert.deepStrictEqual(exits, [1]);
-      assert.equal(lines.length, 1);
-      assert.ok(
-        lines[0].includes(
-          `Config file key "${launcher.nested.key}" is not a parameter of this binary`,
-        ),
-      );
-    });
-
-    it('an unknown key nothing resembles is refused without a suggestion', () => {
-      const { lines } = startWith(launcher, [], 'zzzz: 1\n');
-      assert.equal(
-        lines[0]?.endsWith(
-          'Config file key "zzzz" is not a parameter of this binary',
-        ),
-        true,
-      );
-    });
-  });
-}
-
-for (const launcher of LAUNCHERS) {
-  describe(`${launcher.name}: an empty value is not given`, () => {
-    it('--system-type= is read as not given, and the next form decides', () => {
-      const { exits, config } = startWith(
-        launcher,
-        ['--system-type='],
-        'system-type: cloud\n',
-      );
-      assert.deepStrictEqual(exits, []);
-      assert.ok('systemType' in Object(config));
-      assert.deepStrictEqual(
-        Reflect.get(Object(config), 'systemType'),
-        'cloud',
-      );
-    });
-
-    it('a YAML key with no value is a known key, read as not given', () => {
-      const { exits, config } = startWith(
-        launcher,
-        ['--system-type=onprem'],
-        'enable-data-tools:\n',
-      );
-      assert.deepStrictEqual(exits, []);
-      assert.ok('enableDataTools' in Object(config));
-      assert.deepStrictEqual(
-        Reflect.get(Object(config), 'enableDataTools'),
-        false,
       );
     });
   });

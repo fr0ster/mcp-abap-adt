@@ -1,0 +1,328 @@
+/**
+ * The platform part of the coverage guard (spec §8, acceptance 2; the
+ * fixtures and the key tables: `unit/coverage/coverageLedger.test.ts`): the
+ * guard over the repository, whose unit files and live files come from the
+ * runner's own selection (`tools/run-tests.mjs --list`, a child process).
+ * Every coverage key the binaries serve has a row in
+ * `tests/fixtures/tools/coverage-ledger.json` naming a unit file that pins
+ * it with `pinCases` and, per system kind that requires it, a live file that
+ * calls it with `liveCall` — and nothing else is in the ledger, and no pin
+ * or live call stands outside it; the keys still without a row are exactly
+ * `coverage-debt.json`'s.
+ */
+
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { after, before, describe, it, mock } from 'node:test';
+import { repositoryRoot } from '../../../helpers/repoRoot';
+import { type ServedTool, servedTools } from '../../../helpers/servedTools';
+import { assertEquals } from '../../../integration/helpers/liveAssert';
+import { LISTED_SCHEMAS } from '../../coverage/coverageKeys';
+import {
+  type Check,
+  type CheckInput,
+  checkDebt,
+  checkLedger,
+  type Finding,
+  reasonRows,
+  repoReader,
+} from '../../coverage/ledgerScan';
+import { runTool } from '../../runner/toolRuns';
+
+const REPO = repositoryRoot(__dirname);
+const LEDGER = path.join(
+  REPO,
+  'tests',
+  'fixtures',
+  'tools',
+  'coverage-ledger.json',
+);
+/** The coverage directory in the repository: its data is read from there, never from the build. */
+const HERE = path.join(REPO, 'src', '__tests__', 'unit', 'coverage');
+const DEBT = path.join(HERE, 'coverage-debt.json');
+const INTEGRATION = path.join(REPO, 'src', '__tests__', 'integration');
+
+const readJson = (file: string): unknown =>
+  JSON.parse(fs.readFileSync(file, 'utf8'));
+
+/** A JSON value's member, read by shape. */
+function member(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null && key in value
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+/** The source paths the runner selects with `args` (`run-tests.mjs --list`). */
+function runnerSelection(args: readonly string[]): string[] {
+  const run = runTool('run-tests.mjs', ['--list', ...args]);
+  if (run.status !== 0) {
+    throw new Error(`run-tests.mjs --list exited ${run.status}: ${run.stderr}`);
+  }
+  return run.stdout.split('\n').filter((line) => line !== '');
+}
+
+/** The test files `npm test` runs: the runner's unit selection. */
+const unitDiscovery = (): Set<string> => new Set(runnerSelection([]));
+
+/** The live suites' test files: the runner's selection under the integration tree. */
+const integrationFiles = (): string[] =>
+  runnerSelection(['--root', INTEGRATION]);
+
+const codes = (findings: readonly Finding[]): Check[] =>
+  findings.map((finding) => finding.check);
+
+/** The findings of `checks`, as lines, for a failure that names each. */
+const of = (findings: readonly Finding[], ...checks: Check[]): string[] =>
+  findings
+    .filter((finding) => checks.includes(finding.check))
+    .map((finding) => `${finding.check}: ${finding.detail}`);
+
+describe('the coverage ledger guard', () => {
+  let served: readonly ServedTool[] = [];
+  let discovered = new Set<string>();
+  let findings: Finding[] = [];
+  let debtFindings: Finding[] = [];
+
+  before(async () => {
+    mock.method(console, 'error', () => {});
+    served = await servedTools();
+    discovered = unitDiscovery();
+    const input: CheckInput = {
+      served,
+      listed: member(readJson(LISTED_SCHEMAS), 'schemas'),
+      ledger: readJson(LEDGER),
+      discovered,
+      scanned: [...discovered, ...integrationFiles()],
+      read: repoReader(REPO),
+    };
+    findings = checkLedger(input);
+    debtFindings = checkDebt(input, readJson(DEBT));
+  });
+
+  after(() => {
+    mock.restoreAll();
+  });
+
+  it('the served list is the listed-schema fixture', () => {
+    // 24.0.0: GetObjectDraft, one more; BatchBegin, BatchEnd and
+    // BatchAnswers left the full sets, three fewer; DebugBatchAnswers, one
+    // more; compact HandlerSearch and HandlerWhereUsed left for
+    // HandlerSystem (D25), one fewer. A table's technical settings and the
+    // text elements: their reads and writes, four more. abapGit, always
+    // listed: thirteen full tools and two compact ones, fifteen more.
+    // HandlerUnlock is HandlerLock's action unlock: one fewer.
+    // The read envelopes' four tools (#392): four more.
+    // GetSourcePart (#401): one more.
+    // Type groups (24.3.0): eight full tools, eight more. The ABAP keyword
+    // documentation (24.3.0): one more.
+    // HandlerGetPartial: one more.
+    // UpdateSourcePart: one more. HandlerUpdatePartial: one more.
+    // The script runs: three full tools and three compact ones, six more.
+    // Both resource tools are shared by all sets, two more.
+    // ListResources and DiscardResource (26.5.1), shared too: two more.
+    // WriteScript (26.5.8), shared too: one more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 357);
+    assertEquals(of(findings, 'served-mismatch'), []);
+  });
+
+  it("the unit run's files: the runner's selection, no integration or admin file", () => {
+    assert.equal(
+      discovered.has(
+        'src/__tests__/unit/platform/coverage/coverageLedger.test.ts',
+      ),
+      true,
+    );
+    assertEquals(
+      [...discovered].filter(
+        (file) =>
+          file.startsWith('src/__tests__/integration/') ||
+          file.startsWith('src/__tests__/admin/'),
+      ),
+      [],
+    );
+  });
+
+  it('the ledger is a map of key to { unit, live }', () => {
+    assertEquals(of(findings, 'ledger-shape'), []);
+  });
+
+  it('the required keys without a ledger row are exactly coverage-debt.json: add the tests, or delete the listed keys from it', () => {
+    assertEquals(
+      of(
+        debtFindings,
+        'debt-shape',
+        'debt-new',
+        'debt-covered',
+        'debt-removed',
+      ),
+      [],
+    );
+  });
+
+  it('every ledger row is a required key', () => {
+    assertEquals(of(findings, 'extra-row'), []);
+  });
+
+  it('each row names exactly the systems its key requires', () => {
+    assertEquals(
+      of(
+        findings,
+        'missing-system',
+        'extra-system',
+        'reason-empty',
+        'reason-not-served',
+      ),
+      [],
+    );
+  });
+
+  it('the kinds covered by a reason instead of a live case are exactly these', () => {
+    // Adding one is a deliberate change: it is a key served on a system
+    // where no live case runs, for the reason stated.
+    assertEquals(reasonRows(readJson(LEDGER)), [
+      {
+        key: 'CheckAbapGitRepo',
+        kind: 'onprem',
+        reason:
+          'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',
+      },
+      {
+        key: 'HandlerAbapGitGet#checks',
+        kind: 'onprem',
+        reason:
+          'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',
+      },
+      {
+        key: 'HandlerActivate#PROGRAM_TEXT_ELEMENTS',
+        kind: 'cloud',
+        reason:
+          "ABAP Cloud holds no program of the customer's: its text elements are never written there, so none is left inactive to activate",
+      },
+      {
+        key: 'HandlerTransportMoveObjects',
+        kind: 'cloud',
+        reason:
+          "the cloud trial has only ZLOCAL packages; SAP records no local object on a request (TRINT_APPEND_TO_COMM_ARRAYS: 'Local object is edited without a request')",
+      },
+    ]);
+  });
+
+  it('each unit reference is a pinCases row of that key', () => {
+    assertEquals(
+      of(
+        findings,
+        'unit-no-pin',
+        'rows-not-array',
+        'row-not-literal',
+        'tool-not-literal',
+        'variant-not-literal',
+        'args-not-literal',
+        'dimension-not-literal',
+        'bind-key-field',
+        'typeless-part-typed',
+        'expected-empty',
+        'expected-not-literal',
+        'request-not-literal',
+        'request-keys',
+        'url-not-literal',
+        'nothing-sent-without-refusal',
+      ),
+      [],
+    );
+  });
+
+  it('each unit reference is a test file the default unit command runs', () => {
+    assertEquals(of(findings, 'unit-not-discovered'), []);
+  });
+
+  it('each live reference is an awaited liveCall of that key in an it, inside a liveSuite naming the system', () => {
+    assertEquals(
+      of(
+        findings,
+        'live-not-integration',
+        'live-missing',
+        'live-not-awaited',
+        'live-not-statement',
+        'live-in-hook',
+        'live-nested-function',
+        'live-outside-suite',
+        'suite-systems-not-literal',
+      ),
+      [],
+    );
+  });
+
+  it("a delete key's live case awaits expectAbsent or expectCleared on the deleted object", () => {
+    assertEquals(
+      of(
+        findings,
+        'delete-no-check',
+        'delete-wrong-check',
+        'delete-check-other-object',
+        'delete-check-wrong-tool',
+        'delete-check-wrong-tool',
+      ),
+      [],
+    );
+  });
+
+  it('a none row is a tool the spec names as sending nothing', () => {
+    assertEquals(of(findings, 'none-not-allowed'), []);
+  });
+
+  it('no pinCases row or liveCall in a scanned file lacks a ledger row', () => {
+    assertEquals(of(findings, 'orphan'), []);
+  });
+
+  it('no registration is skipped', () => {
+    assertEquals(of(findings, 'not-executable', 'skipped', 'only'), []);
+  });
+
+  it('every finding is one of the checks above', () => {
+    const named = new Set<Check>([
+      'served-mismatch',
+      'ledger-shape',
+      'missing-row',
+      'extra-row',
+      'missing-system',
+      'extra-system',
+      'unit-no-pin',
+      'rows-not-array',
+      'row-not-literal',
+      'tool-not-literal',
+      'variant-not-literal',
+      'args-not-literal',
+      'dimension-not-literal',
+      'bind-key-field',
+      'typeless-part-typed',
+      'expected-empty',
+      'expected-not-literal',
+      'request-not-literal',
+      'request-keys',
+      'url-not-literal',
+      'nothing-sent-without-refusal',
+      'unit-not-discovered',
+      'live-not-integration',
+      'live-missing',
+      'live-not-awaited',
+      'live-not-statement',
+      'live-in-hook',
+      'live-nested-function',
+      'live-outside-suite',
+      'suite-systems-not-literal',
+      'delete-no-check',
+      'delete-wrong-check',
+      'delete-check-other-object',
+      'none-not-allowed',
+      'orphan',
+      'not-executable',
+      'skipped',
+      'only',
+    ]);
+    assertEquals(
+      codes(findings).filter((check) => !named.has(check)),
+      [],
+    );
+  });
+});

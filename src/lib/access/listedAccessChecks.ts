@@ -43,10 +43,10 @@ export function firstOutside(
 }
 
 /** The verdict on the call's requests and tables, the packages left aside. */
-export function requestsAndTables(
+export async function requestsAndTables(
   call: AccessCall,
   lists: AccessLists,
-): AccessVerdict {
+): Promise<AccessVerdict> {
   if (lists.allowedRequests !== undefined) {
     const outside = firstOutside(call.requests, lists.allowedRequests);
     if (outside !== undefined) {
@@ -72,7 +72,7 @@ export function requestsAndTables(
   // names its value.
   const tables: NamedValue[] = [...call.tables];
   for (const query of call.queries ?? []) {
-    const read = sqlTablesOf(query.value);
+    const read = await sqlTablesOf(query.value);
     if (!read.readable) {
       return { allowed: false, code: 'table_not_allowed', ...query };
     }

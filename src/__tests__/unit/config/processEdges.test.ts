@@ -2,7 +2,9 @@
  * `processEdges()`, the program's edges: the shutdown listens on the real
  * process through `processLike`, which hands the process's `on`, `stdin` and
  * `stdout` — never `process` itself (D27: production code uses `process`
- * only for a named member).
+ * only for a named member). The process's own streams, which the first
+ * read of `process.stdin` / `process.stdout` opens the platform's way, are
+ * the platform part: `unit/platform/config/processEdges.test.ts`.
  */
 
 import assert from 'node:assert/strict';
@@ -23,12 +25,6 @@ describe('processEdges', () => {
       process.removeListener('warning', listener);
     }
     assert.equal(process.listeners('warning').length, before);
-  });
-
-  it("processLike's streams are the process's own", () => {
-    const { processLike } = processEdges();
-    assert.equal(processLike.stdin, process.stdin);
-    assert.equal(processLike.stdout, process.stdout);
   });
 
   it('processLike is not process itself', () => {

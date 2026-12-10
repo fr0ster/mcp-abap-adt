@@ -2,11 +2,12 @@
  * The live helpers' own behaviour (plan C1 Step 4), on the ADT stand-in, so
  * nothing reaches SAP: the refusal stop, a key's outcome from its test's
  * completed result, cleanup of recorded names only, and the reconciliation
- * of a refused transport request create.
+ * of a refused transport request create. A fixture run in a process of its
+ * own (a key's call recorded, a liveSuite's skip) is the platform part:
+ * `unit/platform/coverage/live.test.ts`.
  */
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -22,7 +23,6 @@ import {
   type StandInRequest,
 } from '../../helpers/adtStandIn';
 import { setSystemContext } from '../../helpers/processSystemContext';
-import { repositoryRoot } from '../../helpers/repoRoot';
 import { stateSystemKind } from '../../helpers/systemKind';
 import {
   callLog,
@@ -53,9 +53,7 @@ import {
 } from '../../integration/helpers/live';
 import { assertEquals } from '../../integration/helpers/liveAssert';
 import { endTestConnection } from '../../integration/helpers/openConnections';
-import { environment } from '../runner/toolRuns';
 
-const REPO = repositoryRoot(__dirname);
 const USER = 'LIVE_USER';
 
 let stand: AdtStandIn;
@@ -212,113 +210,6 @@ describe('liveCall and the refusal stop', () => {
     );
     assert.equal(stand.requests.length, before);
     assertEquals(callLog(), []);
-  });
-
-  it('liveCall inside a case records its file and name path, whatever the test then does', () => {
-    // The fixture runs in a node:test process of its own, on a stub runner.
-    const build = path.join(REPO, '.test-build', 'tree');
-    const run = spawnSync(
-      process.execPath,
-      [
-        '--require',
-        path.join(build, 'src', '__tests__', 'helpers', 'resolvePreload.js'),
-        '--test',
-        path.join(
-          build,
-          'src',
-          '__tests__',
-          'unit',
-          'coverage',
-          '__fixtures__',
-          'live',
-          'keyOutcome.fixture.js',
-        ),
-      ],
-      {
-        cwd: REPO,
-        encoding: 'utf8',
-        env: environment({ MCP_ABAP_ADT_COVERAGE_RUN: runDir }),
-      },
-    );
-    if (run.error !== undefined) throw run.error;
-    // One case passed, one failed after its call.
-    assert.equal(run.status, 1, run.stdout);
-    // The call log names each call's file (its repository source path) and
-    // its name path; the run's reporter joins it with the completed
-    // results (runReport.test.ts).
-    const file =
-      'src/__tests__/unit/coverage/__fixtures__/live/keyOutcome.fixture.ts';
-    assertEquals(callLog(), [
-      {
-        file,
-        test: 'keyOutcome > cases > calls and passes',
-        key: 'GetProgram',
-        system: 'onprem',
-      },
-      {
-        file,
-        test: 'keyOutcome > cases > calls and then fails',
-        key: 'GetClass',
-        system: 'onprem',
-      },
-    ]);
-  });
-
-  it('a liveSuite skips with its reason: no system kind stated, or a system it does not name', () => {
-    const build = path.join(REPO, '.test-build', 'tree');
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-suite-skip-'));
-    try {
-      const reasons = [
-        ['{}\n', 'no system kind stated'],
-        [
-          'environment:\n  system_type: cloud\n',
-          'the configured system is cloud; this suite runs on onprem',
-        ],
-      ];
-      for (const [config, reason] of reasons) {
-        const configFile = path.join(dir, 'test-config.yaml');
-        fs.writeFileSync(configFile, config ?? '');
-        const env = environment(
-          { MCP_TEST_CONFIG: configFile, MCP_ABAP_ADT_COVERAGE_RUN: runDir },
-          ['SAP_SYSTEM_TYPE'],
-        );
-        const run = spawnSync(
-          process.execPath,
-          [
-            '--require',
-            path.join(
-              build,
-              'src',
-              '__tests__',
-              'helpers',
-              'resolvePreload.js',
-            ),
-            '--test',
-            '--test-reporter=tap',
-            path.join(
-              build,
-              'src',
-              '__tests__',
-              'unit',
-              'coverage',
-              '__fixtures__',
-              'live',
-              'suiteSkips.fixture.js',
-            ),
-          ],
-          { cwd: REPO, encoding: 'utf8', env },
-        );
-        if (run.error !== undefined) throw run.error;
-        assert.equal(run.status, 0, run.stdout);
-        assert.ok(run.stdout.includes('# SKIP'), run.stdout);
-        assert.ok(run.stdout.includes(reason ?? ''), run.stdout);
-        // Skipped before its case: no call, nothing sent.
-        assert.equal(run.stdout.includes('the case ran'), false);
-      }
-      assertEquals(callLog(), []);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 

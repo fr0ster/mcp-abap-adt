@@ -63,7 +63,6 @@
  * with its reason; an entry that matches no finding fails too.
  */
 
-import { readdirSync, statSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
 import {
   ABAP_UNIT_RUN_TYPES,
@@ -80,6 +79,7 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import * as ts from 'typescript';
 import { BREAKPOINT_OBJECT_CODES } from '../../../../lib/debugger/objectUri';
+import { filesUnder } from './repoFiles';
 
 /** The API tables, read as the entry shape they satisfy. */
 const API_TABLES: readonly AdtApiTable<string>[] = [
@@ -464,16 +464,27 @@ function posixPath(path: string): string {
   return path.split('\\').join('/');
 }
 
-/** Production source under a directory: `.ts`, outside tests and fixtures. */
+/**
+ * Production source under a directory: `.ts`, outside tests and fixtures
+ * (a directory starting `__` or naming a fixture), from the shared listing
+ * (`repoFiles.ts`), with `/`.
+ */
 export function productionFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const full = `${dir}/${name}`;
-    if (statSync(full).isDirectory())
-      return name.startsWith('__') || name.includes('fixture')
-        ? []
-        : productionFiles(full);
-    return name.endsWith('.ts') && !name.endsWith('.d.ts') ? [full] : [];
-  });
+  return filesUnder(dir)
+    .map(posixPath)
+    .filter((file) => {
+      const directories = file
+        .slice(dir.length + 1)
+        .split('/')
+        .slice(0, -1);
+      return (
+        !directories.some(
+          (name) => name.startsWith('__') || name.includes('fixture'),
+        ) &&
+        file.endsWith('.ts') &&
+        !file.endsWith('.d.ts')
+      );
+    });
 }
 
 /**

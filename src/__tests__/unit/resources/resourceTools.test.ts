@@ -13,10 +13,12 @@
  *
  * Runs in `npm test`; temporary directories, recording connections, nothing
  * leaves the process.
+ * An operator script read from disk is the platform part:
+ * `unit/platform/resources/resourceTools.test.ts`.
  */
 
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -227,33 +229,6 @@ describe('the four resource tools', () => {
       );
     } finally {
       await later.close();
-    }
-  });
-
-  it('an operator script: scope operator, not listed, not discarded', async () => {
-    const scripts = join(root, 'operator');
-    await mkdir(scripts);
-    await writeFile(join(scripts, 'report.js'), 'return 3;');
-    const store = standaloneResourceStore({ scriptDirectory: scripts });
-    const owner = ownerWith(store);
-    const keys = new LiveSessionKeys({ stores: [store] });
-    const one = await session(owner, keys, 'ALICE');
-    try {
-      const uri = 'mcp-abap://scripts/report.js';
-      const read = await one.call('ReadResource', { uri });
-      assert.equal(read.payload.scope, 'operator');
-      assert.equal(read.payload.text, 'return 3;');
-      assert.deepEqual(
-        (await one.call('ListResources', {})).payload.resources,
-        [],
-      );
-      assert.equal(
-        (await one.call('DiscardResource', { uri })).payload.error,
-        'resource_not_available',
-      );
-      assert.deepEqual(await readdir(scripts), ['report.js']);
-    } finally {
-      await one.close();
     }
   });
 

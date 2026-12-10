@@ -1,0 +1,14 @@
+// The prompts read no deny entry, in a type either: no inline type import
+// (`import('../access/accessLists').AccessLists`) of src/lib/access under
+// src/lib/prompts, which noRestrictedImports does not read.
+language js
+
+TsImportType() as $type where {
+  $type <: or {
+    includes "/access/",
+    includes "/access'",
+    includes "/access\"",
+    includes "/access.js"
+  },
+  register_diagnostic(span=$type, message="The prompts read no deny entry: no type import of src/lib/access under src/lib/prompts.")
+}

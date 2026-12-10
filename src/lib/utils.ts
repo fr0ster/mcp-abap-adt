@@ -115,8 +115,9 @@ export const sessionContext = new AsyncLocalStorage<{
 
 // Compatibility re-export: `@mcp-abap-adt/lib/utils` exposes the SDK's McpError /
 // ErrorCode before #155. Internal code no longer throws McpError (enforced by
-// noMcpErrorInSrc.test.ts, which permits the identifier only in this one export
-// declaration and forbids every import or use elsewhere in src), but the public
+// the Biome plugins tools/biome/mcpError.grit and mcpErrorReexportOnly.grit, which
+// permit the identifier only in this one `export … from` declaration and the
+// prompt refusals, and forbid every import or use elsewhere in src), but the public
 // subpath keeps re-exporting them so external consumers do not break. New code
 // should import these from the SDK directly.
 export { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';

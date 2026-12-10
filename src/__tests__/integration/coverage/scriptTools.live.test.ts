@@ -392,7 +392,7 @@ async function pathRunner(
     }
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     // No SDK Client: it arms a request timer on every call, and a live step
-    // waits on SAP for as long as SAP takes (noSdkClientTimer.test.ts).
+    // waits on SAP for as long as SAP takes (biome.json's noRestrictedImports).
     const client = new McpSession(clientSide);
     await connect(serverSide);
     await client.initialize();

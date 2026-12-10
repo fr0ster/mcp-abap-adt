@@ -1,0 +1,13 @@
+// An answer is minified (terse answers, decision 2): no `JSON.stringify`
+// with a third argument — an indent of any kind — in production code. The
+// files allowed to indent (a developer script, two hand-run explorers) are
+// left out of this plugin's override in biome.json.
+language js
+
+or {
+  `JSON.stringify($value, $replacer, $indent, $...)`,
+  `JSON['stringify']($value, $replacer, $indent, $...)`,
+  `JSON["stringify"]($value, $replacer, $indent, $...)`
+} as $call where {
+  register_diagnostic(span=$call, message="JSON.stringify with an indent: an answer is minified; only the files biome.json leaves out may indent.")
+}

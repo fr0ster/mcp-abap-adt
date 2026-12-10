@@ -158,7 +158,9 @@ every OS and Node — since 26.5.5 they no longer run in each cell, where the ro
    `npm --prefix <dir> run test:check` (since 19.2.0 the transports' launch code and its suites live in `server-runtime`;
    `server`, `http` and `sse` keep the test of their own entry points)
 6. The source checks: `npm run check:sources` (`src/__tests__/static/`; the testing guide, "The
-   source checks") — the scans that read the code's text, once, not in the cells
+   source checks") — the scans that read the code's text where no Biome rule or compiler check
+   can, once, not in the cells; the rules that moved to Biome run in step 2, the export surfaces
+   in steps 4 and 5
 
 Every step gates the run; none is `continue-on-error`.
 

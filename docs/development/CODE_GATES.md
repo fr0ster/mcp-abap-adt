@@ -25,8 +25,8 @@ against a `?: T`.
 | `any` | the `any` type anywhere a type is written, JSDoc's `*` and `?` in JavaScript too | `staticTypes.test.ts`; Biome `noExplicitAny`, `noImplicitAnyLet`; `noImplicitAny` |
 | `!` | a non-null assertion (`x!`) and a definite assignment (`let x!: T`, `field!: T`) | `staticTypes.test.ts` |
 | Suppression | `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `biome-ignore` in any comment | `staticTypes.test.ts` |
-| Regex | a regex literal, any reference to `RegExp`, `match` / `matchAll` / `search` on a string, called or taken off it (`call`, `bind`, `String.prototype`, destructuring) | `noRegexOverInput.test.ts` |
-| `any` value | an expression the checker types `any` that is not handed on whole into a slot declared `unknown` or `any`, outside the boundaries (an error); `unknown` written in a type position is listed as a warning | `unknownSweep.test.ts` |
+| Regex | a regex literal and any reference to `RegExp` (a call, a `new`, an alias, a type, `globalThis.RegExp` / `['RegExp']`); `match` / `matchAll` / `search` on a string, called or taken off it (`call`, `bind`, `String.prototype`, destructuring) | Biome `noRestrictedGlobals` and `tools/biome/regex.grit`; the string half needs types: `noRegexOverInput.test.ts` |
+| `any` value | an expression the checker types `any` that is not handed on whole into a slot declared `unknown` or `any`, outside the boundaries | `unknownSweep.test.ts` (no lint rule or compiler option sees it) |
 
 - **The scans read syntax trees, never text** (`src/__tests__/unit/sources/helpers/typeEscapeScan.ts`,
   `regexScan.ts`), over every production source on disk, `.ts`, `.mts`, `.cts`, `.js`,
@@ -47,40 +47,19 @@ against a `?: T`.
   configuration that does not parse, or a diagnostic before emit, fails it, naming the project
   and its first diagnostics. It makes no analysis of who brought a value in — the type and the
   written text say:
-  - **`any` is an error**: the keyword written, and every expression the checker types `any`
+  - **an expression typed `any` is an error**: every expression the checker types `any`
     (`JSON.parse`'s answer, an element of `Array.isArray`'s `any[]`, `Reflect.get`'s, a third
-    party's declaration), unless it is inside a listed boundary or a sink contract, or handed
-    on whole into a slot declared `unknown` or `any`: an argument whose parameter is so
-    declared, a return of a function so declared (one written without a return type returns
-    into its contract's, as `ProxyHandler.get`'s), an initializer or an assignment into a
-    declaration so written — through parentheses, a conditional's branch, the right operand of
-    `??` or `||`, an `await`. Returned into `Promise<unknown>`, handed to a type parameter or
-    into any narrower slot, it is laundered, and an error.
-  - **Every `unknown` is reported where it enters, and fails nothing.** A site is the keyword
-    written in a type position (an annotation, a parameter, a return, a field, an alias, an
-    interface, a type argument, a constraint, a default, an `as` target), a call's or a `new`'s
-    answer or a member read whose declaration brings the `unknown` (its declared type holds it,
-    or a type parameter of it or its holder defaults to one with no type argument written), a
-    callback's parameter its contract types, or a catch binding — once, where it enters; a
-    value that only flows on within our code, or an `unknown` the caller's own type argument
-    or value instantiated, is not reported again. Each site has its origin:
-    - `OURS` — the keyword written here (its own `file:line`); our packages' built
-      declarations count as the source that writes them;
-    - `EXTERNAL` — declared in a package: its manifest's `name@version` and the member that
-      brings it (`@mcp-abap-adt/interfaces-utils@1.1.1 ILogger.info(meta)`), found through the
-      declaration of the symbol whose type brings it, our aliases of their types included;
-    - `LANGUAGE` — the language's own (`lib.*.d.ts`): a catch binding, `Error.cause`, a
-      callback a language method types;
-    - `UNRESOLVED` — a declaration the report cannot place (a package with no manifest), said
-      so with its path, never dropped.
-    Each site names the list that covers it — `FORCED_BY_CONTRACT` (a site a third party's
-    contract forces, with the member: `ILogger`'s meta, `IAbapRequestOptions.params`,
-    `IAdtWireResponse.data`, `JSON.stringify`'s replacer value), `THROWN_READERS`,
-    `PARSE_SITES`, `PROGRAM_INPUT_SITES`, `SINK_SITES`, `SINK_SLOTS`, `SINK_CONTRACTS`,
-    `ToolArgs` — or `none`; a site inside a list is reported, not hidden. Its class
-    (`UNKNOWN_CLASSES`, by `file#function`: `entry point`, `generic carry`, `missing own type`)
-    says why it is still `unknown`, else `unclassified`. Reading or inspecting an `unknown` is
-    the compiler's to refuse.
+    party's declaration), unless it is inside a listed boundary, or handed on whole into a slot
+    declared `unknown` or `any`: an argument whose parameter is so declared, a return of a
+    function so declared (one written without a return type returns into its contract's, as
+    `ProxyHandler.get`'s), an initializer or an assignment into a declaration so written —
+    through parentheses, a conditional's branch, the right operand of `??` or `||`, an `await`.
+    Returned into `Promise<unknown>`, handed to a type parameter or into any narrower slot, it
+    is laundered, and an error. The keyword `any` written is Biome's `noExplicitAny`; reading
+    or inspecting an `unknown` is the compiler's to refuse. This is the gate's one rule: no
+    Biome rule and no compiler option sees an expression typed `any` (measured: a production
+    `JSON.parse(text).field` leaves `npm run lint:check` and `npm run test:check` green, and
+    only this gate goes red).
 - **The boundaries**, each site by `file#owner(name)`; a site inside a function a list names is
   in it:
   - `THROWN_READERS` — the readers of thrown values and failure slots: a caught value is
@@ -91,24 +70,38 @@ against a `?: T`.
     (`src/lib/json.ts`), XML is `XmlNode` (`src/lib/xml/node.ts`), a wire value is `WireValue`
     (`src/lib/wireValue.ts#wireValueOf`) from there on;
   - `PROGRAM_INPUT_SITES` — a value of `process.argv` / `process.env`;
-  - `SINK_SITES` — functions of a sink's own; `SINK_CONTRACTS` — contracts whose members take a
-    value of any type by design (`ILogger`, `RegisteredToolCallback`): the contract's
-    declaration, a class implementing it, a declaration whose written type names it;
-    `SINK_SLOTS` — none today, a tool result's content being typed.
-- **Where the report shows.** `npm run sweep:unknown` runs the gate alone (no SAP system) and
-  prints the report origin first — `OURS`, `EXTERNAL`, `LANGUAGE`, `UNRESOLVED`, each with its
-  count split into covered by a list and not — then each origin's sites (what brought it, the
-  site, how it enters, the list covering it, the text). In CI the gate appends the same to the
-  job's summary (`GITHUB_STEP_SUMMARY`) as Markdown tables: the totals per origin, then a table
-  per origin; a failed write fails nothing. The `EXTERNAL` table is the worklist of typing the
-  third parties' contracts.
-- **The lists name exact sites and stay short:** an entry, a forced site or a class no
-  production site has is stale and refused. A finding is fixed in the code — typed by its
+  - `SINK_SITES` — functions of a sink's own; `SINK_SLOTS` — none today, a tool result's
+    content being typed.
+- **Running it alone.** `npm run sweep:unknown` runs the gate alone (no SAP system). It builds
+  and checks each production project's program once (`sweepProduction`), for its sites and for
+  the keys its lists may name.
+- **The lists name exact sites and stay short:** an entry no production site has is stale and
+  refused. A finding is fixed in the code — typed by its
   contract, its wire or parse answer, or made generic — never by widening a list.
 - **Text is read with plain string code** (`src/lib/plainText.ts`), never a regex.
 - **Biome** (`biome.json`) turns the three rules on as errors for production, with no override.
-  `lint:check`, `lint` and the build's check name the same directories, which
-  `staticTypes.test.ts` checks against the production directories found on disk.
+  `lint:check`, `lint` and the build's check name the same directories — every production
+  directory, and the hand-run code of the root's `tools` and each package's `bin` and `tools`,
+  which Biome lints for the production rules alone (no formatter, no recommended set) —
+  which `unit/sources/staticTypes.test.ts` checks against the directories found on disk.
+
+## Source rules in Biome
+
+Rules about what a source imports or writes, each an error in `npm run lint:check` and the
+build, read from the syntax tree — `noRestrictedImports` per directory, `noRestrictedGlobals`,
+and the GritQL plugins under `tools/biome/` — never from a pattern over text:
+
+| Rule | Refused | Where |
+|---|---|---|
+| No timers module | an import, `require` or `import()` of `timers`, `node:timers` or their `/promises` forms (the fake-time helper counts only the globals it wraps) | production |
+| Listing writers | an import of `detail/complete` or `detail/tsvCells` from outside `src/lib/detail`, an inline type import of either too (`detailImportType.grit`); a string naming `incomplete_answer`, the guard they replaced (`noIncompleteAnswer.grit`) | `src`, `compact-readonly-entries`, `compact-modify`, `server-runtime`, outside `__tests__` (typechecks included) |
+| Minified answers | `JSON.stringify` with a third argument (`indentedStringify.grit`) | production but `scripts/list-tools.ts` and the two hand-run explorers in `tools/` |
+| `McpError` | the identifier anywhere (`mcpError.grit`); in `src/lib/utils.ts` anywhere but its `export … from` re-export (`mcpErrorReexportOnly.grit`) | `src` outside `__tests__` (typechecks and declarations included), `src/lib/prompts/refusals.ts` aside |
+| Prompts read no deny entry | an import of `src/lib/access`, an inline type import too (`promptsAccessImportType.grit`) | `src/lib/prompts` |
+| The client contract | an import of anything but `@mcp-abap-adt/interfaces-adt` (#216), an inline type import too (`contractImportType.grit`) | `src/lib/adtClientContract.ts` |
+| Live launches | `child_process`, the MCP SDK client module, `StdioClientTransport` imported or read off a namespace import, `startChild` (`liveLaunch.grit`) | `src/__tests__/integration`, `admin`, `testers/hardMode.ts` aside |
+| No SDK `Client` | an import of the SDK's `Client` (it arms a request timer) | `testers/hardMode.ts`, `helpers/pinServer.ts` |
+| Live skips | a `testSkip` call or a string saying it skips (`liveSkipLogged.grit`), `skipRunningTest` in a hook (`liveSkipInHook.grit`) | `src/__tests__/integration`, `admin`; `helpers/runningTest.ts` aside for the first |
 
 ## The test infrastructure: no `any`
 
@@ -141,8 +134,7 @@ deliberately wrong value to prove a check at a boundary, or prove a refusal of t
 - `staticTypes.test.ts` "holds no escape" lists each finding as `{ rule, where: 'file:line',
   text }`; "holds no any" the same for the test infrastructure.
 - `noRegexOverInput.test.ts` lists each site as `file:line` and its first line.
-- `unknownSweep.test.ts` "has no any" lists each error as `file:line kind text` — `any-keyword`
-  for the keyword written, `any` for an expression typed `any`; the `unknown` is the origin
-  report it prints (`npm run sweep:unknown`).
+- `unknownSweep.test.ts` "has no expression typed any outside a listed boundary" lists each
+  error as `file:line text`.
 - A fixture per refusal lives under `src/__tests__/unit/sources/__fixtures__/`; a new rule comes
   with a fixture its scan refuses and a clean one it accepts.

@@ -100,7 +100,10 @@ describe('settle: flush({ signal })', () => {
     ]);
   });
 
-  it('the old reader is gone: no notStoredOf, no ENTRY pattern', () => {
+  it('reads no error class: no errorClassOf in brokerFactory', () => {
+    // errorClassOf is live (lib/auth exports it): a report built from it
+    // compiles, so this stays a check. The old reader's notStoredOf and its
+    // ENTRY regex are gone, a regex is Biome's to refuse.
     const source = fs.readFileSync(
       path.join(
         repositoryRoot(__dirname),
@@ -112,8 +115,6 @@ describe('settle: flush({ signal })', () => {
       ),
       'utf8',
     );
-    assert.ok(!source.includes('notStoredOf'));
-    assert.ok(!source.includes('ENTRY'));
     assert.ok(!source.includes('errorClassOf'));
   });
 });

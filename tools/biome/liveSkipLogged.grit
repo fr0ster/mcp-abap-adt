@@ -1,0 +1,26 @@
+// A live case that skips is reported skipped (D27): it skips through
+// `skipRunningTest(reason)` (integration/helpers/runningTest.ts, left out of
+// this plugin's override), never by a `testSkip` log line or a message that
+// says it skips — "Skipping", "SKIPPED", ⏭️ — beside a `return`.
+language js
+
+or {
+  `$logger.testSkip($...)`,
+  `$logger?.testSkip($...)`,
+  JsStringLiteralExpression() as $text where {
+    $text <: or {
+      includes "Skipping",
+      includes "SKIPPED",
+      includes "⏭️"
+    }
+  },
+  JsTemplateChunkElement() as $text where {
+    $text <: or {
+      includes "Skipping",
+      includes "SKIPPED",
+      includes "⏭️"
+    }
+  }
+} as $skip where {
+  register_diagnostic(span=$skip, message="A live case skips through skipRunningTest(reason), not by logging a skip.")
+}

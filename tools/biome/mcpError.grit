@@ -1,0 +1,15 @@
+// McpError is confined to the compatibility re-export of src/lib/utils.ts
+// and the prompt refusals (#155): the identifier, imported, aliased,
+// referenced or typed, appears nowhere else in src.
+language js
+
+or {
+  JsReferenceIdentifier(),
+  JsLiteralExportName(),
+  JsIdentifierBinding(),
+  JsName(),
+  TsReferenceType()
+} as $name where {
+  $name <: "McpError",
+  register_diagnostic(span=$name, message="McpError only in src/lib/utils.ts's re-export and src/lib/prompts/refusals.ts (#155).")
+}

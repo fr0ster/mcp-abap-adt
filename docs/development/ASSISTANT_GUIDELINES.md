@@ -128,10 +128,11 @@ A tool that fails **returns** its error; it never throws one.
   `ADT error: `, or any `MCP error -N: ` text — the client must receive the bare message.
 - **Never `throw new McpError(...)` from a handler.** The registration layer catches a
   thrown error and routes it through `return_error`, but a thrown `McpError` carries a
-  `MCP error -N: ` prefix in its own `.message`. A static test,
-  `src/__tests__/unit/noMcpErrorInSrc.test.ts`, forbids the `McpError` identifier
-  anywhere in `src/` (imports and uses alike) except one compatibility re-export in
-  `lib/utils.ts` — so `throw new McpError`, or importing it, fails `npm test` (and CI).
+  `MCP error -N: ` prefix in its own `.message`. A Biome plugin,
+  `tools/biome/mcpError.grit`, forbids the `McpError` identifier anywhere in `src/`
+  (imports and uses alike) except the compatibility re-export in `lib/utils.ts` and the
+  prompt refusals (`lib/prompts/refusals.ts`) — so `throw new McpError`, or importing it,
+  fails `npm run lint:check` and the build (and CI).
 - **Helpers throw a plain `Error`, they do not return a tool result.** When a function's
   return value is spread into a success payload (e.g. `{ success: true, ...data }`),
   returning `return_error(...)` there would emit an error *as* a success. Such helpers

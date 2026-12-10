@@ -25,6 +25,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { REPO } from './helpers/failureScan';
+import { productionSources } from './helpers/regexScan';
 import {
   type EscapeRule,
   productionDirectories,
@@ -113,10 +114,34 @@ describe("production sources' Biome rules", () => {
     assert.deepEqual(biomeAssertionExemptions().sort(), [...tests].sort());
   });
 
+  /**
+   * The directories of code beside them, found on disk: the root's `tools`,
+   * and each package's `bin`, `scripts` and `tools` — production code too
+   * (CODE_GATES.md); the `.js` of `tools` and `bin` is linted for the
+   * production rules (`biome.json`'s hand-run override: no formatter, no
+   * recommended set).
+   */
+  const handRun = [
+    'tools',
+    ...fs
+      .readdirSync(REPO, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          entry.name !== 'node_modules' &&
+          fs.existsSync(path.join(REPO, entry.name, 'package.json')),
+      )
+      .flatMap((entry) =>
+        ['bin', 'scripts', 'tools']
+          .map((dir) => `${entry.name}/${dir}`)
+          .filter((dir) => fs.existsSync(path.join(REPO, dir))),
+      ),
+  ];
+
   for (const script of ['lint', 'lint:check', 'build']) {
     it(`the root ${script} runs Biome over every production directory`, () => {
-      // Its directories are exactly the production directories; every other
-      // entry names a file that exists (the node:test tools, D27).
+      // Its directories are exactly the production directories and those of
+      // hand-run code; every other entry names a file that exists.
       const paths = biomeCheckPaths(script);
       const isDirectory = (entry: string): boolean => {
         const at = path.join(REPO, entry);
@@ -124,7 +149,19 @@ describe("production sources' Biome rules", () => {
       };
       assert.deepEqual(
         paths.filter(isDirectory).sort(),
-        [...directories].sort(),
+        [...directories, ...handRun].sort(),
+      );
+      // Every production source on disk the old scans discovered
+      // (`productionSources()`) lies under one of them, so a new directory
+      // of production code cannot be left out of the lint.
+      assert.deepEqual(
+        productionSources().filter(
+          (file) =>
+            !paths.some(
+              (entry) => file === entry || file.startsWith(`${entry}/`),
+            ),
+        ),
+        [],
       );
       const files = paths.filter((entry) => !isDirectory(entry));
       assert.deepEqual(

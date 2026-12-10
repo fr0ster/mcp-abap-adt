@@ -1,15 +1,16 @@
 /**
- * No regular expression in production code. The scan
- * (`helpers/regexScan.ts`) reads the syntax tree of every git-tracked
- * production source of every package — `src`, `scripts`, `tools` and each
- * package's sources, `.ts`, `.js`, `.mjs` and `.cjs` outside tests, fixtures
- * and docs — for a regular-expression literal, any reference to `RegExp`
- * (by name or by a string key), and a `match` / `matchAll` / `search` call
- * on a receiver the type checker reads as a string, or given a string. There is no
- * allowlist: input is read with plain string code, `URL` /
- * `URLSearchParams`, character tests and the XML parser.
+ * No regular expression in production code. A regex literal and any
+ * reference to `RegExp` are Biome's (`noRestrictedGlobals`,
+ * `tools/biome/regex.grit`, on every build); what needs the type checker is
+ * this scan's (`helpers/regexScan.ts`): over every production source of
+ * every package — `src`, `scripts`, `tools` and each package's sources,
+ * `.ts`, `.js`, `.mjs` and `.cjs` outside tests, fixtures and docs — a
+ * `match` / `matchAll` / `search` on a receiver the type checker reads as a
+ * string, or given a string, called or taken off it. There is no allowlist:
+ * input is read with plain string code, `URL` / `URLSearchParams`,
+ * character tests and the XML parser.
  *
- * Each fixture under `__fixtures__/regex/refused` is one regular expression
+ * Each fixture under `__fixtures__/regex/refused` is one such call
  * and must be reported; the one under `clean` must not be. The scan of the
  * repository's sources is a source check of its own (`npm run
  * check:sources`): `src/__tests__/static/noRegexOverInput.test.ts`.

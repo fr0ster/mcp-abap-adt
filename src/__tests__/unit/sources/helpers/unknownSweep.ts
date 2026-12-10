@@ -1,20 +1,17 @@
 /**
  * The type gate (`unknownSweep.test.ts`), over every production project the
- * repository builds, each program checked by the compiler first:
+ * repository builds, each program checked by the compiler first: every
+ * expression the checker types `any` (`JSON.parse`'s answer, an element of
+ * `Array.isArray`'s `any[]`, `Reflect.get`'s, a third party's declaration)
+ * is an error — kept, read, inspected or handed into a narrower slot —
+ * unless it is inside a listed boundary or handed on whole into a slot
+ * declared `unknown` or `any` (an argument, a return, an initializer, an
+ * assignment, through parentheses, a conditional's branch, the right
+ * operand of `??` or `||`, an `await`).
  *
- * - **`any` is an error.** The keyword `any` written in production, and every
- *   expression the checker types `any` (`JSON.parse`'s answer, an element of
- *   `Array.isArray`'s `any[]`, `Reflect.get`'s, a third party's declaration),
- *   unless it is inside a listed boundary or handed on whole into a slot
- *   declared `unknown` or `any` (an argument, a return, an initializer, an
- *   assignment, through parentheses, a conditional's branch, the right
- *   operand of `??` or `||`, an `await`).
- * - **`unknown` written by us is a warning.** The keyword in a type position
- *   (an annotation, a parameter, a return, a field, an alias, an interface,
- *   a type argument, a constraint, a default, an `as` target) is listed by
- *   `file:line`, with its class (`UNKNOWN_CLASSES`), and fails nothing; a site
- *   inside a listed boundary or forced by a contract (`FORCED_BY_CONTRACT`)
- *   is not warned.
+ * The keyword `any` written is Biome's (`noExplicitAny`), not this gate's;
+ * no lint rule or compiler option sees an expression typed `any`, so that
+ * is what is left here.
  *
  * No analysis of who brought a value in: the type and the written text say.
  */
@@ -23,16 +20,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { REPO, rel } from './failureScan';
-
-/**
- * Contracts whose members take a value of any type by design: the logger's
- * (`ILogger`), and a registered tool callback as the MCP SDK calls it
- * (`RegisteredToolCallback`, `src/embeddable/BaseMcpServer.ts`).
- */
-export const SINK_CONTRACTS: readonly string[] = [
-  'ILogger',
-  'RegisteredToolCallback',
-];
 
 /**
  * Slots of a contract whose value only leaves the program — serialized to
@@ -254,79 +241,6 @@ export const SINK_SITES: ReadonlySet<string> = new Set<string>([
   'src/lib/logger.ts#safeStringify(value)',
 ]);
 
-/**
- * Sites where a contract of a third party forces `unknown`, each with the
- * member that forces it: written `unknown` here is the contract's, not ours.
- * They go once the contract is typed. Keyed `file#owner(name)`.
- */
-export const FORCED_BY_CONTRACT: ReadonlyMap<string, string> = new Map<
-  string,
-  string
->([
-  ['src/lib/logger.ts#debug(data)', "ILogger: a log line's meta"],
-  ['src/lib/logger.ts#info(data)', "ILogger: a log line's meta"],
-  ['src/lib/logger.ts#warn(data)', "ILogger: a log line's meta"],
-  ['src/lib/logger.ts#error(data)', "ILogger: a log line's meta"],
-  ['src/lib/loggerAdapter.ts#info(meta)', "ILogger: a log line's meta"],
-  ['src/lib/loggerAdapter.ts#error(meta)', "ILogger: a log line's meta"],
-  ['src/lib/loggerAdapter.ts#warn(meta)', "ILogger: a log line's meta"],
-  ['src/lib/loggerAdapter.ts#debug(meta)', "ILogger: a log line's meta"],
-  [
-    'src/lib/batch/sessionKind.ts#paramAction(params)',
-    'IAbapRequestOptions.params',
-  ],
-  ['src/lib/systemInformation.ts#bodyOf(data)', 'IAdtWireResponse.data'],
-  [
-    'src/lib/wireValue.ts#wireValueOf(value)',
-    "IAdtWireResponse.data, IAbapRequestOptions.params and .data, the transport's request",
-  ],
-  [
-    'src/lib/logger.ts#safeStringify(value)',
-    "JSON.stringify: a replacer's value",
-  ],
-  [
-    'src/lib/utils.ts#return_error(value)',
-    "JSON.stringify: a replacer's value",
-  ],
-]);
-
-/** Why a warned site is still `unknown`. */
-export type UnknownClass = 'entry point' | 'generic carry' | 'missing own type';
-
-/**
- * The class of each warned site, keyed `file#function` (the function the
- * site is in, or the type it is declared on); a site with none is
- * `unclassified`.
- */
-export const UNKNOWN_CLASSES: ReadonlyMap<string, UnknownClass> = new Map<
-  string,
-  UnknownClass
->([
-  // A thrown value, as the language hands it: a catch binding's, a
-  // rejection's reason, a failure slot's.
-  ['src/embeddable/BaseMcpServer.ts#enterMainFlow', 'entry point'],
-  [
-    'src/handlers/system/readonly/handleRuntimeListFeeds.ts#feedsInRounds',
-    'entry point',
-  ],
-  ['src/lib/answer.ts#unlessCredentialFailure', 'entry point'],
-  ['src/lib/batch/envelopeWatch.ts#over', 'entry point'],
-  ['src/lib/batch/phases.ts#makeAdtRequest', 'entry point'],
-  ['src/lib/batch/phases.ts#settledOf', 'entry point'],
-  ['src/lib/batch/recorder.ts#makeAdtRequest', 'entry point'],
-  ['src/lib/connectionFactory.ts#withHttpWireLog', 'entry point'],
-  ['src/lib/debugger/DebugSession.ts#attachTo', 'entry point'],
-  ['src/lib/requestSignal.ts#raceRequestSignal', 'entry point'],
-  // A tool's arguments as the MCP SDK hands them, until its schema reads them.
-  ['src/lib/handlers/interfaces.ts#(module)', 'entry point'],
-  // A member of the proxied server, handed back whole.
-  ['src/embeddable/BaseMcpServer.ts#get', 'entry point'],
-  // Arguments handed on whole to a function of the caller's type.
-  ['src/embeddable/BaseMcpServer.ts#wrapLast', 'generic carry'],
-  ['src/lib/criticalSection.ts#withCriticalSection', 'generic carry'],
-  ['src/lib/strategies/step.ts#atStep', 'generic carry'],
-]);
-
 /** The lists of boundaries, together. */
 const LISTED: readonly string[] = [
   ...THROWN_READERS,
@@ -336,55 +250,18 @@ const LISTED: readonly string[] = [
   ...[...SINK_SLOTS.values()].map((reader) => `${reader}(`),
 ];
 
-/** One site the gate reports. */
+/** One site the gate reports: an expression typed `any`. */
 export interface GateSite {
-  /** `any-keyword`, `any` (an expression typed `any`), or `unknown`. */
-  readonly kind: 'any-keyword' | 'any' | 'unknown';
   /** `file:line`, the file relative to the repository. */
   readonly where: string;
   /** `file#owner(name)`, as the lists name a site. */
   readonly key: string;
-  /** The text at the site: the expression, or the type written. */
+  /** The expression, on one line. */
   readonly text: string;
-  /** The function or type the site is in. */
-  readonly owner: string;
-  /** For `unknown`: why it is still `unknown`. */
-  readonly why: UnknownClass | 'unclassified';
-  /** For `unknown`: where it comes from. */
-  readonly origin?: UnknownOrigin;
-  /**
-   * For `unknown`: what brought it — `file:line` of the written keyword, a
-   * package's `name@version Member`, the language's member.
-   */
-  readonly from?: string;
-  /** For `unknown`: how it enters — written, a call's answer, a read, a callback's parameter, a catch. */
-  readonly entry?: 'written' | 'call' | 'read' | 'callback' | 'catch';
-  /** For `unknown`: the list that covers it, or `none`. */
-  readonly boundary?: string;
-  /** For a forced site: the member that forces it. */
-  readonly forcedBy?: string;
 }
-
-/** Where an `unknown` comes from. */
-export type UnknownOrigin = 'OURS' | 'EXTERNAL' | 'LANGUAGE' | 'UNRESOLVED';
 
 function fileKey(name: string): string {
   return path.resolve(name);
-}
-
-const OWN_REPO = fileKey(REPO) + path.sep;
-
-/**
- * Whether a file is the repository's own: inside it, outside
- * `node_modules` and `dist` (a sibling's built declarations included).
- */
-export function ownFile(name: string): boolean {
-  const key = fileKey(name);
-  return (
-    key.startsWith(OWN_REPO) &&
-    !key.includes(`${path.sep}node_modules${path.sep}`) &&
-    !key.includes(`${path.sep}dist${path.sep}`)
-  );
 }
 
 /** The name a declaration writes, as the lists name a site. */
@@ -460,47 +337,6 @@ function listed(node: ts.Node): boolean {
     if (owner === '(module)') continue;
     const prefix = `${file}#${owner}(`;
     if (LISTED.some((entry) => entry.startsWith(prefix))) return true;
-  }
-  return false;
-}
-
-/**
- * Whether a node is inside a sink contract (`SINK_CONTRACTS`): the contract's
- * own declaration, a class implementing it, or a declaration whose written
- * type names it (an implementation written as a literal).
- */
-function inSinkContract(node: ts.Node): boolean {
-  // The declaration's written type is the contract itself, not a type that
-  // merely holds it somewhere (`{ sink?: ILogger; answer: boolean }`).
-  const names = (type: ts.TypeNode | undefined): boolean =>
-    type !== undefined &&
-    ts.isTypeReferenceNode(type) &&
-    SINK_CONTRACTS.includes(type.typeName.getText());
-  for (let at: ts.Node | undefined = node; at; at = at.parent) {
-    if (
-      (ts.isInterfaceDeclaration(at) || ts.isTypeAliasDeclaration(at)) &&
-      SINK_CONTRACTS.includes(at.name.text)
-    ) {
-      return true;
-    }
-    if (
-      ts.isClassLike(at) &&
-      (at.heritageClauses ?? []).some((clause) =>
-        clause.types.some((type) =>
-          SINK_CONTRACTS.includes(type.expression.getText()),
-        ),
-      )
-    ) {
-      return true;
-    }
-    if (
-      (ts.isVariableDeclaration(at) ||
-        ts.isPropertyDeclaration(at) ||
-        ts.isParameter(at)) &&
-      names(at.type)
-    ) {
-      return true;
-    }
   }
   return false;
 }
@@ -679,19 +515,7 @@ function oneLine(node: ts.Node): string {
     .slice(0, 80);
 }
 
-/** The class of a warned site: by its function, or its key's owner. */
-function classOf(node: ts.Node): UnknownClass | 'unclassified' {
-  const file = rel(node.getSourceFile().fileName);
-  for (let at: ts.Node | undefined = node; at; at = at.parent) {
-    const owner = ownerOf(at);
-    const found = UNKNOWN_CLASSES.get(`${file}#${owner}`);
-    if (found !== undefined) return found;
-    if (owner === '(module)') break;
-  }
-  return 'unclassified';
-}
-
-/** Every site of the gate in `files` of `program`. */
+/** Every expression typed `any` in `files` of `program`, outside a boundary. */
 export function gateSites(
   program: ts.Program,
   files: ReadonlySet<string>,
@@ -701,66 +525,19 @@ export function gateSites(
   const out: GateSite[] = [];
   for (const source of program.getSourceFiles()) {
     if (!own.has(fileKey(source.fileName))) continue;
-    const at = (node: ts.Node): string => {
-      const { line } = source.getLineAndCharacterOfPosition(node.getStart());
-      return `${rel(source.fileName)}:${line + 1}`;
-    };
     const visit = (node: ts.Node): void => {
-      if (node.kind === ts.SyntaxKind.AnyKeyword) {
-        out.push({
-          kind: 'any-keyword',
-          where: at(node),
-          key: keyOf(node),
-          text: oneLine(node.parent),
-          owner: ownerOf(declarationOf(node)),
-          why: 'unclassified',
-        });
-      } else if (node.kind === ts.SyntaxKind.UnknownKeyword) {
-        // Every `unknown` written is reported, a list covering it or not.
-        const key = keyOf(node);
-        const forcedBy = FORCED_BY_CONTRACT.get(key);
-        out.push({
-          kind: 'unknown',
-          where: at(node),
-          key,
-          text: oneLine(node.parent),
-          owner: ownerOf(declarationOf(node)),
-          why: classOf(node),
-          origin: 'OURS',
-          from: at(node),
-          entry: 'written',
-          boundary: boundaryOf(node, forcedBy),
-          ...(forcedBy === undefined ? {} : { forcedBy }),
-        });
-      } else if (
+      if (
         ts.isExpression(node) &&
         valueNode(node) &&
         checker.getTypeAtLocation(node).flags & ts.TypeFlags.Any &&
         !listed(node) &&
         !handedOnWhole(checker, node)
       ) {
+        const { line } = source.getLineAndCharacterOfPosition(node.getStart());
         out.push({
-          kind: 'any',
-          where: at(node),
+          where: `${rel(source.fileName)}:${line + 1}`,
           key: keyOf(node),
           text: oneLine(node),
-          owner: ownerOf(declarationOf(node)),
-          why: 'unclassified',
-        });
-      }
-      const entered = entryOf(checker, node);
-      if (entered !== undefined) {
-        out.push({
-          kind: 'unknown',
-          where: at(node),
-          key: keyOf(node),
-          text: oneLine(node),
-          owner: ownerOf(declarationOf(node)),
-          why: classOf(node),
-          origin: entered.origin,
-          from: entered.from,
-          entry: entered.entry,
-          boundary: boundaryOf(node, undefined),
         });
       }
       ts.forEachChild(node, visit);
@@ -768,394 +545,6 @@ export function gateSites(
     visit(source);
   }
   return out;
-}
-
-/**
- * Whether a declaration itself brings the `unknown` its use holds: its
- * declared type (a call's declared return) holds it, or — no type argument
- * written at the use — a type parameter of it or of its holder defaults to
- * one (`IAdtWireResponse<T = unknown>`). One instantiated by type arguments
- * or values of the caller's brings nothing of its own: the `unknown` is
- * where the caller wrote it.
- */
-function declaredUnknown(
-  checker: ts.TypeChecker,
-  declaration: ts.Node,
-  defaultsApply: boolean,
-): boolean {
-  const declared = ts.isFunctionLike(declaration)
-    ? checker.getSignatureFromDeclaration(declaration)?.getReturnType()
-    : checker.getTypeAtLocation(declaration);
-  if (declared !== undefined && holdsUnknown(checker, declared)) return true;
-  if (!defaultsApply) return false;
-  const holders: ts.Node[] = [declaration];
-  const container = declaration.parent;
-  if (
-    container !== undefined &&
-    (ts.isClassLike(container) || ts.isInterfaceDeclaration(container))
-  ) {
-    holders.push(container);
-  }
-  if (
-    ts.isConstructorDeclaration(declaration) &&
-    ts.isClassLike(declaration.parent)
-  ) {
-    holders.push(declaration.parent);
-  }
-  return holders.some((holder) => {
-    const parameters =
-      ts.isClassLike(holder) ||
-      ts.isInterfaceDeclaration(holder) ||
-      ts.isFunctionLike(holder)
-        ? holder.typeParameters
-        : undefined;
-    return (parameters ?? []).some(
-      (parameter) =>
-        parameter.default !== undefined &&
-        holdsUnknown(checker, checker.getTypeAtLocation(parameter.default)),
-    );
-  });
-}
-
-/** Whether a type holds `unknown`: itself, a union's or an intersection's member, a type argument. */
-function holdsUnknown(
-  checker: ts.TypeChecker,
-  type: ts.Type,
-  seen: Set<ts.Type> = new Set(),
-): boolean {
-  if (type.flags & ts.TypeFlags.Unknown) return true;
-  if (seen.has(type)) return false;
-  seen.add(type);
-  if (type.isUnionOrIntersection()) {
-    return type.types.some((part) => holdsUnknown(checker, part, seen));
-  }
-  return (
-    isReference(type) &&
-    checker
-      .getTypeArguments(type)
-      .some((argument) => holdsUnknown(checker, argument, seen))
-  );
-}
-
-function isReference(type: ts.Type): type is ts.TypeReference {
-  return (type.flags & ts.TypeFlags.Object) !== 0 && 'target' in type;
-}
-
-/** The name a declaration writes, when it is a plain one. */
-function writtenName(node: ts.Node): string | undefined {
-  if (
-    (ts.isInterfaceDeclaration(node) ||
-      ts.isClassDeclaration(node) ||
-      ts.isTypeAliasDeclaration(node) ||
-      ts.isModuleDeclaration(node) ||
-      ts.isFunctionDeclaration(node) ||
-      ts.isMethodSignature(node) ||
-      ts.isMethodDeclaration(node) ||
-      ts.isPropertySignature(node) ||
-      ts.isPropertyDeclaration(node) ||
-      ts.isVariableDeclaration(node) ||
-      ts.isGetAccessorDeclaration(node)) &&
-    node.name !== undefined &&
-    (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))
-  ) {
-    return node.name.text;
-  }
-  return undefined;
-}
-
-/** `Holder.member(parameter)` of a declaration in a declaration file. */
-function memberName(declaration: ts.Node): string {
-  const parts: string[] = [];
-  let parameter: string | undefined;
-  if (ts.isParameter(declaration) && ts.isIdentifier(declaration.name)) {
-    parameter = declaration.name.text;
-  }
-  for (let at: ts.Node | undefined = declaration; at; at = at.parent) {
-    if (ts.isSourceFile(at)) break;
-    const name = writtenName(at);
-    if (name !== undefined && name !== 'global') parts.unshift(name);
-    if (
-      ts.isInterfaceDeclaration(at) ||
-      ts.isClassDeclaration(at) ||
-      ts.isTypeAliasDeclaration(at)
-    ) {
-      break;
-    }
-  }
-  const base = parts.join('.') || '(anonymous)';
-  return parameter === undefined ? base : `${base}(${parameter})`;
-}
-
-/** The manifest of the package a declaration file belongs to: `name@version`, else nothing. */
-function packageOf(file: string): string | undefined {
-  const marker = `${path.sep}node_modules${path.sep}`;
-  const normal = path.resolve(file);
-  const at = normal.lastIndexOf(marker);
-  if (at < 0) return undefined;
-  const rest = normal.slice(at + marker.length).split(path.sep);
-  const first = rest[0] ?? '';
-  const name = first.startsWith('@')
-    ? `${first}${path.sep}${rest[1] ?? ''}`
-    : first;
-  const root = normal.slice(0, at + marker.length) + name;
-  try {
-    const manifest: { name?: unknown; version?: unknown } = JSON.parse(
-      fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
-    );
-    return typeof manifest.name === 'string' &&
-      typeof manifest.version === 'string'
-      ? `${manifest.name}@${manifest.version}`
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Where a declaration outside the repository is: the language's, a package's, or unknown. */
-function originOf(
-  declaration: ts.Node | undefined,
-  suffix: string,
-): { origin: UnknownOrigin; from: string } | undefined {
-  if (declaration === undefined) {
-    return { origin: 'UNRESOLVED', from: 'no declaration' };
-  }
-  const source = declaration.getSourceFile();
-  if (ownFile(source.fileName)) return undefined;
-  // Our own packages' built declarations (a sibling's `dist`): ours, reported
-  // where their source writes it.
-  const built = path.resolve(source.fileName);
-  if (
-    built.startsWith(OWN_REPO) &&
-    !built.includes(`${path.sep}node_modules${path.sep}`)
-  ) {
-    return undefined;
-  }
-  const member = `${memberName(declaration)}${suffix}`;
-  const file = path.resolve(source.fileName);
-  if (
-    source.isDeclarationFile &&
-    (path.basename(file).startsWith('lib.') ||
-      file.includes(`${path.sep}typescript${path.sep}lib${path.sep}`))
-  ) {
-    return { origin: 'LANGUAGE', from: member };
-  }
-  const manifest = packageOf(file);
-  if (manifest === undefined) {
-    return { origin: 'UNRESOLVED', from: `${rel(file)} ${member}` };
-  }
-  return { origin: 'EXTERNAL', from: `${manifest} ${member}` };
-}
-
-/**
- * Where an `unknown` enters our code at a node, if it does: a call's or a
- * `new`'s answer, a read of a member, a callback's parameter its contract
- * types, a catch binding — each declared outside the repository. A value
- * that only flows on within our code enters nowhere.
- */
-function entryOf(
-  checker: ts.TypeChecker,
-  node: ts.Node,
-):
-  | {
-      origin: UnknownOrigin;
-      from: string;
-      entry: 'call' | 'read' | 'callback' | 'catch';
-    }
-  | undefined {
-  if (
-    ts.isVariableDeclaration(node) &&
-    ts.isCatchClause(node.parent) &&
-    node.type === undefined
-  ) {
-    return { origin: 'LANGUAGE', from: 'catch binding', entry: 'catch' };
-  }
-  if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-    if (!holdsUnknown(checker, checker.getTypeAtLocation(node)))
-      return undefined;
-    const declaration = checker.getResolvedSignature(node)?.getDeclaration();
-    if (
-      declaration !== undefined &&
-      !declaredUnknown(checker, declaration, node.typeArguments === undefined)
-    ) {
-      return undefined;
-    }
-    const found = originOf(declaration, '()');
-    return found === undefined ? undefined : { ...found, entry: 'call' };
-  }
-  if (
-    (ts.isPropertyAccessExpression(node) ||
-      ts.isElementAccessExpression(node)) &&
-    !(
-      (ts.isCallExpression(node.parent) || ts.isNewExpression(node.parent)) &&
-      node.parent.expression === node
-    )
-  ) {
-    if (!holdsUnknown(checker, checker.getTypeAtLocation(node)))
-      return undefined;
-    const name = ts.isPropertyAccessExpression(node)
-      ? node.name
-      : node.argumentExpression;
-    const found0 = checker.getSymbolAtLocation(name);
-    const symbol =
-      found0 !== undefined && found0.flags & ts.SymbolFlags.Alias
-        ? checker.getAliasedSymbol(found0)
-        : found0;
-    const declaration = symbol?.valueDeclaration ?? symbol?.declarations?.[0];
-    if (declaration === undefined) {
-      // An element of a list, a member of an index signature: it entered
-      // with its holder.
-      return undefined;
-    }
-    if (
-      declaration !== undefined &&
-      !declaredUnknown(checker, declaration, true)
-    ) {
-      return undefined;
-    }
-    const found = originOf(declaration, '');
-    return found === undefined ? undefined : { ...found, entry: 'read' };
-  }
-  if (
-    ts.isIdentifier(node) &&
-    valueNode(node) &&
-    !(
-      (ts.isCallExpression(node.parent) || ts.isNewExpression(node.parent)) &&
-      node.parent.expression === node
-    ) &&
-    !ts.isPropertyAccessExpression(node.parent)
-  ) {
-    // A name a declaration outside the repository gives a value of: read here.
-    const found0 = checker.getSymbolAtLocation(node);
-    const symbol =
-      found0 !== undefined && found0.flags & ts.SymbolFlags.Alias
-        ? checker.getAliasedSymbol(found0)
-        : found0;
-    const declaration = symbol?.valueDeclaration;
-    if (
-      declaration === undefined ||
-      ownFile(declaration.getSourceFile().fileName) ||
-      !holdsUnknown(checker, checker.getTypeAtLocation(node))
-    ) {
-      return undefined;
-    }
-    const found = originOf(declaration, '');
-    return found === undefined ? undefined : { ...found, entry: 'read' };
-  }
-  if (ts.isParameter(node) && node.type === undefined) {
-    if (!holdsUnknown(checker, checker.getTypeAtLocation(node)))
-      return undefined;
-    const fn = node.parent;
-    const at = fn.parameters.indexOf(node);
-    const contract = contractParameter(checker, fn, at);
-    if (contract === null) return undefined;
-    const found = originOf(contract, '');
-    return found === undefined ? undefined : { ...found, entry: 'callback' };
-  }
-  return undefined;
-}
-
-/**
- * The declaration of the parameter a contract types a callback's parameter
- * by: the callee's when the callback is handed straight to a call (the
- * slot that instantiates it), else the contextual signature's; `null` for a
- * function no contract types.
- */
-function contractParameter(
-  checker: ts.TypeChecker,
-  fn: ts.SignatureDeclaration,
-  at: number,
-): ts.Node | undefined | null {
-  if (!ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) {
-    if (
-      !ts.isMethodDeclaration(fn) ||
-      !ts.isObjectLiteralExpression(fn.parent)
-    ) {
-      return null;
-    }
-  }
-  const call = fn.parent;
-  if (
-    (ts.isCallExpression(call) || ts.isNewExpression(call)) &&
-    call.expression !== fn
-  ) {
-    const handed: readonly ts.Expression[] = call.arguments ?? [];
-    const index = handed.findIndex((argument) => argument === fn);
-    const parameters =
-      checker.getResolvedSignature(call)?.getParameters() ?? [];
-    const slot = parameters[index]?.valueDeclaration;
-    if (slot !== undefined) return slot;
-  }
-  const contextual = ts.isMethodDeclaration(fn)
-    ? undefined
-    : checker.getContextualType(fn);
-  const signature =
-    contextual === undefined
-      ? undefined
-      : checker.getNonNullableType(contextual).getCallSignatures()[0];
-  if (signature === undefined)
-    return ts.isMethodDeclaration(fn) ? null : undefined;
-  return signature.getParameters()[at]?.valueDeclaration;
-}
-
-/**
- * The list that covers a site — `FORCED_BY_CONTRACT`, `THROWN_READERS`,
- * `PARSE_SITES`, `PROGRAM_INPUT_SITES`, `SINK_SITES`, `SINK_SLOTS`,
- * `SINK_CONTRACTS`, `ToolArgs` (a tool's arguments until checked) — or `none`.
- */
-function boundaryOf(node: ts.Node, forcedBy: string | undefined): string {
-  if (forcedBy !== undefined) return 'FORCED_BY_CONTRACT';
-  const file = rel(node.getSourceFile().fileName);
-  const owners: string[] = [keyOf(node)];
-  for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
-    if (!ts.isFunctionLike(at)) continue;
-    const owner = ownerOf(at);
-    if (owner !== '(module)') owners.push(`${file}#${owner}(`);
-  }
-  const lists: [string, readonly string[]][] = [
-    ['THROWN_READERS', [...THROWN_READERS]],
-    ['PARSE_SITES', [...PARSE_SITES]],
-    ['PROGRAM_INPUT_SITES', [...PROGRAM_INPUT_SITES]],
-    ['SINK_SITES', [...SINK_SITES]],
-    ['SINK_SLOTS', [...SINK_SLOTS.values()].map((reader) => `${reader}(`)],
-  ];
-  for (const [name, entries] of lists) {
-    if (
-      owners.some((owner) =>
-        entries.some((entry) =>
-          owner.endsWith('(') ? entry.startsWith(owner) : entry === owner,
-        ),
-      )
-    ) {
-      return name;
-    }
-  }
-  if (inSinkContract(node)) return 'SINK_CONTRACTS';
-  if (toolArgs(node)) return 'ToolArgs';
-  return 'none';
-}
-
-/** Whether a site is a tool's arguments: `ToolArgs` or `ToolArgValue`, by its alias or its written type. */
-function toolArgs(node: ts.Node): boolean {
-  for (let at: ts.Node | undefined = node; at; at = at.parent) {
-    if (
-      ts.isTypeAliasDeclaration(at) &&
-      (at.name.text === 'ToolArgs' || at.name.text === 'ToolArgValue')
-    ) {
-      return true;
-    }
-    const written =
-      ts.isParameter(at) ||
-      ts.isVariableDeclaration(at) ||
-      ts.isPropertyDeclaration(at) ||
-      ts.isPropertySignature(at)
-        ? at.type
-        : undefined;
-    if (written !== undefined) {
-      const text = written.getText();
-      return text.includes('ToolArgs') || text.includes('ToolArgValue');
-    }
-  }
-  return false;
 }
 
 /** Every declaration key of `files`: what a list entry may name. */
@@ -1297,17 +686,19 @@ export function eachProject<T>(
   return out;
 }
 
-/** Every gate site of every production project. */
-export function gateProduction(): GateSite[] {
-  return eachProductionProject((program, own) => gateSites(program, own));
-}
-
-/** Every declaration key of every production project. */
-export function productionKeys(): Set<string> {
+/**
+ * One sweep of every production project: its gate sites, and every
+ * declaration key (what a list entry may name) — each program built and
+ * checked once for both.
+ */
+export function sweepProduction(): {
+  sites: GateSite[];
+  keys: Set<string>;
+} {
   const keys = new Set<string>();
-  eachProductionProject((program, own) => {
+  const sites = eachProductionProject((program, own) => {
     for (const key of declarationKeys(program, own)) keys.add(key);
-    return [];
+    return gateSites(program, own);
   });
-  return keys;
+  return { sites, keys };
 }

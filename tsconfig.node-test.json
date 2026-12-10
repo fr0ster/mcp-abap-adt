@@ -37,7 +37,29 @@
   // runner and its worker, which `script-runs/src/__tests__/platform/runner.test.ts`
   // forks by its compiled path, and the permission probe
   // `script-runs/src/__tests__/platform/launch.test.ts` forks the same way.
+  // Every public entry of package.json's `exports` is built too:
+  // `unit/libInstance.test.ts` requires each one at run time, and
+  // `unit/backgroundRuns/surface.test.ts` requires `./prompts`, so none may
+  // depend on another test importing it.
   "include": [
+    "src/index.ts",
+    "src/lib/handlers/index.ts",
+    "src/embeddable/index.ts",
+    "src/lib/resources/index.ts",
+    "src/lib/config/index.ts",
+    "src/lib/auth/index.ts",
+    "src/lib/handlerLogger.ts",
+    "src/lib/requestContext.ts",
+    "src/lib/handlers/read.ts",
+    "src/lib/handlers/write.ts",
+    "src/lib/compact/index.ts",
+    "src/lib/httpTransport/index.ts",
+    "src/lib/debugger/index.ts",
+    "src/lib/state/index.ts",
+    "src/lib/toolSet.ts",
+    "src/lib/adtHeaders/index.ts",
+    "src/lib/toolSearch/index.ts",
+    "src/lib/prompts/index.ts",
     "script-runs/src/runner/runner.ts",
     "script-runs/src/runner/guest.ts",
     "script-runs/src/__tests__/fixtures/permissionProbe.ts",

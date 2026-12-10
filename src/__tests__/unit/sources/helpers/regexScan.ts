@@ -1,18 +1,18 @@
 /**
- * The regular-expression scan: every regular expression a source builds,
- * read from its syntax tree and the type checker — never from a pattern
- * over its text.
+ * The regular-expression scan: the regular expression a string compiles,
+ * read from the syntax tree and the type checker — never from a pattern
+ * over its text. A regex literal and every `RegExp` reference are Biome's
+ * (`noRestrictedGlobals`, `tools/biome/regex.grit`); what needs the
+ * checker's types is left here.
  *
  * Refused:
- * - a regular-expression literal (`/…/flags`);
- * - any reference to `RegExp` — `new RegExp(…)`, `RegExp(…)`,
- *   `globalThis.RegExp`, `globalThis['RegExp']`, an alias of it, a type
- *   reference;
  * - a call of `match`, `matchAll` or `search` — by name or by a string key
  *   (`s['match'](…)`) — on a receiver the checker types as a string (or
  *   `any`), whatever its argument: a string's `match` compiles its argument
  *   to a regular expression; and on any receiver when the argument is a
- *   string literal or a template.
+ *   string literal or a template;
+ * - `match`, `matchAll` or `search` taken off a string without a call there
+ *   (`call`, `bind`, `String.prototype`, destructuring).
  *
  * The production sources are every `.ts`, `.mts`, `.cts`, `.js`, `.mjs`
  * and `.cjs` file of the repository on disk (`repoFiles.ts`: untracked files
@@ -197,12 +197,7 @@ function isStringCompilingReference(
   return isStringReceiver(checker.getTypeAtLocation(node.expression));
 }
 
-function isRegExpReference(node: ts.Node): boolean {
-  if (ts.isIdentifier(node)) return node.text === 'RegExp';
-  return ts.isElementAccessExpression(node) && accessedName(node) === 'RegExp';
-}
-
-/** Every regular expression in `files` (relative to `root`), in file order. */
+/** Every string-compiled regular expression in `files` (relative to `root`), in file order. */
 export function regexSitesIn(
   files: readonly string[],
   root: string = REPO,
@@ -218,8 +213,6 @@ export function regexSitesIn(
     }
     const visit = (node: ts.Node) => {
       if (
-        node.kind === ts.SyntaxKind.RegularExpressionLiteral ||
-        isRegExpReference(node) ||
         isStringCompilingCall(node, checker) ||
         isStringCompilingReference(node, checker)
       ) {

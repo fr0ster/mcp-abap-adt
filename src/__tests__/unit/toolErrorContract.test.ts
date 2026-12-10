@@ -77,7 +77,7 @@ const STUBS: HandlerEntry[] = [
     // A custom/external handler group is free to throw the SDK's own McpError,
     // whose `.message` is `MCP error <code>: <text>`. The boundary must strip
     // that prefix so external handlers get the same clean contract as built-in
-    // ones. (Built-in handlers no longer throw McpError — see noMcpErrorInSrc.)
+    // ones. (Built-in handlers no longer throw McpError — see tools/biome/mcpError.grit.)
     toolDefinition: {
       name: 'StubThrowsMcpError',
       description: 'throws an SDK McpError, as an external handler group might',

@@ -1,0 +1,13 @@
+// The listing writers' import rule for an inline type import
+// (`import('./detail/complete').Line`), which noRestrictedImports does not
+// read: outside src/lib/detail no source reaches the line renderer or the
+// cell escapes, in a type either.
+language js
+
+TsImportType() as $type where {
+  $type <: or {
+    includes "detail/complete",
+    includes "detail/tsvCells"
+  },
+  register_diagnostic(span=$type, message="Terse text is written by the listing writers of src/lib/detail alone: no type import of detail/complete or detail/tsvCells outside it.")
+}

@@ -1,0 +1,10 @@
+// The server's client contract is composed from @mcp-abap-adt/interfaces-adt
+// alone (#216), in an inline type import too
+// (`import('@mcp-abap-adt/adt-clients').AdtClient`), which
+// noRestrictedImports does not read.
+language js
+
+TsImportType() as $type where {
+  not $type <: includes "@mcp-abap-adt/interfaces-adt",
+  register_diagnostic(span=$type, message="The server's client contract is composed from @mcp-abap-adt/interfaces-adt alone (#216): no type import of anything else.")
+}

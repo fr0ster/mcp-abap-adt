@@ -157,7 +157,7 @@ describe('an RFC tool call against an unreachable system', () => {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     // The first tool call makes the connection (no connectAtStart).
     await server.start(destination, serverSide);
-    // A session with no timer of its own (launchSites.test.ts).
+    // A session with no timer of its own (biome.json's noRestrictedImports).
     const session = new McpSession(clientSide);
     await session.initialize();
     try {

@@ -363,51 +363,43 @@ describe('the script runner', () => {
     assert.deepEqual(outcome.end, { type: 'done', result: 1, log: [] });
   });
 
-  it('a call not yet started at the end is not sent', async () => {
-    const outcome = await runScript("mcp.call('Late', {}); return 'over';");
-    assert.deepEqual(outcome.calls, []);
-    assert.deepEqual(outcome.end, { type: 'done', result: 'over', log: [] });
-  });
-
-  it('a top-level promise settled while jobs are still queued ends the run', async () => {
+  it('a call not awaited, made before the return, is sent and answered before the run ends', async () => {
+    const answered: string[] = [];
     const outcome = await runScript(
-      'let n = 0;\n' +
-        'const spin = async () => { for (;;) { n += 1; await null; } };\n' +
-        'spin();\n' +
-        'await null; await null;\n' +
-        "return 'settled';",
+      "mcp.call('Late', {}).then((r) => console.log(r.content[0].text));\n" +
+        "return 'over';",
+      (call) => {
+        answered.push(call.name);
+        return text(call.name);
+      },
     );
+    assert.deepEqual(
+      outcome.calls.map((call) => call.name),
+      ['Late'],
+    );
+    assert.deepEqual(answered, ['Late']);
     assert.deepEqual(outcome.end, {
       type: 'done',
-      result: 'settled',
-      log: [],
+      result: 'over',
+      log: ['Late'],
     });
   });
 
-  it('guest code still queued when the top-level promise settles is cut, a loop included', async () => {
-    const outcome = await runScript(
-      'await null;\n' +
-        'Promise.resolve().then(() => { for (;;) {} });\n' +
-        "return 'settled';",
-    );
-    assert.deepEqual(outcome.end, {
-      type: 'done',
-      result: 'settled',
-      log: [],
-    });
-  });
-
-  it('a line logged after the top-level promise settled is not sent', async () => {
+  it('a job queued after the return runs, and its line is logged', async () => {
     const outcome = await runScript(
       'await null;\n' +
         "Promise.resolve().then(() => console.log('late'));\n" +
         "console.log('early');\n" +
         'return 1;',
     );
-    assert.deepEqual(outcome.end, { type: 'done', result: 1, log: ['early'] });
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: 1,
+      log: ['early', 'late'],
+    });
   });
 
-  it('the value returned is the one at the settlement: a job queued before it does not run', async () => {
+  it('the result is the value once all of the work is done: a job queued before the return runs', async () => {
     const outcome = await runScript(
       'await null;\n' +
         'const obj = { n: 1 };\n' +
@@ -416,7 +408,7 @@ describe('the script runner', () => {
     );
     assert.deepEqual(outcome.end, {
       type: 'done',
-      result: { n: 1 },
+      result: { n: 2 },
       log: [],
     });
   });

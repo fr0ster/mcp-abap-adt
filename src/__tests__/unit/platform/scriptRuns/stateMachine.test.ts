@@ -41,4 +41,26 @@ describe('a script run ends', () => {
     assert.equal(kept?.state, 'stopped');
     assert.equal(kept?.stopped_by, 'stop');
   });
+
+  it('a script that returned but keeps queuing work runs until it is stopped, then has no result', async () => {
+    const s = stand({ runner: realRunner() });
+    // It returns at once; the jobs it queued never end. The runner does not
+    // cut them: the run is running until the stop.
+    const started = await s.owner.start(
+      s.input(
+        'const spin = async () => { for (;;) { await null; } };\n' +
+          'spin();\n' +
+          'return 1;',
+      ),
+    );
+    assert.ok('handle' in started);
+    assert.equal(started.state, 'running');
+    const running = await s.owner.get(started.handle, s.runs);
+    assert.equal(running?.state, 'running');
+    const stopped = await s.owner.stop(started.handle, s.runs, 'stop');
+    assert.deepEqual(stopped, { handle: started.handle, state: 'stopped' });
+    const kept = await s.owner.get(started.handle, s.runs);
+    assert.equal(kept?.state, 'stopped');
+    assert.equal(kept !== undefined && 'result' in kept, false);
+  });
 });

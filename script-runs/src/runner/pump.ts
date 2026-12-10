@@ -2,28 +2,23 @@
  * The job pump (spec §3.3, §3.4, §7): one script run inside one QuickJS VM
  * (quickjs-wasi).
  *
- * The result is the value the script returns; work still queued at that
- * moment is dropped and changes nothing. A script that returns a promise
- * (`return mcp.call(...)`, `return Promise.resolve(obj)`) returns the value
- * that promise settles with: work that runs before it settles is part of
- * computing the result; work still queued once it settled is dropped. The
- * body is evaluated as an async function; the pump then runs pending jobs
- * one at a time and reads the top-level promise after evaluation and after
- * each job, so the value is taken in the job in which the body returns (or
- * throws), before any other job runs. The run then ends `done` with that
- * value (`failed` with what was thrown): whatever is still queued is dropped
- * with the VM, and is no failure. The value is read without running guest
- * code and converted: the conversion runs the value's own `toJSON` and
- * getters, whose `console.log` lines are part of the run's log; a call they
- * make is never sent. A tool answer resolves its call's deferred and pumps
- * again. A promise that stays pending with nothing queued and no call in
- * flight waits: nothing detects it.
+ * The result is the value the script returns once all of its work is
+ * done. The runner never interrupts a script; only closing or stopping the
+ * run does, and a stopped script has no result.
  *
- * quickjs-wasi's public `executePendingJobs()` runs every queued job; the
- * one-job step is the engine binary's own (`qjs_is_job_pending`,
- * `qjs_execute_pending_job`), the export that method loops over, reached
- * through `_getExports()` (typed by the package, marked internal; the
- * version is pinned exactly).
+ * The body is evaluated as an async function. The pump drains the pending
+ * jobs (quickjs-wasi's `executePendingJobs()`), sends the next queued call
+ * when none is in flight, and pumps again on each answer. The script's work
+ * is done when its top-level promise has settled, no job is pending (the
+ * drain just ran) and no call is queued or waiting for its answer: a job
+ * queued before or after the settlement runs, an un-awaited call is sent
+ * and answered. Only then is the value read (without running guest code)
+ * and converted: the conversion runs the value's own `toJSON` and getters,
+ * whose `console.log` lines are part of the run's log; a call they make is
+ * never sent. A job's uncatchable exception (one thrown in a
+ * `queueMicrotask` callback, say) fails the run with it. Work that never
+ * completes — a promise pending forever, a loop of jobs — runs until the
+ * run is stopped; nothing of the runner's detects or cuts it.
  *
  * The program's global `args` is the start's JSON object (`{}` when the
  * start gave none), parsed in the guest realm before the body runs.
@@ -31,10 +26,9 @@
  * `mcp.call(name, args)` converts `args` by the one JSON rule (a refusal
  * rejects with a TypeError naming the path, nothing sent; args omitted or
  * `undefined` at the top are `{}`) and queues the
- * call; calls go to the parent one at a time, in the order made, and only
- * while the script runs on — a call not yet sent when it ends is never
- * sent. `console.log` lines are buffered and travel with the next call and
- * with the end.
+ * call; calls go to the parent one at a time, in the order made.
+ * `console.log` lines are buffered and travel with the next call and with
+ * the end.
  */
 
 import type { Deferred, QuickJS } from 'quickjs-wasi' with {
@@ -238,26 +232,26 @@ export class ScriptPump {
   }
 
   /**
-   * Runs pending jobs one at a time until the run ends or waits. A job's
-   * own uncatchable exception fails the run; once the server is gone (the
-   * interrupt handler reported it) the process ends, nothing more is run.
+   * Drains the pending jobs, sends the next call, and ends the run once the
+   * script's work is done. A job's uncatchable exception fails the run;
+   * once the server is gone (the interrupt handler reported it) the process
+   * ends, nothing more is run.
    */
   private pump(): void {
-    const engine = this.vm._getExports();
-    for (;;) {
-      if (this.ended || this.settling || this.settle()) return;
-      if (engine.qjs_is_job_pending() === 0) break;
-      if (engine.qjs_execute_pending_job() < 0) {
-        const thrown = this.vm.getException();
-        if (this.host.serverGone()) {
-          thrown.dispose();
-          return;
-        }
-        this.fail(thrown);
+    if (this.ended || this.settling) return;
+    try {
+      this.vm.executePendingJobs();
+    } catch (thrown) {
+      if (!this.realm.isGuestException(thrown)) throw thrown;
+      if (this.host.serverGone()) {
+        thrown.dispose();
         return;
       }
+      this.fail(thrown.handle);
+      return;
     }
     this.sendNext();
+    if (this.inFlight === undefined) this.settle();
   }
 
   /** Sends the oldest queued call when none is in flight. */
@@ -277,10 +271,11 @@ export class ScriptPump {
   }
 
   /**
-   * Ends the run when the top-level promise is settled; `true` then. The
-   * engine reads a settled promise's result without running guest code and
-   * answers it through a host promise; nothing of the guest runs until it
-   * is converted.
+   * Ends the run when the top-level promise is settled — called once no job
+   * is pending and no call is queued or in flight; `true` then. The engine
+   * reads a settled promise's result without running guest code and answers
+   * it through a host promise; nothing of the guest runs until it is
+   * converted.
    */
   private settle(): boolean {
     const top = this.top;

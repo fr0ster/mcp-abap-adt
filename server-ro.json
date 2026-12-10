@@ -6,12 +6,12 @@
     "url": "https://github.com/fr0ster/mcp-abap-adt",
     "source": "github"
   },
-  "version": "26.5.13",
+  "version": "26.5.14",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@mcp-abap-adt/core-ro",
-      "version": "26.5.13",
+      "version": "26.5.14",
       "transport": {
         "type": "stdio"
       },

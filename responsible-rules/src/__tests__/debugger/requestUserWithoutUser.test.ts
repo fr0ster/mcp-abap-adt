@@ -32,6 +32,7 @@ import {
   SYSTEM_USER_UNKNOWN_WORDS,
 } from '../../../../src/lib/auth/serverRefusal';
 import { createAbapConnection } from '../../../../src/lib/connectionFactory';
+import { credentialFromDestination } from '../../../../src/lib/credentialSources';
 import { requestUserOf } from '../../../../src/lib/debugger/ports';
 import {
   defaultSystemContextResolver,
@@ -62,7 +63,7 @@ async function standConnection() {
   const standIn = await adtStandIn();
   const connection = createAbapConnection(
     { url: standIn.url, client: '100', authType: 'basic' },
-    new BasicAuthProvider('LOGIN_USER', 'password'),
+    credentialFromDestination(new BasicAuthProvider('LOGIN_USER', 'password')),
   );
   await connection.connect();
   return { standIn, connection };

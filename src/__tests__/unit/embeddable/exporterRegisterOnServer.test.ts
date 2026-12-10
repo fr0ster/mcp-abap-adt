@@ -29,6 +29,7 @@ import {
   createAbapConnection,
   systemKindOf,
 } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
 import {
   type ConnectionProvider,
@@ -373,7 +374,9 @@ describe('HandlerExporter.registerOnServer answers as an EmbeddableMcpServer', (
         process.env.SAP_SYSTEM_TYPE = 'onprem';
         const connection = createAbapConnection(
           { url: standIn.url, client: '100', authType: 'basic' },
-          new BasicAuthProvider('LONG_USER', 'long-password'),
+          credentialFromDestination(
+            new BasicAuthProvider('LONG_USER', 'long-password'),
+          ),
         );
         await connection.connect();
         const before = standIn.requests.length;

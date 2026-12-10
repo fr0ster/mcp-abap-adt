@@ -23,6 +23,7 @@ import type { DestinationSystemContext } from '../../../lib/auth';
 import { serverRefusalOf } from '../../../lib/auth/serverRefusal';
 import * as connectionFactory from '../../../lib/connectionFactory';
 import * as credentialSources from '../../../lib/credentialSources';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { headerContext } from '../../../lib/httpTransport/headerSource';
@@ -179,7 +180,7 @@ function sourceOf(
   const resolve = mock.fn(
     async (_signal: AbortSignal): Promise<ResolvedConnection> => ({
       settings: { ...SETTINGS },
-      credential: provider,
+      credential: credentialFromDestination(provider),
       ...(systemContext ? { systemContext } : {}),
     }),
   );
@@ -192,7 +193,9 @@ function sourceAnswering(...providers: IAuthProvider[]): ConnectionSource {
   return {
     resolve: async () => ({
       settings: { ...SETTINGS },
-      credential: providers[Math.min(call++, providers.length - 1)],
+      credential: credentialFromDestination(
+        providers[Math.min(call++, providers.length - 1)],
+      ),
     }),
   };
 }
@@ -431,7 +434,7 @@ describe('headerContext(headers): the x-sap-* headers as the source', () => {
 
     await server.connection();
     const [settings, credential] = build.mock.calls[0]?.arguments ?? [];
-    assert.equal(presented(credential), answered.credential);
+    assert.equal(presented(credential), presented(answered.credential));
     assert.deepStrictEqual(settings, answered.settings);
     assert.equal(settings.authType, 'jwt');
     for (const field of SECRET_FIELDS) {
@@ -454,7 +457,7 @@ describe('headerContext(headers): the x-sap-* headers as the source', () => {
     assert.ok(!JSON.stringify(settings).includes('password-placeholder'));
     assert.equal(
       presented(credential),
-      fromHeaders.mock.calls[0]?.result?.credential,
+      presented(fromHeaders.mock.calls[0]?.result?.credential),
     );
   });
 

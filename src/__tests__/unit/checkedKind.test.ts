@@ -23,6 +23,7 @@ import {
   createAbapConnection,
   systemKindOf,
 } from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { BaseHandlerGroup } from '../../lib/handlers/base/BaseHandlerGroup';
 import {
   defineTool,
@@ -93,7 +94,9 @@ function connectionWith(record: Kind | undefined, declared: Kind | undefined) {
             client: '100',
             authType: 'basic',
           },
-          new BasicAuthProvider('KIND_USER', 'kind-password'),
+          credentialFromDestination(
+            new BasicAuthProvider('KIND_USER', 'kind-password'),
+          ),
           null,
           undefined,
           undefined,

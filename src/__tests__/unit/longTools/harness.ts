@@ -23,6 +23,7 @@ import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import { CompactBackgroundRunHandlersGroup } from '../../../lib/compact/backgroundRuns/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
 import { HighLevelHandlersGroup } from '../../../lib/handlers/groups/HighLevelHandlersGroup';
@@ -204,7 +205,9 @@ export async function longStand(
   stateSystemKind();
   const built = createAbapConnection(
     { url: standIn.url, client: '100', authType: 'basic' },
-    new BasicAuthProvider('LONG_USER', 'long-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('LONG_USER', 'long-password'),
+    ),
   );
   // A consumer's connection comes connected.
   await built.connect();

@@ -30,6 +30,7 @@ import type { DestinationSystemContext } from '../../../lib/auth/destinationSyst
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import type { BackgroundRunOwner } from '../../../lib/backgroundRuns/owner';
 import { CompactBackgroundRunHandlersGroup } from '../../../lib/compact/backgroundRuns/group';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
 import { RuntimeRunHandlersGroup } from '../../../lib/handlers/groups/RuntimeRunHandlersGroup';
@@ -70,7 +71,12 @@ export class StandServer extends BaseMcpServer {
     stateSystemKind();
     this.setConnectionContext({
       kind: 'built',
-      source: { resolve: async () => source },
+      source: {
+        resolve: async () => ({
+          ...source,
+          credential: credentialFromDestination(source.credential),
+        }),
+      },
     });
   }
   register(registry: CompositeHandlersRegistry): void {

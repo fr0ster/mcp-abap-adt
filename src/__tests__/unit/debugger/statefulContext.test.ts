@@ -23,6 +23,7 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { liveAmdpPorts, liveDebugPorts } from '../../../lib/debugger/ports';
 
 const SECURITY = 'SAP_SESSIONID_X01_100';
@@ -112,7 +113,7 @@ describe('a stateful debugger connection stays in one ABAP session', () => {
     icf = await fakeIcf();
     const parent = createAbapConnection(
       { url: icf.url, client: '100', authType: 'basic', username: 'U' },
-      new BasicAuthProvider('U', 'password'),
+      credentialFromDestination(new BasicAuthProvider('U', 'password')),
       undefined,
       undefined,
       undefined,

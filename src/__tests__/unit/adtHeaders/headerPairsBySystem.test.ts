@@ -25,6 +25,7 @@ import { AdtHeaderPairs } from '../../../lib/adtHeaders/AdtHeaderPairs';
 import { DEFAULT_ADT_HEADERS } from '../../../lib/adtHeaders/defaultPairs';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { createAdtClient } from '../../../lib/clients';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -86,7 +87,12 @@ class StandServer extends BaseMcpServer {
     stateSystemKind();
     this.setConnectionContext({
       kind: 'built',
-      source: { resolve: async () => this.source },
+      source: {
+        resolve: async () => ({
+          ...this.source,
+          credential: credentialFromDestination(this.source.credential),
+        }),
+      },
     });
     this.registerHandlers(
       new CompositeHandlersRegistry([

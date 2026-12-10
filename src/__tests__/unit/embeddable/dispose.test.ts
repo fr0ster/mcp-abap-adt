@@ -29,6 +29,7 @@ import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type { ConnectionContext } from '../../../embeddable/ConnectionContext';
 import * as connectionFactory from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { own, ownedConnections } from '../../../lib/ownedConnections';
 import type { StatePart } from '../../../lib/state/InstanceState';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
@@ -153,7 +154,12 @@ function builtServer() {
   const credential = provider();
   server.use({
     kind: 'built',
-    source: { resolve: async () => ({ settings: SETTINGS, credential }) },
+    source: {
+      resolve: async () => ({
+        settings: SETTINGS,
+        credential: credentialFromDestination(credential),
+      }),
+    },
   });
   return { server, built: own_ };
 }

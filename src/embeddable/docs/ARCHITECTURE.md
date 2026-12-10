@@ -28,11 +28,28 @@ type ConnectionContext = (
 interface ConnectionSource {
   resolve(signal: AbortSignal): Promise<{
     settings: SapConfig;          // URL, client, auth type, connection type: no secret
-    credential: IAuthProvider;    // what the connector presents
+    credential: SourcedCredential; // what the connector presents: its `provider`
     systemContext?: DestinationSystemContext;
   }>;
 }
 ```
+
+**A credential comes from its sources alone.** `createAbapConnection` takes a
+`SourcedCredential`, and only the three sources make one (`src/lib/credentialSources.ts`): a
+destination's provider as the broker's `getProvider` answered it (`credentialFromDestination`,
+exported from `@mcp-abap-adt/lib/embeddable`), the request headers (`credentialFromHeaders`) and a
+caller's `SapConfig` (`credentialFromSapConfig`). It is nominal: a provider built anywhere else
+does not compile where a connection is built, and the provider itself is its `provider`. A held
+connection's `CurrentCredential` takes only sourced credentials. Outside the sources and the
+broker's handlers (`src/lib/auth`, `server-runtime/src/stdio/auth`) no production code imports
+`@mcp-abap-adt/auth-providers` (Biome `noRestrictedImports`).
+
+**Migrating (after 26.5.13).** `ResolvedConnection.credential` was an `IAuthProvider`; it is a
+`SourcedCredential` now. A `ConnectionSource` of your own (a subclass of `BaseMcpServer` that
+calls `setConnectionContext` with it) answers `credential: credentialFromDestination(provider)`
+with the provider it answered before, imported from `@mcp-abap-adt/lib/embeddable`; code that
+reads a resolved credential as a provider reads `resolved.credential.provider`. Nothing else
+changes: the provider is presented as it was, the same object.
 
 A server sets its context with `setConnectionContext(context)`:
 

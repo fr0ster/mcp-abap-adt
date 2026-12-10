@@ -25,6 +25,7 @@ import * as searchSourceHandler from '../../../handlers/system/readonly/handleSe
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { LateBoundConnection } from '../../../lib/batch/lateBound';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
@@ -65,7 +66,9 @@ beforeEach(async () => {
   // A connection the factory built: a long call opens its own from it.
   built = createAbapConnection(
     { url: standIn.url, client: '100', authType: 'basic' },
-    new BasicAuthProvider('ROUTE_USER', 'route-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('ROUTE_USER', 'route-password'),
+    ),
   );
   await built.connect();
 });

@@ -1,7 +1,7 @@
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import type { DestinationSystemContext } from '../lib/auth/destinationSystemContext.js';
+import type { SourcedCredential } from '../lib/credentialSources.js';
 
 /**
  * What a connection source answers for one request: the connector's settings
@@ -15,10 +15,11 @@ export interface ResolvedConnection {
   settings: SapConfig;
   /**
    * The credential the connector presents: a destination's provider (core:
-   * the broker's `getProvider`) or the one a request's headers carry
-   * (`credentialFromHeaders`).
+   * the broker's `getProvider`, answered as `credentialFromDestination`) or
+   * the one a request's headers carry (`credentialFromHeaders`). Only the
+   * sources make a `SourcedCredential`; the provider is its `provider`.
    */
-  credential: IAuthProvider;
+  credential: SourcedCredential;
   /**
    * Who creates objects and on which system, as the source states it: the
    * destination's own `.env`, or an `x-sap-*` basic connection's login.

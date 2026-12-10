@@ -8,6 +8,7 @@
 import * as fs from 'node:fs';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { createAbapConnection } from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import {
   type KnownSystem,
   type LeftoverRole,
@@ -71,7 +72,9 @@ export async function killedProcessSession(
   stateSystemKind();
   const connection = createAbapConnection(
     settings,
-    new BasicAuthProvider(options.user, 'left-password'),
+    credentialFromDestination(
+      new BasicAuthProvider(options.user, 'left-password'),
+    ),
   );
   await (connection as unknown as { connect(): Promise<void> }).connect();
   const identity = sessionIdentity(options.destination, settings);

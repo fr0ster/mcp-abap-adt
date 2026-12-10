@@ -23,6 +23,7 @@ import {
 } from '../../../../compact-readonly-entries/src/group';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { DataHandlersGroup } from '../../../lib/handlers/groups/DataHandlersGroup';
 import { HighLevelHandlersGroup } from '../../../lib/handlers/groups/HighLevelHandlersGroup';
 import { ReadOnlyHandlersGroup } from '../../../lib/handlers/groups/ReadOnlyHandlersGroup';
@@ -134,8 +135,10 @@ export async function statefulStand(
   stateSystemKind();
   const connection = createAbapConnection(
     { url: standIn.url, client: '100', authType: 'basic' },
-    (options.credential ?? ((basic) => basic))(
-      new BasicAuthProvider('STATEFUL_USER', 'stateful-password'),
+    credentialFromDestination(
+      (options.credential ?? ((basic) => basic))(
+        new BasicAuthProvider('STATEFUL_USER', 'stateful-password'),
+      ),
     ),
   );
   await connection.connect();

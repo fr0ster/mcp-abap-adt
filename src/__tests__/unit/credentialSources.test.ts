@@ -25,7 +25,7 @@ describe('credentialFromHeaders', () => {
       'x-sap-client': '000',
       'x-sap-jwt-token': 'a-token',
     });
-    assert.ok(credential instanceof TokenAuthProvider);
+    assert.ok(credential.provider instanceof TokenAuthProvider);
     assert.deepStrictEqual(settings, {
       url: 'https://sap.example.invalid',
       client: '000',
@@ -39,7 +39,7 @@ describe('credentialFromHeaders', () => {
       'x-sap-login': 'user',
       'x-sap-password': 'secret',
     });
-    assert.ok(credential instanceof BasicAuthProvider);
+    assert.ok(credential.provider instanceof BasicAuthProvider);
     assert.equal(settings.authType, 'basic');
   });
 
@@ -91,7 +91,7 @@ describe('credentialFromSapConfig', () => {
           ...base,
           authType,
           ...extra,
-        } as any) instanceof Provider,
+        } as any).provider instanceof Provider,
       );
     });
   }

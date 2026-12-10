@@ -5,6 +5,7 @@
  * `includeData: true`, and the compact read-only group carries no
  * `HandlerGetData` — `CompactDataHandlersGroup` does.
  */
+
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
@@ -17,6 +18,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { IHandlerGroup } from '../../../lib/handlers/interfaces';
@@ -33,7 +35,9 @@ const COMPACT_DATA = ['HandlerGetData'];
 const unconnected = () =>
   createAbapConnection(
     { url: 'http://127.0.0.1:9', client: '100', authType: 'basic' },
-    new BasicAuthProvider('LIST_USER', 'list-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('LIST_USER', 'list-password'),
+    ),
     undefined,
     undefined,
     undefined,

@@ -13,7 +13,6 @@
  * caller cancelled in `server-runtime/src/stdio/__tests__/cancel/lateConnect.test.ts`.
  */
 
-/** The connections the factory built, each recorded. */
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { AbapConnection, SapConfig } from '@mcp-abap-adt/connection';
@@ -22,6 +21,8 @@ import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { BaseMcpServer } from '../../embeddable/BaseMcpServer';
 import type { ConnectionContext } from '../../embeddable/ConnectionContext';
 import * as connectionFactory from '../../lib/connectionFactory';
+/** The connections the factory built, each recorded. */
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { LOGOFF_NOT_WRITTEN, liveDebugPorts } from '../../lib/debugger/ports';
 import {
   closeOwnedConnections,
@@ -213,9 +214,9 @@ describe("BaseMcpServer.getConnection: the instance's own connection", () => {
       source: {
         resolve: async () => ({
           settings: SETTINGS,
-          credential: credentials[
-            Math.min(i++, credentials.length - 1)
-          ] as IAuthProvider,
+          credential: credentialFromDestination(
+            credentials[Math.min(i++, credentials.length - 1)] as IAuthProvider,
+          ),
         }),
       },
     });

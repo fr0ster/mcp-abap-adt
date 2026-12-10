@@ -35,12 +35,12 @@ describe('connection factory routing', () => {
       certKeyPath: '/path/to/cert.key',
     };
     const credential = credentialFromSapConfig(config);
-    assert.ok(credential instanceof CertificateAuthProvider);
+    assert.ok(credential.provider instanceof CertificateAuthProvider);
 
     const conn = createAbapConnection(config, credential);
     assert.ok(conn instanceof AdtOnPremConnector);
     // The credential is a constructor argument, not part of IAbapConnection.
-    assert.equal((conn as any).credential, credential);
+    assert.equal((conn as any).credential, credential.provider);
   });
 
   test('kerberos config → refused by the credential source, not routed', () => {

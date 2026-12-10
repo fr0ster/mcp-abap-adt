@@ -19,6 +19,7 @@ import {
   ApprovedEndpointError,
 } from '../../../embeddable/index';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { AbapGitHandlersGroup } from '../../../lib/handlers/groups/AbapGitHandlersGroup';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
@@ -66,7 +67,9 @@ async function connectionTo(
 ): Promise<ReturnType<typeof createAbapConnection>> {
   const connection = createAbapConnection(
     { url: stand.url, client: '100', authType: 'basic' },
-    new BasicAuthProvider('SAP_USER', 'sap-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('SAP_USER', 'sap-password'),
+    ),
     undefined,
     undefined,
     undefined,

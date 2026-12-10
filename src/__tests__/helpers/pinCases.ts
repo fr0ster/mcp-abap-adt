@@ -31,6 +31,7 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { McpResult } from '../../lib/answer';
 import { createAbapConnection } from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import type { HandlerEntry, ToolArgs } from '../../lib/handlers/interfaces';
 import { declareSystemKind } from '../../lib/systemKind';
 import { endTestConnection } from '../integration/helpers/openConnections';
@@ -711,7 +712,9 @@ export async function recordCase(
           authType: 'basic',
           username: 'PIN_USER',
         },
-        new BasicAuthProvider('PIN_USER', 'pin-password'),
+        credentialFromDestination(
+          new BasicAuthProvider('PIN_USER', 'pin-password'),
+        ),
         undefined,
         undefined,
         undefined,

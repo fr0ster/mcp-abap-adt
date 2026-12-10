@@ -18,6 +18,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import type {
   HandlerEntry,
   IHandlerGroup,
@@ -146,7 +147,9 @@ class KeepAliveServer extends BaseMcpServer {
             authType: 'basic',
             username: 'KA_USER',
           },
-          credential: new BasicAuthProvider('KA_USER', 'ka-password'),
+          credential: credentialFromDestination(
+            new BasicAuthProvider('KA_USER', 'ka-password'),
+          ),
         }),
       },
     });
@@ -200,7 +203,9 @@ async function stand(
         authType: 'basic',
         username: 'KA_USER',
       },
-      new BasicAuthProvider('KA_USER', 'ka-password'),
+      credentialFromDestination(
+        new BasicAuthProvider('KA_USER', 'ka-password'),
+      ),
       undefined,
       undefined,
       undefined,

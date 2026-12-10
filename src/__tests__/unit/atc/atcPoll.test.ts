@@ -6,12 +6,14 @@
  * 10 s per answer, past any 120 s deadline — is answered, and the poll ends
  * on the first `finished`, as `handleGetATCRunStatus` reads it.
  */
+
 import assert from 'node:assert/strict';
 import { after, before, describe, it, mock } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { handleGetATCRunStatus } from '../../../handlers/atc/high/handleGetATCRunStatus';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { pollUntilFinished } from '../../integration/helpers/atcRun';
 import { endTestConnection } from '../../integration/helpers/openConnections';
@@ -27,7 +29,7 @@ before(async () => {
   stand = await adtStandIn();
   connection = createAbapConnection(
     { url: stand.url, client: '100', authType: 'basic', username: 'U' },
-    new BasicAuthProvider('U', 'p'),
+    credentialFromDestination(new BasicAuthProvider('U', 'p')),
     undefined,
     undefined,
     undefined,

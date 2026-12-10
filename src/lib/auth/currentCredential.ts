@@ -21,20 +21,21 @@ import type {
   ILogonTarget,
   IRequestTarget,
 } from '@mcp-abap-adt/interfaces-auth';
+import type { SourcedCredential } from '../credentialSources';
 
 export class CurrentCredential extends AuthProviderBase {
   #current: IAuthProvider;
   /** The credentials whose `prepare()` answered Ok. */
   readonly #prepared = new WeakSet<IAuthProvider>();
 
-  constructor(credential: IAuthProvider) {
+  constructor(credential: SourcedCredential) {
     super({
       prepare: 'preparing',
       establish: 'establishing',
       authorize: 'authorizing',
       rejected: 'reading-rejection',
     });
-    this.#current = credential;
+    this.#current = credential.provider;
   }
 
   /** The kind of the credential in force (what the connection logs). */
@@ -48,8 +49,8 @@ export class CurrentCredential extends AuthProviderBase {
   }
 
   /** The credential in force from now on. */
-  take(credential: IAuthProvider): void {
-    this.#current = credential;
+  take(credential: SourcedCredential): void {
+    this.#current = credential.provider;
   }
 
   /** The credential in force. */

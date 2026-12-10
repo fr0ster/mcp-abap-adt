@@ -94,6 +94,7 @@ and the GritQL plugins under `tools/biome/` — never from a pattern over text:
 | Rule | Refused | Where |
 |---|---|---|
 | No timers module | an import, `require` or `import()` of `timers`, `node:timers` or their `/promises` forms (the fake-time helper counts only the globals it wraps) | production |
+| Credentials built by their sources | an import of `@mcp-abap-adt/auth-providers` (a type-only one too) | production but the credential sources and the broker's handlers: `src/lib/credentialSources.ts`, `src/lib/auth`, `server-runtime/src/stdio/auth` |
 | Listing writers | an import of `detail/complete` or `detail/tsvCells` from outside `src/lib/detail`, an inline type import of either too (`detailImportType.grit`); a string naming `incomplete_answer`, the guard they replaced (`noIncompleteAnswer.grit`) | `src`, `compact-readonly-entries`, `compact-modify`, `server-runtime`, outside `__tests__` (typechecks included) |
 | Minified answers | `JSON.stringify` with a third argument (`indentedStringify.grit`) | production but `scripts/list-tools.ts` and the two hand-run explorers in `tools/` |
 | `McpError` | the identifier anywhere (`mcpError.grit`); in `src/lib/utils.ts` anywhere but its `export … from` re-export (`mcpErrorReexportOnly.grit`) | `src` outside `__tests__` (typechecks and declarations included), `src/lib/prompts/refusals.ts` aside |
@@ -111,6 +112,7 @@ What the type checker can verify is a type, checked by `tsc` in `npm run build` 
 | Rule | The type | Refused at compile time |
 |---|---|---|
 | A debugger tool outside the main flow never reads the call's connection | `OutOfFlowContext` (`src/lib/debugger/access.ts`): the call's context without `connection`; the call's own context stays behind a module-private symbol, read only by `requireDebugger` and `debugBatchRecorder`. Such a tool is registered with `defineOutOfFlowTool`, typed to `OwnConnectionToolName` (`DEBUGGER_OWN_CONNECTION_TOOLS`) | `context.connection` in such a handler or in any helper it is handed to; `defineTool` with a listed name; `defineOutOfFlowTool` with a name not listed (`unit/debugger/defineTool.test.ts` keeps each as `@ts-expect-error`) |
+| A connection presents only a credential from its sources | `SourcedCredential` (`src/lib/credentialSources.ts`): nominal, made only by `credentialFromSapConfig`, `credentialFromHeaders`, `credentialFromDestination` (the broker's `getProvider` answer) and, for a held connection, `heldCredential` over a `CurrentCredential` that takes only sourced ones. `createAbapConnection`, `ResolvedConnection.credential` and the factory's sibling record take it | any other `IAuthProvider` handed to the connection factory, a `ConnectionSource`'s answer or `CurrentCredential` |
 
 ## The test infrastructure: no `any`
 

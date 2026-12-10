@@ -17,6 +17,7 @@ import {
   isClosedInstanceRefusal,
 } from '../../lib/auth/failures';
 import * as connectionFactory from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { closeInstance } from '../../lib/instanceClose';
 import { rejectionOf } from '../helpers/assertions';
 
@@ -91,7 +92,12 @@ class Server extends BaseMcpServer {
     });
     this.setConnectionContext({
       kind: 'built',
-      source: { resolve: async () => ({ settings: SETTINGS, credential }) },
+      source: {
+        resolve: async () => ({
+          settings: SETTINGS,
+          credential: credentialFromDestination(credential),
+        }),
+      },
     });
   }
   connection(): Promise<IAbapConnection> {

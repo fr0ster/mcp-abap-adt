@@ -69,7 +69,7 @@ export async function connectionAs(envName: string): Promise<{
   };
   const connection = guardedTestConnection(
     settings,
-    credentialFromSapConfig(settings),
+    credentialFromSapConfig(settings).provider,
     { logger: null, kind: 'onprem' },
   );
   await connection.connect();

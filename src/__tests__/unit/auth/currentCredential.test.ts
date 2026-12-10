@@ -16,6 +16,7 @@ import type {
   IRequestTarget,
 } from '@mcp-abap-adt/interfaces-auth';
 import { CurrentCredential } from '../../../lib/auth/currentCredential';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 
 const OK = { ok: true as const };
 
@@ -50,11 +51,13 @@ const rejection = { status: 401 } as unknown as IAuthRejection;
 it('forwards every moment to the credential in force; the one put in force later is prepared once before its first request', async () => {
   const a = recording('a');
   const b = recording('b');
-  const current = new CurrentCredential(a.credential);
+  const current = new CurrentCredential(
+    credentialFromDestination(a.credential),
+  );
   assert.equal(current.kind, 'a');
   assert.deepStrictEqual(await current.prepare(), OK);
   assert.deepStrictEqual(await current.authorize(request), OK);
-  current.take(b.credential);
+  current.take(credentialFromDestination(b.credential));
   assert.equal(current.kind, 'b');
   assert.equal(current.inForce, b.credential);
   assert.deepStrictEqual(await current.authorize(request), OK);
@@ -75,7 +78,9 @@ it("hands on the credential's refusal as it came", async () => {
     at: 'request',
   } as never);
   const a = recording('a', { authorize: () => ({ ok: false, refusal }) });
-  const current = new CurrentCredential(a.credential);
+  const current = new CurrentCredential(
+    credentialFromDestination(a.credential),
+  );
   const outcome = await current.authorize(request);
   assert.equal(outcome.ok, false);
   assert.equal(outcome.ok === false && outcome.refusal, refusal);
@@ -87,7 +92,9 @@ it('a credential that throws: a refusal, never a rejection', async () => {
       throw new Error('secret-bearing text');
     },
   });
-  const current = new CurrentCredential(a.credential);
+  const current = new CurrentCredential(
+    credentialFromDestination(a.credential),
+  );
   const outcome = await current.authorize(request);
   assert.equal(outcome.ok, false);
   assert.ok(!JSON.stringify(outcome).includes('secret-bearing text'));
@@ -102,8 +109,10 @@ it('a credential whose prepare refuses: the request is not authorized, and prepa
   const b = recording('b', {
     prepare: () => (refuse ? { ok: false, refusal } : OK),
   });
-  const current = new CurrentCredential(recording('a').credential);
-  current.take(b.credential);
+  const current = new CurrentCredential(
+    credentialFromDestination(recording('a').credential),
+  );
+  current.take(credentialFromDestination(b.credential));
   assert.equal((await current.authorize(request)).ok, false);
   refuse = false;
   assert.deepStrictEqual(await current.authorize(request), OK);

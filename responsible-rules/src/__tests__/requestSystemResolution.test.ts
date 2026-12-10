@@ -5,11 +5,13 @@
  * connection points at, resolved inside the library, per request, keyed by the
  * connection so nothing leaks between users.
  */
+
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import type { AdtClientOnPrem } from '@mcp-abap-adt/adt-clients';
 import { mockModuleExports } from '../../../src/__tests__/helpers/moduleMock';
+import { credentialFromDestination } from '../../../src/lib/credentialSources';
 
 type Options = ConstructorParameters<typeof AdtClientOnPrem>[2];
 
@@ -117,7 +119,10 @@ function built(
   const stated = process.env.SAP_SYSTEM_TYPE;
   process.env.SAP_SYSTEM_TYPE = kind;
   try {
-    return createAbapConnection(settings as SapConfig, credential);
+    return createAbapConnection(
+      settings as SapConfig,
+      credentialFromDestination(credential),
+    );
   } finally {
     if (stated === undefined) delete process.env.SAP_SYSTEM_TYPE;
     else process.env.SAP_SYSTEM_TYPE = stated;

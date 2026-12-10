@@ -21,6 +21,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { SearchHandlersGroup } from '../../../lib/handlers/groups/SearchHandlersGroup';
 import type {
   HandlerContext,
@@ -46,7 +47,9 @@ afterEach(() => {
 function builtFor(kind: 'onprem' | 'cloud') {
   const connection = createAbapConnection(
     { url: 'https://system.example.invalid', client: '100', authType: 'basic' },
-    new BasicAuthProvider('KIND_USER', 'kind-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('KIND_USER', 'kind-password'),
+    ),
     null,
     undefined,
     undefined,

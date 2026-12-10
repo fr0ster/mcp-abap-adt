@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import * as z from 'zod';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { assertThrows } from '../../helpers/assertions';
 /**
  * A plain registration (`registry.registerAllTools(mcpServer)` on an SDK
@@ -696,7 +697,9 @@ describe('a long read on the plain path', () => {
       process.env.SAP_SYSTEM_TYPE = 'onprem';
       const connection = createAbapConnection(
         { url: standIn.url, client: '100', authType: 'basic' },
-        new BasicAuthProvider('LONG_USER', 'long-password'),
+        credentialFromDestination(
+          new BasicAuthProvider('LONG_USER', 'long-password'),
+        ),
       );
       await connection.connect();
       const before = standIn.requests.length;

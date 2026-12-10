@@ -21,9 +21,9 @@ import type {
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { ServerRefusal, systemTypeConflictWords } from './auth/serverRefusal';
 import { carryConnectionKind } from './connectionKind';
+import type { SourcedCredential } from './credentialSources';
 import { asciiLower } from './plainText';
 import {
   type AbapSystemKind,
@@ -402,7 +402,7 @@ export interface ConnectionRecord {
    * is built for this kind, never for what `SAP_SYSTEM_TYPE` says later.
    */
   kind: AbapSystemKind;
-  credential: IAuthProvider;
+  credential: SourcedCredential;
   logger?: ILogger | null | undefined;
 }
 
@@ -511,7 +511,12 @@ export const CLOUD_OVER_RFC_WORDS =
 
 export function createAbapConnection(
   settings: SapConfig,
-  credential: IAuthProvider,
+  /**
+   * The credential the connection presents, from one of the three sources
+   * (`credentialSources.ts`): a credential built anywhere else does not
+   * compile here.
+   */
+  sourcedCredential: SourcedCredential,
   logger?: ILogger | null | undefined,
   sessionId?: string,
   /**
@@ -533,6 +538,7 @@ export function createAbapConnection(
   // choice is this server's, made from the settings as before; the connector
   // and its transport are connection's (connection 16). Each spec's `config`
   // is built inside the branch that narrowed the settings' wire.
+  const credential = sourcedCredential.provider;
   const sessionPart = sessionId !== undefined ? { sessionId } : {};
   const resumed = session !== undefined ? { session } : {};
   const built = ((): CreatedConnection => {
@@ -594,7 +600,7 @@ export function createAbapConnection(
   withDecodedBodies(built);
   records.set(built, {
     settings,
-    credential,
+    credential: sourcedCredential,
     logger,
     kind,
   });

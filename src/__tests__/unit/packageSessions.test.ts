@@ -3,6 +3,7 @@
  * instance buffer — on premise, 2026-09-26/27). A create over RFC and every lock
  * chain, on either transport, run in sessions of their own.
  */
+
 import assert from 'node:assert/strict';
 import {
   afterEach,
@@ -17,6 +18,7 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { latch } from '../../lib/activeTools';
 import { ClosedInstanceRefusal } from '../../lib/auth/failures';
 import * as connectionFactory from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { isOwnedBy, runAsOwner } from '../../lib/ownedConnections';
 import {
   acquireFreshConnection,
@@ -187,7 +189,10 @@ describe('openFreshConnection', () => {
     };
     process.env.SAP_SYSTEM_TYPE = 'onprem';
     useRealFactory = true;
-    const original = createAbapConnection(settings, credential) as any;
+    const original = createAbapConnection(
+      settings,
+      credentialFromDestination(credential),
+    ) as any;
     const connect = t.mock.method(
       Object.getPrototypeOf(Object.getPrototypeOf(original)),
       'connect',
@@ -213,7 +218,7 @@ describe('openFreshConnection', () => {
         client: '000',
         authType: 'basic' as const,
       },
-      new BasicAuthProvider('user', 'secret'),
+      credentialFromDestination(new BasicAuthProvider('user', 'secret')),
     ) as any;
     /** The prototype that owns `name`, on the connection's chain. */
     const ownerOf = (name: string) => {

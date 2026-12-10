@@ -692,7 +692,7 @@ describe('Debugger handlers (integration)', () => {
     // Guarded: a refusal of the second user's credential stops the run too.
     const conn = guardedTestConnection(
       settings,
-      credentialFromSapConfig(settings),
+      credentialFromSapConfig(settings).provider,
       { logger: null },
     );
     await conn.connect();

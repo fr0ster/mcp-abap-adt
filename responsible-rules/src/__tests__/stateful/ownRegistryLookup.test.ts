@@ -28,6 +28,7 @@ import {
   silent,
 } from '../../../../src/__tests__/unit/backgroundRuns/harness';
 import { createAbapConnection } from '../../../../src/lib/connectionFactory';
+import { credentialFromDestination } from '../../../../src/lib/credentialSources';
 import type { IHandlersRegistry } from '../../../../src/lib/handlers/interfaces';
 import { getStatedSystemContext } from '../../../../src/lib/systemContext';
 import { EmbeddableMcpServer, StandServer } from '../helpers/withRules';
@@ -116,7 +117,10 @@ async function builtInstance(standIn: AdtStandIn, seen: Seen) {
 
 /** An embedder's instance on its own injected connection. */
 async function embedderInstance(standIn: AdtStandIn, seen: Seen) {
-  const connection = createAbapConnection(settings(standIn), credential());
+  const connection = createAbapConnection(
+    settings(standIn),
+    credentialFromDestination(credential()),
+  );
   await connection.connect();
   const server = new EmbeddableMcpServer({
     connection: connection as never,

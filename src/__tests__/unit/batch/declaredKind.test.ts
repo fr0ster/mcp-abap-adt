@@ -26,6 +26,7 @@ import {
   createAbapConnection,
   systemKindOf,
 } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { declareSystemKind, stateSystemKind } from '../../../lib/systemKind';
 import {
   type AdtStandIn,
@@ -111,7 +112,9 @@ beforeEach(async () => {
   // plain connection over it, whose kind is the declaration's alone.
   inner = createAbapConnection(
     { url: stand.url, client: '100', authType: 'basic', username: 'KIND_USER' },
-    new BasicAuthProvider('KIND_USER', 'kind-password'),
+    credentialFromDestination(
+      new BasicAuthProvider('KIND_USER', 'kind-password'),
+    ),
     undefined,
     undefined,
     undefined,

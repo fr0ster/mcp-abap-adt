@@ -89,7 +89,10 @@ import { handleDebugStartListener } from '../../../handlers/debugger/debug/handl
 import { handleDebugStop } from '../../../handlers/debugger/debug/handleDebugStop';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import { createAbapConnection } from '../../../lib/connectionFactory';
-import { credentialFromSapConfig } from '../../../lib/credentialSources';
+import {
+  credentialFromDestination,
+  credentialFromSapConfig,
+} from '../../../lib/credentialSources';
 import { AmdpSession } from '../../../lib/debugger/AmdpSession';
 import { outOfFlowHandler } from '../../../lib/debugger/access';
 import { DebuggerInstance } from '../../../lib/debugger/DebuggerInstance';
@@ -292,7 +295,7 @@ async function basicTarget(
   }
   return {
     settings,
-    real: credentialFromSapConfig(settings),
+    real: credentialFromSapConfig(settings).provider,
     username: settings.username,
   };
 }
@@ -318,7 +321,7 @@ async function logOffFromOutside(
 ): Promise<string> {
   const outside = createAbapConnection(
     settings,
-    real,
+    credentialFromDestination(real),
     null,
     undefined,
     cookies,
@@ -337,7 +340,11 @@ async function logOnOnce(
   settings: SapConfig,
   real: IAuthProvider,
 ): Promise<string> {
-  const connection = createAbapConnection(settings, real, null);
+  const connection = createAbapConnection(
+    settings,
+    credentialFromDestination(real),
+    null,
+  );
   try {
     await connection.connect();
     await readSystemInformation(connection);
@@ -354,8 +361,16 @@ async function logOnOnce(
 async function logoffAfterRefusalOn(kind: Kind): Promise<void> {
   const { settings, real, username } = await basicTarget(kind);
   const credential = new SwitchableCredential(real, username);
-  const live = createAbapConnection(settings, credential, null);
-  const refused = createAbapConnection(settings, credential, null);
+  const live = createAbapConnection(
+    settings,
+    credentialFromDestination(credential),
+    null,
+  );
+  const refused = createAbapConnection(
+    settings,
+    credentialFromDestination(credential),
+    null,
+  );
   let failure: unknown;
   try {
     await live.connect();
@@ -505,7 +520,11 @@ async function secondStopListenerOn(kind: Kind, testCase: any): Promise<void> {
   const credential = new SwitchableCredential(real, username);
   const logger = createTestLogger('refusal-follow-ups-debugger');
 
-  const base = createAbapConnection(settings, credential, null);
+  const base = createAbapConnection(
+    settings,
+    credentialFromDestination(credential),
+    null,
+  );
   const observer = new Observer();
   const live = liveDebugPorts();
   const state = new InstanceState({ logger: stderrStateLogger });

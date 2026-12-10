@@ -146,7 +146,8 @@
                   "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
-                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "@mcp-abap-adt/auth-providers": "A credential is built only by its sources: src/lib/credentialSources.ts, src/lib/auth and the broker's handlers (server-runtime/src/stdio/auth); the connection factory takes only their SourcedCredential."
                 }
               }
             }
@@ -205,7 +206,8 @@
                   "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
-                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "@mcp-abap-adt/auth-providers": "A credential is built only by its sources: src/lib/credentialSources.ts, src/lib/auth and the broker's handlers (server-runtime/src/stdio/auth); the connection factory takes only their SourcedCredential."
                 },
                 "patterns": [
                   {
@@ -269,7 +271,8 @@
                   "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
-                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "@mcp-abap-adt/auth-providers": "A credential is built only by its sources: src/lib/credentialSources.ts, src/lib/auth and the broker's handlers (server-runtime/src/stdio/auth); the connection factory takes only their SourcedCredential."
                 }
               }
             }
@@ -289,7 +292,8 @@
                   "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
-                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "@mcp-abap-adt/auth-providers": "A credential is built only by its sources: src/lib/credentialSources.ts, src/lib/auth and the broker's handlers (server-runtime/src/stdio/auth); the connection factory takes only their SourcedCredential."
                 },
                 "patterns": [
                   {
@@ -324,7 +328,8 @@
                   "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
                   "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
-                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "@mcp-abap-adt/auth-providers": "A credential is built only by its sources: src/lib/credentialSources.ts, src/lib/auth and the broker's handlers (server-runtime/src/stdio/auth); the connection factory takes only their SourcedCredential."
                 },
                 "patterns": [
                   {
@@ -395,6 +400,44 @@
                     "message": "No MCP SDK Client on a live path: it arms a 60 s request timer on every call. Speak MCP through McpSession (testers/hardMode.ts)."
                   }
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/lib/credentialSources.ts",
+        "src/lib/auth/**",
+        "server-runtime/src/stdio/auth/**",
+        "!**/__tests__/**",
+        "!**/__fixtures__/**",
+        "!**/*.d.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/detail/complete",
+                      "**/detail/complete.js",
+                      "**/detail/tsvCells",
+                      "**/detail/tsvCells.js"
+                    ],
+                    "message": "Terse text is written by the listing writers of src/lib/detail alone: the line renderer and the cell escapes stay inside it."
+                  }
+                ]
               }
             }
           }

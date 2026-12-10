@@ -72,7 +72,7 @@ mock.method(
   'credentialFromHeaders',
   (headers: Record<string, string>) => {
     const built = realCredentialFromHeaders(headers);
-    return { ...built, credential: gated(built.credential) };
+    return { ...built, credential: gated(built.credential.provider) };
   },
 );
 

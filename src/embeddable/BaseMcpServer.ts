@@ -120,6 +120,7 @@ import {
   withSystemKindOf,
 } from '../lib/connectionFactory.js';
 import { isRfcConnection, requestsInFlightOf } from '../lib/connectionKind.js';
+import { heldCredential } from '../lib/credentialSources.js';
 import {
   createDebuggerInstance,
   type DebuggerInstance,
@@ -2162,7 +2163,7 @@ export abstract class BaseMcpServer extends McpServer {
   ): BuiltConnection {
     const credential = resolved.credential;
     const destination: Destination = {
-      credential,
+      credential: credential.provider,
       target: targetOf(resolved.settings),
       user: resolved.settings.username ?? resolved.systemContext?.login,
       responsible: resolved.systemContext?.responsible,
@@ -2171,7 +2172,10 @@ export abstract class BaseMcpServer extends McpServer {
     // call puts another in force (`getConnection`).
     const current = new CurrentCredential(credential);
     const connecting = (async () => {
-      const connection = await birth({ ...resolved, credential: current });
+      const connection = await birth({
+        ...resolved,
+        credential: heldCredential(current),
+      });
       this.destinationOf.set(connection, destination);
       this.systemContexts.set(connection, resolved.systemContext);
       try {

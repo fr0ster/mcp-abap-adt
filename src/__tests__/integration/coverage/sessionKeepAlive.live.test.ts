@@ -20,6 +20,7 @@
  * answered `2xx`, and the call after the pause succeeds. An RFC connection
  * carries no session cookie, so there the session is not compared.
  */
+
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type {
@@ -31,6 +32,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { isRfcConnection } from '../../../lib/connectionKind';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import type {
   HandlerEntry,
   IHandlerGroup,
@@ -158,7 +160,7 @@ class KeepAliveServer extends BaseMcpServer {
       source: {
         resolve: async () => ({
           settings: destination.settings,
-          credential: destination.credential,
+          credential: credentialFromDestination(destination.credential),
         }),
       },
     });

@@ -34,6 +34,7 @@ import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import type { IHttpApplication } from '../../../embeddable/IHttpApplication';
 import { activeTools } from '../../../lib/activeTools';
 import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { LongSessionHandlersGroup } from '../../../lib/handlers/groups/LongSessionHandlersGroup';
 import type {
   HandlerContext,
@@ -217,7 +218,9 @@ const SERVERS: Record<string, (runs: Runs) => Promise<Served>> = {
   embedded: async (runs) => {
     const connection = createAbapConnection(
       settings(),
-      new BasicAuthProvider('CANCEL_USER', 'cancel-password'),
+      credentialFromDestination(
+        new BasicAuthProvider('CANCEL_USER', 'cancel-password'),
+      ),
     );
     // A consumer's connection comes connected.
     await connection.connect();

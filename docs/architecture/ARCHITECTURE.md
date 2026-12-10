@@ -249,7 +249,7 @@ fills (`src/embeddable/ConnectionContext.ts`):
 
 ```ts
 interface ConnectionSource {
-  resolve(signal: AbortSignal): Promise<{ settings: SapConfig; credential: IAuthProvider; systemContext? }>;
+  resolve(signal: AbortSignal): Promise<{ settings: SapConfig; credential: SourcedCredential; systemContext? }>;
 }
 type Source =
   | { kind: 'built'; source: ConnectionSource }        // core: a destination; http, sse: the headers

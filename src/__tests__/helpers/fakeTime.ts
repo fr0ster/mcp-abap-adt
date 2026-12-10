@@ -11,8 +11,8 @@
  * `process.nextTick` and `queueMicrotask` cannot be faked by `mock.timers`:
  * they stay real. The count is kept by wrapping the faked globals; a timer
  * made through an import of `node:timers` is faked by `mock.timers` but not
- * counted — no production source imports it, and
- * `unit/testHelpers/noTimersImport.test.ts` keeps it so.
+ * counted — no production source imports it, and Biome's
+ * `noRestrictedImports` (`biome.json`) keeps it so.
  *
  * Two limits, harmless today: `advanceTimersByTimeAsync(ms)` steps by 1 ms
  * while the step is below `ms`, so a non-integer `ms` is advanced to the next

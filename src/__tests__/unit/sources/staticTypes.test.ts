@@ -113,10 +113,33 @@ describe("production sources' Biome rules", () => {
     assert.deepEqual(biomeAssertionExemptions().sort(), [...tests].sort());
   });
 
+  /**
+   * The directories of hand-run code beside them, found on disk: the root's
+   * `tools`, and each package's `bin` and `tools` — production code too
+   * (CODE_GATES.md), linted for the production rules (`biome.json`'s
+   * hand-run override: no formatter, no recommended set).
+   */
+  const handRun = [
+    'tools',
+    ...fs
+      .readdirSync(REPO, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          entry.name !== 'node_modules' &&
+          fs.existsSync(path.join(REPO, entry.name, 'package.json')),
+      )
+      .flatMap((entry) =>
+        ['bin', 'tools']
+          .map((dir) => `${entry.name}/${dir}`)
+          .filter((dir) => fs.existsSync(path.join(REPO, dir))),
+      ),
+  ];
+
   for (const script of ['lint', 'lint:check', 'build']) {
     it(`the root ${script} runs Biome over every production directory`, () => {
-      // Its directories are exactly the production directories; every other
-      // entry names a file that exists (the node:test tools, D27).
+      // Its directories are exactly the production directories and those of
+      // hand-run code; every other entry names a file that exists.
       const paths = biomeCheckPaths(script);
       const isDirectory = (entry: string): boolean => {
         const at = path.join(REPO, entry);
@@ -124,7 +147,7 @@ describe("production sources' Biome rules", () => {
       };
       assert.deepEqual(
         paths.filter(isDirectory).sort(),
-        [...directories].sort(),
+        [...directories, ...handRun].sort(),
       );
       const files = paths.filter((entry) => !isDirectory(entry));
       assert.deepEqual(

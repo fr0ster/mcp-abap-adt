@@ -1,0 +1,15 @@
+// src/lib/utils.ts names McpError only in its compatibility re-export,
+// `export { …, McpError } from '@modelcontextprotocol/sdk/types.js'` (#155).
+language js
+
+or {
+  JsReferenceIdentifier(),
+  JsLiteralExportName(),
+  JsIdentifierBinding(),
+  JsName(),
+  TsReferenceType()
+} as $name where {
+  $name <: "McpError",
+  not $name <: within JsExportNamedFromClause(),
+  register_diagnostic(span=$name, message="src/lib/utils.ts names McpError only in its `export … from` re-export (#155).")
+}

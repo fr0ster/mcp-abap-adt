@@ -1,0 +1,14 @@
+// skipRunningTest marks the running case skipped: a hook has no case to
+// mark, so it is never called in `before`, `after`, `beforeEach` or
+// `afterEach` (D27).
+language js
+
+`skipRunningTest($...)` as $skip where {
+  $skip <: within or {
+    `before($...)`,
+    `after($...)`,
+    `beforeEach($...)`,
+    `afterEach($...)`
+  },
+  register_diagnostic(span=$skip, message="skipRunningTest in a hook: there is no case to mark; skip in the case itself.")
+}

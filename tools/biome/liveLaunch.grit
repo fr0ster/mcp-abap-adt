@@ -1,0 +1,15 @@
+// Every server a live test launches is launched guarded (plan C2 step 4a):
+// only testers/hardMode.ts, left out of this plugin's override, reaches the
+// launcher's unguarded primitive `startChild`. The modules that spawn or
+// speak MCP unguarded are noRestrictedImports' in the same override.
+language js
+
+or {
+  JsReferenceIdentifier(),
+  JsLiteralExportName(),
+  JsIdentifierBinding(),
+  JsName()
+} as $name where {
+  $name <: "startChild",
+  register_diagnostic(span=$name, message="A live test launches a server only through testers/hardMode.ts's guarded launches, never its startChild.")
+}

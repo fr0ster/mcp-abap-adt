@@ -25,7 +25,7 @@ against a `?: T`.
 | `any` | the `any` type anywhere a type is written, JSDoc's `*` and `?` in JavaScript too | `staticTypes.test.ts`; Biome `noExplicitAny`, `noImplicitAnyLet`; `noImplicitAny` |
 | `!` | a non-null assertion (`x!`) and a definite assignment (`let x!: T`, `field!: T`) | `staticTypes.test.ts` |
 | Suppression | `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `biome-ignore` in any comment | `staticTypes.test.ts` |
-| Regex | a regex literal, any reference to `RegExp`, `match` / `matchAll` / `search` on a string, called or taken off it (`call`, `bind`, `String.prototype`, destructuring) | `noRegexOverInput.test.ts` |
+| Regex | a regex literal and any reference to `RegExp` (a call, a `new`, an alias, a type, `globalThis.RegExp` / `['RegExp']`); `match` / `matchAll` / `search` on a string, called or taken off it (`call`, `bind`, `String.prototype`, destructuring) | Biome `noRestrictedGlobals` and `tools/biome/regex.grit`; the string half needs types: `noRegexOverInput.test.ts` |
 | `any` value | an expression the checker types `any` that is not handed on whole into a slot declared `unknown` or `any`, outside the boundaries | `unknownSweep.test.ts` (no lint rule or compiler option sees it) |
 
 - **The scans read syntax trees, never text** (`src/__tests__/unit/sources/helpers/typeEscapeScan.ts`,
@@ -80,8 +80,28 @@ against a `?: T`.
   contract, its wire or parse answer, or made generic — never by widening a list.
 - **Text is read with plain string code** (`src/lib/plainText.ts`), never a regex.
 - **Biome** (`biome.json`) turns the three rules on as errors for production, with no override.
-  `lint:check`, `lint` and the build's check name the same directories, which
-  `staticTypes.test.ts` checks against the production directories found on disk.
+  `lint:check`, `lint` and the build's check name the same directories — every production
+  directory, and the hand-run code of the root's `tools` and each package's `bin` and `tools`,
+  which Biome lints for the production rules alone (no formatter, no recommended set) —
+  which `unit/sources/staticTypes.test.ts` checks against the directories found on disk.
+
+## Source rules in Biome
+
+Rules about what a source imports or writes, each an error in `npm run lint:check` and the
+build, read from the syntax tree — `noRestrictedImports` per directory, `noRestrictedGlobals`,
+and the GritQL plugins under `tools/biome/` — never from a pattern over text:
+
+| Rule | Refused | Where |
+|---|---|---|
+| No timers module | an import, `require` or `import()` of `timers`, `node:timers` or their `/promises` forms (the fake-time helper counts only the globals it wraps) | production |
+| Listing writers | an import of `detail/complete` or `detail/tsvCells` from outside `src/lib/detail` (terse text is written by the listing writers alone) | `src`, `compact-readonly-entries`, `compact-modify`, `server-runtime` |
+| Minified answers | `JSON.stringify` with a third argument (`indentedStringify.grit`) | production but `scripts/list-tools.ts` and the two hand-run explorers in `tools/` |
+| `McpError` | the identifier anywhere (`mcpError.grit`); in `src/lib/utils.ts` anywhere but its `export … from` re-export (`mcpErrorReexportOnly.grit`) | `src` production, `src/lib/prompts/refusals.ts` aside |
+| Prompts read no deny entry | an import of `src/lib/access` | `src/lib/prompts` |
+| The client contract | an import of anything but `@mcp-abap-adt/interfaces-adt` (#216) | `src/lib/adtClientContract.ts` |
+| Live launches | `child_process`, the MCP SDK client module, `StdioClientTransport`, `startChild` (`liveLaunch.grit`) | `src/__tests__/integration`, `admin`, `testers/hardMode.ts` aside |
+| No SDK `Client` | an import of the SDK's `Client` (it arms a request timer) | `testers/hardMode.ts`, `helpers/pinServer.ts` |
+| Live skips | a `testSkip` call or a string saying it skips (`liveSkipLogged.grit`), `skipRunningTest` in a hook (`liveSkipInHook.grit`) | `src/__tests__/integration`, `admin`; `helpers/runningTest.ts` aside for the first |
 
 ## The test infrastructure: no `any`
 

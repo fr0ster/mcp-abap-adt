@@ -424,7 +424,8 @@ export interface Child {
  * Starts `script` with `args` under this Node, its stdio piped, its stdout
  * and stderr captured. Exported for the launcher's own fake-child tests
  * only: an integration test reaches a server through a guarded launch
- * (`launchSites.test.ts` keeps it so).
+ * (`biome.json`'s `noRestrictedImports` and `tools/biome/liveLaunch.grit`
+ * keep it so).
  */
 export function startChild(
   script: string,

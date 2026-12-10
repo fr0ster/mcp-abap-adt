@@ -4,12 +4,11 @@
  * whose registry is `withoutDenied`'s), the server started as a launcher
  * starts it on `onprem`, and the listing, the completion and the answer
  * read over a client. The prompt module reads no deny entry: nothing under
- * `src/lib/prompts/` imports from `src/lib/access/`.
+ * `src/lib/prompts/` imports from `src/lib/access/` (Biome's
+ * `noRestrictedImports`, `biome.json`).
  */
 
 import assert from 'node:assert/strict';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { after, before, describe, it, mock } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -29,7 +28,6 @@ import {
   restrictedStart,
   type ToolSet,
 } from '../../../lib/toolSet';
-import { repositoryRoot } from '../../helpers/repoRoot';
 
 /** A client of `set`'s stdio server on `onprem`, `denied` applied as a launcher applies it. */
 async function clientOf(
@@ -233,35 +231,4 @@ describe('test 4: the deny list, through the listed tools', () => {
       );
     });
   }
-
-  it('nothing under src/lib/prompts/ imports from src/lib/access/', () => {
-    const directory = path.join(
-      repositoryRoot(__dirname),
-      'src',
-      'lib',
-      'prompts',
-    );
-    const files = fs
-      .readdirSync(directory)
-      .filter((file) => file.endsWith('.ts'));
-    assert.ok(files.length > 5);
-    for (const file of files) {
-      const text = fs.readFileSync(path.join(directory, file), 'utf8');
-      // Every import names its module in quotes: none names a path
-      // through access/.
-      const importLines = text
-        .split('\n')
-        .filter(
-          (line) =>
-            line.startsWith('import ') ||
-            line.startsWith('export ') ||
-            line.trimStart().startsWith('} from '),
-        );
-      assert.deepEqual(
-        importLines.filter((line) => line.includes('/access/')),
-        [],
-        file,
-      );
-    }
-  });
 });

@@ -1,0 +1,15 @@
+// No regular expression in production code (CODE_GATES.md, "Regex"): a
+// regex literal, and `RegExp` reached through `globalThis` by a member or a
+// string key. A plain `RegExp` reference — a call, a `new`, an alias, a
+// type — is `noRestrictedGlobals`'; a string's `match` / `matchAll` /
+// `search` needs the checker's types and stays in `noRegexOverInput`.
+language js
+
+or {
+  JsRegexLiteralExpression(),
+  `globalThis.RegExp`,
+  `globalThis['RegExp']`,
+  `globalThis["RegExp"]`
+} as $regex where {
+  register_diagnostic(span=$regex, message="No regular expression in production code: read text with plain string code (src/lib/plainText.ts).")
+}

@@ -2,8 +2,9 @@
  * The no-regular-expression scan over the repository, a source check (`npm
  * run check:sources`; the fixtures: `unit/sources/noRegexOverInput.test.ts`):
  * every production source of every package, listed in this process from what is on disk (`repoFiles.ts`: untracked
- * files included, its skipped directories left out), holds no regular
- * expression.
+ * files included, its skipped directories left out), compiles no string to
+ * a regular expression: no `match` / `matchAll` / `search` on a string. A
+ * regex literal and any `RegExp` reference are Biome's (`biome.json`).
  */
 
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ import {
   regexSitesIn,
 } from '../unit/sources/helpers/regexScan';
 
-describe('no regular expression in production code', () => {
+describe('no string compiled to a regular expression in production code', () => {
   it('scans src, scripts, tools and every package, outside tests and fixtures', () => {
     const files = productionSources();
     const roots = new Set(files.map((file) => file.split('/')[0]));

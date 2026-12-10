@@ -9,6 +9,7 @@
     "includes": [
       "**",
       "!!**/dist",
+      "!tools/**/*.json",
       "!src/__tests__/unit/sources/__fixtures__",
       "!src/__tests__/unit/coverage/__fixtures__/coverage",
       "!scripts/**/__fixtures__",
@@ -62,7 +63,27 @@
         "tests/fixtures/tools/listed-prompts.json",
         "tests/fixtures/tools/prompt-texts.json"
       ],
-      "formatter": { "enabled": false }
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
+      "includes": ["tools/*.js", "*/bin/**", "compact/tools/**"],
+      "formatter": {
+        "enabled": false
+      },
+      "assist": {
+        "enabled": false
+      },
+      "linter": {
+        "rules": {
+          "recommended": false,
+          "correctness": {
+            "noUnusedVariables": "off",
+            "noUnusedImports": "off"
+          }
+        }
+      }
     },
     {
       "includes": ["**/__tests__/**", "**/*.test.ts", "**/*.spec.ts"],
@@ -94,6 +115,270 @@
           "suspicious": {
             "noExplicitAny": "error",
             "noImplicitAnyLet": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**",
+        "!**/__tests__/**",
+        "!**/__fixtures__/**",
+        "!**/__typechecks__/**",
+        "!**/*.test.ts",
+        "!**/*.spec.ts",
+        "!**/*.typecheck.ts",
+        "!**/*.d.ts",
+        "!**/docs/**"
+      ],
+      "plugins": ["./tools/biome/regex.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "RegExp": "No regular expression in production code: read text with plain string code (src/lib/plainText.ts)."
+                }
+              }
+            },
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**",
+        "!**/__tests__/**",
+        "!**/__fixtures__/**",
+        "!**/__typechecks__/**",
+        "!**/*.test.ts",
+        "!**/*.spec.ts",
+        "!**/*.typecheck.ts",
+        "!**/*.d.ts",
+        "!**/docs/**",
+        "!scripts/list-tools.ts",
+        "!tools/debug-runtime-explorer.js",
+        "!tools/runtime-profiling-dumps-explorer.js"
+      ],
+      "plugins": ["./tools/biome/indentedStringify.grit"]
+    },
+    {
+      "includes": [
+        "src/**",
+        "!**/__tests__/**",
+        "!**/__fixtures__/**",
+        "!**/__typechecks__/**",
+        "!**/*.test.ts",
+        "!**/*.spec.ts",
+        "!**/*.typecheck.ts",
+        "!**/*.d.ts",
+        "!**/docs/**",
+        "!src/lib/utils.ts",
+        "!src/lib/prompts/refusals.ts"
+      ],
+      "plugins": ["./tools/biome/mcpError.grit"]
+    },
+    {
+      "includes": ["src/lib/utils.ts"],
+      "plugins": ["./tools/biome/mcpErrorReexportOnly.grit"]
+    },
+    {
+      "includes": [
+        "src/**",
+        "compact-readonly-entries/src/**",
+        "compact-modify/src/**",
+        "server-runtime/src/**",
+        "!**/__tests__/**",
+        "!**/__fixtures__/**",
+        "!**/__typechecks__/**",
+        "!**/*.test.ts",
+        "!**/*.spec.ts",
+        "!**/*.typecheck.ts",
+        "!**/*.d.ts",
+        "!**/docs/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/detail/complete",
+                      "**/detail/complete.js",
+                      "**/detail/tsvCells",
+                      "**/detail/tsvCells.js"
+                    ],
+                    "message": "Terse text is written by the listing writers of src/lib/detail alone: the line renderer and the cell escapes stay inside it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/lib/detail/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/lib/prompts/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/detail/complete",
+                      "**/detail/complete.js",
+                      "**/detail/tsvCells",
+                      "**/detail/tsvCells.js"
+                    ],
+                    "message": "Terse text is written by the listing writers of src/lib/detail alone: the line renderer and the cell escapes stay inside it."
+                  },
+                  {
+                    "group": ["**/access", "**/access.js", "**/access/**"],
+                    "message": "The prompts read no deny entry: nothing under src/lib/prompts imports src/lib/access (the deny list reaches them through the listed tools)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/lib/adtClientContract.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer.",
+                  "node:timers/promises": "No timers module: the fake-time helper counts only the globals it wraps (helpers/fakeTime.ts); use the global timer."
+                },
+                "patterns": [
+                  {
+                    "group": ["**", "!@mcp-abap-adt/interfaces-adt"],
+                    "message": "The server's client contract is composed from @mcp-abap-adt/interfaces-adt alone (#216): never the implementation, @mcp-abap-adt/adt-clients."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/__tests__/integration/**", "src/__tests__/admin/**"],
+      "plugins": ["./tools/biome/liveSkipInHook.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "child_process": "A live test launches a server only through testers/hardMode.ts's guarded launches.",
+                  "node:child_process": "A live test launches a server only through testers/hardMode.ts's guarded launches.",
+                  "@modelcontextprotocol/sdk/client/index.js": "A live test speaks MCP only through testers/hardMode.ts (McpSession): the SDK Client arms a request timer.",
+                  "@modelcontextprotocol/sdk/client/stdio.js": {
+                    "importNames": ["StdioClientTransport"],
+                    "message": "A live test launches a server only through testers/hardMode.ts's guarded launches."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/__tests__/integration/**",
+        "src/__tests__/admin/**",
+        "!src/__tests__/integration/helpers/runningTest.ts"
+      ],
+      "plugins": ["./tools/biome/liveSkipLogged.grit"]
+    },
+    {
+      "includes": [
+        "src/__tests__/integration/**",
+        "src/__tests__/admin/**",
+        "!src/__tests__/integration/helpers/testers/hardMode.ts"
+      ],
+      "plugins": ["./tools/biome/liveLaunch.grit"]
+    },
+    {
+      "includes": [
+        "src/__tests__/integration/helpers/testers/hardMode.ts",
+        "src/__tests__/helpers/pinServer.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@modelcontextprotocol/sdk/client/index.js": {
+                    "importNames": ["Client"],
+                    "message": "No MCP SDK Client on a live path: it arms a 60 s request timer on every call. Speak MCP through McpSession (testers/hardMode.ts)."
+                  }
+                }
+              }
+            }
           }
         }
       }

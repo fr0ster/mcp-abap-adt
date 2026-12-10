@@ -25,6 +25,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { REPO } from './helpers/failureScan';
+import { productionSources } from './helpers/regexScan';
 import {
   type EscapeRule,
   productionDirectories,
@@ -114,10 +115,11 @@ describe("production sources' Biome rules", () => {
   });
 
   /**
-   * The directories of hand-run code beside them, found on disk: the root's
-   * `tools`, and each package's `bin` and `tools` — production code too
-   * (CODE_GATES.md), linted for the production rules (`biome.json`'s
-   * hand-run override: no formatter, no recommended set).
+   * The directories of code beside them, found on disk: the root's `tools`,
+   * and each package's `bin`, `scripts` and `tools` — production code too
+   * (CODE_GATES.md); the `.js` of `tools` and `bin` is linted for the
+   * production rules (`biome.json`'s hand-run override: no formatter, no
+   * recommended set).
    */
   const handRun = [
     'tools',
@@ -130,7 +132,7 @@ describe("production sources' Biome rules", () => {
           fs.existsSync(path.join(REPO, entry.name, 'package.json')),
       )
       .flatMap((entry) =>
-        ['bin', 'tools']
+        ['bin', 'scripts', 'tools']
           .map((dir) => `${entry.name}/${dir}`)
           .filter((dir) => fs.existsSync(path.join(REPO, dir))),
       ),
@@ -148,6 +150,18 @@ describe("production sources' Biome rules", () => {
       assert.deepEqual(
         paths.filter(isDirectory).sort(),
         [...directories, ...handRun].sort(),
+      );
+      // Every production source on disk the old scans discovered
+      // (`productionSources()`) lies under one of them, so a new directory
+      // of production code cannot be left out of the lint.
+      assert.deepEqual(
+        productionSources().filter(
+          (file) =>
+            !paths.some(
+              (entry) => file === entry || file.startsWith(`${entry}/`),
+            ),
+        ),
+        [],
       );
       const files = paths.filter((entry) => !isDirectory(entry));
       assert.deepEqual(

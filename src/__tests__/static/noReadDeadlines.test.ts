@@ -5,9 +5,10 @@
  *
  * - every `makeAdtRequest(` call in every package's `src` passes `0` — no
  *   deadline — as its timeout;
- * - no package names `makeAdtRequestWithTimeout`, `getTimeout` or
- *   `getTimeoutConfig` — removed in 19.0.0 with connection 17, which no longer
- *   exports the latter two — and none reads a `SAP_TIMEOUT_*` variable;
+ * - no package reads a `SAP_TIMEOUT_*` variable (the deadline helpers
+ *   removed in 19.0.0 — `makeAdtRequestWithTimeout`, and connection 17's
+ *   `getTimeout` and `getTimeoutConfig` — are gone: a use of one no longer
+ *   compiles, so they are not scanned for);
  * - the reads that had a deadline before hold no `setTimeout(`, no
  *   `Promise.race(` and read no `timeout` argument.
  *
@@ -55,13 +56,6 @@ const READS = [
   'src/handlers/enhancement/readonly/handleGetEnhancements.ts',
   'src/lib/search-source/sourceReader.ts',
 ];
-
-/** The deadline helpers removed in 19.0.0; no package may name them. */
-const REMOVED = new Set([
-  'makeAdtRequestWithTimeout',
-  'getTimeout',
-  'getTimeoutConfig',
-]);
 
 /** The environment variables of the removed deadlines. */
 const TIMEOUT_VARIABLE = 'SAP_TIMEOUT_';
@@ -173,12 +167,10 @@ describe('no built-in deadline on the server reads', () => {
     assert.deepStrictEqual(offending, []);
   });
 
-  it('no package names a removed deadline helper or reads SAP_TIMEOUT_*', () => {
+  it('no package reads SAP_TIMEOUT_*', () => {
     const offending = scans.flatMap(({ file, names }) =>
       names
-        .filter(
-          (n) => REMOVED.has(n.text) || n.text.startsWith(TIMEOUT_VARIABLE),
-        )
+        .filter((n) => n.text.startsWith(TIMEOUT_VARIABLE))
         .map((n) => `${file}:${n.line} ${n.text}`),
     );
     assert.deepStrictEqual(offending, []);
@@ -238,14 +230,9 @@ describe('no built-in deadline on the server reads', () => {
     assert.equal(named('setTimeout').length, 1);
     assert.equal(timeoutReads, 2);
     const flagged = names
-      .filter((n) => REMOVED.has(n.text) || n.text.startsWith(TIMEOUT_VARIABLE))
+      .filter((n) => n.text.startsWith(TIMEOUT_VARIABLE))
       .map((n) => n.text);
     // Comments name `makeAdtRequest(` only; the code names each once.
-    assert.deepStrictEqual(flagged, [
-      'makeAdtRequestWithTimeout',
-      'getTimeout',
-      'SAP_TIMEOUT_LONG',
-      'SAP_TIMEOUT_CSRF',
-    ]);
+    assert.deepStrictEqual(flagged, ['SAP_TIMEOUT_LONG', 'SAP_TIMEOUT_CSRF']);
   });
 });

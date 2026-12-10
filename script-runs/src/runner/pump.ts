@@ -247,7 +247,16 @@ export class ScriptPump {
         thrown.dispose();
         return;
       }
-      this.fail(thrown.handle);
+      // The engine's exception has read the error's `message`, `name` and
+      // `stack` already (a primitive's text as its message): the failure is
+      // built from those, so no getter of the guest's error runs twice.
+      const { message, stack } = thrown;
+      thrown.dispose();
+      this.end({
+        type: 'failed',
+        error: stack === undefined ? { message } : { message, stack },
+        log: this.log.splice(0),
+      });
       return;
     }
     this.sendNext();

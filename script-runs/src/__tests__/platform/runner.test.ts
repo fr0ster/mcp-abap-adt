@@ -443,6 +443,39 @@ describe('the script runner', () => {
     assert.equal(outcome.code, 0);
   });
 
+  it("a job's exception: its error's getters are read once", async () => {
+    const outcome = await runScript(
+      'let reads = 0;\n' +
+        'class Counted extends Error {\n' +
+        '  get message() {\n' +
+        '    reads += 1;\n' +
+        "    console.log('read message');\n" +
+        '    return `message ${reads}`;\n' +
+        '  }\n' +
+        '}\n' +
+        'queueMicrotask(() => { throw new Counted(); });\n' +
+        'await null;\n' +
+        'await null;\n' +
+        "return 'after';",
+    );
+    assert.equal(failedWith(outcome), 'message 1');
+    assert.deepEqual(outcome.end.log, ['read message']);
+  });
+
+  it("a job's primitive throw fails the run with its text", async () => {
+    const outcome = await runScript(
+      "queueMicrotask(() => { throw 'plain words'; });\n" +
+        'await null;\n' +
+        'await null;\n' +
+        "return 'after';",
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'failed',
+      error: { message: 'plain words' },
+      log: [],
+    });
+  });
+
   it("a rejection's message read by a getter that computes is the script's", async () => {
     const outcome = await runScript(
       'class Computed extends Error {\n' +

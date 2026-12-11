@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-11
+## [Unreleased] - 2026-12-12
 
 ### Added
 
@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An embedder or a hub adds `scriptOnlyActions` beside `deniedActions`, parsed with `parseScriptOnlyEntry`.
   - A `CompositeHandlersRegistry` built by hand, without the new parameter, serves no script-only tools.
   - `accessStartLine` takes the unmatched entries of both lists, `{ denied, scriptOnly }`, and the script-only counts. Its earlier call, with the deny list's unmatched entries as an array, still compiles and gives the same line.
+
+### Fixed
+
+- **The access guide no longer promises that a denied value leaves every search text.** A narrowed compact tool's search text drops only the words the search table ties to a value: the object types on the `object_type` / `target_type` tools and `HandlerSystem`'s actions. `HandlerGetData.sql` leaves the SQL words, `HandlerAbapGit.push` leaves `push`, and so do the batch, session, lock and debugger actions; a script-only value alike.
 
 ## [26.5.14] - 2026-12-10
 

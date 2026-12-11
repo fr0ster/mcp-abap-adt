@@ -277,10 +277,16 @@ does not see it and cannot call it. No call checks a deny list.
   more than one `.`, an empty part, a tool part with anything but ASCII letters and digits, a
   value with anything but ASCII letters, digits, `_` and `/`.
 - **Each entry denies exactly what it names.** A denied value is removed from the tool's
-  schema, its description and its search text; every other value stays, even one that reaches
-  the same ADT endpoint (`HandlerActivate.CLASS` leaves `BEHAVIOR_IMPLEMENTATION` and the code
-  `CLAS/OC`). An administrator who wants a whole object kind out denies every value that names
-  it.
+  schema and its description; every other value stays, even one that reaches the same ADT
+  endpoint (`HandlerActivate.CLASS` leaves `BEHAVIOR_IMPLEMENTATION` and the code `CLAS/OC`).
+  An administrator who wants a whole object kind out denies every value that names it.
+- **The search text drops only the words the search table ties to a value**
+  ([TOOL_SEARCH.md](TOOL_SEARCH.md#texts-per-system-type)): the object types the table groups
+  on the `object_type` / `target_type` tools, and `HandlerSystem`'s actions. The other compact
+  tools' search texts do not follow their narrowed values: `HandlerGetData.sql` leaves the SQL
+  words in `HandlerGetData`'s, `HandlerAbapGit.push` leaves `push`, and the same holds for the
+  batch, session, lock and debugger actions. A script-only value is left out of the model's
+  texts the same way, no more.
 - **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerActivate.CLAS/OC`
   closes the code. While any code of the tool is denied, its code arguments (`objects[].type`
   and `object_adt_type` on HandlerActivate, `object_adt_type` on HandlerGet) take codes as

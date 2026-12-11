@@ -32,7 +32,7 @@ import {
   type HandlerEntry,
   type SapEnvironment,
 } from '../../../lib/handlers/interfaces';
-import { endConnection, isOwnedBy } from '../../../lib/ownedConnections';
+import { isOwnedBy } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
 import {
@@ -663,7 +663,8 @@ describe("the exporter's run context: connections", () => {
     assert.equal(s.seen[0]?.context.heldLocks?.holds('LOCK2'), true);
     const first = r.made[0];
     assert.ok(first !== undefined);
-    await endConnection(first);
+    // SAP reports the session gone.
+    first.isConnected = () => false;
     child.call(2, 'Echo', { text: 'after' });
     assert.deepEqual(await answerTo(child, 2), text('after'));
     const seen = s.seen.at(-1);

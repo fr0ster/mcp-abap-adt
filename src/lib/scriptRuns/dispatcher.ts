@@ -425,7 +425,7 @@ export function runSessions(options: {
   const dropSpent = (entry: SessionEntry) => {
     const current = entry.connection;
     if (current === undefined || !spent(current)) return;
-    entry.heldLocks.mainSessionEnded();
+    if (!isEnded(current)) entry.heldLocks.mainSessionEnded();
     void endConnection(current);
     entry.connection = undefined;
   };

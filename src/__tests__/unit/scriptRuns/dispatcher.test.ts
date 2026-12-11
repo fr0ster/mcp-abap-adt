@@ -985,8 +985,9 @@ describe("a script run's sessions by key", () => {
     const updated = await answerOf(child, 4);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);
     assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), [main.name]);
-    // Session 0's own SAP session ends: replaced, and the lock went with it.
-    await endConnection(main);
+    // Session 0's own SAP session ends (SAP reports it gone): replaced, and
+    // the lock went with it.
+    main.isConnected = () => false;
     child.call(5, 'HandlerLock', unlock);
     const unlocked = await answerOf(child, 5);
     assert.equal(unlocked.isError, true);
@@ -1581,6 +1582,38 @@ describe("a session's turn", () => {
     }
     await turns();
     assert.equal(releases, 1);
+  });
+
+  it('a logoff the run sent itself is not SAP ending the session: the lock left is recorded not released', async () => {
+    const opened: FakeConnection[] = [];
+    const sessions = runSessions({
+      open: async () => {
+        const connection = fakeConnectionFor(`c${opened.length + 1}`);
+        opened.push(connection);
+        return connection;
+      },
+      runState: runState(),
+      systemType: undefined,
+      kindRequired: false,
+    });
+    await sessions.connect();
+    const signal = new AbortController().signal;
+    const locker = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in locker));
+    await locker.take(signal);
+    locker.heldLocks.hold('H1', 'main', async () => true);
+    locker.release();
+    const [main] = opened;
+    assert.ok(main !== undefined);
+    // The process's shutdown: its forced logoff, then the run's cleanup
+    // under the aborted signal.
+    await endConnection(main);
+    const shutdown = new AbortController();
+    shutdown.abort();
+    assert.equal(
+      await settledWithin(sessions.endSessions(shutdown.signal)),
+      false,
+    );
   });
 
   it("a session's connection still opening is logged off by that session's own end, while a locked session waits", async () => {

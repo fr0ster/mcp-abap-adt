@@ -175,18 +175,39 @@ class ExportedAbapGitHandlersGroup extends AbapGitHandlersGroup {
  * `background`, as `getHandlerEntries()` hands them out.
  */
 class ExportedRegistry extends CompositeHandlersRegistry {
+  /** What a server reads (`getHandlerGroups`); the exporter's list copied. */
+  private servedGroups: IHandlerGroup[];
+
   constructor(
-    private readonly servedGroups: BaseHandlerGroup[],
+    servedGroups: BaseHandlerGroup[],
     plainGroups: BaseHandlerGroup[],
     private readonly scriptRuns: ScriptRunConfiguration | undefined,
     filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[],
     scriptView: ScriptView<BaseHandlerGroup> | undefined,
   ) {
     super(plainGroups, true, filterImplicitGroups, scriptView);
+    this.servedGroups = [...servedGroups];
   }
 
-  override getHandlerGroups(): BaseHandlerGroup[] {
+  override getHandlerGroups(): IHandlerGroup[] {
     return [...this.servedGroups];
+  }
+
+  /**
+   * Adds the group to the served groups too, as pushed and unfiltered, as
+   * `CompositeHandlersRegistry` adds it to its own lists and script view.
+   */
+  override addHandlerGroup(group: IHandlerGroup): void {
+    super.addHandlerGroup(group);
+    this.servedGroups.push(group);
+  }
+
+  /** Removes the group from the served groups too. */
+  override removeHandlerGroup(groupName: string): void {
+    super.removeHandlerGroup(groupName);
+    this.servedGroups = this.servedGroups.filter(
+      (group) => group.getName() !== groupName,
+    );
   }
 
   /**

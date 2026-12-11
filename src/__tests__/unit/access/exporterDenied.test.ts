@@ -15,6 +15,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js';
+import * as z from 'zod';
 import {
   parseAllowedEntry,
   parseDeniedEntry,
@@ -23,14 +24,17 @@ import {
 import { SCRIPT_MODEL_CEILING } from '../../../lib/access/toolAccess';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
+import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import {
   HandlerExporter,
   type HandlerExporterOptions,
 } from '../../../lib/handlers/HandlerExporter';
-import type {
-  HandlerEntry,
-  IHandlerGroup,
+import {
+  defineTool,
+  type HandlerEntry,
+  type IHandlerGroup,
 } from '../../../lib/handlers/interfaces';
+import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import type { ExporterRunInput } from '../../../lib/scriptRuns/exporterContext';
 import * as exporterContextModule from '../../../lib/scriptRuns/exporterContext';
 import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
@@ -105,6 +109,22 @@ describe('HandlerExporter with deniedActions', () => {
  * out and registers the model view, a run started there calls on the script
  * view, and RunScript's scope is read from the script view.
  */
+/** A group of one plain tool, `Extra`, named `extra`. */
+class ExtraGroup extends BaseHandlerGroup {
+  protected groupName = 'extra';
+  constructor() {
+    super(noConnectionContext());
+  }
+  getHandlers(): HandlerEntry[] {
+    return [
+      defineTool(
+        { name: 'Extra', description: 'Extra', inputSchema: z.object({}) },
+        async () => ({ content: [{ type: 'text' as const, text: 'Extra' }] }),
+      ),
+    ];
+  }
+}
+
 describe('HandlerExporter with scriptOnlyActions', () => {
   afterEach(() => {
     resetProcessLatchForTests();
@@ -218,6 +238,24 @@ describe('HandlerExporter with scriptOnlyActions', () => {
     const plain = exporterOf(stand()).createRegistry();
     assert.equal(plain.getScriptHandlerGroups(), undefined);
     assert.equal(plain.filterImplicitScriptGroups, undefined);
+  });
+
+  it("createRegistry's add and remove reach both views", () => {
+    const registry = exporterOf(stand(), {
+      deniedActions: [parseDeniedEntry('Extra', 'test')],
+      ...SCRIPT_ONLY_GETCLASS,
+    }).createRegistry();
+    const carries = (groups: readonly IHandlerGroup[] | undefined) =>
+      (groups ?? []).some((group) =>
+        names(group.getHandlers()).includes('Extra'),
+      );
+    // Added as pushed, unfiltered: the deny of Extra does not reach it.
+    registry.addHandlerGroup(new ExtraGroup());
+    assert.equal(carries(registry.getHandlerGroups()), true);
+    assert.equal(carries(registry.getScriptHandlerGroups()), true);
+    registry.removeHandlerGroup('extra');
+    assert.equal(carries(registry.getHandlerGroups()), false);
+    assert.equal(carries(registry.getScriptHandlerGroups()), false);
   });
 
   it("RunScript's scope reads the script view", async () => {

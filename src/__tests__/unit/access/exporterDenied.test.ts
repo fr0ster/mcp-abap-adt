@@ -291,6 +291,32 @@ describe('HandlerExporter with scriptOnlyActions', () => {
     assert.deepEqual(extras(registry.getScriptHandlerGroups()), ['Extra']);
   });
 
+  it("one createRegistry's add and remove reach no other registry and none of the exporter's paths", async () => {
+    for (const options of [{}, SCRIPT_ONLY_GETCLASS]) {
+      const exporter = exporterOf(stand(), options);
+      const first = exporter.createRegistry();
+      first.addHandlerGroup(new ExtraGroup());
+      const carriesExtra = (listed: readonly string[]) =>
+        listed.includes('Extra');
+      assert.ok(
+        carriesExtra(
+          first.plainListing().tools.map((tool) => tool.definition.name),
+        ),
+      );
+      const second = exporter.createRegistry();
+      assert.equal(
+        carriesExtra(
+          second.plainListing().tools.map((tool) => tool.definition.name),
+        ),
+        false,
+      );
+      assert.equal(carriesExtra(names(exporter.getHandlerEntries())), false);
+      assert.equal(carriesExtra(await listedNames(exporter)), false);
+      first.removeHandlerGroup('extra');
+      assert.equal(carriesExtra(names(exporter.getHandlerEntries())), false);
+    }
+  });
+
   it("RunScript's scope reads the script view", async () => {
     // deny: * with every read tool allowed, every write tool script-only:
     // the model sees reads alone, a script may call the writes.

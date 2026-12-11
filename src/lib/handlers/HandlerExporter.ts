@@ -185,7 +185,9 @@ class ExportedRegistry extends CompositeHandlersRegistry {
     filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[],
     scriptView: ScriptView<IHandlerGroup> | undefined,
   ) {
-    super(plainGroups, true, filterImplicitGroups, {
+    // The plain groups copied: a group this registry adds or removes reaches
+    // no other registry and none of the exporter's own paths.
+    super([...plainGroups], true, filterImplicitGroups, {
       forModel: filterImplicitGroups,
       script: scriptView,
     });

@@ -254,6 +254,18 @@ The discovery script of the script library (a separate package task) writes, thr
    `<TYPE> <OBJECT>` for an object and `<TYPE> <OBJECT> / <PART KIND> <PART>` for a part (the
    owner's example has this shape) — and `description` saying what the text is (a source part, an
    outline, a where-used result, the lines it covers).
+
+   **Several granularities per unit (owner, 2026-12-11).** Each unit that is read gets a resource
+   per level an analysis may need, so that an analysis takes exactly the piece it needs:
+   - a method's implementation;
+   - the method's interface (its definition or signature), separately;
+   - a class's definition;
+   - a FORM;
+   - a function module's signature apart from its body.
+
+   Part kinds in the name say which level a resource holds, for example `method`,
+   `method interface`, `definition`, `form` and `fm signature`. The partial reads (the structure,
+   then its parts) give these levels directly.
 2. **One corpus index resource**: `kind: 'transfer'`, `mime_type: 'application/json'`, `name`
    `<corpus> / index`, `description` naming the corpus; its text is
    `{ "resources": [ { "uri", "name", "description" } ] }` — the same keys as a `ListResources`

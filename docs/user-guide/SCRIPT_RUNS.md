@@ -34,36 +34,35 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 
 | Tool | Arguments | Answer |
 |---|---|---|
-| `WriteResource` | `text`, optional `kind`, `mime_type`, `scope`, `name` and `description` | `uri`, `kind`, `scope` and `bytes` |
-| `WriteScript` (new in 26.5.8) | `script`, optional `name` and `description` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
-| `ReadResource` | `uri` | `uri`, `name` and `description` (when the resource has them), `kind`, `scope`, `mime_type`, `bytes` and the original `text` |
-| `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `name`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`name` and `description` when it has them) |
+| `WriteResource` | `text`, optional `kind`, `mime_type`, `scope` and `description` | `uri`, `kind`, `scope` and `bytes` |
+| `WriteScript` (new in 26.5.8) | `script`, optional `description` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
+| `ReadResource` | `uri` | `uri`, `description` (when the resource has one), `kind`, `scope`, `mime_type`, `bytes` and the original `text` |
+| `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`description` when it has one) |
 | `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |
 
 `kind` defaults to `transfer`. Set it to `script` for JavaScript source or `checkpoint` for
 intermediate results you want to retain. The default MIME type is `text/javascript` for scripts
 and `text/plain` for other resources. The URI is `mcp-abap://resource/<id>`, its id opaque.
 
-**Names and descriptions** (since 26.6.0). `name` says which object or part a resource holds; `description`
-says what is in it, in one line. Both are optional, and both must be printable text on one line:
-at least one visible character (not only spaces, other white space, zero-width, variation-selector
-or other default-ignorable characters), and no control character, line or paragraph separator,
-bidi mark or bidi control. The server keeps them as given,
-never parses them, and does not require a name to be unique: two writes of one name are two
-resources with two URIs. They count inside the bound of one resource, with the text (below).
-`ListResources` answers every resource with its name and description; to read one, find its entry
-in the listing and pass its `uri` to `ReadResource` — there is no read by name. Since 26.6.0, `mime_type`
-is not in the listing, and a write's answer carries neither `mime_type` nor the name nor the
-description; `ReadResource` answers all three, and the listing the name and the description.
+**Descriptions** (since 26.6.0). `description` says what a resource holds, beside its URI, in one
+line — which object or part, at which level, for example `<TYPE> <OBJECT> / <PART KIND> <PART>:
+full source`. It is optional and must be printable text on one line: at least one visible character
+(not only spaces, other white space, zero-width, variation-selector or other default-ignorable
+characters), and no control character, line or paragraph separator, bidi mark or bidi control. The
+server keeps it as given, never parses it, and does not require it to be unique: two writes of one
+description are two resources with two URIs. It counts inside the bound of one resource, with the
+text (below). `ListResources` answers every resource with its description; to read one, find its
+entry in the listing and pass its `uri` to `ReadResource` — there is no read by description. Since
+26.6.0, `mime_type` is not in the listing, and a write's answer carries neither `mime_type` nor the
+description; `ReadResource` answers both, and the listing the description.
 
-A name and a description have no bound of their own beyond the bound of one resource. The
-practical ceiling is one transport frame — about 9 MiB on stdio by default
-(`--stdio-message-limit`): `ListResources` answers every resource in one message, so very large
-descriptions can make the listing exceed one frame; it is then answered with an error naming both
-sizes instead. Keep
-descriptions short: one line saying what the resource holds. A write's answer stays small whatever
-the name and the description, so a stored resource always returns its URI; read the name and the
-description back from the listing or with `ReadResource`.
+A description has no bound of its own beyond the bound of one resource. The practical ceiling is
+one transport frame — about 9 MiB on stdio by default (`--stdio-message-limit`): `ListResources`
+answers every resource in one message, so very large descriptions can make the listing exceed one
+frame; it is then answered with an error naming both sizes instead. Keep descriptions short: one
+line saying what the resource holds. A write's answer stays small whatever the description, so a
+stored resource always returns its URI; read the description back from the listing or with
+`ReadResource`.
 
 **Scopes.** `scope` says what a resource is:
 
@@ -90,7 +89,7 @@ the library with a store of its own lists that store's scopes instead, or none.
 
 **Nothing expires** and the server keeps no count or total of resources: a resource ends only as
 above, or with the process (memory). **One resource** holds at most 4 MiB by default: the UTF-8
-bytes of its text, name and description together (since 26.6.0; the text alone before); the operator raises the bound with `--resource-max-mb=<n>` (`MCP_RESOURCE_MAX_MB`, YAML
+bytes of its text and description together (since 26.6.0; the text alone before); the operator raises the bound with `--resource-max-mb=<n>` (`MCP_RESOURCE_MAX_MB`, YAML
 `resources.max-mb`), a whole number of MiB of at least 4. A larger write is refused
 `resource_too_large`, naming the bound and the setting.
 
@@ -142,8 +141,7 @@ const { source } = JSON.parse(answer.content[0].text);
 const saved = await mcp.call('WriteResource', {
   kind: 'checkpoint',
   text: source,
-  name: `PROGRAM ${program} / lines 1 to 50`,
-  description: 'the first 50 source lines of the program',
+  description: `PROG ${program} / lines 1 to 50: source`,
 });
 if (saved.isError) throw new Error(saved.content[0].text);
 return JSON.parse(saved.content[0].text);

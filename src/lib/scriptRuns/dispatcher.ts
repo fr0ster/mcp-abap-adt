@@ -471,9 +471,16 @@ export function runSessions(options: {
     turn: async (key, call, signal) => {
       const entry = sessionOf(key);
       await turnOf(entry, signal);
-      // A session whose SAP session ended holds no lock any more.
-      dropSpent(entry);
-      const refused = refusalOf(entry, call);
+      let refused: string | undefined;
+      try {
+        // A session whose SAP session ended holds no lock any more.
+        dropSpent(entry);
+        refused = refusalOf(entry, call);
+      } catch (thrown) {
+        // The turn comes back whatever threw: the session's next call runs.
+        giveBack(entry);
+        throw thrown;
+      }
       if (refused !== undefined) {
         giveBack(entry);
         return { refused };

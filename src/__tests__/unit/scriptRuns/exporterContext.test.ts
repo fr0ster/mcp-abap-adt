@@ -228,6 +228,42 @@ async function exporterWrap(
   return wrap;
 }
 
+/**
+ * The map a real exporter hands a run's context (`scriptRunMap`), taken where
+ * it hands it, as `exporterWrap` takes the wrapping.
+ */
+async function exporterEntries(
+  exporter: HandlerExporter,
+): Promise<ExporterRunInput['entries']> {
+  let entries: ExporterRunInput['entries'] | undefined;
+  const taken = new Error('the entries were taken');
+  const spy = mock.method(
+    exporterContextModule,
+    'exporterRunContext',
+    (input: ExporterRunInput) => {
+      entries = input.entries;
+      throw taken;
+    },
+  );
+  try {
+    const runScript = exporter
+      .getHandlerEntries()
+      .find((entry) => entry.toolDefinition.name === 'RunScript');
+    assert.ok(runScript !== undefined);
+    await assert.rejects(
+      runScript.call(
+        { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
+        { script: 'return 1' } as never,
+      ),
+      (thrown) => thrown === taken,
+    );
+  } finally {
+    spy.mock.restore();
+  }
+  assert.ok(entries !== undefined);
+  return entries;
+}
+
 /** The variant tool: stated per kind, so it has none without the exporter's. */
 const variantTool: HandlerEntry = (() => {
   const schema = z.object({});
@@ -418,6 +454,27 @@ async function answerTo(child: FakeChild, id: number): Promise<CallAnswer> {
   assert.ok(found !== undefined);
   return found;
 }
+
+describe("the exporter's real read-only source", () => {
+  it('marks its read tools read-only and its write tools not, as the run admits them under a lock', async () => {
+    const s = stand();
+    const exporter = new HandlerExporter({
+      includeReadOnly: true,
+      includeHighLevel: true,
+      includeSystem: false,
+      includeSearch: false,
+      systemType: 'onprem',
+      scriptRuns: {
+        owner: s.owner,
+        tools: { admit: () => ({ allowed: true }) },
+        freshConnection: async () => sapConnection('unused', 'RUN_USER'),
+      },
+    });
+    const entries = await exporterEntries(exporter);
+    assert.equal(entries.get('GetClass')?.readOnly, true);
+    assert.equal(entries.get('UpdateClass')?.readOnly, false);
+  });
+});
 
 describe("the exporter's run context: answers", () => {
   it("a schema refusal reaches the script in plainToolAnswer's words, never DISPATCH_FAILED_WORDS", async () => {

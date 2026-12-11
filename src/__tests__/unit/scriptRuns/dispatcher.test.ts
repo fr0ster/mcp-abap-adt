@@ -1113,6 +1113,64 @@ describe("a run's sessions beside the long session", () => {
 });
 
 /**
+ * The read-only source a real instance hands its runs (`BaseMcpServer`'s
+ * snapshot, `readOnlyToolNames`), not the stands' injected set: on a session
+ * holding a lock, the compact HandlerGet (declared read-only) is admitted,
+ * and a write naming no handle — `Echo` included, which the real source does
+ * not declare read-only — is refused.
+ */
+describe("a run's sessions on an instance's own read-only source", () => {
+  it('a lock, then HandlerGet on the same session is admitted; a write without the handle is refused', async () => {
+    const events: string[] = [];
+    const seen: Seen[] = [];
+    const starting = sapConnection('starting', 'EMB', events);
+    registerFreshConnectionFactory(starting, async () =>
+      sapConnection('fresh', 'EMB', events),
+    );
+    const instance = new Instance(starting);
+    instance.serve(
+      new TestGroup([
+        ...testEntries({ seen, events }),
+        ...compactModifyEntries(),
+      ]),
+    );
+    const source = await instance.source();
+    assert.ok('snapshot' in source);
+    const { context } = detachedContext(source.snapshot, {}, 1);
+    await context.connect();
+    const signal = new AbortController().signal;
+    const lock = await context.dispatch(
+      'HandlerLock',
+      { object_type: 'CLASS', object_name: 'ZCL_A' },
+      signal,
+      0,
+    );
+    assert.notEqual(lock.isError, true, textOf(lock));
+    const read = await context.dispatch(
+      'HandlerGet',
+      { object_type: 'CLASS', object_name: 'ZCL_A' },
+      signal,
+      0,
+    );
+    assert.notEqual(read.isError, true, textOf(read));
+    assert.equal(textOf(read), 'got CLASS');
+    for (const [name, args] of [
+      [
+        'HandlerUpdate',
+        { object_type: 'CLASS', class_name: 'ZCL_A', source_code: 'text' },
+      ],
+      ['Echo', { text: 'a write' }],
+    ] as const) {
+      const refused = await context.dispatch(name, { ...args }, signal, 0);
+      assert.equal(refused.isError, true, name);
+      assert.ok(textOf(refused).includes(SESSION_UNDER_LOCK_WORDS), name);
+    }
+    assert.ok(!events.includes('tool Echo a write'));
+    await context.dispose();
+  });
+});
+
+/**
  * A session's turn (spec "Connections"): handed to its calls in the order
  * they asked; a waiter aborted before its turn is skipped. The cleanup's
  * release of a lock a script left held goes into its session only in that
@@ -1164,6 +1222,60 @@ describe("a session's turn", () => {
     assert.ok(!('refused' in last));
     assert.deepEqual(order, ['second', 'third']);
     last.release();
+  });
+
+  it('comes back when admitting a call throws: the next call on that session runs', async () => {
+    const opened: FakeConnection[] = [];
+    const sessions = runSessions({
+      open: async () => {
+        const connection = fakeConnectionFor(`c${opened.length + 1}`);
+        opened.push(connection);
+        return connection;
+      },
+      runState: runState(),
+      systemType: undefined,
+      kindRequired: false,
+    });
+    const signal = new AbortController().signal;
+    const locker = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in locker));
+    const first = await locker.take(signal);
+    locker.heldLocks.hold('H1');
+    // A held-locks listener that throws once, at the next change.
+    let armed = true;
+    locker.heldLocks.observe(() => {
+      if (!armed) return;
+      armed = false;
+      throw new Error('a listener threw');
+    });
+    locker.release();
+    // SAP ended the session: the next turn drops its locks, which notifies.
+    first.isConnected = () => false;
+    await assert.rejects(sessions.turn(0, any, signal), /a listener threw/);
+    // The turn came back: the session's next call takes it at once. Observed
+    // rather than awaited, so a turn kept is a failure, not a wait; the
+    // case's own abort settles it either way.
+    const nextStop = new AbortController();
+    const taking = sessions.turn(0, any, nextStop.signal);
+    let granted = false;
+    taking.then(
+      () => {
+        granted = true;
+      },
+      () => undefined,
+    );
+    try {
+      await turns();
+      assert.equal(granted, true, 'the turn did not come back');
+    } finally {
+      nextStop.abort();
+    }
+    const next = await taking;
+    assert.ok(!('refused' in next));
+    const replaced = await next.take(signal);
+    assert.notEqual(replaced, first);
+    assert.equal(opened.length, 2);
+    next.release();
   });
 
   async function inFlightUnderLock() {

@@ -52,7 +52,10 @@ import {
   FRESH_CONNECTION_NOT_NEW_WORDS,
 } from '../../../lib/scriptRuns/run';
 import type { RunConnectionFactory } from '../../../lib/scriptRuns/runConnections';
-import type { ScriptCaller } from '../../../lib/scriptRuns/scriptTools';
+import type {
+  IScriptTools,
+  ScriptCaller,
+} from '../../../lib/scriptRuns/scriptTools';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import { repositoryRoot } from '../../helpers/repoRoot';
@@ -307,6 +310,8 @@ function exporterRun(
     factory?: (made: FakeConnection[]) => RunConnectionFactory;
     /** Tools served beside this file's. */
     entries?: readonly HandlerEntry[];
+    /** The strategy's `admit`; absent: every call allowed. */
+    admit?: IScriptTools['admit'];
   } = {},
 ): ExporterRun {
   const systemType = 'systemType' in options ? options.systemType : 'onprem';
@@ -404,7 +409,10 @@ function exporterRun(
     exporterRunContext({
       entries,
       wrap,
-      scripted: { caller: CALLER, admit: () => ({ allowed: true }) },
+      scripted: {
+        caller: CALLER,
+        admit: options.admit ?? (() => ({ allowed: true })),
+      },
       runConnections: { from, factory },
       exporter: { logger: noopLogger, strategies: {}, systemType },
     });
@@ -794,6 +802,39 @@ describe("the exporter's run context: sessions by key", () => {
     );
     s.gate.resolve();
     await answerTo(child, 1);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it("two calls on one session run in the order the script made them, whatever order admit settles in: admit runs in the session's turn", async () => {
+    const s = stand({ parallelCalls: 2 });
+    const first = deferred<{ allowed: true }>();
+    const asked: unknown[] = [];
+    const r = exporterRun(s, {
+      factory: recording(s),
+      admit: (call) => {
+        asked.push(call.args);
+        // The first call's admit settles only when the case says; a later
+        // one at once — in reverse order, were both asked together.
+        return asked.length === 1 ? first.promise : { allowed: true };
+      },
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'Echo', { text: 'one' }, [], 1);
+    child.call(2, 'Echo', { text: 'two' }, [], 1);
+    try {
+      await turns();
+      // The second call waits for the session's turn: its admit is not
+      // asked while the first call holds it.
+      assert.deepEqual(asked, [{ text: 'one' }]);
+    } finally {
+      first.resolve({ allowed: true });
+    }
+    await answerTo(child, 1);
+    await answerTo(child, 2);
+    assert.deepEqual(
+      s.events.filter((event) => event.startsWith('tool Echo')),
+      ['tool Echo one', 'tool Echo two'],
+    );
     await s.owner.stop(handle, s.runs, 'stop');
   });
 

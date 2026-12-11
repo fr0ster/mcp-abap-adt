@@ -2,8 +2,9 @@
  * The shared front of a script's call on every path (spec §2.2–2.3, §4.0,
  * §5, §8.3): what a run captures from the strategy at its start, and the
  * order a call meets — the embedder's tools, the path's map, the library's
- * exclusions, the strategy's `admit`, the abort check — before the path's own
- * execution.
+ * exclusions, the call's place in its session's order, then in the
+ * session's turn the strategy's `admit` and the abort check — before the
+ * path's own execution.
  */
 import type { HandlerEntry } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue, jsonOf } from '../json';
@@ -145,18 +146,40 @@ export function notOfferedWords(tool: string): string {
 }
 
 /**
+ * A call's place in the order of the session it names (spec "Connections"),
+ * held from the moment the call is placed until it answers.
+ */
+export interface SessionPlace {
+  /** The call answered (or was refused): the session's next call goes. */
+  release(): void;
+}
+
+/**
+ * The library steps' options: `notOfferedWords` — an unknown name is
+ * answered `not a tool of this channel` (only on the paths an exporter
+ * configured; the 26.2.0 server path leaves it to `execute`) —; `place` —
+ * takes the call's place in its session's order, at once, in the order the
+ * calls came, and settles once the session's turn is the call's
+ * (`RequestAbortedError` once the call's signal is aborted).
+ */
+export interface LibraryDispatchOptions<P extends SessionPlace> {
+  readonly notOfferedWords: boolean;
+  place(signal: AbortSignal): Promise<P>;
+}
+
+/**
  * One call of a script (spec §4.0, steps 1–5, then `execute` as the path
  * executes a model's call): the embedder's tool (`embedderDispatch`), else
  * the library's (`libraryDispatch`).
  */
-export function scriptedDispatch(
+export function scriptedDispatch<P extends SessionPlace>(
   scripted: ScriptedRun,
   map: ReadonlyMap<string, MappedTool>,
   name: string,
   args: JsonValue,
   signal: AbortSignal,
-  execute: (signal: AbortSignal) => Promise<ScriptToolAnswer>,
-  options: { notOfferedWords: boolean },
+  execute: (signal: AbortSignal, place: P) => Promise<ScriptToolAnswer>,
+  options: LibraryDispatchOptions<P>,
 ): Promise<ScriptToolAnswer> {
   return (
     embedderDispatch(scripted, name, args, signal) ??
@@ -204,48 +227,64 @@ export function embedderDispatch(
 }
 
 /**
- * Steps 2–5, then `execute` (spec §4.0): the library's tool of `name`.
- * `notOfferedWords`: an unknown name is answered `not a tool of this
- * channel` — only on the paths an exporter configured; the 26.2.0 server
- * path leaves it to `execute`.
+ * Steps 2–5, then `execute` (spec §4.0): the library's tool of `name`. The
+ * refusals that need nothing of the session — an unknown name, the
+ * exclusions — answer first; then the call takes its place in its
+ * session's order (`options.place`), at once, before anything is awaited, so
+ * calls on one session run in the order the script made them whatever order
+ * the strategy's `admit` settles in; the strategy, the abort check and
+ * `execute` run in the session's turn, which is given back when the call
+ * answers, whatever it answered or threw.
  */
-export async function libraryDispatch(
+export async function libraryDispatch<P extends SessionPlace>(
   scripted: ScriptedRun,
   map: ReadonlyMap<string, MappedTool>,
   name: string,
   args: JsonValue,
   signal: AbortSignal,
-  execute: (signal: AbortSignal) => Promise<ScriptToolAnswer>,
-  options: { notOfferedWords: boolean },
+  execute: (signal: AbortSignal, place: P) => Promise<ScriptToolAnswer>,
+  options: LibraryDispatchOptions<P>,
 ): Promise<ScriptToolAnswer> {
   // 2. Not in the map.
   const mapped = map.get(name);
-  if (mapped === undefined) {
-    return options.notOfferedWords
-      ? refused(notOfferedWords(name))
-      : execute(signal);
+  if (mapped === undefined && options.notOfferedWords) {
+    return refused(notOfferedWords(name));
   }
   // 3. The exclusions: the strategy is not consulted.
-  const excluded = scriptExclusion(mapped.entry, name, args);
-  if (excluded !== undefined) return excluded;
-  // 4. The strategy.
-  let verdict: Awaited<ReturnType<ScriptedRun['admit']>>;
+  if (mapped !== undefined) {
+    const excluded = scriptExclusion(mapped.entry, name, args);
+    if (excluded !== undefined) return excluded;
+  }
+  // The call's place in its session's order, taken now — in the order the
+  // calls came —, its turn awaited below.
+  const placed = options.place(signal);
+  let place: P | undefined;
   try {
-    verdict = await scripted.admit(
-      { name, args, readOnly: mapped.readOnly, caller: scripted.caller },
-      { signal },
-    );
-  } catch {
-    return refused(
-      `the admission of ${name} could not decide; nothing was sent`,
-    );
+    place = await placed;
+    // A stop that came while the call waited for its turn: nothing asked.
+    throwIfRequestAborted(signal);
+    if (mapped === undefined) return await execute(signal, place);
+    // 4. The strategy, in the session's turn.
+    let verdict: Awaited<ReturnType<ScriptedRun['admit']>>;
+    try {
+      verdict = await scripted.admit(
+        { name, args, readOnly: mapped.readOnly, caller: scripted.caller },
+        { signal },
+      );
+    } catch {
+      return refused(
+        `the admission of ${name} could not decide; nothing was sent`,
+      );
+    }
+    if (!verdict.allowed) {
+      return refused(
+        `${name} cannot be called from this script: ${verdict.words}; nothing was sent`,
+      );
+    }
+    // 5. A stop that came during `admit` ends here, nothing sent.
+    throwIfRequestAborted(signal);
+    return await execute(signal, place);
+  } finally {
+    place?.release();
   }
-  if (!verdict.allowed) {
-    return refused(
-      `${name} cannot be called from this script: ${verdict.words}; nothing was sent`,
-    );
-  }
-  // 5. A stop that came during `admit` ends here, nothing sent.
-  throwIfRequestAborted(signal);
-  return execute(signal);
 }

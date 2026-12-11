@@ -19,11 +19,13 @@
  *   (`parallelCalls`), any other refused at once. A session's connection is
  *   opened by its first call from the starting session's settings
  *   (`openConnection`, under `runAsOwner(run)`); session 0's is the run's
- *   main one. Calls on one session run one at a time, in the order they
- *   came; sessions run in parallel. From a lock until its unlock a session
- *   takes only the calls naming that lock's handle and the calls that change
- *   nothing (a parallel call neither sees nor releases the lock); any other
- *   call there, and a handle another session holds, is refused at once.
+ *   main one. Calls on one session run one at a time, in the order the
+ *   script made them — each takes its place before anything is awaited, the
+ *   strategy's `admit` included —; sessions run in parallel. From a lock
+ *   until its unlock a session takes only the calls naming that lock's
+ *   handle and the calls that change nothing (a parallel call neither sees
+ *   nor releases the lock); any other call there, and a handle another
+ *   session holds, is refused in the session's turn, nothing sent.
  *   Checked for the system kind on every take as an instance's
  *   (`system_type_required`, `admitOnKind`), replaced as an instance's is
  *   when SAP ended its session (only the locks held in it then gone); every
@@ -302,6 +304,23 @@ export interface RunSessionTurn extends RunSession {
   release(): void;
 }
 
+/**
+ * A call's place in its session's order, once the session's turn is the
+ * call's; held until `release` (idempotent), whatever the call answered.
+ */
+export interface RunSessionPlace {
+  /**
+   * The call admitted against the session's locks, in the turn: the
+   * session, or the refusal, nothing sent — a handle another session holds,
+   * a handle no session holds, and — while the session holds a lock — a
+   * call naming none that does not change nothing. The turn stays held
+   * either way.
+   */
+  admit(call: SessionCall): RunSession | { readonly refused: string };
+  /** The call answered: the session's next call takes its turn. */
+  release(): void;
+}
+
 /** What a call is, as its session admits it. */
 export interface SessionCall {
   /** The lock handle the call names, by its tool's own declaration. */
@@ -317,13 +336,16 @@ export interface RunSessions {
   /** Session `key`, used without a turn (a call site built for one direct call). */
   session(key: number): RunSession;
   /**
-   * The turn of session `key` for one call: once every call that came on it
-   * before answered, in the order they came; refused with
-   * `RequestAbortedError` once `signal` is aborted. Then the call is
-   * admitted against the session's locks, nothing sent when refused: a
-   * handle another session holds, a handle no session holds, and — while the
-   * session holds a lock — a call naming none that does not change nothing.
-   * `key` is one of the run's (`sessionKeyRefusal`).
+   * A call's place in session `key`'s order, taken at once — calls on one
+   * session run in the order they were placed —; settles once every call
+   * placed on it before answered, refused with `RequestAbortedError` (the
+   * place given up) once `signal` is aborted. `key` is one of the run's
+   * (`sessionKeyRefusal`).
+   */
+  place(key: number, signal: AbortSignal): Promise<RunSessionPlace>;
+  /**
+   * `place`, then the call admitted against the session's locks in its turn
+   * (`RunSessionPlace.admit`), the turn given back when refused.
    */
   turn(
     key: number,
@@ -461,6 +483,30 @@ export function runSessions(options: {
     }
     return undefined;
   };
+  /**
+   * A call's place in `entry`'s order, taken at once (`turnOf` queues it
+   * before anything is awaited); the place once the turn is the call's.
+   */
+  const placeOn = (
+    entry: SessionEntry,
+    signal: AbortSignal,
+  ): Promise<RunSessionPlace> =>
+    turnOf(entry, signal).then(() => {
+      let released = false;
+      return {
+        admit: (call) => {
+          // A session whose SAP session ended holds no lock any more.
+          dropSpent(entry);
+          const refused = refusalOf(entry, call);
+          return refused === undefined ? sessionView(entry) : { refused };
+        },
+        release: () => {
+          if (released) return;
+          released = true;
+          giveBack(entry);
+        },
+      };
+    });
   return {
     connect: async () => {
       const main = await open();
@@ -468,32 +514,22 @@ export function runSessions(options: {
       return main;
     },
     session: (key) => sessionView(sessionOf(key)),
+    place: (key, signal) => placeOn(sessionOf(key), signal),
     turn: async (key, call, signal) => {
-      const entry = sessionOf(key);
-      await turnOf(entry, signal);
-      let refused: string | undefined;
+      const place = await placeOn(sessionOf(key), signal);
+      let admitted: RunSession | { readonly refused: string };
       try {
-        // A session whose SAP session ended holds no lock any more.
-        dropSpent(entry);
-        refused = refusalOf(entry, call);
+        admitted = place.admit(call);
       } catch (thrown) {
         // The turn comes back whatever threw: the session's next call runs.
-        giveBack(entry);
+        place.release();
         throw thrown;
       }
-      if (refused !== undefined) {
-        giveBack(entry);
-        return { refused };
+      if ('refused' in admitted) {
+        place.release();
+        return admitted;
       }
-      let released = false;
-      return {
-        ...sessionView(entry),
-        release: () => {
-          if (released) return;
-          released = true;
-          giveBack(entry);
-        },
-      };
+      return { ...admitted, release: () => place.release() };
     },
     releaseLocks: async (signal) => {
       let all = true;
@@ -739,12 +775,17 @@ export function detachedContext(
         declaredReadOnly(entry, name, snapshot.readOnlyTools),
     };
   };
-  /** The call on `key`, in that session's turn, held until it answers. */
+  /**
+   * The call on `key`, in that session's turn, held until it answers: taken
+   * here, or — with `place` — already taken by the shared front, which
+   * gives it back.
+   */
   const onSession = async (
     key: number,
     name: string,
     args: JsonValue,
     signal: AbortSignal,
+    place?: RunSessionPlace,
   ): Promise<CallAnswer> => {
     // A refusal that needs no session state answers at once, before the
     // turn: a tool not in the session's set, or one a script may not call
@@ -759,6 +800,12 @@ export function detachedContext(
         name,
         args,
       );
+    }
+    if (place !== undefined) {
+      // The lock-state check, in the turn the front took.
+      const admitted = place.admit(callOf(name, args));
+      if ('refused' in admitted) return refused(admitted.refused);
+      return dispatchScriptCall(siteFor(admitted, signal), name, args);
     }
     const turn = await sessions.turn(key, callOf(name, args), signal);
     if ('refused' in turn) return refused(turn.refused);
@@ -780,14 +827,18 @@ export function detachedContext(
           refusalAnswer(thrown),
         );
       }
-      return scriptedDispatch(
+      return scriptedDispatch<RunSessionPlace>(
         front.scripted,
         front.map,
         name,
         args,
         signal,
-        () => onSession(session, name, args, signal),
-        { notOfferedWords: true },
+        (scope, place) => onSession(session, name, args, scope, place),
+        {
+          notOfferedWords: true,
+          // The call's place in its session's order, taken before `admit`.
+          place: (scope) => sessions.place(session, scope),
+        },
       ).catch((thrown: unknown) => refusalAnswer(thrown));
     },
     // As the run's, in the starting call's request context: a connection

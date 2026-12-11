@@ -25,11 +25,13 @@ import type {
 import type { RecordingConnection } from '../../helpers/recordingConnection';
 import { clientOf } from '../backgroundRuns/harness';
 import {
+  deferred,
   type FakeChild,
   type FakeConnection,
   type Stand,
   sapConnection,
   stand,
+  turns,
   until,
 } from './runHarness';
 
@@ -268,6 +270,53 @@ describe('a server given an exporter’s registry', () => {
       assert.equal(answer.isError, true);
       assert.equal(answer.payload.error, 'script_tool_name_conflict');
       assert.equal(s.events.includes('reserve'), false);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("two calls on one session run in the order the script made them, whatever order admit settles in: admit runs in the session's turn", async () => {
+    const s = stand();
+    const first = deferred<{ allowed: true }>();
+    const asked: string[] = [];
+    const tools: IScriptTools = {
+      admit: (call) => {
+        asked.push(JSON.stringify(call.args));
+        // The first call's admit settles only when the case says; a later
+        // one at once — in reverse order, were both asked together.
+        return asked.length === 1 ? first.promise : { allowed: true };
+      },
+    };
+    const { server, made } = served(s, tools);
+    const client = await clientOf(server);
+    try {
+      const { child } = await startOn(s, client);
+      child.call(1, 'GetClass', { class_name: 'ZCL_ONE' });
+      child.call(2, 'GetClass', { class_name: 'ZCL_TWO' });
+      try {
+        await turns();
+        // The second call waits for the session's turn: its admit is not
+        // asked while the first call holds it.
+        assert.deepEqual(asked, [JSON.stringify({ class_name: 'ZCL_ONE' })]);
+      } finally {
+        first.resolve({ allowed: true });
+      }
+      await answerTo(child, 1);
+      await answerTo(child, 2);
+      const run = made[0] as unknown as RecordingConnection;
+      const order = run.requests.flatMap((request) => {
+        const url = request.url.toLowerCase();
+        if (url.includes('zcl_one')) return ['one'];
+        if (url.includes('zcl_two')) return ['two'];
+        return [];
+      });
+      assert.ok(order.includes('one') && order.includes('two'), order.join());
+      assert.ok(
+        order.lastIndexOf('one') < order.indexOf('two'),
+        order.join(', '),
+      );
+      child.done(1);
+      await until(() => s.store.finished.length === 1);
     } finally {
       await client.close();
     }

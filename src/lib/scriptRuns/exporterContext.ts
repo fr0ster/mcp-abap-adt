@@ -27,13 +27,15 @@
  *   with the server's run), run as the run's, in the call's signal scope
  *   (`runWithRequestSignal`) — so `admit`, the access checks and the
  *   handler all see the stop —; the shared front's library steps
- *   (`libraryDispatch`, `notOfferedWords`), then the call's session in its
- *   turn (`runSessions`, the server's run's: the session the call names,
- *   admitted against its locks by the lock handle the tool declares and its
- *   read-only kind, the kind checked on every take, replaced when SAP ended
- *   its session, only its own held locks then gone, the turn given back
- *   when the call answers), an abort check, and the exporter's
- *   wrapped entry on it; the answer is the plain registration's conversion
+ *   (`libraryDispatch`, `notOfferedWords`) — the call's place in its
+ *   session's order taken before the strategy's `admit`, so calls on one
+ *   session run in the order the script made them —, then, in that
+ *   session's turn (`runSessions`, the server's run's), `admit`, the schema,
+ *   the call admitted against the session's locks by the lock handle the
+ *   tool declares and its read-only kind, the kind checked on every take,
+ *   the connection replaced when SAP ended its session (only its own held
+ *   locks then gone), an abort check, and the exporter's wrapped entry on
+ *   it, the turn given back when the call answers; the answer is the plain registration's conversion
  *   (`plainToolAnswer`).
  * - **long reads** run as any other call: on the call's session's
  *   connection, in that session's turn — a run has no main flow for a
@@ -62,6 +64,7 @@ import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
 import {
   type RunSession,
+  type RunSessionPlace,
   runSessions,
   runState,
   sessionKeyRefusal,
@@ -217,11 +220,16 @@ export function exporterRunContext(
         ? { systemType: exporter.systemType }
         : {}),
     });
+    /**
+     * The call in its session's turn — the place the shared front took and
+     * gives back —: the schema, the lock-state check, then the wrapped
+     * entry on the session's connection.
+     */
     const execute = async (
       name: string,
       args: JsonValue,
       signal: AbortSignal,
-      key: number,
+      place: RunSessionPlace,
     ): Promise<ScriptToolAnswer> => {
       const tool = entries.get(name);
       if (tool === undefined) return refused(notOfferedWords(name));
@@ -248,34 +256,28 @@ export function exporterRunContext(
           ),
         });
       }
-      // The call on its session, in that session's turn, held until it
-      // answers; refused in the session's words, nothing sent.
-      let turn: Awaited<ReturnType<typeof sessions.turn>>;
+      // The call admitted against its session's locks; refused in the
+      // session's words, nothing sent.
+      let session: RunSession | { readonly refused: string };
       try {
-        turn = await sessions.turn(
-          key,
-          {
-            lockHandle: heldLockOf.get(name)?.(toolArgs),
-            readOnly: tool.readOnly,
-          },
-          signal,
-        );
+        session = place.admit({
+          lockHandle: heldLockOf.get(name)?.(toolArgs),
+          readOnly: tool.readOnly,
+        });
       } catch (thrown) {
         return plainToolAnswer({ thrown });
       }
-      if ('refused' in turn) return refused(turn.refused);
+      if ('refused' in session) return refused(session.refused);
       try {
-        const connection = await turn.take(signal);
+        const connection = await session.take(signal);
         throwIfRequestAborted(signal);
         const result = await tool.entry.call(
-          contextOn(connection, turn, signal),
+          contextOn(connection, session, signal),
           toolArgs,
         );
         return plainToolAnswer({ result });
       } catch (thrown) {
         return plainToolAnswer({ thrown });
-      } finally {
-        turn.release();
       }
     };
 
@@ -290,14 +292,18 @@ export function exporterRunContext(
       signal: AbortSignal,
       key: number,
     ): Promise<ScriptToolAnswer> =>
-      libraryDispatch(
+      libraryDispatch<RunSessionPlace>(
         scripted,
         entries,
         name,
         args,
         signal,
-        (scope) => execute(name, args, scope, key),
-        { notOfferedWords: true },
+        (scope, place) => execute(name, args, scope, place),
+        {
+          notOfferedWords: true,
+          // The call's place in its session's order, taken before `admit`.
+          place: (scope) => sessions.place(key, scope),
+        },
       ).catch((thrown: unknown) => plainToolAnswer({ thrown }));
 
     return {

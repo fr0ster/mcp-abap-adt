@@ -273,6 +273,16 @@ The discovery script of the script library (a separate package task) writes, thr
    **The graphs are their own named resources**, for example `<corpus> / dependency graph` and
    `<corpus> / call graph`. An impact analysis needs the graph alone (owner, 2026-12-11): it walks
    the graph's nodes and edges and reads no code.
+
+   The exception is a dynamic call, whose target is known only at run time, not in the code:
+   `CALL FUNCTION lv_name`, `CALL METHOD (lv_meth)`, `PERFORM (lv_form) IN PROGRAM (lv_prog)`,
+   `SUBMIT (lv_report)`, `CREATE OBJECT … TYPE (lv_class)`. The graph cannot resolve such a call.
+   So it records the call site as an unresolved dynamic edge, carrying:
+   - the statement kind;
+   - the name of the unit's code resource;
+   - the line.
+
+   The analysis reads exactly that piece of code, and only for those edges.
 2. **One corpus index resource**: `kind: 'transfer'`, `mime_type: 'application/json'`, `name`
    `<corpus> / index`, `description` naming the corpus; its text is
    `{ "resources": [ { "uri", "name", "description" } ] }` — the same keys as a `ListResources`

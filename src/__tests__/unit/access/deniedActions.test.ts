@@ -4,7 +4,10 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseDeniedEntry } from '../../../lib/access/deniedActions';
+import {
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+} from '../../../lib/access/deniedActions';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 
 const ROW = 'deny-actions';
@@ -79,4 +82,41 @@ describe('parseDeniedEntry', () => {
       );
     });
   }
+});
+
+describe('parseScriptOnlyEntry', () => {
+  const FORM = '--script-only-actions';
+
+  it('takes the deny grammar', () => {
+    for (const text of [
+      '*',
+      'GetClass',
+      'Get*',
+      'HandlerGet.CLASS',
+      'HandlerActivate.CLAS/OC',
+      'HandlerDebugSession.get*',
+    ]) {
+      assert.deepEqual(
+        parseScriptOnlyEntry(text, FORM),
+        parseDeniedEntry(text, FORM),
+      );
+    }
+  });
+
+  it('refuses an exact script-run tool', () => {
+    for (const text of ['RunScript', 'HandlerScriptGet', 'RunScript.x']) {
+      assert.throws(
+        () => parseScriptOnlyEntry(text, FORM),
+        (error: unknown) =>
+          error instanceof ParameterRefusal &&
+          error.words ===
+            `Invalid ${FORM} entry "${text}": the script-run tools start scripts; hide them with --deny-actions`,
+      );
+    }
+  });
+
+  it('accepts patterns over the script-run tools', () => {
+    assert.equal(parseScriptOnlyEntry('Run*', FORM).tool, 'Run');
+    assert.equal(parseScriptOnlyEntry('*', FORM).toolIsPrefix, true);
+  });
 });

@@ -7,6 +7,7 @@
  * regular expression.
  */
 import { ParameterRefusal } from '../config/authParameters.js';
+import { isScriptRunTool } from '../scriptRuns/tools.js';
 
 /** One parsed deny entry. */
 export interface DeniedEntry {
@@ -39,6 +40,8 @@ export interface AllowedEntry extends DeniedEntry {
 export interface ToolActionPolicy {
   readonly allowedActions?: readonly AllowedEntry[];
   readonly defaultAction?: 'allow' | 'deny';
+  /** Hidden from the model, callable from scripts: the deny grammar. */
+  readonly scriptOnlyActions?: DeniedActions | undefined;
 }
 
 function isLetterOrDigit(code: number): boolean {
@@ -143,6 +146,22 @@ export function parseDeniedEntry(text: string, name: string): DeniedEntry {
     value: value.body,
     valueIsPrefix: value.prefix,
   };
+}
+
+/**
+ * One script-only entry: the deny grammar, except that an exact script-run
+ * tool cannot be named (a script cannot be the only way to start scripts).
+ */
+export function parseScriptOnlyEntry(text: string, name: string): DeniedEntry {
+  const entry = parseDeniedEntry(text, name);
+  if (!entry.toolIsPrefix && isScriptRunTool(entry.tool)) {
+    throw refused(
+      name,
+      text,
+      'the script-run tools start scripts; hide them with --deny-actions',
+    );
+  }
+  return entry;
 }
 
 /** An allow entry names exactly one tool or one of its actions. */

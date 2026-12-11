@@ -6,6 +6,7 @@ import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import {
   isPrintableResourceText,
+  namesOf,
   RESOURCE_KINDS,
   RESOURCE_NAME_WORDS,
   type ResourceInput,
@@ -24,16 +25,6 @@ function port(context: HandlerContext) {
     throw new ServerRefusal('resource_store_unavailable');
   }
   return context.resources;
-}
-
-/** The name and the description of `source`, each key only when it has a value. */
-function namesOf(source: Pick<ResourceReference, 'name' | 'description'>) {
-  return {
-    ...(source.name === undefined ? {} : { name: source.name }),
-    ...(source.description === undefined
-      ? {}
-      : { description: source.description }),
-  };
 }
 
 /**

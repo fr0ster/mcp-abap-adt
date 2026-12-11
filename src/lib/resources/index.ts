@@ -366,12 +366,31 @@ export function resourceContentBytes(
   );
 }
 
-/** Absent, or a string `isPrintableResourceText` accepts. */
-function isAbsentOrPrintable(value: unknown): boolean {
+/**
+ * Whether a `name` or `description` from outside the type system (an
+ * embedder's input, a record read from disk) is absent or a string
+ * `isPrintableResourceText` accepts.
+ */
+export function isAbsentOrPrintable(value: unknown): boolean {
   return (
     value === undefined ||
     (typeof value === 'string' && isPrintableResourceText(value))
   );
+}
+
+/**
+ * The name and the description of `source`, each key only when it has a
+ * value: what a store keeps and a tool answers, with no `undefined` key.
+ */
+export function namesOf(
+  source: Pick<ResourceReference, 'name' | 'description'>,
+): Pick<ResourceReference, 'name' | 'description'> {
+  return {
+    ...(source.name === undefined ? {} : { name: source.name }),
+    ...(source.description === undefined
+      ? {}
+      : { description: source.description }),
+  };
 }
 
 /**

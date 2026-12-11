@@ -123,10 +123,12 @@ export {
 export {
   DEFAULT_RESOURCE_MAX_MB,
   type IResourceStore,
+  isAbsentOrPrintable,
   isPrintableResourceText,
   isResourceMaxMb,
   MIME_TYPE_MAX_LENGTH,
   mimeTypeOf,
+  namesOf,
   OPERATOR_SCRIPT_URI_PREFIX,
   offeredResourceScopes,
   RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,

@@ -80,9 +80,10 @@ import { isAbsolute, join, sep } from 'node:path';
 import {
   DEFAULT_RESOURCE_MAX_MB,
   type IResourceStore,
-  isPrintableResourceText,
+  isAbsentOrPrintable,
   MIME_TYPE_MAX_LENGTH,
   mimeTypeOf,
+  namesOf,
   OPERATOR_SCRIPT_URI_PREFIX,
   RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
   RESOURCE_KINDS,
@@ -138,18 +139,6 @@ function admitted(
     : undefined;
 }
 
-/** The name and the description of `source`, each key only when it has a value. */
-function namesOf(
-  source: Pick<ResourceInput, 'name' | 'description'>,
-): Pick<ResourceReference, 'name' | 'description'> {
-  return {
-    ...(source.name === undefined ? {} : { name: source.name }),
-    ...(source.description === undefined
-      ? {}
-      : { description: source.description }),
-  };
-}
-
 function newRecord(
   input: ResourceInput,
   scope: 'session' | 'global',
@@ -168,16 +157,6 @@ function newRecord(
 function referenceOf(record: ResourceRecord): ResourceReference {
   const { uri, kind, scope, mime_type, bytes } = record;
   return { uri, kind, scope, mime_type, bytes, ...namesOf(record) };
-}
-
-/** A record's `name` or `description` read from disk: absent, or printable text. */
-function isAbsentOrPrintable(
-  value: JsonValue | undefined,
-): value is string | undefined {
-  return (
-    value === undefined ||
-    (typeof value === 'string' && isPrintableResourceText(value))
-  );
 }
 
 /**
@@ -608,10 +587,15 @@ export class FileResourceStore {
     ) {
       return undefined;
     }
+    // Checked above: each absent, or a printable string.
+    const names = {
+      name: typeof name === 'string' ? name : undefined,
+      description: typeof description === 'string' ? description : undefined,
+    };
     const bytes = Buffer.byteLength(text);
     if (
       at('bytes') !== bytes ||
-      resourceContentBytes({ text, name, description }) > this.bound.bytes
+      resourceContentBytes({ text, ...names }) > this.bound.bytes
     ) {
       return undefined;
     }
@@ -621,7 +605,7 @@ export class FileResourceStore {
       scope: 'global',
       mime_type: mimeType,
       bytes,
-      ...namesOf({ name, description }),
+      ...namesOf(names),
       text,
     };
   }

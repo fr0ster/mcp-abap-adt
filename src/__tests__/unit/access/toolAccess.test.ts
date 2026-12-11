@@ -23,8 +23,10 @@ import {
   type ToolAccess,
   toolAccess,
 } from '../../../lib/access/toolAccess';
+import { CompactScriptRunHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
+import { ScriptRunHandlersGroup } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
 import {
   defineTool,
   type HandlerEntry,
@@ -291,6 +293,20 @@ describe('toolAccess', () => {
         'DiscardResource',
       ].sort(),
     );
+  });
+
+  it('SCRIPT_MODEL_CEILING holds every shipped script-run tool', () => {
+    const names = [
+      new ScriptRunHandlersGroup(noConnectionContext()),
+      new CompactScriptRunHandlersGroup(noConnectionContext()),
+    ].flatMap((group) =>
+      group.getHandlers().map((entry) => entry.toolDefinition.name),
+    );
+    assert.equal(names.length, 6);
+    for (const name of names) {
+      assert.equal(isScriptRunTool(name), true, name);
+      assert.equal(SCRIPT_MODEL_CEILING.has(name), true, name);
+    }
   });
 
   it('script-only by value', () => {

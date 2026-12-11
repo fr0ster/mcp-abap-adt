@@ -14,7 +14,7 @@
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import type { IHandlerGroup } from '../handlers/interfaces.js';
 import { scriptEligible } from '../scriptRuns/eligibility.js';
-import { isScriptRunTool } from '../scriptRuns/tools.js';
+import { isScriptRunTool, SCRIPT_RUN_TOOL_NAMES } from '../scriptRuns/tools.js';
 import {
   type DeniedActions,
   namesText,
@@ -41,16 +41,12 @@ export interface ToolAccessOptions {
 }
 
 /**
- * tiny's model ceiling: the six script-run tools and the resource tools
- * (spec §5.3, the owner's decision 2).
+ * tiny's model ceiling: the script-run tools (`SCRIPT_RUN_TOOL_NAMES`, so a
+ * script-run tool added there joins it) and the resource tools (spec §5.3,
+ * the owner's decision 2).
  */
 export const SCRIPT_MODEL_CEILING: ReadonlySet<string> = new Set([
-  'RunScript',
-  'StopScript',
-  'GetScriptRun',
-  'HandlerScriptRun',
-  'HandlerScriptStop',
-  'HandlerScriptGet',
+  ...SCRIPT_RUN_TOOL_NAMES,
   'ListResources',
   'ReadResource',
   'WriteResource',

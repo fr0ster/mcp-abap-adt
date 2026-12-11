@@ -18,7 +18,7 @@
  *   call latch; the run enters cleanup once every call in flight settled
  *   (their SAP effects are real, spec §7). The child's unexpected exit, a
  *   malformed message or an answer that could not be sent enters cleanup at
- *   once, `failed`. A startup failure (spec §5.2) does too, its step named.
+ *   once, `failed`, every call in flight aborted as a stop aborts it. A startup failure (spec §5.2) does too, its step named.
  * - **Entering cleanup is the single winner's**: the terminal state is fixed
  *   there; every later event joins.
  * - **Cleanup**, in order: (a) the child confirmed exited — its `exit`
@@ -715,13 +715,15 @@ export class ScriptRun {
 
   // ---- cleanup ----
 
-  /** Enters cleanup without a stop: the first decision only. */
+  /** Enters cleanup without a stop: the first decision only; calls still in flight are aborted. */
   private decide(decided: Decided): void {
     if (!this.stoppable) return;
     this.decided = decided;
     this.phase = 'cleanup';
     latch(this);
     this.callLatched = true;
+    // A failed run aborts every call in flight, as a stop does.
+    for (const controller of this.inFlight.values()) controller.abort();
     this.onReady?.('gone');
     void this.cleanup();
   }

@@ -34,15 +34,24 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 
 | Tool | Arguments | Answer |
 |---|---|---|
-| `WriteResource` | `text`, optional `kind`, `mime_type` and `scope` | `uri`, `kind`, `scope`, `mime_type` and `bytes` |
-| `WriteScript` (new in 26.5.8) | `script` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
+| `WriteResource` | `text`, optional `kind`, `mime_type`, `scope`, `name` and `description` | `uri`, `name` and `description` (when the resource has them), `kind`, `scope`, `mime_type` and `bytes` |
+| `WriteScript` (new in 26.5.8) | `script`, optional `name` and `description` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
 | `ReadResource` | `uri` | The same fields and the original `text` |
-| `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `kind`, `scope`, `mime_type` and `bytes` of each resource you can reach |
+| `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `name`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`name` and `description` when it has them) |
 | `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |
 
 `kind` defaults to `transfer`. Set it to `script` for JavaScript source or `checkpoint` for
 intermediate results you want to retain. The default MIME type is `text/javascript` for scripts
 and `text/plain` for other resources. The URI is `mcp-abap://resource/<id>`, its id opaque.
+
+**Names and descriptions.** `name` says which object or part a resource holds; `description`
+says what is in it, in one line. Both are optional, and both must be printable text on one line:
+at least one character other than a space, no control character. The server keeps them as given,
+never parses them, and does not require a name to be unique: two writes of one name are two
+resources with two URIs. They count inside the bound of one resource, with the text (below).
+`ListResources` answers every resource with its name and description; to read one, find its entry
+in the listing and pass its `uri` to `ReadResource` — there is no read by name. `mime_type` is not
+in the listing; `ReadResource` answers it.
 
 **Scopes.** `scope` says what a resource is:
 
@@ -68,8 +77,8 @@ be kept in the session even where a directory is set —, and a write the scope 
 the library with a store of its own lists that store's scopes instead, or none.
 
 **Nothing expires** and the server keeps no count or total of resources: a resource ends only as
-above, or with the process (memory). **One resource** holds at most 4 MiB of UTF-8 text by
-default; the operator raises the bound with `--resource-max-mb=<n>` (`MCP_RESOURCE_MAX_MB`, YAML
+above, or with the process (memory). **One resource** holds at most 4 MiB by default: the UTF-8
+bytes of its text, name and description together; the operator raises the bound with `--resource-max-mb=<n>` (`MCP_RESOURCE_MAX_MB`, YAML
 `resources.max-mb`), a whole number of MiB of at least 4. A larger write is refused
 `resource_too_large`, naming the bound and the setting.
 
@@ -114,10 +123,16 @@ default the run call itself answers it once the run ended; the run store keeps i
 To retain a tool result separately, write it as a checkpoint and return its reference:
 
 ```javascript
-const answer = await mcp.call('GetProgram', { program_name: 'ZREPORT', start_line: 1, end_line: 50 });
+const program = 'ZREPORT';
+const answer = await mcp.call('GetProgram', { program_name: program, start_line: 1, end_line: 50 });
 if (answer.isError) throw new Error(answer.content[0].text);
 const { source } = JSON.parse(answer.content[0].text);
-const saved = await mcp.call('WriteResource', { kind: 'checkpoint', text: source });
+const saved = await mcp.call('WriteResource', {
+  kind: 'checkpoint',
+  text: source,
+  name: `PROGRAM ${program} / lines 1 to 50`,
+  description: 'the first 50 source lines of the program',
+});
 if (saved.isError) throw new Error(saved.content[0].text);
 return JSON.parse(saved.content[0].text);
 ```

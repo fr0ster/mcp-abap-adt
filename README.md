@@ -308,8 +308,9 @@ per session, with no timeout. The installed servers serve the tools on Node 22.1
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
 Use `WriteScript` to save a script once and run it by its URI (`script_uri`) with other `args`,
 `WriteResource` and `ReadResource` to pass data between requests and scripts by URI (its optional
-`scope` chooses where a resource is kept among the scopes the server's store offers), and
-`ListResources` and `DiscardResource` to find and end what is kept.
+`scope` chooses where a resource is kept among the scopes the server's store offers; an optional
+`name` and `description` say what it holds), and `ListResources` — every resource with its name
+and description — and `DiscardResource` to find and end what is kept.
 To run saved source, pass `script_uri` in place of inline `script`. Either takes `args`, a JSON
 object the program reads as its global `args` (`{}` when absent), so one saved script runs for
 many inputs.

@@ -578,7 +578,8 @@ through the same admission as the model's own calls
 `read(key | undefined, uri)`, `list(key | undefined)`, `discard(key | undefined, uri)`,
 `endSession(key)`; answers carry `scope`; #474: an optional `scopes` the store offers, shown by
 `WriteResource` as its `scope` argument and passed to `write` as given — the library routes
-nothing, a `{ refused: 'scope' }` is answered `resource_scope_refused` in fixed words; see
+nothing, a `{ refused: 'scope' }` is answered `resource_scope_refused` in fixed words; 26.6.0: a
+reference may carry `name` and `description`, stored beside the record; see
 [the resource contract](../../src/embeddable/docs/ARCHITECTURE.md#script-resources)). server-runtime implements it:
 `MemoryResourceStore` keeps session resources under the session key, with no TTL, count or total;
 `FileResourceStore(directory)` keeps global ones (scripts and checkpoints when `MCP_RESOURCE_DIR`

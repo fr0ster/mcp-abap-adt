@@ -37,6 +37,15 @@ export const LOCK_NOT_HELD_HERE_WORDS =
   'lock_handle is not held by this instance: a lock handle works only in the server instance whose HandlerLock issued it';
 
 /**
+ * The words of a lock asked of a session that already holds one in its own
+ * SAP session (a script run's session, or the long session's main one): a
+ * session holds one lock at a time; a PACKAGE lock, in a session of its
+ * own, does not count.
+ */
+export const SECOND_LOCK_WORDS =
+  'a second lock on a session that holds one is refused; unlock first, or lock on another session; nothing was sent';
+
+/**
  * Where a lock lives: the instance's own SAP session (`main`), or a session
  * of its own (a package lock over RFC), which the instance's connection
  * changes do not end.
@@ -55,6 +64,8 @@ export type LockRelease = () => Promise<boolean>;
 export interface HeldLockPort {
   hold(handle: string, session?: LockSession, release?: LockRelease): void;
   holds(handle: string): boolean;
+  /** Whether a lock is held in the instance's own SAP session (`main`). */
+  holdsMainSessionLock(): boolean;
   release(handle: string): void;
   /** The instance's live SAP session, as a token that changes when it ends. */
   session(): number;
@@ -162,6 +173,7 @@ export class HeldLocks implements StatePart, HeldLockPort {
         this.hold(handle, session, release);
       },
       holds: (handle) => this.holds(handle),
+      holdsMainSessionLock: () => this.holdsMainSessionLock(),
       release: (handle) => this.release(handle),
       session: () => this.session(),
       routedByStateHandle: this.routedByStateHandle,
@@ -176,6 +188,14 @@ export class HeldLocks implements StatePart, HeldLockPort {
   /** Whether `handle` is held by this instance. */
   holds(handle: string): boolean {
     return this.handles.has(handle);
+  }
+
+  /** Whether a lock is held in the instance's own SAP session (`main`). */
+  holdsMainSessionLock(): boolean {
+    for (const session of this.handles.values()) {
+      if (session === 'main') return true;
+    }
+    return false;
   }
 
   /** The UNLOCK of `handle` was answered: it is held no more. */
@@ -241,6 +261,23 @@ export function lockHeldHere(
   lockHandle: string,
 ): boolean {
   return heldLocks !== undefined && heldLocks.holds(lockHandle);
+}
+
+/**
+ * The refusal of a lock in `session` (`main`: the instance's own SAP
+ * session, `own`: a PACKAGE lock's session of its own) on `heldLocks`:
+ * `SECOND_LOCK_WORDS` while a lock is held in the main session and the new
+ * one would live there too; `undefined` otherwise — nothing is sent either
+ * way before this is read. One check for the long session and a script
+ * run's sessions.
+ */
+export function secondLockRefusal(
+  heldLocks: HeldLockPort,
+  session: LockSession,
+): string | undefined {
+  return session === 'main' && heldLocks.holdsMainSessionLock()
+    ? SECOND_LOCK_WORDS
+    : undefined;
 }
 
 /**

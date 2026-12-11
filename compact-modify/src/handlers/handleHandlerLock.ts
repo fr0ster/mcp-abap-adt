@@ -13,6 +13,7 @@ import {
 } from '@mcp-abap-adt/lib/compact-shared';
 import { type HandlerContext, variantOf } from '@mcp-abap-adt/lib/handlers';
 import { lockObjectAnswering } from '@mcp-abap-adt/lib/handlers/write';
+import { secondLockRefusal } from '@mcp-abap-adt/lib/state';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import type * as z from 'zod';
 import { lockedNameOf } from './lockedName';
@@ -88,6 +89,11 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
   // session) holds nothing.
   const locks = context.heldLocks;
   const session = member === 'PACKAGE' ? 'own' : 'main';
+  // One lock at a time in a session: a second one there is refused before
+  // anything is sent; a PACKAGE lock, in a session of its own, does not
+  // count.
+  const second = secondLockRefusal(locks, session);
+  if (second !== undefined) return return_error(new Error(second));
   return lockObjectAnswering(
     context,
     { object_name: name, object_type: COMPACT_LOCK_KINDS[member] },

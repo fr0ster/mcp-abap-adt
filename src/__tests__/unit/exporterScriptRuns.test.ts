@@ -494,9 +494,14 @@ describe('a run started on getHandlerEntries', () => {
     const holder = await locked.promise;
     assert.ok(r.made.includes(holder));
     assert.equal(holder.logoffs, 0);
-    const stopped = documentOf(await r.call('StopScript', { handle }, from));
-    assert.deepEqual(stopped, { handle, state: 'stopped' });
+    // The session holds no lock the run recorded (the update's own lock
+    // lives inside its call): its logoff ends the call held at SAP, and the
+    // stop does not wait for it. Observed before the stop is awaited, so a
+    // stop that waited fails here rather than hanging.
+    const stopping = r.call('StopScript', { handle }, from);
     await until(() => holder.logoffs === 1);
+    const stopped = documentOf(await stopping);
+    assert.deepEqual(stopped, { handle, state: 'stopped' });
     assert.equal(from.logoffs, 0);
   });
 

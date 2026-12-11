@@ -38,7 +38,6 @@ import { runWithRequestSignal } from '../../../lib/requestSignal';
 import {
   LOCK_ON_ANOTHER_SESSION_WORDS,
   SESSION_OUT_OF_RANGE_WORDS,
-  SESSION_UNDER_LOCK_WORDS,
 } from '../../../lib/scriptRuns/dispatcher';
 import * as exporterContextModule from '../../../lib/scriptRuns/exporterContext';
 import {
@@ -56,6 +55,7 @@ import type {
   IScriptTools,
   ScriptCaller,
 } from '../../../lib/scriptRuns/scriptTools';
+import { SECOND_LOCK_WORDS } from '../../../lib/state/heldLocks';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import { repositoryRoot } from '../../helpers/repoRoot';
@@ -905,7 +905,7 @@ describe("the exporter's run context: sessions by key", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it("a call under a lock runs on the lock's session; its handle on another session, a write without it and a session past the bound are refused", async () => {
+  it("a call under a lock runs on the lock's session; its handle on another session, a second lock and a session past the bound are refused", async () => {
     const s = stand({ parallelCalls: 2 });
     const r = keyedRun(s);
     const { handle, child } = await r.start();
@@ -923,7 +923,13 @@ describe("the exporter's run context: sessions by key", () => {
     const before = sent();
     const refusals: Array<[number, string, unknown, number, string]> = [
       [4, 'HandlerUpdate', update, 0, LOCK_ON_ANOTHER_SESSION_WORDS],
-      [5, 'Wait', {}, 1, SESSION_UNDER_LOCK_WORDS],
+      [
+        5,
+        'HandlerLock',
+        { ...lock, object_name: 'ZCL_B' },
+        1,
+        SECOND_LOCK_WORDS,
+      ],
       [6, 'Echo', { text: 'past' }, 2, SESSION_OUT_OF_RANGE_WORDS],
     ];
     for (const [id, name, args, session, words] of refusals) {
@@ -937,11 +943,13 @@ describe("the exporter's run context: sessions by key", () => {
     }
     assert.equal(sent(), before);
     assert.equal(r.made.length, 2);
-    // A read on the locked session runs.
+    // Any other call on the locked session runs.
     child.call(7, 'Echo', { text: 'read' }, [], 1);
     assert.deepEqual(await answerTo(child, 7), text('read'));
-    child.call(8, 'HandlerUpdate', update, [], 1);
-    const updated = await answerTo(child, 8);
+    child.call(8, 'CreatePackage', { package_name: 'ZPKG' }, [], 1);
+    assert.deepEqual(await answerTo(child, 8), text('created'));
+    child.call(9, 'HandlerUpdate', update, [], 1);
+    const updated = await answerTo(child, 9);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);
     const locker = sentOn(r, '_action=LOCK');
     assert.deepEqual(locker, [r.made[1]?.name]);

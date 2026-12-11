@@ -122,6 +122,13 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly heldLockOf?: (args: ToolArgs) => string | undefined;
   /**
+   * Whether the call takes a lock that outlives it (compact `HandlerLock`'s
+   * lock), read from its arguments as the SDK parsed them: a script run's
+   * cleanup waits for such a call in flight before its session's logoff, so
+   * the lock it records is released first.
+   */
+  readonly takesLock?: (args: ToolArgs) => boolean;
+  /**
    * The tool begins and ends the communication batch (`HandlerBatch`): a set
    * that serves it has batch mode, and only there does every other tool's
    * description carry its batch sentence.

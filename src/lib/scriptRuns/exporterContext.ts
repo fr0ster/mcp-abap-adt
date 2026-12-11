@@ -32,7 +32,7 @@
  *   session run in the order the script made them —, then, in that
  *   session's turn (`runSessions`, the server's run's), `admit`, the schema,
  *   the call admitted against the session's locks by the lock handle the
- *   tool declares and its read-only kind, the kind checked on every take,
+ *   tool declares (and whether it takes a lock), the kind checked on every take,
  *   the connection replaced when SAP ended its session (only its own held
  *   locks then gone), an abort check, and the exporter's wrapped entry on
  *   it, the turn given back when the call answers; the answer is the plain registration's conversion
@@ -180,12 +180,15 @@ export function exporterRunContext(
   const entries = new Map<string, RunEntry>();
   /** Each tool's own declaration of the lock handle a call names. */
   const heldLockOf = new Map<string, HandlerEntry['heldLockOf']>();
+  /** Each tool's own declaration of a lock its call takes. */
+  const takesLock = new Map<string, HandlerEntry['takesLock']>();
   for (const [name, tool] of input.entries) {
     entries.set(name, {
       entry: input.wrap(tool.entry),
       readOnly: tool.readOnly,
     });
     heldLockOf.set(name, tool.entry.heldLockOf);
+    takesLock.set(name, tool.entry.takesLock);
   }
   return (run, parallelCalls) => {
     const source = runConnectionSource(
@@ -262,7 +265,7 @@ export function exporterRunContext(
       try {
         session = place.admit({
           lockHandle: heldLockOf.get(name)?.(toolArgs),
-          readOnly: tool.readOnly,
+          takesLock: takesLock.get(name)?.(toolArgs) === true,
         });
       } catch (thrown) {
         return plainToolAnswer({ thrown });

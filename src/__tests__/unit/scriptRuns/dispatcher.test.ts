@@ -43,7 +43,6 @@ import {
   runSessions,
   runState,
   SESSION_OUT_OF_RANGE_WORDS,
-  SESSION_UNDER_LOCK_WORDS,
 } from '../../../lib/scriptRuns/dispatcher';
 import {
   scriptArgumentWords,
@@ -53,6 +52,7 @@ import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import {
   HeldLocks,
   LOCK_NOT_HELD_HERE_WORDS,
+  SECOND_LOCK_WORDS,
 } from '../../../lib/state/heldLocks';
 import { NO_IDLE_BOUND } from '../../../lib/state/idleBound';
 import { adtStandIn } from '../../helpers/adtStandIn';
@@ -514,11 +514,10 @@ describe("a script's free SQL query", () => {
  * call runs on the session its `{ session: n }` names, 0 by default; each
  * session's connection is opened by its first call, key 0's being the run's
  * main one; calls on one session run one at a time, in order, and sessions
- * run in parallel. From a lock until its unlock a session takes only the
- * calls naming that lock_handle and the calls that change nothing; a key
- * outside the run's sessions is refused at once, and any other call there
- * and a handle held on another session are refused in the session's turn,
- * in fixed words, nothing sent.
+ * run in parallel. From a lock until its unlock a session takes any call but
+ * a second HandlerLock lock; a key outside the run's sessions is refused at
+ * once, and a second lock and a handle held on another session are refused
+ * in the session's turn, in fixed words, nothing sent.
  */
 describe("a script run's sessions by key", () => {
   const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
@@ -779,31 +778,46 @@ describe("a script run's sessions by key", () => {
     assert.equal(s.seen.length, 0);
   });
 
-  it("between a lock and its unlock, a write without the handle and a second lock are refused in that session's turn, nothing sent", async () => {
+  it('between a lock and its unlock, a create and an activate without the handle run on that session; a second lock is refused, nothing sent', async () => {
     const { s, handle, child } = await running({ parallelCalls: 2 });
     await locked(child, 1);
+    const [main] = s.opened;
+    assert.ok(main !== undefined);
+    // A create and an activate name no handle: they go on the locked
+    // session (adt-clients sends them stateless, outside the lock's
+    // context), refused by no gate.
+    const sentBefore = main.requests.length;
+    child.call(2, 'HandlerCreate', {
+      object_type: 'CLASS',
+      class_name: 'ZCL_NEW',
+      description: 'new',
+      package_name: '$TMP',
+    });
+    const created = await answerOf(child, 2);
+    assert.ok(!textOf(created).includes(SECOND_LOCK_WORDS), textOf(created));
+    child.call(3, 'HandlerActivate', {
+      objects: [{ name: 'ZCL_A', type: 'CLAS/OC' }],
+    });
+    const activated = await answerOf(child, 3);
+    assert.ok(
+      !textOf(activated).includes(SECOND_LOCK_WORDS),
+      textOf(activated),
+    );
+    assert.ok(
+      main.requests
+        .slice(sentBefore)
+        .some((request) => request.method === 'POST'),
+      'the create and the activate were sent on the locked session',
+    );
+    assert.equal(s.opened.length, 1);
+    // A second lock on the same session: refused, nothing sent.
     const before = allSent(s).length;
-    const calls: Array<[number, string, unknown]> = [
-      [
-        2,
-        'HandlerUpdate',
-        { object_type: 'CLASS', class_name: 'ZCL_A', source_code: 'text' },
-      ],
-      [3, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }],
-      [4, 'Wait', {}],
-    ];
-    for (const [id, name, args] of calls) {
-      child.call(id, name, args);
-      const refused = await answerOf(child, id);
-      assert.equal(refused.isError, true, `call ${id}`);
-      assert.ok(
-        refused.content[0]?.text.includes(SESSION_UNDER_LOCK_WORDS),
-        refused.content[0]?.text,
-      );
-    }
+    child.call(4, 'HandlerLock', { ...lock, object_name: 'ZCL_B' });
+    const refused = await answerOf(child, 4);
+    assert.equal(refused.isError, true);
+    assert.ok(textOf(refused).includes(SECOND_LOCK_WORDS), textOf(refused));
     assert.equal(allSent(s).length, before);
-    assert.equal(s.seen.length, 0);
-    // The calls naming the handle still run; after the unlock, any call does.
+    // The calls naming the handle still run; after the unlock, a lock does.
     child.call(5, 'HandlerUpdate', update);
     assert.notEqual((await answerOf(child, 5)).isError, true);
     child.call(6, 'HandlerLock', unlock);
@@ -1166,14 +1180,13 @@ describe("a run's sessions beside the long session", () => {
 });
 
 /**
- * The read-only source a real instance hands its runs (`BaseMcpServer`'s
- * snapshot, `readOnlyToolNames`), not the stands' injected set: on a session
- * holding a lock, the compact HandlerGet (declared read-only) is admitted,
- * and a write naming no handle — `Echo` included, which the real source does
- * not declare read-only — is refused.
+ * A real instance's source (`BaseMcpServer`'s snapshot), not the stands'
+ * injected set: on a session holding a lock, any call runs — the compact
+ * HandlerGet, and `Echo`, which the real source does not declare read-only —
+ * and only a second HandlerLock lock is refused.
  */
-describe("a run's sessions on an instance's own read-only source", () => {
-  it('a lock, then HandlerGet on the same session is admitted; a write without the handle is refused', async () => {
+describe("a run's sessions on an instance's own source", () => {
+  it('a lock, then HandlerGet and a call naming no handle on the same session run; a second lock is refused', async () => {
     const events: string[] = [];
     const seen: Seen[] = [];
     const starting = sapConnection('starting', 'EMB', events);
@@ -1207,18 +1220,17 @@ describe("a run's sessions on an instance's own read-only source", () => {
     );
     assert.notEqual(read.isError, true, textOf(read));
     assert.equal(textOf(read), 'got CLASS');
-    for (const [name, args] of [
-      [
-        'HandlerUpdate',
-        { object_type: 'CLASS', class_name: 'ZCL_A', source_code: 'text' },
-      ],
-      ['Echo', { text: 'a write' }],
-    ] as const) {
-      const refused = await context.dispatch(name, { ...args }, signal, 0);
-      assert.equal(refused.isError, true, name);
-      assert.ok(textOf(refused).includes(SESSION_UNDER_LOCK_WORDS), name);
-    }
-    assert.ok(!events.includes('tool Echo a write'));
+    const echo = await context.dispatch('Echo', { text: 'a write' }, signal, 0);
+    assert.notEqual(echo.isError, true, textOf(echo));
+    assert.ok(events.includes('tool Echo a write'));
+    const second = await context.dispatch(
+      'HandlerLock',
+      { object_type: 'CLASS', object_name: 'ZCL_B' },
+      signal,
+      0,
+    );
+    assert.equal(second.isError, true);
+    assert.ok(textOf(second).includes(SECOND_LOCK_WORDS), textOf(second));
     await context.dispose();
   });
 });
@@ -1238,7 +1250,7 @@ describe("a session's turn", () => {
       return fakeConnectionFor(`c${opens}`);
     };
   };
-  const any = { lockHandle: undefined, readOnly: false } as const;
+  const any = { lockHandle: undefined, takesLock: false } as const;
 
   it('goes to the calls in the order they asked; an aborted waiter is skipped', async () => {
     const sessions = runSessions({
@@ -1351,7 +1363,7 @@ describe("a session's turn", () => {
     locker.release();
     const routed = await sessions.turn(
       0,
-      { lockHandle: 'H1', readOnly: false },
+      { lockHandle: 'H1', takesLock: false },
       signal,
     );
     assert.ok(!('refused' in routed));

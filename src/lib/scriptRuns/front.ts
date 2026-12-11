@@ -26,7 +26,7 @@ import type { ScriptedRun } from './start';
  * Whether a tool declares that it changes nothing: a resource tool, which
  * changes no SAP object, or one of the read-only tool set
  * (`readOnlyToolNames`, `readOnly`). What a script's call states as
- * `readOnly`, and what a run's session takes between a lock and its unlock.
+ * `readOnly` to the strategy.
  */
 export function declaredReadOnly(
   entry: Pick<HandlerEntry, 'scriptResource'>,

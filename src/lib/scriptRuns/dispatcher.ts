@@ -22,10 +22,11 @@
  *   main one. Calls on one session run one at a time, in the order the
  *   script made them — each takes its place before anything is awaited, the
  *   strategy's `admit` included —; sessions run in parallel. From a lock
- *   until its unlock a session takes only the calls naming that lock's
- *   handle and the calls that change nothing (a parallel call neither sees
- *   nor releases the lock); any other call there, and a handle another
- *   session holds, is refused in the session's turn, nothing sent.
+ *   until its unlock a session takes any call but a second `HandlerLock`
+ *   lock, which the tool refuses (`secondLockRefusal`, as on the long
+ *   session); a call naming no handle goes outside the lock's context and
+ *   neither sees nor releases it. A handle another session holds, or none
+ *   holds, is refused in the session's turn, nothing sent.
  *   Checked for the system kind on every take as an instance's
  *   (`system_type_required`, `admitOnKind`), replaced as an instance's is
  *   when SAP ended its session (only the locks held in it then gone); every
@@ -87,7 +88,7 @@ import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult.js';
 import { return_error } from '../utils';
 import { refused, scriptExcludedWords, scriptExclusion } from './exclusions';
-import { declaredReadOnly, type MappedTool, scriptedDispatch } from './front';
+import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
 import type { RunContext } from './run';
 import type { ScriptedRun } from './start';
@@ -102,8 +103,8 @@ export interface ScriptRunSnapshot {
   /** The session's tools as registered (spec §6.1 step 1). */
   readonly tools: ReadonlyMap<string, SiteTool>;
   /**
-   * The tools that change nothing (`readOnlyToolNames`): a call of one is
-   * admitted on a session that holds a lock (spec "Connections").
+   * The tools that change nothing (`readOnlyToolNames`): what a script's
+   * call states as `readOnly` to the strategy's `admit`.
    */
   readonly readOnlyTools: ReadonlySet<string>;
   /**
@@ -250,13 +251,6 @@ export function runState(): RunState {
 export const SESSION_OUT_OF_RANGE_WORDS =
   "the session a script's call names is not one of the run's: a session is a whole number from 0 to the run's bound of parallel calls minus 1; nothing was sent";
 
-/**
- * The words of a call on a session that holds a lock, neither naming that
- * lock's handle nor changing nothing (spec "Connections").
- */
-export const SESSION_UNDER_LOCK_WORDS =
-  'this session holds a lock: until its unlock, it takes only the calls naming that lock_handle and the calls that change nothing; send any other call on another session; nothing was sent';
-
 /** The words of a call naming a lock handle another session of the run holds. */
 export const LOCK_ON_ANOTHER_SESSION_WORDS =
   'lock_handle is held by another session of this run: send the call on the session whose HandlerLock issued it; nothing was sent';
@@ -285,6 +279,11 @@ interface SessionEntry {
   busy: boolean;
   /** The calls waiting for the session's turn, in the order they came. */
   readonly waiting: Array<() => void>;
+  /**
+   * Calls admitted on the session that take a lock (`takesLock`), not yet
+   * answered: the cleanup waits for them before the session's logoff.
+   */
+  lockCalls: number;
 }
 
 /** One session of a run, as a call holding its turn uses it. */
@@ -313,9 +312,9 @@ export interface RunSessionPlace {
   /**
    * The call admitted against the session's locks, in the turn: the
    * session, or the refusal, nothing sent — a handle another session holds,
-   * a handle no session holds, and — while the session holds a lock — a
-   * call naming none that does not change nothing. The turn stays held
-   * either way.
+   * or a handle no session holds. A call that takes a lock (`takesLock`) is
+   * counted until it answers, for the cleanup. The turn stays held either
+   * way.
    */
   admit(call: SessionCall): RunSession | { readonly refused: string };
   /** The call answered: the session's next call takes its turn. */
@@ -326,8 +325,8 @@ export interface RunSessionPlace {
 export interface SessionCall {
   /** The lock handle the call names, by its tool's own declaration. */
   readonly lockHandle: string | undefined;
-  /** The tool declares that it changes nothing. */
-  readonly readOnly: boolean;
+  /** The call takes a lock that outlives it, by its tool's own declaration. */
+  readonly takesLock: boolean;
 }
 
 /** A run's sessions by key (spec "Connections"). */
@@ -392,6 +391,7 @@ export function runSessions(options: {
       heldLocks: locks.sessionLocks(),
       busy: false,
       waiting: [],
+      lockCalls: 0,
     };
     sessions.set(key, entry);
     return entry;
@@ -485,9 +485,8 @@ export function runSessions(options: {
       }
       return lockNotHeldWords(entry.heldLocks);
     }
-    if (entry.heldLocks.count() > 0 && !call.readOnly) {
-      return SESSION_UNDER_LOCK_WORDS;
-    }
+    // Any other call is admitted: a second lock is refused by the lock
+    // tool itself (`secondLockRefusal`), as on the long session.
     return undefined;
   };
   /**
@@ -500,16 +499,23 @@ export function runSessions(options: {
   ): Promise<RunSessionPlace> =>
     turnOf(entry, signal).then(() => {
       let released = false;
+      let locking = false;
       return {
         admit: (call) => {
           // A session whose SAP session ended holds no lock any more.
           dropSpent(entry);
           const refused = refusalOf(entry, call);
-          return refused === undefined ? sessionView(entry) : { refused };
+          if (refused !== undefined) return { refused };
+          if (call.takesLock && !locking) {
+            locking = true;
+            entry.lockCalls += 1;
+          }
+          return sessionView(entry);
         },
         release: () => {
           if (released) return;
           released = true;
+          if (locking) entry.lockCalls -= 1;
           giveBack(entry);
         },
       };
@@ -541,11 +547,14 @@ export function runSessions(options: {
     releaseLocks: async (signal) => {
       let all = true;
       for (const entry of [...sessions.values()]) {
-        // The session's turn, whether it holds a lock or not: no UNLOCK
-        // goes into a session while a call is in flight on it, and a lock
-        // call in flight records its lock only when it answers. Only the
-        // host's shutdown cuts the wait; then nothing is sent, and the
-        // session's logoff ends the lock.
+        // Only a session that holds a lock or is taking one waits: no
+        // UNLOCK goes into a session while a call is in flight on it, and
+        // a lock call in flight records its lock only when it answers.
+        // Every other session's call in flight is ended by the logoff that
+        // follows (a call held at SAP included).
+        if (entry.heldLocks.count() === 0 && entry.lockCalls === 0) continue;
+        // The session's turn. Only the host's shutdown cuts the wait; then
+        // nothing is sent, and the session's logoff ends the lock.
         let turn = false;
         try {
           await turnOf(entry, signal);
@@ -779,9 +788,10 @@ export function detachedContext(
         heldLockOf !== undefined && isJsonObject(args)
           ? heldLockOf(args)
           : undefined,
-      readOnly:
-        entry !== undefined &&
-        declaredReadOnly(entry, name, snapshot.readOnlyTools),
+      takesLock:
+        entry?.takesLock !== undefined && isJsonObject(args)
+          ? entry.takesLock(args)
+          : false,
     };
   };
   /**

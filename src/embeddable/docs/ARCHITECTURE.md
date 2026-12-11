@@ -568,10 +568,15 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   that session is logged off. The cleanup waits for a session's call in flight only when that
   session holds a lock or is taking one (a call whose entry declares `takesLock`, compact
   `HandlerLock`'s lock); every other session is logged off at once, whatever another session
-  waits for, which ends a call held at SAP there. The run's other connections are logged off once
-  every session ended. Only the host's shutdown cuts that wait — its interruption, or your
+  waits for, which ends a call held at SAP there — a session's connection still connecting too
+  (`openConnection(born)` hands it over once owned). The run's other connections are logged off
+  once every session ended. Only the host's shutdown cuts that wait — its interruption, or your
   `owner.killAll()`, also when a stop's cleanup is already under way (the run keeps its
-  `stopped_by`) — and then nothing is sent; the logoff ends the lock. A release that fails or is
+  `stopped_by`) — and it also cuts a release already running: the release is no longer awaited,
+  and `LockRelease` receives the signal, checking it right before its UNLOCK is sent (compact
+  `HandlerLock`'s does, after its function module group check too); then nothing more is sent and
+  the logoff ends the lock. A logoff the server sent itself (the process's shutdown) does not
+  count as SAP ending the session: the lock left is recorded as not released. A release that fails or is
   not sent, and a lock held with no release (`hold(handle)`), is recorded in the run's
   `cleanup_failures`, and the logoff still runs; a lock whose session SAP ended went with it and
   is not recorded. The same holds on the exporter paths.
@@ -652,11 +657,11 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - **Internal signatures changed,** for code that reached them:
   - `detachedContext(snapshot, run, parallelCalls, front?)`;
   - `DetachedRun.site` is now `callSite()`;
-  - `ScriptRunSnapshot.readOnlyTools` is required;
+  - `ScriptRunSnapshot.readOnlyTools` is required, and `openConnection(born?)` hands `born` the connection once owned;
   - a start's `context` builder receives `(run, parallelCalls)`.
 - **New exports:**
   - `DEFAULT_PARALLEL_CALLS`, `isParallelCalls`, `parallelCallsRefusal`;
-  - `HeldLocks.hold(handle, session?, release?)`, `HeldLocks.releaseHeld(signal)`, `LockRelease`.
+  - `HeldLocks.hold(handle, session?, release?)`, `HeldLocks.releaseHeld(signal)`, `LockRelease` — `(signal: AbortSignal) => Promise<boolean>`: check `signal` right before your UNLOCK is sent, and send nothing once it aborted.
 - **compact-modify 26.6.0** registers the release that the run's cleanup uses, and holds a PACKAGE lock over HTTP as the caller's session's (`packageLockSession`, a new export of `@mcp-abap-adt/lib/handlers/write`; over RFC it lives in a session of its own). With an older compact-modify, a left lock ends only with the logoff and is recorded in `cleanup_failures`.
 - **An embedder tool's call** now takes its session's turn as a library call's does: two calls on one session reach your `call` one after another, in the script's order.
 

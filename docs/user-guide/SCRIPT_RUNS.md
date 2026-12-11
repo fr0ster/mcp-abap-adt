@@ -488,12 +488,15 @@ A failed lock reaches the script as an `isError` answer. A script may leave an o
 never locked: at the run's end each key ends on its own, all at once. A key that holds a lock or
 is taking one waits for the call still in flight on it, releases its locks in its own session,
 then logs its connection off; every other key is logged off at once, whatever another key waits
-for, which ends a call still in flight there. A release that
-fails (the unlock is refused or it throws) is recorded in `cleanup_failures` in fixed words, and
-the logoff still runs; a lock whose session SAP reports gone went with that session and is not
-recorded. When the host's shutdown ends the run, no unlock is sent at all (a release still waiting
-for its session is not sent either, also when a `StopScript`'s cleanup was already waiting): the
-logoff ends the lock, and the same words are recorded.
+for — its connection too while it is still connecting —, which ends a call still in flight there.
+A release that fails (the unlock is refused or it throws) is recorded in `cleanup_failures` in
+fixed words, and the logoff still runs; a lock whose session SAP reports gone went with that
+session and is not recorded. When the host's shutdown ends the run — also when a `StopScript`'s
+cleanup is already under way — no unlock is started after it: a release still waiting for its
+session sends nothing, an unlock checks the shutdown right before it is sent (after any read it
+makes first, such as a function module's group check), and an unlock already sent is not waited
+for. The key's logoff follows at once and ends the lock, and the same words are recorded — also
+when the server's own logoff of the connection came first.
 
 **No timeouts, no step limit, no memory limit.** A run ends when its script finishes, when it is
 stopped, or when its session or the server ends:

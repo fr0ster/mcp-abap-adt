@@ -883,4 +883,34 @@ describe("a run's cleanup ends each session on its own", () => {
     }
   });
 
+  it("the host's owner.killAll() cuts a cleanup waiting on a locked session: no UNLOCK, the logoff goes out, the stop's record kept", async () => {
+    const { s, handle, first } = await lockedAndBusy(false);
+    const stopping = s.owner.stop(handle, s.runs, 'stop');
+    try {
+      // The cleanup waits for the locked session's call.
+      await turns();
+      assert.ok(!s.events.includes(`logoff ${first.name}`));
+      s.owner.killAll();
+      await until(() => s.events.includes(`logoff ${first.name}`));
+      await settledWithin(stopping);
+      assert.deepEqual(
+        s.events.filter((event) => event.startsWith('unlock ')),
+        [],
+      );
+    } finally {
+      s.gate.resolve();
+    }
+    // The call answering later sends no UNLOCK either.
+    await until(() => s.events.includes('tool Wait answered'));
+    await turns();
+    assert.deepEqual(
+      s.events.filter((event) => event.startsWith('unlock ')),
+      [],
+    );
+    const kept = await s.owner.get(handle, s.runs);
+    assert.equal(kept?.state, 'stopped');
+    assert.equal(kept?.stopped_by, 'stop');
+    assert.deepEqual(kept?.cleanup_failures, [LOCK_NOT_RELEASED_WORDS]);
+    assert.equal(first.logoffs, 1);
+  });
 });

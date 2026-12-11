@@ -531,12 +531,16 @@ export class ScriptRun {
    * Synchronous, in this tick: the connection latch first, then the call
    * latch, the child's `SIGKILL`, every in-flight call's abort; cleanup then
    * runs once a startup step still pending settled. Resolves when the run
-   * ended (its record asked). A later stop joins.
+   * ended (its record asked). A later stop joins — the host's shutdown
+   * (`host_shutdown`) still cuts the cleanup's lock releases.
    */
   stop(by: ScriptRunStoppedBy): Promise<void> {
+    // The host's shutdown cuts a cleanup already under way too (a stop's or
+    // a decision's): no UNLOCK is sent after it; the run keeps its first
+    // terminal decision and `stopped_by`.
+    if (by === 'host_shutdown') this.releases.abort();
     if (!this.stoppable) return this.ended;
     this.stoppedBy = by;
-    if (by === 'host_shutdown') this.releases.abort();
     this.phase = 'stopping';
     latch(this);
     this.callLatched = true;

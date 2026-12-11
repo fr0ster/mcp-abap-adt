@@ -331,13 +331,13 @@ export class ScriptRunOwner implements ScriptRunChildren {
 
   /**
    * The host's shutdown (spec §5.5), synchronous: every run a stop still
-   * changes is stopped (`host_shutdown`) and every child not confirmed
-   * ended is killed (`SIGKILL`). Idempotent.
+   * changes is stopped (`host_shutdown`); every run already stopping or in
+   * its cleanup keeps its end, and its cleanup's lock releases are cut — no
+   * UNLOCK is sent after this —; and every child not confirmed ended is
+   * killed (`SIGKILL`). Idempotent.
    */
   killAll(): void {
-    for (const run of [...this.runs.values()]) {
-      if (run.stoppable) void run.stop('host_shutdown');
-    }
+    for (const run of [...this.runs.values()]) void run.stop('host_shutdown');
     for (const child of [...this.children]) {
       try {
         child.kill('SIGKILL');

@@ -556,10 +556,9 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   key's next call opens again. Each run has its own keys: a server carries up to 16 runs per long
   session, each with up to `parallelCalls` sessions.
 - **Locks belong to their key.** A lock taken by compact `HandlerLock` lives in the SAP session of
-  its key's connection. From the lock until its unlock that key takes any call but a second
-  `HandlerLock` lock, which the tool refuses in fixed words (`SECOND_LOCK_WORDS`, one check over
-  `HeldLocks` — `secondLockRefusal` — for a run's keys and the long session alike; a PACKAGE lock,
-  in a session of its own, does not count); a handle held by another key is refused in its turn
+  its key's connection. From the lock until its unlock that key takes any call, another lock of a
+  different object included (SAP refuses a second lock of the same object, and its refusal reaches
+  the script as it is; the server counts no locks); a handle held by another key is refused in its turn
   (`LOCK_ON_ANOTHER_SESSION_WORDS`), an unknown one as before. Another key takes any call. No
   timer: every lock ends with the run at the latest.
 - **The cleanup releases what a script left locked**, before the run's connections are logged
@@ -637,7 +636,6 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - The bound is a whole number of at least 1, default 16. It is set by `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML `script-runs.parallel-calls` / `ScriptRunOwner`'s `parallelCalls`. `RunScript` and `HandlerScriptRun` state it in their description.
 
 **Migrating — scripts**
-- **Calls between a lock and its unlock.** Between a lock and its unlock a session refuses a second HandlerLock lock (`isError`, nothing sent); every other call runs. Unlock first, or take the second lock on another session. The same holds on the compact long session outside scripts; a PACKAGE lock lives in a session of its own and does not count.
 - **A third argument of `mcp.call`** used to be ignored. Anything other than `{ session: n }` now rejects with a `TypeError`.
 - **A lock the script leaves** is now released by an UNLOCK at the run's end, before the logoff. A failed release appears in `cleanup_failures`.
 - **A long read inside a run** runs on its session's connection, no longer on a connection of its own.

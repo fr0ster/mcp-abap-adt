@@ -656,7 +656,7 @@ key captured at its start.
   its main connection (key 0), opened from the starting session's settings
   (`openFreshConnection`), the connection of every other key its script names, opened by that
   key's first call, and every connection a handler opens for it. Locks are kept per key; from a
-  lock to its unlock a key refuses a second `HandlerLock` lock and takes every other call. The end of its long session (`closeInstance` →
+  lock to its unlock a key takes any call, another lock of a different object included (SAP refuses a second lock of the same object). The end of its long session (`closeInstance` →
   `cutScriptRuns`, or a Streamable HTTP long session's idle end) and the shutdown reach them. At its end the run
   latches new connections, logs every owned one off and tracks each logoff to its completion; one
   that did not complete stays owned, for `forceClose` to reach.

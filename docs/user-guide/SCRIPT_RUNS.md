@@ -460,12 +460,10 @@ sent`. A long read (a listed long tool) in a run runs on its key's connection, i
 tools (`HandlerLock`); in the core tools a write locks and unlocks inside one call. A lock needs a
 stateful session, so it belongs to one key and never leaves the run: lock, change and unlock in the
 same script. From the lock until its unlock, its key takes any call — a read, a create, a check,
-an activate, a write under the handle — except a second `HandlerLock` lock: a key holds one lock at
-a time, and a second one there is refused in its turn, nothing sent (a PACKAGE lock lives in a
-session of its own and does not count). The calls that name no handle go outside the lock's
-context (adt-clients sends only the lock and the unlock stateful), so they neither see nor release
-it. A script that wants two locks at once takes them on two keys. The compact chain on one key, at
-any bound, completes:
+an activate, a write under the handle, another lock of a different object; SAP refuses a second
+lock of the same object, and that refusal reaches the script as it is. The calls that name no
+handle go outside the lock's context (adt-clients sends only the lock and the unlock stateful), so
+they neither see nor release it. The compact chain on one key, at any bound, completes:
 
 ```js
 const lock = await mcp.call('HandlerLock', { /* object, action: 'lock' */ });
@@ -481,7 +479,6 @@ the call's turn on its key:
 
 | Call | Words |
 |---|---|
-| a second `HandlerLock` lock on a key that holds one | `a second lock on a session that holds one is refused; unlock first, or lock on another session; nothing was sent` |
 | a handle held by another key | `lock_handle is held by another session of this run: send the call on the session whose HandlerLock issued it; nothing was sent` |
 | a handle the run does not hold (unknown, or another run's) | refused in its turn, nothing sent |
 

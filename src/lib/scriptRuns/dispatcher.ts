@@ -22,10 +22,10 @@
  *   main one. Calls on one session run one at a time, in the order the
  *   script made them — each takes its place before anything is awaited, the
  *   strategy's `admit` included —; sessions run in parallel. From a lock
- *   until its unlock a session takes any call but a second `HandlerLock`
- *   lock, which the tool refuses (`secondLockRefusal`, as on the long
- *   session); a call naming no handle goes outside the lock's context and
- *   neither sees nor releases it. A handle another session holds, or none
+ *   until its unlock a session takes any call, a lock of another object
+ *   included (SAP alone refuses a second lock of the same object); a call
+ *   naming no handle goes outside the lock's context and neither sees nor
+ *   releases it. A handle another session holds, or none
  *   holds, is refused in the session's turn, nothing sent.
  *   Checked for the system kind on every take as an instance's
  *   (`system_type_required`, `admitOnKind`), replaced as an instance's is
@@ -485,8 +485,8 @@ export function runSessions(options: {
       }
       return lockNotHeldWords(entry.heldLocks);
     }
-    // Any other call is admitted: a second lock is refused by the lock
-    // tool itself (`secondLockRefusal`), as on the long session.
+    // Any other call is admitted, another lock included: SAP alone refuses
+    // a second lock of the same object.
     return undefined;
   };
   /**

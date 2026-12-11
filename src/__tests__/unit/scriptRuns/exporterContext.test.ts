@@ -55,7 +55,6 @@ import type {
   IScriptTools,
   ScriptCaller,
 } from '../../../lib/scriptRuns/scriptTools';
-import { SECOND_LOCK_WORDS } from '../../../lib/state/heldLocks';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import { repositoryRoot } from '../../helpers/repoRoot';
@@ -905,7 +904,7 @@ describe("the exporter's run context: sessions by key", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it("a call under a lock runs on the lock's session; its handle on another session, a second lock and a session past the bound are refused", async () => {
+  it("a call under a lock runs on the lock's session; its handle on another session and a session past the bound are refused; another lock there runs", async () => {
     const s = stand({ parallelCalls: 2 });
     const r = keyedRun(s);
     const { handle, child } = await r.start();
@@ -923,14 +922,7 @@ describe("the exporter's run context: sessions by key", () => {
     const before = sent();
     const refusals: Array<[number, string, unknown, number, string]> = [
       [4, 'HandlerUpdate', update, 0, LOCK_ON_ANOTHER_SESSION_WORDS],
-      [
-        5,
-        'HandlerLock',
-        { ...lock, object_name: 'ZCL_B' },
-        1,
-        SECOND_LOCK_WORDS,
-      ],
-      [6, 'Echo', { text: 'past' }, 2, SESSION_OUT_OF_RANGE_WORDS],
+      [5, 'Echo', { text: 'past' }, 2, SESSION_OUT_OF_RANGE_WORDS],
     ];
     for (const [id, name, args, session, words] of refusals) {
       child.call(id, name, args, [], session);
@@ -943,7 +935,11 @@ describe("the exporter's run context: sessions by key", () => {
     }
     assert.equal(sent(), before);
     assert.equal(r.made.length, 2);
-    // Any other call on the locked session runs.
+    // Any other call on the locked session runs, a lock of another object
+    // included (SAP alone refuses a second lock of the same object).
+    child.call(6, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }, [], 1);
+    const second = await answerTo(child, 6);
+    assert.notEqual(second.isError, true, second.content[0]?.text);
     child.call(7, 'Echo', { text: 'read' }, [], 1);
     assert.deepEqual(await answerTo(child, 7), text('read'));
     child.call(8, 'CreatePackage', { package_name: 'ZPKG' }, [], 1);

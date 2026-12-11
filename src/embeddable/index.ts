@@ -123,6 +123,7 @@ export {
 export {
   DEFAULT_RESOURCE_MAX_MB,
   type IResourceStore,
+  isPrintableResourceText,
   isResourceMaxMb,
   MIME_TYPE_MAX_LENGTH,
   mimeTypeOf,
@@ -131,6 +132,7 @@ export {
   RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
   RESOURCE_KINDS,
   RESOURCE_MAX_MB_LIMIT,
+  RESOURCE_NAME_WORDS,
   RESOURCE_SCOPES,
   RESOURCE_SCOPES_REFUSAL_WORDS,
   RESOURCE_URI_LENGTH,
@@ -144,6 +146,7 @@ export {
   type ResourceScopeInfo,
   type ResourceTooLarge,
   recordMaxBytes,
+  resourceContentBytes,
   resourceInputProblem,
   resourceMaxBytes,
   resourceMaxMbRefusal,

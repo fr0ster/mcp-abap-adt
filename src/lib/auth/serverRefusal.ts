@@ -263,11 +263,12 @@ export const RESOURCE_SCOPE_REFUSED_WORDS =
   'the resource store refused this write in the scope asked for; nothing was stored';
 
 /**
- * A resource whose text is larger than the store's bound of one resource
- * (spec §3.3): the bound in MiB and the setting that raises it.
+ * A resource whose text, name and description together are larger than the
+ * store's bound of one resource (spec §3.3): the bound in MiB and the
+ * setting that raises it.
  */
 export function resourceTooLargeWords(maxMegabytes: number): string {
-  return `the resource text is larger than ${maxMegabytes} MiB, the bound of one resource; the server's operator raises it with --resource-max-mb (MCP_RESOURCE_MAX_MB, YAML resources.max-mb); nothing was stored`;
+  return `the resource's text, name and description are larger than ${maxMegabytes} MiB together, the bound of one resource; the server's operator raises it with --resource-max-mb (MCP_RESOURCE_MAX_MB, YAML resources.max-mb); nothing was stored`;
 }
 
 /**

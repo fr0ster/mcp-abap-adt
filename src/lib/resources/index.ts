@@ -62,6 +62,19 @@ export interface ResourceInput {
   readonly mime_type?: string | undefined;
   /** The scope the write asks for; absent: the store decides where it goes. */
   readonly scope?: string | undefined;
+  /**
+   * Which object or part the resource holds, as the writer names it:
+   * printable, single-line text (`isPrintableResourceText`), counted in the
+   * bound of one resource with the text and the description, never parsed
+   * and not unique.
+   */
+  readonly name?: string | undefined;
+  /**
+   * What is in the resource, in one line: printable text
+   * (`isPrintableResourceText`), counted in the bound of one resource with
+   * the text and the name, never parsed.
+   */
+  readonly description?: string | undefined;
 }
 
 export interface ResourceReference {
@@ -70,7 +83,12 @@ export interface ResourceReference {
   /** The scope the write actually got: a name of the store's. */
   readonly scope: string;
   readonly mime_type: string;
+  /** The text's size in UTF-8 bytes. */
   readonly bytes: number;
+  /** The name the store kept for the resource; absent when it has none. */
+  readonly name?: string | undefined;
+  /** The description the store kept for the resource; absent when it has none. */
+  readonly description?: string | undefined;
 }
 
 export interface ResourceRecord extends ResourceReference {
@@ -198,12 +216,14 @@ function scopeInfoOf(entry: unknown): ResourceScopeInfo | undefined {
 }
 
 /**
- * The largest size in bytes of a global record on disk whose text is bound
- * by `maxBytes` (spec §3.4): `6 × maxBytes + FIELDS_MAX`. `JSON.stringify`
- * writes one UTF-8 byte of the text as at most 6 bytes (`\u00XX`); the other
- * fields are bound by the input domain, each at its worst — the 64-hex owner
- * key of a 26.5.0 record, the URI, the longest kind, every `mime_type` code
- * unit escaped, `bytes` as the bound itself.
+ * The largest size in bytes of a global record on disk whose text, name and
+ * description are bound together by `maxBytes` (spec §3.4):
+ * `6 × maxBytes + FIELDS_MAX`. `JSON.stringify` writes one UTF-8 byte of
+ * the three as at most 6 bytes (`\u00XX`), so their escaped bytes are inside
+ * `6 × maxBytes`; the other fields are bound by the input domain, each at
+ * its worst — the 64-hex owner key of a 26.5.0 record, the URI, the longest
+ * kind, every `mime_type` code unit escaped, `bytes` as the bound itself —
+ * and the keys of `name` and `description` with empty values.
  */
 export function recordMaxBytes(maxBytes: number): number {
   const fields = Buffer.byteLength(
@@ -218,6 +238,8 @@ export function recordMaxBytes(maxBytes: number): number {
         mime_type: '\u0000'.repeat(MIME_TYPE_MAX_LENGTH),
         bytes: maxBytes,
         text: '',
+        name: '',
+        description: '',
       },
     }),
   );
@@ -265,11 +287,59 @@ export function resourceMaxBytes(
 }
 
 /**
+ * Whether `value` is printable, single-line text, the rule of a resource's
+ * `name` and `description`: at least one character other than a space,
+ * no code point in the control ranges (U+0000–U+001F, U+007F–U+009F) and no
+ * lone surrogate. Its length is not looked at: the bound of one resource
+ * counts it (`resourceContentBytes`).
+ */
+export function isPrintableResourceText(value: string): boolean {
+  let visible = false;
+  for (const character of value) {
+    const code = character.codePointAt(0);
+    if (
+      code === undefined ||
+      code <= 0x1f ||
+      (code >= 0x7f && code <= 0x9f) ||
+      (code >= 0xd800 && code <= 0xdfff)
+    ) {
+      return false;
+    }
+    if (character !== ' ') visible = true;
+  }
+  return visible;
+}
+
+/**
+ * The UTF-8 bytes of a resource's text, name and description, summed: what
+ * the bound of one resource counts.
+ */
+export function resourceContentBytes(
+  input: Pick<ResourceInput, 'text' | 'name' | 'description'>,
+): number {
+  return (
+    Buffer.byteLength(input.text) +
+    Buffer.byteLength(input.name ?? '') +
+    Buffer.byteLength(input.description ?? '')
+  );
+}
+
+/** Absent, or a string `isPrintableResourceText` accepts. */
+function isAbsentOrPrintable(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (typeof value === 'string' && isPrintableResourceText(value))
+  );
+}
+
+/**
  * What a store checks on every `write` (spec §3.4), because values from an
  * embedder are not schema-checked: `kind` one of the three, `mime_type`
- * absent or 1–127 UTF-16 code units, `text` a string — else
- * `outside-domain`; `too-large` when the text's UTF-8 bytes exceed
- * `maxBytes`. `undefined` when the input is in the domain.
+ * absent or 1–127 UTF-16 code units, `text` a string, `name` and
+ * `description` each absent or printable text (`isPrintableResourceText`) —
+ * else `outside-domain`; `too-large` when the UTF-8 bytes of the text, the
+ * name and the description together exceed `maxBytes`
+ * (`resourceContentBytes`). `undefined` when the input is in the domain.
  */
 export function resourceInputProblem(
   input: ResourceInput,
@@ -283,16 +353,25 @@ export function resourceInputProblem(
     (mimeType !== undefined &&
       (typeof mimeType !== 'string' ||
         mimeType.length < 1 ||
-        mimeType.length > MIME_TYPE_MAX_LENGTH))
+        mimeType.length > MIME_TYPE_MAX_LENGTH)) ||
+    !isAbsentOrPrintable(input.name) ||
+    !isAbsentOrPrintable(input.description)
   ) {
     return 'outside-domain';
   }
-  return Buffer.byteLength(text) > maxBytes ? 'too-large' : undefined;
+  return resourceContentBytes(input) > maxBytes ? 'too-large' : undefined;
 }
 
 /** The words a store throws for an input outside its domain. */
 export const RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS =
-  "the resource input is outside the store's domain: kind transfer, script or checkpoint, mime_type of 1 to 127 characters, text a string";
+  "the resource input is outside the store's domain: kind transfer, script or checkpoint, mime_type of 1 to 127 characters, text a string, name and description absent or printable text";
+
+/**
+ * The words of a `name` or `description` refused by WriteResource's and
+ * WriteScript's schemas (`isPrintableResourceText`).
+ */
+export const RESOURCE_NAME_WORDS =
+  'must be printable text on one line, with at least one character other than a space';
 
 /** A resource's MIME type: the one given, else the kind's. */
 export function mimeTypeOf(input: ResourceInput): string {

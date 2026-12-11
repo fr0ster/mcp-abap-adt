@@ -74,6 +74,7 @@ import {
   type Stand,
   type StandOptions,
   sapConnection,
+  settledWithin,
   stand,
   TestGroup,
   testEntries,
@@ -1492,6 +1493,55 @@ describe("a session's turn", () => {
       releases.abort();
       await releasing;
     }
+  });
+
+  it('a lock held with no release is not released: the cleanup answers false', async () => {
+    const sessions = runSessions({
+      open: open(),
+      runState: runState(),
+      systemType: undefined,
+      kindRequired: false,
+    });
+    await sessions.connect();
+    const signal = new AbortController().signal;
+    const locker = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in locker));
+    await locker.take(signal);
+    locker.heldLocks.hold('H1', 'own');
+    locker.release();
+    assert.equal(await settledWithin(sessions.endSessions(signal)), false);
+    assert.equal(locker.heldLocks.holds('H1'), false);
+  });
+
+  it('a lock whose session SAP ended went with it: nothing sent, no failure', async () => {
+    const opened: FakeConnection[] = [];
+    const sessions = runSessions({
+      open: async () => {
+        const connection = fakeConnectionFor(`c${opened.length + 1}`);
+        opened.push(connection);
+        return connection;
+      },
+      runState: runState(),
+      systemType: undefined,
+      kindRequired: false,
+    });
+    await sessions.connect();
+    const signal = new AbortController().signal;
+    const locker = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in locker));
+    await locker.take(signal);
+    const sent: string[] = [];
+    locker.heldLocks.hold('H1', 'main', async () => {
+      sent.push('UNLOCK');
+      return true;
+    });
+    locker.heldLocks.hold('H2', 'main');
+    locker.release();
+    const [main] = opened;
+    assert.ok(main !== undefined);
+    main.isConnected = () => false;
+    assert.equal(await settledWithin(sessions.endSessions(signal)), true);
+    assert.deepEqual(sent, []);
   });
 
   it("the host's shutdown cuts the cleanup's wait: nothing is sent, the release is not done", async () => {

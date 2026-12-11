@@ -242,7 +242,7 @@ describe("a run's cleanup", () => {
     assert.ok(s.events.includes('logoff late'));
   });
 
-  it('a lock session the script opened is logged off at the end', async () => {
+  it('a lock session the script opened is logged off at the end; its lock, held with no release, is recorded not released', async () => {
     const s = stand();
     const { handle, child } = await running(s);
     child.call(1, 'Lock', {});
@@ -251,10 +251,11 @@ describe("a run's cleanup", () => {
     await until(() => s.store.finished.length === 1);
     assert.ok(s.events.includes('logoff lock'));
     assert.ok(s.events.includes('logoff main1'));
-    assert.equal(
-      (await s.owner.get(handle, s.runs))?.cleanup_failures,
-      undefined,
-    );
+    // The tool held its lock without saying how to release it: the cleanup
+    // cannot release it, and says so.
+    assert.deepEqual((await s.owner.get(handle, s.runs))?.cleanup_failures, [
+      LOCK_NOT_RELEASED_WORDS,
+    ]);
   });
 
   it("closeInstance cuts the runs its instance started (stopped_by: 'session_closed'), not another instance's", async () => {

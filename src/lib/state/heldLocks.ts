@@ -101,15 +101,18 @@ export class HeldLocks implements StatePart, HeldLockPort {
   }
 
   /**
-   * Releases every held lock that names its release, one after another,
-   * each in its own session, under `signal`: `false` when any was not
-   * released. Each is held no more afterwards, released or not — the
-   * logoff of its session follows.
+   * Releases every held lock, one after another, each in its own session,
+   * under `signal`: `false` when any was not released — a lock held with no
+   * release named (`hold(handle)`) cannot be, so it counts as not released.
+   * A lock whose session is known to have ended is not held any more
+   * (`mainSessionEnded`), so it is not counted. Each is held no more
+   * afterwards, released or not — the logoff of its session follows.
    */
   async releaseHeld(signal: AbortSignal): Promise<boolean> {
     let all = true;
-    for (const [handle, release] of [...this.releases]) {
-      if (signal.aborted) all = false;
+    for (const handle of [...this.handles.keys()]) {
+      const release = this.releases.get(handle);
+      if (release === undefined || signal.aborted) all = false;
       else {
         try {
           if (!(await release())) all = false;

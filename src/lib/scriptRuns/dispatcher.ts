@@ -553,6 +553,7 @@ export function runSessions(options: {
       // Aborted: `releaseHeld` sends nothing under the aborted signal.
     }
     try {
+      dropSpent(entry);
       if (entry.heldLocks.count() === 0) return true;
       return await runWithRequestSignal(signal, () =>
         entry.heldLocks.releaseHeld(signal),

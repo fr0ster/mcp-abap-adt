@@ -3,13 +3,15 @@
  * description of a server whose owner runs `bound` calls at once.
  */
 
-import { scriptParallelCalls } from './notes';
+import { isScriptParallelCalls, scriptParallelCalls } from './notes';
 import { partsOfDescription, toolDescription } from './toolDescription';
 
 /**
- * `description` with the note of `bound`, assembled again from its parts;
- * a description of a given bound is returned as it is, and one not
- * assembled is returned unchanged.
+ * `description` with the note of `bound`, assembled again from its parts —
+ * the note of any other bound replaced, so a description carries one bound
+ * (an exporter's registry on a server whose owner has another: the
+ * server's) —; a description of a given bound is returned as it is, and one
+ * not assembled is returned unchanged.
  */
 export function withScriptParallelCalls(
   description: string,
@@ -20,7 +22,8 @@ export function withScriptParallelCalls(
   const note = scriptParallelCalls(bound);
   const notes = parts.notes ?? [];
   if (notes.some((each) => each.text === note.text)) return description;
-  return toolDescription({ ...parts, notes: [...notes, note] });
+  const others = notes.filter((each) => !isScriptParallelCalls(each));
+  return toolDescription({ ...parts, notes: [...others, note] });
 }
 
 /**

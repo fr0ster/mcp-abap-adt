@@ -97,10 +97,20 @@ export const scriptSavedRun: Note = new Note(
  * call names one — the owner's bound, stated per server.
  */
 export function scriptParallelCalls(bound: number): Note {
-  return new Note(
+  const note = new Note(
     minted,
     `Runs up to ${bound} SAP sessions at once: the third argument of mcp.call, an object whose session is n from 0 to ${bound - 1}, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.`,
   );
+  boundNotes.add(note);
+  return note;
+}
+
+/** The notes `scriptParallelCalls` minted, whatever their bound. */
+const boundNotes = new WeakSet<Note>();
+
+/** Whether `note` is a bound note (`scriptParallelCalls`), whatever its bound. */
+export function isScriptParallelCalls(note: Note): boolean {
+  return boundNotes.has(note);
 }
 
 /** Whether and how `tool` runs in batch mode. */

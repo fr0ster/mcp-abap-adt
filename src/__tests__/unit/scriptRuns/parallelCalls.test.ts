@@ -10,6 +10,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { InMemoryScriptRuns } from '../../../../script-runs/src/InMemoryScriptRuns';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
+import { TOOL_DEFINITION as RunScript_Tool } from '../../../handlers/script_run/handleRunScript';
+import { withScriptParallelCalls } from '../../../lib/description';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import {
@@ -112,5 +114,17 @@ describe('the bound in the description', () => {
     assert.ok(a.get('RunScript')?.includes(SENTENCE(3)));
     assert.ok(b.get('RunScript')?.includes(SENTENCE(7)));
     assert.ok(!a.get('RunScript')?.includes(SENTENCE(7)));
+  });
+
+  it("a description already carrying another bound's note carries only the server's", () => {
+    // An exporter's registry (its owner's bound) on a server whose own
+    // owner has another bound: one note, the server's.
+    const twice = withScriptParallelCalls(
+      withScriptParallelCalls(RunScript_Tool.description, 3),
+      7,
+    );
+    assert.ok(twice.includes(SENTENCE(7)), twice);
+    assert.ok(!twice.includes(SENTENCE(3)), twice);
+    assert.equal(twice, withScriptParallelCalls(RunScript_Tool.description, 7));
   });
 });

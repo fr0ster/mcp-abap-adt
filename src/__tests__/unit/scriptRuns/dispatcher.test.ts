@@ -738,6 +738,31 @@ describe("a script run's sessions by key", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
+  it('an excluded or unknown tool on a session whose call is in flight is answered before that call settles', async () => {
+    const { s, handle, child } = await running({ parallelCalls: 2 });
+    child.call(1, 'Wait', {});
+    await until(() => s.seen.length === 1);
+    child.call(2, 'Session', {});
+    const excluded = await answerOf(child, 2);
+    assert.equal(excluded.isError, true);
+    assert.ok(
+      excluded.content[0]?.text.includes(scriptExcludedWords('Session')),
+      excluded.content[0]?.text,
+    );
+    child.call(3, 'NoSuchTool', {});
+    const unknown = await answerOf(child, 3);
+    assert.equal(unknown.isError, true);
+    assert.ok(
+      unknown.content[0]?.text.includes('Tool NoSuchTool not found'),
+      unknown.content[0]?.text,
+    );
+    // The call in flight on that session has not settled.
+    assert.equal(answered(child, 1), false);
+    s.gate.resolve();
+    await answerOf(child, 1);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
   it('a negative session is refused at once by the dispatch, nothing opened or sent', async () => {
     const s = stand({ entries: compactModifyEntries() });
     const { context } = detachedContext(s.snapshot, { name: 'run' }, 2);

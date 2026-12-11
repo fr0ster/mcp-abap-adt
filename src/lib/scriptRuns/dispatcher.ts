@@ -739,6 +739,20 @@ export function detachedContext(
     args: JsonValue,
     signal: AbortSignal,
   ): Promise<CallAnswer> => {
+    // A refusal that needs no session state answers at once, before the
+    // turn: a tool not in the session's set, or one a script may not call
+    // (its words are the shared function's; nothing is taken or sent).
+    const entry = snapshot.tools.get(name)?.entry;
+    if (
+      entry === undefined ||
+      scriptExclusion(entry, name, args) !== undefined
+    ) {
+      return dispatchScriptCall(
+        siteFor(sessions.session(key), signal),
+        name,
+        args,
+      );
+    }
     const turn = await sessions.turn(key, callOf(name, args), signal);
     if ('refused' in turn) return refused(turn.refused);
     try {

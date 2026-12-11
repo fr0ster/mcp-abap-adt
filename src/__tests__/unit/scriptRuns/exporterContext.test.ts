@@ -719,6 +719,27 @@ describe("the exporter's run context: sessions by key", () => {
     await answerTo(child, 2);
   }
 
+  it('an excluded or unknown tool on a session whose call is in flight is answered before that call settles', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const r = keyedRun(s);
+    const { handle, child } = await r.start();
+    child.call(1, 'Wait', {});
+    await until(() => s.seen.length === 1);
+    child.call(2, 'Session', {});
+    const excluded = await answerTo(child, 2);
+    assert.equal(excluded.isError, true);
+    child.call(3, 'NoSuchTool', {});
+    const unknown = await answerTo(child, 3);
+    assert.equal(unknown.isError, true);
+    assert.equal(
+      child.sent.some((m) => m.type === 'answer' && m.id === 1),
+      false,
+    );
+    s.gate.resolve();
+    await answerTo(child, 1);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
   it('two sessions run in parallel on two connections', async () => {
     const s = stand({ parallelCalls: 2 });
     const r = keyedRun(s);

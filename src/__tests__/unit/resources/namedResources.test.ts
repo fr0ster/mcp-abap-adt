@@ -130,6 +130,7 @@ describe('named resources', () => {
       for (const args of [
         { text: 'a', name: '   ' },
         { text: 'a', name: 'A\nB' },
+        { text: 'a', name: 'A\u2028B' },
         { text: 'a', description: 'A\u0007B' },
       ]) {
         const refused = await one.call('WriteResource', args);

@@ -55,6 +55,59 @@ describe('isPrintableResourceText', () => {
     }
     assert.equal(isPrintableResourceText('A \u{1F600} B'), true);
   });
+
+  it('refused: the line and paragraph separators', () => {
+    for (const value of ['A\u2028B', 'A\u2029B', '\u2028']) {
+      assert.equal(
+        isPrintableResourceText(value),
+        false,
+        JSON.stringify(value),
+      );
+    }
+  });
+
+  it('blank: only Unicode white space, zero-width or format characters', () => {
+    const invisible = [
+      '\u00a0',
+      '\u1680',
+      '\u2000',
+      '\u2005',
+      '\u200a',
+      '\u202f',
+      '\u205f',
+      '\u3000',
+      '\u200b',
+      '\u200c',
+      '\u200d',
+      '\u200e',
+      '\u200f',
+      '\u2060',
+      '\ufeff',
+    ];
+    for (const value of [...invisible, invisible.join(''), ' \u3000\u200b ']) {
+      assert.equal(
+        isPrintableResourceText(value),
+        false,
+        JSON.stringify(value),
+      );
+    }
+    for (const character of invisible) {
+      assert.equal(
+        isPrintableResourceText(`OBJECT${character}A`),
+        true,
+        JSON.stringify(character),
+      );
+    }
+  });
+
+  it('refused: the bidi embeddings, overrides and isolates', () => {
+    for (const code of [
+      0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069,
+    ]) {
+      const value = `OBJECT_A${String.fromCodePoint(code)}B`;
+      assert.equal(isPrintableResourceText(value), false, code.toString(16));
+    }
+  });
 });
 
 describe('resourceInputProblem with names and descriptions', () => {
@@ -62,7 +115,17 @@ describe('resourceInputProblem with names and descriptions', () => {
 
   it('a non-printable name or description is outside the domain', () => {
     for (const field of ['name', 'description']) {
-      for (const value of ['', '  ', 'A\nB', 'A\u0085', 'A\ud800', 5]) {
+      for (const value of [
+        '',
+        '  ',
+        'A\nB',
+        'A\u0085',
+        'A\ud800',
+        'A\u2028B',
+        '\u00a0\u200b',
+        'A\u202eB',
+        5,
+      ]) {
         // An embedder's value, outside the types on purpose.
         const outside: ResourceInput = JSON.parse(
           JSON.stringify({ ...base, [field]: value }),

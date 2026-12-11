@@ -679,7 +679,11 @@ export function restrictedStart(
       restrictions,
     ),
     accessChecks: accessChecksFor(restrictions.lists),
-    startLine: accessStartLine(restrictions, unmatched, tree),
+    startLine: accessStartLine(
+      restrictions,
+      { denied: unmatched, scriptOnly: [] },
+      tree,
+    ),
     abapGitRestrictions: {
       packages: (restrictions.lists.allowedPackages?.length ?? 0) > 0,
       requests: (restrictions.lists.allowedRequests?.length ?? 0) > 0,

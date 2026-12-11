@@ -16,16 +16,23 @@
  * - an event twice: both handlers by occurrence;
  * - a function group whose local classes are defined in an include of their
  *   own: a definition read from the include SAP names, at
- *   `CLASS … DEFINITION`.
+ *   `CLASS … DEFINITION`;
+ * - on premise, a report the test creates in `$TMP`: its handler holding an
+ *   `INCLUDE` read through its include, in reading order.
  */
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { randomBytes } from 'node:crypto';
+import { after, it } from 'node:test';
 import { getTestCase } from '../helpers/configHelpers';
 import {
+  deleteRecorded,
+  expectAbsent,
+  expectNameFree,
   type LiveAnswer,
   liveCall,
   livePrepare,
   liveSuite,
+  recordCreated,
 } from '../helpers/live';
 
 /** The configured name of `param`, or `undefined` when none is given. */
@@ -915,6 +922,136 @@ liveSuite(['onprem', 'cloud'], 'Source code read in parts', () => {
     assert.deepStrictEqual(
       payloadOf('HandlerGetPartial FUNCTION_MODULE', compact54),
       payloadOf('GetSourcePart FUNCTION_MODULE', answer54),
+    );
+  });
+});
+
+const SUFFIX = randomBytes(2).toString('hex').toUpperCase();
+const EXPAND_PROGRAM = `ZMCP_SP_${SUFFIX}_P`;
+const EXPAND_INCLUDE = `ZMCP_SP_${SUFFIX}_I`;
+
+liveSuite(['onprem'], 'Source code read in parts: an expanded handler', () => {
+  after(async () => {
+    await deleteRecorded();
+    await expectAbsent({
+      tool: 'GetProgram',
+      args: { program_name: EXPAND_PROGRAM },
+    });
+    await expectAbsent({
+      tool: 'GetInclude',
+      args: { include_name: EXPAND_INCLUDE },
+    });
+  });
+
+  it('a handler holding INCLUDE: expanded, the root and the include segments', async () => {
+    await expectNameFree({
+      tool: 'GetInclude',
+      args: { include_name: EXPAND_INCLUDE },
+    });
+    recordCreated('DeleteInclude', { include_name: EXPAND_INCLUDE });
+    payloadOf(
+      'CreateInclude',
+      await livePrepare('CreateInclude', {
+        include_name: EXPAND_INCLUDE,
+        package_name: '$TMP',
+        description: 'MCP source parts live case',
+      }),
+    );
+    payloadOf(
+      'UpdateInclude',
+      await livePrepare('UpdateInclude', {
+        include_name: EXPAND_INCLUDE,
+        source_code: "WRITE 'from the include'.",
+        activate: true,
+      }),
+    );
+    await expectNameFree({
+      tool: 'GetProgram',
+      args: { program_name: EXPAND_PROGRAM },
+    });
+    recordCreated('DeleteProgram', { program_name: EXPAND_PROGRAM });
+    payloadOf(
+      'CreateProgram',
+      await livePrepare('CreateProgram', {
+        program_name: EXPAND_PROGRAM,
+        package_name: '$TMP',
+        description: 'MCP source parts live case',
+      }),
+    );
+    payloadOf(
+      'UpdateProgram',
+      await livePrepare('UpdateProgram', {
+        program_name: EXPAND_PROGRAM,
+        source_code: [
+          `REPORT ${EXPAND_PROGRAM.toLowerCase()}.`,
+          'START-OF-SELECTION.',
+          "  WRITE 'root'.",
+          `  INCLUDE ${EXPAND_INCLUDE.toLowerCase()}.`,
+          "  WRITE 'after'.",
+        ].join('\n'),
+        activate: true,
+      }),
+    );
+    payloadOf(
+      'ActivateObjects',
+      await livePrepare('ActivateObjects', {
+        objects: [
+          { name: EXPAND_INCLUDE, type: 'PROG/I' },
+          { name: EXPAND_PROGRAM, type: 'PROG/P' },
+        ],
+      }),
+    );
+
+    const view = payloadOf(
+      'GetObjectOutline parts',
+      await liveCall('GetObjectOutline', {
+        object_type: 'PROG/P',
+        object_name: EXPAND_PROGRAM,
+        view: 'parts',
+        element_types: ['PROG/PE'],
+      }),
+    );
+    const refs = refsOf(view);
+    assert.equal(refs.length, 1, 'START-OF-SELECTION is the one handler');
+    const answered = payloadOf(
+      'GetSourcePart',
+      await liveCall('GetSourcePart', {
+        object_type: 'PROG/P',
+        object_name: EXPAND_PROGRAM,
+        targets: refs.map((ref) => ({ ref })),
+      }),
+    );
+    const part = list(answered.parts)[0];
+    assert.equal(member(part, 'kind'), 'expanded');
+    assert.equal(member(part, 'header'), 'START-OF-SELECTION');
+    assert.equal(member(part, 'complete'), true);
+    const segments = list(member(part, 'segments'));
+    assert.ok(
+      segments.every((segment) => member(segment, 'kind') === 'source'),
+      'every segment is a source',
+    );
+    const includes = segments.map((segment) =>
+      String(member(segment, 'include')).toLowerCase(),
+    );
+    assert.ok(includes.length >= 3, 'the root, the include, the root again');
+    assert.ok(
+      includes.some((include) =>
+        include.includes(EXPAND_INCLUDE.toLowerCase()),
+      ),
+      'a segment is the include',
+    );
+    assert.ok(
+      includes[0]?.includes(EXPAND_PROGRAM.toLowerCase()),
+      'the root comes first',
+    );
+    const text = segments.map((segment) => member(segment, 'text')).join('\n');
+    assert.ok(text.includes("WRITE 'root'."));
+    assert.ok(text.includes("WRITE 'from the include'."));
+    assert.ok(text.includes("WRITE 'after'."));
+    assert.ok(
+      text.indexOf("'root'") < text.indexOf("'from the include'") &&
+        text.indexOf("'from the include'") < text.indexOf("'after'"),
+      'reading order',
     );
   });
 });

@@ -205,7 +205,12 @@ and their implementations share its one include; two delivered function groups):
   `include:contextRef`; nothing here uses it.)
 - **An abbreviated event name**: `AT SELECTION-SCREEN ON VALUE-REQUEST FOR CHABASNM.` is listed as
   `AT ... VALUE ... CHABASNM` (its link carries the same name); `AT SELECTION-SCREEN OUTPUT` is
-  listed in full. The other abbreviated forms are not measured.
+  listed in full. The other abbreviated forms were measured on premise on 2026-12-11; their
+  table and the matching rule (word by word, `...`, a hyphenated word's first part, the
+  30-character truncation) are in the "Abbreviated handler names" of
+  [`@mcp-abap-adt/adt-code-analyzer`'s README](https://www.npmjs.com/package/@mcp-abap-adt/adt-code-analyzer),
+  not repeated here. A name the rules match to no statement is refused `event_not_found`; one
+  that also fits another outline name of the include, `abbreviation_ambiguous`.
 
 **The navigation handler, read on premise (2026-11-29).** The request runs in
 `CL_SEDI_ADT_RES_NAVIGATION=>POST` (found through the dump's call stack: `CL_REST_ROUTER` →
@@ -386,7 +391,7 @@ when a target of the call needs it; nothing else is requested.
 | a local class's event (`PLE`) | no, informational: declared in its class's definition | no |
 | event handler (`PE`) | yes, `implementation`, by occurrence | no |
 | function module (`FUGR/FF`) | yes, its whole source | no (its interface is its own read) |
-| data, types, constants, parameters, includes, the text pool, an abbreviated handler name | no, informational | no |
+| data, types, constants, parameters, includes, the text pool | no, informational | no |
 
 **Which part targets need what** (a part read):
 
@@ -410,6 +415,29 @@ when a target of the call needs it; nothing else is requested.
 | `resolve` | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
 | `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class side's first answer is not that side (`DEFINITION` or `IMPLEMENTATION`): a second envelope with those navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request |
 | `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
+
+### 4.6 The expanded read of a handler
+
+`part` refuses a handler that holds an `INCLUDE` (`crosses_include`): a part is one range of one
+include, and a write needs exactly that. `GetSourcePart` (and compact `HandlerGetPartial`) reads
+such a target through the analyzer's `expand` instead, when all of these hold: the version is
+active, no `start_line` / `end_line` is given, and the analyzer has `expand` (a replacement
+analyzer may lack it). Its entry is `kind: 'expanded'`: the target's `address`, its `header`
+(the handler's identity name), `complete`, and `segments` in reading order. A segment is a
+source (`include`, `first_line`, `last_line`, `text`, `etag?`: lines of one include) or a gap
+(`include`, `line`, `name` of the `INCLUDE` statement not followed, with `reason` `sap`, carrying
+SAP's error as every SAP failure is rendered, or `not_resolvable`); any gap makes `complete`
+`false`. The requests are the analyzer's (its README, table of calls): the outline when a target
+needs it, then one source `GET` per include not yet read, and no navigation.
+
+A call-level refusal of `expand` goes to each crossing target; the other targets keep their
+parts. A target stays `crosses_include` when the version is inactive, a range is given, the
+analyzer has no `expand`, and always for `UpdateSourcePart`: an expanded handler is not one
+range of one include and cannot be written back as one.
+
+The limitations of `expand` (segments are line ranges and are never cut by columns, nesting is
+checked per source, a function group reads every `INCLUDE` as one of its own includes, no cycle
+guard) are stated in the analyzer's README, "Limitations of `expand`", and hold here unchanged.
 
 **A partial update** (`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: its
 requests are the lock, the base read(s), the write, the read back and the unlock of §7.3.
@@ -467,7 +495,9 @@ SAP lists each handler as its own entry, the same name and link each time (§2, 
 handler's address adds its `occurrence`, its place among that event's handlers in the include,
 so two handlers never share an address; the scanner's count must equal the outline's, else every
 handler of that event in that include is refused. A handler whose outline name is abbreviated
-(`...`, §2) is informational until SAP's abbreviations are measured.
+(`...`, §2) is a part like any other: the scanner matches the name to the statement by the
+analyzer's rules, and the part's `header` is the handler's identity name (upper case, blanks
+collapsed), while the address and the `ref` keep SAP's name.
 
 **An address is unique, or there is none.** When two outline entries would have the same full
 address, all of them are marked informational with `duplicate_address`, listed without an
@@ -625,7 +655,8 @@ another candidate:
   Anything else is refused: an opener not permitted where it stands (a `FORM` inside a `METHOD`,
   a `CLASS` inside a `CLASS`) is `bad_nesting`; a terminator that closes no open block, or the
   wrong one (`ENDFORM` while a `METHOD` is open) is `unbalanced`. For an event, an `INCLUDE`
-  statement before its end is a cross-include construct (`crosses_include`).
+  statement before its end is a cross-include construct (`crosses_include`) for `part`; the
+  read tool may expand it (§4.6).
 
 - **End.** No end before the include's end is `no_end`. A form, module, class, method or interface
   never ends at the include's end.

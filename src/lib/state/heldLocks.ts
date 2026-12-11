@@ -17,6 +17,7 @@
  * UNLOCK whatever handle it names, so only the handles kept here tell a
  * lock this instance took from one it did not.
  */
+import { raceRequestSignal } from '../requestSignal';
 import type { StatePart } from './InstanceState';
 
 /**
@@ -46,10 +47,12 @@ export type LockSession = 'main' | 'own';
 /**
  * How a held lock is released by its holder's host (a script run's cleanup,
  * spec "Connections"): the UNLOCK the tool that took it would send, in the
- * session it lives in, under the host's request signal. Answers whether
+ * session it lives in. `signal` is the host's (aborted by its shutdown
+ * alone): the release checks it right before the UNLOCK is sent, after any
+ * read that precedes it, and sends nothing once it aborted. Answers whether
  * the lock was released.
  */
-export type LockRelease = () => Promise<boolean>;
+export type LockRelease = (signal: AbortSignal) => Promise<boolean>;
 
 /** What a handler does with the instance's held locks: keep, ask, let go. */
 export interface HeldLockPort {
@@ -106,7 +109,10 @@ export class HeldLocks implements StatePart, HeldLockPort {
    * release named (`hold(handle)`) cannot be, so it counts as not released.
    * A lock whose session is known to have ended is not held any more
    * (`mainSessionEnded`), so it is not counted. Each is held no more
-   * afterwards, released or not — the logoff of its session follows.
+   * afterwards, released or not — the logoff of its session follows. Each
+   * release is raced with `signal` (no timer): once it aborts, the release
+   * under way is not waited for — it counts as not released, and its late
+   * answer changes nothing.
    */
   async releaseHeld(signal: AbortSignal): Promise<boolean> {
     let all = true;
@@ -115,7 +121,11 @@ export class HeldLocks implements StatePart, HeldLockPort {
       if (release === undefined || signal.aborted) all = false;
       else {
         try {
-          if (!(await release())) all = false;
+          const released = await raceRequestSignal(
+            new Promise<boolean>((resolve) => resolve(release(signal))),
+            signal,
+          );
+          if (!released) all = false;
         } catch {
           all = false;
         }

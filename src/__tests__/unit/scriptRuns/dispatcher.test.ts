@@ -1544,6 +1544,45 @@ describe("a session's turn", () => {
     assert.deepEqual(sent, []);
   });
 
+  it("the host's shutdown cuts a release under way: the session is logged off at once, a late answer starts nothing", async () => {
+    const opened: FakeConnection[] = [];
+    const sessions = runSessions({
+      open: async () => {
+        const connection = fakeConnectionFor(`c${opened.length + 1}`);
+        opened.push(connection);
+        return connection;
+      },
+      runState: runState(),
+      systemType: undefined,
+      kindRequired: false,
+    });
+    await sessions.connect();
+    const signal = new AbortController().signal;
+    const locker = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in locker));
+    await locker.take(signal);
+    const unlock = deferred<boolean>();
+    let releases = 0;
+    locker.heldLocks.hold('H1', 'main', () => {
+      releases += 1;
+      return unlock.promise;
+    });
+    locker.release();
+    const shutdown = new AbortController();
+    const ending = sessions.endSessions(shutdown.signal);
+    try {
+      await until(() => releases === 1);
+      shutdown.abort();
+      assert.equal(await settledWithin(ending), false);
+      const [main] = opened;
+      assert.equal(main?.logoffs, 1);
+    } finally {
+      unlock.resolve(true);
+    }
+    await turns();
+    assert.equal(releases, 1);
+  });
+
   it("the host's shutdown cuts the cleanup's wait: nothing is sent, the release is not done", async () => {
     const { sessions, routed, sent } = await inFlightUnderLock();
     const releases = new AbortController();

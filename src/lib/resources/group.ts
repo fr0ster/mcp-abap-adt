@@ -5,7 +5,9 @@ import { purpose, toolDescription } from '../description/index.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import {
+  isPrintableResourceText,
   RESOURCE_KINDS,
+  RESOURCE_NAME_WORDS,
   type ResourceInput,
   type ResourceReference,
   type ResourceScopeInfo,
@@ -24,10 +26,52 @@ function port(context: HandlerContext) {
   return context.resources;
 }
 
-/** A resource's reference as the tools answer it: its scope says whose it is. */
+/** The name and the description of `source`, each key only when it has a value. */
+function namesOf(source: Pick<ResourceReference, 'name' | 'description'>) {
+  return {
+    ...(source.name === undefined ? {} : { name: source.name }),
+    ...(source.description === undefined
+      ? {}
+      : { description: source.description }),
+  };
+}
+
+/**
+ * A resource's reference as the tools answer it: its scope says whose it
+ * is; its name and description as the store kept them.
+ */
 function referenceOf(reference: ResourceReference) {
   const { uri, kind, scope, mime_type, bytes } = reference;
-  return { uri, kind, scope, mime_type, bytes };
+  return { uri, ...namesOf(reference), kind, scope, mime_type, bytes };
+}
+
+/** One entry of ListResources: the reference without its MIME type. */
+function listingEntryOf(reference: ResourceReference) {
+  const { uri, kind, scope, bytes } = reference;
+  return { uri, ...namesOf(reference), kind, scope, bytes };
+}
+
+/** A `name` or `description` argument: printable text on one line. */
+function printableText() {
+  return z
+    .string()
+    .refine(isPrintableResourceText, { message: RESOURCE_NAME_WORDS });
+}
+
+/** The `name` and `description` arguments of WriteResource and WriteScript. */
+function nameFields() {
+  return {
+    name: printableText()
+      .optional()
+      .describe(
+        'What the resource holds, such as an object or a part of it; shown by ListResources.',
+      ),
+    description: printableText()
+      .optional()
+      .describe(
+        'What is in the resource, in one line; shown by ListResources.',
+      ),
+  };
 }
 
 /**
@@ -56,6 +100,12 @@ function scopeDescription(scopes: readonly ResourceScopeInfo[]): string {
  * the enum of their names, each name's description in the schema — and
  * passes it to the store as given; none offered: no `scope` argument. The
  * group routes nothing.
+ *
+ * WriteResource and WriteScript take an optional `name` and `description`
+ * (printable text on one line) and pass them to the store as given; every
+ * answer carries them as the store kept them, never echoed from the input.
+ * ListResources takes no argument and lists every resource the caller
+ * reaches with its name and description.
  */
 export class ResourceHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'ResourceHandlers';
@@ -121,6 +171,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         .max(127)
         .optional()
         .describe('The MIME type of the text.'),
+      ...nameFields(),
     };
     const written = async (context: HandlerContext, input: ResourceInput) => {
       const reference = await port(context).write(input);
@@ -163,12 +214,14 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             .describe(
               "The program's body, run as an async function when its uri is passed as script_uri.",
             ),
+          ...nameFields(),
         }),
       },
-      async (context, { script }) => {
+      async (context, { script, name, description }) => {
         const reference = await port(context).write({
           kind: 'script',
           text: script,
+          ...namesOf({ name, description }),
         });
         return { content: [{ type: 'json', json: referenceOf(reference) }] };
       },
@@ -178,7 +231,9 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         name: LIST_RESOURCES,
         description: toolDescription({
           tag: 'read-only',
-          purpose: purpose('Lists the resources this caller reaches.'),
+          purpose: purpose(
+            'Lists the resources this caller reaches, each with its name and description.',
+          ),
         }),
         inputSchema: z.object({}),
       },
@@ -186,7 +241,10 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         const resources = await port(context).list();
         return {
           content: [
-            { type: 'json', json: { resources: resources.map(referenceOf) } },
+            {
+              type: 'json',
+              json: { resources: resources.map(listingEntryOf) },
+            },
           ],
         };
       },

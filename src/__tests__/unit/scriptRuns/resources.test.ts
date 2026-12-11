@@ -111,3 +111,61 @@ it('shares resource tools with the script and runs a saved script by URI', async
     await denied.close();
   }
 });
+
+it('a script writes a named resource and finds it in the listing', async () => {
+  const s = stand();
+  const owner = Object.assign(s.owner, {
+    resources: new MemoryResourceStore(),
+  });
+  const alice = await clientOf(
+    new EmbeddableMcpServer({
+      connection: sapConnection('starting', 'SAP_USER'),
+      freshConnection: async () => sapConnection('run', 'SAP_USER'),
+      systemType: 'onprem',
+      scriptRunPrincipal: 'ALICE',
+      handlersRegistry: registryOf(fullToolSet, 'stdio', { dataTools: false }),
+      scriptRuns: { owner, tools: 'full', scope: 'all' },
+    }),
+  );
+  const name = 'OBJECT_A / PART_B';
+  const description = 'the source of one part';
+  try {
+    const start = alice.call('RunScript', { script, wait: false });
+    await until(() => s.runner.children.length === 1);
+    const child = s.runner.children[0];
+    assert.ok(child);
+    child.ready();
+    assert.equal((await start).payload.state, 'running');
+    const answerOf = async (id: number) => {
+      await until(() =>
+        child.sent.some((m) => m.type === 'answer' && m.id === id),
+      );
+      const answer = child.sent.find((m) => m.type === 'answer' && m.id === id);
+      assert.ok(answer?.type === 'answer' && !answer.result.isError);
+      return JSON.parse(answer.result.content[0]?.text ?? '{}');
+    };
+    child.call(1, 'WriteResource', { text: 'part', name, description });
+    const written = await answerOf(1);
+    assert.equal(written.name, name);
+    child.call(2, 'ListResources', {});
+    const listing = await answerOf(2);
+    assert.deepEqual(listing, {
+      resources: [
+        {
+          uri: written.uri,
+          name,
+          description,
+          kind: 'transfer',
+          scope: 'session',
+          bytes: 4,
+        },
+      ],
+    });
+    child.done(listing);
+    const read = await alice.call('ReadResource', { uri: written.uri });
+    assert.equal(read.payload.name, name);
+    assert.equal(read.payload.description, description);
+  } finally {
+    await alice.close();
+  }
+});

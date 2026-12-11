@@ -262,6 +262,8 @@ describe('WriteResource shows the scopes the store offers', () => {
         'kind',
         'text',
         'mime_type',
+        'name',
+        'description',
       ]);
       assert.deepEqual(await absent.writeSchema(), today);
       assert.deepEqual(await empty.writeSchema(), today);
@@ -374,9 +376,10 @@ describe('WriteResource passes scope through and maps the refusal', () => {
       assert.equal(write.isError, false, JSON.stringify(write.payload));
       assert.equal(write.payload.uri, 'hub://u/1');
       assert.equal(write.payload.scope, 'user');
+      const { mime_type: _mimeType, ...listed } = write.payload;
       assert.deepEqual(
         (await served.call('ListResources', {})).payload.resources,
-        [write.payload],
+        [listed],
       );
       const read = await served.call('ReadResource', { uri: 'hub://u/1' });
       assert.equal(read.isError, false, JSON.stringify(read.payload));

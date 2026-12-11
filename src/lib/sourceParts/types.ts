@@ -12,6 +12,7 @@
 
 import type {
   AnalyzerMembersFactory,
+  ExpandedPart,
   FullAddress,
   InterfaceAnswer,
   Located,
@@ -34,6 +35,7 @@ export type {
   AnalyzerRefusal,
   DroppedCandidate,
   ElementInterface,
+  ExpandedPart,
   FullAddress,
   InterfaceAnswer,
   Located,
@@ -41,6 +43,7 @@ export type {
   OutlineElement,
   Resolved,
   SapAnswer,
+  Segment,
   Shares,
   ShortAddress,
   Side,
@@ -72,6 +75,16 @@ export interface CodeAnalyzer {
     targets: readonly Target[],
     options: { version: AdtReadVersion; outline?: SourceOutline | undefined },
   ): Promise<Located<readonly Located<LocatedPart>[]>>;
+  /**
+   * The parts of the targets' report-event handlers expanded into their
+   * segments (adt-code-analyzer 0.2.0). Optional: an embedder's analyzer
+   * without it answers no expansion.
+   */
+  expand?(
+    object: SourceObject,
+    targets: readonly Target[],
+    options: { outline?: SourceOutline | undefined },
+  ): Promise<Located<readonly Located<ExpandedPart>[]>>;
   interfaces(
     object: SourceObject,
     elements: readonly OutlineElement[],

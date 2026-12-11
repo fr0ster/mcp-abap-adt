@@ -1,0 +1,3 @@
+  CHECK p_a IS NOT INITIAL.
+  INCLUDE zprobe_evt_abbr_i2.
+  CHECK p_d IS INITIAL.

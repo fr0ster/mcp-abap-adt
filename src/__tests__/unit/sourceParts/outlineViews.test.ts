@@ -203,11 +203,11 @@ describe('GetObjectOutline: view parts', () => {
       ),
       [1, 2],
     );
-    // The abbreviated handler name: informational.
-    assert.equal(
-      byName('AT ... VALUE ... P_A')[0].informational,
-      'abbreviated_name',
-    );
+    // The abbreviated handler name (adt-code-analyzer 0.2.0): a readable part,
+    // with a ref and no informational.
+    const [abbreviated] = byName('AT ... VALUE ... P_A');
+    assert.ok(typeof abbreviated.ref === 'string');
+    assert.equal('informational' in abbreviated, false);
   });
 
   it("a filter keeping one local method: its class's definition entry, the class not listed", async () => {

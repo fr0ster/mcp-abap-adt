@@ -3646,14 +3646,14 @@ export abstract class BaseMcpServer extends McpServer {
         adtHeaders: this.adtHeadersOf(connection),
         batchAvailability: this.batchAvailabilityOf(connection),
         readFailure: this.failureReader(),
-        openConnection: async () => {
+        openConnection: async (born) => {
           // Each session's a new object of its own: the host's
           // `freshConnection` returning the starting connection, or one
           // already owned, is refused, the object left untouched.
           const own = await openFreshConnection(
             connection,
             logger,
-            undefined,
+            born,
             () => new ScriptStartFailure(FRESH_CONNECTION_NOT_NEW_WORDS),
           );
           // The run's connection opens fresh ones as the instance's does.

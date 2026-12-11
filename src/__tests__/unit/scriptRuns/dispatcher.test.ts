@@ -1583,6 +1583,50 @@ describe("a session's turn", () => {
     assert.equal(releases, 1);
   });
 
+  it("a session's connection still opening is logged off by that session's own end, while a locked session waits", async () => {
+    const opening = fakeConnectionFor('opening');
+    let opens = 0;
+    const sessions = runSessions({
+      open: async (born) => {
+        opens += 1;
+        if (opens === 1) return fakeConnectionFor('main');
+        born(opening);
+        // Its connect never settles on its own.
+        return new Promise<IAbapConnection>(() => undefined);
+      },
+      runState: runState(),
+      systemType: undefined,
+      kindRequired: false,
+    });
+    await sessions.connect();
+    const signal = new AbortController().signal;
+    // Session 0 holds a lock and has a call in flight.
+    const locker = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in locker));
+    await locker.take(signal);
+    locker.heldLocks.hold('H1', 'main', async () => true);
+    locker.release();
+    const busy = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in busy));
+    // Session 1's call opens its connection, which is still connecting.
+    const stop = new AbortController();
+    const second = await sessions.turn(1, any, stop.signal);
+    assert.ok(!('refused' in second));
+    const taking = second.take(stop.signal);
+    taking.catch(() => undefined);
+    await until(() => opens === 2);
+    stop.abort();
+    second.release();
+    const releases = new AbortController();
+    const ending = sessions.endSessions(releases.signal);
+    try {
+      await until(() => opening.logoffs === 1);
+    } finally {
+      busy.release();
+    }
+    assert.equal(await settledWithin(ending), true);
+  });
+
   it("the host's shutdown cuts the cleanup's wait: nothing is sent, the release is not done", async () => {
     const { sessions, routed, sent } = await inFlightUnderLock();
     const releases = new AbortController();

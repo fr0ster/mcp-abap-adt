@@ -188,7 +188,7 @@ describe('the paths that hand a connection to work', () => {
       "new ServerRefusal('system_type_required')",
     );
     assert.ok(refusedFirst > 0);
-    assert.ok(refusedFirst < take.indexOf('open().then('));
+    assert.ok(refusedFirst < take.indexOf('entry.opening ??= open('));
     assert.ok(
       take.indexOf('admitOnKind(current, kind)') >
         take.indexOf('current = await entry.opening'),

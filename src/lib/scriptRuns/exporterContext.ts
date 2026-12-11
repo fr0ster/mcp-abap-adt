@@ -199,8 +199,8 @@ export function exporterRunContext(
     );
     const locks = runState();
     const sessions = runSessions({
-      open: async () => {
-        const opened = await source.open();
+      open: async (born) => {
+        const opened = await source.open(born);
         source.attach(opened);
         return opened;
       },

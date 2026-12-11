@@ -142,8 +142,14 @@ export interface ScriptRunSnapshot {
   readonly batchAvailability: BatchAvailability | undefined;
   /** The server's failure reader. */
   readFailure(thrown: unknown): ReadFailure | undefined;
-  /** A connection of its own from the starting session's settings (`openFreshConnection`). */
-  openConnection(): Promise<IAbapConnection>;
+  /**
+   * A connection of its own from the starting session's settings
+   * (`openFreshConnection`); `born`, when given, is handed it once owned,
+   * before its connect.
+   */
+  openConnection(
+    born?: (connection: IAbapConnection) => void,
+  ): Promise<IAbapConnection>;
   /** The SAP user the starting session's connection authenticates as. */
   readonly expectedUser: string;
   /** The SAP user a connection authenticates as (`sapUserOf`). */
@@ -274,6 +280,11 @@ interface SessionEntry {
   connection: IAbapConnection | undefined;
   /** The open in flight, shared by the takes that wait for it. */
   opening: Promise<IAbapConnection> | undefined;
+  /**
+   * The connection that open made, once owned and while it still connects
+   * (`born`): the session's end logs it off too.
+   */
+  born: IAbapConnection | undefined;
   readonly heldLocks: RunHeldLocks;
   /** A call (or the cleanup's release of its locks) has the session's turn. */
   busy: boolean;
@@ -376,7 +387,13 @@ export interface RunSessions {
  * as for a model's call.
  */
 export function runSessions(options: {
-  readonly open: () => Promise<IAbapConnection>;
+  /**
+   * Opens a connection of the run; `born` is handed it as soon as it is
+   * owned, before its connect.
+   */
+  readonly open: (
+    born: (connection: IAbapConnection) => void,
+  ) => Promise<IAbapConnection>;
   readonly runState: RunState;
   readonly systemType: SapEnvironment | undefined;
   readonly kindRequired: boolean;
@@ -389,6 +406,7 @@ export function runSessions(options: {
     const entry: SessionEntry = {
       connection: undefined,
       opening: undefined,
+      born: undefined,
       heldLocks: locks.sessionLocks(),
       busy: false,
       waiting: [],
@@ -398,8 +416,11 @@ export function runSessions(options: {
     return entry;
   };
   /**
-   * SAP ended the session's connection: the locks held in it went with it,
-   * and the next take opens its replacement.
+   * The session's connection is spent: the next take opens its
+   * replacement. Only when SAP ended its session did the locks held in it
+   * go with it; a logoff this process started itself (the process's
+   * shutdown, `forceClose`) leaves them held, so the cleanup records each
+   * as not released.
    */
   const dropSpent = (entry: SessionEntry) => {
     const current = entry.connection;
@@ -420,15 +441,19 @@ export function runSessions(options: {
     dropSpent(entry);
     let current = entry.connection;
     if (current === undefined) {
-      entry.opening ??= open().then(
+      entry.opening ??= open((made) => {
+        entry.born = made;
+      }).then(
         (opened) => {
           entry.opening = undefined;
+          entry.born = undefined;
           entry.connection = opened;
           return opened;
         },
         (error: unknown) => {
           // A failed open leaves nothing: the session's next take opens.
           entry.opening = undefined;
+          entry.born = undefined;
           throw error;
         },
       );
@@ -521,10 +546,17 @@ export function runSessions(options: {
         },
       };
     });
-  /** The session's connection logged off (an open still in flight ends on arrival: the run is latched). */
+  /**
+   * The session's connection logged off, and one its open made that still
+   * connects (an open whose connection does not exist yet ends it on
+   * arrival: the run is latched).
+   */
   const logOff = async (entry: SessionEntry) => {
-    const current = entry.connection;
-    if (current !== undefined) await endConnection(current);
+    const ends: Promise<void>[] = [];
+    for (const current of [entry.connection, entry.born]) {
+      if (current !== undefined) ends.push(endConnection(current));
+    }
+    await Promise.all(ends);
   };
   /**
    * One session's end (the cleanup): a session that holds no lock and takes
@@ -568,8 +600,13 @@ export function runSessions(options: {
   };
   return {
     connect: async () => {
-      const main = await open();
-      sessionOf(0).connection = main;
+      const entry = sessionOf(0);
+      const main = await open((made) => {
+        entry.born = made;
+      }).finally(() => {
+        entry.born = undefined;
+      });
+      entry.connection = main;
       return main;
     },
     session: (key) => sessionView(sessionOf(key)),
@@ -671,7 +708,7 @@ export function detachedContext(
   const locks = runState();
   const { state } = locks;
   const sessions = runSessions({
-    open: () => runAsOwner(run, () => snapshot.openConnection()),
+    open: (born) => runAsOwner(run, () => snapshot.openConnection(born)),
     runState: locks,
     systemType: snapshot.systemType,
     kindRequired: true,

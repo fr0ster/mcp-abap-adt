@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import * as z from 'zod';
+import { parseScriptOnlyEntry } from '../../../lib/access/deniedActions';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { assertThrows } from '../../helpers/assertions';
 /**
@@ -56,6 +57,7 @@ import {
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { isLongTool } from '../../../lib/longTools';
 import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
+import { registryOf } from '../../../lib/toolSet';
 
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { type Counting, countingConnection } from '../../helpers/batchHarness';
@@ -889,6 +891,45 @@ describe('registerTool calls a tool as registerAllTools does', () => {
           },
         ),
       REGISTER_TOOL_UNHELD_WORDS('Elsewhere'),
+    );
+  });
+});
+
+/**
+ * `registerTool` registers the entry the registry holds, never the one
+ * given (script-only Codex review, H2): an entry carrying a value the
+ * access decision removed cannot bring it back.
+ */
+describe('registerTool registers the entry the registry holds', () => {
+  it('HandlerGet.CLASS, script-only, does not come back through the original entry', async () => {
+    const registry = registryOf(
+      compactToolSet,
+      'stdio',
+      { dataTools: false },
+      [],
+      { scriptOnlyActions: [parseScriptOnlyEntry('HandlerGet.CLASS', 'test')] },
+    );
+    const original = compactToolSet
+      .groups(noConnectionContext(), 'stdio', { dataTools: false })
+      .flatMap((group) => group.getHandlers())
+      .find((entry) => entry.toolDefinition.name === 'HandlerGet');
+    assert.ok(original !== undefined);
+    const offersClass = (schema: unknown) =>
+      JSON.stringify(schema).includes('"CLASS"');
+    // What the given entry would bring back: CLASS among its values.
+    assert.ok(offersClass(z.toJSONSchema(original.toolDefinition.inputSchema)));
+    const server = new McpServer({ name: 'single', version: '1.0.0' });
+    registry.registerTool(server, original);
+    const [listed] = await listedOn(server);
+    assert.equal(listed?.name, 'HandlerGet');
+    assert.equal(offersClass(listed?.inputSchema), false);
+    assert.equal(
+      offersClass(
+        (await plainListing(registry)).find(
+          (tool) => tool.name === 'HandlerGet',
+        )?.inputSchema,
+      ),
+      false,
     );
   });
 });

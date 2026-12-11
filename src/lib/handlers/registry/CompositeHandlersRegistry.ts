@@ -263,6 +263,12 @@ export class CompositeHandlersRegistry<
    * stating different variants — one of them none included — are refused
    * before anything is registered; so is a tool no `BaseHandlerGroup` of the
    * registry holds, which has no context to run on.
+   *
+   * `entry` names the tool: what is registered is the entry that group
+   * holds — its definition and its call, as the registry's access decision
+   * left them — never the one given, so a value the decision removed from
+   * the tool (`HandlerGet.CLASS` under a deny or script-only list) cannot
+   * come back through an entry that still has it.
    * Note: This method is provided for compatibility, but it's recommended to use handler groups
    */
   registerTool(
@@ -272,15 +278,16 @@ export class CompositeHandlersRegistry<
   ): void {
     const toolName = entry.toolDefinition.name;
     this.refuseDifferentVariants();
-    const holder = this.handlerGroups.find((group) =>
-      group
+    for (const group of this.handlerGroups) {
+      const held = group
         .getHandlers()
-        .some((entry) => entry.toolDefinition.name === toolName),
-    );
-    if (!(holder instanceof BaseHandlerGroup)) {
-      throw new Error(REGISTER_TOOL_UNHELD_WORDS(toolName));
+        .find((each) => each.toolDefinition.name === toolName);
+      if (held === undefined) continue;
+      if (!(group instanceof BaseHandlerGroup)) break;
+      group.registerOneTool(server, held, undefined, options);
+      return;
     }
-    holder.registerOneTool(server, entry, undefined, options);
+    throw new Error(REGISTER_TOOL_UNHELD_WORDS(toolName));
   }
 
   /**

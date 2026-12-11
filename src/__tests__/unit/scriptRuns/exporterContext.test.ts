@@ -46,7 +46,6 @@ import {
   exporterCaller,
   exporterRunContext,
   type RunEntry,
-  scriptRunInvoke,
 } from '../../../lib/scriptRuns/exporterContext';
 import {
   DISPATCH_FAILED_WORDS,
@@ -517,16 +516,15 @@ describe("the exporter's run context: answers", () => {
 });
 
 describe("the exporter's run context: long reads", () => {
-  it('a long read opens its own run-owned connection and logs it off', async () => {
+  it("a long read runs on its session's connection, opening none of its own", async () => {
     const s = stand();
     const r = exporterRun(s);
     const { child } = await r.start();
     child.call(1, 'SearchSource', { query: 'Z*' });
     assert.deepEqual(await answerTo(child, 1), text('searched Z*'));
-    assert.equal(r.made.length, 2);
-    assert.equal(r.longReads[0]?.connection, r.made[1]);
+    assert.equal(r.made.length, 1);
+    assert.equal(r.longReads[0]?.connection, r.made[0]);
     assert.equal(r.longReads[0]?.ownedByRun, true);
-    await until(() => r.made[1]?.logoffs === 1);
     assert.equal(r.made[0]?.logoffs, 0);
   });
 
@@ -550,10 +548,10 @@ describe("the exporter's run context: long reads", () => {
     assert.equal(r.made.length, 1);
   });
 
-  it('a stop while the long read acquires its connection: the handler never runs, the connection is logged off on arrival', async (t) => {
+  it("a stop while a session's first call opens its connection: the handler never runs, the connection is logged off on arrival", async (t) => {
     // The failure answers' stderr line (answerRead), not this case's subject.
     t.mock.method(process.stderr, 'write', () => true);
-    const s = stand();
+    const s = stand({ parallelCalls: 2 });
     const held = deferred<IAbapConnection>();
     const late = sapConnection('late', 'RUN_USER');
     let lateConnects = 0;
@@ -572,7 +570,7 @@ describe("the exporter's run context: long reads", () => {
       },
     });
     const { handle, child } = await r.start();
-    child.call(1, 'SearchObject', { query: 'Z*' });
+    child.call(1, 'SearchObject', { query: 'Z*' }, [], 1);
     await until(() => r.made.length === 2);
     // The stop ends the run — its cleanup and the source's drop included —
     // while the factory is still pending.
@@ -582,41 +580,6 @@ describe("the exporter's run context: long reads", () => {
     assert.equal(lateConnects, 0);
     assert.equal(s.seen.length, 0);
     assert.equal(r.made[0]?.logoffs, 1);
-  });
-
-  it('an abort during the acquisition: the check inside runLongCall runs no handler, the connection is logged off', async () => {
-    const main = fakeConnection('main');
-    const acquired = fakeConnection('own');
-    const connected = deferred();
-    let connecting = false;
-    acquired.connect = () => {
-      connecting = true;
-      return connected.promise;
-    };
-    registerFreshConnectionFactory(main, async () => acquired);
-    let ran = 0;
-    const call: HandlerEntry['call'] = async () => {
-      ran += 1;
-      return text('ran');
-    };
-    const controller = new AbortController();
-    const invoked = runWithRequestSignal(controller.signal, () =>
-      scriptRunInvoke('SearchObject', noopLogger)(
-        call,
-        { connection: main, logger: noopLogger },
-        { query: 'Z*' },
-      ),
-    );
-    const rejected = assert.rejects(invoked, {
-      message: 'The request was cancelled.',
-    });
-    await until(() => connecting);
-    controller.abort();
-    connected.resolve();
-    await rejected;
-    assert.equal(ran, 0);
-    await until(() => acquired.logoffs === 1);
-    assert.equal(main.logoffs, 0);
   });
 });
 
@@ -642,7 +605,7 @@ describe("the exporter's run context: connections", () => {
   });
 
   it('a mid-run connection from the factory that is not a new one answers that call in FRESH_CONNECTION_NOT_NEW_WORDS; the run goes on', async () => {
-    const s = stand();
+    const s = stand({ parallelCalls: 2 });
     const r = exporterRun(s, {
       factory: (made) => async (given) => {
         if (made.length > 0) return given;
@@ -652,7 +615,8 @@ describe("the exporter's run context: connections", () => {
       },
     });
     const { child } = await r.start();
-    child.call(1, 'SearchObject', { query: 'Z*' });
+    // Session 1's first call opens its connection from the factory.
+    child.call(1, 'SearchObject', { query: 'Z*' }, [], 1);
     assert.deepEqual(await answerTo(child, 1), {
       content: [{ type: 'text', text: FRESH_CONNECTION_NOT_NEW_WORDS }],
       isError: true,

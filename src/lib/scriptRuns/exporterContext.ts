@@ -35,12 +35,10 @@
  *   when the call answers), an abort check, and the exporter's
  *   wrapped entry on it; the answer is the plain registration's conversion
  *   (`plainToolAnswer`).
- * - **long reads** (`scriptRunInvoke`, the invocation the context wraps
- *   every entry with, through the exporter's `wrap`): `isLongTool(name) && isLongRead(name, args)` runs through
- *   `runLongCall` on a connection of its own, opened from the call's
- *   session's connection, the request signal checked inside its callback — after the
- *   acquisition, immediately before the handler. A run mode (HandlerGet's
- *   `UNIT_TEST`, `ACTIVATION_STATUS`, …) runs on the call's session's connection.
+ * - **long reads** run as any other call: on the call's session's
+ *   connection, in that session's turn — a run has no main flow for a
+ *   connection of their own (`runLongCall`) to free —, as do the run modes
+ *   (HandlerGet's `UNIT_TEST`, `ACTIVATION_STATUS`, …).
  *
  * Identity stays 26.2.0's (spec §6.2): the first connection's SAP user is
  * compared with the caller's (`sameUser`); nothing else is checked.
@@ -58,14 +56,8 @@ import {
   type ToolArgs,
 } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue } from '../json';
-import { runLongCall } from '../longCall';
-import { isLongRead, isLongTool } from '../longTools';
 import { runAsOwner } from '../ownedConnections';
-import {
-  currentRequestSignal,
-  runWithRequestSignal,
-  throwIfRequestAborted,
-} from '../requestSignal';
+import { runWithRequestSignal, throwIfRequestAborted } from '../requestSignal';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
 import {
@@ -92,13 +84,6 @@ import type { ScriptCaller, ScriptToolAnswer } from './scriptTools';
 import type { ScriptedRun } from './start';
 
 type Logger = HandlerContext['logger'];
-
-/** How a wrapped entry runs its original handler (`HandlerExporter.wrapEntry`'s seam). */
-export type EntryInvoke = (
-  call: HandlerEntry['call'],
-  context: HandlerContext,
-  args: ToolArgs,
-) => ReturnType<HandlerEntry['call']>;
 
 /**
  * The caller of a call on an exporter path (spec §6.1) — what the strategy
@@ -142,32 +127,6 @@ export async function exporterSystemKey(
   return trimmed === '' ? undefined : JSON.stringify(['http', trimmed, '']);
 }
 
-/**
- * The invocation a run's entries are wrapped with (`wrapEntry(entry,
- * scriptRunInvoke(name, logger))`, spec §4.1 H10/H11): a long read through
- * `runLongCall` on a connection of its own opened from the call's
- * connection — its session's —, the request signal checked inside its
- * callback, immediately before the handler; anything else as the entry
- * runs it.
- */
-export function scriptRunInvoke(name: string, logger: Logger): EntryInvoke {
-  return (call, context, args) => {
-    if (!(isLongTool(name) && isLongRead(name, args))) {
-      return call(context, args);
-    }
-    const signal = currentRequestSignal() ?? new AbortController().signal;
-    return runLongCall({
-      name,
-      connection: context.connection,
-      logger,
-      run: (own) => {
-        throwIfRequestAborted(signal);
-        return call({ ...context, connection: own }, args);
-      },
-    });
-  };
-}
-
 /** One library tool of a run on an exporter path, as the exporter hands it out. */
 export interface RunEntry extends MappedTool {
   /** The entry before the exporter wraps it: the context wraps it for the run. */
@@ -180,10 +139,9 @@ export interface ExporterRunInput {
   readonly entries: ReadonlyMap<string, RunEntry>;
   /**
    * The exporter's wrapping (`wrapEntry`): the schema on its kind, the
-   * stated scope, the access checks, its strategies and logger, `invoke`
-   * where the handler runs. The context hands every entry `scriptRunInvoke`.
+   * stated scope, the access checks, its strategies and logger.
    */
-  readonly wrap: (entry: HandlerEntry, invoke: EntryInvoke) => HandlerEntry;
+  readonly wrap: (entry: HandlerEntry) => HandlerEntry;
   /** The strategy as captured at the start, and the caller. */
   readonly scripted: ScriptedRun;
   /** Where the run's connections come from (spec §6.3). */
@@ -210,8 +168,7 @@ export interface ExporterRunInput {
 
 /**
  * The builder of a run's context on an exporter path (see the file header),
- * for the start's context form. Every entry is wrapped here, once, with the
- * run's invocation (`scriptRunInvoke`).
+ * for the start's context form. Every entry is wrapped here, once.
  */
 export function exporterRunContext(
   input: ExporterRunInput,
@@ -222,7 +179,7 @@ export function exporterRunContext(
   const heldLockOf = new Map<string, HandlerEntry['heldLockOf']>();
   for (const [name, tool] of input.entries) {
     entries.set(name, {
-      entry: input.wrap(tool.entry, scriptRunInvoke(name, exporter.logger)),
+      entry: input.wrap(tool.entry),
       readOnly: tool.readOnly,
     });
     heldLockOf.set(name, tool.entry.heldLockOf);

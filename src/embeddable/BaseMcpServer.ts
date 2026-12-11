@@ -3900,6 +3900,7 @@ export abstract class BaseMcpServer extends McpServer {
         requested: (args) => this.backgroundRequested(args),
         longReadInBackground: (tool, args) =>
           this.longReadInBackground(tool, args),
+        longReadInCall: 'own',
         start: (tool, kind, call, context, args) =>
           this.startBackground(tool, kind, call, context, args),
       },

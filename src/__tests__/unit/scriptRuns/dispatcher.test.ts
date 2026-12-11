@@ -232,20 +232,21 @@ describe("a script's call", () => {
     });
   }
 
-  it('runs a listed long tool in the call, on a connection of its own', async () => {
+  it("runs a listed long tool in the call, on its session's connection: none of its own", async () => {
     const w = world();
     const { snapshot } = await snapshotOf(w);
     const { callSite, context } = detachedContext(snapshot, {}, 1);
     const site = callSite();
-    await context.connect();
+    const main = await context.connect();
     const answer = await dispatchScriptCall(site, 'SearchObject', {
       query: 'ZCL',
     });
     assert.equal(answer.isError, undefined);
     assert.equal(textOf(answer), 'found ZCL');
-    // In the call: on a fresh connection of its own, logged off after.
-    assert.equal(w.seen[0]?.context.connection, w.fresh[1]);
-    assert.ok(w.events.includes('logoff fresh2'));
+    // In the call, on session 0's connection: nothing else opened.
+    assert.equal(w.seen[0]?.context.connection, main);
+    assert.equal(w.fresh.length, 1);
+    assert.ok(!w.events.some((event) => event.startsWith('logoff ')));
   });
 
   for (const [tool, args, answered] of [
@@ -624,7 +625,7 @@ describe("a script run's sessions by key", () => {
     const handlerGet = compactReadOnlyEntries().filter(
       (entry) => entry.toolDefinition.name === 'HandlerGet',
     );
-    // Every connection a request went out on, the run's and a long read's own.
+    // Every connection a request went out on.
     const used = new Set<FakeConnection>();
     const { s, handle, child } = await running({
       parallelCalls: 1,
@@ -646,10 +647,12 @@ describe("a script run's sessions by key", () => {
     child.call(4, 'HandlerLock', unlock);
     const unlocked = await answerOf(child, 4);
     assert.notEqual(unlocked.isError, true, unlocked.content[0]?.text);
-    // One connection, the run's main one: everything ran on session 0.
+    // One connection, the run's main one: everything ran on session 0,
+    // the long read included.
     assert.equal(s.opened.length, 1);
     const [main] = s.opened;
     assert.ok(main !== undefined);
+    assert.deepEqual([...used], [main]);
     const modeOf = (find: (url: string) => boolean) =>
       main.requests.flatMap((request, at) =>
         find(request.url) ? [main.requestModes[at]] : [],
@@ -659,14 +662,12 @@ describe("a script run's sessions by key", () => {
       modeOf((url) => url.includes('_action=LOCK')),
       ['stateful'],
     );
-    // The read is sent stateless, wherever it goes: HandlerGet is a listed
-    // long read, so on a connection of its own (`runLongCall`).
-    const reads = [...used].flatMap((connection) =>
-      connection.requests.flatMap((request, at) =>
-        request.method === 'GET' && request.url.includes('/oo/classes/zcl_a')
-          ? [connection.requestModes[at]]
-          : [],
-      ),
+    // The read on the same connection, sent stateless: outside the lock's
+    // context.
+    const reads = main.requests.flatMap((request, at) =>
+      request.method === 'GET' && request.url.includes('/oo/classes/zcl_a')
+        ? [main.requestModes[at]]
+        : [],
     );
     assert.ok(reads.length > 0, 'the read was sent');
     assert.ok(

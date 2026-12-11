@@ -196,6 +196,13 @@ export interface CallSite {
   readonly background: {
     requested(args: ToolArgs): boolean;
     longReadInBackground(tool: string, args: ToolArgs): boolean;
+    /**
+     * Where a listed long read runs in the call: `own`, on a connection of
+     * its own (`runLongCall`), which frees an instance's main flow; `call`,
+     * on the call's connection, as any other call (a script run's session,
+     * which has no main flow to free).
+     */
+    readonly longReadInCall: 'own' | 'call';
     start(
       tool: string,
       kind: BackgroundRunKind,
@@ -785,7 +792,7 @@ async function runCall(
           signal,
         ),
       );
-    } else if (longRead) {
+    } else if (longRead && site.background.longReadInCall === 'own') {
       // A listed long tool in the call: a read on a connection of
       // its own, logged off after the answer.
       handlerPromise = resolved(() =>

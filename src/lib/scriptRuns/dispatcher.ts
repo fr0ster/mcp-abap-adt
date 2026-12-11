@@ -655,6 +655,9 @@ export function detachedContext(
         // runs in the call.
         requested: () => false,
         longReadInBackground: () => false,
+        // On the call's session, in its turn: a run has no main flow to
+        // free, and a session's calls share its one connection.
+        longReadInCall: 'call',
         start: () =>
           Promise.reject(new ServerRefusal('background_runs_unavailable')),
       },

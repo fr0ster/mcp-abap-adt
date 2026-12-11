@@ -51,7 +51,7 @@ import { COMPACT_READ_ONLY_TOOL_NAMES } from './access/compactReadOnlyTools';
 import type { DeniedActions, ToolActionPolicy } from './access/deniedActions';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
 import { accessStartLine } from './access/startLine';
-import { unmatchedEntries, withoutDenied } from './access/withoutDenied';
+import { type ToolAccessOptions, toolAccess } from './access/toolAccess';
 
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
 import { CompactBackgroundRunHandlersGroup } from './compact/backgroundRuns/group';
@@ -169,7 +169,9 @@ export interface ServedTools {
 /**
  * The registry a launcher serving `transport` serves: `toolSet`'s groups
  * against a context with no connection yet, with what `served` adds, the
- * `denied` actions applied (`withoutDenied`; none by default).
+ * `denied` actions applied (`toolAccess(…).forModel`, as `withoutDenied`;
+ * none by default). With a script-only list or a model ceiling
+ * (`options`), it carries the script view beside the model's; without, none.
  */
 export function registryOf(
   toolSet: ToolSet,
@@ -177,13 +179,19 @@ export function registryOf(
   served: ServedTools,
   denied: DeniedActions = [],
   policy?: ToolActionPolicy,
+  options?: ToolAccessOptions,
 ): CompositeHandlersRegistry {
-  const filter = (groups: IHandlerGroup[]) =>
-    withoutDenied(groups, denied, policy);
+  const access = toolAccess(denied, policy, options);
+  const groups = toolSet.groups(noConnectionContext(), transport, served);
+  const filter = (groups: IHandlerGroup[]) => access.forModel(groups);
+  const filterScript = (groups: IHandlerGroup[]) => access.forScripts(groups);
   return new CompositeHandlersRegistry(
-    filter(toolSet.groups(noConnectionContext(), transport, served)),
+    filter(groups),
     true,
     filter,
+    access.hasScriptView()
+      ? { groups: filterScript(groups), filterImplicitGroups: filterScript }
+      : undefined,
   );
 }
 
@@ -649,6 +657,8 @@ export interface RestrictedStart {
  * `resourceTools`: the launcher serves the resource tools beside the set
  * (it holds a resource store, which the server attaches outside the set's
  * groups), so an entry naming one of them matches something here.
+ * `options`: the model ceiling (lib only), handed to `registryOf` and
+ * named on the start line.
  */
 export function restrictedStart(
   toolSet: ToolSet,
@@ -656,16 +666,15 @@ export function restrictedStart(
   served: ServedTools,
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
   resourceTools = false,
+  options?: ToolAccessOptions,
 ): RestrictedStart {
-  const unmatched = unmatchedEntries(
-    [
-      ...toolSet.groups(noConnectionContext(), transport, served),
-      ...(resourceTools
-        ? [new ResourceHandlersGroup(noConnectionContext())]
-        : []),
-    ],
-    restrictions.deniedActions,
-  );
+  const access = toolAccess(restrictions.deniedActions, restrictions, options);
+  const groups = [
+    ...toolSet.groups(noConnectionContext(), transport, served),
+    ...(resourceTools
+      ? [new ResourceHandlersGroup(noConnectionContext())]
+      : []),
+  ];
   const tree =
     restrictions.lists.allowedPackages?.some(
       (entry) => entry.kind === 'subtree',
@@ -677,13 +686,13 @@ export function restrictedStart(
       served,
       restrictions.deniedActions,
       restrictions,
+      options,
     ),
     accessChecks: accessChecksFor(restrictions.lists),
-    startLine: accessStartLine(
-      restrictions,
-      { denied: unmatched, scriptOnly: [] },
-      tree,
-    ),
+    startLine: accessStartLine(restrictions, access.unmatched(groups), tree, {
+      closedForEveryone: access.closedForEveryone(groups),
+      ceiling: options?.modelCeiling?.size,
+    }),
     abapGitRestrictions: {
       packages: (restrictions.lists.allowedPackages?.length ?? 0) > 0,
       requests: (restrictions.lists.allowedRequests?.length ?? 0) > 0,

@@ -25,6 +25,15 @@ export const REGISTER_TOOL_UNHELD_WORDS = (toolName: string): string =>
   `registerTool registers a tool of one of the registry's handler groups: no group of this registry holds "${toolName}", so its call has no context to run on`;
 
 /**
+ * The groups a script may call through `mcp.call`, and the same script
+ * policy for the groups the server adds later (script-only spec §5.6, §6).
+ */
+export interface ScriptView<Group extends IHandlerGroup> {
+  readonly groups: Group[];
+  readonly filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[];
+}
+
+/**
  * Composite handlers registry that accepts multiple handler groups via Dependency Injection
  * Allows flexible composition of handler sets based on requirements
  */
@@ -35,12 +44,22 @@ export class CompositeHandlersRegistry<
   private registeredTools: Set<string> = new Set();
   private handlerGroups: Group[];
   private readonly failOnDuplicate: boolean;
+  private readonly scriptGroups: Group[] | undefined;
+  /**
+   * The script policy for the groups the server adds later; `undefined`:
+   * no script view, the server builds one map.
+   */
+  readonly filterImplicitScriptGroups:
+    | ((groups: IHandlerGroup[]) => IHandlerGroup[])
+    | undefined;
 
   /**
    * Creates a composite registry with the specified handler groups
    * @param handlerGroups - Array of handler groups to register
    * @param failOnDuplicate - When true, throws on duplicate tool names (useful in dev)
    * @param filterImplicitGroups - The same tool policy for groups the server adds later
+   * @param scriptView - What a script may call, when it differs from what the
+   *   model sees (a script-only list or a model ceiling); absent: no script view
    */
   constructor(
     handlerGroups: Group[] = [],
@@ -48,9 +67,20 @@ export class CompositeHandlersRegistry<
     readonly filterImplicitGroups?: (
       groups: IHandlerGroup[],
     ) => IHandlerGroup[],
+    scriptView?: ScriptView<Group>,
   ) {
     this.handlerGroups = handlerGroups;
     this.failOnDuplicate = failOnDuplicate;
+    this.scriptGroups = scriptView?.groups;
+    this.filterImplicitScriptGroups = scriptView?.filterImplicitGroups;
+  }
+
+  /**
+   * The groups a script may call; `undefined` when there is no script view
+   * (the model's groups serve both).
+   */
+  getScriptHandlerGroups(): Group[] | undefined {
+    return this.scriptGroups === undefined ? undefined : [...this.scriptGroups];
   }
 
   /**

@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { isNarrowedEntry } from '../../access/narrowedEntries.js';
 import {
   isBackgroundRunTool,
   longToolInTheCall,
@@ -23,6 +24,14 @@ import type { CallContext } from '../utils/handlerCall.js';
  */
 export const REGISTER_TOOL_UNHELD_WORDS = (toolName: string): string =>
   `registerTool registers a tool of one of the registry's handler groups: no group of this registry holds "${toolName}", so its call has no context to run on`;
+
+/**
+ * Why `registerTool` refuses a tool: the registry's access decision narrowed
+ * it (a value, an action, a row or a code taken out), so registering it
+ * from its original entry would bring back what the decision took out.
+ */
+export const REGISTER_TOOL_RESTRICTED_WORDS = (toolName: string): string =>
+  `registerTool cannot register "${toolName}": the registry's access restrictions narrow this tool, and a restricted tool cannot be re-registered from its original entry`;
 
 /**
  * The groups a script may call through `mcp.call`, and the script policy
@@ -264,11 +273,13 @@ export class CompositeHandlersRegistry<
    * before anything is registered; so is a tool no `BaseHandlerGroup` of the
    * registry holds, which has no context to run on.
    *
-   * `entry` names the tool: what is registered is the entry that group
-   * holds — its definition and its call, as the registry's access decision
-   * left them — never the one given, so a value the decision removed from
-   * the tool (`HandlerGet.CLASS` under a deny or script-only list) cannot
-   * come back through an entry that still has it.
+   * The entry given is registered as it is, its call included — unless
+   * the registry's access decision narrowed that tool (a value, an action,
+   * a row or a code taken out, as `HandlerGet.CLASS` under a deny or
+   * script-only list) and the entry given is not the registry's own
+   * narrowed one: then the registration is refused
+   * (`REGISTER_TOOL_RESTRICTED_WORDS`) and nothing is registered, since the
+   * original entry would bring back what the decision took out.
    * Note: This method is provided for compatibility, but it's recommended to use handler groups
    */
   registerTool(
@@ -284,7 +295,11 @@ export class CompositeHandlersRegistry<
         .find((each) => each.toolDefinition.name === toolName);
       if (held === undefined) continue;
       if (!(group instanceof BaseHandlerGroup)) break;
-      group.registerOneTool(server, held, undefined, options);
+      // The registry's own narrowed entry, handed back, registers as it is.
+      if (isNarrowedEntry(held) && entry !== held) {
+        throw new Error(REGISTER_TOOL_RESTRICTED_WORDS(toolName));
+      }
+      group.registerOneTool(server, entry, undefined, options);
       return;
     }
     throw new Error(REGISTER_TOOL_UNHELD_WORDS(toolName));

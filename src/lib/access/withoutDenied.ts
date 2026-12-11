@@ -31,6 +31,7 @@ import {
   UNLOCK_TOOL,
 } from './deniedActions.js';
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
+import { markNarrowed } from './narrowedEntries.js';
 import { NARROWINGS, type Narrowing } from './narrowing.js';
 import {
   anyRowOpen,
@@ -555,7 +556,10 @@ function narrowedEntries(
         : verdict.kind === 'rows'
           ? withClosedRows(entry, verdict.closed)
           : narrowed(entry, verdict.narrowing, verdict.selection);
-    if (kept !== undefined) out.push(kept);
+    if (kept !== undefined) {
+      markNarrowed(kept);
+      out.push(kept);
+    }
   }
   return changed ? out : undefined;
 }

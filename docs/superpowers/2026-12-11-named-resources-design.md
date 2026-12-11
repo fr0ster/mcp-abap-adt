@@ -261,9 +261,12 @@ The discovery script of the script library (a separate package task) writes, thr
    - the method's interface (its definition or signature), separately;
    - a class's definition;
    - a FORM;
-   - a function module's signature apart from its body.
+   - a function module's signature apart from its body;
+   - and always the full code of each unit an analysis reads: the whole method, the whole event
+     block (`START-OF-SELECTION`, `AT SELECTION-SCREEN`, …) and the whole procedure (FORM, function
+     module), since an analysis needs the code itself, not only its interface.
 
-   Part kinds in the name say which level a resource holds, for example `method`,
+   Part kinds in the name say which level a resource holds, for example `method`, `event`,
    `method interface`, `definition`, `form` and `fm signature`. The partial reads (the structure,
    then its parts) give these levels directly.
 2. **One corpus index resource**: `kind: 'transfer'`, `mime_type: 'application/json'`, `name`

@@ -12,7 +12,11 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { ScriptPump } from '../runner/pump';
 import { QUICKJS_STACK_BYTES } from '../runner/threads';
-import type { ChildToParent, McpResult } from '../runner/wire';
+import {
+  CALL_OPTIONS_REFUSAL,
+  type ChildToParent,
+  type McpResult,
+} from '../runner/wire';
 
 type Call = Extract<ChildToParent, { type: 'call' }>;
 type End = Extract<ChildToParent, { type: 'done' | 'failed' }>;
@@ -179,4 +183,53 @@ describe('the pump keeps up to its bound of calls in flight', () => {
     assert.equal(run.pump.answer(3, text('C')), true);
     assert.equal((await run.end).type, 'done');
   });
+});
+
+describe("mcp.call's third argument names the session", () => {
+  it('absent options send session 0; { session: 3 } sends 3; an undefined session is 0', async () => {
+    const run = await started(
+      "mcp.call('A', {}); mcp.call('B', {}, { session: 3 }); mcp.call('C', {}, undefined); mcp.call('D', {}, { session: undefined }); return 1;",
+      4,
+    );
+    assert.deepEqual(
+      run.calls.map((call) => [call.name, call.session]),
+      [
+        ['A', 0],
+        ['B', 3],
+        ['C', 0],
+        ['D', 0],
+      ],
+    );
+    for (const id of [1, 2, 3, 4]) run.pump.answer(id, text('ok'));
+    assert.equal((await run.end).type, 'done');
+  });
+
+  const MALFORMED: readonly [string, string][] = [
+    ['null', 'null'],
+    ['a number', '3'],
+    ['a string', "'1'"],
+    ['an array', '[]'],
+    ['an unknown key', '{ sesion: 1 }'],
+    ['an unknown key beside session', '{ session: 1, other: 2 }'],
+    ['a negative session', '{ session: -1 }'],
+    ['a fractional session', '{ session: 1.5 }'],
+    ['a string session', "{ session: '1' }"],
+    ['a null session', '{ session: null }'],
+    ['NaN', '{ session: NaN }'],
+    ['a function', '() => 1'],
+  ];
+  for (const [title, options] of MALFORMED) {
+    it(`${title} is refused in the script as an isError answer; nothing is sent`, async () => {
+      const run = await started(
+        `const r = await mcp.call('A', {}, ${options}); return [r.isError, r.content[0].text];`,
+        2,
+      );
+      assert.deepEqual(await run.end, {
+        type: 'done',
+        result: [true, CALL_OPTIONS_REFUSAL],
+        log: [],
+      });
+      assert.deepEqual(run.calls, []);
+    });
+  }
 });

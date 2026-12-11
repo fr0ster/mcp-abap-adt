@@ -102,6 +102,8 @@ export type RunnerChildMessage =
       readonly id: number;
       readonly name: string;
       readonly args: JsonValue;
+      /** The session the call runs on: a whole number, at least 0. */
+      readonly session: number;
       readonly log: string[];
     }
   | {
@@ -162,6 +164,8 @@ export interface RunContext {
     name: string,
     args: JsonValue,
     signal: AbortSignal,
+    /** The session the script named for the call (0 by default); the bound's range is checked by the dispatcher. */
+    session: number,
   ): Promise<CallAnswer>;
   /**
    * Releases every lock the script left held, each in its own session,
@@ -646,6 +650,7 @@ export class ScriptRun {
           message.name,
           message.args,
           controller.signal,
+          message.session,
         );
       } catch {
         answer = {

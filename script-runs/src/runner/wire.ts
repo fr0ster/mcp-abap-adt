@@ -89,6 +89,12 @@ export type ChildToParent =
       readonly id: number;
       readonly name: string;
       readonly args: JsonValue;
+      /**
+       * The session the call runs on: a whole number, at least 0 (the
+       * script's `{ session }`, default 0). The range against the bound is
+       * the server's.
+       */
+      readonly session: number;
       readonly log: string[];
     }
   | {
@@ -107,6 +113,10 @@ export type ChildToParent =
 /** The fixed words of a malformed message from the parent. */
 export const MALFORMED_MESSAGE =
   'the script runner received a malformed message from the server';
+
+/** The fixed words of a malformed third argument of `mcp.call`. */
+export const CALL_OPTIONS_REFUSAL =
+  "mcp.call's third argument must be an object { session: n } with n a whole number of at least 0";
 
 /** The fixed words of a fault of the runner itself, outside the script. */
 export const RUNNER_FAULT = 'the script runner failed outside the script';
@@ -252,6 +262,11 @@ function isCallId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
+/** A call's session: a whole number, at least 0. */
+export function isSession(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 /** An array of strings: a message's log lines. */
 function isLog(value: unknown): value is string[] {
   return (
@@ -271,15 +286,18 @@ export function readChildMessage(raw: unknown): ChildToParent | undefined {
     case 'ready':
       return hasExactKeys(raw, ['type']) ? { type: 'ready' } : undefined;
     case 'call': {
-      if (!hasExactKeys(raw, ['type', 'id', 'name', 'args', 'log'])) {
+      if (
+        !hasExactKeys(raw, ['type', 'id', 'name', 'args', 'session', 'log'])
+      ) {
         return undefined;
       }
-      const { id, name, args, log } = raw;
+      const { id, name, args, session, log } = raw;
       return isCallId(id) &&
         typeof name === 'string' &&
         isJsonValue(args) &&
+        isSession(session) &&
         isLog(log)
-        ? { type: 'call', id, name, args, log }
+        ? { type: 'call', id, name, args, session, log }
         : undefined;
     }
     case 'done': {

@@ -30,6 +30,7 @@ import {
 interface HeldCall {
   readonly name: string;
   readonly signal: AbortSignal;
+  readonly session: number;
   readonly answer: ReturnType<typeof deferred<CallAnswer>>;
 }
 
@@ -54,8 +55,13 @@ async function contextRun(
     context: () => ({
       connect: async () => fakeConnection('main', s.events),
       sameUser: async () => true,
-      dispatch: (name, _args, signal) => {
-        const held: HeldCall = { name, signal, answer: deferred<CallAnswer>() };
+      dispatch: (name, _args, signal, session) => {
+        const held: HeldCall = {
+          name,
+          signal,
+          session,
+          answer: deferred<CallAnswer>(),
+        };
         calls.push(held);
         return held.answer.promise;
       },
@@ -238,6 +244,21 @@ describe('a script run ends', () => {
     assert.equal(kept?.state, 'failed');
     assert.deepEqual(kept?.error, { message: MALFORMED_CHILD_MESSAGE_WORDS });
     assert.deepEqual(child.kills, ['SIGKILL']);
+  });
+
+  it("a call's session reaches the dispatch as the runner named it", async () => {
+    const s = stand();
+    const { child, calls } = await contextRun(s);
+    child.call(1, 'One', {}, [], 0);
+    child.call(2, 'Two', {}, [], 3);
+    await until(() => calls.length === 2);
+    assert.deepEqual(
+      calls.map((call) => [call.name, call.session]),
+      [
+        ['One', 0],
+        ['Two', 3],
+      ],
+    );
   });
 
   it('two calls in flight: both dispatched before either answers; answers settled in reverse order each reach their own id', async () => {

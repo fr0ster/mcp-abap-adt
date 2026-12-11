@@ -304,6 +304,7 @@ describe('the script runner', () => {
       id: 1,
       name: 'T',
       args: { x: 1 },
+      session: 0,
       log: ['one 2 {"a":1}'],
     });
     assert.deepEqual(outcome.end, {

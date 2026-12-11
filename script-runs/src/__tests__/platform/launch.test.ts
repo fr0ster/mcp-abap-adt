@@ -263,6 +263,7 @@ describe("the child's launch", () => {
       id: 1,
       name: 'Echo',
       args: { n: 1 },
+      session: 0,
       log: ['before'],
     });
     inbox.send({

@@ -174,8 +174,14 @@ export class FakeChild extends EventEmitter implements RunnerChild {
     this.say({ type: 'ready' });
   }
 
-  call(id: number, name: string, args: unknown, log: string[] = []): void {
-    this.say({ type: 'call', id, name, args, log });
+  call(
+    id: number,
+    name: string,
+    args: unknown,
+    log: string[] = [],
+    session = 0,
+  ): void {
+    this.say({ type: 'call', id, name, args, session, log });
   }
 
   done(result?: unknown, log: string[] = []): void {

@@ -59,6 +59,25 @@ describe('accessStartLine', () => {
     );
   });
 
+  it('the call of 26.5: the unmatched deny entries as a list', () => {
+    const restrictions = {
+      deniedActions: denied('DeleteClass', 'DebugStep'),
+      lists: { allowedPackages: packages('ZFOO') },
+    };
+    assert.equal(
+      accessStartLine(restrictions, ['DebugStep'], true),
+      '[MCP] Access restrictions: deny-actions 2 (matching nothing here: DebugStep), allowed-packages 1 (package tree read)',
+    );
+    assert.equal(
+      accessStartLine(restrictions, ['DebugStep'], true),
+      accessStartLine(
+        restrictions,
+        { denied: ['DebugStep'], scriptOnly: [] },
+        true,
+      ),
+    );
+  });
+
   it('the simple strategy carries no strategy words', () => {
     assert.equal(
       accessStartLine(

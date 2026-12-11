@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Migrating:** nothing changes without a script-only list or a ceiling.
   - An embedder or a hub adds `scriptOnlyActions` beside `deniedActions`, parsed with `parseScriptOnlyEntry`.
   - A `CompositeHandlersRegistry` built by hand, without the new parameter, serves no script-only tools.
+  - `accessStartLine` takes the unmatched entries of both lists, `{ denied, scriptOnly }`, and the script-only counts. Its earlier call, with the deny list's unmatched entries as an array, still compiles and gives the same line.
 
 ## [26.5.14] - 2026-12-10
 

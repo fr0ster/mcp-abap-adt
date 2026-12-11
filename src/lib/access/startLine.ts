@@ -8,18 +8,42 @@
  */
 import type { AccessRestrictions } from './accessLists.js';
 
+/** The entries of each list that match nothing in this binary. */
+export interface UnmatchedEntries {
+  readonly denied: readonly string[];
+  readonly scriptOnly: readonly string[];
+}
+
+/** What the script-only clause and the ceiling clause count. */
+export interface ScriptOnlyCounts {
+  readonly closedForEveryone: number;
+  readonly ceiling: number | undefined;
+}
+
+/**
+ * The call of 26.5 and before: `unmatched` is the deny list's unmatched
+ * entries. Kept so that call compiles and answers as it did.
+ */
 export function accessStartLine(
   restrictions: AccessRestrictions,
-  unmatched: {
-    readonly denied: readonly string[];
-    readonly scriptOnly: readonly string[];
-  },
+  unmatched: readonly string[],
   tree: boolean,
-  scriptOnly?: {
-    readonly closedForEveryone: number;
-    readonly ceiling: number | undefined;
-  },
+): string;
+export function accessStartLine(
+  restrictions: AccessRestrictions,
+  unmatched: UnmatchedEntries,
+  tree: boolean,
+  scriptOnly?: ScriptOnlyCounts,
+): string;
+export function accessStartLine(
+  restrictions: AccessRestrictions,
+  given: readonly string[] | UnmatchedEntries,
+  tree: boolean,
+  scriptOnly?: ScriptOnlyCounts,
 ): string {
+  const unmatched: UnmatchedEntries = isEntryList(given)
+    ? { denied: given, scriptOnly: [] }
+    : given;
   const { allowedActions, defaultAction, deniedActions, lists } = restrictions;
   const scriptOnlyActions = restrictions.scriptOnlyActions ?? [];
   const closed = scriptOnly?.closedForEveryone ?? 0;
@@ -62,4 +86,11 @@ export function accessStartLine(
       : []),
   ];
   return `[MCP] Access restrictions: ${clauses.length > 0 ? clauses.join(', ') : 'none'}`;
+}
+
+/** Whether `given` is the list of 26.5's call rather than the two lists. */
+function isEntryList(
+  given: readonly string[] | UnmatchedEntries,
+): given is readonly string[] {
+  return Array.isArray(given);
 }

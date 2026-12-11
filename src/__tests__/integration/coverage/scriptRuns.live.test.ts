@@ -14,7 +14,10 @@
  *   `lock_handle`) and releases the lock (`HandlerLock` `unlock`). The class
  *   is the test's own — its name read free before its create, recorded for
  *   cleanup before it, deleted after and read absent — in `$TMP` on premise
- *   and in the configured package on the cloud (`ownPackage`).
+ *   and in the configured package on the cloud (`ownPackage`). On premise,
+ *   a second script locks the same class and returns without its unlock:
+ *   the run ends with no cleanup failure (its cleanup released the lock),
+ *   and the model's own lock and unlock of the class then succeed.
  *
  * Each case asserts what the script returned (the run's `result`) and the
  * run's end as `GetScriptRun` / `HandlerScriptGet` reads it — `finished`,
@@ -542,6 +545,19 @@ return { locked: typeof handle === 'string' && handle !== '', written: true, unl
 `;
 }
 
+/**
+ * The left-lock script: the class locked, the script returning without its
+ * unlock — the run's cleanup releases it.
+ */
+function leftLockScript(): string {
+  return `
+const locked = await mcp.call('HandlerLock', { object_type: 'CLASS', object_name: ${JSON.stringify(CLASS)} });
+if (locked.isError) throw new Error('HandlerLock: ' + locked.content[0].text);
+const handle = JSON.parse(locked.content[0].text).lock_handle;
+return { locked: typeof handle === 'string' && handle !== '' };
+`;
+}
+
 // ---------------------------------------------------------------------------
 // The cases
 
@@ -703,9 +719,26 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     const [first, second] = classNames;
     const firstClass = String(member(result, 'firstClass')).toUpperCase();
     const secondClass = String(member(result, 'secondClass')).toUpperCase();
-    assert.ok(firstClass.includes(first), `the first read: ${firstClass}`);
-    assert.ok(secondClass.includes(second), `the second read: ${secondClass}`);
-    assert.notEqual(firstClass, secondClass);
+    const definition = (name: string) =>
+      `CLASS ${name.toUpperCase()} DEFINITION`;
+    // Each source defines its own class and not the other: no answer is
+    // another read's.
+    assert.ok(
+      firstClass.includes(definition(first)),
+      `the first read: ${firstClass}`,
+    );
+    assert.ok(
+      !firstClass.includes(definition(second)),
+      `the first read: ${firstClass}`,
+    );
+    assert.ok(
+      secondClass.includes(definition(second)),
+      `the second read: ${secondClass}`,
+    );
+    assert.ok(
+      !secondClass.includes(definition(first)),
+      `the second read: ${secondClass}`,
+    );
     assert.equal(member(result, 'methods'), await methodCount(first));
 
     const stopped = await liveCall('StopScript', { handle });
@@ -755,6 +788,56 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
         }),
       );
       assert.ok(read.text.includes(`DATA ${MARKER} TYPE i.`), read.text);
+
+      const stopped = await liveCall('HandlerScriptStop', { handle });
+      discardedBy('HandlerScriptStop', stopped, handle);
+      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
+    });
+
+    it("HandlerScriptRun: a lock the script leaves is released by the run's cleanup; the model then locks and unlocks the class", async () => {
+      if (!scriptRunsHere()) return;
+      // The cleanup's unlock in the lock's own pooled session: on premise.
+      if (configuredSystem() !== 'onprem') {
+        skipRunningTest(
+          "the cleanup's release of a left lock is covered on premise only",
+        );
+        return;
+      }
+      const started = await liveCall('HandlerScriptRun', {
+        script: leftLockScript(),
+        wait: false,
+      });
+      const handle = startedHandle('HandlerScriptRun', started);
+      await runs().ended(handle);
+      const got = await liveCall('HandlerScriptGet', { handle });
+      // The lock alone; no cleanup failure: the release was answered.
+      assertEquals(
+        finishedResult(runRead('HandlerScriptGet', got, handle), 1),
+        { locked: true },
+      );
+
+      // The class is locked by nobody: the model's own lock and unlock.
+      const locked = succeeded(
+        'HandlerLock',
+        await livePrepare('HandlerLock', {
+          object_type: 'CLASS',
+          object_name: CLASS,
+        }),
+      );
+      const lockHandle = member(payloadOf(locked), 'lock_handle');
+      assert.ok(
+        typeof lockHandle === 'string' && lockHandle !== '',
+        locked.text,
+      );
+      succeeded(
+        'HandlerLock unlock',
+        await livePrepare('HandlerLock', {
+          action: 'unlock',
+          object_type: 'CLASS',
+          object_name: CLASS,
+          lock_handle: lockHandle,
+        }),
+      );
 
       const stopped = await liveCall('HandlerScriptStop', { handle });
       discardedBy('HandlerScriptStop', stopped, handle);

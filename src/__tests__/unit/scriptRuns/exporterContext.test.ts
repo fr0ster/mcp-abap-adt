@@ -888,6 +888,42 @@ describe("the exporter's run context: sessions by key", () => {
     );
   });
 
+  it("a stop while a call's admit never settles on a locked session: the UNLOCK and the logoff go out", async () => {
+    const s = stand({ parallelCalls: 2 });
+    let asked = false;
+    const r = exporterRun(s, {
+      factory: recording(s),
+      entries: compactModifyEntries(),
+      // The lock is allowed; the next call's admit never settles (a human
+      // approval that never comes), its signal ignored.
+      admit: (call) => {
+        if (call.name === 'HandlerLock') return { allowed: true };
+        asked = true;
+        return new Promise(() => undefined);
+      },
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'HandlerLock', lock);
+    const locked = await answerTo(child, 1);
+    assert.notEqual(locked.isError, true, locked.content[0]?.text);
+    const [locker] = sentOn(r, '_action=LOCK');
+    assert.equal(locker, r.made[0]?.name);
+    child.call(2, 'Echo', { text: 'held' });
+    await until(() => asked);
+    // Observed before the stop is awaited: a stop that waits for that admit
+    // fails here at once rather than hanging.
+    const stopping = s.owner.stop(handle, s.runs, 'stop');
+    await until(() => s.events.includes(`logoff ${locker}`));
+    await stopping;
+    const unlock = s.events.indexOf(`unlock ${locker}`);
+    assert.ok(unlock >= 0, s.events.join(', '));
+    assert.ok(unlock < s.events.indexOf(`logoff ${locker}`), s.events.join());
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+  });
+
   it('two sessions run in parallel on two connections', async () => {
     const s = stand({ parallelCalls: 2 });
     const r = keyedRun(s);

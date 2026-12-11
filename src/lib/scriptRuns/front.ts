@@ -264,14 +264,30 @@ export async function libraryDispatch<P extends SessionPlace>(
     // A stop that came while the call waited for its turn: nothing asked.
     throwIfRequestAborted(signal);
     if (mapped === undefined) return await execute(signal, place);
-    // 4. The strategy, in the session's turn.
+    // 4. The strategy, in the session's turn — raced with the call's signal
+    // (no timer), so an `admit` that never settles holds the turn only until
+    // a stop: the turn comes back, nothing sent; a late answer is ignored.
     let verdict: Awaited<ReturnType<ScriptedRun['admit']>>;
     try {
-      verdict = await scripted.admit(
-        { name, args, readOnly: mapped.readOnly, caller: scripted.caller },
-        { signal },
+      verdict = await raceRequestSignal(
+        new Promise<Awaited<ReturnType<ScriptedRun['admit']>>>((resolve) =>
+          resolve(
+            scripted.admit(
+              {
+                name,
+                args,
+                readOnly: mapped.readOnly,
+                caller: scripted.caller,
+              },
+              { signal },
+            ),
+          ),
+        ),
+        signal,
       );
     } catch {
+      // An abort is decided by the signal alone, never by the error's look.
+      throwIfRequestAborted(signal);
       return refused(
         `the admission of ${name} could not decide; nothing was sent`,
       );

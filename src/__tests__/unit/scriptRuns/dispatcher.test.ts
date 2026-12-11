@@ -48,7 +48,12 @@ import {
   scriptArgumentWords,
   scriptExcludedWords,
 } from '../../../lib/scriptRuns/exclusions';
+import {
+  libraryDispatch,
+  type MappedTool,
+} from '../../../lib/scriptRuns/front';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import type { ScriptedRun } from '../../../lib/scriptRuns/start';
 import {
   HeldLocks,
   LOCK_NOT_HELD_HERE_WORDS,
@@ -65,6 +70,7 @@ import {
   fakeRunner,
   RecordingStore,
   type Seen,
+  CALLER as STAND_CALLER,
   type Stand,
   type StandOptions,
   sapConnection,
@@ -1247,6 +1253,105 @@ describe("a session's turn", () => {
     };
   };
   const any = { lockHandle: undefined, takesLock: false } as const;
+
+  it("comes back on every refusal path of admit: refused, thrown, aborted — the session's next call runs", async () => {
+    const sessions = runSessions({
+      open: open(),
+      runState: runState(),
+      systemType: undefined,
+      kindRequired: false,
+    });
+    const map = new Map([
+      ['Tool', { entry: {}, readOnly: false }],
+    ]) satisfies ReadonlyMap<string, MappedTool>;
+    const ran: string[] = [];
+    const callOn = (
+      admit: ScriptedRun['admit'],
+      label: string,
+      signal: AbortSignal,
+    ) =>
+      libraryDispatch(
+        { caller: STAND_CALLER, admit },
+        map,
+        'Tool',
+        {},
+        signal,
+        async () => {
+          ran.push(label);
+          return { content: [] };
+        },
+        {
+          notOfferedWords: true,
+          place: (scope) => sessions.place(0, scope),
+        },
+      );
+    const allowed: ScriptedRun['admit'] = () => ({ allowed: true });
+    /** The session's next call: observed, so a turn kept fails at once. */
+    const nextRuns = async (label: string) => {
+      const stop = new AbortController();
+      let settled = false;
+      const next = callOn(allowed, label, stop.signal).then(
+        () => {
+          settled = true;
+        },
+        () => undefined,
+      );
+      try {
+        await turns();
+        assert.equal(settled, true, `the turn did not come back (${label})`);
+      } finally {
+        stop.abort();
+        await next;
+      }
+    };
+    const live = new AbortController().signal;
+    // Refused by admit.
+    const refusedAnswer = await callOn(
+      () => ({ allowed: false, words: 'no' }),
+      'refused',
+      live,
+    );
+    assert.equal(refusedAnswer.isError, true);
+    await nextRuns('after a refusal');
+    // admit throws.
+    const thrownAnswer = await callOn(
+      () => {
+        throw new Error('admit threw');
+      },
+      'thrown',
+      live,
+    );
+    assert.equal(thrownAnswer.isError, true);
+    await nextRuns('after a throw');
+    // Aborted during an admit that never settles.
+    const stop = new AbortController();
+    const aborted = callOn(
+      () => new Promise(() => undefined),
+      'aborted',
+      stop.signal,
+    );
+    // Observed, not awaited: an abort that does not end the admit fails at
+    // once rather than waiting.
+    let abortedWith: unknown;
+    aborted.then(
+      () => {
+        abortedWith = 'answered';
+      },
+      (thrown: unknown) => {
+        abortedWith = thrown;
+      },
+    );
+    await turns();
+    stop.abort();
+    await turns();
+    assert.ok(abortedWith instanceof RequestAbortedError, String(abortedWith));
+    await nextRuns('after an abort');
+    assert.deepEqual(ran, [
+      'after a refusal',
+      'after a throw',
+      'after an abort',
+    ]);
+  });
 
   it('goes to the calls in the order they asked; an aborted waiter is skipped', async () => {
     const sessions = runSessions({

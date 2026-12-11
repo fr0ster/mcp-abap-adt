@@ -50,7 +50,10 @@ import {
   connectionHoldingPackageLock,
   releasePackageLockSession,
 } from '../../../lib/packageSessions';
-import { throwIfRequestAborted } from '../../../lib/requestSignal';
+import {
+  currentRequestSignal,
+  throwIfRequestAborted,
+} from '../../../lib/requestSignal';
 import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
 import { terseWrite } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -129,9 +132,10 @@ export async function unlockObject(
   /** Hears the unlock's failed verdict, typed, before it is answered. */
   onFailure?: (error: IAdtError) => void,
   /**
-   * A host's release signal (a script run's cleanup, `LockRelease`): checked
-   * right before the UNLOCK is sent, after any read that precedes it; once
-   * aborted, nothing is sent.
+   * A host's release signal (a script run's cleanup, `LockRelease`); absent,
+   * the request's signal (`currentRequestSignal`: an explicit unlock, a
+   * model's or a script's). Checked right before the UNLOCK is sent, after
+   * any read that precedes it; once aborted, nothing is sent.
    */
   signal?: AbortSignal,
 ) {
@@ -176,9 +180,11 @@ export async function unlockObject(
   const objectName = object_name.toUpperCase();
   const client = createAdtClient(connection, logger);
 
-  // The host's release signal, read right before the UNLOCK goes out.
+  // The host's release signal, else the request's, read right before the
+  // UNLOCK goes out.
+  const stop = signal ?? currentRequestSignal();
   const beforeSend = () => {
-    if (signal !== undefined) throwIfRequestAborted(signal);
+    if (stop !== undefined) throwIfRequestAborted(stop);
   };
   const sent = () => {
     beforeSend();

@@ -11,7 +11,9 @@
  * factory receives it. Nothing reads it to abort a request on
  * the wire: a client's close and the process shutdown end a running tool by
  * the logoff of its connections, sent at once (`closeInstance`,
- * `logOffAtOnce`), and abort this signal beside it, so its waits end.
+ * `logOffAtOnce`), and abort this signal beside it, so its waits end. One
+ * send asks it first: an UNLOCK (`unlockObject`) is not sent once it
+ * aborted — the logoff that follows ends the lock.
  *
  * Also here: what a request whose signal aborted ends with, and the race a
  * server's own wait that sends nothing runs against the request's signal

@@ -14,6 +14,7 @@ import {
   recordingConnection,
 } from '../../../src/__tests__/helpers/recordingConnection';
 import { eligible } from '../../../src/lib/batch/eligibility';
+import { runWithRequestSignal } from '../../../src/lib/requestSignal';
 import { HeldLocks } from '../../../src/lib/state/heldLocks';
 import { declareSystemKind } from '../../../src/lib/systemKind';
 import {
@@ -232,5 +233,82 @@ describe("HandlerLock: a lock's release under the host's shutdown", () => {
       sent.filter((line) => line.includes('_action=UNLOCK')),
       [],
     );
+  });
+
+  it("an explicit unlock: the request's signal aborted during the group check sends no UNLOCK", async () => {
+    const sent: string[] = [];
+    let metadataReads = 0;
+    let releaseGate: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    const connection = {
+      async connect() {},
+      async getBaseUrl() {
+        return 'https://example.com';
+      },
+      getSessionId() {
+        return null;
+      },
+      setSessionType() {},
+      async makeAdtRequest(options: { method: string; url: string }) {
+        const url = String(options.url);
+        sent.push(`${options.method} ${url}`);
+        if (url.includes('_action=LOCK')) {
+          return {
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            data: LOCK_SUCCESS_XML,
+          };
+        }
+        if (url.includes('/fmodules/z_fm_a') && !url.includes('_action=')) {
+          metadataReads += 1;
+          if (metadataReads === 2) await gate;
+          return {
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            data: moduleMetadataDocument('Z_FM_A', 'ZFG_A'),
+          };
+        }
+        return { status: 200, statusText: 'OK', headers: {}, data: '' };
+      },
+    };
+    declareSystemKind(connection as never, 'onprem');
+    const heldLocks = new HeldLocks();
+    const context = {
+      connection,
+      heldLocks,
+      state: { handle: 'STATE_HANDLE_PLACEHOLDER' },
+    } as unknown as HandlerContext;
+    const locked = await handleHandlerLock(context, {
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'ZFG_A|Z_FM_A',
+    });
+    assert.equal(locked.isError, false, textOf(locked));
+    const request = new AbortController();
+    const unlocking = runWithRequestSignal(request.signal, () =>
+      handleHandlerLock(context, {
+        action: 'unlock',
+        object_type: 'FUNCTION_MODULE',
+        object_name: 'ZFG_A|Z_FM_A',
+        lock_handle: HANDLE,
+      }),
+    );
+    for (let i = 0; i < 200 && metadataReads < 2; i += 1) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    assert.equal(metadataReads, 2, sent.join(', '));
+    request.abort();
+    releaseGate();
+    const unlocked = await unlocking;
+    assert.equal(unlocked.isError, true);
+    assert.deepEqual(
+      sent.filter((line) => line.includes('_action=UNLOCK')),
+      [],
+    );
+    // Still held: the lock was not released.
+    assert.equal(heldLocks.holds(HANDLE), true);
   });
 });

@@ -4,7 +4,7 @@ Owner-approved 2026-12-11.
 
 ## Intent
 
-A script decides for itself what runs in sequence and what in parallel. `await mcp.call(a); await mcp.call(b)` stays sequential. `await Promise.all([mcp.call(a), mcp.call(b)])` sends both at once, and each runs on its own SAP session. Today every call of a run is queued and answered one at a time over the run's one connection, so `Promise.all` gives no parallelism.
+A script decides for itself what runs in sequence and what in parallel, by naming the session a call runs on: calls without a key run in order on session 0; `Promise.all([mcp.call(a, x, { session: 1 }), mcp.call(b, y, { session: 2 })])` runs both at once, each on its own SAP session. Today every call of a run is queued and answered one at a time over the run's one connection, so `Promise.all` gives no parallelism.
 
 Owner's decisions (2026-12-11):
 - the bound on calls a run executes at once is ours, configurable, default **16**;
@@ -27,15 +27,22 @@ This is an exception the owner granted to "no limits of our own".
 - **`finishing`** waits for every call in flight.
 - **A stop** aborts every call in flight, then follows today's order.
 
-### Connections (`src/lib/scriptRuns/dispatcher.ts`)
+### Connections (`src/lib/scriptRuns/dispatcher.ts`) — sessions by key (revised by the owner, 2026-12-11)
 
-- **A pool per run.** A call takes an idle connection or opens a new one from the run's own source (`openFreshConnection` / the exporter's `freshConnection`, as a replacement is opened today). It keeps that connection for itself until it answers, then returns it.
-  - The main connection is the pool's first.
-  - A connection whose SAP session ended is replaced, as today.
-  - No pool size of our own beyond the bound: at most `bound` connections, one per call in flight.
-- **A lock belongs to one editor** (owner, 2026-12-11): the call that took it, in its own session. `heldLocks` is kept per pooled connection. A parallel call neither sees nor releases another call's lock, and the end of one session releases only its own locks.
-- **Cleanup** logs off every pooled connection, the way it logs off the main one today.
-- **Identity:** the connections the pool opens are used as they come, the same as a replacement today. Only the main connection is checked against the starting user (spec §6.2 as it stands).
+The first build leased pooled connections by heuristics: idle first, routing by `lock_handle`, and reserving a locked connection. A compact script `lock → HandlerGet → update → unlock` then waited forever at bound 1: the read could neither take the reserved connection nor open a second one. The owner replaced the heuristics with explicit keys:
+
+- **`mcp.call(tool, args)`** runs on connection **0**.
+- **`mcp.call(tool, args, { session: n })`** runs on the connection keyed `n`.
+- **Key range.** A key is a whole number from 0 to bound − 1. Any other key is refused at once as an `isError` answer, and nothing is opened.
+- **Created on demand.** A key's connection is opened by the first call that names it, from the run's own source (`openFreshConnection` / the exporter's `freshConnection`). It lives until the run ends. Key 0's connection is the run's main one.
+- **Order per key.** Calls on one key run one at a time, in the order the script made them. Calls on different keys run in parallel. No idle-pool or wait heuristics remain.
+- **End of the run.** Every key's connection is logged off and closed, after its own locks are released (below). A connection whose SAP session ended mid-run is replaced on its key, as today, and only its own locks are dropped.
+- **Locks belong to their key's session.** `heldLocks` is kept per key. From a lock until its unlock, a key accepts only two kinds of call:
+  - calls naming that `lock_handle`;
+  - read-only calls. The connector sends those outside the lock's context: over HTTP without `sap-contextid`, over RFC on its separate stateless conversation.
+
+  Any other call on that key is refused at once as an `isError` answer, in fixed words: a write without the handle, or another `lock` / `unlock`. A call naming a handle held on another key is refused at once. An unknown handle is refused at once.
+- **Cleanup.** For each key, the run waits for the call in flight on that key, releases the key's locks in its own session, then logs off. Only the host's shutdown cuts that wait; at shutdown no unlock is sent, the logoff ends the lock, and that is recorded.
 
 ### Configuration
 
@@ -49,7 +56,7 @@ This is an exception the owner granted to "no limits of our own".
 
 ### Descriptions and docs
 
-- **`RunScript` / `HandlerScriptRun`** carry the bound in effect, in one note: "Runs up to N tool calls at once; calls past N wait their turn." The note is built from the owner's bound when the tool set is assembled, the same way `WriteResource` shows the store's scopes.
+- **`RunScript` / `HandlerScriptRun`** carry the bound in effect, in one note: "Runs up to N sessions at once: pass { session: n } with n from 0 to N-1 as the third argument of mcp.call; calls on one session run in order, and calls without a session run on session 0." (final words settled at implementation, within the description rules) The note is built from the owner's bound when the tool set is assembled, the same way `WriteResource` shows the store's scopes.
 - **`SCRIPT_RUNS.md`** changes in several places:
   - "a call not awaited is queued and still runs in order" becomes: un-awaited calls run in parallel up to the bound, their order is not kept, and the script orders what it needs with `await`;
   - the option is added;

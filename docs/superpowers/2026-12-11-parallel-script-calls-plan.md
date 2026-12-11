@@ -141,3 +141,99 @@
 - [ ] **Step 1: The docs and the live case.**
 - [ ] **Step 2: Gates.** `test:check`, `lint:check`, `check:sources` and the coverage ledger test, then the full suite once with its exit code captured.
 - [ ] **Step 3: Commit:** `docs(script-runs): parallel calls in a script, the bound and the session per call`
+
+---
+
+## Revision: sessions by key (owner, 2026-12-11)
+
+The spec's "Connections" section now names connections by key. These tasks replace the pool heuristics of Task 3 and its fix rounds: the idle order, the routing by `lock_handle`, the reservation and the wait at the bound. The global constraints above stand. The one exception is the "one editor per lock" line, now per key, as the spec states.
+
+### Task 6: `mcp.call`'s third argument travels to the server
+
+**Files:**
+- `script-runs/src/runner/` (the guest's `mcp.call`, the wire's `call` message, the pump);
+- the runner tests;
+- the platform test.
+
+**Interfaces produced:**
+- `mcp.call(tool, args, options?)` with `options: { session?: number }`;
+- the `call` message carries `session` (a whole number, default 0).
+
+**Behaviour:**
+- The runner keeps its in-flight bound.
+- A malformed `options` reaches the script as an `isError` answer without a message to the server:
+  - not an object;
+  - an unknown key;
+  - a `session` that is not a whole number.
+- The range check is the server's, because the server knows the bound.
+
+- [ ] **Step 1: Write the failing tests:**
+  - absent `options` sends session 0;
+  - `{ session: 3 }` sends 3;
+  - each malformed shape is refused in the script and sends nothing;
+  - the wire refuses a `call` whose `session` is not a whole number.
+- [ ] **Step 2: Run them and see them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run the tests and see them pass.**
+- [ ] **Step 5: Commit:** `feat(script-runs): mcp.call names the session it runs on`
+
+### Task 7: Connections by key, locks per key
+
+**Files:**
+- `src/lib/scriptRuns/dispatcher.ts`: `runConnectionPool` becomes a map key → connection, with a turn per key;
+- `src/lib/scriptRuns/exporterContext.ts`;
+- `src/lib/state/heldLocks.ts`, if needed;
+- `src/lib/scriptRuns/run.ts` (the call's session handed to dispatch);
+- the tests: `dispatcher.test.ts`, `exporterContext.test.ts`, `cleanup.test.ts`, `runConnections.test.ts`, `stateMachine.test.ts`.
+
+**Behaviour** (the spec's revised "Connections" section):
+- a key outside 0..bound−1 is refused at once;
+- a key's connection is opened by its first call and is key 0's main connection;
+- calls on one key run one at a time, in order, and keys run in parallel;
+- a spent connection is replaced on its key;
+- `heldLocks` is kept per key;
+- between a lock and its unlock, a key takes only the calls naming the handle and read-only calls (from the tool's declared kind); any other call there is refused at once, in fixed words;
+- a handle held on another key is refused at once;
+- cleanup waits for each key's turn, releases its locks, then logs off; the host's shutdown cuts the wait and sends no unlock.
+
+Remove what the heuristics needed:
+- idle order and `anyWaiting`;
+- routing by `heldLockOf`;
+- the reservation.
+
+Delete or rewrite their tests; do not leave dead code.
+
+- [ ] **Step 1: Write the failing tests:**
+  - the compact chain `lock → HandlerGet → update → unlock` at bound 1 completes on key 0, and the read is sent stateless (recorded on the fake connection);
+  - two keys run in parallel on two connections;
+  - one key's calls run in order;
+  - key = bound is refused, and so is a negative key;
+  - a write without the handle between a lock and its unlock is refused, and so is a second lock;
+  - a handle used on another key is refused;
+  - cleanup releases the locks in the key's turn, then logs off every key's connection exactly once;
+  - a spent connection is replaced on its key.
+- [ ] **Step 2: Run them and see them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** every scriptRuns test file, `connectionAcquisition` and compact-modify's lock tests, then `test:check`.
+- [ ] **Step 5: Mutation-prove** the refusals and the order per key.
+- [ ] **Step 6: Commit:** `feat(script-runs): a run's connections are named by key`
+
+### Task 8: Description, docs, live cases
+
+**Files:**
+- the description helper `withParallelCallsNote`: the new words, within the description rules;
+- `docs/user-guide/SCRIPT_RUNS.md`: the session key, the lock rule per key, the end of the run;
+- `src/embeddable/docs/ARCHITECTURE.md`;
+- `docs/architecture/ARCHITECTURE.md` (the wire's `session`);
+- `src/__tests__/integration/coverage/scriptRuns.live.test.ts`.
+
+The live cases:
+- the parallel reads use keys 1–3;
+- a new on-premise case runs `HandlerLock → HandlerGet → HandlerUpdate → HandlerLock unlock` on key 0;
+- the cleanup case stays.
+
+Regenerate the tool docs (`npm run docs:tools`).
+
+- [ ] **Step 1: Docs, description and live cases** (written and type-checked; the controller runs them).
+- [ ] **Step 2: Gates:** `test:check`, `lint:check`, `check:sources`, and the full suite once, with its exit code.
+- [ ] **Step 3: Commit:** `docs(script-runs): sessions by key`

@@ -431,9 +431,12 @@ SAP's error as every SAP failure is rendered, or `not_resolvable`); any gap make
 needs it, then one source `GET` per include not yet read, and no navigation.
 
 A call-level refusal of `expand` goes to each crossing target; the other targets keep their
-parts. A target stays `crosses_include` when the version is other than active, a range is given, the
-analyzer has no `expand`, and always for `UpdateSourcePart`: an expanded handler is not one
-range of one include and cannot be written back as one.
+parts. An exception from `expand` is a defect, not a SAP answer: it ends the whole call, as any
+analyzer exception does (a throw from `part` too). A target stays `crosses_include` when the
+version is other than active, a range is given, or the analyzer has no `expand`.
+`UpdateSourcePart` calls no analyzer: it takes an include, a hash and edits. An expanded handler is
+not one range to write; to change it, write each include's own lines through `UpdateSourcePart`
+on that include.
 
 The limitations of `expand`, and its note on cycles beside them, are in the analyzer's README,
 "Limitations of `expand`", and hold here unchanged.
@@ -1101,7 +1104,7 @@ The existing whole reads stay as they are: same tools, same default answers.
 |---|---|---|
 | every source read (`GetClass`, `GetProgram`, `GetInclude`, …) | read-only | `part: "size"` added (below); no text |
 | `GetObjectOutline` | read-only | §6 |
-| `GetSourcePart` (new) | read-only | one or several element addresses (§5.0), or a line range inside one (§5.5); answers each element's lines, its absolute range, the include and its `source_hash`, and whether it shares a line |
+| `GetSourcePart` (new) | read-only | one or several element addresses (§5.0), or a line range inside one (§5.5); answers a `part` entry (the element's lines, `line_count` of the element, its absolute range, the include, its `source_hash`, whether it shares a line) or, for a handler crossing `INCLUDE`, an `expanded` entry (`address`, `header`, `complete`, `segments`) |
 | `UpdateSourcePart` (new in 26.1.0) | write | unified diffs of a part or of its include, applied under the object's lock; answers each edit's new lines and the `source_hash` of the include read back (§7) |
 
 **What `part: "size"` measures.** The size of exactly the source that tool's whole read answers,

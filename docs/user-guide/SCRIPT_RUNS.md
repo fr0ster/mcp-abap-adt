@@ -444,12 +444,13 @@ while another has it — and no other call takes it, even when it is idle. While
 against the bound, so the script's other calls share the remaining connections; when every
 connection of the bound is reserved, a call naming no lock waits for an unlock (at bound 1, a
 script that awaits such a call between a lock and its unlock waits until it is stopped: unlock
-first, or raise the bound). After the unlock the connection is an ordinary one again. A handle the run does
-not hold is refused at once; a failed lock reaches the script as an `isError` answer. A script
+first, or raise the bound). After the unlock the connection is an ordinary one again. A handle
+the run does not hold is refused at once; a failed lock reaches the script as an `isError` answer. A script
 may leave an object inactive but never locked: at the run's end every lock left is released in
 its own session — after the call still in flight on that session, if any, has settled — before
-that session's logoff. A release that fails (the unlock is refused, it throws, or the session is
-gone) is recorded in `cleanup_failures` in fixed words, and the logoff still runs. When the
+that session's logoff. A release that fails (the unlock is refused or it throws) is recorded in
+`cleanup_failures` in fixed words, and the logoff still runs; a lock whose session SAP reports
+gone went with that session and is not recorded. When the
 host's shutdown ends the run, no unlock is sent at all (a release still waiting for its session
 is not sent either): the logoff ends the lock, and the same words are recorded.
 

@@ -32,9 +32,10 @@ anything is sent (`not_served_on_legacy`).
 3. **Part.** `GetSourcePart` takes `targets`, each an `address` the parts view
    answered or its `ref`, and answers each element's whole lines as SAP holds
    them, with `first_line`, `last_line`, `line_count` (the element's lines),
-   `shares` and the include's `source_hash` and `etag`. A handler holding an
-   `INCLUDE` is answered as an `expanded` entry instead: `address`, `header`,
-   `complete` and `segments`. With one target, `start_line` and
+   `shares` and the include's `source_hash` and `etag`. On the active version,
+   with no range given, a handler holding an `INCLUDE` is answered as an
+   `expanded` entry instead: `address`, `header`, `complete` and `segments`
+   (otherwise it stays `crosses_include`, see below). With one target, `start_line` and
    `end_line` (counted from the element's first line) answer a range inside
    it.
 

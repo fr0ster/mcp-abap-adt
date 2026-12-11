@@ -55,6 +55,7 @@ import type {
   IScriptTools,
   ScriptCaller,
 } from '../../../lib/scriptRuns/scriptTools';
+import type { ScriptedRun } from '../../../lib/scriptRuns/start';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import { repositoryRoot } from '../../helpers/repoRoot';
@@ -311,6 +312,8 @@ function exporterRun(
     entries?: readonly HandlerEntry[];
     /** The strategy's `admit`; absent: every call allowed. */
     admit?: IScriptTools['admit'];
+    /** The embedder's tools the run captured; absent: none. */
+    embedder?: ScriptedRun['embedder'];
   } = {},
 ): ExporterRun {
   const systemType = 'systemType' in options ? options.systemType : 'onprem';
@@ -411,6 +414,9 @@ function exporterRun(
       scripted: {
         caller: CALLER,
         admit: options.admit ?? (() => ({ allowed: true })),
+        ...(options.embedder !== undefined
+          ? { embedder: options.embedder }
+          : {}),
       },
       runConnections: { from, factory },
       exporter: { logger: noopLogger, strategies: {}, systemType },
@@ -834,6 +840,42 @@ describe("the exporter's run context: sessions by key", () => {
       s.events.filter((event) => event.startsWith('tool Echo')),
       ['tool Echo one', 'tool Echo two'],
     );
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it("two embedder calls on one session run in the order the script made them: the second waits for the first's answer", async () => {
+    const s = stand({ parallelCalls: 2 });
+    const first = deferred<{ content: { type: 'text'; text: string }[] }>();
+    const called: string[] = [];
+    const r = exporterRun(s, {
+      factory: recording(s),
+      embedder: {
+        names: new Map([
+          ['Write', { name: 'Write', inputSchema: {} }],
+          ['Read', { name: 'Read', inputSchema: {} }],
+        ]),
+        call: (name) => {
+          called.push(name);
+          return name === 'Write'
+            ? first.promise
+            : { content: [{ type: 'text', text: 'read' }] };
+        },
+      },
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'Write', {});
+    child.call(2, 'Read', {});
+    try {
+      await turns();
+      assert.deepEqual(called, ['Write']);
+    } finally {
+      first.resolve({ content: [{ type: 'text', text: 'written' }] });
+    }
+    await answerTo(child, 1);
+    await answerTo(child, 2);
+    assert.deepEqual(called, ['Write', 'Read']);
+    // Run outside the run's connection ownership: no connection opened.
+    assert.equal(r.made.length, 1);
     await s.owner.stop(handle, s.runs, 'stop');
   });
 

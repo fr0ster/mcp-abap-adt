@@ -18,11 +18,11 @@
  *   lock session or a long read opened from them comes from it; dropped at
  *   the run's cleanup, after the run was latched, so an `open()` still in
  *   flight ends its connection on arrival.
- * - **an embedder tool's call** (`embedderDispatch`): through the run's own
- *   dispatcher (what `list` answered at its start), outside the run's
- *   owner and request scope, as on the server — with the run's call
- *   signal, which a stop aborts —, so a connection it opens is never the
- *   run's.
+ * - **an embedder tool's call** (`embedderDispatch`): in its session's turn,
+ *   as a library call's, through the run's own dispatcher (what `list`
+ *   answered at its start), outside the run's owner and request scope, as
+ *   on the server — with the run's call signal, which a stop aborts —, so a
+ *   connection it opens is never the run's.
  * - **every library call**: registered with the run (`trackRunCall`, shared
  *   with the server's run), run as the run's, in the call's signal scope
  *   (`runWithRequestSignal`) — so `admit`, the access checks and the
@@ -315,13 +315,16 @@ export function exporterRunContext(
         sameSapUser(scripted.caller.user, await sapUserOf(connection)),
       // The embedder's tool runs outside the run's owner and request scope,
       // as on the server (spec §4.4): with the run's call signal, which a
-      // stop aborts; only the library's steps are the run's call.
-      // A session outside the run's is refused first, whatever the tool.
+      // stop aborts, in its session's turn; only the library's steps are the
+      // run's call. A session outside the run's is refused first, whatever
+      // the tool.
       dispatch: (name, args, signal, session) => {
         const outside = sessionKeyRefusal(session, parallelCalls);
         if (outside !== undefined) return Promise.resolve(refused(outside));
         return (
-          embedderDispatch(scripted, name, args, signal) ??
+          embedderDispatch(scripted, name, args, signal, (scope) =>
+            sessions.place(session, scope),
+          ) ??
           trackRunCall(
             run,
             name,

@@ -322,6 +322,48 @@ describe('a server given an exporter’s registry', () => {
     }
   });
 
+  it("two embedder calls on one session run in the order the script made them: the second waits for the first's answer", async () => {
+    const s = stand();
+    const first = deferred<{ content: { type: 'text'; text: string }[] }>();
+    const called: string[] = [];
+    const tools: IScriptTools = {
+      admit: () => ({ allowed: true }),
+      embedderTools: {
+        list: () => ({
+          tools: [
+            { name: 'Write', inputSchema: {} },
+            { name: 'Read', inputSchema: {} },
+          ],
+          call: (name: string) => {
+            called.push(name);
+            return name === 'Write'
+              ? first.promise
+              : { content: [{ type: 'text', text: 'read' }] };
+          },
+        }),
+      },
+    };
+    const client = await clientOf(served(s, tools).server);
+    try {
+      const { child } = await startOn(s, client);
+      child.call(1, 'Write', {});
+      child.call(2, 'Read', {});
+      try {
+        await turns();
+        assert.deepEqual(called, ['Write']);
+      } finally {
+        first.resolve({ content: [{ type: 'text', text: 'written' }] });
+      }
+      await answerTo(child, 1);
+      await answerTo(child, 2);
+      assert.deepEqual(called, ['Write', 'Read']);
+      child.done(1);
+      await until(() => s.store.finished.length === 1);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('an injected connection with no URL and a stated system: the caller gets it', async () => {
     const s = stand();
     const asked: ScriptToolCall[] = [];

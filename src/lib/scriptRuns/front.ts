@@ -1,10 +1,10 @@
 /**
  * The shared front of a script's call on every path (spec §2.2–2.3, §4.0,
  * §5, §8.3): what a run captures from the strategy at its start, and the
- * order a call meets — the embedder's tools, the path's map, the library's
- * exclusions, the call's place in its session's order, then in the
- * session's turn the strategy's `admit` and the abort check — before the
- * path's own execution.
+ * order a call meets — the embedder's tools (in their session's turn), the
+ * path's map, the library's exclusions, the call's place in its session's
+ * order, then in the session's turn the strategy's `admit` and the abort
+ * check — before the path's own execution.
  */
 import type { HandlerEntry } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue, jsonOf } from '../json';
@@ -182,7 +182,7 @@ export function scriptedDispatch<P extends SessionPlace>(
   options: LibraryDispatchOptions<P>,
 ): Promise<ScriptToolAnswer> {
   return (
-    embedderDispatch(scripted, name, args, signal) ??
+    embedderDispatch(scripted, name, args, signal, options.place) ??
     libraryDispatch(scripted, map, name, args, signal, execute, options)
   );
 }
@@ -190,22 +190,35 @@ export function scriptedDispatch<P extends SessionPlace>(
 /**
  * Step 1 (spec §4.0, §5): a name the run captured is the embedder's tool,
  * called through the run's own dispatcher (answered by `list` at the run's
- * start) with the run's call signal — `undefined` for any other name.
- * The call is raced with `signal` (no timeout): once a stop aborts it, it
- * ends `RequestAbortedError` without waiting for the embedder. A path calls it outside the run's owner and request scope
- * (§4.4: only the library's steps run there), so a connection the
- * embedder's tool opens is never the run's.
+ * start) with the run's call signal — `undefined` for any other name. The
+ * call takes its place in its session's order first (`place`), at once,
+ * before anything is awaited, as a library tool's does: calls on one
+ * session, the embedder's and the library's alike, run in the order the
+ * script made them; the turn is given back when the call answers. The call
+ * is raced with `signal` (no timeout): once a stop aborts it, it ends
+ * `RequestAbortedError` without waiting for the embedder. A path calls it
+ * outside the run's owner and request scope (§4.4: only the library's steps
+ * run there; the place opens no connection), so a connection the embedder's
+ * tool opens is never the run's.
  */
-export function embedderDispatch(
+export function embedderDispatch<P extends SessionPlace>(
   scripted: ScriptedRun,
   name: string,
   args: JsonValue,
   signal: AbortSignal,
+  place: (signal: AbortSignal) => Promise<P>,
 ): Promise<ScriptToolAnswer> | undefined {
   const embedder = scripted.embedder;
   if (embedder?.names.has(name) !== true) return undefined;
+  // The call's place in its session's order, taken now — in the order the
+  // calls came —, its turn awaited below.
+  const placed = place(signal);
   return (async () => {
+    let held: P | undefined;
     try {
+      held = await placed;
+      // A stop that came while the call waited for its turn: nothing asked.
+      throwIfRequestAborted(signal);
       // Raced with the run's call signal, no timer: a stop or the host's
       // shutdown ends the call at once whether the embedder's tool settles
       // or not; a late answer, or a late rejection, is ignored.
@@ -222,6 +235,8 @@ export function embedderDispatch(
       // An abort is decided by the signal alone, never by the error's look.
       throwIfRequestAborted(signal);
       return refused(EMBEDDER_TOOL_FAILED_WORDS(name));
+    } finally {
+      held?.release();
     }
   })();
 }

@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { compactToolSet } from '../../../../compact/src/launcher';
+import { readOnlyToolSet as compactReadOnlyToolSet } from '../../../../compact-ro/src/launcher';
 import * as checkedArguments from '../../../lib/access/checkedArguments';
 import { accessChecksFor } from '../../../lib/access/packageTreeAccessChecks';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
@@ -62,6 +63,7 @@ describe('nothing configured', () => {
     ['full', fullToolSet],
     ['core-ro', fullReadOnlyToolSet],
     ['compact', compactToolSet],
+    ['compact-ro', compactReadOnlyToolSet],
   ] as const) {
     for (const transport of ['stdio', 'http'] as const) {
       for (const dataTools of [true, false]) {
@@ -109,6 +111,7 @@ describe('nothing configured', () => {
     ['full', fullToolSet],
     ['core-ro', fullReadOnlyToolSet],
     ['compact', compactToolSet],
+    ['compact-ro', compactReadOnlyToolSet],
   ] as const) {
     for (const transport of ['stdio', 'http'] as const) {
       for (const dataTools of [true, false]) {

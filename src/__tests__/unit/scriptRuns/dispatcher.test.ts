@@ -515,9 +515,10 @@ describe("a script's free SQL query", () => {
  * session's connection is opened by its first call, key 0's being the run's
  * main one; calls on one session run one at a time, in order, and sessions
  * run in parallel. From a lock until its unlock a session takes only the
- * calls naming that lock_handle and the calls that change nothing; any other
- * call there, a key outside the run's sessions and a handle held on another
- * session are refused at once, in fixed words, nothing sent.
+ * calls naming that lock_handle and the calls that change nothing; a key
+ * outside the run's sessions is refused at once, and any other call there
+ * and a handle held on another session are refused in the session's turn,
+ * in fixed words, nothing sent.
  */
 describe("a script run's sessions by key", () => {
   const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
@@ -778,7 +779,7 @@ describe("a script run's sessions by key", () => {
     assert.equal(s.seen.length, 0);
   });
 
-  it('between a lock and its unlock, a write without the handle and a second lock are refused at once on that session, nothing sent', async () => {
+  it("between a lock and its unlock, a write without the handle and a second lock are refused in that session's turn, nothing sent", async () => {
     const { s, handle, child } = await running({ parallelCalls: 2 });
     await locked(child, 1);
     const before = allSent(s).length;
@@ -823,7 +824,7 @@ describe("a script run's sessions by key", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it('a handle held on another session is refused at once, nothing opened or sent', async () => {
+  it("a handle held on another session is refused in the session's turn, nothing opened or sent", async () => {
     const { s, handle, child } = await running({ parallelCalls: 2 });
     await locked(child, 1);
     const before = allSent(s).length;
@@ -842,7 +843,7 @@ describe("a script run's sessions by key", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it('a call under a handle the run does not hold is refused at once, sent on no connection', async () => {
+  it("a call under a handle the run does not hold is refused in the session's turn, sent on no connection", async () => {
     const { s, handle, child } = await running({ parallelCalls: 2 });
     child.call(1, 'HandlerUpdate', update);
     const refused = await answerOf(child, 1);

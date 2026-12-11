@@ -259,7 +259,10 @@ The `script` argument is the body of an async function. Three names reach outsid
   `TypeError` and sends nothing. Calls on one session run one at a time, in the order the script
   made them; calls on different sessions run in parallel, and their answers come back in any order,
   so the script orders what it needs with `await` (`Promise.all` for independent reads on
-  different sessions, `await` between a call and the one that uses its answer). The `RunScript`
+  different sessions, `await` between a call and the one that uses its answer). A run has at most
+  the bound of calls in flight, and a call waiting for its session's turn counts among them: a
+  burst of un-awaited calls on one session holds back the calls on the others behind it, so
+  interleave sessions rather than queue one session's calls first. The `RunScript`
   description states the bound in effect; the static tool pages state none, because a page has no
   server.
 
@@ -442,7 +445,8 @@ bound minus 1 (`--script-parallel-calls`, `MCP_SCRIPT_PARALLEL_CALLS`, YAML
 `script-runs.parallel-calls`, an embedder's `ScriptRunOwner` `parallelCalls`: a whole number of at
 least 1, default 16, anything else refused at startup; [CLI options](CLI_OPTIONS.md)). Each run has
 its own keys and its own bound, so a server can carry up to 16 runs per long session, each with up
-to N sessions: 16 × N connections at most. A key's connection is opened by the first call that
+to N session keys: at most 16 × N session keys, each with a connection of its own, plus a session of
+its own for each PACKAGE lock. A key's connection is opened by the first call that
 names it and lives until the run ends; key 0 is the run's main connection, opened when the run
 starts. The run never uses the long session's connection, and the model's own calls on that
 session stay one at a time. A key whose session SAP ended (a timeout, a logoff) gets a new

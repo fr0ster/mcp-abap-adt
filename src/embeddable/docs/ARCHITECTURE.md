@@ -676,7 +676,7 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - **To keep names,** store `name` and `description` from the input and answer them in `write`, `read` and `list`, each only when present.
 - **A store calling `resourceInputProblem`** now also refuses a `name` or `description` that is not printable text (`outside-domain`), and counts both in the bound (`too-large`). Its words (`RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS`) and `resourceTooLargeWords` name the new rule.
 - **Code reading `ResourceReference`** sees two optional fields.
-- **New exports:** `isPrintableResourceText`, `resourceContentBytes` and `RESOURCE_NAME_WORDS` (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`).
+- **New exports:** `isPrintableResourceText`, `isAbsentOrPrintable`, `namesOf`, `resourceContentBytes` and `RESOURCE_NAME_WORDS` (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`). Printable means at least one visible character and no control character, line or paragraph separator or bidi control.
 
 **Migrating — scripts**
 - **`ListResources` entries no longer carry `mime_type`.** Read it with `ReadResource`.

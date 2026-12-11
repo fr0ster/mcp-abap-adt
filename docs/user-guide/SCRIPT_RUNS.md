@@ -44,14 +44,15 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 intermediate results you want to retain. The default MIME type is `text/javascript` for scripts
 and `text/plain` for other resources. The URI is `mcp-abap://resource/<id>`, its id opaque.
 
-**Names and descriptions.** `name` says which object or part a resource holds; `description`
+**Names and descriptions** (since 26.6.0). `name` says which object or part a resource holds; `description`
 says what is in it, in one line. Both are optional, and both must be printable text on one line:
-at least one character other than a space, no control character. The server keeps them as given,
+at least one visible character (not only spaces, other white space or zero-width characters), and
+no control character, line or paragraph separator or bidi control. The server keeps them as given,
 never parses them, and does not require a name to be unique: two writes of one name are two
 resources with two URIs. They count inside the bound of one resource, with the text (below).
 `ListResources` answers every resource with its name and description; to read one, find its entry
-in the listing and pass its `uri` to `ReadResource` — there is no read by name. `mime_type` is not
-in the listing; `ReadResource` answers it.
+in the listing and pass its `uri` to `ReadResource` — there is no read by name. Since 26.6.0, `mime_type`
+is not in the listing; `ReadResource` answers it.
 
 **Scopes.** `scope` says what a resource is:
 
@@ -78,7 +79,7 @@ the library with a store of its own lists that store's scopes instead, or none.
 
 **Nothing expires** and the server keeps no count or total of resources: a resource ends only as
 above, or with the process (memory). **One resource** holds at most 4 MiB by default: the UTF-8
-bytes of its text, name and description together; the operator raises the bound with `--resource-max-mb=<n>` (`MCP_RESOURCE_MAX_MB`, YAML
+bytes of its text, name and description together (since 26.6.0; the text alone before); the operator raises the bound with `--resource-max-mb=<n>` (`MCP_RESOURCE_MAX_MB`, YAML
 `resources.max-mb`), a whole number of MiB of at least 4. A larger write is refused
 `resource_too_large`, naming the bound and the setting.
 
@@ -123,7 +124,7 @@ default the run call itself answers it once the run ended; the run store keeps i
 To retain a tool result separately, write it as a checkpoint and return its reference:
 
 ```javascript
-const program = 'ZREPORT';
+const program = args.program; // the program to read, passed in `args`
 const answer = await mcp.call('GetProgram', { program_name: program, start_line: 1, end_line: 50 });
 if (answer.isError) throw new Error(answer.content[0].text);
 const { source } = JSON.parse(answer.content[0].text);

@@ -43,6 +43,12 @@ function configured(param: string): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
+/** The answer, or the case fails naming the step: a setup step answers plain text. */
+function succeeded(step: string, answer: LiveAnswer): LiveAnswer {
+  if (answer.isError) throw new Error(`${step}: ${answer.text}`);
+  return answer;
+}
+
 /** The answer's JSON payload; the case fails naming the step when SAP or the server refused. */
 function payloadOf(step: string, answer: LiveAnswer): Record<string, unknown> {
   if (answer.isError) throw new Error(`${step}: ${answer.text}`);
@@ -949,7 +955,7 @@ liveSuite(['onprem'], 'Source code read in parts: an expanded handler', () => {
       args: { include_name: EXPAND_INCLUDE },
     });
     recordCreated('DeleteInclude', { include_name: EXPAND_INCLUDE });
-    payloadOf(
+    succeeded(
       'CreateInclude',
       await livePrepare('CreateInclude', {
         include_name: EXPAND_INCLUDE,
@@ -957,7 +963,7 @@ liveSuite(['onprem'], 'Source code read in parts: an expanded handler', () => {
         description: 'MCP source parts live case',
       }),
     );
-    payloadOf(
+    succeeded(
       'UpdateInclude',
       await livePrepare('UpdateInclude', {
         include_name: EXPAND_INCLUDE,
@@ -970,7 +976,7 @@ liveSuite(['onprem'], 'Source code read in parts: an expanded handler', () => {
       args: { program_name: EXPAND_PROGRAM },
     });
     recordCreated('DeleteProgram', { program_name: EXPAND_PROGRAM });
-    payloadOf(
+    succeeded(
       'CreateProgram',
       await livePrepare('CreateProgram', {
         program_name: EXPAND_PROGRAM,
@@ -978,7 +984,7 @@ liveSuite(['onprem'], 'Source code read in parts: an expanded handler', () => {
         description: 'MCP source parts live case',
       }),
     );
-    payloadOf(
+    succeeded(
       'UpdateProgram',
       await livePrepare('UpdateProgram', {
         program_name: EXPAND_PROGRAM,
@@ -992,7 +998,7 @@ liveSuite(['onprem'], 'Source code read in parts: an expanded handler', () => {
         activate: true,
       }),
     );
-    payloadOf(
+    succeeded(
       'ActivateObjects',
       await livePrepare('ActivateObjects', {
         objects: [

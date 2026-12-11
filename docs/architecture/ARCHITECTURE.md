@@ -616,7 +616,9 @@ key captured at its start.
   `RangeError` (about 2,180 plain calls). The result is the value the script returns once all of
   its work is done. The runner never interrupts a script; only closing or stopping the run does,
   and a stopped script has no result. The runner drains QuickJS's jobs (`executePendingJobs()`),
-  sends the script's calls in parallel up to the bound (`--script-parallel-calls`, 16 by default; each in flight on its own pooled connection, never the long session's; calls past the bound queue in the order made), and ends the run once the top-level promise has settled,
+  sends the script's calls in parallel up to the bound (`--script-parallel-calls`, 16 by
+  default; each in flight on its own pooled connection, never the long session's; calls past the
+  bound queue in the order made), and ends the run once the top-level promise has settled,
   no job is pending and no call is queued or waiting; the value is then read without running guest
   code and converted, which runs only the value's own `toJSON` and getters (their log lines count;
   a call they make is never sent, a job they queue is discarded). An uncaught exception in a job
@@ -626,9 +628,11 @@ key captured at its start.
   check alone. No timer, no instruction or memory limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
   `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
-  JSON data only, validated on arrival in both directions; one message in flight per run in each
-  direction — a tool call and its answer, then the next — which is the run's flow control. A
-  malformed message ends the run `failed`. `fault` names why the runner itself failed outside the
+  JSON data only, validated on arrival in both directions. `start` carries `parallelCalls`, the
+  run's bound: the child keeps at most that many calls in flight, ids rising by one, and each
+  answer comes back under its own call's id in the order the calls settle; a call past the bound
+  waits in the child's queue. A call past the bound or an id out of order, like any other
+  malformed message, ends the run `failed`. `fault` names why the runner itself failed outside the
   script (`cause`: `guest-host-exception`, `quickjs-abort`, `worker-out-of-memory`,
   `worker-error`, `worker-exit`, `ipc`; `exit_code`, `error_class` where known): the
   run's `error` keeps one fixed sentence per cause, and the server logs the cause (`warn`, the run

@@ -200,7 +200,7 @@ With a handle, the run as it is now:
 | `error` | `{ message, stack }` when the script threw, its result could not be converted, its process ended without an answer (a crash, a kill from outside, memory exhausted: fixed words naming the exit code or signal), or a message between the server and the process was malformed |
 | `calls` | the number of tool calls the script made |
 | `log` | the script's `console.log` lines received so far |
-| `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a process not confirmed ended — the server keeps it and kills it at its shutdown —; a connection not logged off completely — a logoff that failed is recorded here; the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send it again) |
+| `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a lock the script left that could not be released — `a lock the script left held could not be released; its session's logoff follows` —; a process not confirmed ended — the server keeps it and kills it at its shutdown —; a connection not logged off completely — a logoff that failed is recorded here; the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send it again) |
 | `store_failure` | only when the store refused the run's final record: the server keeps the run until it is discarded |
 
 When the script runner itself fails outside the script, `error.message` is one of these fixed
@@ -438,9 +438,10 @@ stateful session, so it belongs to one editor and never leaves the run: lock, ch
 in the same script. A call naming a held `lock_handle` goes to the session holding it and waits
 if that session is busy; a handle the run does not hold is refused at once; a failed lock reaches
 the script as an `isError` answer. A script may leave an object inactive but never locked: at
-the run's end every lock left is released in its own session before that session's logoff. When
-the host's shutdown ends the run, no unlock is sent: the logoff ends the lock, and the step is
-recorded in `cleanup_failures`.
+the run's end every lock left is released in its own session before that session's logoff. A
+release that fails (the unlock is refused, it throws, or the session is gone) is recorded in
+`cleanup_failures` in fixed words, and the logoff still runs. When the host's shutdown ends the
+run, no unlock is sent at all: the logoff ends the lock, and the same words are recorded.
 
 **No timeouts, no step limit, no memory limit.** A run ends when its script finishes, when it is
 stopped, or when its session or the server ends:

@@ -269,6 +269,10 @@ The discovery script of the script library (a separate package task) writes, thr
    Part kinds in the name say which level a resource holds, for example `method`, `event`,
    `method interface`, `definition`, `form` and `fm signature`. The partial reads (the structure,
    then its parts) give these levels directly.
+
+   **The graphs are their own named resources**, for example `<corpus> / dependency graph` and
+   `<corpus> / call graph`. An impact analysis needs the graph alone (owner, 2026-12-11): it walks
+   the graph's nodes and edges and reads no code.
 2. **One corpus index resource**: `kind: 'transfer'`, `mime_type: 'application/json'`, `name`
    `<corpus> / index`, `description` naming the corpus; its text is
    `{ "resources": [ { "uri", "name", "description" } ] }` — the same keys as a `ListResources`

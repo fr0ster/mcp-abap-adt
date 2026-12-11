@@ -71,7 +71,11 @@ it('shares resource tools with the script and runs a saved script by URI', async
     assert.ok(child);
     child.ready();
     assert.equal((await start).payload.state, 'running');
-    assert.deepEqual(child.sent[0], { type: 'start', script });
+    assert.deepEqual(child.sent[0], {
+      type: 'start',
+      script,
+      parallelCalls: 16,
+    });
     child.call(1, 'ReadResource', { uri });
     await until(() =>
       child.sent.some((m) => m.type === 'answer' && m.id === 1),

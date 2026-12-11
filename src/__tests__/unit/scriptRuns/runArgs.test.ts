@@ -116,6 +116,7 @@ describe('args on the exporter path', () => {
       type: 'start',
       script: 'return args',
       args: ARGS,
+      parallelCalls: 16,
     });
     // The script gives back something else: what the store holds of the
     // run is its answer, never the start's args.
@@ -134,7 +135,11 @@ describe('args on the exporter path', () => {
     const { child } = await started(s.runner.children, () =>
       call('RunScript', { wait: false, script: 'return args' }),
     );
-    assert.deepEqual(child.sent[0], { type: 'start', script: 'return args' });
+    assert.deepEqual(child.sent[0], {
+      type: 'start',
+      script: 'return args',
+      parallelCalls: 16,
+    });
     child.done({});
   });
 
@@ -156,6 +161,7 @@ describe('args on the exporter path', () => {
       type: 'start',
       script: 'return args',
       args: { a: 1 },
+      parallelCalls: 16,
     });
     child.done({ a: 1 });
   });
@@ -218,6 +224,7 @@ describe('args on the server path', () => {
           type: 'start',
           script: 'return args',
           args: ARGS,
+          parallelCalls: 16,
         });
         withArgs.child.done(1);
         const without = await started(stand.runner.children, () =>
@@ -226,6 +233,7 @@ describe('args on the server path', () => {
         assert.deepEqual(without.child.sent[0], {
           type: 'start',
           script: 'return args',
+          parallelCalls: 16,
         });
         without.child.done({});
         await until(() => stand.store.finished.length === 2);

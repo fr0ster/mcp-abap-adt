@@ -74,8 +74,11 @@ export type ScriptRunStartInput =
       readonly script: string;
       /** The program's global `args`; absent, `{}`. Handed to the child, never recorded. */
       readonly args?: JsonObject | undefined;
-      /** Builds the run's context once the run is held (spec §1). */
-      readonly context: (run: object) => RunContext;
+      /**
+       * Builds the run's context once the run is held (spec §1), given the
+       * run's bound of calls in flight.
+       */
+      readonly context: (run: object, parallelCalls: number) => RunContext;
       readonly scripted?: ScriptedRun;
     };
 
@@ -218,7 +221,7 @@ export async function startScriptRun(
   let context: RunContext;
   if ('context' in input) {
     try {
-      context = input.context(started);
+      context = input.context(started, started.parallelCalls);
     } catch {
       return fail(SCRIPT_CONTEXT_UNAVAILABLE_WORDS);
     }

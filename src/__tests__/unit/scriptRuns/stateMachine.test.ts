@@ -185,18 +185,145 @@ describe('a script run ends', () => {
     assert.deepEqual(child.kills, ['SIGKILL']);
   });
 
-  it('a second call while one is in flight is malformed: one call in flight per run', async () => {
+  it('two calls in flight: both are dispatched before either answers, each answer to its own id', async () => {
     const s = stand();
     const { handle, child } = await running(s);
     child.call(1, 'Wait', {});
-    await until(() => s.events.includes('tool Wait'));
-    child.call(2, 'Echo', { text: 'two' });
+    child.call(2, 'Wait', {});
+    await until(
+      () => s.events.filter((event) => event === 'tool Wait').length === 2,
+    );
+    // Neither answered yet: only `start` went to the child.
+    assert.equal(s.events.includes('tool Wait answered'), false);
+    assert.deepEqual(
+      child.sent.map((message) => message.type),
+      ['start'],
+    );
+    s.gate.resolve();
+    await until(() => child.sent.length === 3);
+    assert.deepEqual(
+      child.sent
+        .flatMap((message) => (message.type === 'answer' ? [message.id] : []))
+        .sort(),
+      [1, 2],
+    );
+    assert.equal((await s.owner.get(handle, s.runs))?.calls, 2);
+    child.done();
+    await until(() => s.store.finished.length === 1);
+    assert.equal((await s.owner.get(handle, s.runs))?.state, 'finished');
+  });
+
+  it('a call past the bound is malformed: the run fails, the call never runs', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const { handle, child } = await running(s);
+    child.call(1, 'Wait', {});
+    child.call(2, 'Wait', {});
+    await until(
+      () => s.events.filter((event) => event === 'tool Wait').length === 2,
+    );
+    child.call(3, 'Echo', { text: 'three' });
     await until(() => s.store.finished.length === 1);
     assert.deepEqual((await s.owner.get(handle, s.runs))?.error, {
       message: MALFORMED_CHILD_MESSAGE_WORDS,
     });
-    assert.equal(s.events.includes('tool Echo two'), false);
+    assert.equal(s.events.includes('tool Echo three'), false);
     s.gate.resolve();
+  });
+
+  it('a call whose id is out of order is malformed, with calls in flight or none', async () => {
+    const skipped = stand();
+    const a = await running(skipped);
+    a.child.call(2, 'Echo', { text: 'two' });
+    await until(() => skipped.store.finished.length === 1);
+    assert.deepEqual((await skipped.owner.get(a.handle, skipped.runs))?.error, {
+      message: MALFORMED_CHILD_MESSAGE_WORDS,
+    });
+    assert.equal(skipped.events.includes('tool Echo two'), false);
+
+    const repeated = stand();
+    const b = await running(repeated);
+    b.child.call(1, 'Wait', {});
+    await until(() => repeated.events.includes('tool Wait'));
+    b.child.call(1, 'Echo', { text: 'again' });
+    await until(() => repeated.store.finished.length === 1);
+    assert.deepEqual(
+      (await repeated.owner.get(b.handle, repeated.runs))?.error,
+      { message: MALFORMED_CHILD_MESSAGE_WORDS },
+    );
+    assert.equal(repeated.events.includes('tool Echo again'), false);
+    repeated.gate.resolve();
+  });
+
+  it('done while calls are in flight waits for every one of them', async () => {
+    const s = stand();
+    const { handle, child } = await running(s);
+    child.call(1, 'Wait', {});
+    child.call(2, 'Wait', {});
+    await until(
+      () => s.events.filter((event) => event === 'tool Wait').length === 2,
+    );
+    child.done('result');
+    await until(() => child.exitCode !== null);
+    assert.equal(s.store.finished.length, 0);
+    s.gate.resolve();
+    await until(() => s.store.finished.length === 1);
+    const kept = await s.owner.get(handle, s.runs);
+    assert.equal(kept?.state, 'finished');
+    assert.equal(kept?.result, 'result');
+    assert.equal(kept?.calls, 2);
+    const finish = s.events.indexOf('finish finished');
+    assert.equal(
+      s.events.filter(
+        (event, index) => event === 'tool Wait answered' && index < finish,
+      ).length,
+      2,
+    );
+  });
+
+  it('a stop aborts every call in flight, and none of their late answers reaches the child', async () => {
+    const s = stand();
+    const { handle, child } = await running(s);
+    child.call(1, 'Wait', {});
+    child.call(2, 'Wait', {});
+    child.call(3, 'Wait', {});
+    await until(() => s.seen.length === 3);
+    const signals = s.seen.map((seen) => seen.signal);
+    for (const signal of signals) {
+      assert.ok(signal !== undefined);
+      assert.equal(signal.aborted, false);
+    }
+    assert.deepEqual(await s.owner.stop(handle, s.runs, 'stop'), {
+      handle,
+      state: 'stopped',
+    });
+    for (const signal of signals) assert.equal(signal?.aborted, true);
+    s.gate.resolve();
+    await until(
+      () =>
+        s.events.filter((event) => event === 'tool Wait answered').length === 3,
+    );
+    assert.deepEqual(
+      child.sent.map((message) => message.type),
+      ['start'],
+    );
+    assert.equal((await s.owner.get(handle, s.runs))?.calls, 3);
+  });
+
+  it('the start carries the bound: 16 by default, the owner’s when given', async () => {
+    const plain = stand();
+    const a = await running(plain);
+    assert.deepEqual(a.child.sent[0], {
+      type: 'start',
+      script: 'return 1',
+      parallelCalls: 16,
+    });
+    const bounded = stand({ parallelCalls: 3 });
+    const b = await running(bounded);
+    assert.deepEqual(b.child.sent[0], {
+      type: 'start',
+      script: 'return 1',
+      parallelCalls: 3,
+    });
   });
 
   it("a call's answer goes back to the child, its log lines with it", async () => {

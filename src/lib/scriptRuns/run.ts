@@ -1,20 +1,24 @@
 /**
  * One script run's state machine (spec §5.4): `starting` (reserved,
  * initialising) → `running` (committed) → `finishing` (the script settled,
- * the call in flight still settling) → cleanup → recorded `finished`,
+ * the calls in flight still settling) → cleanup → recorded `finished`,
  * `failed` or `stopped`.
  *
  * - **A stop wins at every phase before cleanup**: in `starting`, `running`
  *   or `finishing` it moves the run to `stopping` — the connection latch
  *   (`latch(run)`) first, in the same tick, then the call latch, the child's
- *   `SIGKILL` and the in-flight call's abort — and the run ends `stopped`
+ *   `SIGKILL` and every in-flight call's abort — and the run ends `stopped`
  *   with the first stop's `stopped_by`; later stops join. A result or an
  *   error the script already reported (`finishing`) is kept beside it.
+ * - **Calls in flight**: up to the owner's bound (`parallelCalls`, handed
+ *   to the runner on `start`), their ids in order; the runner queues the
+ *   rest, so a call past the bound or out of order is malformed. Each
+ *   answer goes back under its own id, in the order the calls settle.
  * - **Otherwise the script's end decides**: `done` or `failed` closes the
- *   call latch; the run enters cleanup once the in-flight call settled (its
- *   SAP effect is real, spec §7). The child's unexpected exit, a malformed
- *   message or an answer that could not be sent enters cleanup at once,
- *   `failed`. A startup failure (spec §5.2) does too, its step named.
+ *   call latch; the run enters cleanup once every call in flight settled
+ *   (their SAP effects are real, spec §7). The child's unexpected exit, a
+ *   malformed message or an answer that could not be sent enters cleanup at
+ *   once, `failed`. A startup failure (spec §5.2) does too, its step named.
  * - **Entering cleanup is the single winner's**: the terminal state is fixed
  *   there; every later event joins.
  * - **Cleanup**, in order: (a) the child confirmed exited — its `exit`
@@ -64,6 +68,8 @@ export type RunnerParentMessage =
       readonly script: string;
       /** The program's global `args` (RunScript's `args`); absent, the runner gives `{}`. */
       readonly args?: JsonObject;
+      /** How many of the script's calls the runner keeps in flight at once. */
+      readonly parallelCalls: number;
     }
   | {
       readonly type: 'answer';
@@ -168,6 +174,8 @@ export interface RunOwnerPort {
   readonly runner: ScriptRunner;
   /** The children whose end is not confirmed: killed again at shutdown. */
   readonly liveChildren: Set<RunnerChild>;
+  /** How many of a run's calls may be in flight at once: a whole number of at least 1. */
+  readonly parallelCalls: number;
   now(): Date;
   /** The store kept the run's terminal record: the owner lets it go. */
   kept(run: ScriptRun): void;
@@ -293,9 +301,8 @@ export class ScriptRun {
   private stoppedBy: ScriptRunStoppedBy | undefined;
   /** No new call is admitted (the script ended, or a stop). */
   private callLatched = false;
-  private inFlight:
-    | { readonly controller: AbortController; readonly id: number }
-    | undefined;
+  /** The calls in flight, by id: each one's abort. */
+  private readonly inFlight = new Map<number, AbortController>();
   /** A startup step still pending when a stop came: awaited before cleanup. */
   private pendingStep: Promise<unknown> | undefined;
   /** Whether `pendingStep` has not settled yet. */
@@ -333,6 +340,11 @@ export class ScriptRun {
     });
     // Its connections stay owned until their logoff completed (D4).
     retainUntilLogoffCompleted(this);
+  }
+
+  /** How many of the run's calls may be in flight at once (its owner's bound). */
+  get parallelCalls(): number {
+    return this.port.parallelCalls;
   }
 
   /** Whether a stop still changes this run (`starting`, `running`, `finishing`). */
@@ -463,7 +475,12 @@ export class ScriptRun {
   sendStart(script: string, args?: JsonObject): boolean {
     this.phase = 'running';
     return this.sendToChild(
-      { type: 'start', script, ...(args !== undefined ? { args } : {}) },
+      {
+        type: 'start',
+        script,
+        ...(args !== undefined ? { args } : {}),
+        parallelCalls: this.port.parallelCalls,
+      },
       START_NOT_SENT_WORDS,
     );
   }
@@ -478,7 +495,7 @@ export class ScriptRun {
   /**
    * A stop (spec §5.4): wins in `starting`, `running` and `finishing`.
    * Synchronous, in this tick: the connection latch first, then the call
-   * latch, the child's `SIGKILL`, the in-flight call's abort; cleanup then
+   * latch, the child's `SIGKILL`, every in-flight call's abort; cleanup then
    * runs once a startup step still pending settled. Resolves when the run
    * ended (its record asked). A later stop joins.
    */
@@ -489,7 +506,7 @@ export class ScriptRun {
     latch(this);
     this.callLatched = true;
     this.killChild();
-    this.inFlight?.controller.abort();
+    for (const controller of this.inFlight.values()) controller.abort();
     this.onReady?.('gone');
     void this.cleanup();
     return this.ended;
@@ -571,10 +588,13 @@ export class ScriptRun {
     }
   }
 
-  /** A `call`: one in flight, ids in order; dropped after the call latch. */
+  /** A `call`: up to the bound in flight, ids in order; dropped after the call latch. */
   private called(message: Extract<RunnerChildMessage, { type: 'call' }>): void {
     if (this.callLatched) return;
-    if (this.inFlight !== undefined || message.id !== this.calls + 1) {
+    if (
+      this.inFlight.size >= this.port.parallelCalls ||
+      message.id !== this.calls + 1
+    ) {
       this.decide({
         state: 'failed',
         error: { message: MALFORMED_CHILD_MESSAGE_WORDS },
@@ -595,7 +615,7 @@ export class ScriptRun {
     }
     const controller = new AbortController();
     const id = message.id;
-    this.inFlight = { controller, id };
+    this.inFlight.set(id, controller);
     void (async () => {
       let answer: CallAnswer;
       try {
@@ -610,11 +630,11 @@ export class ScriptRun {
           isError: true,
         };
       }
-      if (this.inFlight?.id !== id) return;
-      this.inFlight = undefined;
+      if (this.inFlight.get(id) !== controller) return;
+      this.inFlight.delete(id);
       if (this.phase === 'running') {
         this.sendToChild({ type: 'answer', id, result: answer });
-      } else if (this.phase === 'finishing') {
+      } else if (this.phase === 'finishing' && this.inFlight.size === 0) {
         this.afterScriptEnd();
       }
       // Stopping or in cleanup: the late answer is ignored.
@@ -633,7 +653,7 @@ export class ScriptRun {
     this.scriptEnd = end;
     this.callLatched = true;
     this.phase = 'finishing';
-    if (this.inFlight === undefined) this.afterScriptEnd();
+    if (this.inFlight.size === 0) this.afterScriptEnd();
   }
 
   /** The script ended and nothing is in flight: its end decides. */

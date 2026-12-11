@@ -627,6 +627,8 @@ export interface StandOptions {
   /** Reading the run connection's user fails (a transport failure). */
   sapUserFails?: boolean;
   runner?: ScriptRunner;
+  /** The owner's bound of calls in flight per run; absent, its default. */
+  parallelCalls?: number;
 }
 
 /** A stand: an owner over a recording store and a fake runner, one instance, a snapshot. */
@@ -641,6 +643,9 @@ export function stand(options: StandOptions = {}): Stand {
   const owner = new ScriptRunOwner({
     store,
     runner: options.runner ?? runner,
+    ...(options.parallelCalls !== undefined
+      ? { parallelCalls: options.parallelCalls }
+      : {}),
   });
   const seen: Seen[] = [];
   const gate = deferred();

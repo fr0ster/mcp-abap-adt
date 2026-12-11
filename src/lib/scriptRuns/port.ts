@@ -66,7 +66,7 @@ export interface ScriptRunToolsSource {
       }
     | { readonly snapshot: ScriptRunSnapshot }
     | {
-        readonly context: (run: object) => RunContext;
+        readonly context: (run: object, parallelCalls: number) => RunContext;
         readonly scripted?: ScriptedRun;
       }
   >;

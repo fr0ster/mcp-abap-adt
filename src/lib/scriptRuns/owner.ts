@@ -81,7 +81,16 @@ export interface ScriptRunOwnerOptions {
   readonly runner: ScriptRunner;
   /** The clock of `started_at` / `ended_at`; for tests. */
   readonly now?: (() => Date) | undefined;
+  /**
+   * How many of a run's tool calls are in flight at once: a whole number of
+   * at least 1, handed to every run and its runner; absent,
+   * `DEFAULT_PARALLEL_CALLS`. The runner queues the calls past it.
+   */
+  readonly parallelCalls?: number | undefined;
 }
+
+/** The bound of a run's calls in flight when the host gives none. */
+export const DEFAULT_PARALLEL_CALLS = 16;
 
 const NOT_AVAILABLE = { refused: 'script_run_not_available' } as const;
 
@@ -117,6 +126,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
+  /** How many of a run's calls are in flight at once (`ScriptRunOwnerOptions.parallelCalls`). */
+  readonly parallelCalls: number;
   /**
    * The host's store of runs: bound to a key before any use
    * (`sessionScriptRuns`), and held by the host's live-key registry.
@@ -130,9 +141,11 @@ export class ScriptRunOwner implements ScriptRunChildren {
     this.resources = own.resources;
     this.store = own.store;
     const now = own.now ?? (() => new Date());
+    this.parallelCalls = own.parallelCalls ?? DEFAULT_PARALLEL_CALLS;
     this.port = {
       runner: own.runner,
       liveChildren: this.children,
+      parallelCalls: this.parallelCalls,
       now,
       hold: (run) => {
         this.runs.set(run.handle, run);

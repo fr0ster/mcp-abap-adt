@@ -27,6 +27,7 @@ import {
   forceClose,
   ownedConnections,
 } from '../../../lib/ownedConnections';
+import { connectionHoldingPackageLock } from '../../../lib/packageSessions';
 import {
   CHILD_NOT_ENDED_WORDS,
   LOCK_NOT_RELEASED_WORDS,
@@ -47,6 +48,9 @@ import {
   turns,
   until,
 } from './runHarness';
+
+/** The handle a lock answers on the stands (`LOCK_SUCCESS_XML`). */
+const LOCK_HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
 
 /** An instance as a host builds one. */
 class ScriptServer extends BaseMcpServer {}
@@ -777,6 +781,45 @@ describe("a run's cleanup and the locks it cannot or must release elsewhere", ()
     } finally {
       resetProcessLatchForTests();
     }
+  });
+
+  it('a stop while an RFC package lock is being taken: the lock granted is held, released in its own session, and its record is not left behind', async () => {
+    const lockSent = deferred();
+    let locking = false;
+    const s = stand({
+      parallelCalls: 2,
+      entries: compactModifyEntries(),
+      rfc: true,
+      beforeRequest: async (connection, url) => {
+        if (url.includes('_action=LOCK')) {
+          locking = true;
+          await lockSent.promise;
+        }
+        if (url.includes('_action=UNLOCK')) {
+          s.events.push(`unlock ${connection.name}`);
+        }
+      },
+    });
+    const { handle, child } = await running(s);
+    child.call(1, 'HandlerLock', {
+      object_type: 'PACKAGE',
+      object_name: 'ZPKG',
+    });
+    await until(() => locking);
+    const stopping = s.owner.stop(handle, s.runs, 'stop');
+    // SAP grants the lock after the stop latched the run.
+    lockSent.resolve();
+    await settledWithin(stopping);
+    const unlock = s.events.indexOf('unlock long');
+    assert.ok(unlock >= 0, s.events.join(', '));
+    assert.ok(unlock < s.events.indexOf('logoff long'));
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+    // The handle's session record went with the session.
+    const probe = { name: 'probe' } as never;
+    assert.equal(connectionHoldingPackageLock(probe, LOCK_HANDLE), probe);
   });
 
   it("a package lock (its own session over RFC), its session's connection replaced: released in the lock's session before that session's logoff", async () => {

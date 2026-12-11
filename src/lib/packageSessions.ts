@@ -381,14 +381,17 @@ export async function connectionForPackageLock(
     connection: fresh,
     keep: (lockHandle) => {
       lockSessions.set(lockHandle, fresh);
-      // Held under its handle until the unlock — or the instance's terminal
-      // close, which logs it off and forgets it here.
-      own(fresh, { role: 'lock' });
+      // Forgotten here once the session ends, whatever ends it — installed
+      // first, so nothing below can leave the record behind.
       whenEnded(fresh, () => {
         if (lockSessions.get(lockHandle) === fresh) {
           lockSessions.delete(lockHandle);
         }
       });
+      // Held under its handle until the unlock — or the instance's terminal
+      // close, which logs it off and forgets it here. Its owner already
+      // holds it: a stop meanwhile changes its role all the same.
+      own(fresh, { role: 'lock' });
     },
     drop: () => closeQuietly(fresh, logger, 'LockPackage'),
   };

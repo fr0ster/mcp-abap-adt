@@ -250,8 +250,9 @@ both views: `forModel(groups)` and `forScripts(groups)` return the groups each c
 `toolAccess(…).forModel`. A registry built with the decision (`registryOf`,
 `HandlerExporter.createRegistry()`) keeps it: a group added later with `addHandlerGroup` goes
 through both views, ceiling included, as the groups it was built with did, and
-`registerTool(server, entry)` registers the registry's own entry of that name, never the one
-given.
+`registerTool(server, entry)` registers the entry given, its call included, but refuses a tool
+the decision narrowed (`registerTool cannot register "<tool>": … a restricted tool cannot be
+re-registered from its original entry`) unless the entry is the registry's own.
 
 **The policy reaches the `BaseHandlerGroup` tools.** The lists, the ceiling and `may` apply to
 the tools of groups that extend `BaseHandlerGroup` (every group lib ships). An embedder's own
@@ -589,7 +590,9 @@ process, so a run keeps them for its life; changing them takes a restart, which 
 `HandlerScriptStop`. Denying `RunScript` (`HandlerScriptRun`) keeps scripts out of that server;
 the other two then have nothing to read or stop. The names are new in 26.2.0, so no deny list
 written before names them, except through a prefix (`Run*` denies `RunScript`, `Get*`
-`GetScriptRun`). A list that denies the write tools one by one does not deny a script calling the
+`GetScriptRun`). Beside a script-only list a deny pattern (`Run*`, `Get*`, `*`) leaves the
+script-run tools open: only an exact deny entry or a stated `default-action: deny` closes them
+([The script-run tools](#the-script-run-tools)). A list that denies the write tools one by one does not deny a script calling the
 ones it leaves; it needs no new entry for that, since a script reaches only what the list left.
 A list meant to keep programs the model writes off the server adds `RunScript`
 (`HandlerScriptRun`).

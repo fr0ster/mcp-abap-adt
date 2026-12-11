@@ -175,8 +175,8 @@ allow, beating deny, in the script's. With no script-only list and no ceiling th
 nothing changes. `HandlerExporter` and `registryOf` take the same lists and build both views; the
 server registers the model's and gives a run the script's. A registry they build keeps the
 decision: a group added with `addHandlerGroup` goes through both views, ceiling included, and
-`registerTool(server, entry)` registers the registry's own entry of that name, never the one
-given. The views, the ceiling and `may` reach the tools of `BaseHandlerGroup`s (every group lib
+`registerTool(server, entry)` registers the entry given, its call included, but refuses a tool
+the decision narrowed unless the entry is the registry's own. The views, the ceiling and `may` reach the tools of `BaseHandlerGroup`s (every group lib
 ships); an embedder's own `IHandlerGroup` that is not one passes both views untouched, and
 restricting it is the embedder's.
 

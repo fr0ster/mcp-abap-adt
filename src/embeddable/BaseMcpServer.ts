@@ -2679,8 +2679,11 @@ export abstract class BaseMcpServer extends McpServer {
           // run's — admitted and executed by one function (spec §6.1).
           const toolName = entry.toolDefinition.name;
           this.siteTools.set(toolName, tool.site);
-          // No script view here: a script calls what the model calls.
-          if (scriptGroups === undefined) {
+          // No script view here: a script calls what the model calls. With
+          // one, the model's script-run tools join the script's map as the
+          // exporter's run map holds them: a script's call of one meets its
+          // exclusion words, not "not found" (script-only spec §6).
+          if (scriptGroups === undefined || isScriptRunTool(toolName)) {
             this.scriptSiteTools?.set(toolName, tool.site);
           }
           // The seam and the SDK's validation ran steps 2 and 3 in front

@@ -38,6 +38,7 @@ import {
 } from '../../../lib/handlers/interfaces';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
 import { TOOL_SEARCH_META_KEY } from '../../../lib/toolSearch/index';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import {
@@ -459,6 +460,20 @@ describe('script-only tools on the server', () => {
     assert.notEqual(answer.isError, true, JSON.stringify(answer));
     // As received, unfiltered: the model lists it too, script-only or not.
     assert.ok((await listedOn(session)).includes('Added'));
+  });
+
+  it("a script's RunScript meets the exclusion words under deny *", async () => {
+    const s = stand();
+    const session = await sessionFor(
+      serverOn(s, scriptOnlyRegistry(['*'], scriptOnly('GetClass'))),
+    );
+    const answer = await inRun(s, session, 'RunScript', {
+      script: 'return 1',
+    });
+    assert.ok(
+      JSON.stringify(answer).includes(scriptExcludedWords('RunScript')),
+      JSON.stringify(answer),
+    );
   });
 
   it('an exact deny closes RunScript beside script-only', async () => {

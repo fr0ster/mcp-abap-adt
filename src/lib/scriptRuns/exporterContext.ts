@@ -14,7 +14,7 @@
  * - **the run's connections**: a run-scoped source (`runConnectionSource`)
  *   built for the run once it is held — the exporter's `freshConnection`,
  *   else `openFreshConnection` of the starting connection — bound only to
- *   the connections the run owns (its main one and each replacement), so a
+ *   the connections the run owns (each pooled one and each replacement), so a
  *   lock session or a long read opened from them comes from it; dropped at
  *   the run's cleanup, after the run was latched, so an `open()` still in
  *   flight ends its connection on arrival.
@@ -27,17 +27,19 @@
  *   with the server's run), run as the run's, in the call's signal scope
  *   (`runWithRequestSignal`) — so `admit`, the access checks and the
  *   handler all see the stop —; the shared front's library steps
- *   (`libraryDispatch`, `notOfferedWords`), then the run's main connection taken
- *   (`runMainConnection`, the server's run's: the kind checked on every
- *   take, replaced when SAP ended its session, the held locks then gone),
- *   an abort check, and the exporter's wrapped entry on
- *   it; the answer is the plain registration's conversion (`plainToolAnswer`).
+ *   (`libraryDispatch`, `notOfferedWords`), then the call's own pooled
+ *   connection leased (`runConnectionPool`, the server's run's: routed by
+ *   the lock handle the tool declares, the kind checked on every take,
+ *   replaced when SAP ended its session, only its own held locks then gone,
+ *   returned when the call answers), an abort check, and the exporter's
+ *   wrapped entry on it; the answer is the plain registration's conversion
+ *   (`plainToolAnswer`).
  * - **long reads** (`scriptRunInvoke`, the invocation the context wraps
  *   every entry with, through the exporter's `wrap`): `isLongTool(name) && isLongRead(name, args)` runs through
- *   `runLongCall` on a connection of its own, opened from the run's main
+ *   `runLongCall` on a connection of its own, opened from the call's pooled
  *   connection, the request signal checked inside its callback — after the
  *   acquisition, immediately before the handler. A run mode (HandlerGet's
- *   `UNIT_TEST`, `ACTIVATION_STATUS`, …) runs on the main connection.
+ *   `UNIT_TEST`, `ACTIVATION_STATUS`, …) runs on the call's pooled connection.
  *
  * Identity stays 26.2.0's (spec §6.2): the first connection's SAP user is
  * compared with the caller's (`sameUser`); nothing else is checked.
@@ -64,7 +66,12 @@ import {
 } from '../requestSignal';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
-import { runMainConnection, runState, trackRunCall } from './dispatcher';
+import {
+  type RunLease,
+  runConnectionPool,
+  runState,
+  trackRunCall,
+} from './dispatcher';
 import { refused } from './exclusions';
 import {
   embedderDispatch,
@@ -136,7 +143,7 @@ export async function exporterSystemKey(
  * The invocation a run's entries are wrapped with (`wrapEntry(entry,
  * scriptRunInvoke(name, logger))`, spec §4.1 H10/H11): a long read through
  * `runLongCall` on a connection of its own opened from the call's
- * connection — the run's main one —, the request signal checked inside its
+ * connection — the call's pooled one —, the request signal checked inside its
  * callback, immediately before the handler; anything else as the entry
  * runs it.
  */
@@ -208,11 +215,14 @@ export function exporterRunContext(
 ): (run: object) => RunContext {
   const { scripted, exporter } = input;
   const entries = new Map<string, RunEntry>();
+  /** Each tool's own declaration of the lock handle a call names. */
+  const heldLockOf = new Map<string, HandlerEntry['heldLockOf']>();
   for (const [name, tool] of input.entries) {
     entries.set(name, {
       entry: input.wrap(tool.entry, scriptRunInvoke(name, exporter.logger)),
       readOnly: tool.readOnly,
     });
+    heldLockOf.set(name, tool.entry.heldLockOf);
   }
   return (run) => {
     const source = runConnectionSource(
@@ -221,26 +231,27 @@ export function exporterRunContext(
       input.runConnections.factory,
       exporter.logger,
     );
-    const { heldLocks, state, dispose } = runState();
-    const main = runMainConnection({
+    const locks = runState();
+    const pool = runConnectionPool({
       open: async () => {
         const opened = await source.open();
         source.attach(opened);
         return opened;
       },
-      heldLocks,
+      runState: locks,
       systemType: exporter.systemType,
       kindRequired: false,
     });
     const contextOn = (
       connection: IAbapConnection,
+      lease: RunLease,
       signal: AbortSignal,
     ): HandlerContext => ({
       connection,
       logger: exporter.logger,
-      state,
-      heldLocks,
-      onMainConnection: async (send) => send(await main.take(signal)),
+      state: locks.state,
+      heldLocks: lease.heldLocks,
+      onMainConnection: async (send) => send(await lease.take(signal)),
       ...exporter.strategies,
       ...(exporter.systemType !== undefined
         ? { systemType: exporter.systemType }
@@ -276,16 +287,21 @@ export function exporterRunContext(
           ),
         });
       }
+      // The call's own pooled connection, routed by the lock handle it
+      // names, kept until it answers.
+      const lease = pool.lease(heldLockOf.get(name)?.(toolArgs));
       try {
-        const connection = await main.take(signal);
+        const connection = await lease.take(signal);
         throwIfRequestAborted(signal);
         const result = await tool.entry.call(
-          contextOn(connection, signal),
+          contextOn(connection, lease, signal),
           toolArgs,
         );
         return plainToolAnswer({ result });
       } catch (thrown) {
         return plainToolAnswer({ thrown });
+      } finally {
+        lease.release();
       }
     };
 
@@ -310,7 +326,7 @@ export function exporterRunContext(
       ).catch((thrown: unknown) => plainToolAnswer({ thrown }));
 
     return {
-      connect: () => main.connect(),
+      connect: () => pool.connect(),
       sameUser: async (connection) =>
         sameSapUser(scripted.caller.user, await sapUserOf(connection)),
       // The embedder's tool runs outside the run's owner and request scope,
@@ -329,7 +345,7 @@ export function exporterRunContext(
         ).catch((thrown: unknown) => plainToolAnswer({ thrown })),
       dispose: async () => {
         try {
-          await dispose();
+          await locks.dispose();
         } finally {
           // The run is latched by now (its stop or its decision): an
           // `open()` still in flight ends its connection on arrival.

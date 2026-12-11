@@ -49,7 +49,10 @@ import {
   LiveSessionKeys,
   type SessionKey,
 } from '../../../lib/state/sessionKeys';
-import { recordingConnection } from '../../helpers/recordingConnection';
+import {
+  type RecordedRequest,
+  recordingConnection,
+} from '../../helpers/recordingConnection';
 
 /** The starting connection's identity in the stands: what the strategy is told, never the owner. */
 export const CALLER = {
@@ -223,6 +226,8 @@ export function realRunner(): ScriptRunner {
 export interface FakeConnection extends IAbapConnection {
   readonly name: string;
   logoffs: number;
+  /** Every request sent on it, in order. */
+  readonly requests: RecordedRequest[];
 }
 
 export function fakeConnection(
@@ -629,6 +634,17 @@ export interface StandOptions {
   runner?: ScriptRunner;
   /** The owner's bound of calls in flight per run; absent, its default. */
   parallelCalls?: number;
+  /** Tools the snapshot serves beside the test tools. */
+  entries?: readonly HandlerEntry[];
+  /**
+   * Asked before a run connection answers a request (its own failure the
+   * request's): a case holds a request, or fails it, by its URL.
+   */
+  beforeRequest?: (connection: FakeConnection, url: string) => Promise<void>;
+  /** The opens (counted from 1) that fail: the source rejects. */
+  openFails?: readonly number[];
+  /** The open (counted from 1) held until `gate` settles, before its connection exists. */
+  openHeld?: { readonly at: number; readonly gate: Promise<void> };
 }
 
 /** A stand: an owner over a recording store and a fake runner, one instance, a snapshot. */
@@ -650,7 +666,11 @@ export function stand(options: StandOptions = {}): Stand {
   const seen: Seen[] = [];
   const gate = deferred();
   const opened: FakeConnection[] = [];
+  let opens = 0;
   const tools = testTools({ seen, gate: gate.promise, events });
+  for (const entry of options.entries ?? []) {
+    tools.set(entry.toolDefinition.name, siteTool(entry));
+  }
   const snapshot: ScriptRunSnapshot = {
     tools,
     logger: noopLogger,
@@ -671,6 +691,12 @@ export function stand(options: StandOptions = {}): Stand {
     readFailure: () => undefined,
     openConnection: async () => {
       events.push('connection');
+      opens += 1;
+      const attempt = opens;
+      if (options.openHeld?.at === attempt) await options.openHeld.gate;
+      if (options.openFails?.includes(attempt) === true) {
+        throw new Error('the source refused');
+      }
       if (options.connectGate !== undefined) await options.connectGate;
       if (options.connectFails === true) throw new Error('no connection');
       if (options.connectHangs === true) {
@@ -690,6 +716,14 @@ export function stand(options: StandOptions = {}): Stand {
           : {}),
         ...(options.noFlush !== undefined ? { noFlush: options.noFlush } : {}),
       });
+      const { beforeRequest } = options;
+      if (beforeRequest !== undefined) {
+        const answer = connection.makeAdtRequest.bind(connection);
+        connection.makeAdtRequest = (async (request) => {
+          await beforeRequest(connection, request.url);
+          return answer(request);
+        }) as IAbapConnection['makeAdtRequest'];
+      }
       own(connection, { role: 'fresh' });
       registerFreshConnectionFactory(connection, async () =>
         fakeConnection('long', events),

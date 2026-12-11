@@ -21,7 +21,11 @@ import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { closeInstance } from '../../../lib/instanceClose';
-import { forceClose, ownedConnections } from '../../../lib/ownedConnections';
+import {
+  endConnection,
+  forceClose,
+  ownedConnections,
+} from '../../../lib/ownedConnections';
 import {
   CHILD_NOT_ENDED_WORDS,
   LOGOFF_NOT_COMPLETED_WORDS,
@@ -31,7 +35,15 @@ import {
   installShutdownSequence,
   logOffAtOnce,
 } from '../../../lib/shutdownSequence';
-import { type FakeChild, type Stand, stand, turns, until } from './runHarness';
+import {
+  deferred,
+  type FakeChild,
+  type Stand,
+  type StandOptions,
+  stand,
+  turns,
+  until,
+} from './runHarness';
 
 /** An instance as a host builds one. */
 class ScriptServer extends BaseMcpServer {}
@@ -331,4 +343,196 @@ describe("a run's cleanup", () => {
       }
     });
   }
+});
+
+/**
+ * The run's pooled connections are opened and closed correctly (the owner's
+ * hard requirement): every connection the pool opens is logged off exactly
+ * once on every end of the run; an open that fails leaves nothing; an open
+ * that arrives after the run stopped is ended at once, never used; a spent
+ * connection is ended and its replacement closed like any other.
+ */
+describe("a run's pooled connections", () => {
+  /** The answer the run sent for call `id`, once sent. */
+  async function answerOf(child: FakeChild, id: number) {
+    const sent = () =>
+      child.sent.find(
+        (message) => message.type === 'answer' && message.id === id,
+      );
+    await until(() => sent() !== undefined);
+    const message = sent();
+    assert.ok(message?.type === 'answer' && 'result' in message);
+    const result = message.result;
+    assert.ok(typeof result === 'object' && result !== null);
+    return result as { isError?: boolean; content: { text: string }[] };
+  }
+
+  /** Two parallel calls, answered: the pool then holds two connections. */
+  async function burst(s: Stand, child: FakeChild, first: number) {
+    const before = s.seen.length;
+    child.call(first, 'Wait', {});
+    child.call(first + 1, 'Wait', {});
+    await until(() => s.seen.length === before + 2);
+    s.gate.resolve();
+    await answerOf(child, first);
+    await answerOf(child, first + 1);
+  }
+
+  /** Every connection opened was logged off, each exactly once. */
+  function closedOnce(s: Stand, opened: number) {
+    assert.equal(s.opened.length, opened);
+    assert.deepEqual(
+      s.opened.map((connection) => [connection.name, connection.logoffs]),
+      s.opened.map((connection) => [connection.name, 1]),
+    );
+    for (const connection of s.opened) {
+      assert.deepEqual(
+        s.events.filter((event) => event === `logoff ${connection.name}`),
+        [`logoff ${connection.name}`],
+      );
+    }
+  }
+
+  const pooled = (options: StandOptions = {}) =>
+    stand({ parallelCalls: 2, ...options });
+
+  for (const [end, ending] of [
+    [
+      'a normal finish',
+      async (s: Stand, child: FakeChild) => {
+        child.done('done');
+        await until(() => s.store.finished.length === 1);
+      },
+    ],
+    [
+      'a failed script',
+      async (s: Stand, child: FakeChild) => {
+        child.failed('the script threw');
+        await until(() => s.store.finished.length === 1);
+      },
+    ],
+    [
+      'a stop',
+      async (s: Stand, _child: FakeChild, handle: string) => {
+        await s.owner.stop(handle, s.runs, 'stop');
+      },
+    ],
+  ] as const) {
+    it(`every pooled connection is logged off exactly once: ${end}`, async () => {
+      const s = pooled();
+      const { handle, child } = await running(s);
+      await burst(s, child, 1);
+      await ending(s, child, handle);
+      closedOnce(s, 2);
+    });
+  }
+
+  it("every pooled connection is logged off exactly once: the session's close", async () => {
+    const s = pooled();
+    const mine = { name: 'mine' };
+    const { child } = await running(s, mine);
+    await burst(s, child, 1);
+    await closeInstance({
+      letGoOfState: () => undefined,
+      close: async () => undefined,
+      cutScriptRuns: () => s.owner.cutBy(mine, 'session_closed'),
+    });
+    await until(() => s.store.finished.length === 1);
+    closedOnce(s, 2);
+  });
+
+  it("every pooled connection is logged off exactly once: the host's shutdown", async () => {
+    const s = pooled();
+    const { child } = await running(s);
+    await burst(s, child, 1);
+    const start = installShutdownSequence({
+      run: () => new Promise(() => undefined),
+      exit: () => undefined,
+      stderr: () => undefined,
+      processLike: new EventEmitter(),
+      scriptRuns: s.owner,
+    });
+    try {
+      void start();
+      await until(() => s.store.finished.length === 1);
+      closedOnce(s, 2);
+    } finally {
+      resetProcessLatchForTests();
+    }
+  });
+
+  it('every connection is logged off exactly once: a startup failure', async () => {
+    const s = pooled({ runUser: 'ANOTHER_USER' });
+    const answer = await s.owner.start(s.input());
+    await until(() => s.store.finished.length === 1);
+    assert.ok('state' in answer);
+    closedOnce(s, 1);
+  });
+
+  it('an open that fails leaves nothing: the call answers the failure, the pool counts no member', async () => {
+    const s = pooled({ openFails: [2] });
+    const { handle, child } = await running(s);
+    child.call(1, 'Wait', {});
+    await until(() => s.seen.length === 1);
+    child.call(2, 'Echo', { text: 'second' });
+    const failed = await answerOf(child, 2);
+    assert.equal(failed.isError, true);
+    assert.ok(failed.content[0]?.text.includes('the source refused'));
+    assert.equal(s.opened.length, 1);
+    // The next call beside the held one opens again: the failed open was
+    // no member.
+    child.call(3, 'Echo', { text: 'third' });
+    const third = await answerOf(child, 3);
+    assert.notEqual(third.isError, true);
+    assert.equal(s.opened.length, 2);
+    s.gate.resolve();
+    await answerOf(child, 1);
+    await s.owner.stop(handle, s.runs, 'stop');
+    closedOnce(s, 2);
+  });
+
+  it('an open still pending when the run stops: its connection is ended on arrival and never used', async () => {
+    const held = deferred();
+    const s = pooled({ openHeld: { at: 2, gate: held.promise } });
+    const { handle, child } = await running(s);
+    child.call(1, 'Wait', {});
+    await until(() => s.seen.length === 1);
+    child.call(2, 'Echo', { text: 'late' });
+    await until(
+      () => s.events.filter((event) => event === 'connection').length === 2,
+    );
+    // The run stops and its cleanup ends before the open arrives.
+    await s.owner.stop(handle, s.runs, 'stop');
+    await until(() => s.store.finished.length === 1);
+    held.resolve();
+    s.gate.resolve();
+    await until(() => s.events.includes('logoff main2'));
+    await turns();
+    // Ended at once, never handed to a call.
+    assert.deepEqual(
+      s.events.filter((event) => event === 'logoff main2'),
+      ['logoff main2'],
+    );
+    assert.equal(s.seen.length, 1);
+    assert.ok(!s.events.includes('tool Echo late'));
+    // Refused by the run's latch: never a member, so only the main one counts.
+    closedOnce(s, 1);
+  });
+
+  it('a spent connection is ended and replaced; the replacement is closed like any other', async () => {
+    const s = pooled();
+    const { handle, child } = await running(s);
+    await burst(s, child, 1);
+    const [first] = s.opened;
+    assert.ok(first !== undefined);
+    // SAP ends the first connection's session.
+    await endConnection(first);
+    // The next call takes it (the pool's first idle one) and replaces it.
+    child.call(3, 'Echo', { text: 'after' });
+    await answerOf(child, 3);
+    assert.equal(s.opened.length, 3);
+    assert.equal(s.seen[2]?.context.connection, s.opened[2]);
+    await s.owner.stop(handle, s.runs, 'stop');
+    closedOnce(s, 3);
+  });
 });

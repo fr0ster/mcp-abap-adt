@@ -11,15 +11,21 @@
  *   access checks, the abapGit restrictions, the system type, the search
  *   strategies, the logger; the starting call's request context, system
  *   context and stated context; an `InstanceState` with `NO_IDLE_BOUND` and
- *   the run's own `HeldLocks` (`routedByStateHandle: false`); no envelope,
- *   no batch, no background run — those steps run and find nothing open;
- * - **its connection**: the run's main connection, opened from the starting
- *   session's settings (`openConnection`, under `runAsOwner(run)`), checked
- *   for the system kind on every take as an instance's (`system_type_required`,
- *   `admitOnKind`), replaced as an instance's is when SAP ended its session
- *   (the locks held in it then gone); every call registered with the run
- *   (`registerActiveTool`, under the run) and run as the run's
- *   (`runAsOwner`), so a connection a handler opens is the run's;
+ *   the held locks of the call's own pooled connection
+ *   (`routedByStateHandle: false`); no envelope, no batch, no background
+ *   run — those steps run and find nothing open;
+ * - **its connections** (`runConnectionPool`): the main one, then one more
+ *   per call in flight, opened from the starting session's settings
+ *   (`openConnection`, under `runAsOwner(run)`). Each call leases one until
+ *   it answers: an idle one, else a new one — or, under a lock handle, the
+ *   one whose session holds that lock (a lock belongs to the call's
+ *   session alone: a parallel call neither sees nor releases it). Checked
+ *   for the system kind on every take as an instance's
+ *   (`system_type_required`, `admitOnKind`), replaced as an instance's is
+ *   when SAP ended its session (only the locks held in it then gone);
+ *   every call registered with the run (`registerActiveTool`, under the
+ *   run) and run as the run's (`runAsOwner`), so a connection a handler
+ *   opens is the run's;
  * - **the dispatcher**: the run's exclusions only (spec §6.2) — a tool whose
  *   entry is not script-eligible, a `state_handle` or `background` argument
  *   — then the shared function, with the converted arguments as they came.
@@ -49,16 +55,20 @@ import type { BatchAvailability } from '../batch/availability';
 import { admitOnKind } from '../connectionFactory';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
 import { noConnection } from '../handlers/noConnection.js';
-import type { JsonValue } from '../json';
+import { isJsonObject, type JsonValue } from '../json';
 import { endConnection, isEnded, runAsOwner } from '../ownedConnections';
 import {
   type getRequestContext,
   runWithRequestContext,
 } from '../requestContext';
-import { throwIfRequestAborted } from '../requestSignal';
+import { RequestAbortedError, throwIfRequestAborted } from '../requestSignal';
 import type { ResolvedSystemContext } from '../requestSystemResolution';
 import type { ResourceTools } from '../resources/port.js';
-import { HeldLocks, type LockSession } from '../state/heldLocks';
+import {
+  HeldLocks,
+  type LockSession,
+  lockNotHeldWords,
+} from '../state/heldLocks';
 import { InstanceState } from '../state/InstanceState';
 import { NO_IDLE_BOUND } from '../state/idleBound';
 import { statedSystemKind } from '../systemKind';
@@ -177,24 +187,40 @@ export function dispatchScriptCall(
   return admitAndExecute(site, name, args);
 }
 
-/** A run's state: its own held locks and an `InstanceState` with no idle bound. */
+/**
+ * A run's state: one `InstanceState` with no idle bound, and the held locks
+ * of each pooled connection's session attached to it.
+ */
 export interface RunState {
-  readonly heldLocks: RunHeldLocks;
   readonly state: InstanceState;
-  /** The held locks closed to a late handler, the state let go. */
+  /** The held locks of a new pooled connection's session, attached to the state. */
+  sessionLocks(): RunHeldLocks;
+  /** The held locks of a call that has no connection yet: none, ever. */
+  readonly none: RunHeldLocks;
+  /** Every session's held locks closed to a late handler, the state let go. */
   dispose(): Promise<void>;
 }
 
 /** Builds a run's state (spec §5.3, §4.1): one for every run context. */
 export function runState(): RunState {
-  const heldLocks = new RunHeldLocks({ routedByStateHandle: false });
   const state = new InstanceState({ idleMinutes: NO_IDLE_BOUND });
-  state.attach(heldLocks);
+  const none = new RunHeldLocks({ routedByStateHandle: false });
+  none.close();
+  const sessions: RunHeldLocks[] = [];
+  let closed = false;
   return {
-    heldLocks,
     state,
+    none,
+    sessionLocks: () => {
+      const locks = new RunHeldLocks({ routedByStateHandle: false });
+      if (closed) locks.close();
+      sessions.push(locks);
+      state.attach(locks);
+      return locks;
+    },
     dispose: async () => {
-      heldLocks.close();
+      closed = true;
+      for (const locks of sessions) locks.close();
       try {
         await state.dispose();
       } finally {
@@ -204,56 +230,178 @@ export function runState(): RunState {
   };
 }
 
-/** A run's main connection: opened at its start, taken for every call. */
-export interface RunMainConnection {
-  /** Opens the run's main connection (spec §5.2 step 3). */
-  connect(): Promise<IAbapConnection>;
-  /**
-   * The main connection for a call: replaced when SAP ended its session
-   * (the locks held in it gone), the system kind checked on every take.
-   */
-  take(signal: AbortSignal): Promise<IAbapConnection>;
+/** One connection of a run's pool, and the locks held in its session. */
+interface PooledConnection {
+  connection: IAbapConnection;
+  readonly heldLocks: RunHeldLocks;
+  /** Leased to a call. */
+  busy: boolean;
+  /** The calls routed here by a lock handle, waiting for it, in order. */
+  readonly waiting: Array<() => void>;
 }
 
 /**
- * The run's main connection, taken as an instance's is (`getConnection`,
- * spec §5.6) — one implementation for every run context. `kindRequired`
- * (the server's) refuses `system_type_required` before anything is opened
- * when no kind is stated; without it (the exporter's) no kind stated is no
- * check here — the wrapped entry decides, as for a model's call.
+ * One call's lease of a pooled connection: taken at the call's first need
+ * of a connection, kept until the call answers, then returned.
  */
-export function runMainConnection(options: {
+export interface RunLease {
+  /**
+   * The locks held in the session of the leased connection — before a
+   * connection is leased, the one routed to by a lock handle, else none.
+   */
+  readonly heldLocks: RunHeldLocks;
+  /**
+   * The call's connection: leased once (a routed call waits for its own),
+   * replaced when SAP ended its session (only the locks held in it gone),
+   * the system kind checked on every take.
+   */
+  take(signal: AbortSignal): Promise<IAbapConnection>;
+  /** The call answered: its connection goes back to the pool. */
+  release(): void;
+}
+
+/** A run's connections: the main one first, one more per call in flight. */
+export interface RunConnectionPool {
+  /** Opens the run's main connection, the pool's first (spec §5.2 step 3). */
+  connect(): Promise<IAbapConnection>;
+  /**
+   * A lease for one call. A call under `lockHandle` is routed to the pooled
+   * connection whose session holds that lock; under a handle no session of
+   * the run holds, its lease holds no lock and is refused before it takes
+   * a connection.
+   */
+  lease(lockHandle: string | undefined): RunLease;
+}
+
+/**
+ * The run's connection pool (spec "Connections"), taken as an instance's
+ * connection is (`getConnection`, spec §5.6) — one implementation for every
+ * run context. A call takes an idle connection (one holding no lock first),
+ * else opens one through `open()`, as a replacement is opened: at most one
+ * per call in flight, so no more than the run's bound. A call routed by a
+ * lock handle runs on that lock's connection only, waiting while another
+ * call has it. `kindRequired` (the server's) refuses `system_type_required`
+ * before anything is opened when no kind is stated; without it (the
+ * exporter's) no kind stated is no check here — the wrapped entry decides,
+ * as for a model's call.
+ */
+export function runConnectionPool(options: {
   readonly open: () => Promise<IAbapConnection>;
-  readonly heldLocks: HeldLocks;
+  readonly runState: RunState;
   readonly systemType: SapEnvironment | undefined;
   readonly kindRequired: boolean;
-}): RunMainConnection {
-  const { open, heldLocks } = options;
-  let main: IAbapConnection | undefined;
+}): RunConnectionPool {
+  const { open, runState: locks } = options;
+  const pool: PooledConnection[] = [];
+  const pooled = (connection: IAbapConnection, busy: boolean) => {
+    const entry: PooledConnection = {
+      connection,
+      heldLocks: locks.sessionLocks(),
+      busy,
+      waiting: [],
+    };
+    pool.push(entry);
+    return entry;
+  };
+  /** `entry` back to the pool: to the first call waiting for it, else idle. */
+  const giveBack = (entry: PooledConnection) => {
+    const next = entry.waiting.shift();
+    if (next !== undefined) next();
+    else entry.busy = false;
+  };
+  /** `entry` for a call routed to it: at once when idle, else in its turn. */
+  const turnOf = (entry: PooledConnection, signal: AbortSignal) => {
+    if (!entry.busy) {
+      entry.busy = true;
+      return Promise.resolve(entry);
+    }
+    return new Promise<PooledConnection>((resolve, reject) => {
+      const onAbort = () => {
+        const at = entry.waiting.indexOf(turn);
+        if (at >= 0) entry.waiting.splice(at, 1);
+        reject(new RequestAbortedError());
+      };
+      const turn = () => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(entry);
+      };
+      entry.waiting.push(turn);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  };
+  /** An idle connection, one holding no lock first; else a new one. */
+  const anyIdle = async (): Promise<PooledConnection> => {
+    const idle =
+      pool.find((entry) => !entry.busy && entry.heldLocks.count() === 0) ??
+      pool.find((entry) => !entry.busy);
+    if (idle !== undefined) {
+      idle.busy = true;
+      return idle;
+    }
+    return pooled(await open(), true);
+  };
   return {
     connect: async () => {
-      main = await open();
-      return main;
+      const first = await open();
+      pooled(first, false);
+      return first;
     },
-    take: async (signal) => {
-      const kind = statedSystemKind(options.systemType);
-      if (options.kindRequired && kind === undefined) {
-        throw new ServerRefusal('system_type_required');
-      }
-      throwIfRequestAborted(signal);
-      let current = main;
-      if (current === undefined || spent(current)) {
-        if (current !== undefined) {
-          // Its session ended in SAP: the locks held in it went with it.
-          heldLocks.mainSessionEnded();
-          void endConnection(current);
-        }
-        current = await open();
-        main = current;
-      }
-      const conflict = admitOnKind(current, kind);
-      if (conflict !== undefined) throw conflict;
-      return current;
+    lease: (lockHandle) => {
+      const routed =
+        lockHandle === undefined
+          ? undefined
+          : pool.find((entry) => entry.heldLocks.holds(lockHandle));
+      let leased: PooledConnection | undefined;
+      let leasing: Promise<PooledConnection> | undefined;
+      let returned = false;
+      const lease = (signal: AbortSignal) => {
+        leasing ??= (
+          routed !== undefined ? turnOf(routed, signal) : anyIdle()
+        ).then((entry) => {
+          if (returned) {
+            // The call answered while its lease was pending.
+            giveBack(entry);
+            throw new RequestAbortedError();
+          }
+          leased = entry;
+          return entry;
+        });
+        return leasing;
+      };
+      return {
+        get heldLocks() {
+          return (leased ?? routed)?.heldLocks ?? locks.none;
+        },
+        take: async (signal) => {
+          const kind = statedSystemKind(options.systemType);
+          if (options.kindRequired && kind === undefined) {
+            throw new ServerRefusal('system_type_required');
+          }
+          if (lockHandle !== undefined && routed === undefined) {
+            // A lock no session of this run holds: no connection is its.
+            throw new Error(lockNotHeldWords(locks.none));
+          }
+          throwIfRequestAborted(signal);
+          const entry = await lease(signal);
+          let current = entry.connection;
+          if (spent(current)) {
+            // Its session ended in SAP: the locks held in it went with it.
+            entry.heldLocks.mainSessionEnded();
+            void endConnection(current);
+            current = await open();
+            entry.connection = current;
+          }
+          const conflict = admitOnKind(current, kind);
+          if (conflict !== undefined) throw conflict;
+          return current;
+        },
+        release: () => {
+          if (returned) return;
+          returned = true;
+          if (leased !== undefined) giveBack(leased);
+          leased = undefined;
+        },
+      };
     },
   };
 }
@@ -321,24 +469,41 @@ export function detachedContext(
   run: object,
   front?: DetachedFront | undefined,
 ): DetachedRun {
-  const { heldLocks, state, dispose } = runState();
-  /** The signal of the script's call in flight: a stop aborts it. */
-  let callSignal: AbortSignal | undefined;
-  const main = runMainConnection({
+  const locks = runState();
+  const { state } = locks;
+  const pool = runConnectionPool({
     open: () => runAsOwner(run, () => snapshot.openConnection()),
-    heldLocks,
+    runState: locks,
     systemType: snapshot.systemType,
     kindRequired: true,
   });
-  const take = main.take;
   const refusalAnswer = (error: unknown): FailureAnswer => {
     const read = readGuarded((thrown) => snapshot.readFailure(thrown), error);
     return read !== undefined ? answerRead(read) : return_error(error);
   };
-  const site: CallSite = {
-    tools: snapshot.tools,
-    track: <T>(name: string, work: (signal: AbortSignal) => Promise<T>) => {
+  /**
+   * The call site of one call at a time: each call it tracks takes a lease
+   * of its own (routed by `lockHandle`), returned when the call answers.
+   * `callSignal` is that call's script signal: a stop aborts it.
+   */
+  const siteFor = (
+    lockHandle: string | undefined,
+    callSignal: AbortSignal | undefined,
+  ): CallSite => {
+    let lease: RunLease | undefined;
+    const take = (signal: AbortSignal) => {
+      if (lease === undefined) {
+        return Promise.reject(new Error('a run call took no lease'));
+      }
+      return lease.take(signal);
+    };
+    const track = <T>(
+      name: string,
+      work: (signal: AbortSignal) => Promise<T>,
+    ) => {
       const requestContext = snapshot.requestContext;
+      const own = pool.lease(lockHandle);
+      lease = own;
       return trackRunCall(
         run,
         name,
@@ -347,120 +512,135 @@ export function detachedContext(
           requestContext === undefined
             ? fn()
             : runWithRequestContext(requestContext, fn),
-        work,
+        (signal) => work(signal).finally(() => own.release()),
       );
-    },
-    refusalAnswer,
-    logger: snapshot.logger,
-    state,
-    heldLocks,
-    systemType: snapshot.systemType,
-    accessChecks: snapshot.accessChecks,
-    abapGit: {
-      restrictions: snapshot.abapGit.restrictions,
-      rawContext: () => snapshot.abapGit.rawContext,
-      servedOn: (connection) => snapshot.abapGit.servedOn(connection),
-      endpoints: () => snapshot.abapGit.endpoints,
-    },
-    envelopes: {
-      context: () => ({}),
-      reserve: () => ({ refused: new ServerRefusal('envelopes_unavailable') }),
-      release: () => undefined,
-      record: () => Promise.reject(new ServerRefusal('envelopes_unavailable')),
-    },
-    batch: {
-      owner: undefined,
-      openFor: () => false,
-      inDebuggerBatch: () => false,
-      record: () => Promise.reject(new ServerRefusal('batch_mode_unavailable')),
-    },
-    background: {
-      // A script's `background` is refused before admission: every call
-      // runs in the call.
-      requested: () => false,
-      longReadInBackground: () => false,
-      start: () =>
-        Promise.reject(new ServerRefusal('background_runs_unavailable')),
-    },
-    // A run's call is inside the long session that started the run.
-    sessionAdmission: () => undefined,
-    runConnectionless: async (call, args, signal) => {
-      if (snapshot.resources === undefined) {
-        return refused(scriptExcludedWords('a connectionless tool'));
-      }
-      try {
-        throwIfRequestAborted(signal);
-        const result = await call(
-          {
-            connection: noConnection,
-            logger: snapshot.logger,
-            resources: snapshot.resources(signal),
-          },
-          args,
-        );
-        return plainToolAnswer({ result });
-      } catch (error) {
-        return refusalAnswer(error);
-      }
-    },
-    // The run's connection source, pinned in `connectionAcquisition.test.ts`:
-    // `get` checks the system kind on every take, as `getConnection` does.
-    connections: {
-      get: (signal) => take(signal),
-      // One call at a time per run (spec §3.4): its main flow is its order.
-      enterMainFlow: () => Promise.resolve(() => undefined),
-      isStale: (connection) => spent(connection),
-      released: () => undefined,
-      systemBeforeTool: (connection) =>
-        Promise.resolve({ connection, system: snapshot.system }),
-      batchAvailabilityOf: () => snapshot.batchAvailability,
-      adtHeadersOf: () => snapshot.adtHeaders,
-      onMainConnection: async <T>(
-        signal: AbortSignal,
-        send: (connection: IAbapConnection) => Promise<T>,
-      ) => send(await take(signal)),
-      inHeldFlow: <T>(
-        _holds: boolean,
-        _connection: IAbapConnection | undefined,
-        fn: () => T,
-      ) => fn(),
-      statedContextOf: () => snapshot.statedContext,
-      readAdtFailure: () => undefined,
-    },
-    handlerParts: {
-      debugger: () => {
-        throw new Error(DEBUGGER_NOT_IN_SCRIPT_WORDS);
+    };
+    return {
+      tools: snapshot.tools,
+      track,
+      refusalAnswer,
+      logger: snapshot.logger,
+      state,
+      get heldLocks() {
+        return lease?.heldLocks ?? locks.none;
       },
-      searchStrategies: () => snapshot.searchStrategies,
-      readBuffer: () => ({}),
-      longSession: undefined,
-      sessionFiles: undefined,
-    },
+      systemType: snapshot.systemType,
+      accessChecks: snapshot.accessChecks,
+      abapGit: {
+        restrictions: snapshot.abapGit.restrictions,
+        rawContext: () => snapshot.abapGit.rawContext,
+        servedOn: (connection) => snapshot.abapGit.servedOn(connection),
+        endpoints: () => snapshot.abapGit.endpoints,
+      },
+      envelopes: {
+        context: () => ({}),
+        reserve: () => ({
+          refused: new ServerRefusal('envelopes_unavailable'),
+        }),
+        release: () => undefined,
+        record: () =>
+          Promise.reject(new ServerRefusal('envelopes_unavailable')),
+      },
+      batch: {
+        owner: undefined,
+        openFor: () => false,
+        inDebuggerBatch: () => false,
+        record: () =>
+          Promise.reject(new ServerRefusal('batch_mode_unavailable')),
+      },
+      background: {
+        // A script's `background` is refused before admission: every call
+        // runs in the call.
+        requested: () => false,
+        longReadInBackground: () => false,
+        start: () =>
+          Promise.reject(new ServerRefusal('background_runs_unavailable')),
+      },
+      // A run's call is inside the long session that started the run.
+      sessionAdmission: () => undefined,
+      runConnectionless: async (call, args, signal) => {
+        if (snapshot.resources === undefined) {
+          return refused(scriptExcludedWords('a connectionless tool'));
+        }
+        try {
+          throwIfRequestAborted(signal);
+          const result = await call(
+            {
+              connection: noConnection,
+              logger: snapshot.logger,
+              resources: snapshot.resources(signal),
+            },
+            args,
+          );
+          return plainToolAnswer({ result });
+        } catch (error) {
+          return refusalAnswer(error);
+        }
+      },
+      // The run's connection source, pinned in `connectionAcquisition.test.ts`:
+      // `get` checks the system kind on every take, as `getConnection` does.
+      connections: {
+        get: (signal) => take(signal),
+        // Each call holds its leased connection until it answers: no other
+        // call sends on it, so the call's flow is its own.
+        enterMainFlow: () => Promise.resolve(() => undefined),
+        isStale: (connection) => spent(connection),
+        released: () => undefined,
+        systemBeforeTool: (connection) =>
+          Promise.resolve({ connection, system: snapshot.system }),
+        batchAvailabilityOf: () => snapshot.batchAvailability,
+        adtHeadersOf: () => snapshot.adtHeaders,
+        onMainConnection: async <T>(
+          signal: AbortSignal,
+          send: (connection: IAbapConnection) => Promise<T>,
+        ) => send(await take(signal)),
+        inHeldFlow: <T>(
+          _holds: boolean,
+          _connection: IAbapConnection | undefined,
+          fn: () => T,
+        ) => fn(),
+        statedContextOf: () => snapshot.statedContext,
+        readAdtFailure: () => undefined,
+      },
+      handlerParts: {
+        debugger: () => {
+          throw new Error(DEBUGGER_NOT_IN_SCRIPT_WORDS);
+        },
+        searchStrategies: () => snapshot.searchStrategies,
+        readBuffer: () => ({}),
+        longSession: undefined,
+        sessionFiles: undefined,
+      },
+    };
+  };
+  const site = siteFor(undefined, undefined);
+  /** The lock handle a call names, read by its tool's own declaration. */
+  const lockHandleOf = (name: string, args: JsonValue) => {
+    const heldLockOf = snapshot.tools.get(name)?.entry.heldLockOf;
+    return heldLockOf !== undefined && isJsonObject(args)
+      ? heldLockOf(args)
+      : undefined;
   };
   const context: RunContext = {
-    connect: () => main.connect(),
+    connect: () => pool.connect(),
     sameUser: async (connection) =>
       sameSapUser(snapshot.expectedUser, await snapshot.sapUserOf(connection)),
     dispatch: async (name, args, signal) => {
-      callSignal = signal;
-      try {
-        if (front === undefined) {
-          return await dispatchScriptCall(site, name, args);
-        }
-        return await scriptedDispatch(
-          front.scripted,
-          front.map,
-          name,
-          args,
-          signal,
-          () => dispatchScriptCall(site, name, args),
-          { notOfferedWords: true },
-        ).catch((thrown: unknown) => refusalAnswer(thrown));
-      } finally {
-        callSignal = undefined;
+      const callSite = siteFor(lockHandleOf(name, args), signal);
+      if (front === undefined) {
+        return dispatchScriptCall(callSite, name, args);
       }
+      return scriptedDispatch(
+        front.scripted,
+        front.map,
+        name,
+        args,
+        signal,
+        () => dispatchScriptCall(callSite, name, args),
+        { notOfferedWords: true },
+      ).catch((thrown: unknown) => refusalAnswer(thrown));
     },
-    dispose,
+    dispose: () => locks.dispose(),
     logger: snapshot.logger,
   };
   return { site, context };

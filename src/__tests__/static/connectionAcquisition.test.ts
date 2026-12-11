@@ -166,17 +166,18 @@ describe('the paths that hand a connection to work', () => {
     );
     const block = text.slice(text.indexOf('connections: {'));
     assert.ok(block.includes('get: (signal) => take(signal),'));
-    // The take is the one every run context shares (`runMainConnection`);
-    // the server's run requires a kind.
+    // The take is the call's lease of the pool every run context shares
+    // (`runConnectionPool`); the server's run requires a kind.
     const detached = text.slice(
       text.indexOf('export function detachedContext('),
     );
-    assert.ok(detached.includes('const take = main.take;'));
+    assert.ok(detached.includes('return lease.take(signal);'));
     assert.ok(detached.includes('kindRequired: true,'));
-    const take = text.slice(
-      text.indexOf('export function runMainConnection('),
+    const pool = text.slice(
+      text.indexOf('export function runConnectionPool('),
       text.indexOf('export function trackRunCall<'),
     );
+    const take = pool.slice(pool.indexOf('take: async (signal) => {'));
     // No kind (where one is required): refused before anything is opened;
     // another kind: refused before the connection is handed on.
     const refusedFirst = take.indexOf(
@@ -197,12 +198,12 @@ describe('the paths that hand a connection to work', () => {
   it("an exporter run's take is the shared one, checking the stated kind on every take", () => {
     // Its connections come from the run's source (`runConnections.ts`,
     // pinned above); the exporter's kind, when stated, is checked on each
-    // one taken (`runMainConnection`, pinned in the case above).
+    // one taken (`runConnectionPool`, pinned in the case above).
     const text = fs.readFileSync(
       path.join(ROOT, 'src/lib/scriptRuns/exporterContext.ts'),
       'utf8',
     );
-    const built = text.slice(text.indexOf('runMainConnection({'));
+    const built = text.slice(text.indexOf('runConnectionPool({'));
     assert.ok(built.includes('systemType: exporter.systemType,'));
     assert.ok(built.includes('kindRequired: false,'));
     assert.ok(!text.includes('admitOnKind('));

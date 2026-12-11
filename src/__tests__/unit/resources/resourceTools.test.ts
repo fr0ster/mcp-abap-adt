@@ -100,7 +100,6 @@ describe('the four resource tools', () => {
       assert.deepEqual(Object.keys(write.payload).sort(), [
         'bytes',
         'kind',
-        'mime_type',
         'scope',
         'uri',
       ]);
@@ -111,10 +110,9 @@ describe('the four resource tools', () => {
       const read = await one.call('ReadResource', { uri });
       assert.equal(read.payload.text, 'mine');
       assert.equal(read.payload.scope, 'session');
-      const { mime_type: _mimeType, ...listed } = write.payload;
       assert.deepEqual(
         (await one.call('ListResources', {})).payload.resources,
-        [listed],
+        [write.payload],
       );
 
       const unknown = 'mcp-abap://resource/ffffffffffffffffffffffffffffffff';
@@ -187,10 +185,9 @@ describe('the four resource tools', () => {
       const read = await bob.call('ReadResource', { uri });
       assert.equal(read.payload.text, 'saved');
       assert.equal(read.payload.scope, 'global');
-      const { mime_type: _mimeType, ...listed } = write.payload;
       assert.deepEqual(
         (await bob.call('ListResources', {})).payload.resources,
-        [listed],
+        [write.payload],
       );
       assert.deepEqual((await bob.call('DiscardResource', { uri })).payload, {
         discarded: uri,

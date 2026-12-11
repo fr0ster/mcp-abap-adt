@@ -72,12 +72,6 @@ afterEach(async () => {
 
 const json = (text: string): Record<string, unknown> => JSON.parse(text);
 
-/** A written reference as ListResources lists it: without its MIME type. */
-const listed = (reference: Record<string, unknown>) => {
-  const { mime_type: _mimeType, ...entry } = reference;
-  return entry;
-};
-
 async function open(): Promise<string> {
   const opened = await s.call('SessionOpen', {});
   assert.equal(opened.isError, false, opened.text);
@@ -119,7 +113,7 @@ for (const form of ['argument', 'header'] as const) {
       const listedInside = json(
         (await inSession(handle, 'ListResources', {})).text,
       ).resources;
-      assert.deepEqual(listedInside, [listed(session), listed(global)]);
+      assert.deepEqual(listedInside, [session, global]);
 
       // No handle: a call outside any long session.
       const readGlobal = await s.call('ReadResource', { uri: global.uri });
@@ -131,7 +125,7 @@ for (const form of ['argument', 'header'] as const) {
       assert.equal(json(readSession.text).error, 'resource_not_available');
       assert.deepEqual(
         json((await s.call('ListResources', {})).text).resources,
-        [listed(global)],
+        [global],
       );
       assert.equal(
         json((await s.call('DiscardResource', { uri: session.uri })).text)
@@ -157,7 +151,7 @@ for (const form of ['argument', 'header'] as const) {
       );
       assert.deepEqual(
         json((await inSession(handle, 'ListResources', {})).text).resources,
-        [listed(session)],
+        [session],
       );
     });
 
@@ -177,7 +171,7 @@ for (const form of ['argument', 'header'] as const) {
       );
       assert.deepEqual(
         json((await inSession(second, 'ListResources', {})).text).resources,
-        [listed(global)],
+        [global],
       );
       assert.equal(
         json((await inSession(second, 'ReadResource', { uri: mine.uri })).text)

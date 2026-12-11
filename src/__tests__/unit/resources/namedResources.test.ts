@@ -73,14 +73,18 @@ describe('named resources', () => {
       assert.deepEqual(write.payload, {
         uri,
         name: NAME,
+        kind: 'transfer',
+        scope: 'session',
+        bytes: 3,
+      });
+      assert.deepEqual((await one.call('ReadResource', { uri })).payload, {
+        uri,
+        name: NAME,
         description: DESCRIPTION,
         kind: 'transfer',
         scope: 'session',
         mime_type: 'text/plain',
         bytes: 3,
-      });
-      assert.deepEqual((await one.call('ReadResource', { uri })).payload, {
-        ...write.payload,
         text: 'abc',
       });
       assert.deepEqual((await one.call('ListResources', {})).payload, {
@@ -223,6 +227,72 @@ describe('named resources', () => {
     }
   });
 
+  it('the write acknowledgement answers uri, name, kind, scope and bytes, whatever the description', async () => {
+    // The bound of one resource is at least 4 MiB, so a description near it
+    // is large data: the acknowledgement's shape and size are proved instead
+    // — they do not grow with the description (here of '"', which JSON
+    // escapes), so a committed write always returns its URI within one
+    // transport frame.
+    const one = await session(standaloneResourceStore());
+    try {
+      const short = await one.call('WriteResource', {
+        text: 'a',
+        name: NAME,
+        description: '"',
+      });
+      const long = await one.call('WriteResource', {
+        text: 'a',
+        name: NAME,
+        description: '"'.repeat(10_000),
+      });
+      for (const write of [short, long]) {
+        assert.equal(write.isError, false);
+        assert.deepEqual(Object.keys(write.payload), [
+          'uri',
+          'name',
+          'kind',
+          'scope',
+          'bytes',
+        ]);
+      }
+      assert.equal(
+        JSON.stringify(long.content).length,
+        JSON.stringify(short.content).length,
+      );
+      const read = await one.call('ReadResource', { uri: long.payload.uri });
+      assert.equal(read.payload.description, '"'.repeat(10_000));
+    } finally {
+      await one.close();
+    }
+  });
+
+  it('the description asks for a short summary; ListResources states the frame ceiling', async () => {
+    const one = await session(standaloneResourceStore());
+    try {
+      const tools = (await one.list()).tools;
+      for (const name of ['WriteResource', 'WriteScript']) {
+        const tool = tools.find((candidate) => candidate.name === name);
+        assert.ok(tool !== undefined);
+        const description = tool.inputSchema.properties?.description;
+        assert.ok(typeof description === 'object' && description !== null);
+        assert.match(
+          String(Reflect.get(description, 'description')),
+          /^A short summary of what is in the resource, in one line/,
+        );
+      }
+      const list = tools.find(
+        (candidate) => candidate.name === 'ListResources',
+      );
+      assert.ok(list !== undefined);
+      assert.match(
+        String(list.description),
+        /exceed one transport frame, about 9 MiB on stdio; keep descriptions short\./,
+      );
+    } finally {
+      await one.close();
+    }
+  });
+
   it('WriteScript keeps a name and a description', async () => {
     const one = await session(standaloneResourceStore());
     try {
@@ -233,7 +303,13 @@ describe('named resources', () => {
       });
       assert.equal(write.payload.kind, 'script');
       assert.equal(write.payload.name, NAME);
-      assert.equal(write.payload.description, DESCRIPTION);
+      assert.deepEqual(Object.keys(write.payload), [
+        'uri',
+        'name',
+        'kind',
+        'scope',
+        'bytes',
+      ]);
       const read = await one.call('ReadResource', { uri: write.payload.uri });
       assert.equal(read.payload.name, NAME);
       assert.equal(read.payload.description, DESCRIPTION);

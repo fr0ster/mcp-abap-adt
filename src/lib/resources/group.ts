@@ -1,7 +1,11 @@
 import * as z from 'zod';
 import type { HandlerContext } from '../../handlers/interfaces.js';
 import { ServerRefusal } from '../auth/serverRefusal.js';
-import { purpose, toolDescription } from '../description/index.js';
+import {
+  purpose,
+  resourceListingFrame,
+  toolDescription,
+} from '../description/index.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import {
@@ -28,12 +32,23 @@ function port(context: HandlerContext) {
 }
 
 /**
- * A resource's reference as the tools answer it: its scope says whose it
- * is; its name and description as the store kept them.
+ * A resource's reference as ReadResource answers it: its scope says whose
+ * it is; its name and description as the store kept them.
  */
 function referenceOf(reference: ResourceReference) {
   const { uri, kind, scope, mime_type, bytes } = reference;
   return { uri, ...namesOf(reference), kind, scope, mime_type, bytes };
+}
+
+/**
+ * A write's acknowledgement: the URI, the name the store kept, the kind,
+ * the scope and the text's size. It carries no description, so its size
+ * does not grow with one and a committed write always returns its URI
+ * within one transport frame.
+ */
+function acknowledgementOf(reference: ResourceReference) {
+  const { uri, name, kind, scope, bytes } = reference;
+  return { uri, ...namesOf({ name }), kind, scope, bytes };
 }
 
 /** One entry of ListResources: the reference without its MIME type. */
@@ -55,12 +70,12 @@ function nameFields() {
     name: printableText()
       .optional()
       .describe(
-        'What the resource holds, such as an object or a part of it; shown by ListResources.',
+        'What the resource holds, such as an object or a part of it; shown in the resource listing.',
       ),
     description: printableText()
       .optional()
       .describe(
-        'What is in the resource, in one line; shown by ListResources.',
+        'A short summary of what is in the resource, in one line; shown in the resource listing.',
       ),
   };
 }
@@ -167,7 +182,9 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
     const written = async (context: HandlerContext, input: ResourceInput) => {
       const reference = await port(context).write(input);
       return {
-        content: [{ type: 'json' as const, json: referenceOf(reference) }],
+        content: [
+          { type: 'json' as const, json: acknowledgementOf(reference) },
+        ],
       };
     };
     const [first, ...rest] = this.scopes;
@@ -214,7 +231,9 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
           text: script,
           ...namesOf({ name, description }),
         });
-        return { content: [{ type: 'json', json: referenceOf(reference) }] };
+        return {
+          content: [{ type: 'json', json: acknowledgementOf(reference) }],
+        };
       },
     );
     const list = defineTool(
@@ -225,6 +244,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
           purpose: purpose(
             'Lists the resources this caller reaches, each with its name and description.',
           ),
+          notes: [resourceListingFrame],
         }),
         inputSchema: z.object({}),
       },

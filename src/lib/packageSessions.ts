@@ -47,6 +47,7 @@ import type { HandlerContext } from './handlers/interfaces';
 import {
   endConnection,
   isEnded,
+  isRecorded,
   own,
   refuseIfClosed,
   refuseWhenClosed,
@@ -155,11 +156,15 @@ export function inheritFreshConnectionFactory(
  * that started it, whose close then reaches it while it still connects. A
  * `born` that throws (that instance closed while the host's factory ran)
  * refuses the open: the connection is ended unconnected, nothing sent.
+ *
+ * `notNew`, when given, requires the host's `freshConnection` to return a
+ * new object (`acquireFreshConnection`): a script run's sessions.
  */
 export async function openFreshConnection(
   connection: IAbapConnection,
   logger: Logger,
   born?: (connection: IAbapConnection) => void,
+  notNew?: () => Error,
 ): Promise<IAbapConnection> {
   refuseIfClosed();
   // A script run's own connection opens from its run's source first
@@ -185,7 +190,7 @@ export async function openFreshConnection(
   }
   const factory = hostFactories.get(connection);
   if (!factory) throw new ServerRefusal('fresh_connection_unavailable');
-  return acquireFreshConnection(connection, logger, factory, born);
+  return acquireFreshConnection(connection, logger, factory, born, notNew);
 }
 
 /**
@@ -203,12 +208,20 @@ export async function openFreshConnection(
  *   ended at once and refused, never used;
  * - handed to `born` (`bornOrEnded`), then connected — closed when the
  *   connect fails (`connectedOrClosed`).
+ *
+ * With `notNew` (a script run's sessions, spec §6.3), what `factory`
+ * returned must be a new object: `from` itself, or one already recorded
+ * (another run's, a pooled one handed out twice — to two sessions opening
+ * at once too), is refused with `notNew()` and left untouched. The check
+ * and the record (`own()`) follow the factory's answer with no await
+ * between them, so two acquisitions in flight cannot both take one object.
  */
 export async function acquireFreshConnection(
   from: IAbapConnection,
   logger: Logger,
   factory: () => Promise<IAbapConnection>,
   born?: (connection: IAbapConnection) => void,
+  notNew?: () => Error,
 ): Promise<IAbapConnection> {
   refuseIfClosed();
   // Once handed over it is the server's, treated exactly like a
@@ -216,6 +229,11 @@ export async function acquireFreshConnection(
   // It runs on the kind of the connection it is fresh for (the server
   // declared its systemType on it), never on what SAP_SYSTEM_TYPE says now.
   const returned = await factory();
+  // From here to `own()` nothing is awaited: no other acquisition records
+  // this object between the check and the record.
+  if (notNew !== undefined && (returned === from || isRecorded(returned))) {
+    throw notNew();
+  }
   // The one kind: a connection the host's factory built or declared for
   // another kind than the one it is fresh for is refused before its
   // connect — nothing sent.

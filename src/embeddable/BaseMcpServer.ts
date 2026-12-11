@@ -241,7 +241,11 @@ import {
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import { scriptRunTools } from '../lib/scriptRuns/port.js';
-import type { RunContext } from '../lib/scriptRuns/run.js';
+import {
+  FRESH_CONNECTION_NOT_NEW_WORDS,
+  type RunContext,
+  ScriptStartFailure,
+} from '../lib/scriptRuns/run.js';
 import type {
   IScriptTools,
   ScriptCaller,
@@ -3643,7 +3647,15 @@ export abstract class BaseMcpServer extends McpServer {
         batchAvailability: this.batchAvailabilityOf(connection),
         readFailure: this.failureReader(),
         openConnection: async () => {
-          const own = await openFreshConnection(connection, logger);
+          // Each session's a new object of its own: the host's
+          // `freshConnection` returning the starting connection, or one
+          // already owned, is refused, the object left untouched.
+          const own = await openFreshConnection(
+            connection,
+            logger,
+            undefined,
+            () => new ScriptStartFailure(FRESH_CONNECTION_NOT_NEW_WORDS),
+          );
           // The run's connection opens fresh ones as the instance's does.
           inheritFreshConnectionFactory(connection, own);
           return own;

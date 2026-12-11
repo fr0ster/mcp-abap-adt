@@ -364,6 +364,47 @@ describe('a server given an exporter’s registry', () => {
     }
   });
 
+  it("one unrecorded object the host's freshConnection returns to two sessions opening at once: the second is refused", async () => {
+    const s = stand({ parallelCalls: 3 });
+    const shared = sapConnection('shared', 'EMBEDDED_SAP');
+    let calls = 0;
+    const exporter = new HandlerExporter({
+      systemType: 'onprem',
+      scriptRuns: {
+        owner: s.owner,
+        tools: { admit: () => ({ allowed: true }) },
+      },
+    });
+    const server = new EmbeddableMcpServer({
+      connection: sapConnection('starting', 'EMBEDDED_SAP'),
+      freshConnection: async () => {
+        calls += 1;
+        // The run's main connection, then the one object for every session.
+        return calls === 1 ? sapConnection('run1', 'EMBEDDED_SAP') : shared;
+      },
+      systemType: 'onprem',
+      handlersRegistry: exporter.createRegistry(),
+    });
+    const client = await clientOf(server);
+    try {
+      const { child } = await startOn(s, client);
+      child.call(1, 'GetClass', { class_name: 'ZCL_ONE' }, [], 1);
+      child.call(2, 'GetClass', { class_name: 'ZCL_TWO' }, [], 2);
+      const answers = [await answerTo(child, 1), await answerTo(child, 2)];
+      assert.deepEqual(
+        answers.map((answer) => answer.isError === true).sort(),
+        [false, true],
+        JSON.stringify(answers),
+      );
+      child.done(1);
+      await until(() => s.store.finished.length === 1);
+      // The run took it once, and logged it off once.
+      assert.equal(shared.logoffs, 1);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('an injected connection with no URL and a stated system: the caller gets it', async () => {
     const s = stand();
     const asked: ScriptToolCall[] = [];

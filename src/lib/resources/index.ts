@@ -43,7 +43,10 @@ export const MIME_TYPE_MAX_LENGTH = 127;
 
 const MEBIBYTE = 1024 * 1024;
 
-/** The bound of one resource's text by default, in MiB (spec §3.3, the owner's exception). */
+/**
+ * The bound of one resource's text, name and description together by
+ * default, in MiB (spec §3.3, the owner's exception).
+ */
 export const DEFAULT_RESOURCE_MAX_MB = 4;
 
 /** One scope a store offers: what WriteResource shows the model. */
@@ -95,7 +98,10 @@ export interface ResourceRecord extends ResourceReference {
   readonly text: string;
 }
 
-/** A write refused because the text is larger than the store's bound. */
+/**
+ * A write refused because the text, name and description together are
+ * larger than the store's bound.
+ */
 export interface ResourceTooLarge {
   readonly refused: 'too-large';
   /** The store's bound, in MiB. */

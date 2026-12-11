@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { resourceTooLargeWords } from '../../../lib/auth/serverRefusal';
+import { RESOURCE_MAX_MB_ROW } from '../../../lib/config/authParameters';
 import {
   isPrintableResourceText,
   RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
@@ -202,6 +203,15 @@ describe('recordMaxBytes with names and descriptions', () => {
     assert.ok(
       Buffer.byteLength(worst) <= recordMaxBytes(maxBytes),
       `${Buffer.byteLength(worst)} > ${recordMaxBytes(maxBytes)}`,
+    );
+  });
+});
+
+describe('the --resource-max-mb help', () => {
+  it('names text, name and description together', () => {
+    assert.match(
+      RESOURCE_MAX_MB_ROW.help,
+      /^The largest text, name and description one resource \(WriteResource\) may hold together, in megabytes; /,
     );
   });
 });

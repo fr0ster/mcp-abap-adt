@@ -3,7 +3,7 @@
  * keyed by the long session's key; global resources on disk where the
  * operator configured `MCP_RESOURCE_DIR`; operator scripts read from
  * `MCP_SCRIPT_DIR`. Nothing expires and nothing is counted: the one bound is
- * the size of one resource's text.
+ * the size of one resource's text, name and description together.
  *
  * ## The scopes (`standaloneResourceStore`)
  *
@@ -106,8 +106,9 @@ import { type JsonValue, jsonAt, parseJson } from '@mcp-abap-adt/lib/utils';
 /** A store's constructor options. */
 export interface ResourceStoreOptions {
   /**
-   * The bound of one resource's text, in MiB: a whole number from 4 (the
-   * default) to `RESOURCE_MAX_MB_LIMIT`; any other value throws.
+   * The bound of one resource's text, name and description together, in
+   * MiB: a whole number from 4 (the default) to `RESOURCE_MAX_MB_LIMIT`;
+   * any other value throws.
    */
   readonly maxMegabytes?: number | undefined;
 }

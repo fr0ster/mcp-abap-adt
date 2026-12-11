@@ -113,9 +113,9 @@ export interface IServerConfig {
   readBuffer?: { maxMegabytes?: number | undefined } | false | undefined;
 
   /**
-   * The bound of one resource's text, in MiB (`--resource-max-mb`,
-   * `MCP_RESOURCE_MAX_MB`, `resources.max-mb`): a whole number from 4.
-   * Absent: 4.
+   * The bound of one resource's text, name and description together, in
+   * MiB (`--resource-max-mb`, `MCP_RESOURCE_MAX_MB`, `resources.max-mb`):
+   * a whole number from 4. Absent: 4.
    */
   resourceMaxMb?: number | undefined;
 

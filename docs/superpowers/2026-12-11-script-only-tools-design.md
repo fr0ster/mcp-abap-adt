@@ -414,6 +414,9 @@ script-only-actions 3 (matching nothing here: GetFoo; closed for everyone: 2)
     `scriptRegistryGroups` and `filterImplicitScriptGroups` (each equal to the model's when there
     is no script view). The resource entries (:752–766) are kept per view. The script-run group
     (`groupsOf`) stays model-only: scripts never call it.
+    It is not filtered through the script view. A run's map still holds it on every path,
+    `createRegistry`'s script view included, so a run's call of `RunScript` keeps today's
+    exclusion words.
   - `libraryEntries(view)` and `handedOut(key, view)`. `getHandlerEntries` hands out the model
     view; its run map is `scriptRunMap(this.handedOut(key, 'script'))`.
   - `registerOnServer` registers the model view. `registerScriptTools` registers the model view's

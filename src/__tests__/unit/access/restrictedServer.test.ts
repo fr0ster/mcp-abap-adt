@@ -22,6 +22,7 @@ import {
   LATEST_PROTOCOL_VERSION,
   ListPromptsResultSchema,
 } from '@modelcontextprotocol/sdk/types.js';
+import * as z from 'zod';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   parseDeniedEntry,
@@ -30,6 +31,13 @@ import {
 } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
+import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
+import {
+  defineTool,
+  type HandlerEntry,
+} from '../../../lib/handlers/interfaces';
+import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { TOOL_SEARCH_META_KEY } from '../../../lib/toolSearch/index';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
 import {
@@ -141,21 +149,73 @@ function scriptOnlyServer(
   deny: readonly string[],
   policy: ToolActionPolicy = {},
 ): EmbeddableMcpServer {
+  return serverOn(s, scriptOnlyRegistry(deny, policy));
+}
+
+/** The full set's registry as a launcher builds it (`registryOf`) under `deny` and `policy`. */
+function scriptOnlyRegistry(
+  deny: readonly string[],
+  policy: ToolActionPolicy = {},
+): CompositeHandlersRegistry {
+  return registryOf(
+    fullToolSet,
+    'stdio',
+    { dataTools: false },
+    deny.map((entry) => parseDeniedEntry(entry, 'test')),
+    policy,
+  );
+}
+
+/** A server on `onprem` serving `registry`, with an owner of script runs on `s`. */
+function serverOn(
+  s: Stand,
+  registry: CompositeHandlersRegistry,
+): EmbeddableMcpServer {
   return new EmbeddableMcpServer({
     connection: sapConnection('starting', 'SAP_USER'),
     freshConnection: async () => sapConnection('run', 'SAP_USER'),
     systemType: 'onprem',
     logger: noopLogger,
     scriptRunPrincipal: 'ALICE',
-    handlersRegistry: registryOf(
-      fullToolSet,
-      'stdio',
-      { dataTools: false },
-      deny.map((entry) => parseDeniedEntry(entry, 'test')),
-      policy,
-    ),
+    handlersRegistry: registry,
     scriptRuns: { owner: s.owner, tools: 'full', scope: 'all' },
   });
+}
+
+/** A group of one plain tool named `name`, answering its name. */
+class OneTool extends BaseHandlerGroup {
+  protected groupName = 'one-tool';
+  constructor(private readonly name: string) {
+    super(noConnectionContext());
+  }
+  getHandlers(): HandlerEntry[] {
+    return [
+      defineTool(
+        {
+          name: this.name,
+          description: this.name,
+          inputSchema: z.object({}),
+        },
+        async () => ({
+          content: [{ type: 'text' as const, text: this.name }],
+        }),
+      ),
+    ];
+  }
+}
+
+/** The name of the group of `registry` that holds `tool`. */
+function groupHolding(
+  registry: CompositeHandlersRegistry,
+  tool: string,
+): string {
+  const group = (
+    registry.getScriptHandlerGroups() ?? registry.getHandlerGroups()
+  ).find((group) =>
+    group.getHandlers().some((entry) => entry.toolDefinition.name === tool),
+  );
+  if (group === undefined) throw new Error(`no group holds ${tool}`);
+  return group.getName();
 }
 
 const scriptOnly = (...entries: string[]): ToolActionPolicy => ({
@@ -339,6 +399,66 @@ describe('script-only tools on the server', () => {
       { class_name: 'ZC' },
     );
     assert.notEqual(answer.isError, true, JSON.stringify(answer));
+  });
+
+  /** An MCP session on `server`, closed after the case. */
+  const sessionFor = async (server: EmbeddableMcpServer) => {
+    servers.push(server);
+    const session = await sessionOn(server);
+    sessions.push(session);
+    return session;
+  };
+
+  /** What a script's call of `tool` with `args` answers, in a run `session` starts on `s`. */
+  const inRun = (
+    s: Stand,
+    session: McpSession,
+    tool: string,
+    args: Record<string, unknown> = {},
+  ) =>
+    answerInRun(
+      () => session.callTool('RunScript', { script: 'return 1', wait: false }),
+      s.runner,
+      tool,
+      args,
+    );
+
+  const listedOn = async (session: McpSession) =>
+    (await session.listTools()).map((tool) => tool.name);
+
+  it('a removed group is gone from the script view too', async () => {
+    const registry = scriptOnlyRegistry([], scriptOnly('GetClass'));
+    const reached = stand();
+    const before = await inRun(
+      reached,
+      await sessionFor(serverOn(reached, registry)),
+      'GetClass',
+      { class_name: 'ZC' },
+    );
+    assert.notEqual(before.isError, true, JSON.stringify(before));
+    registry.removeHandlerGroup(groupHolding(registry, 'GetClass'));
+    const s = stand();
+    const answer = await inRun(
+      s,
+      await sessionFor(serverOn(s, registry)),
+      'GetClass',
+      { class_name: 'ZC' },
+    );
+    assert.ok(
+      JSON.stringify(answer).includes('Tool GetClass not found'),
+      JSON.stringify(answer),
+    );
+  });
+
+  it('an added group reaches the script view as received', async () => {
+    const registry = scriptOnlyRegistry([], scriptOnly('GetClass', 'Added'));
+    registry.addHandlerGroup(new OneTool('Added'));
+    const s = stand();
+    const session = await sessionFor(serverOn(s, registry));
+    const answer = await inRun(s, session, 'Added');
+    assert.notEqual(answer.isError, true, JSON.stringify(answer));
+    // As received, unfiltered: the model lists it too, script-only or not.
+    assert.ok((await listedOn(session)).includes('Added'));
   });
 
   it('an exact deny closes RunScript beside script-only', async () => {

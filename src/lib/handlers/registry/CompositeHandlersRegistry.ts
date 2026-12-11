@@ -44,7 +44,7 @@ export class CompositeHandlersRegistry<
   private registeredTools: Set<string> = new Set();
   private handlerGroups: Group[];
   private readonly failOnDuplicate: boolean;
-  private readonly scriptGroups: Group[] | undefined;
+  private scriptGroups: Group[] | undefined;
   /**
    * The script policy for the groups the server adds later; `undefined`:
    * no script view, the server builds one map.
@@ -71,7 +71,8 @@ export class CompositeHandlersRegistry<
   ) {
     this.handlerGroups = handlerGroups;
     this.failOnDuplicate = failOnDuplicate;
-    this.scriptGroups = scriptView?.groups;
+    this.scriptGroups =
+      scriptView === undefined ? undefined : [...scriptView.groups];
     this.filterImplicitScriptGroups = scriptView?.filterImplicitGroups;
   }
 
@@ -84,19 +85,29 @@ export class CompositeHandlersRegistry<
   }
 
   /**
-   * Adds a handler group to the registry
+   * Adds a handler group to the registry, and to its script view when it
+   * has one.
    * @param group - Handler group to add
    */
   addHandlerGroup(group: Group): void {
     this.handlerGroups.push(group);
+    // The script view takes the group as the registry received it, the
+    // same way the model's side does: neither filters an added group
+    // through its policy. The caller adds what both may call; a group meant
+    // for one caller only is the caller's to narrow before adding it.
+    this.scriptGroups?.push(group);
   }
 
   /**
-   * Removes a handler group from the registry
+   * Removes a handler group from the registry, and from its script view
+   * when it has one.
    * @param groupName - Name of the group to remove
    */
   removeHandlerGroup(groupName: string): void {
     this.handlerGroups = this.handlerGroups.filter(
+      (g) => g.getName() !== groupName,
+    );
+    this.scriptGroups = this.scriptGroups?.filter(
       (g) => g.getName() !== groupName,
     );
   }

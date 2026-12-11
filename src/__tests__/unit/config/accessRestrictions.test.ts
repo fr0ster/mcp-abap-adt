@@ -14,8 +14,16 @@ import {
   parseRequestEntry,
   parseTableEntry,
 } from '../../../lib/access/accessLists';
-import { parseDeniedEntry } from '../../../lib/access/deniedActions';
-import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
+import {
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+} from '../../../lib/access/deniedActions';
+import {
+  ACCESS_RESTRICTION_ROWS,
+  DENY_ACTIONS_ROW,
+  readAccessRestrictions,
+  SCRIPT_ONLY_ACTIONS_ROW,
+} from '../../../lib/config/accessRestrictions';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 import type { JsonValue } from '../../../lib/json';
 
@@ -269,6 +277,90 @@ describe('denied tables beside allowed tables', () => {
         ),
       'MCP_DENIED_TABLES',
       'restrictions.allowed-tables (config file)',
+    );
+  });
+});
+
+describe('--script-only-actions', () => {
+  const entries = (name: string) => [
+    parseScriptOnlyEntry('GetClass', name),
+    parseScriptOnlyEntry('Get*', name),
+  ];
+
+  it('script-only from the CLI, env and YAML', () => {
+    assert.deepEqual(
+      readAccessRestrictions(['--script-only-actions=GetClass,Get*'], {}, null)
+        .scriptOnlyActions,
+      entries('--script-only-actions'),
+    );
+    assert.deepEqual(
+      readAccessRestrictions(
+        [],
+        { MCP_SCRIPT_ONLY_ACTIONS: 'GetClass,Get*' },
+        null,
+      ).scriptOnlyActions,
+      entries('MCP_SCRIPT_ONLY_ACTIONS'),
+    );
+    assert.deepEqual(
+      readAccessRestrictions(
+        [],
+        {},
+        { restrictions: { 'script-only-actions': ['GetClass', 'Get*'] } },
+      ).scriptOnlyActions,
+      entries('restrictions.script-only-actions (config file)'),
+    );
+  });
+
+  it('script-only: CLI beats env beats YAML', () => {
+    const yaml = { restrictions: { 'script-only-actions': ['GetTable'] } };
+    const env = { MCP_SCRIPT_ONLY_ACTIONS: 'GetProgram' };
+    assert.deepEqual(
+      readAccessRestrictions(['--script-only-actions=GetClass'], env, yaml)
+        .scriptOnlyActions,
+      [parseScriptOnlyEntry('GetClass', '--script-only-actions')],
+    );
+    assert.deepEqual(readAccessRestrictions([], env, yaml).scriptOnlyActions, [
+      parseScriptOnlyEntry('GetProgram', 'MCP_SCRIPT_ONLY_ACTIONS'),
+    ]);
+  });
+
+  it('script-only absent when not given', () => {
+    assert.equal(
+      'scriptOnlyActions' in readAccessRestrictions([], {}, null),
+      false,
+    );
+    assert.equal(
+      'scriptOnlyActions' in
+        readAccessRestrictions(
+          [],
+          {},
+          { restrictions: { 'script-only-actions': [] } },
+        ),
+      false,
+    );
+  });
+
+  it('a malformed script-only entry names its form', () => {
+    refusesNaming(
+      () =>
+        readAccessRestrictions([], { MCP_SCRIPT_ONLY_ACTIONS: 'Get**' }, null),
+      'MCP_SCRIPT_ONLY_ACTIONS',
+    );
+  });
+
+  it('an exact RunScript stops the start', () => {
+    refusesNaming(
+      () =>
+        readAccessRestrictions(['--script-only-actions=RunScript'], {}, null),
+      '--script-only-actions',
+      'hide them with --deny-actions',
+    );
+  });
+
+  it('the row follows the deny row', () => {
+    assert.equal(
+      ACCESS_RESTRICTION_ROWS.indexOf(SCRIPT_ONLY_ACTIONS_ROW),
+      ACCESS_RESTRICTION_ROWS.indexOf(DENY_ACTIONS_ROW) + 1,
     );
   });
 });

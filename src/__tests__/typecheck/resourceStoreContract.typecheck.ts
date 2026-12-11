@@ -7,6 +7,10 @@
  * runtime guard does. A reference with `name: undefined` (the
  * `exactOptionalPropertyTypes` form) is accepted too. Nothing runs here: it
  * is not a test file, and the runner never loads it.
+ *
+ * An older store whose own reference type already had a `name` or
+ * `description` of another type does not compile any more: the embedder
+ * guide's 26.6.0 migration note asks it to rename that field.
  */
 import type {
   IResourceStore,

@@ -672,11 +672,12 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - The bound of one resource covers the UTF-8 bytes of its text, name and description together (`resourceContentBytes`). `bytes` in a reference stays the text's size.
 
 **Migrating — hosts and embedders**
-- **A store of your own** needs no change: the fields are optional and the interface has no new method. Its resources list unnamed.
+- **A store of your own** needs no change in the common case: the fields are optional and the interface has no new method. Its resources list unnamed.
+- **A store whose reference type already has a `name` or `description` field of another type** (a number, an object, a required field of another meaning) no longer compiles against the new optional `name?: string` and `description?: string`: rename that field in your type, or give it the meaning and type of the new one.
 - **To keep names,** store `name` and `description` from the input and answer them in `write`, `read` and `list`, each only when present.
 - **A store calling `resourceInputProblem`** now also refuses a `name` or `description` that is not printable text (`outside-domain`), and counts both in the bound (`too-large`). Its words (`RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS`) and `resourceTooLargeWords` name the new rule.
 - **Code reading `ResourceReference`** sees two optional fields.
-- **New exports:** `isPrintableResourceText`, `isAbsentOrPrintable`, `namesOf`, `resourceContentBytes` and `RESOURCE_NAME_WORDS` (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`). Printable means at least one visible character and no control character, line or paragraph separator or bidi control.
+- **New exports:** `isPrintableResourceText`, `isAbsentOrPrintable`, `namesOf`, `resourceContentBytes` and `RESOURCE_NAME_WORDS` (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`). Printable means at least one visible character (not only white space, zero-width, format, variation-selector or other default-ignorable characters) and no control character, line or paragraph separator, bidi mark or bidi control.
 
 **Migrating — scripts**
 - **`ListResources` entries no longer carry `mime_type`.** Read it with `ReadResource`.

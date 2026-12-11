@@ -110,6 +110,30 @@ export async function until(done: () => boolean, turns = 2000): Promise<void> {
   throw new Error('the condition never held');
 }
 
+/**
+ * Turns of the event loop until `done()` holds or `pending` settles
+ * (`until`), a handler attached to `pending` at once: its rejection is
+ * thrown here as it is, never left unhandled while the case waits. Answers
+ * `pending`'s value when it settled first.
+ */
+export async function untilOrSettled<T>(
+  pending: Promise<T>,
+  done: () => boolean,
+): Promise<{ readonly value: T } | undefined> {
+  let outcome: { value: T } | { error: unknown } | undefined;
+  pending.then(
+    (value) => {
+      outcome = { value };
+    },
+    (error: unknown) => {
+      outcome = { error };
+    },
+  );
+  await until(() => outcome !== undefined || done());
+  if (outcome !== undefined && 'error' in outcome) throw outcome.error;
+  return outcome;
+}
+
 /** `count` turns of the event loop (no clock). */
 export async function turns(count = 20): Promise<void> {
   for (let i = 0; i < count; i += 1) {
@@ -832,7 +856,7 @@ export async function answerInRun(
 ): Promise<CallAnswer> {
   const at = runner.children.length;
   const started = start();
-  await until(() => runner.children.length === at + 1);
+  await untilOrSettled(started, () => runner.children.length === at + 1);
   const child = runner.children[at];
   if (child === undefined) throw new Error('no run started');
   child.ready();

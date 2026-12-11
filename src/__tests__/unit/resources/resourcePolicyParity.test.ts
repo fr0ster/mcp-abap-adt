@@ -36,7 +36,12 @@ import { noopLogger } from '../../../lib/handlerLogger';
 import { fullToolSet, registryOf, restrictedStart } from '../../../lib/toolSet';
 import { McpSession } from '../../integration/helpers/testers/hardMode';
 import { clientOf } from '../backgroundRuns/harness';
-import { sapConnection, stand, until } from '../scriptRuns/runHarness';
+import {
+  sapConnection,
+  stand,
+  until,
+  untilOrSettled,
+} from '../scriptRuns/runHarness';
 
 afterEach(resetProcessLatchForTests);
 
@@ -183,11 +188,9 @@ async function offersScriptUri(
       script_uri: written.uri,
       wait: false,
     });
-    let answered: McpResult | undefined;
-    void start.then((answer) => {
-      answered = answer;
-    });
-    await until(() => answered !== undefined || s.runner.children.length === 1);
+    const answered = (
+      await untilOrSettled(start, () => s.runner.children.length === 1)
+    )?.value;
     const child = s.runner.children[0];
     if (child === undefined) {
       assert.ok(

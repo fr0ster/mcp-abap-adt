@@ -5214,9 +5214,11 @@
       "list resources",
       "resource URI",
       "saved scripts",
-      "checkpoints"
+      "checkpoints",
+      "resource name",
+      "resource description"
     ],
-    "semantic": "List the resources of this session and the server's global saved scripts and checkpoints, with their URIs."
+    "semantic": "List the resources of this session and the server's global ones with their URIs, names and descriptions."
   },
   "DiscardResource": {
     "keywords": [
@@ -5237,9 +5239,10 @@
       "resource URI",
       "save text",
       "save script",
-      "checkpoint"
+      "checkpoint",
+      "named resource"
     ],
-    "semantic": "Save text such as a script, transfer payload or checkpoint and receive its resource URI."
+    "semantic": "Save text such as a script, transfer payload or checkpoint, with an optional name and description, and receive its resource URI."
   },
   "WriteScript": {
     "keywords": [
@@ -5247,8 +5250,9 @@
       "save script",
       "script URI",
       "reuse script",
-      "QuickJS script"
+      "QuickJS script",
+      "named resource"
     ],
-    "semantic": "Save a QuickJS script once and receive the URI that runs it again with other arguments."
+    "semantic": "Save a QuickJS script once, with an optional name and description, and receive the URI that runs it again with other arguments."
   }
 }

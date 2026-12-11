@@ -20,20 +20,22 @@ export interface ScriptOnlyCounts {
   readonly ceiling: number | undefined;
 }
 
-/**
- * The call of 26.5 and before: `unmatched` is the deny list's unmatched
- * entries. Kept so that call compiles and answers as it did.
- */
-export function accessStartLine(
-  restrictions: AccessRestrictions,
-  unmatched: readonly string[],
-  tree: boolean,
-): string;
 export function accessStartLine(
   restrictions: AccessRestrictions,
   unmatched: UnmatchedEntries,
   tree: boolean,
   scriptOnly?: ScriptOnlyCounts,
+): string;
+/**
+ * The call of 26.5 and before: `unmatched` is the deny list's unmatched
+ * entries. Kept so that call compiles and answers as it did; declared last,
+ * so the types inferred from the function (`Parameters<typeof
+ * accessStartLine>`) are still that call's.
+ */
+export function accessStartLine(
+  restrictions: AccessRestrictions,
+  unmatched: readonly string[],
+  tree: boolean,
 ): string;
 export function accessStartLine(
   restrictions: AccessRestrictions,

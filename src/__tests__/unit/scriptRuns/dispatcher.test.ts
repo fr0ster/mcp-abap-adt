@@ -1040,3 +1040,79 @@ describe('a late lease', () => {
     }
   });
 });
+
+/**
+ * The bound counts opens in flight: calls that arrive while a connection
+ * is being opened never open past the run's bound; at the bound they take
+ * an idle connection holding a lock, and a failed open frees its place.
+ */
+describe("the pool's bound", () => {
+  /** A pool of bound 2 whose first connection holds a lock and is idle. */
+  async function lockedFirst(next: () => Promise<IAbapConnection>) {
+    let opens = 0;
+    const first = fakeConnectionFor('first');
+    const pool = runConnectionPool({
+      open: () => {
+        opens += 1;
+        return opens === 1 ? Promise.resolve(first) : next();
+      },
+      runState: runState(),
+      parallelCalls: 2,
+      systemType: undefined,
+      kindRequired: false,
+    });
+    await pool.connect();
+    const locker = pool.lease(undefined);
+    assert.equal(await locker.take(new AbortController().signal), first);
+    locker.heldLocks.hold('H1');
+    locker.release();
+    return { pool, first, opens: () => opens };
+  }
+
+  it('two calls at once behind an idle locked connection open one new connection: opens equal the bound', async () => {
+    const opening = deferred<IAbapConnection>();
+    const { pool, first, opens } = await lockedFirst(() => opening.promise);
+    const one = pool.lease(undefined);
+    const two = pool.lease(undefined);
+    const signal = new AbortController().signal;
+    const fresh = fakeConnectionFor('second');
+    // Both at once, the first one's open still in flight; the open settles
+    // whatever is asserted, so no take is left waiting on this case.
+    const taking = [one.take(signal), two.take(signal)];
+    try {
+      await turns();
+      // The bound is reached with the open in flight: one open, no more.
+      assert.equal(opens(), 2);
+    } finally {
+      opening.resolve(fresh);
+    }
+    const [gotOne, gotTwo] = await Promise.all(taking);
+    // The second took the idle locked connection.
+    assert.equal(gotOne, fresh);
+    assert.equal(gotTwo, first);
+    assert.equal(opens(), 2);
+    one.release();
+    two.release();
+  });
+
+  it('a failed open frees its place: the next call opens', async () => {
+    const results = [
+      () => Promise.reject(new Error('the source refused')),
+      () => Promise.resolve(fakeConnectionFor('second')),
+    ];
+    const { pool, first, opens } = await lockedFirst(() => {
+      const result = results.shift();
+      assert.ok(result !== undefined);
+      return result();
+    });
+    const signal = new AbortController().signal;
+    const failed = pool.lease(undefined);
+    await assert.rejects(failed.take(signal), /the source refused/);
+    failed.release();
+    const next = pool.lease(undefined);
+    const got = await next.take(signal);
+    assert.notEqual(got, first);
+    assert.equal(opens(), 3);
+    next.release();
+  });
+});

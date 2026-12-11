@@ -302,9 +302,10 @@ export interface RunConnectionPool {
 /**
  * The run's connection pool (spec "Connections"), taken as an instance's
  * connection is (`getConnection`, spec §5.6) — one implementation for every
- * run context. A call takes an idle connection (one holding no lock first),
- * else opens one through `open()`, as a replacement is opened: at most one
- * per call in flight, so no more than the run's bound. A call routed by a
+ * run context. A call takes an idle connection holding no lock, else opens
+ * one through `open()`, as a replacement is opened, while the pool and the
+ * opens in flight stay under the run's bound; at the bound it takes an idle
+ * connection holding a lock, else the next one given back. A call routed by a
  * lock handle runs on that lock's connection only, waiting while another
  * call has it. `kindRequired` (the server's) refuses `system_type_required`
  * before anything is opened when no kind is stated; without it (the
@@ -331,11 +332,32 @@ export function runConnectionPool(options: {
     pool.push(entry);
     return entry;
   };
-  /** `entry` back to the pool: to the first call waiting for it, else idle. */
+  /** Opens in flight: each holds its place against the bound. */
+  let opening = 0;
+  /** Calls under no lock handle waiting for any connection, at the bound. */
+  const anyWaiting: Array<(entry: PooledConnection) => void> = [];
+  /**
+   * `entry` back to the pool: to the first call routed to it, else to the
+   * first call waiting for any connection, else idle.
+   */
   const giveBack = (entry: PooledConnection) => {
     const next = entry.waiting.shift();
-    if (next !== undefined) next();
+    if (next !== undefined) {
+      next();
+      return;
+    }
+    const any = anyWaiting.shift();
+    if (any !== undefined) any(entry);
     else entry.busy = false;
+  };
+  /** A new pooled connection, its open counted against the bound until it settles. */
+  const opened = async (): Promise<PooledConnection> => {
+    opening += 1;
+    try {
+      return pooled(await open(), true);
+    } finally {
+      opening -= 1;
+    }
   };
   /** `entry` for a call routed to it: at once when idle, else in its turn. */
   const turnOf = (entry: PooledConnection, signal: AbortSignal) => {
@@ -362,7 +384,7 @@ export function runConnectionPool(options: {
    * else a new one, within the bound; only at the bound, an idle one that
    * holds a lock — so a locked session waits for its own calls first.
    */
-  const anyIdle = async (): Promise<PooledConnection> => {
+  const anyIdle = async (signal: AbortSignal): Promise<PooledConnection> => {
     const taken = (entry: PooledConnection) => {
       entry.busy = true;
       return entry;
@@ -371,10 +393,23 @@ export function runConnectionPool(options: {
       (entry) => !entry.busy && entry.heldLocks.count() === 0,
     );
     if (free !== undefined) return taken(free);
-    if (pool.length < options.parallelCalls) return pooled(await open(), true);
+    if (pool.length + opening < options.parallelCalls) return opened();
     const locked = pool.find((entry) => !entry.busy);
     if (locked !== undefined) return taken(locked);
-    return pooled(await open(), true);
+    // At the bound with every connection leased: the next one given back.
+    return new Promise<PooledConnection>((resolve, reject) => {
+      const onAbort = () => {
+        const at = anyWaiting.indexOf(turn);
+        if (at >= 0) anyWaiting.splice(at, 1);
+        reject(new RequestAbortedError());
+      };
+      const turn = (entry: PooledConnection) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(entry);
+      };
+      anyWaiting.push(turn);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
   };
   return {
     connect: async () => {
@@ -392,7 +427,7 @@ export function runConnectionPool(options: {
       let returned = false;
       const lease = (signal: AbortSignal) => {
         leasing ??= (
-          routed !== undefined ? turnOf(routed, signal) : anyIdle()
+          routed !== undefined ? turnOf(routed, signal) : anyIdle(signal)
         ).then((entry) => {
           if (returned) {
             // The call answered while its lease was pending: the
@@ -403,9 +438,6 @@ export function runConnectionPool(options: {
           leased = entry;
           return entry;
         });
-        // Its refusal reaches every take that waits on it; one that nobody
-        // waits on any more (the call answered) is not left unhandled.
-        leasing.catch(() => undefined);
         return leasing;
       };
       return {

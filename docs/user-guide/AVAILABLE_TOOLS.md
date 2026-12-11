@@ -1952,11 +1952,11 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getsourcepart-read-only-source"></a>
 #### GetSourcePart (Read-Only / Source)
-**Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view.
+**Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view. An event handler that crosses an include is read through its includes, in reading order, when the call reads the active version of a whole element.
 
 **Source:** `src/handlers/source/readonly/handleGetSourcePart.ts`
 
-**Structured answer:** `data.object`, `version`, `parts` and `errors` retain the root and per-target results. Pass an outline's exact ref or address (one per target); each part contains `target_index` (zero-based), address, include, inclusive one-based absolute bounds, text, whole-include line count and SHA-256 hash, sharing information and optional ETag. Relative `start_line`/`end_line` are separate from absolute bounds. Per-target errors preserve indices; failures do not produce synthetic parts.
+**Structured answer:** `data.object`, `version`, `parts` and `errors` retain the root and per-target results. Pass an outline's exact ref or address (one per target); each entry carries `target_index` (zero-based) and a `kind`. A `part` entry has address, `include`, inclusive one-based absolute bounds, `text`, `line_count` (the element's lines, not the include's), `source_hash` (SHA-256), `shares`, optional `etag` and optional `header`. An `expanded` entry has `address`, `header`, `complete` and `segments`. Relative `start_line`/`end_line` are separate from absolute bounds. Per-target errors preserve indices; failures do not produce synthetic parts. An `expanded` entry is a handler crossing `INCLUDE`, read on the active version with no line range; each segment is of kind `source` or `gap`.
 
 **Parameters:**
 - `end_line` (integer, optional) - Inclusive last element-relative line.
@@ -6505,4 +6505,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-11*

@@ -177,7 +177,36 @@ export const LocatedSourcePart = SourcePart.extend({
   line_count: Count,
   etag: z.string().optional(),
   ...RelativeRange,
+  header: z.string().optional(),
   target_index: Count,
+});
+const GapFields = {
+  kind: z.literal('gap'),
+  include: z.string(),
+  line: Line,
+  name: z.string(),
+};
+/** One piece of an expanded handler: lines of one source, or an `INCLUDE` not followed. */
+export const ExpandedSegment = z.union([
+  z.object({
+    kind: z.literal('source'),
+    include: z.string(),
+    first_line: Line,
+    last_line: Line,
+    text: z.string(),
+    etag: z.string().optional(),
+  }),
+  z.object({ ...GapFields, reason: z.literal('sap'), error: ItemError }),
+  z.object({ ...GapFields, reason: z.literal('not_resolvable') }),
+]);
+/** A handler that crosses `INCLUDE`, read as ABAP assembles it. */
+export const ExpandedSourcePart = z.object({
+  kind: z.literal('expanded'),
+  target_index: Count,
+  address: FullAddressSchema,
+  header: z.string(),
+  complete: z.boolean(),
+  segments: z.array(ExpandedSegment),
 });
 export const GetSourcePartSchema = answerEnvelope(
   z.discriminatedUnion('kind', [
@@ -186,7 +215,9 @@ export const GetSourcePartSchema = answerEnvelope(
         object: ObjectRecord.extend({ object_type: z.enum(SOURCE_PART_TYPES) }),
         version: Version,
         function_group: z.string().optional(),
-        parts: z.array(LocatedSourcePart),
+        parts: z.array(
+          z.discriminatedUnion('kind', [LocatedSourcePart, ExpandedSourcePart]),
+        ),
         errors: z.array(ItemError),
       }),
     ),

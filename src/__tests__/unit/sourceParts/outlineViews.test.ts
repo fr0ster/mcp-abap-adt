@@ -203,10 +203,41 @@ describe('GetObjectOutline: view parts', () => {
       ),
       [1, 2],
     );
-    // The abbreviated handler name: informational.
+    // The abbreviated handler name (adt-code-analyzer 0.2.0): a readable part,
+    // with a ref and no informational.
+    const [abbreviated] = byName('AT ... VALUE ... P_A');
+    assert.ok(typeof abbreviated.ref === 'string');
+    assert.equal('informational' in abbreviated, false);
+  });
+
+  it('the measured report outline: its abbreviated handlers are parts with a ref', async () => {
+    const connection = world({
+      programOutline: fixture('report-events-outline.xml'),
+    });
+    const answer = await outline(connection, {
+      ...PROG,
+      view: 'parts',
+      element_types: ['PROG/PE'],
+    });
+    assert.equal(answer.isError, false);
+    const byName = (name: string) =>
+      answer.payload.elements.filter(
+        (each: { name: string }) => each.name === name,
+      );
+    for (const name of [
+      'AT ... VALUE ... P_A',
+      'AT ... RADIOBUTTON... G1',
+      'TOP-OF-PAGE DURING LINE-SELECT',
+    ]) {
+      const found = byName(name);
+      assert.equal(found.length, 1, name);
+      assert.ok(typeof found[0].ref === 'string', name);
+      assert.equal('informational' in found[0], false, name);
+    }
+    const [command] = byName('AT USER-COMMAND');
     assert.equal(
-      byName('AT ... VALUE ... P_A')[0].informational,
-      'abbreviated_name',
+      command.address.include,
+      '/sap/bc/adt/programs/includes/zprobe_evt_abbr_i3/source/main',
     );
   });
 

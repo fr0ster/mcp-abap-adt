@@ -31,8 +31,11 @@ anything is sent (`not_served_on_legacy`).
    `parent` narrow the parts view.
 3. **Part.** `GetSourcePart` takes `targets`, each an `address` the parts view
    answered or its `ref`, and answers each element's whole lines as SAP holds
-   them, with `first_line`, `last_line`, `line_count`, `shares` and the
-   include's `source_hash` and `etag`. With one target, `start_line` and
+   them, with `first_line`, `last_line`, `line_count` (the element's lines),
+   `shares` and the include's `source_hash` and `etag`. On the active version,
+   with no range given, a handler holding an `INCLUDE` is answered as an
+   `expanded` entry instead: `address`, `header`, `complete` and `segments`
+   (otherwise it stays `crosses_include`, see below). With one target, `start_line` and
    `end_line` (counted from the element's first line) answer a range inside
    it.
 
@@ -123,7 +126,15 @@ payloads are listed in the design. The usual ones:
   and use its new addresses.
 - `not_readable`: the element is informational — data, types, a local
   interface method (read with its interface's definition), a local class's
-  event, an abbreviated handler name. Read the include's lines instead.
+  event. Read the include's lines instead.
+- `crosses_include`: the handler holds an `INCLUDE`. On the active version,
+  with no line range, `GetSourcePart` answers it as an `expanded` entry
+  instead: its `segments` in reading order, each lines of one include or a
+  gap where an include could not be read (`complete` is then `false`). It is
+  refused for a version other than active, a line range, or a replacement
+  analyzer without `expand`. To change such a handler, write each include's own
+  lines through `UpdateSourcePart` on that include; an expanded handler is not
+  one range to write.
 - `event_count_mismatch`: the outline and the include count that event's
   handlers differently; read the outline again.
 - `shares: "line"` or `"statement"` on a part: its lines also hold another

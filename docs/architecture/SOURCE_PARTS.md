@@ -205,7 +205,11 @@ and their implementations share its one include; two delivered function groups):
   `include:contextRef`; nothing here uses it.)
 - **An abbreviated event name**: `AT SELECTION-SCREEN ON VALUE-REQUEST FOR CHABASNM.` is listed as
   `AT ... VALUE ... CHABASNM` (its link carries the same name); `AT SELECTION-SCREEN OUTPUT` is
-  listed in full. The other abbreviated forms are not measured.
+  listed in full. The other abbreviated forms were measured on premise on 2026-12-11; their
+  table and the matching rule are in the "Abbreviated handler names" of
+  [`@mcp-abap-adt/adt-code-analyzer`'s README](https://www.npmjs.com/package/@mcp-abap-adt/adt-code-analyzer),
+  not repeated here. A name the rules match to no statement is refused `event_not_found`; one
+  that also fits another outline name of the include, `abbreviation_ambiguous`.
 
 **The navigation handler, read on premise (2026-11-29).** The request runs in
 `CL_SEDI_ADT_RES_NAVIGATION=>POST` (found through the dump's call stack: `CL_REST_ROUTER` →
@@ -386,7 +390,7 @@ when a target of the call needs it; nothing else is requested.
 | a local class's event (`PLE`) | no, informational: declared in its class's definition | no |
 | event handler (`PE`) | yes, `implementation`, by occurrence | no |
 | function module (`FUGR/FF`) | yes, its whole source | no (its interface is its own read) |
-| data, types, constants, parameters, includes, the text pool, an abbreviated handler name | no, informational | no |
+| data, types, constants, parameters, includes, the text pool | no, informational | no |
 
 **Which part targets need what** (a part read):
 
@@ -409,7 +413,36 @@ when a target of the call needs it; nothing else is requested.
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
 | `resolve` | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
 | `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class side's first answer is not that side (`DEFINITION` or `IMPLEMENTATION`): a second envelope with those navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request |
+| `expand` | the analyzer's, after `part` refused a target `crosses_include` (§4.6) |
 | `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
+
+### 4.6 The expanded read of a handler
+
+`part` refuses a handler that holds an `INCLUDE` (`crosses_include`): a part is one range of one
+include, and a write needs exactly that. `GetSourcePart` (and compact `HandlerGetPartial`) reads
+such a target through the analyzer's `expand` instead, when all of these hold: the version is
+active, no `start_line` / `end_line` is given, and the analyzer has `expand` (a replacement
+analyzer may lack it). Its entry is `kind: 'expanded'`: the target's `address`, its `header`
+(the handler's identity name), `complete`, and `segments` in reading order. A segment is a
+source (`include`, `first_line`, `last_line`, `text`, `etag?`: lines of one include) or a gap
+(`include`, `line`, `name` of the `INCLUDE` statement not followed, with `reason` `sap`, carrying
+SAP's error as every SAP failure is rendered, or `not_resolvable`); any gap makes `complete`
+`false`. The requests are the analyzer's (its README, table of calls): the outline when a target
+needs it, then one source `GET` per include not yet read, and no navigation.
+
+A call-level refusal of `expand` goes to each crossing target; the other targets keep their
+parts. An exception from `expand` is a defect, not a SAP answer: it ends the whole call, as any
+analyzer exception does (a throw from `part` too). A target stays `crosses_include` when the
+version is other than active, a range is given, or the analyzer has no `expand`.
+`UpdateSourcePart` calls no analyzer: it takes an include, a hash and edits. An expanded handler is
+not one range to write; to change it, write each include's own lines through `UpdateSourcePart`
+on that include.
+
+The limitations of `expand`, and its note on cycles beside them, are in the analyzer's README,
+"Limitations of `expand`", and hold here unchanged.
+
+**Cost.** A crossing target costs `part`'s requests and then `expand`'s, since `expand` repeats the
+outline and source reads for an address target. A `ref` target reads no outline.
 
 **A partial update** (`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: its
 requests are the lock, the base read(s), the write, the read back and the unlock of §7.3.
@@ -467,7 +500,9 @@ SAP lists each handler as its own entry, the same name and link each time (§2, 
 handler's address adds its `occurrence`, its place among that event's handlers in the include,
 so two handlers never share an address; the scanner's count must equal the outline's, else every
 handler of that event in that include is refused. A handler whose outline name is abbreviated
-(`...`, §2) is informational until SAP's abbreviations are measured.
+(`...`, §2) is a part like any other: the scanner matches the name to the statement by the
+analyzer's rules, and the part's `header` is the handler's identity name (upper case, blanks
+collapsed), while the address and the `ref` keep SAP's name.
 
 **An address is unique, or there is none.** When two outline entries would have the same full
 address, all of them are marked informational with `duplicate_address`, listed without an
@@ -625,7 +660,8 @@ another candidate:
   Anything else is refused: an opener not permitted where it stands (a `FORM` inside a `METHOD`,
   a `CLASS` inside a `CLASS`) is `bad_nesting`; a terminator that closes no open block, or the
   wrong one (`ENDFORM` while a `METHOD` is open) is `unbalanced`. For an event, an `INCLUDE`
-  statement before its end is a cross-include construct (`crosses_include`).
+  statement before its end is a cross-include construct (`crosses_include`) for `part`; the
+  read tool may expand it (§4.6).
 
 - **End.** No end before the include's end is `no_end`. A form, module, class, method or interface
   never ends at the include's end.
@@ -1068,7 +1104,7 @@ The existing whole reads stay as they are: same tools, same default answers.
 |---|---|---|
 | every source read (`GetClass`, `GetProgram`, `GetInclude`, …) | read-only | `part: "size"` added (below); no text |
 | `GetObjectOutline` | read-only | §6 |
-| `GetSourcePart` (new) | read-only | one or several element addresses (§5.0), or a line range inside one (§5.5); answers each element's lines, its absolute range, the include and its `source_hash`, and whether it shares a line |
+| `GetSourcePart` (new) | read-only | one or several element addresses (§5.0), or a line range inside one (§5.5); answers a `part` entry (the element's lines, `line_count` of the element, its absolute range, the include, its `source_hash`, whether it shares a line) or, for a handler crossing `INCLUDE`, an `expanded` entry (`address`, `header`, `complete`, `segments`) |
 | `UpdateSourcePart` (new in 26.1.0) | write | unified diffs of a part or of its include, applied under the object's lock; answers each edit's new lines and the `source_hash` of the include read back (§7) |
 
 **What `part: "size"` measures.** The size of exactly the source that tool's whole read answers,

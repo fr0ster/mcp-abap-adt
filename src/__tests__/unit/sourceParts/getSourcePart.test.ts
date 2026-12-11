@@ -6,14 +6,26 @@
  * `range_needs_one_target`, a stated legacy system, a non-ABAP kind (the
  * schema). A range inside the second of two handlers; `range_outside`; one
  * target's refusal beside the others' answers; the embedder's analyzer
- * through `HandlerExporter`, the shipped one not built.
+ * through `HandlerExporter`, the shipped one not built. A report's event
+ * handlers: `header`, and a handler crossing INCLUDE read through `expand`.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type * as z from 'zod';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerEntry, ToolArgs } from '../../../lib/handlers/interfaces';
-import type { CodeAnalyzer } from '../../../lib/sourceParts/types';
+import { failedEntry } from '../../../lib/sourceParts/answers';
+import type {
+  CodeAnalyzer,
+  ExpandedPart,
+  FullAddress,
+  Located,
+  LocatedPart,
+  Segment,
+  SourceObject,
+  Target,
+} from '../../../lib/sourceParts/types';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
@@ -318,5 +330,513 @@ describe("GetSourcePart: the embedder's analyzer", () => {
       [{ type: 'PROG/P', name: 'ZPROG' }, [{ ref: 'r' }]],
     ]);
     assert.deepStrictEqual(connection.requests, []);
+  });
+});
+
+/*
+ * A report's event handlers (adt-code-analyzer 0.2.0, #352, #353): the
+ * analyzer injected, its answers built from the measured `report-events`
+ * fixtures. A handler's part carries its `header`; a handler `part` refuses
+ * `crosses_include` is read through `expand` when the call is in the active
+ * version, gives no range and the analyzer has `expand`.
+ */
+const REPORT = '/sap/bc/adt/programs/programs/zprobe_evt_abbr/source/main';
+const I1 = '/sap/bc/adt/programs/includes/zprobe_evt_abbr_i1/source/main';
+const I2 = '/sap/bc/adt/programs/includes/zprobe_evt_abbr_i2/source/main';
+const I3 = '/sap/bc/adt/programs/includes/zprobe_evt_abbr_i3/source/main';
+const REPORT_FILE = 'report-events.abap.txt';
+const REPORT_ARGS = { object_type: 'PROG/P', object_name: 'zprobe_evt_abbr' };
+
+function handler(name: string): FullAddress {
+  return {
+    include: REPORT,
+    type: 'PROG/PE',
+    name,
+    scope: [],
+    side: 'implementation',
+  };
+}
+
+const VALUE_REQUEST = handler('AT ... VALUE ... P_A');
+const SELECTION = handler('AT SELECTION-SCREEN');
+const START = handler('START-OF-SELECTION');
+const END = handler('END-OF-SELECTION');
+
+/** A handler located in the report, as `part` answers it. */
+function located(
+  address: FullAddress,
+  first: number,
+  last: number,
+  header: string,
+): Located<LocatedPart> {
+  return {
+    kind: 'ok',
+    value: {
+      address,
+      include: REPORT,
+      text: fixture(REPORT_FILE),
+      etag: 'etag-report',
+      firstLine: first,
+      lastLine: last,
+      shares: 'none',
+      header,
+    },
+  };
+}
+
+function crossing(address: FullAddress, line: number): Located<LocatedPart> {
+  return {
+    kind: 'refusal',
+    refusal: {
+      code: 'crosses_include',
+      message: 'the handler crosses an INCLUDE',
+      address,
+      line,
+    },
+  };
+}
+
+function source(
+  include: string,
+  file: string,
+  first: number,
+  last: number,
+): Segment {
+  return {
+    kind: 'source',
+    include,
+    etag: `etag-${file}`,
+    firstLine: first,
+    lastLine: last,
+    text: lines(file, first, last),
+  };
+}
+
+/** `AT SELECTION-SCREEN` across `…_I1` and, inside it, `…_I2`. */
+const SELECTION_EXPANDED: ExpandedPart = {
+  address: SELECTION,
+  header: 'AT SELECTION-SCREEN',
+  segments: [
+    source(REPORT, REPORT_FILE, 29, 31),
+    source(I1, 'report-events-i1.abap.txt', 1, 2),
+    source(I2, 'report-events-i2.abap.txt', 1, 1),
+    source(I1, 'report-events-i1.abap.txt', 3, 3),
+    source(REPORT, REPORT_FILE, 32, 32),
+  ],
+  complete: true,
+};
+
+const SAP_ERROR = {
+  origin: 'refusal',
+  message: 'the include is not there',
+  adtType: 'ExceptionResourceNotFound',
+} as const;
+
+/** `START-OF-SELECTION` whose `…_I3` SAP refused: a `sap` gap. */
+const START_WITH_GAP: ExpandedPart = {
+  address: START,
+  header: 'START-OF-SELECTION',
+  segments: [
+    source(REPORT, REPORT_FILE, 33, 35),
+    {
+      kind: 'gap',
+      include: REPORT,
+      line: 35,
+      name: 'ZPROBE_EVT_ABBR_I3',
+      reason: 'sap',
+      error: SAP_ERROR,
+    },
+  ],
+  complete: false,
+};
+
+/** The segments as the answer carries them. */
+function segmentEntries(part: ExpandedPart) {
+  return part.segments.map((segment) =>
+    segment.kind === 'source'
+      ? {
+          kind: 'source',
+          include: segment.include,
+          first_line: segment.firstLine,
+          last_line: segment.lastLine,
+          text: segment.text,
+          ...(segment.etag === undefined ? {} : { etag: segment.etag }),
+        }
+      : {
+          kind: 'gap',
+          include: segment.include,
+          line: segment.line,
+          name: segment.name,
+          reason: segment.reason,
+        },
+  );
+}
+
+interface ReportAnalyzer {
+  analyzer: CodeAnalyzer;
+  /** The targets of each `expand` call. */
+  expanded: (readonly Target[])[];
+}
+
+/** An analyzer answering `parts` for the call's targets, and `expand` as given. */
+function reportAnalyzer(
+  parts: readonly Located<LocatedPart>[],
+  expand?: (
+    targets: readonly Target[],
+  ) => Promise<Located<readonly Located<ExpandedPart>[]>>,
+): ReportAnalyzer {
+  const expanded: (readonly Target[])[] = [];
+  const analyzer: CodeAnalyzer = {
+    outline: async () => {
+      throw new Error('not called');
+    },
+    resolve: async () => {
+      throw new Error('not called');
+    },
+    interfaces: async () => {
+      throw new Error('not called');
+    },
+    part: async () => ({ kind: 'ok', value: parts }),
+    ...(expand === undefined
+      ? {}
+      : {
+          expand: async (_object: SourceObject, targets: readonly Target[]) => {
+            expanded.push(targets);
+            return expand(targets);
+          },
+        }),
+  };
+  return { analyzer, expanded };
+}
+
+/** The served tool called with `analyzer`: its text and its structured answer. */
+async function callWith(
+  analyzer: CodeAnalyzer,
+  args: ToolArgs,
+  tool = 'GetSourcePart',
+) {
+  const served = servedEntries('onprem').get(tool);
+  assert.ok(served !== undefined, `${tool} is served`);
+  const connection = recordingConnection();
+  declareSystemKind(connection, 'onprem');
+  const answer = await served.call(
+    { connection, codeAnalyzer: () => analyzer },
+    args,
+  );
+  const structured =
+    tool === 'GetSourcePart'
+      ? await checkedAnswer(GetSourcePartSchema, answer)
+      : undefined;
+  const text = answer.content?.[0]?.text ?? 'null';
+  assert.deepStrictEqual(connection.requests, []);
+  return {
+    isError: answer.isError,
+    text,
+    payload: JSON.parse(text),
+    structured,
+    answer,
+  };
+}
+
+function structuredData(
+  structured: z.output<typeof GetSourcePartSchema> | undefined,
+) {
+  assert.ok(structured !== undefined);
+  assert.equal(structured.answer.kind, 'answer');
+  return structured.answer.data;
+}
+
+describe('GetSourcePart: report event handlers', () => {
+  it("a handler's part carries its header: the full event behind the abbreviated name", async () => {
+    const { analyzer, expanded } = reportAnalyzer(
+      [
+        located(
+          VALUE_REQUEST,
+          17,
+          18,
+          'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A',
+        ),
+      ],
+      async () => {
+        throw new Error('not called');
+      },
+    );
+    const answer = await callWith(analyzer, {
+      ...REPORT_ARGS,
+      targets: [{ address: { type: 'PROG/PE', name: 'AT ... VALUE ... P_A' } }],
+    });
+    assert.equal(answer.isError, false);
+    const [part] = answer.payload.parts;
+    assert.equal(part.kind, 'part');
+    assert.equal(part.header, 'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A');
+    assert.equal(part.text, lines(REPORT_FILE, 17, 18));
+    const [structured] = structuredData(answer.structured).parts;
+    assert.ok(structured?.kind === 'part');
+    assert.equal(
+      structured.header,
+      'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A',
+    );
+    assert.deepStrictEqual(expanded, []);
+  });
+
+  it('a handler crossing INCLUDE: the expanded entry, its segments in reading order, complete', async () => {
+    const { analyzer, expanded } = reportAnalyzer(
+      [crossing(SELECTION, 31)],
+      async () => ({
+        kind: 'ok',
+        value: [{ kind: 'ok', value: SELECTION_EXPANDED }],
+      }),
+    );
+    const answer = await callWith(analyzer, {
+      ...REPORT_ARGS,
+      targets: [{ ref: 'r-selection' }],
+    });
+    assert.equal(answer.isError, false);
+    assert.deepStrictEqual(expanded, [[{ ref: 'r-selection' }]]);
+    const segments = segmentEntries(SELECTION_EXPANDED);
+    assert.deepStrictEqual(answer.payload.parts, [
+      {
+        kind: 'expanded',
+        address: SELECTION,
+        header: 'AT SELECTION-SCREEN',
+        complete: true,
+        segments,
+      },
+    ]);
+    const data = structuredData(answer.structured);
+    assert.deepStrictEqual(data.parts, [
+      {
+        kind: 'expanded',
+        target_index: 0,
+        address: SELECTION,
+        header: 'AT SELECTION-SCREEN',
+        complete: true,
+        segments,
+      },
+    ]);
+    assert.deepStrictEqual(data.errors, []);
+  });
+
+  for (const [name, args, withExpand] of [
+    ['the inactive version', { version: 'inactive' }, true],
+    ['a given start_line', { start_line: 1 }, true],
+    ['a given end_line', { end_line: 2 }, true],
+    ['an analyzer without expand', {}, false],
+  ] as const) {
+    it(`${name}: still crosses_include, expand not called`, async () => {
+      const { analyzer, expanded } = reportAnalyzer(
+        [crossing(SELECTION, 31)],
+        withExpand
+          ? async () => ({
+              kind: 'ok',
+              value: [{ kind: 'ok', value: SELECTION_EXPANDED }],
+            })
+          : undefined,
+      );
+      const answer = await callWith(analyzer, {
+        ...REPORT_ARGS,
+        ...args,
+        targets: [{ ref: 'r-selection' }],
+      });
+      assert.equal(answer.isError, false);
+      assert.equal(answer.payload.parts[0].kind, 'refusal');
+      assert.equal(answer.payload.parts[0].code, 'crosses_include');
+      const data = structuredData(answer.structured);
+      assert.deepStrictEqual(data.parts, []);
+      assert.equal(data.errors[0]?.code, 'crosses_include');
+      assert.deepStrictEqual(expanded, []);
+    });
+  }
+
+  it('three targets, the middle one crossing: their order and target_index kept, expand asked for the middle one alone', async () => {
+    const { analyzer, expanded } = reportAnalyzer(
+      [
+        located(
+          VALUE_REQUEST,
+          17,
+          18,
+          'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A',
+        ),
+        crossing(SELECTION, 31),
+        located(END, 36, 37, 'END-OF-SELECTION'),
+      ],
+      async () => ({
+        kind: 'ok',
+        value: [{ kind: 'ok', value: SELECTION_EXPANDED }],
+      }),
+    );
+    const answer = await callWith(analyzer, {
+      ...REPORT_ARGS,
+      targets: [{ ref: 'r-value' }, { ref: 'r-selection' }, { ref: 'r-end' }],
+    });
+    assert.deepStrictEqual(expanded, [[{ ref: 'r-selection' }]]);
+    assert.deepStrictEqual(
+      answer.payload.parts.map(
+        (each: { kind: string; header: string }) =>
+          `${each.kind} ${each.header}`,
+      ),
+      [
+        'part AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A',
+        'expanded AT SELECTION-SCREEN',
+        'part END-OF-SELECTION',
+      ],
+    );
+    assert.deepStrictEqual(
+      structuredData(answer.structured).parts.map(
+        (each) => `${each.target_index} ${each.kind}`,
+      ),
+      ['0 part', '1 expanded', '2 part'],
+    );
+  });
+
+  it("expand refusing the target bad_nesting: that target's error entry", async () => {
+    const { analyzer } = reportAnalyzer(
+      [crossing(SELECTION, 31)],
+      async () => ({
+        kind: 'ok',
+        value: [
+          {
+            kind: 'refusal',
+            refusal: {
+              code: 'bad_nesting',
+              message: 'a block is badly nested',
+              address: SELECTION,
+              line: 2,
+              statement: 'ENDFORM',
+            },
+          },
+        ],
+      }),
+    );
+    const answer = await callWith(analyzer, {
+      ...REPORT_ARGS,
+      targets: [{ ref: 'r-selection' }],
+    });
+    assert.equal(answer.isError, false);
+    assert.equal(answer.payload.parts[0].kind, 'refusal');
+    assert.equal(answer.payload.parts[0].code, 'bad_nesting');
+    const data = structuredData(answer.structured);
+    assert.deepStrictEqual(data.parts, []);
+    assert.equal(data.errors.length, 1);
+    assert.equal(data.errors[0]?.code, 'bad_nesting');
+    assert.equal(data.errors[0]?.target_index, 0);
+  });
+
+  it("a sap gap: complete false, SAP's answer as the gap's error in both forms", async () => {
+    const { analyzer } = reportAnalyzer([crossing(START, 35)], async () => ({
+      kind: 'ok',
+      value: [{ kind: 'ok', value: START_WITH_GAP }],
+    }));
+    const answer = await callWith(analyzer, {
+      ...REPORT_ARGS,
+      targets: [{ ref: 'r-start' }],
+    });
+    const [part] = answer.payload.parts;
+    assert.equal(part.kind, 'expanded');
+    assert.equal(part.complete, false);
+    const gap = part.segments[1];
+    assert.equal(gap.kind, 'gap');
+    assert.deepStrictEqual(
+      [gap.include, gap.line, gap.name, gap.reason],
+      [REPORT, 35, 'ZPROBE_EVT_ABBR_I3', 'sap'],
+    );
+    // One rendering of a SAP failure in the text answer: a failed target's.
+    assert.deepStrictEqual(
+      gap.error,
+      failedEntry({ kind: 'sap', error: SAP_ERROR }),
+    );
+    assert.equal(gap.error.kind, 'sap');
+    assert.equal(gap.error.message, SAP_ERROR.message);
+    const [structured] = structuredData(answer.structured).parts;
+    assert.ok(structured?.kind === 'expanded');
+    assert.equal(structured.complete, false);
+    const structuredGap = structured.segments[1];
+    assert.ok(structuredGap?.kind === 'gap' && structuredGap.reason === 'sap');
+    assert.equal(structuredGap.error.code, SAP_ERROR.adtType);
+    assert.equal(structuredGap.error.message, SAP_ERROR.message);
+    assert.equal(structuredGap.error.target_index, 0);
+  });
+
+  it("expand refusing the whole call: each crossing target's error, the other target's part kept", async () => {
+    const { analyzer, expanded } = reportAnalyzer(
+      [
+        located(
+          VALUE_REQUEST,
+          17,
+          18,
+          'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A',
+        ),
+        crossing(SELECTION, 31),
+      ],
+      async () => ({
+        kind: 'refusal',
+        refusal: {
+          code: 'include_unknown',
+          message: 'the include is not one of the object',
+          include: I1,
+        },
+      }),
+    );
+    const answer = await callWith(analyzer, {
+      ...REPORT_ARGS,
+      targets: [{ ref: 'r-value' }, { ref: 'r-selection' }],
+    });
+    assert.equal(answer.isError, false);
+    assert.deepStrictEqual(expanded, [[{ ref: 'r-selection' }]]);
+    const [part, refused] = answer.payload.parts;
+    assert.equal(part.kind, 'part');
+    assert.equal(part.header, 'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A');
+    assert.equal(refused.kind, 'refusal');
+    assert.equal(refused.code, 'include_unknown');
+    assert.equal(refused.include, I1);
+    const data = structuredData(answer.structured);
+    assert.deepStrictEqual(
+      data.parts.map((each) => `${each.target_index} ${each.kind}`),
+      ['0 part'],
+    );
+    assert.equal(data.errors.length, 1);
+    assert.equal(data.errors[0]?.code, 'include_unknown');
+    assert.equal(data.errors[0]?.target_index, 1);
+  });
+
+  it('expand throwing: answered as a thrown part', async () => {
+    const thrown = new Error('the analyzer broke');
+    const expanding = reportAnalyzer([crossing(SELECTION, 31)], async () => {
+      throw thrown;
+    });
+    const parting: CodeAnalyzer = {
+      ...expanding.analyzer,
+      part: async () => {
+        throw thrown;
+      },
+    };
+    const byExpand = await callWith(expanding.analyzer, {
+      ...REPORT_ARGS,
+      targets: [{ ref: 'r-selection' }],
+    });
+    const byPart = await callWith(parting, {
+      ...REPORT_ARGS,
+      targets: [{ ref: 'r-selection' }],
+    });
+    assert.equal(byExpand.isError, true);
+    assert.deepStrictEqual(byExpand.answer, byPart.answer);
+  });
+
+  it('compact HandlerGetPartial with targets: the same expanded entry', async () => {
+    const expanding = () =>
+      reportAnalyzer([crossing(SELECTION, 31)], async () => ({
+        kind: 'ok',
+        value: [{ kind: 'ok', value: SELECTION_EXPANDED }],
+      })).analyzer;
+    const targets = [{ ref: 'r-selection' }];
+    const full = await callWith(expanding(), { ...REPORT_ARGS, targets });
+    const compact = await callWith(
+      expanding(),
+      { object_type: 'PROGRAM', object_name: 'zprobe_evt_abbr', targets },
+      'HandlerGetPartial',
+    );
+    assert.equal(compact.isError, false);
+    assert.equal(compact.payload.parts[0].kind, 'expanded');
+    assert.equal(compact.text, full.text);
   });
 });

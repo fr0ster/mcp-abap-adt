@@ -4,7 +4,11 @@
  * (`codeAnalyzerOf`, the requests of design §4.5's `part` row), or a line
  * range inside one. Each element answers its lines as SAP holds them, its
  * first and last line in the include, its line count, whether it shares a
- * line or a statement, and the include's `source_hash` and `etag`.
+ * line or a statement, and the include's `source_hash` and `etag`; a report
+ * event handler its `header`. A handler `part` refuses `crosses_include` is
+ * read through `expand` (the active version, no range, an analyzer with
+ * `expand`): its entry is `expanded`, the segments in reading order with
+ * their origins.
  *
  * Refused before any request: no target (`targets_empty`), a range with
  * more than one target (`range_needs_one_target`), a stated legacy system.
@@ -33,12 +37,16 @@ import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import { SOURCE_PART_SHAPE } from '../../../lib/sourceParts/schema';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import type {
+  CodeAnalyzer,
+  ExpandedPart,
   Located,
   LocatedPart,
+  SapAnswer,
   SourceObject,
   Target,
 } from '../../../lib/sourceParts/types';
 import {
+  type ExpandedSourcePart,
   GetSourcePartSchema,
   type ItemError,
   type LocatedSourcePart,
@@ -122,36 +130,148 @@ function partEntry(
     shares: part.shares,
     source_hash: sourceHash(part.text),
     ...(part.etag === undefined ? {} : { etag: part.etag }),
+    ...(part.header === undefined ? {} : { header: part.header }),
   };
+}
+
+/**
+ * A handler read across `INCLUDE`: its segments in reading order, each with
+ * its origin; a `sap` gap's `error` is SAP's answer as `gapError` renders it.
+ */
+function expandedEntry<E>(
+  part: ExpandedPart,
+  gapError: (failed: SapAnswer) => E,
+) {
+  return {
+    kind: 'expanded' as const,
+    address: { ...part.address, scope: [...part.address.scope] },
+    header: part.header,
+    complete: part.complete,
+    segments: part.segments.map((segment) => {
+      if (segment.kind === 'source') {
+        return {
+          kind: 'source' as const,
+          include: segment.include,
+          first_line: segment.firstLine,
+          last_line: segment.lastLine,
+          text: segment.text,
+          ...(segment.etag === undefined ? {} : { etag: segment.etag }),
+        };
+      }
+      const gap = {
+        kind: 'gap' as const,
+        include: segment.include,
+        line: segment.line,
+        name: segment.name,
+      };
+      return segment.reason === 'sap'
+        ? {
+            ...gap,
+            reason: 'sap' as const,
+            error: gapError({ kind: 'sap', error: segment.error }),
+          }
+        : { ...gap, reason: 'not_resolvable' as const };
+    }),
+  };
+}
+
+/** One target's read: `part`'s answer, or `expand`'s where it read the target. */
+type TargetRead =
+  | Located<LocatedPart>
+  | { kind: 'expanded'; value: ExpandedPart };
+
+/**
+ * `parts` with each target `part` refused `crosses_include` read through
+ * `expand` instead: only in the active version, with no range, and when the
+ * analyzer has `expand`. One `expand` call for all of them; its answers
+ * merged back by index, a refusal of the whole call being each one's.
+ */
+async function withExpansions(
+  analyzer: CodeAnalyzer,
+  object: SourceObject,
+  args: GetSourcePartArgs,
+  parts: readonly Located<LocatedPart>[],
+): Promise<readonly TargetRead[]> {
+  if (
+    (args.version ?? 'active') !== 'active' ||
+    args.start_line !== undefined ||
+    args.end_line !== undefined ||
+    analyzer.expand === undefined
+  )
+    return parts;
+  const crossing: [number, GetSourcePartArgs['targets'][number]][] = [];
+  for (const [index, located] of parts.entries()) {
+    const target = args.targets[index];
+    if (
+      target !== undefined &&
+      located.kind === 'refusal' &&
+      located.refusal.code === 'crosses_include'
+    )
+      crossing.push([index, target]);
+  }
+  if (crossing.length === 0) return parts;
+  const expanded = await analyzer.expand(
+    object,
+    crossing.map(([, target]) => targetOf(target)),
+    {},
+  );
+  const reads: TargetRead[] = [...parts];
+  for (const [position, [index]] of crossing.entries()) {
+    const answer = expanded.kind === 'ok' ? expanded.value[position] : expanded;
+    // The contract answers one entry per target; the check is for
+    // noUncheckedIndexedAccess.
+    if (answer === undefined) continue;
+    reads[index] =
+      answer.kind === 'ok' ? { kind: 'expanded', value: answer.value } : answer;
+  }
+  return reads;
 }
 
 /** The answer of a call whose targets the analyzer located. */
 function partsAnswer(
   args: GetSourcePartArgs,
   object: SourceObject,
-  parts: readonly Located<LocatedPart>[],
+  parts: readonly TargetRead[],
 ): McpResult {
   const range =
     args.start_line === undefined && args.end_line === undefined
       ? undefined
       : { start: args.start_line, end: args.end_line };
   const entries: AnswerObject[] = [];
-  const successes: z.infer<typeof LocatedSourcePart>[] = [];
+  const successes: (
+    | z.infer<typeof LocatedSourcePart>
+    | z.infer<typeof ExpandedSourcePart>
+  )[] = [];
   const errors: ItemError[] = [];
   const identity = sourceObjectRecord(object);
+  const errorTarget = (target_index: number) => ({
+    object_type: identity.object_type,
+    object_name: identity.object_name,
+    ...(identity.parent === null ? {} : { parent: identity.parent }),
+    target_index,
+  });
   for (const [target_index, located] of parts.entries()) {
+    if (located.kind === 'expanded') {
+      const expanded = located.value;
+      successes.push({
+        ...expandedEntry(expanded, (failed) =>
+          locatedError(failed, errorTarget(target_index)),
+        ),
+        target_index,
+      });
+      entries.push({
+        ...expandedEntry(expanded, failedEntry),
+        address: addressFields(expanded.address),
+      });
+      continue;
+    }
     if (located.kind !== 'ok') {
       entries.push(failedEntry(located));
       const target = args.targets[target_index];
       errors.push(
         locatedError(
           located,
-          {
-            object_type: identity.object_type,
-            object_name: identity.object_name,
-            ...(identity.parent === null ? {} : { parent: identity.parent }),
-            target_index,
-          },
+          errorTarget(target_index),
           target === undefined ? {} : target,
         ),
       );
@@ -236,11 +356,10 @@ async function readSourcePart(
   const object = sourceObjectOf(args);
   if (object instanceof Error) return return_error(object);
   try {
-    const located = await codeAnalyzerOf(context).part(
-      object,
-      args.targets.map(targetOf),
-      { version: args.version ?? 'active' },
-    );
+    const analyzer = codeAnalyzerOf(context);
+    const located = await analyzer.part(object, args.targets.map(targetOf), {
+      version: args.version ?? 'active',
+    });
     if (located.kind !== 'ok')
       return structuredLocatedFailure(located, {
         object_type: object.type,
@@ -249,7 +368,11 @@ async function readSourcePart(
           ? { parent: sourceObjectRecord(object).parent ?? undefined }
           : {}),
       });
-    return partsAnswer(args, object, located.value);
+    return partsAnswer(
+      args,
+      object,
+      await withExpansions(analyzer, object, args, located.value),
+    );
   } catch (thrown) {
     return answerThrown(thrown, ctx);
   }

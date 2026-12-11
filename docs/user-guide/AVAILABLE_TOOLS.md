@@ -1952,7 +1952,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getsourcepart-read-only-source"></a>
 #### GetSourcePart (Read-Only / Source)
-**Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view. An event handler that crosses an include is read through its includes, in reading order, on the active version, when no range is given.
+**Description:** [read-only] Reads selected ABAP source elements or ranges. Copy targets from the outline parts view. An event handler that crosses an include is read through its includes, in reading order, when the call reads the active version of a whole element.
 
 **Source:** `src/handlers/source/readonly/handleGetSourcePart.ts`
 

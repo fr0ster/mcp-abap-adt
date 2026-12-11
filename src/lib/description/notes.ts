@@ -64,7 +64,7 @@ export const outlineViews: Note = new Note(
 /** GetSourcePart: where to obtain its targets. */
 export const sourcePartTargets: Note = new Note(
   minted,
-  'Copy targets from the outline parts view. An event handler that crosses an include is read through its includes, in reading order, on the active version, when no range is given.',
+  'Copy targets from the outline parts view. An event handler that crosses an include is read through its includes, in reading order, when the call reads the active version of a whole element.',
 );
 
 /** UpdateSourcePart: where its base comes from, and what a changed source means. */

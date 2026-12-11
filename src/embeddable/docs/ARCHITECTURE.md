@@ -181,8 +181,8 @@ name: the model sees the ceiling's tools the server serves, whatever allow, deny
 say, and no setting widens it. The lists then decide only what scripts may call. Lib exports
 `SCRIPT_MODEL_CEILING` (the script-run tools and `ListResources`, `ReadResource`, `WriteResource`,
 `WriteScript`, `DiscardResource`), the ceiling the tiny packages will pass; no binary passes a
-ceiling yet. No flag, variable or YAML key reads a ceiling. An embedder parses its entries with `parseScriptOnlyEntry`, which refuses an exact
-script-run tool name. See [Access restrictions](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#script-only-actions).
+ceiling yet. No flag, variable or YAML key reads a ceiling. An embedder parses its entries with
+`parseScriptOnlyEntry`, which refuses an exact script-run tool name. See [Access restrictions](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#script-only-actions).
 
 ### Held state
 

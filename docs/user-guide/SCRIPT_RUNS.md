@@ -451,7 +451,9 @@ names it and lives until the run ends; key 0 is the run's main connection, opene
 starts. The run never uses the long session's connection, and the model's own calls on that
 session stay one at a time. A key whose session SAP ended (a timeout, a logoff) gets a new
 connection on its next call, and only the locks of that session are gone. Every connection is
-logged off exactly once, when the run ends. A key outside the range is refused at once as an
+logged off exactly once: a key's when the run ends, or earlier when SAP ended its session and the
+key's next call replaced it; an RFC PACKAGE lock's own session at its unlock, else when the run
+ends. A key outside the range is refused at once as an
 `isError` result, nothing opened or sent: `the session a script's call names is not one of the
 run's: a session is a whole number from 0 to the run's bound of parallel calls minus 1; nothing was
 sent`. A long read (a listed long tool) in a run runs on its key's connection, in that key's turn.
@@ -483,13 +485,15 @@ the call's turn on its key:
 | a handle the run does not hold (unknown, or another run's) | refused in its turn, nothing sent |
 
 A failed lock reaches the script as an `isError` answer. A script may leave an object inactive but
-never locked: at the run's end, for each key that holds a lock or is taking one, the run waits for
-the call still in flight on that key, releases the key's locks in its own session, then logs the
-connection off; every other key is logged off at once, which ends a call still in flight there. A release that
+never locked: at the run's end each key ends on its own, all at once. A key that holds a lock or
+is taking one waits for the call still in flight on it, releases its locks in its own session,
+then logs its connection off; every other key is logged off at once, whatever another key waits
+for, which ends a call still in flight there. A release that
 fails (the unlock is refused or it throws) is recorded in `cleanup_failures` in fixed words, and
 the logoff still runs; a lock whose session SAP reports gone went with that session and is not
 recorded. When the host's shutdown ends the run, no unlock is sent at all (a release still waiting
-for its session is not sent either): the logoff ends the lock, and the same words are recorded.
+for its session is not sent either, also when a `StopScript`'s cleanup was already waiting): the
+logoff ends the lock, and the same words are recorded.
 
 **No timeouts, no step limit, no memory limit.** A run ends when its script finishes, when it is
 stopped, or when its session or the server ends:

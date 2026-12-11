@@ -561,16 +561,20 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   the script as it is; the server counts no locks); a handle held by another key is refused in its turn
   (`LOCK_ON_ANOTHER_SESSION_WORDS`), an unknown one as before. Another key takes any call. No
   timer: every lock ends with the run at the latest.
-- **The cleanup releases what a script left locked**, before the run's connections are logged
-  off: each held lock through the release its tool registered (`HeldLocks.hold(handle, session,
+- **The cleanup releases what a script left locked**, each session on its own and all at once:
+  each held lock through the release its tool registered (`HeldLocks.hold(handle, session,
   release)` — compact `HandlerLock` passes its own unlock), in its own session, **only in that
-  session's turn** — after the call still in flight on it settles, as a routed call waits. The
-  cleanup waits for a session's call in flight only when that session holds a lock or is taking
-  one (a call whose entry declares `takesLock`, compact `HandlerLock`'s lock); every other
-  session is logged off at once, which ends a call held at SAP there. Only
-  the host's shutdown cuts that wait (and then sends nothing; the logoff ends the lock). A release
-  that fails or is not sent is recorded in the run's `cleanup_failures`, and the logoff still runs.
-  The same holds on the exporter paths.
+  session's turn** — after the call still in flight on it settles, as a routed call waits —, then
+  that session is logged off. The cleanup waits for a session's call in flight only when that
+  session holds a lock or is taking one (a call whose entry declares `takesLock`, compact
+  `HandlerLock`'s lock); every other session is logged off at once, whatever another session
+  waits for, which ends a call held at SAP there. The run's other connections are logged off once
+  every session ended. Only the host's shutdown cuts that wait — its interruption, or your
+  `owner.killAll()`, also when a stop's cleanup is already under way (the run keeps its
+  `stopped_by`) — and then nothing is sent; the logoff ends the lock. A release that fails or is
+  not sent, and a lock held with no release (`hold(handle)`), is recorded in the run's
+  `cleanup_failures`, and the logoff still runs; a lock whose session SAP ended went with it and
+  is not recorded. The same holds on the exporter paths.
 - **The options of `EmbeddableMcpServer`** (deprecated in 26.3.0: give the script runs to the
   exporter instead — [see below](#script-runs-the-exporters-channels-and-the-strategy-2630); this
   option keeps working as in 26.2.0):
@@ -653,7 +657,8 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - **New exports:**
   - `DEFAULT_PARALLEL_CALLS`, `isParallelCalls`, `parallelCallsRefusal`;
   - `HeldLocks.hold(handle, session?, release?)`, `HeldLocks.releaseHeld(signal)`, `LockRelease`.
-- **compact-modify 26.6.0** registers the release that the run's cleanup uses. With an older compact-modify, a left lock ends only with the logoff.
+- **compact-modify 26.6.0** registers the release that the run's cleanup uses, and holds a PACKAGE lock over HTTP as the caller's session's (`packageLockSession`, a new export of `@mcp-abap-adt/lib/handlers/write`; over RFC it lives in a session of its own). With an older compact-modify, a left lock ends only with the logoff and is recorded in `cleanup_failures`.
+- **An embedder tool's call** now takes its session's turn as a library call's does: two calls on one session reach your `call` one after another, in the script's order.
 
 ### Script resources
 
@@ -830,7 +835,11 @@ error first), keeps the first registration's session and leaves its tools and re
   list, run and check them**: validate `args` yourself, and answer a refusal or a failure as
   `isError: true` with your own words, which reach the script as they are and leave the run going.
   A throw or rejection is answered in fixed words naming the tool, your text reaching neither the
-  script nor a log line — answer your words rather than throw them. One call in flight per run.
+  script nor a log line — answer your words rather than throw them. Your call takes its session's
+  turn as a library call does (`mcp.call(tool, args, { session: n })`, session 0 by default): calls
+  on one session reach you one at a time, in the order the script made them, after the library
+  calls before them on that session; calls on different sessions may be in flight together, up to
+  the owner's `parallelCalls`.
   **No timeout is applied** — your tools are external and their time is yours: a slow tool keeps
   the script waiting for as long as it takes. `StopScript` and the host's `owner.killAll()` end the
   run regardless: they abort `signal`, the run ends at once (its connections logged off, its
@@ -904,8 +913,8 @@ error first), keeps the first registration's session and leaves its tools and re
   `freshConnection`, `RunScript` is refused before anything is reserved (`fresh_connection_unavailable`:
   `the run cannot open a connection of its own: the connection is not one the library built and no
   freshConnection was given; nothing was started`). On a server given `createRegistry()` the server's
-  own `freshConnection` applies. A run's long reads open a connection of their own and log it off
-  after the answer, as on the server. The run's keys (see [the bound and the
+  own `freshConnection` applies. A run's long reads run on their key's connection, in that key's
+  turn — no connection of their own, on the server too. The run's keys (see [the bound and the
   keys](#script-runs-the-owner-2620)) call `freshConnection(from)` once per key a script uses, up
   to the owner's `parallelCalls`, possibly concurrently; each must be a new connection of its own.
 - **Sessions on the exporter paths** (26.5.1). Each `registerOnServer(server)` and each

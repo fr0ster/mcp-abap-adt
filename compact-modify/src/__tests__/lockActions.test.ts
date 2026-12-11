@@ -139,3 +139,19 @@ describe('HandlerLock: lock, then unlock through the same tool', () => {
     );
   });
 });
+
+describe('HandlerLock: where a PACKAGE lock lives', () => {
+  it("over HTTP in the caller's session: held as that session's, so its end drops it", async () => {
+    const { connection, heldLocks, context } = stand();
+    const locked = await handleHandlerLock(context, {
+      object_type: 'PACKAGE',
+      object_name: 'ZPKG',
+    });
+    assert.equal(locked.isError, false, textOf(locked));
+    // On the caller's connection: no session of its own.
+    assert.ok(connection.requests[0]?.url.includes('_action=LOCK'));
+    assert.equal(heldLocks.holds(HANDLE), true);
+    heldLocks.mainSessionEnded();
+    assert.equal(heldLocks.holds(HANDLE), false);
+  });
+});

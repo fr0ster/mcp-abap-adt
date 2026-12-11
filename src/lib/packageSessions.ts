@@ -53,6 +53,7 @@ import {
   refuseWhenClosed,
   whenEnded,
 } from './ownedConnections';
+import type { LockSession } from './state/heldLocks';
 
 type Logger = HandlerContext['logger'];
 
@@ -339,6 +340,17 @@ export async function inOwnSessionOverRfc<T>(
   }
 }
 
+/**
+ * Where a package lock taken on `connection` lives: over RFC a session of
+ * its own (`own`, `connectionForPackageLock`), over HTTP the caller's
+ * (`main`). A held lock is classed by it, so the end of the caller's
+ * session drops an HTTP package lock with the session it lived in, and
+ * leaves an RFC one, whose session is another.
+ */
+export function packageLockSession(connection: IAbapConnection): LockSession {
+  return isRfcConnection(connection) ? 'own' : 'main';
+}
+
 /** Sessions holding a package lock, by lock handle. */
 const lockSessions = new Map<string, IAbapConnection>();
 
@@ -360,7 +372,7 @@ export async function connectionForPackageLock(
   // stateful`), so the PUT runs outside it, as Eclipse's does, and the caller's
   // connection serves. RFC has no stateless request, so there it is a session
   // of its own.
-  if (!isRfcConnection(connection)) {
+  if (packageLockSession(connection) === 'main') {
     return { connection, keep: () => {}, drop: async () => {} };
   }
   const fresh = await openFreshConnection(connection, logger);

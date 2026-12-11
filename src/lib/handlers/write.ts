@@ -137,6 +137,7 @@ export {
   START_RUN_PARTS,
   type UnitTestRunner,
 } from '../../handlers/unit_test/shared/startRun.js';
+export { packageLockSession } from '../packageSessions.js';
 // The partial update under the caller's lock, for compact `HandlerUpdatePartial`.
 export {
   type EditArg,

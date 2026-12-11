@@ -602,6 +602,50 @@ describe('toolAccess', () => {
     });
   });
 
+  it('closed for everyone counts only what script-only closed', () => {
+    const groups = fixture();
+    // Deny closes SessionTool anyway: not counted.
+    assert.equal(
+      accessOf({
+        scriptOnly: ['SessionTool'],
+        deny: ['SessionTool'],
+      }).closedForEveryone(groups),
+      0,
+    );
+    assert.equal(
+      accessOf({
+        scriptOnly: ['SessionTool'],
+        deny: ['Session*'],
+      }).closedForEveryone(groups),
+      0,
+    );
+    // An allowlist's implicit default closes it anyway: not counted.
+    assert.equal(
+      accessOf({
+        scriptOnly: ['SessionTool'],
+        allow: ['GetClass'],
+      }).closedForEveryone(groups),
+      0,
+    );
+    // Under a ceiling the lists do not reach the model: the script-only
+    // names alone are counted, a deny beside them or not.
+    const modelCeiling = new Set(['GetClass']);
+    assert.equal(
+      accessOf({
+        scriptOnly: ['SessionTool'],
+        deny: ['SessionTool'],
+        modelCeiling,
+      }).closedForEveryone(groups),
+      1,
+    );
+    assert.equal(
+      accessOf({ scriptOnly: ['GetProgram'], modelCeiling }).closedForEveryone(
+        groups,
+      ),
+      0,
+    );
+  });
+
   it('closed for everyone counts no script-run tool', () => {
     const groups = fixture(
       ...excludedFromScripts('script', [plain('RunScript')]),

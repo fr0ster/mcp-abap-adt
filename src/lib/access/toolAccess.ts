@@ -89,7 +89,9 @@ export interface ToolAccess {
   /**
    * How many tools of `groups` a script-only entry closed for everyone: out
    * of the model view, and no script may call them (spec §5.2 row 20). The
-   * script-run tools are not counted: script-only never closes them.
+   * script-run tools are not counted: script-only never closes them. Nor is
+   * a tool deny, allow or the default close anyway; under a ceiling, only
+   * the tools the script-only list names.
    */
   closedForEveryone(groups: readonly IHandlerGroup[]): number;
 }
@@ -166,6 +168,17 @@ export function toolAccess(
     // no script-only entry reaches them.
     scriptOnlyGiven,
   });
+  // The model view as it would be with no script-only list: what deny,
+  // allow and the default close anyway.
+  const withoutScriptOnly = prepared({
+    denied,
+    whole: allowedWhole,
+    allowedValues,
+    defaultAllowed,
+    defaultDenyStated,
+    exactDenied,
+    scriptOnlyGiven: false,
+  });
   const script = prepared({
     denied,
     whole: [
@@ -218,11 +231,24 @@ export function toolAccess(
     },
     closedForEveryone(groups) {
       if (!scriptOnlyGiven) return 0;
-      const seen = new Set(
-        forModel(groups).flatMap((group) =>
-          group.getHandlers().map((entry) => entry.toolDefinition.name),
-        ),
-      );
+      const namesIn = (view: readonly IHandlerGroup[]) =>
+        new Set(
+          view.flatMap((group) =>
+            group.getHandlers().map((entry) => entry.toolDefinition.name),
+          ),
+        );
+      const seen = namesIn(forModel(groups));
+      // Without a ceiling, a tool deny, allow or the default close anyway is
+      // not the list's doing, so it is not counted. Under a ceiling the
+      // lists do not reach the model: what script-only names is counted.
+      const openWithout =
+        ceiling !== undefined
+          ? undefined
+          : namesIn(restricts ? underRules(groups, withoutScriptOnly) : groups);
+      // A blind spot, left as it is: where the server has no owner of script
+      // runs, no script calls anything, so every script-only tool is closed
+      // for everyone; the count does not know the owner and counts only the
+      // tools no script may call (row 20).
       return groups
         .flatMap((group) => group.getHandlers())
         .filter(
@@ -230,6 +256,8 @@ export function toolAccess(
             !scriptEligible(entry) &&
             !isScriptRunTool(entry.toolDefinition.name) &&
             !seen.has(entry.toolDefinition.name) &&
+            (openWithout === undefined ||
+              openWithout.has(entry.toolDefinition.name)) &&
             scriptOnly.some(
               (each) =>
                 each.value === undefined &&

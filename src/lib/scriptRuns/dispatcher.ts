@@ -69,6 +69,7 @@ import {
 } from '../requestContext';
 import {
   RequestAbortedError,
+  raceRequestSignal,
   runWithRequestSignal,
   throwIfRequestAborted,
 } from '../requestSignal';
@@ -353,9 +354,11 @@ export interface RunSessions {
     signal: AbortSignal,
   ): Promise<RunSessionTurn | { readonly refused: string }>;
   /**
-   * Releases every lock a script left held, each in its own session, each
-   * session in its turn — after the call in flight on it answers —, under
-   * `signal` (aborted only by the host's shutdown, which cuts the wait too):
+   * Releases every lock a script left held, each in its own session: every
+   * session's turn taken first — after the call in flight on it answers,
+   * whether or not it holds a lock yet (a lock call in flight records its
+   * lock when it answers) —, under `signal` (aborted only by the host's
+   * shutdown, which cuts the wait too); then its locks read and released:
    * `false` when any was not released. Called before the run's connections
    * are logged off.
    */
@@ -428,7 +431,11 @@ export function runSessions(options: {
           throw error;
         },
       );
-      current = await entry.opening;
+      // Raced with the call's signal: a stopped call stops waiting for the
+      // open — the cleanup waits for the call, never for a logon —, while
+      // the open runs on and its connection is the run's (ended on arrival
+      // once the run was latched).
+      current = await raceRequestSignal(entry.opening, signal);
     }
     const conflict = admitOnKind(current, kind);
     if (conflict !== undefined) throw conflict;
@@ -534,10 +541,11 @@ export function runSessions(options: {
     releaseLocks: async (signal) => {
       let all = true;
       for (const entry of [...sessions.values()]) {
-        if (entry.heldLocks.count() === 0) continue;
-        // The session's turn: no UNLOCK goes into a session while a call
-        // is in flight on it. Only the host's shutdown cuts the wait; then
-        // nothing is sent, and the session's logoff ends the lock.
+        // The session's turn, whether it holds a lock or not: no UNLOCK
+        // goes into a session while a call is in flight on it, and a lock
+        // call in flight records its lock only when it answers. Only the
+        // host's shutdown cuts the wait; then nothing is sent, and the
+        // session's logoff ends the lock.
         let turn = false;
         try {
           await turnOf(entry, signal);
@@ -546,6 +554,7 @@ export function runSessions(options: {
           // Aborted: `releaseHeld` sends nothing under the aborted signal.
         }
         try {
+          if (entry.heldLocks.count() === 0) continue;
           // Every session is handled, whatever an earlier one answered.
           const released = await runWithRequestSignal(signal, () =>
             entry.heldLocks.releaseHeld(signal),

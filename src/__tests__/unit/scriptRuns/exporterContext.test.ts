@@ -838,6 +838,57 @@ describe("the exporter's run context: sessions by key", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
+  it('a stop while a lock is being taken on a session holding none: the UNLOCK goes out after the lock settles, then the logoff', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const lockSent = deferred();
+    let locking = false;
+    const r = exporterRun(s, {
+      factory: (made) => {
+        const base = recording(s)(made);
+        return async (from) => {
+          const connection = await base(from);
+          const answer = connection.makeAdtRequest.bind(connection);
+          connection.makeAdtRequest = (async (request) => {
+            if (request.url.includes('_action=LOCK')) {
+              locking = true;
+              await lockSent.promise;
+            }
+            return answer(request);
+          }) as IAbapConnection['makeAdtRequest'];
+          return connection;
+        };
+      },
+      entries: compactModifyEntries(),
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'HandlerLock', lock, [], 1);
+    await until(() => locking);
+    let stopped = false;
+    const stopping = s.owner.stop(handle, s.runs, 'stop').then((answer) => {
+      stopped = true;
+      return answer;
+    });
+    try {
+      await turns();
+      // The lock call is in flight on session 1: nothing logged off there
+      // yet, the stop not yet answered.
+      assert.equal(stopped, false);
+      assert.equal(r.made[1]?.logoffs, 0);
+    } finally {
+      lockSent.resolve();
+    }
+    await stopping;
+    const [locker] = sentOn(r, '_action=LOCK');
+    assert.equal(locker, r.made[1]?.name);
+    const unlock = s.events.indexOf(`unlock ${locker}`);
+    assert.ok(unlock >= 0, s.events.join(', '));
+    assert.ok(unlock < s.events.indexOf(`logoff ${locker}`), s.events.join());
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+  });
+
   it('two sessions run in parallel on two connections', async () => {
     const s = stand({ parallelCalls: 2 });
     const r = keyedRun(s);

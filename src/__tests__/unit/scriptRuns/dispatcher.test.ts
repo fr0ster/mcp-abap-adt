@@ -1017,6 +1017,58 @@ describe("a script run's sessions by key", () => {
       assert.equal(connection.logoffs, 1, connection.name);
     }
   });
+
+  it('a stop while a lock is being taken on a session holding none: the UNLOCK goes out after the lock settles, then the logoff', async () => {
+    const lockSent = deferred();
+    let locking = false;
+    const unlocks: string[] = [];
+    const { s, handle, child } = await running({
+      parallelCalls: 2,
+      beforeRequest: async (connection, url) => {
+        if (url.includes('_action=UNLOCK')) {
+          unlocks.push(connection.name);
+          s.events.push(`unlock ${connection.name}`);
+        }
+        if (url.includes('_action=LOCK')) {
+          locking = true;
+          await lockSent.promise;
+        }
+      },
+    });
+    child.call(1, 'HandlerLock', lock, [], 1);
+    await until(() => locking);
+    const [, locker] = s.opened;
+    assert.ok(locker !== undefined);
+    const ofLocker = () =>
+      s.events.filter(
+        (event) =>
+          event === `unlock ${locker.name}` ||
+          event === `logoff ${locker.name}`,
+      );
+    let stopped = false;
+    const stopping = s.owner.stop(handle, s.runs, 'stop').then((answer) => {
+      stopped = true;
+      return answer;
+    });
+    try {
+      await turns();
+      // The lock call is in flight on session 1: nothing logged off there
+      // yet, the stop not yet answered.
+      assert.equal(stopped, false);
+      assert.deepEqual(ofLocker(), []);
+    } finally {
+      lockSent.resolve();
+    }
+    await stopping;
+    assert.deepEqual(sentOn(s, '_action=LOCK'), [locker.name]);
+    assert.deepEqual(unlocks, [locker.name]);
+    assert.deepEqual(ofLocker(), [
+      `unlock ${locker.name}`,
+      `logoff ${locker.name}`,
+    ]);
+    const record = await s.runs.get(handle);
+    assert.deepEqual(record?.cleanup_failures ?? [], []);
+  });
 });
 
 /**

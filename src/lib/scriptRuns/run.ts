@@ -24,7 +24,11 @@
  * - **Cleanup**, in order: (a) the child confirmed exited — its `exit`
  *   event, after a `SIGKILL` if it is still alive; a kill that fails leaves
  *   it owned (`liveChildren`, killed again at shutdown) and is a cleanup
- *   failure; (b) every connection the run owns logged off
+ *   failure; (a') every lock the script left held released in its own
+ *   session (`releaseLocks`), each session's turn taken first — after the
+ *   call in flight on it answered —, a wait only the host's shutdown cuts
+ *   (then nothing is sent, the logoff ends the lock); a lock not released is
+ *   a cleanup failure; (b) every connection the run owns logged off
  *   (`closeOwnedConnections(run)`); one whose logoff did not complete stays
  *   owned (`retainUntilLogoffCompleted`) and is a cleanup failure — a logoff
  *   that failed is not sent again: the run's SAP session ends by SAP's own

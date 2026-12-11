@@ -46,10 +46,10 @@ export type LockSession = 'main' | 'own';
 /**
  * How a held lock is released by its holder's host (a script run's cleanup,
  * spec "Connections"): the UNLOCK the tool that took it would send, in the
- * session it lives in, under `signal`. Rejects when the lock was not
- * released.
+ * session it lives in, under the host's request signal. Answers whether
+ * the lock was released.
  */
-export type LockRelease = (signal: AbortSignal) => Promise<void>;
+export type LockRelease = () => Promise<boolean>;
 
 /** What a handler does with the instance's held locks: keep, ask, let go. */
 export interface HeldLockPort {
@@ -112,7 +112,7 @@ export class HeldLocks implements StatePart, HeldLockPort {
       if (signal.aborted) all = false;
       else {
         try {
-          await release(signal);
+          if (!(await release())) all = false;
         } catch {
           all = false;
         }

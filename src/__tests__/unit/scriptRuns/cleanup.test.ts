@@ -537,6 +537,22 @@ describe("a run's pooled connections", () => {
     await s.owner.stop(handle, s.runs, 'stop');
     closedOnce(s, 3);
   });
+
+  it('a session SAP ended (isConnected false) is logged off by the pool itself, exactly once, and replaced', async () => {
+    const s = pooled();
+    const { handle, child } = await running(s);
+    await burst(s, child, 1);
+    const [first] = s.opened;
+    assert.ok(first !== undefined);
+    // SAP ended the session; nothing on the server ended the connection.
+    first.isConnected = () => false;
+    child.call(3, 'Echo', { text: 'after' });
+    await answerOf(child, 3);
+    assert.equal(s.seen[2]?.context.connection, s.opened[2]);
+    await until(() => first.logoffs === 1);
+    await s.owner.stop(handle, s.runs, 'stop');
+    closedOnce(s, 3);
+  });
 });
 
 /**
@@ -696,5 +712,99 @@ describe("a run's cleanup releases the locks a script left", () => {
       undefined,
     );
     closedOnce(s);
+  });
+});
+
+describe("a run's cleanup and the locks it cannot or must release elsewhere", () => {
+  async function answerOf(child: FakeChild, id: number) {
+    const sent = () =>
+      child.sent.find(
+        (message) => message.type === 'answer' && message.id === id,
+      );
+    await until(() => sent() !== undefined);
+    const message = sent();
+    assert.ok(message?.type === 'answer' && 'result' in message);
+    const result = message.result;
+    assert.ok(typeof result === 'object' && result !== null);
+    return result as { isError?: boolean; content: { text: string }[] };
+  }
+
+  /** A stand recording each UNLOCK by the connection it went on. */
+  function recordingStand(rfc: boolean) {
+    const s = stand({
+      parallelCalls: 2,
+      entries: compactModifyEntries(),
+      rfc,
+      beforeRequest: async (connection, url) => {
+        if (url.includes('_action=UNLOCK')) {
+          s.events.push(`unlock ${connection.name}`);
+        }
+      },
+    });
+    return s;
+  }
+
+  it("the host's shutdown: no UNLOCK is sent, and the lock left is recorded in its fixed words", async () => {
+    const s = recordingStand(false);
+    const { handle, child } = await running(s);
+    child.call(1, 'HandlerLock', {
+      object_type: 'CLASS',
+      object_name: 'ZCL_A',
+    });
+    const locked = await answerOf(child, 1);
+    assert.notEqual(locked.isError, true, locked.content[0]?.text);
+    const start = installShutdownSequence({
+      run: () => new Promise(() => undefined),
+      exit: () => undefined,
+      stderr: () => undefined,
+      processLike: new EventEmitter(),
+      scriptRuns: s.owner,
+    });
+    try {
+      void start();
+      await until(() => s.store.finished.length === 1);
+      assert.deepEqual(
+        s.events.filter((event) => event.startsWith('unlock ')),
+        [],
+      );
+      const kept = await s.owner.get(handle, s.runs);
+      assert.equal(kept?.stopped_by, 'host_shutdown');
+      assert.ok(kept?.cleanup_failures?.includes(LOCK_NOT_RELEASED_WORDS));
+      for (const connection of s.opened) {
+        assert.equal(connection.logoffs, 1, connection.name);
+      }
+    } finally {
+      resetProcessLatchForTests();
+    }
+  });
+
+  it("a package lock (its own session over RFC), its pool entry replaced: released in the lock's session before that session's logoff", async () => {
+    const s = recordingStand(true);
+    const { handle, child } = await running(s);
+    child.call(1, 'HandlerLock', {
+      object_type: 'PACKAGE',
+      object_name: 'ZPKG',
+    });
+    const locked = await answerOf(child, 1);
+    assert.notEqual(locked.isError, true, locked.content[0]?.text);
+    // The package lock lives in a session of its own.
+    assert.ok(s.events.includes('connection'));
+    const [main] = s.opened;
+    assert.ok(main !== undefined);
+    // SAP ends the pool entry's session: replaced on the next call; the
+    // package lock's own session is not that one, so the lock stays.
+    main.isConnected = () => false;
+    child.call(2, 'Echo', { text: 'after' });
+    await answerOf(child, 2);
+    assert.equal(s.opened.length, 2);
+    child.done('done');
+    await until(() => s.store.finished.length === 1);
+    const unlock = s.events.indexOf('unlock long');
+    assert.ok(unlock >= 0, s.events.join(', '));
+    assert.ok(unlock < s.events.indexOf('logoff long'));
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
   });
 });

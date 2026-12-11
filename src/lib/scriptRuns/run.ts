@@ -329,6 +329,8 @@ export class ScriptRun {
   private terminal: ScriptRunAnswer | undefined;
   private storeFailure: string | undefined;
   private readonly unregister: () => void;
+  /** Aborted by the host's shutdown alone: the cleanup's lock releases run under it. */
+  private readonly releases = new AbortController();
   private resolveEnded: () => void = () => {};
   /** Settles once cleanup completed and `finish` was asked. */
   readonly ended: Promise<void>;
@@ -343,10 +345,18 @@ export class ScriptRun {
     private readonly port: RunOwnerPort,
     /** The run's registration among the live tools: the shutdown names it. */
     unregister: () => void,
-    /** Aborted by the host's shutdown alone: the cleanup's lock releases run under it. */
-    private readonly shutdown: AbortSignal,
+    /** The process's interruption (the host's shutdown). */
+    shutdown: AbortSignal,
   ) {
     this.unregister = unregister;
+    // The cleanup's lock releases are cut by the host's shutdown alone: its
+    // interruption, or its stop of this run.
+    if (shutdown.aborted) this.releases.abort();
+    else {
+      shutdown.addEventListener('abort', () => this.releases.abort(), {
+        once: true,
+      });
+    }
     this.ended = new Promise<void>((resolve) => {
       this.resolveEnded = resolve;
     });
@@ -514,6 +524,7 @@ export class ScriptRun {
   stop(by: ScriptRunStoppedBy): Promise<void> {
     if (!this.stoppable) return this.ended;
     this.stoppedBy = by;
+    if (by === 'host_shutdown') this.releases.abort();
     this.phase = 'stopping';
     latch(this);
     this.callLatched = true;
@@ -777,10 +788,13 @@ export class ScriptRun {
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
     await ending;
     // A lock the script left is released in its own session before that
-    // session's logoff: an object may stay inactive, never locked.
+    // session's logoff: an object may stay inactive, never locked. At the
+    // host's shutdown nothing is sent: the lock is recorded as not
+    // released, and its session's logoff ends it in SAP.
     let released = true;
     try {
-      released = (await this.context?.releaseLocks(this.shutdown)) ?? true;
+      released =
+        (await this.context?.releaseLocks(this.releases.signal)) ?? true;
     } catch {
       released = false;
     }

@@ -643,6 +643,8 @@ export interface StandOptions {
   beforeRequest?: (connection: FakeConnection, url: string) => Promise<void>;
   /** The opens (counted from 1) that fail: the source rejects. */
   openFails?: readonly number[];
+  /** The run's connections are RFC ones (`getConfig().connectionType`). */
+  rfc?: boolean;
   /** The open (counted from 1) held until `gate` settles, before its connection exists. */
   openHeld?: { readonly at: number; readonly gate: Promise<void> };
 }
@@ -716,17 +718,25 @@ export function stand(options: StandOptions = {}): Stand {
           : {}),
         ...(options.noFlush !== undefined ? { noFlush: options.noFlush } : {}),
       });
-      const { beforeRequest } = options;
-      if (beforeRequest !== undefined) {
-        const answer = connection.makeAdtRequest.bind(connection);
-        connection.makeAdtRequest = (async (request) => {
-          await beforeRequest(connection, request.url);
-          return answer(request);
-        }) as IAbapConnection['makeAdtRequest'];
-      }
+      const prepared = (made: FakeConnection) => {
+        const { beforeRequest } = options;
+        if (beforeRequest !== undefined) {
+          const answer = made.makeAdtRequest.bind(made);
+          made.makeAdtRequest = (async (request) => {
+            await beforeRequest(made, request.url);
+            return answer(request);
+          }) as IAbapConnection['makeAdtRequest'];
+        }
+        // An RFC destination: a package lock takes a session of its own.
+        if (options.rfc === true) {
+          made.getConfig = () => ({ connectionType: 'rfc' }) as never;
+        }
+        return made;
+      };
+      prepared(connection);
       own(connection, { role: 'fresh' });
       registerFreshConnectionFactory(connection, async () =>
-        fakeConnection('long', events),
+        prepared(fakeConnection('long', events)),
       );
       opened.push(connection);
       return connection;

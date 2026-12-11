@@ -91,7 +91,7 @@ async function descriptions(
 
 describe('the bound in the description', () => {
   const SENTENCE = (n: number) =>
-    `Runs up to ${n} SAP sessions at once: pass { session: n }, n from 0 to ${n - 1}, as the third argument of mcp.call to run a call on its own SAP session; calls on one session run in order; calls that omit session run on session 0.`;
+    `Runs up to ${n} SAP sessions at once: the session option of mcp.call, n from 0 to ${n - 1}, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.`;
   for (const [kind, tool] of [
     ['core', 'RunScript'],
     ['core-ro', 'RunScript'],

@@ -172,6 +172,7 @@ const PROCESS_HELPERS: Readonly<Record<string, ProcessHelper>> = {
       'testEntries',
       'stand',
       'boundRuns',
+      'READ_ONLY_TEST_TOOLS',
     ],
   },
   'script-runs/src/launch.ts': {

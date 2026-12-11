@@ -388,10 +388,11 @@ describe('a run started on getHandlerEntries', () => {
     const document = documentOf(await r.call('GetScriptRun', { handle }, from));
     assert.equal(document.state, 'finished');
     assert.deepEqual(document.result, { searched: true, read: true });
-    // The search read long on a connection of its own; the read ran on the
-    // run's main connection; the starting connection recorded nothing (its
-    // systeminformation reads, the caller's, are answered before recording).
-    assert.equal(r.made.length, 2);
+    // The search and the read ran on the run's main connection, key 0 (a
+    // long read runs on its key's connection); the starting connection
+    // recorded nothing (its systeminformation reads, the caller's, are
+    // answered before recording).
+    assert.equal(r.made.length, 1);
     const sent = (connection: FakeConnection) =>
       (connection as unknown as { requests: { url: string }[] }).requests.map(
         (request) => request.url,
@@ -399,7 +400,6 @@ describe('a run started on getHandlerEntries', () => {
     assert.ok(
       sent(r.made[0] as FakeConnection).some((url) => url.includes('zcl_one')),
     );
-    assert.ok(sent(r.made[1] as FakeConnection).length > 0);
     assert.deepEqual(sent(from), []);
   });
 

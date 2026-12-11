@@ -99,7 +99,7 @@ export const scriptSavedRun: Note = new Note(
 export function scriptParallelCalls(bound: number): Note {
   return new Note(
     minted,
-    `Runs up to ${bound} SAP sessions at once: pass { session: n }, n from 0 to ${bound - 1}, as the third argument of mcp.call to run a call on its own SAP session; calls on one session run in order; calls that omit session run on session 0.`,
+    `Runs up to ${bound} SAP sessions at once: the session option of mcp.call, n from 0 to ${bound - 1}, runs a call on its own SAP session n; calls on one session run in order; calls that omit session run on session 0.`,
   );
 }
 

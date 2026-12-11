@@ -668,7 +668,8 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 **Changed — resources: names and descriptions (26.6.0)**
 - `WriteResource` and `WriteScript` take an optional `name` (which object or part the resource holds) and `description` (what is in it, in one line). Both must be printable text on one line (`isPrintableResourceText`). The server passes them to the store as given and never parses them; names may repeat.
 - `ResourceInput` and `ResourceReference` gain the two optional fields. The tools answer them as the store kept them, never echoed from the input.
-- `ListResources` takes no argument and lists every resource the caller reaches with `uri`, `name`, `description`, `kind`, `scope` and `bytes`, a key present only when it has a value.
+- `ListResources` takes no argument and lists every resource the caller reaches with `uri`, `name`, `description`, `kind`, `scope` and `bytes`, a key present only when it has a value. Its answer is one message: very large descriptions can make it exceed one transport frame (about 9 MiB on stdio by default), the effective ceiling, as there is no bound of our own on a name or a description.
+- `WriteResource` and `WriteScript` answer `uri`, `name` (as the store kept it), `kind`, `scope` and `bytes`: no description, so a committed write always returns its URI within one frame. `ReadResource` answers the whole reference with the text.
 - The bound of one resource covers the UTF-8 bytes of its text, name and description together (`resourceContentBytes`). `bytes` in a reference stays the text's size.
 
 **Migrating — hosts and embedders**
@@ -680,7 +681,7 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - **New exports:** `isPrintableResourceText`, `isAbsentOrPrintable`, `namesOf`, `resourceContentBytes` and `RESOURCE_NAME_WORDS` (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`). Printable means at least one visible character (not only white space, zero-width, format, variation-selector or other default-ignorable characters) and no control character, line or paragraph separator, bidi mark or bidi control.
 
 **Migrating — scripts**
-- **`ListResources` entries no longer carry `mime_type`.** Read it with `ReadResource`.
+- **`ListResources` entries and the answers of `WriteResource` and `WriteScript` no longer carry `mime_type`**, and a write's answer carries no description. Read both with `ReadResource`.
 - **`--resource-max-mb`** (`MCP_RESOURCE_MAX_MB`, YAML `resources.max-mb`) now bounds a resource's text, name and description together.
 
 ### Script resources
@@ -699,7 +700,8 @@ The `IResourceStore` contract
   absent or empty, `WriteResource` has no `scope` argument;
 - `write(key, input)` → the reference (`uri`, `kind`, `scope`, `mime_type`, `bytes`; `scope` is
   the one the write actually got, a name of the store's; optional `name` and `description`, as
-  the store kept them, since 26.6.0), `{ refused: 'too-large', maxMegabytes }` or
+  the store kept them, since 26.6.0 — the tools answer `uri`, `name`, `kind`, `scope` and `bytes`
+  of it), `{ refused: 'too-large', maxMegabytes }` or
   `{ refused: 'scope', scope }`; `input.scope` absent, the store decides where it goes;
   `input.name` and `input.description` are optional, printable text on one line
   (`isPrintableResourceText`), never parsed and not unique;

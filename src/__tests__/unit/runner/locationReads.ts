@@ -62,6 +62,7 @@
  * listed. Uses no test runner.
  */
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { filesUnder } from '../sources/helpers/repoFiles';
@@ -324,6 +325,18 @@ function knownSymbols(checker: ts.TypeChecker): Known {
       ),
     ]),
   };
+}
+
+/** Where Node resolves `specifier` from `from`'s file; `undefined` when it does not. */
+function nodeResolved(
+  specifier: string,
+  from: ts.SourceFile,
+): string | undefined {
+  try {
+    return createRequire(from.fileName).resolve(specifier);
+  } catch {
+    return undefined;
+  }
 }
 
 export const WHY = {
@@ -718,12 +731,17 @@ export function locationReads(
     specifier: string,
     from: ts.SourceFile,
   ): boolean => {
-    const file = ts.resolveModuleName(
-      specifier,
-      from.fileName,
-      program.getCompilerOptions(),
-      ts.sys,
-    ).resolvedModule?.resolvedFileName;
+    // A module through the compiler's resolution; an asset a package
+    // exports (`quickjs-wasi/quickjs.wasm`) is no module, so it is resolved
+    // as `require.resolve` resolves it at run time: Node's own resolution
+    // from the reading file.
+    const file =
+      ts.resolveModuleName(
+        specifier,
+        from.fileName,
+        program.getCompilerOptions(),
+        ts.sys,
+      ).resolvedModule?.resolvedFileName ?? nodeResolved(specifier, from);
     return (
       file !== undefined &&
       path.resolve(file).split(path.sep).includes('node_modules')

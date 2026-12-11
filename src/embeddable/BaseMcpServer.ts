@@ -381,6 +381,12 @@ interface SiteFlags {
   readonly servesEnvelopes: boolean;
   /** Every tool name of the view: whether a long tool's runs can be read. */
   readonly served: ReadonlySet<string>;
+  /**
+   * The view is the model's: its long tools answered in the call are
+   * recorded (`longToolsInTheCall`), which the model's calls read. The
+   * script's view decides its own definitions alone.
+   */
+  readonly model: boolean;
 }
 
 /** A core tool beside the read envelopes: the keys its schema declares, and whether its reads are recorded. */
@@ -2666,6 +2672,7 @@ export abstract class BaseMcpServer extends McpServer {
           const tool = this.siteToolOf(entry, environment, {
             servesEnvelopes,
             served,
+            model: true,
           });
           if (tool === undefined) continue;
           const { listed, definition, withHandle, enveloping } = tool;
@@ -2781,6 +2788,7 @@ export abstract class BaseMcpServer extends McpServer {
         const flags = {
           servesEnvelopes: servesEnvelopesIn(scriptGroups),
           served: servedNames(scriptGroups),
+          model: false,
         };
         for (const group of scriptGroups) {
           for (const entry of group.getHandlers()) {
@@ -2850,14 +2858,17 @@ export abstract class BaseMcpServer extends McpServer {
     if (this.scriptRunOwner === undefined && isScriptRunTool(name)) {
       return undefined;
     }
-    if (
+    const inThisView =
       isLongTool(name) &&
       (this.backgroundRuns === undefined ||
-        !flags.served.has(runToolsOf(name).get))
-    ) {
-      this.longToolsInTheCall.add(name);
-    }
-    const longDefinition = this.longToolsInTheCall.has(name)
+        !flags.served.has(runToolsOf(name).get));
+    // Only the model's registration records it: the record is what the
+    // model's calls read (`longReadInBackground`).
+    if (flags.model && inThisView) this.longToolsInTheCall.add(name);
+    const inTheCall = flags.model
+      ? this.longToolsInTheCall.has(name)
+      : inThisView;
+    const longDefinition = inTheCall
       ? longToolInTheCall(entry.toolDefinition)
       : entry.toolDefinition;
     // The program's tool calls in flight at once: this server's

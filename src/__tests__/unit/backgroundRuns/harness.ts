@@ -165,13 +165,15 @@ export async function clientOf(server: BaseMcpServer): Promise<{
 
 /**
  * An instance whose request names `user` (basic), or names none (a token
- * credential: SAP's `systeminformation` answers `tokenUser`).
+ * credential: SAP's `systeminformation` answers `tokenUser`), serving
+ * `registry` (the shipped groups unless the case gives its own).
  */
 export async function callerOn(
   standIn: AdtStandIn,
   strategy: IBackgroundRuns | undefined,
   who: { user: string } | { tokenUser: string },
   owner?: BackgroundRunOwner,
+  registry: CompositeHandlersRegistry = shippedGroups(),
 ): Promise<Caller> {
   const server = new StandServer({
     name: 'background-stand',
@@ -205,7 +207,7 @@ export async function callerOn(
       credential: TokenAuthProvider.fixed('placeholder.token.sig'),
     });
   }
-  server.register(shippedGroups());
+  server.register(registry);
   const client = await clientOf(server);
   return {
     server,

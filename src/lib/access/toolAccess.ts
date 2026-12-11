@@ -1,7 +1,8 @@
 /**
  * The one access decision (spec §5): what the model sees and what a script
- * may call. One rule (`narrowedEntries`) run once per view, with the view's
- * inputs (§5.1):
+ * may call. One decision per tool (`verdictOf`, `withoutDenied.ts`), which
+ * both the views (`narrowedEntries`) and `may` (`offers`) read, run once per
+ * view with the view's inputs (§5.1):
  * - the model view: deny plus script-only denied, exact allows kept whole;
  *   beside a script-only list a script-run tool is closed only by an exact
  *   deny or a stated `default-action: deny` (§5.4); a model ceiling, when
@@ -21,10 +22,11 @@ import {
 } from './deniedActions.js';
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
 import {
-  opens,
+  offers,
+  type PreparedView,
+  prepared,
   underRules,
   unmatchedEntries,
-  type ViewRules,
 } from './withoutDenied.js';
 
 /** Who calls: the model directly, or a script through `mcp.call`. */
@@ -66,7 +68,16 @@ export interface ToolAccess {
    */
   forScripts(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];
   forScripts(groups: readonly IHandlerGroup[]): IHandlerGroup[];
-  /** The policy for `tool` (with `value`, that value of it) in `caller`'s view. */
+  /**
+   * Whether `caller`'s view keeps `tool`, exactly as `forModel` /
+   * `forScripts` build it (the pair rule, the closed rows, a tool every
+   * value of which is denied); with `value`, whether its narrowed
+   * definition still offers that value — a value of its dispatching
+   * argument, an ADT code, an action (`unlock`) or a `TYPE.action` pair,
+   * and for `UpdateSourcePart` a row (`class_main`) or an object type
+   * (`CLAS/OC`). Whether a script may call the tool at all is
+   * `scriptEligible`'s.
+   */
   may(caller: Caller, tool: string, value?: string): boolean;
   /** Whether a script-only list or a model ceiling is given. */
   hasScriptView(): boolean;
@@ -77,7 +88,8 @@ export interface ToolAccess {
   };
   /**
    * How many tools of `groups` a script-only entry closed for everyone: out
-   * of the model view, and no script may call them (spec §5.2 row 20).
+   * of the model view, and no script may call them (spec §5.2 row 20). The
+   * script-run tools are not counted: script-only never closes them.
    */
   closedForEveryone(groups: readonly IHandlerGroup[]): number;
 }
@@ -96,6 +108,23 @@ function underCeiling(
     return kept.length === entries.length
       ? group
       : new NarrowedHandlerGroup(group, kept);
+  });
+}
+
+/**
+ * A view that keeps every tool whole: what a ceiling tool offers. Built on
+ * call, never at load (`withoutDenied.js` and this module import each
+ * other).
+ */
+function wholeView(): PreparedView {
+  return prepared({
+    denied: [],
+    whole: [],
+    allowedValues: [],
+    defaultAllowed: true,
+    defaultDenyStated: false,
+    exactDenied: new Set(),
+    scriptOnlyGiven: false,
   });
 }
 
@@ -121,23 +150,23 @@ export function toolAccess(
     denied.length > 0 ||
     policy.allowedActions !== undefined ||
     policy.defaultAction === 'deny';
-  const model: ViewRules = {
-    // A script-only entry never hides a script-run tool (§5.4): an exact
-    // one is refused by the grammar, and left out here for a list built
-    // without it.
-    denied: [
-      ...denied,
-      ...scriptOnly.filter(
-        (entry) => entry.toolIsPrefix || !isScriptRunTool(entry.tool),
-      ),
-    ],
+  const exactDenied = new Set(
+    denied
+      .filter((entry) => !entry.toolIsPrefix && entry.value === undefined)
+      .map((entry) => entry.tool),
+  );
+  const model = prepared({
+    denied: [...denied, ...scriptOnly],
     whole: allowedWhole,
     allowedValues,
     defaultAllowed,
     defaultDenyStated,
+    exactDenied,
+    // Beside a script-only list the script-run tools follow §5.4 alone, so
+    // no script-only entry reaches them.
     scriptOnlyGiven,
-  };
-  const script: ViewRules = {
+  });
+  const script = prepared({
     denied,
     whole: [
       ...allowedWhole,
@@ -149,8 +178,9 @@ export function toolAccess(
     ],
     defaultAllowed,
     defaultDenyStated,
+    exactDenied,
     scriptOnlyGiven: false,
-  };
+  });
 
   function forModel(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];
   function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[];
@@ -172,12 +202,10 @@ export function toolAccess(
     forModel,
     forScripts,
     may(caller, tool, value) {
-      if (caller === 'model') {
-        return ceiling === undefined
-          ? opens(model, tool, value)
-          : ceiling.has(tool);
-      }
-      return opens(script, tool, value);
+      if (caller === 'script') return offers(script, tool, value);
+      if (ceiling === undefined) return offers(model, tool, value);
+      // The ceiling's tools are whole: what the tool offers, unnarrowed.
+      return ceiling.has(tool) && offers(wholeView(), tool, value);
     },
     hasScriptView() {
       return scriptOnlyGiven || ceiling !== undefined;
@@ -200,6 +228,7 @@ export function toolAccess(
         .filter(
           (entry) =>
             !scriptEligible(entry) &&
+            !isScriptRunTool(entry.toolDefinition.name) &&
             !seen.has(entry.toolDefinition.name) &&
             scriptOnly.some(
               (each) =>

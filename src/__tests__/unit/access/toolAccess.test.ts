@@ -17,6 +17,7 @@ import {
   parseScriptOnlyEntry,
   type ToolActionPolicy,
 } from '../../../lib/access/deniedActions';
+import { ROW_WRITERS } from '../../../lib/access/partialUpdateRows';
 import {
   SCRIPT_MODEL_CEILING,
   type ToolAccess,
@@ -433,6 +434,224 @@ describe('toolAccess', () => {
     assert.equal(access.may('model', 'HandlerGet', 'CLASS'), false);
     assert.equal(access.may('model', 'HandlerGet', 'INTERFACE'), true);
     assert.equal(access.may('model', 'HandlerGet'), true);
+  });
+
+  it('the table per value: allow and default name a value as a tool', () => {
+    const X = 'HandlerGet.CLASS';
+    const other = 'HandlerGet.INTERFACE';
+    const ROWS: readonly [number, Lists, boolean, boolean][] = [
+      [1, {}, true, true],
+      [2, { scriptOnly: [X] }, false, true],
+      [3, { deny: [X] }, false, false],
+      [4, { scriptOnly: [X], deny: [X] }, false, true],
+      [5, { allow: [X] }, true, true],
+      [6, { allow: [X], scriptOnly: [X] }, true, true],
+      [7, { allow: [X], deny: [X] }, true, true],
+      [8, { allow: [X], scriptOnly: [X], deny: [X] }, true, true],
+      [9, { allow: [other] }, false, false],
+      [10, { allow: [other], scriptOnly: [X] }, false, true],
+      [11, { allow: [other], deny: [X] }, false, false],
+      [12, { allow: [other], scriptOnly: [X], deny: [X] }, false, true],
+      [13, { allow: [other], defaultAction: 'allow' }, true, true],
+      [14, { defaultAction: 'deny' }, false, false],
+      [15, { defaultAction: 'deny', scriptOnly: [X] }, false, true],
+    ];
+    /** Whether the view's HandlerGet takes object_type CLASS. */
+    const takesClass = (groups: readonly IHandlerGroup[]) => {
+      const entry = entryIn(groups, 'HandlerGet');
+      return (
+        entry !== undefined &&
+        !(
+          schemaOn(entry.toolDefinition, 'onprem')
+            .safeParse({ object_type: 'CLASS', object_name: 'Z_A' })
+            .error?.issues.some((issue) => issue.path[0] === 'object_type') ??
+          false
+        )
+      );
+    };
+    const wrong: string[] = [];
+    for (const [row, lists, model, script] of ROWS) {
+      const access = accessOf(lists);
+      const groups = fixture();
+      const check = (what: string, seen: boolean, expected: boolean) => {
+        if (seen !== expected) wrong.push(`row ${row}: ${what}`);
+      };
+      check('may model', access.may('model', 'HandlerGet', 'CLASS'), model);
+      check('may script', access.may('script', 'HandlerGet', 'CLASS'), script);
+      check('forModel', takesClass(access.forModel(groups)), model);
+      check('forScripts', takesClass(access.forScripts(groups)), script);
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  describe('may agrees with the views', () => {
+    /** Every tool of `groups`: `may` answers as the view lists it. */
+    function disagreements(lists: Lists, groups: readonly IHandlerGroup[]) {
+      const access = accessOf(lists);
+      const names = namesOf(groups);
+      const wrong: string[] = [];
+      for (const [caller, view] of [
+        ['model', namesOf(access.forModel(groups))],
+        ['script', namesOf(access.forScripts(groups))],
+      ] as const) {
+        for (const name of names) {
+          if (access.may(caller, name) !== view.includes(name)) {
+            wrong.push(`${caller} ${name}`);
+          }
+        }
+      }
+      return wrong;
+    }
+
+    it('over the compact set and the full set, under narrowing lists', () => {
+      const compact = compactGroups();
+      const full = fullGroups();
+      const CONFIGS: readonly Lists[] = [
+        {},
+        { deny: ['HandlerLock.unlock'] },
+        { deny: ['HandlerLock.lock'] },
+        { deny: ['HandlerUnlock'] },
+        { deny: ['HandlerGet.CLASS', 'HandlerActivate.CLAS/OC'] },
+        { deny: ['*'], scriptOnly: ['HandlerGet.CLASS'] },
+        { deny: ['HandlerLock'], scriptOnly: ['HandlerLock.unlock'] },
+        { allow: ['HandlerLock.lock'] },
+        { scriptOnly: ['HandlerGet'] },
+        { deny: Object.values(ROW_WRITERS).flat() },
+        { deny: ['UpdateClass'] },
+      ];
+      for (const lists of CONFIGS) {
+        assert.deepEqual(
+          [...disagreements(lists, compact), ...disagreements(lists, full)],
+          [],
+          JSON.stringify(lists),
+        );
+      }
+    });
+
+    it('deny HandlerLock.unlock drops HandlerLock for the model', () => {
+      const groups = compactGroups();
+      const access = accessOf({ deny: ['HandlerLock.unlock'] });
+      assert.equal(entryIn(access.forModel(groups), 'HandlerLock'), undefined);
+      assert.equal(access.may('model', 'HandlerLock'), false);
+      assert.equal(access.may('model', 'HandlerLock', 'lock'), false);
+      assert.equal(access.may('script', 'HandlerLock'), false);
+    });
+
+    it('HandlerLock by value: a type, an action and a TYPE.action pair', () => {
+      const access = accessOf({ deny: ['HandlerLock.lock'] });
+      assert.equal(access.may('model', 'HandlerLock'), true);
+      assert.equal(access.may('model', 'HandlerLock', 'unlock'), true);
+      assert.equal(access.may('model', 'HandlerLock', 'lock'), false);
+      assert.equal(access.may('model', 'HandlerLock', 'CLASS'), true);
+      assert.equal(access.may('model', 'HandlerLock', 'CLASS.unlock'), true);
+      assert.equal(access.may('model', 'HandlerLock', 'CLASS.lock'), false);
+    });
+
+    it('every UpdateSourcePart row closed: no UpdateSourcePart', () => {
+      const groups = fullGroups();
+      const access = accessOf({ deny: Object.values(ROW_WRITERS).flat() });
+      assert.equal(
+        entryIn(access.forModel(groups), 'UpdateSourcePart'),
+        undefined,
+      );
+      assert.equal(access.may('model', 'UpdateSourcePart'), false);
+      assert.equal(access.may('model', 'UpdateSourcePart', 'CLAS/OC'), false);
+    });
+
+    it('deny UpdateClass: the class main row closed, the rest of the class open', () => {
+      const access = accessOf({ deny: ['UpdateClass'] });
+      assert.equal(access.may('model', 'UpdateSourcePart'), true);
+      // CLASS is no value of UpdateSourcePart: never offered.
+      assert.equal(access.may('model', 'UpdateSourcePart', 'CLASS'), false);
+      assert.equal(
+        access.may('model', 'UpdateSourcePart', 'class_main'),
+        false,
+      );
+      assert.equal(
+        access.may('model', 'UpdateSourcePart', 'class_implementations'),
+        true,
+      );
+      assert.equal(access.may('model', 'UpdateSourcePart', 'CLAS/OC'), true);
+      // Scripts keep the row: the deny is the model's through script-only.
+      const scriptOnly = accessOf({ scriptOnly: ['UpdateClass'] });
+      assert.equal(
+        scriptOnly.may('script', 'UpdateSourcePart', 'class_main'),
+        true,
+      );
+      assert.equal(
+        scriptOnly.may('model', 'UpdateSourcePart', 'class_main'),
+        false,
+      );
+      const everyClassRow = accessOf({
+        deny: ['UpdateClass', 'UpdateLocal*', 'UpdateBehaviorImplementation'],
+      });
+      assert.equal(
+        everyClassRow.may('model', 'UpdateSourcePart', 'CLAS/OC'),
+        false,
+      );
+      assert.equal(
+        everyClassRow.may('model', 'UpdateSourcePart', 'INTF/OI'),
+        true,
+      );
+    });
+  });
+
+  it('closed for everyone counts no script-run tool', () => {
+    const groups = fixture(
+      ...excludedFromScripts('script', [plain('RunScript')]),
+    );
+    const access = accessOf({ scriptOnly: ['*'], deny: ['RunScript'] });
+    assert.equal(namesOf(access.forModel(groups)).includes('RunScript'), false);
+    // SessionTool alone: RunScript was closed by the deny, not by script-only.
+    assert.equal(access.closedForEveryone(groups), 1);
+  });
+
+  it('row 17a: a stated default deny, the three exact allows', () => {
+    const groups = [
+      new Fixture([
+        plain('RunScript'),
+        plain('StopScript'),
+        plain('GetScriptRun'),
+        plain('HandlerScriptRun'),
+        plain('GetClass'),
+      ]),
+    ];
+    const access = accessOf({
+      scriptOnly: ['GetClass'],
+      defaultAction: 'deny',
+      allow: ['RunScript', 'StopScript', 'GetScriptRun'],
+    });
+    assert.deepEqual(namesOf(access.forModel(groups)), [
+      'RunScript',
+      'StopScript',
+      'GetScriptRun',
+    ]);
+    for (const name of ['RunScript', 'StopScript', 'GetScriptRun']) {
+      assert.equal(access.may('model', name), true, name);
+    }
+    assert.equal(access.may('model', 'HandlerScriptRun'), false);
+  });
+
+  it('row 18: an allowlist without a script-only list closes RunScript', () => {
+    const groups = [new Fixture([plain('RunScript'), plain('GetClass')])];
+    const access = accessOf({ allow: ['GetClass'] });
+    assert.deepEqual(namesOf(access.forModel(groups)), ['GetClass']);
+    assert.equal(access.may('model', 'RunScript'), false);
+  });
+
+  it("the ceiling passes an embedder's own group through unchanged", () => {
+    const own: IHandlerGroup = {
+      getName: () => 'own',
+      getHandlers: () => [plain('OwnTool')],
+      registerHandlers: () => {},
+    };
+    const groups = [own, ...fixture(plain('ReadResource'))];
+    const model = accessOf({
+      deny: ['*'],
+      modelCeiling: new Set(['ReadResource']),
+    }).forModel(groups);
+    assert.equal(model[0], own);
+    assert.deepEqual(namesOf(model), ['OwnTool', 'ReadResource']);
   });
 
   it('unmatched names both lists', () => {

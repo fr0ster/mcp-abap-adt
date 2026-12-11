@@ -313,10 +313,21 @@ interface ToolAccess {
 function toolAccess(denied: DeniedActions, policy?: ToolActionPolicy, options?: ToolAccessOptions): ToolAccess;
 ```
 
-- `may` answers the policy for a tool name (and value) with the same per-view rule
-  `narrowedEntries` uses. It does not answer whether the binary serves X or whether a script may
-  call X at all (`scriptEligible`). A guide lists `forScripts(groups)`'s entries that pass
-  `scriptEligible`, so it reads no list of its own.
+- `may` agrees with the views. It reads the same per-tool decision `narrowedEntries` builds the
+  views from, with no second implementation:
+  - `may(caller, X)` is true exactly when that caller's view keeps X. This includes the pair
+    rule (with every unlock denied, `HandlerLock` is dropped), `UpdateSourcePart`'s closed rows
+    (with every row closed it is dropped), and a compact tool every value of which is denied.
+  - `may(caller, X, value)` is true exactly when the narrowed definition in that view still offers
+    the value. A value takes the forms the grammar narrows: a value of the dispatching argument
+    (`CLASS`), an ADT code (`CLAS/OC`), or an action (`unlock`). A pair, which no single value
+    expresses, is given as `TYPE.action` (`CLASS.unlock`) and answers by the pair rule.
+    `UpdateSourcePart` takes a row (`class_main`) or an object type (`CLAS/OC`, offered while one
+    of its rows is open). A tool with no values answers a value as it answers its name.
+  - Under a ceiling, the model's `may` is the ceiling, with the tool whole.
+  - It does not answer whether the binary serves X or whether a script may call X at all
+    (`scriptEligible`). A guide lists `forScripts(groups)`'s entries that pass `scriptEligible`,
+    so it reads no list of its own.
 - `withoutDenied(groups, denied, policy)` stays, with its overloads, and equals
   `toolAccess(denied, policy).forModel(groups)`. Every caller of today keeps its meaning.
 - `forScripts` returns the same groups unchanged when no deny, no allowlist and no

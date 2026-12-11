@@ -18,9 +18,11 @@
 // 4. From that directory, resolves the launch configuration
 //    (`launchConfiguration()`: the read grant where npm put QuickJS) — every
 //    grant inside the install — forks the runner under the permission flags
-//    and runs a script that calls a tool once and returns a value: the
-//    runner starts, loads its WASM in its worker, and ends `done` with the
-//    value. The launcher's own binary answers `--version`.
+//    and runs a script that makes two calls at once on sessions 0 and 1
+//    (`parallelCalls` 2), answered out of order, and returns a value: the
+//    runner starts, loads its WASM in its worker, sends both calls with their
+//    sessions, and ends `done` with each answer where it belongs. The
+//    launcher's own binary answers `--version`.
 //
 // No timer: every wait ends by the child's message or exit; CI's job cap
 // bounds a hang. Exit 0 with one summary line, 1 naming what failed. The
@@ -125,19 +127,30 @@ report.execArgv = configuration.execArgv;
 const runner = scriptRuns.scriptRunner(configuration);
 const child = runner.launch();
 const messages = [];
+report.calls = [];
+const pending = [];
 child.on('message', (raw) => {
   const message = runner.readMessage(raw);
   messages.push(message === undefined ? 'malformed' : message.type);
   if (message === undefined) return child.kill('SIGKILL');
   if (message.type === 'ready') {
-    child.send({ type: 'start', script: [
-      'const echoed = await mcp.call("Echo", { text: "hello" });',
+    child.send({ type: 'start', parallelCalls: 2, script: [
+      'const [first, second] = await Promise.all([',
+      '  mcp.call("Echo", { text: "hello" }),',
+      '  mcp.call("Echo", { text: "world" }, { session: 1 }),',
+      ']);',
       'console.log("from the guest");',
-      'return { sum: 1 + 2, echoed: echoed.content[0].text };',
+      'return { sum: 1 + 2, echoed: [first.content[0].text, second.content[0].text] };',
     ].join('\\n') }, () => {});
   } else if (message.type === 'call') {
-    report.call = { name: message.name, args: message.args };
-    child.send({ type: 'answer', id: message.id, result: { content: [{ type: 'text', text: message.args.text }] } }, () => {});
+    report.calls.push({ name: message.name, args: message.args, session: message.session });
+    pending.push(message);
+    // Both calls in flight at once, answered out of order: the second first.
+    if (pending.length === 2) {
+      for (const call of pending.reverse()) {
+        child.send({ type: 'answer', id: call.id, result: { content: [{ type: 'text', text: call.args.text }] } }, () => {});
+      }
+    }
   } else {
     report.end = message;
   }
@@ -206,10 +219,13 @@ async function main() {
       );
     const expected = {
       flags: ['--permission', '--allow-worker'],
-      call: { name: 'Echo', args: { text: 'hello' } },
+      calls: [
+        { name: 'Echo', args: { text: 'hello' }, session: 0 },
+        { name: 'Echo', args: { text: 'world' }, session: 1 },
+      ],
       end: {
         type: 'done',
-        result: { sum: 3, echoed: 'hello' },
+        result: { sum: 3, echoed: ['hello', 'world'] },
         log: ['from the guest'],
       },
       exit: { code: 0, signal: null },
@@ -218,7 +234,7 @@ async function main() {
       flags: report.execArgv.filter(
         (flag) => !flag.startsWith('--allow-fs-read='),
       ),
-      call: report.call,
+      calls: report.calls,
       end: report.end,
       exit: report.exit,
     };
@@ -253,7 +269,7 @@ async function main() {
       ]);
     }
     console.log(
-      `OK: ${report.node} ${process.platform}-${process.arch}: ${ours.length} packed packages installed clean; the runner ran a script under ${report.execArgv.length} flags (${grants.length} read grants) and ended done; mcp-abap-adt ${coreVersion} answers`,
+      `OK: ${report.node} ${process.platform}-${process.arch}: ${ours.length} packed packages installed clean; the runner ran a script of two parallel calls under ${report.execArgv.length} flags (${grants.length} read grants) and ended done; mcp-abap-adt ${coreVersion} answers`,
     );
   } finally {
     fs.rmSync(work, { recursive: true, force: true });

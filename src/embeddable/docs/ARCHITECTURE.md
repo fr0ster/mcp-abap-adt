@@ -629,6 +629,31 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   the run's ownership once its logoff is written and answered, with no `cleanup_failures` entry,
   while that logoff may still be in flight.
 
+**Changed — script runs: sessions by key (26.6.0)**
+- `mcp.call(tool, args, { session: n })` runs the call on the run's SAP session `n`, a whole number from 0 to the bound − 1. Calls on one session run in order; sessions run in parallel. A call without the third argument runs on session 0, so existing scripts keep their order.
+- The bound is a whole number of at least 1, default 16. It is set by `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML `script-runs.parallel-calls` / `ScriptRunOwner`'s `parallelCalls`. `RunScript` and `HandlerScriptRun` state it in their description.
+
+**Migrating — scripts**
+- **Calls between a lock and its unlock.** Between a `HandlerLock` lock and its unlock, a session takes only the calls naming that `lock_handle` and read-only calls. Any other call there is now refused (`isError`, nothing sent): a create, an activate or a delete without the handle, or a second lock on the same session. Move such a call to another session, or after the unlock. Two locks at a time need two sessions.
+- **A third argument of `mcp.call`** used to be ignored. Anything other than `{ session: n }` now rejects with a `TypeError`.
+- **A lock the script leaves** is now released by an UNLOCK at the run's end, before the logoff. A failed release appears in `cleanup_failures`.
+- **A long read inside a run** runs on its session's connection, no longer on a connection of its own.
+
+**Migrating — hosts and embedders**
+- **Update together.** Update `@mcp-abap-adt/lib`, `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/server-runtime` and `@mcp-abap-adt/compact-modify` together to 26.6.0. The runner's wire changed: `start` carries `parallelCalls`, and `call` carries `session`. A mixed pair fails every run as a malformed message.
+- **A `ScriptRunner` of your own** must return `session` on `call` from `readMessage`. Its child must honour `parallelCalls` from `start`: at most that many calls in flight, with ids rising by one.
+- **`freshConnection`** (the server's and the exporter's) is called once per session key a script uses, up to `parallelCalls`, possibly concurrently. Each call must return a new connection. Plan for up to 16 runs × `parallelCalls` SAP sessions per long session, plus a session of its own for each PACKAGE lock.
+- **`ScriptRunOwner`** throws a `RangeError` for a `parallelCalls` that is not a whole number of at least 1.
+- **Internal signatures changed,** for code that reached them:
+  - `detachedContext(snapshot, run, parallelCalls, front?)`;
+  - `DetachedRun.site` is now `callSite()`;
+  - `ScriptRunSnapshot.readOnlyTools` is required;
+  - a start's `context` builder receives `(run, parallelCalls)`.
+- **New exports:**
+  - `DEFAULT_PARALLEL_CALLS`, `isParallelCalls`, `parallelCallsRefusal`;
+  - `HeldLocks.hold(handle, session?, release?)`, `HeldLocks.releaseHeld(signal)`, `LockRelease`.
+- **compact-modify 26.6.0** registers the release that the run's cleanup uses. With an older compact-modify, a left lock ends only with the logoff.
+
 ### Script resources
 
 Supply a store to `scriptRunOwner({ resources: store })` and use that owner in

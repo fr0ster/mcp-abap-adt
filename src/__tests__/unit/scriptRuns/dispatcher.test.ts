@@ -1116,3 +1116,125 @@ describe("the pool's bound", () => {
     next.release();
   });
 });
+
+/**
+ * At the bound with every connection leased, a call waits: it opens
+ * nothing, gets the next connection given back, and an aborted waiter
+ * takes none. A failed open frees its place for a waiting call at once.
+ * Every case settles what it leaves pending in `finally`, so a defect fails
+ * the case instead of leaving it waiting.
+ */
+describe("the pool's wait at the bound", () => {
+  /** A take observed without being awaited: its outcome, once settled. */
+  function observed(take: Promise<IAbapConnection>) {
+    const seen: { got?: IAbapConnection; refused?: unknown } = {};
+    take.then(
+      (got) => {
+        seen.got = got;
+      },
+      (refused: unknown) => {
+        seen.refused = refused;
+      },
+    );
+    return seen;
+  }
+
+  it('a third call waits and opens nothing, gets a connection given back; an aborted waiter takes none', async () => {
+    let opens = 0;
+    const pool = runConnectionPool({
+      open: async () => {
+        opens += 1;
+        return fakeConnectionFor(`c${opens}`);
+      },
+      runState: runState(),
+      parallelCalls: 2,
+      systemType: undefined,
+      kindRequired: false,
+    });
+    await pool.connect();
+    const signal = new AbortController().signal;
+    const a = pool.lease(undefined);
+    const b = pool.lease(undefined);
+    const gotA = await a.take(signal);
+    const gotB = await b.take(signal);
+    assert.equal(opens, 2);
+    const third = pool.lease(undefined);
+    const fourth = pool.lease(undefined);
+    const fifth = pool.lease(undefined);
+    const thirdStop = new AbortController();
+    const fourthStop = new AbortController();
+    const fifthStop = new AbortController();
+    const waiting = observed(third.take(thirdStop.signal));
+    const aborted = observed(fourth.take(fourthStop.signal));
+    try {
+      await turns();
+      // Waiting: nothing opened, nothing got.
+      assert.equal(opens, 2);
+      assert.deepEqual(waiting, {});
+      // The fourth is aborted before any give-back: refused.
+      fourthStop.abort();
+      await turns();
+      assert.ok(aborted.refused instanceof RequestAbortedError);
+      // One connection given back: the waiting call gets it.
+      a.release();
+      await turns();
+      assert.equal(waiting.got, gotA);
+      // The other given back: the aborted one does not take it, so it is
+      // idle for the next call.
+      b.release();
+      const next = observed(fifth.take(fifthStop.signal));
+      await turns();
+      assert.equal(next.got, gotB);
+      assert.equal(opens, 2);
+    } finally {
+      thirdStop.abort();
+      fourthStop.abort();
+      fifthStop.abort();
+      for (const lease of [a, b, third, fourth, fifth]) lease.release();
+    }
+  });
+
+  it('a failed open frees its place: a call waiting at the bound opens at once', async () => {
+    const failing = deferred<IAbapConnection>();
+    const served = fakeConnectionFor('served');
+    const results = [() => failing.promise, () => Promise.resolve(served)];
+    let opens = 0;
+    const pool = runConnectionPool({
+      open: () => {
+        opens += 1;
+        if (opens === 1) return Promise.resolve(fakeConnectionFor('first'));
+        const result = results.shift();
+        assert.ok(result !== undefined);
+        return result();
+      },
+      runState: runState(),
+      parallelCalls: 2,
+      systemType: undefined,
+      kindRequired: false,
+    });
+    await pool.connect();
+    const signal = new AbortController().signal;
+    const first = pool.lease(undefined);
+    await first.take(signal);
+    const opener = pool.lease(undefined);
+    const waiter = pool.lease(undefined);
+    const waiterStop = new AbortController();
+    const opening = observed(opener.take(signal));
+    const waiting = observed(waiter.take(waiterStop.signal));
+    try {
+      await turns();
+      // The bound is taken: the first connection leased, one open in flight.
+      assert.deepEqual(waiting, {});
+      failing.reject(new Error('the source refused'));
+      await turns();
+      assert.ok(opening.refused instanceof Error);
+      // Served in the freed place, no give-back needed.
+      assert.equal(opens, 3);
+      assert.equal(waiting.got, served);
+    } finally {
+      failing.reject(new Error('the source refused'));
+      waiterStop.abort();
+      for (const lease of [first, opener, waiter]) lease.release();
+    }
+  });
+});

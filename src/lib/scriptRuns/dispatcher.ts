@@ -266,6 +266,14 @@ interface PooledConnection {
   readonly waiting: Array<() => void>;
 }
 
+/** A call waiting at the bound for any connection. */
+interface AnyWaiter {
+  /** Hands it `entry`: `false` when it no longer waits (aborted). */
+  take(entry: PooledConnection): boolean;
+  /** Its open in a freed place failed: the call gets the failure. */
+  fail(error: unknown): void;
+}
+
 /**
  * One call's lease of a pooled connection: taken at the call's first need
  * of a connection, kept until the call answers, then returned.
@@ -335,7 +343,7 @@ export function runConnectionPool(options: {
   /** Opens in flight: each holds its place against the bound. */
   let opening = 0;
   /** Calls under no lock handle waiting for any connection, at the bound. */
-  const anyWaiting: Array<(entry: PooledConnection) => void> = [];
+  const anyWaiting: AnyWaiter[] = [];
   /**
    * `entry` back to the pool: to the first call routed to it, else to the
    * first call waiting for any connection, else idle.
@@ -347,17 +355,39 @@ export function runConnectionPool(options: {
       return;
     }
     const any = anyWaiting.shift();
-    if (any !== undefined) any(entry);
+    if (any !== undefined) any.take(entry);
     else entry.busy = false;
   };
-  /** A new pooled connection, its open counted against the bound until it settles. */
+  /**
+   * A new pooled connection, its open counted against the bound until it
+   * settles. A failed open frees its place, and a call waiting at the bound
+   * opens in it.
+   */
   const opened = async (): Promise<PooledConnection> => {
     opening += 1;
+    let connection: IAbapConnection;
     try {
-      return pooled(await open(), true);
-    } finally {
+      connection = await open();
+    } catch (error) {
       opening -= 1;
+      serveWaiting();
+      throw error;
     }
+    opening -= 1;
+    return pooled(connection, true);
+  };
+  /** The first call waiting at the bound opens, where a place is free. */
+  const serveWaiting = () => {
+    if (pool.length + opening >= options.parallelCalls) return;
+    const waiter = anyWaiting.shift();
+    if (waiter === undefined) return;
+    opened().then(
+      (entry) => {
+        // Aborted while its open was in flight: the connection goes back.
+        if (!waiter.take(entry)) giveBack(entry);
+      },
+      (error: unknown) => waiter.fail(error),
+    );
   };
   /** `entry` for a call routed to it: at once when idle, else in its turn. */
   const turnOf = (entry: PooledConnection, signal: AbortSignal) => {
@@ -396,18 +426,34 @@ export function runConnectionPool(options: {
     if (pool.length + opening < options.parallelCalls) return opened();
     const locked = pool.find((entry) => !entry.busy);
     if (locked !== undefined) return taken(locked);
-    // At the bound with every connection leased: the next one given back.
+    // At the bound with every connection leased: the next one given back,
+    // or a place freed by a failed open.
     return new Promise<PooledConnection>((resolve, reject) => {
+      let done = false;
+      const settle = () => {
+        done = true;
+        signal.removeEventListener('abort', onAbort);
+      };
+      const waiter: AnyWaiter = {
+        take: (entry) => {
+          if (done) return false;
+          settle();
+          resolve(entry);
+          return true;
+        },
+        fail: (error) => {
+          if (done) return;
+          settle();
+          reject(error);
+        },
+      };
       const onAbort = () => {
-        const at = anyWaiting.indexOf(turn);
+        const at = anyWaiting.indexOf(waiter);
         if (at >= 0) anyWaiting.splice(at, 1);
+        settle();
         reject(new RequestAbortedError());
       };
-      const turn = (entry: PooledConnection) => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(entry);
-      };
-      anyWaiting.push(turn);
+      anyWaiting.push(waiter);
       signal.addEventListener('abort', onAbort, { once: true });
     });
   };

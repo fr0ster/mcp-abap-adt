@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The script-run tools are never hidden by it, and naming one exactly stops the start.
   - Beside a script-only list, a script-run tool is closed only by an exact deny entry or a stated `default-action: deny`, and then only an exact allow opens it. A deny pattern or an allowlist's implicit default does not close it.
   - A script-only entry on a tool no script may call closes it for everyone and is counted on the start line.
-  - lib also takes a `modelCeiling`, which fixes the model's tools whatever the lists say. It is lib only: no flag, variable or key reads it, and the tiny binaries use `SCRIPT_MODEL_CEILING`.
+  - lib also takes a `modelCeiling`, which fixes the model's tools whatever the lists say. It is a lib option for embedders: no flag, variable or key reads it, and no binary of this release passes one. `SCRIPT_MODEL_CEILING` is the ceiling the tiny packages will pass.
+  - `HandlerExporter` takes `scriptOnlyActions` and `modelCeiling`: it hands out the model view and runs scripts on the script view.
   - `toolAccess` answers both questions, what the model sees and what a script may call, for embedders.
 - **Migrating:** nothing changes without a script-only list or a ceiling.
   - An embedder or a hub adds `scriptOnlyActions` beside `deniedActions`, parsed with `parseScriptOnlyEntry`.

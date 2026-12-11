@@ -252,7 +252,8 @@ names, passed in `ToolAccessOptions` or to `HandlerExporter`) fixes the model's 
 sees exactly the ceiling's tools that the server serves, whatever allow, deny and script-only say, and no setting
 widens it. Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
 is the six script-run tools plus `ListResources`, `ReadResource`, `WriteResource`, `WriteScript`
-and `DiscardResource`; the tiny binaries use it. No flag, variable or YAML key reads it. With the
+and `DiscardResource`, the ceiling the tiny packages will pass; no binary passes a ceiling yet.
+No flag, variable or YAML key reads it. With the
 ceiling and the first example's list, the model sees `RunScript`, `StopScript` and `GetScriptRun`,
 and scripts reach what the lists leave them.
 

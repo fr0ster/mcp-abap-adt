@@ -556,16 +556,19 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   key's next call opens again. Each run has its own keys: a server carries up to 16 runs per long
   session, each with up to `parallelCalls` sessions.
 - **Locks belong to their key.** A lock taken by compact `HandlerLock` lives in the SAP session of
-  its key's connection. From the lock until its unlock that key takes only calls naming its
-  `lock_handle` and read-only calls (a resource tool, or one in `readOnlyToolNames()`; the
-  exporter's entries carry `readOnly`); any other call is refused in its turn in fixed words
-  (`SESSION_UNDER_LOCK_WORDS`), a handle held by another key likewise
+  its key's connection. From the lock until its unlock that key takes any call but a second
+  `HandlerLock` lock, which the tool refuses in fixed words (`SECOND_LOCK_WORDS`, one check over
+  `HeldLocks` — `secondLockRefusal` — for a run's keys and the long session alike; a PACKAGE lock,
+  in a session of its own, does not count); a handle held by another key is refused in its turn
   (`LOCK_ON_ANOTHER_SESSION_WORDS`), an unknown one as before. Another key takes any call. No
   timer: every lock ends with the run at the latest.
 - **The cleanup releases what a script left locked**, before the run's connections are logged
   off: each held lock through the release its tool registered (`HeldLocks.hold(handle, session,
   release)` — compact `HandlerLock` passes its own unlock), in its own session, **only in that
-  session's turn** — after the call still in flight on it settles, as a routed call waits. Only
+  session's turn** — after the call still in flight on it settles, as a routed call waits. The
+  cleanup waits for a session's call in flight only when that session holds a lock or is taking
+  one (a call whose entry declares `takesLock`, compact `HandlerLock`'s lock); every other
+  session is logged off at once, which ends a call held at SAP there. Only
   the host's shutdown cuts that wait (and then sends nothing; the logoff ends the lock). A release
   that fails or is not sent is recorded in the run's `cleanup_failures`, and the logoff still runs.
   The same holds on the exporter paths.
@@ -634,7 +637,7 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - The bound is a whole number of at least 1, default 16. It is set by `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML `script-runs.parallel-calls` / `ScriptRunOwner`'s `parallelCalls`. `RunScript` and `HandlerScriptRun` state it in their description.
 
 **Migrating — scripts**
-- **Calls between a lock and its unlock.** Between a `HandlerLock` lock and its unlock, a session takes only the calls naming that `lock_handle` and read-only calls. Any other call there is now refused (`isError`, nothing sent): a create, an activate or a delete without the handle, or a second lock on the same session. Move such a call to another session, or after the unlock. Two locks at a time need two sessions.
+- **Calls between a lock and its unlock.** Between a lock and its unlock a session refuses a second HandlerLock lock (`isError`, nothing sent); every other call runs. Unlock first, or take the second lock on another session. The same holds on the compact long session outside scripts; a PACKAGE lock lives in a session of its own and does not count.
 - **A third argument of `mcp.call`** used to be ignored. Anything other than `{ session: n }` now rejects with a `TypeError`.
 - **A lock the script leaves** is now released by an UNLOCK at the run's end, before the logoff. A failed release appears in `cleanup_failures`.
 - **A long read inside a run** runs on its session's connection, no longer on a connection of its own.

@@ -459,15 +459,19 @@ sent`. A long read (a listed long tool) in a run runs on its key's connection, i
 **Locks belong to their session and stay in the run.** Cross-call locks exist only in the compact
 tools (`HandlerLock`); in the core tools a write locks and unlocks inside one call. A lock needs a
 stateful session, so it belongs to one key and never leaves the run: lock, change and unlock in the
-same script. From the lock until its unlock, its key takes only the calls naming that
-`lock_handle` and the calls that change nothing (reads); any other call on that key is refused in
-its turn, once the calls ahead of it on that key have answered, nothing sent. Another key takes any call meanwhile, so a script that wants a parallel write
-puts it on another key. The compact chain on one key, at any bound, completes:
+same script. From the lock until its unlock, its key takes any call — a read, a create, a check,
+an activate, a write under the handle — except a second `HandlerLock` lock: a key holds one lock at
+a time, and a second one there is refused in its turn, nothing sent (a PACKAGE lock lives in a
+session of its own and does not count). The calls that name no handle go outside the lock's
+context (adt-clients sends only the lock and the unlock stateful), so they neither see nor release
+it. A script that wants two locks at once takes them on two keys. The compact chain on one key, at
+any bound, completes:
 
 ```js
 const lock = await mcp.call('HandlerLock', { /* object, action: 'lock' */ });
 const handle = lock.structuredContent.answer.data.lock_handle;
 await mcp.call('HandlerGet', { /* the same object */ });
+await mcp.call('HandlerCreate', { /* another object */ }); // no handle: runs on the same key
 await mcp.call('HandlerUpdate', { /* the object, source */, lock_handle: handle });
 await mcp.call('HandlerLock', { /* the object, action: 'unlock', lock_handle: handle */ });
 ```
@@ -477,13 +481,14 @@ the call's turn on its key:
 
 | Call | Words |
 |---|---|
-| any other write, or another lock, on a locked key | `this session holds a lock: until its unlock, it takes only the calls naming that lock_handle and the calls that change nothing; send any other call on another session; nothing was sent` |
+| a second `HandlerLock` lock on a key that holds one | `a second lock on a session that holds one is refused; unlock first, or lock on another session; nothing was sent` |
 | a handle held by another key | `lock_handle is held by another session of this run: send the call on the session whose HandlerLock issued it; nothing was sent` |
 | a handle the run does not hold (unknown, or another run's) | refused in its turn, nothing sent |
 
 A failed lock reaches the script as an `isError` answer. A script may leave an object inactive but
-never locked: at the run's end, for each key, the run waits for the call still in flight on that
-key, releases the key's locks in its own session, then logs the connection off. A release that
+never locked: at the run's end, for each key that holds a lock or is taking one, the run waits for
+the call still in flight on that key, releases the key's locks in its own session, then logs the
+connection off; every other key is logged off at once, which ends a call still in flight there. A release that
 fails (the unlock is refused or it throws) is recorded in `cleanup_failures` in fixed words, and
 the logoff still runs; a lock whose session SAP reports gone went with that session and is not
 recorded. When the host's shutdown ends the run, no unlock is sent at all (a release still waiting

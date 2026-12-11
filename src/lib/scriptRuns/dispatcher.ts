@@ -353,13 +353,14 @@ export interface RunSessions {
     signal: AbortSignal,
   ): Promise<RunSessionTurn | { readonly refused: string }>;
   /**
-   * Releases every lock a script left held, each in its own session: every
-   * session's turn taken first — after the call in flight on it answers,
-   * whether or not it holds a lock yet (a lock call in flight records its
-   * lock when it answers) —, under `signal` (aborted only by the host's
-   * shutdown, which cuts the wait too); then its locks read and released:
-   * `false` when any was not released. Called before the run's connections
-   * are logged off.
+   * Releases every lock a script left held, each in its own session: the
+   * turn of each session that holds a lock or has a lock-taking call in
+   * flight (`takesLock`; such a call records its lock when it answers) taken
+   * first — after the call in flight on it answers —, under `signal`
+   * (aborted only by the host's shutdown, which cuts the wait too); then its
+   * locks read and released: `false` when any was not released. Every other
+   * session is left to the logoff that follows. Called before the run's
+   * connections are logged off.
    */
   releaseLocks(signal: AbortSignal): Promise<boolean>;
 }

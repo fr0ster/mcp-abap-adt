@@ -14,8 +14,8 @@ registers the model view with the SDK and copies the script view into a run's sn
 **Tech Stack:** TypeScript, zod, node:test.
 
 **Spec:** `docs/superpowers/2026-12-11-script-only-tools-design.md`. Its §5.2 table is the
-contract. §11 ("Needs the owner") is built as the spec states, and an answer from the owner
-changes one rule in Task 3.
+contract, the owner's rulings of 2026-12-11 (spec §11) included: beside a script-only list only
+an exact deny closes a script-run tool, and the ceiling holds all five resource tools.
 
 ## Global Constraints
 
@@ -44,6 +44,9 @@ How these apply here:
 - `script-only: *` leaves `RunScript` (`HandlerScriptRun`) listed for the model (Task 3 test
   `a script-only pattern skips the script-run tools`; Task 6 test `RunScript stays listed under
   script-only *`).
+- Beside a script-only list, `deny: *`, `deny: Run*` and the default leave the script-run tools
+  to the model, and an exact `deny: RunScript` closes it. Without a script-only list, `deny: *`
+  closes it as today (Task 3 test `only an exact deny closes a script-run tool`).
 - A script-only tool's direct call is byte-equal to a denied tool's (Task 6 test `direct call of
   a script-only tool answers as a denied one`).
 - Nothing configured: no script view anywhere, the same groups and entries (Task 5 test `no
@@ -155,7 +158,8 @@ How these apply here:
   function toolAccess(denied: DeniedActions, policy?: ToolActionPolicy, options?: ToolAccessOptions): ToolAccess;
   // withoutDenied.ts, internal:
   interface ViewRules { denied: DeniedActions; whole: DeniedActions; allowedValues: DeniedActions;
-                        defaultAllowed: boolean; skipsScriptRunTools: DeniedActions }
+                        defaultAllowed: boolean; scriptOnlyGiven: boolean }
+  // model view, script-run tools: closed only by an exact, value-less deny entry when scriptOnlyGiven
   function narrowedEntries(entries: readonly HandlerEntry[], rules: ViewRules): HandlerEntry[] | undefined;
   ```
 - `withoutDenied(groups, denied, policy)` keeps its overloads and returns
@@ -170,17 +174,29 @@ How these apply here:
     - Break (a): make script-only lose to deny in the script view; rows 4 and 12 go red.
     - Break (b): let an exact allow lose to script-only in the model view; rows 6 and 8 go red.
   - `a script-only pattern skips the script-run tools`: `script-only: *` over a group holding
-    `RunScript` and `HandlerScriptRun` keeps both in `forModel`. With `deny: *` they are gone
-    (row 16). Break: drop the skip; red.
-  - `a tool no script may call is closed for everyone`: rows 18 and 19, and
-    `closedForEveryone(groups)` is `1` for row 18 and `0` for row 19. Break: count without the
+    `RunScript` and `HandlerScriptRun` keeps both in `forModel` (row 16). Break: drop the skip;
+    red.
+  - `only an exact deny closes a script-run tool` (rows 16–18), over a group holding `RunScript`
+    and `GetClass`, each case asserting `may('model', 'RunScript')` and its presence in
+    `forModel`:
+    - `script-only: GetClass` with `deny: *`: open;
+    - `script-only: GetClass` with `deny: Run*`: open;
+    - `script-only: GetClass` with `allow: GetProgram` (implicit default deny): open;
+    - `script-only: GetClass` with `default-action: deny`: open;
+    - `script-only: GetClass` with `deny: RunScript` (the exact-deny case): closed;
+    - no script-only list, `deny: *`: closed (as today).
+    - Break (a): drop the pattern skip, and the first two cases go red.
+    - Break (b): let the skip ignore an exact deny, and the exact-deny case goes red.
+    - Break (c): apply the skip without a script-only list, and the last case goes red.
+  - `a tool no script may call is closed for everyone`: rows 20 and 21, and
+    `closedForEveryone(groups)` is `1` for row 20 and `0` for row 21. Break: count without the
     eligibility check; red.
   - `the model ceiling`: with `modelCeiling: new Set(['ReadResource'])` and `deny: *`, `forModel`
     holds exactly `ReadResource`, and `forScripts` holds nothing. With `allow: GetClass` the
-    model still holds only `ReadResource`, and scripts get `GetClass` (row 20). Break: apply the
+    model still holds only `ReadResource`, and scripts get `GetClass` (row 22). Break: apply the
     lists to the ceiling; red.
-  - `SCRIPT_MODEL_CEILING`: equals the six script-run names plus `ListResources`, `ReadResource`
-    and `WriteResource`.
+  - `SCRIPT_MODEL_CEILING`: equals the six script-run names plus `ListResources`, `ReadResource`,
+    `WriteResource`, `WriteScript` and `DiscardResource`.
   - `script-only by value`: `script-only: HandlerGet.CLASS`. The model's `HandlerGet` schema
     refuses `object_type: 'CLASS'`, and the script's accepts it. Under `deny: *` the script's
     `HandlerGet` accepts only `CLASS`.
@@ -207,6 +223,8 @@ How these apply here:
   - Refactor `narrowedEntries` to take them, with the derived denials computed from
     `rules.denied`.
   - A script-only tool entry denies a name in the model view only when `!isScriptRunTool(name)`.
+  - With a script-only list given, a script-run tool in the model view is closed only by an
+    exact, value-less deny entry naming it; deny patterns and the default skip it (spec §5.4).
   - The ceiling filters the model view by name.
   - `withoutDenied` delegates to `forModel`.
 - [ ] **Step 4: Run and see them pass,** with `withoutDenied.test.ts`,
@@ -317,6 +335,10 @@ How these apply here:
     a server with `deny: GetClass`. Break: register script-view entries with the SDK; red.
   - `RunScript stays listed under script-only *`: a server with a script-run owner and
     `script-only: *` lists `RunScript`, `StopScript` and `GetScriptRun`, and no tool of the set.
+    Under `deny: *` with `script-only: GetClass` it lists the three and nothing else, and a run
+    calls `GetClass`.
+  - `an exact deny closes RunScript beside script-only`: `deny: RunScript` with
+    `script-only: GetClass` lists no `RunScript`.
   - `mcp.call reaches a script-only tool` (`admissionParity.test.ts`): a run under
     `script-only: GetClass` calls `GetClass`. The answer equals the one under no restriction; an
     `allowed-packages` refusal equals the model's refusal under no script-only list. Break: copy
@@ -433,30 +455,30 @@ How these apply here:
     ```
   - CLI `--script-only-actions=GetClass,UpdateClass` and env
     `MCP_SCRIPT_ONLY_ACTIONS=GetClass,UpdateClass`.
-  - `script-only-actions: ['*']` with `allow-actions: [GetProgram, RunScript, StopScript,
-    GetScriptRun]`. The model sees `GetProgram` and the three script-run tools; scripts reach
-    the whole set.
-  - `deny-actions: ['*']`, `script-only-actions: [GetClass, UpdateClass]` and `allow-actions:
-    [RunScript, StopScript, GetScriptRun]`. Script-only wins over deny for scripts.
+  - `script-only-actions: ['*']` with `allow-actions: [GetProgram]`. The model sees
+    `GetProgram` and the three script-run tools; scripts reach the whole set.
+  - `deny-actions: ['*']` with `script-only-actions: [GetClass, UpdateClass]`. The model keeps
+    the script-run tools, and scripts get the two: script-only wins over deny.
+  - `deny-actions: [RunScript]` beside a script-only list: the exact deny still closes it.
   - Code: `new HandlerExporter({ deniedActions, scriptOnlyActions:
     entries.map((e) => parseScriptOnlyEntry(e, 'scriptOnlyActions')), scriptRuns })`, and
     `restrictedStart(set, transport, served, restrictions, true, { modelCeiling:
     SCRIPT_MODEL_CEILING })`.
-  - The table, rows 16–20, the start line clause and the "Script runs" correction.
+  - The table, rows 16–22, the start line clause and the "Script runs" correction.
 - [ ] **Step 2: CLI_OPTIONS.md, YAML_CONFIG.md:** one row each, beside the deny row.
 - [ ] **Step 3: SCRIPT_RUNS.md, HANDLER_EXPORTER.md, ARCHITECTURE.md, HANDLERS_MANAGEMENT.md,
   README.md:** the script view, `toolAccess`, `modelCeiling` and the option.
 - [ ] **Step 4: CHANGELOG.md:** an `[Unreleased]` entry (dated, per the changelog rule) with
   spec §10's note and migration lines. The version bump is the release's, on the owner's word.
 - [ ] **Step 5:** Every example's YAML and CLI forms are read by a test. Add a case to
-  `config/accessRestrictions.test.ts` reading the two YAML examples verbatim.
+  `config/accessRestrictions.test.ts` reading the YAML examples verbatim, and one to
+  `access/toolAccess.test.ts` asserting each example's model and script views as the docs state
+  them.
 - [ ] **Step 6: Commit:** `docs: script-only actions`.
 
 ### Task 12: Close-out
 
-- [ ] **Step 1:** If the owner answered spec §11, change the one rule in Task 3, its table rows
-  and the docs example, with the Task 3 tests updated first.
-- [ ] **Step 2:** Delete `docs/superpowers/2026-12-11-script-only-tools-design.md` and this plan
+- [ ] **Step 1:** Delete `docs/superpowers/2026-12-11-script-only-tools-design.md` and this plan
   once implemented. What they still owe (tiny adopting `SCRIPT_MODEL_CEILING`, the guides
   reading `toolAccess`) goes into the PR description first.
-- [ ] **Step 3: Commit:** `docs: the script-only spec and plan leave — implemented`.
+- [ ] **Step 2: Commit:** `docs: the script-only spec and plan leave — implemented`.

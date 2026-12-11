@@ -36,12 +36,16 @@ The final decisions of 2026-12-11, which override the draft where they differ:
    - The model view counts script-only entries as denials for the model, unless an exact allow
      names the tool.
 2. **The model ceiling (lib only, never configured).** tiny's model always has the script-run
-   tools plus the resource tools `ListResources`, `ReadResource`, `WriteResource` (and
-   `ListResourceTemplates`, which does not exist on this tree). Everything else in tiny is
-   governed by allow / deny as script permission only. Settings never widen the model's view
-   beyond the ceiling.
+   tools plus the resource tools `ListResources`, `ReadResource`, `WriteResource`,
+   `WriteScript` and `DiscardResource` (and `ListResourceTemplates`, which does not exist on this
+   tree). Everything else in tiny is governed by allow / deny as script permission only.
+   Settings never widen the model's view beyond the ceiling.
 3. **Script-run tools are never hidden from the model by script-only.** A script-only pattern
    skips them. An exact script-only entry naming one stops the start.
+   - **Ruling of 2026-12-11 (option a):** script-only means "available to scripts even if
+     denied". When a script-only list is given, a deny pattern (`*`, `Prefix*`) and the default
+     do not close the script-run tools. An exact deny entry still closes them. Without a
+     script-only list, deny and the default reach them as today.
 4. **The start line** reports counts only, as for deny, plus how many tools a script-only entry
    closed for everyone. It names only the entries that match nothing. **An exact script-only
    entry on a tool no script may call** does not stop the start: the tool is closed and counted.
@@ -52,9 +56,8 @@ The final decisions of 2026-12-11, which override the draft where they differ:
 7. **One access decision** (`toolAccess`) answers "may the model call X" and "may a script call
    X". The guides and tiny reuse it. No other list exists.
 
-Two points where the code shows that the decisions as worded cannot both hold are in §11, "Needs
-the owner". The design builds the reading that changes no existing configuration and isolates
-each point to one rule.
+The two questions of the first draft of this spec (§11) are answered: the script-run rule
+above (option a) and the ceiling's five resource tools.
 
 ## 3. Global constraints
 
@@ -178,9 +181,9 @@ once per view, with the view's inputs:
 |---|---|---|
 | Kept whole (beats every denial) | exact allow entries | exact allow entries, plus every script-only `Tool` / `Prefix*` / `*` entry |
 | Allowed values | exact allow value entries | exact allow value entries, plus every script-only `Tool.value` / `Tool.prefix*` entry |
-| Denied | deny, plus script-only (a script-only tool entry skips the script-run tools) | deny |
+| Denied | deny, plus script-only; for a script-run tool see §5.4 | deny |
 | Derived denials (unlock, partial read, partial update, `UpdateSourcePart` rows) | from the view's denied list | from the view's denied list |
-| Default for what nothing names | `default-action`, else `deny` with an allowlist, else `allow` | the same |
+| Default for what nothing names | `default-action`, else `deny` with an allowlist, else `allow`; for a script-run tool see §5.4 | the same |
 
 - In the script view a script-only entry is exactly an allow with the deny grammar. It beats deny
   (decision 1), including a deny pattern and a deny `*`.
@@ -228,11 +231,20 @@ Rows for the special tools and the ceiling:
 
 | # | Case | Model | Script |
 |---|---|---|---|
-| 16 | X is a script-run tool and a script-only **pattern** matches it | the pattern is skipped: X follows rows 1, 3, 5, 7, 9, 11, 13, 14 | never (excluded from scripts, as today) |
-| 17 | An **exact** script-only entry names a script-run tool (`RunScript`, `RunScript.x`) | the start stops: `[MCP] Invalid <form> entry "RunScript": the script-run tools start scripts; hide them with --deny-actions` | — |
-| 18 | X is not script-eligible (session, batch, envelope, debugger, background-run) and script-only names it, no exact allow | no | no: closed for everyone, counted on the start line |
-| 19 | As 18, with an exact allow | yes | no (excluded from scripts, as today) |
-| 20 | A model ceiling is given (lib only) | yes exactly when X is in the ceiling, whatever the lists say | as rows 1–19 |
+| 16 | A script-only list is given; X is a script-run tool; no exact deny entry names X | yes: a script-only pattern, a deny pattern (`*`, `Prefix*`) and the default (implicit or stated) all skip X | never (excluded from scripts, as today) |
+| 17 | A script-only list is given; an exact deny entry names X, a script-run tool (`deny: RunScript`) | no | never |
+| 18 | No script-only list; X is a script-run tool | as today: rows 1, 3, 5, 7, 9, 11, 13, 14 | never |
+| 19 | An **exact** script-only entry names a script-run tool (`RunScript`, `RunScript.x`) | the start stops: `[MCP] Invalid <form> entry "RunScript": the script-run tools start scripts; hide them with --deny-actions` | — |
+| 20 | X is not script-eligible (session, batch, envelope, debugger, background-run) and script-only names it, no exact allow | no | no: closed for everyone, counted on the start line |
+| 21 | As 20, with an exact allow | yes | no (excluded from scripts, as today) |
+| 22 | A model ceiling is given (lib only) | yes exactly when X is in the ceiling, whatever the lists say | as rows 1–21 |
+
+Under rows 16–17, decision 1's examples work as written:
+
+- `deny: *` + `script-only: GetClass,UpdateClass`: the model keeps the script-run tools, and
+  scripts get `GetClass` and `UpdateClass`.
+- `script-only: *` + exact allows: the model keeps the script-run tools without naming them in
+  the allowlist.
 
 Every row holds per value of a compact tool too: read X as `Tool.value` (or `Tool.CODE`).
 
@@ -246,9 +258,10 @@ Every row holds per value of a compact tool too: read X as `Tool.value` (or `Too
   the script-run tools without an owner, the resource tools without a store.
 - The script view under a ceiling is the script view of §5.1. allow / deny / script-only are
   then script permission only. Script-only adds nothing a plain allow would not.
-- Lib exports `SCRIPT_MODEL_CEILING`: the six script-run tool names plus `ListResources`,
-  `ReadResource` and `WriteResource`, exactly as decision 2 names them. tiny passes it. A
-  `ListResourceTemplates` joins the constant when such a tool exists.
+- Lib exports `SCRIPT_MODEL_CEILING`: the six script-run tool names plus the five resource
+  tools `ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`,
+  as decision 2 names them. tiny passes it. A `ListResourceTemplates` joins the constant when
+  such a tool exists.
 - Groups that are not `BaseHandlerGroup`s are the embedder's, and stay as they are in both views
   (`withoutDenied.ts:437`).
 
@@ -256,13 +269,20 @@ Every row holds per value of a compact tool too: read X as `Tool.value` (or `Too
 
 - A script-only `Tool` / `Prefix*` / `*` entry denies X in the model view only when
   `isScriptRunTool(X)` is false. So `script-only: *` never hides `RunScript` from the model.
+- **The owner's ruling (option a).** When a script-only list is given (non-empty), a script-run
+  tool is closed for the model only by an exact deny entry naming it (`Tool`, no `*`). A deny
+  pattern and the default, implicit or stated, skip it, as does an allowlist that leaves it out
+  (rows 16–17). With no script-only list, deny and the default reach it as today (row 18), so
+  no existing configuration changes. It is one predicate of the model view's inputs
+  (`closesScriptRunTool(entry)`: an exact, value-less deny entry), used only when
+  `isScriptRunTool(name)`.
 - `parseScriptOnlyEntry` refuses an entry whose tool part is exact and names a script-run tool,
-  with or without a value (row 17). This covers a future script-run tool added to
+  with or without a value (row 19). This covers a future script-run tool added to
   `SCRIPT_RUN_TOOLS` as well.
-- A script-only entry naming a tool no script may call (row 18) is not refused, so one
+- A script-only entry naming a tool no script may call (row 20) is not refused, so one
   configuration fits all twelve binaries. The tool falls out of the model view and stays refused
-  to scripts. `script-only: *` therefore leaves the model only the script-run tools, plus what an
-  exact allow names.
+  to scripts. `script-only: *` therefore leaves the model only the script-run tools (row 16),
+  plus what an exact allow names.
 
 ### 5.5 `RunScript`'s `script_uri`
 
@@ -310,7 +330,7 @@ script-only-actions 3 (matching nothing here: GetFoo; closed for everyone: 2)
 
 - The count is the entries given. The unmatched entries are named, as for deny.
 - `closed for everyone: M` counts the tools of the set's groups (and the resource group, where
-  served) that the list closed for everyone (row 18). Each part appears only when non-empty or
+  served) that the list closed for everyone (row 20). Each part appears only when non-empty or
   non-zero.
 - The background-run tools, which the server infers after the start line, are closed the same
   way but not counted. The start line is written before the server exists.
@@ -322,7 +342,7 @@ script-only-actions 3 (matching nothing here: GetFoo; closed for everyone: 2)
 - `src/lib/access/deniedActions.ts`:
   - `ToolActionPolicy` gains `readonly scriptOnlyActions?: DeniedActions | undefined`.
     `AccessRestrictions` and `HandlerExporterOptions` inherit it.
-  - `parseScriptOnlyEntry(text, name): DeniedEntry`: `parseDeniedEntry`, then the row 17
+  - `parseScriptOnlyEntry(text, name): DeniedEntry`: `parseDeniedEntry`, then the row 19
     refusal. It imports `isScriptRunTool` from `../scriptRuns/tools.js`, which imports nothing.
 - `src/lib/access/toolAccess.ts` (new): `toolAccess`, `ToolAccess`, `Caller`,
   `ToolAccessOptions` and `SCRIPT_MODEL_CEILING`. The per-view inputs of §5.1 and the ceiling.
@@ -411,7 +431,7 @@ data.
 
 - **Grammar** (`src/__tests__/unit/access/deniedActions.test.ts`):
   - `parseScriptOnlyEntry` accepts every deny form;
-  - it refuses `RunScript`, `HandlerScriptGet` and `RunScript.x` with the row 17 words;
+  - it refuses `RunScript`, `HandlerScriptGet` and `RunScript.x` with the row 19 words;
   - it accepts `Run*` and `*`.
 - **Config** (`src/__tests__/unit/config/accessRestrictions.test.ts`):
   - the CLI, env and YAML forms, and CLI over env over YAML;
@@ -422,7 +442,10 @@ data.
 - **The decision** (`src/__tests__/unit/access/toolAccess.test.ts`, new):
   - the fifteen rows of §5.2 as one table, each row asserting `may('model', …)`, `may('script',
     …)` and the presence of X in `forModel` and `forScripts` over a small two-group fixture;
-  - rows 16–20;
+  - rows 16–22;
+  - **the exact-deny case** (row 17): `script-only: GetClass` with `deny: RunScript` closes
+    `RunScript` for the model, while `deny: Run*` and `deny: *` leave it open; without a
+    script-only list, `deny: *` closes it (row 18);
   - value entries on `HandlerGet` (row 2 and row 4 by value);
   - `HandlerLock.unlock` script-only under a deny of `HandlerLock`;
   - the derived routes (`HandlerGetPartial`, `HandlerUpdatePartial`, `UpdateSourcePart`) in both
@@ -438,7 +461,9 @@ data.
 - **Server** (`src/__tests__/unit/access/restrictedServer.test.ts`):
   - a script-only tool is absent from tools/list, the prompts and the search members;
   - its direct-call answer is byte-equal to a denied tool's;
-  - `RunScript` stays listed under `script-only: *`.
+  - `RunScript` stays listed under `script-only: *`, and under `deny: *` with
+    `script-only: GetClass`;
+  - `RunScript` is not listed under `deny: RunScript` with `script-only: GetClass`.
 - **Script parity** (`src/__tests__/unit/scriptRuns/admissionParity.test.ts`): `mcp.call`
   reaches a script-only tool with the same admission, and the package, request and table checks
   still refuse it; a tool closed for everyone is refused with today's exclusion words.
@@ -461,13 +486,14 @@ data.
 - `docs/user-guide/ACCESS_RESTRICTIONS.md`:
   - a "Script-only actions" row in "The settings";
   - a section "Script-only actions" after "Select tools and actions", holding the §5.2 table, the
-    script-run rule (row 16–17) and the closed-for-everyone note (row 18);
+    script-run rule (rows 16–19) and the closed-for-everyone note (row 20);
   - the examples:
     - YAML;
     - CLI and env;
-    - `script-only: *` plus exact allows (with the script-run tools in the allowlist, §11 item
-      1);
-    - script-only with deny, where script-only wins;
+    - `script-only: *` plus exact allows (no script-run tool in the allowlist: row 16);
+    - script-only with deny, where script-only wins: `deny: *` + `script-only: GetClass,
+      UpdateClass` leaves the model the script-run tools;
+    - an exact `deny: RunScript` beside a script-only list, which still closes it (row 17);
     - an embedder or the hub passing `scriptOnlyActions` (and a `modelCeiling`) to
       `HandlerExporter` and `restrictedStart` in code;
   - "The start line" gains the clause;
@@ -499,33 +525,18 @@ Release note:
 > **Script-only actions** (`--script-only-actions`, `MCP_SCRIPT_ONLY_ACTIONS`,
 > `restrictions.script-only-actions`, lib `scriptOnlyActions`). A matched tool is hidden from the
 > model and callable from scripts. Script-only wins over deny. An exact allow opens the tool for
-> both. The script-run tools are never hidden by it, and naming one exactly stops the start. lib
+> both. The script-run tools are never hidden by it, and naming one exactly stops the start.
+> Beside a script-only list, only an exact deny entry closes a script-run tool; a deny pattern
+> or the default does not. lib
 > also takes a `modelCeiling`, which fixes the model's tools whatever the lists say. `toolAccess`
 > answers both questions for embedders.
 
-## 11. Needs the owner
+## 11. Answered by the owner (2026-12-11)
 
-1. **Deny and the allowlist's default still close the script-run tools.** Decision 3 is built
-   as the draft proposed: only script-only skips the script-run tools, and deny and the
-   allowlist's implicit default reach them as today. The row 17 words say "hide them with
-   --deny-actions". Two consequences follow in a core or compact server, without a ceiling:
-   - Decision 1's example, `deny: *` + `script-only: GetClass,UpdateClass`, leaves the model
-     **no** tool, `RunScript` included, so nothing can start a script. It leaves the model "only
-     its fixed tools" only under a ceiling (tiny).
-   - `script-only: *` plus exact allows leaves `RunScript` closed unless the allowlist names it
-     (row 16 falls to row 9).
+1. **The script-run tools beside a script-only list: option (a).** A deny pattern and the
+   default do not close them when a script-only list is given. An exact deny still does.
+   Built in §5.2 rows 16–18 and §5.4. A stated `default-action: deny` is read as the default,
+   like the implicit one: only an exact deny closes a script-run tool.
+2. **The ceiling** holds `WriteScript` and `DiscardResource` too (§5.3).
 
-   As built, the docs examples name `RunScript`, `StopScript` and `GetScriptRun` (compact:
-   `HandlerScript*`) in `allow-actions`. To have the example work as worded, choose one of these
-   instead:
-   - (a) a deny pattern and the implicit default skip the script-run tools whenever a script-only
-     list is given, while an exact deny still closes them;
-   - (b) the script-run tools are never closed by any list, and the row 17 words change.
-
-   Either is one rule in `toolAccess`'s model view, with its table rows.
-2. **The ceiling's list.** Decision 2 names `ListResources`, `ReadResource`, `WriteResource` and
-   `ListResourceTemplates`. On this tree `ListResourceTemplates` does not exist, and two more
-   resource tools do: `WriteScript` (writes a script for `script_uri`) and `DiscardResource`.
-   `SCRIPT_MODEL_CEILING` holds exactly the named tools that exist. `WriteResource` with
-   `kind: 'script'` still stores a script, so the tiny model is not cut off from `script_uri`.
-   Say whether `WriteScript` and `DiscardResource` belong in the ceiling.
+Nothing is open.

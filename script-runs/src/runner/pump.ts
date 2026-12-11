@@ -7,10 +7,11 @@
  * run does, and a stopped script has no result.
  *
  * The body is evaluated as an async function. The pump drains the pending
- * jobs (quickjs-wasi's `executePendingJobs()`), sends the next queued call
- * when none is in flight, and pumps again on each answer. The script's work
- * is done when its top-level promise has settled, no job is pending (the
- * drain just ran) and no call is queued or waiting for its answer: a job
+ * jobs (quickjs-wasi's `executePendingJobs()`), sends queued calls while
+ * fewer than the run's bound (`parallelCalls`) are in flight, and pumps
+ * again on each answer. The script's work is done when its top-level
+ * promise has settled, no job is pending (the drain just ran) and no call
+ * is queued or waiting for its answer: a job
  * queued before or after the settlement runs, an un-awaited call is sent
  * and answered. Only then is the value read (without running guest code)
  * and converted: the conversion runs the value's own `toJSON` and getters,
@@ -26,7 +27,9 @@
  * `mcp.call(name, args)` converts `args` by the one JSON rule (a refusal
  * rejects with a TypeError naming the path, nothing sent; args omitted or
  * `undefined` at the top are `{}`) and queues the
- * call; calls go to the parent one at a time, in the order made.
+ * call; calls go to the parent in the order made, up to the bound at once,
+ * a call past it waiting in the queue; answers come in any order, each to
+ * its own call.
  * `console.log` lines are buffered and travel with the next call and with
  * the end.
  */
@@ -58,14 +61,13 @@ interface QueuedCall {
   readonly deferred: Deferred;
 }
 
-/** One run: started once, answered a call at a time, ended once. */
+/** One run: started once, its calls answered in any order, ended once. */
 export class ScriptPump {
   private readonly realm: GuestRealm;
   private readonly log: string[] = [];
   private readonly queue: QueuedCall[] = [];
-  private inFlight:
-    | { readonly id: number; readonly call: QueuedCall }
-    | undefined;
+  /** The calls sent and not yet answered, by id. */
+  private readonly inFlight = new Map<number, QueuedCall>();
   private calls = 0;
   private top: QuickJSHandle | undefined;
   /** The top-level promise was found settled: its value is being read. */
@@ -76,6 +78,8 @@ export class ScriptPump {
     private readonly vm: QuickJS,
     engine: Engine,
     private readonly host: PumpHost,
+    /** How many calls are in flight at most: a whole number, at least 1. */
+    private readonly parallelCalls: number,
   ) {
     this.realm = GuestRealm.take(vm, engine);
     this.install();
@@ -114,28 +118,28 @@ export class ScriptPump {
   }
 
   /**
-   * The answer to the call in flight, as JSON text: resolves its promise
-   * and pumps. The guest's own `JSON.parse` brings it in; a throw there (a
+   * The answer to the call in flight with `id`, as JSON text: resolves its
+   * promise and pumps. The guest's own `JSON.parse` brings it in; a throw there (a
    * result deeper than the guest's stack) rejects the call with the guest's
    * error. `false` when no call with `id` is in flight.
    */
   answer(id: number, resultText: string): boolean {
-    const inFlight = this.inFlight;
-    if (inFlight === undefined || inFlight.id !== id) return false;
-    this.inFlight = undefined;
+    const call = this.inFlight.get(id);
+    if (call === undefined) return false;
+    this.inFlight.delete(id);
     const text = this.vm.newString(resultText);
     const parsed = this.realm.call('parse', text);
     text.dispose();
     if ('thrown' in parsed) {
-      inFlight.call.deferred.reject(parsed.thrown);
+      call.deferred.reject(parsed.thrown);
       parsed.thrown.dispose();
     } else {
-      inFlight.call.deferred.resolve(parsed.value);
+      call.deferred.resolve(parsed.value);
       parsed.value.dispose();
     }
     // The host's own handle to the promise: kept, it would keep the answer
     // reachable for the rest of the run.
-    inFlight.call.deferred.handle.dispose();
+    call.deferred.handle.dispose();
     this.pump();
     return true;
   }
@@ -143,8 +147,8 @@ export class ScriptPump {
   /** Disposes every handle and the VM. */
   dispose(): void {
     for (const queued of this.queue.splice(0)) queued.deferred.handle.dispose();
-    this.inFlight?.call.deferred.handle.dispose();
-    this.inFlight = undefined;
+    for (const call of this.inFlight.values()) call.deferred.handle.dispose();
+    this.inFlight.clear();
     this.top?.dispose();
     this.top = undefined;
     this.realm.dispose();
@@ -260,23 +264,28 @@ export class ScriptPump {
       return;
     }
     this.sendNext();
-    if (this.inFlight === undefined) this.settle();
+    if (this.inFlight.size === 0 && this.queue.length === 0) this.settle();
   }
 
-  /** Sends the oldest queued call when none is in flight. */
+  /**
+   * Sends the oldest queued calls while fewer than the bound are in flight.
+   * The log lines not yet sent travel with the first of them.
+   */
   private sendNext(): void {
-    if (this.inFlight !== undefined) return;
-    const next = this.queue.shift();
-    if (next === undefined) return;
-    this.calls += 1;
-    this.inFlight = { id: this.calls, call: next };
-    this.host.sendCall({
-      type: 'call',
-      id: this.calls,
-      name: next.name,
-      args: next.args,
-      log: this.log.splice(0),
-    });
+    while (this.inFlight.size < this.parallelCalls) {
+      const next = this.queue.shift();
+      if (next === undefined) return;
+      this.calls += 1;
+      const id = this.calls;
+      this.inFlight.set(id, next);
+      this.host.sendCall({
+        type: 'call',
+        id,
+        name: next.name,
+        args: next.args,
+        log: this.log.splice(0),
+      });
+    }
   }
 
   /**

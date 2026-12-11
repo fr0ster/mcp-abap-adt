@@ -1,7 +1,8 @@
 /**
  * The runner's wire (spec §3.4): JSON data messages between the server
- * (the parent) and the runner (this child), one in flight per direction at
- * a time. Every message is data from outside the type system and is read
+ * (the parent) and the runner (this child). The runner keeps up to the
+ * start's `parallelCalls` calls in flight; each answer names its call by
+ * `id`, in any order. Every message is data from outside the type system and is read
  * as such on arrival; a malformed one ends the run `failed` with fixed
  * words.
  */
@@ -32,6 +33,8 @@ export type ParentToChild =
       readonly script: string;
       /** The program's global `args`; absent, `{}`. */
       readonly args?: JsonObject;
+      /** How many calls the runner keeps in flight at once: a whole number, at least 1. */
+      readonly parallelCalls: number;
     }
   | {
       readonly type: 'answer';
@@ -207,6 +210,11 @@ function isMcpResult(value: unknown): value is McpResult {
   );
 }
 
+/** A bound of calls in flight: a whole number, at least 1. */
+function isBound(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
 /**
  * The parent's message `raw` as the wire states it, or `undefined` when it
  * is malformed: an unknown `type`, a missing or mistyped field, or any field
@@ -215,15 +223,16 @@ function isMcpResult(value: unknown): value is McpResult {
 export function readParentMessage(raw: unknown): ParentToChild | undefined {
   if (!isRecord(raw)) return undefined;
   if (raw.type === 'start') {
-    const { script, args } = raw;
-    if (typeof script !== 'string') return undefined;
+    const { script, args, parallelCalls } = raw;
+    if (typeof script !== 'string' || !isBound(parallelCalls)) return undefined;
     if (args === undefined) {
-      return hasExactKeys(raw, ['type', 'script'])
-        ? { type: 'start', script }
+      return hasExactKeys(raw, ['type', 'script', 'parallelCalls'])
+        ? { type: 'start', script, parallelCalls }
         : undefined;
     }
-    return hasExactKeys(raw, ['type', 'script', 'args']) && isJsonObject(args)
-      ? { type: 'start', script, args }
+    return hasExactKeys(raw, ['type', 'script', 'args', 'parallelCalls']) &&
+      isJsonObject(args)
+      ? { type: 'start', script, args, parallelCalls }
       : undefined;
   }
   if (raw.type === 'answer') {

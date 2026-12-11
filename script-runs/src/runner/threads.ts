@@ -39,6 +39,8 @@ export type MainToGuest =
       readonly script: string;
       /** The program's global `args`, as JSON text (`{}` when the start gave none). */
       readonly argsText: string;
+      /** How many calls the pump keeps in flight at once (the start's). */
+      readonly parallelCalls: number;
       /** The server's pid, recorded by the main thread at its start. */
       readonly recordedPpid: number;
     }

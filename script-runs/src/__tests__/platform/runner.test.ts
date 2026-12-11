@@ -69,13 +69,14 @@ async function runScript(
   script: string,
   answer: (call: Call) => McpResult = (call) => text(call.name),
   stderr?: string[],
+  parallelCalls = 1,
 ): Promise<Outcome> {
   const inbox = forkRunner(stderr === undefined ? 'ignore' : 'pipe');
   inbox.child.stderr?.on('data', (chunk: Buffer) => {
     stderr?.push(chunk.toString());
   });
   assert.deepEqual(await inbox.next(), { type: 'ready' });
-  inbox.send({ type: 'start', script });
+  inbox.send({ type: 'start', script, parallelCalls });
   const calls: Call[] = [];
   for (;;) {
     const message = (await inbox.next()) as ChildToParent | { type: 'exited' };
@@ -324,7 +325,7 @@ describe('the script runner', () => {
     assert.deepEqual(outcome.end, { type: 'done', result: refusal, log: [] });
   });
 
-  it('calls are serialised: an unawaited second call waits for the first answer', async () => {
+  it('bound 1: calls are serialised, an unawaited second call waits for the first answer', async () => {
     const outcome = await runScript(
       "const a = mcp.call('A', { n: 1 });\n" +
         "const b = mcp.call('B', { n: 2 });\n" +
@@ -347,6 +348,40 @@ describe('the script runner', () => {
       result: ['A', 'B'],
       log: [],
     });
+  });
+
+  it('bound 2: Promise.all of three calls, two in flight, answers out of order', async () => {
+    const inbox = forkRunner();
+    assert.deepEqual(await inbox.next(), { type: 'ready' });
+    inbox.send({
+      type: 'start',
+      script:
+        "const p = [mcp.call('A', {}), mcp.call('B', {}), mcp.call('C', {})];\n" +
+        'return (await Promise.all(p)).map((r) => r.content[0].text);',
+      parallelCalls: 2,
+    });
+    const first = (await inbox.next()) as Call;
+    const second = (await inbox.next()) as Call;
+    assert.deepEqual(
+      [first, second].map((call) => [call.type, call.id, call.name]),
+      [
+        ['call', 1, 'A'],
+        ['call', 2, 'B'],
+      ],
+    );
+    // The second answered first: the third call goes out on it.
+    inbox.send({ type: 'answer', id: 2, result: text('B') });
+    const third = (await inbox.next()) as Call;
+    assert.deepEqual([third.type, third.id, third.name], ['call', 3, 'C']);
+    inbox.send({ type: 'answer', id: 3, result: text('C') });
+    inbox.send({ type: 'answer', id: 1, result: text('A') });
+    assert.deepEqual(await inbox.next(), {
+      type: 'done',
+      result: ['A', 'B', 'C'],
+      log: [],
+    });
+    assert.equal(await inbox.exited, 0);
+    assert.deepEqual(inbox.rest(), []);
   });
 
   it('mcp.call(name) with args omitted or undefined sends args {}', async () => {
@@ -511,7 +546,11 @@ describe('the script runner', () => {
   it('a pending-forever promise sends nothing more', async () => {
     const inbox = forkRunner();
     assert.deepEqual(await inbox.next(), { type: 'ready' });
-    inbox.send({ type: 'start', script: 'await new Promise(() => {});' });
+    inbox.send({
+      type: 'start',
+      script: 'await new Promise(() => {});',
+      parallelCalls: 1,
+    });
     // An answer to no call is malformed: the failed it draws is the next
     // message, so nothing was sent before it.
     inbox.send({ type: 'answer', id: 1, result: text('x') });
@@ -531,7 +570,7 @@ describe('the script runner', () => {
     ): Promise<End> {
       const inbox = forkRunner();
       assert.deepEqual(await inbox.next(), { type: 'ready' });
-      inbox.send({ type: 'start', script, ...extra });
+      inbox.send({ type: 'start', script, parallelCalls: 1, ...extra });
       const end = (await inbox.next()) as End;
       assert.equal(await inbox.exited, 0);
       return end;
@@ -573,22 +612,41 @@ describe('the script runner', () => {
     const malformed: Array<[string, unknown]> = [
       ['a string', 'start'],
       ['an unknown type', { type: 'begin', script: 'return 1;' }],
-      ['a start without a script', { type: 'start' }],
-      ['a start with a field more', { type: 'start', script: '', x: 1 }],
+      ['a start without a script', { type: 'start', parallelCalls: 1 }],
+      [
+        'a start with a field more',
+        { type: 'start', script: '', parallelCalls: 1, x: 1 },
+      ],
       [
         'a start with args and a field more',
-        { type: 'start', script: '', args: {}, x: 1 },
+        { type: 'start', script: '', args: {}, parallelCalls: 1, x: 1 },
       ],
       [
         'a start whose args is an array',
-        { type: 'start', script: '', args: [] },
+        { type: 'start', script: '', args: [], parallelCalls: 1 },
       ],
-      ['a start whose args is null', { type: 'start', script: '', args: null }],
+      [
+        'a start whose args is null',
+        { type: 'start', script: '', args: null, parallelCalls: 1 },
+      ],
       [
         'a start whose args is a string',
-        { type: 'start', script: '', args: '{}' },
+        { type: 'start', script: '', args: '{}', parallelCalls: 1 },
       ],
       ['an answer before start', { type: 'answer', id: 1, result: text('') }],
+      ['a start without its bound', { type: 'start', script: '' }],
+      [
+        'a start whose bound is 0',
+        { type: 'start', script: '', parallelCalls: 0 },
+      ],
+      [
+        'a start whose bound is 1.5',
+        { type: 'start', script: '', parallelCalls: 1.5 },
+      ],
+      [
+        'a start whose bound is a string',
+        { type: 'start', script: '', parallelCalls: '2' },
+      ],
     ];
     for (const [kind, message] of malformed) {
       it(`${kind} ends the run failed with fixed words`, async () => {
@@ -611,7 +669,10 @@ describe('the script runner', () => {
         'a non-boolean isError',
         { type: 'answer', id: 1, result: { content: [], isError: 'yes' } },
       ],
-      ['a second start', { type: 'start', script: 'return 1;' }],
+      [
+        'a second start',
+        { type: 'start', script: 'return 1;', parallelCalls: 1 },
+      ],
     ];
     for (const [kind, message] of answers) {
       it(`${kind} while a call is in flight ends the run failed`, async () => {
@@ -620,6 +681,7 @@ describe('the script runner', () => {
         inbox.send({
           type: 'start',
           script: "console.log('before'); await mcp.call('T', {});",
+          parallelCalls: 1,
         });
         const call = (await inbox.next()) as Call;
         assert.equal(call.type, 'call');
@@ -943,7 +1005,7 @@ function intermediate(script: string, stage: 'started' | 'call'): Inbox {
     });
     child.on('message', (m) => {
       if (m.type === 'ready') {
-        child.send({ type: 'start', script: ${JSON.stringify(script)} });
+        child.send({ type: 'start', script: ${JSON.stringify(script)}, parallelCalls: 1 });
         if (${JSON.stringify(stage)} === 'started') process.send({ pid: child.pid });
       } else if (m.type === 'call') {
         process.send({ pid: child.pid });

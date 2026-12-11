@@ -206,8 +206,7 @@ and their implementations share its one include; two delivered function groups):
 - **An abbreviated event name**: `AT SELECTION-SCREEN ON VALUE-REQUEST FOR CHABASNM.` is listed as
   `AT ... VALUE ... CHABASNM` (its link carries the same name); `AT SELECTION-SCREEN OUTPUT` is
   listed in full. The other abbreviated forms were measured on premise on 2026-12-11; their
-  table and the matching rule (word by word, `...`, a hyphenated word's first part, the
-  30-character truncation) are in the "Abbreviated handler names" of
+  table and the matching rule are in the "Abbreviated handler names" of
   [`@mcp-abap-adt/adt-code-analyzer`'s README](https://www.npmjs.com/package/@mcp-abap-adt/adt-code-analyzer),
   not repeated here. A name the rules match to no statement is refused `event_not_found`; one
   that also fits another outline name of the include, `abbreviation_ambiguous`.
@@ -414,6 +413,7 @@ when a target of the call needs it; nothing else is requested.
 | `outline` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none (its outline is the module alone) |
 | `resolve` | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
 | `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class side's first answer is not that side (`DEFINITION` or `IMPLEMENTATION`): a second envelope with those navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request |
+| `expand` | the analyzer's, after `part` refused a target `crosses_include` (§4.6) |
 | `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
 
 ### 4.6 The expanded read of a handler
@@ -431,13 +431,15 @@ SAP's error as every SAP failure is rendered, or `not_resolvable`); any gap make
 needs it, then one source `GET` per include not yet read, and no navigation.
 
 A call-level refusal of `expand` goes to each crossing target; the other targets keep their
-parts. A target stays `crosses_include` when the version is inactive, a range is given, the
+parts. A target stays `crosses_include` when the version is other than active, a range is given, the
 analyzer has no `expand`, and always for `UpdateSourcePart`: an expanded handler is not one
 range of one include and cannot be written back as one.
 
-The limitations of `expand` (segments are line ranges and are never cut by columns, nesting is
-checked per source, a function group reads every `INCLUDE` as one of its own includes, no cycle
-guard) are stated in the analyzer's README, "Limitations of `expand`", and hold here unchanged.
+The limitations of `expand`, and its note on cycles beside them, are in the analyzer's README,
+"Limitations of `expand`", and hold here unchanged.
+
+**Cost.** A crossing target costs `part`'s requests and then `expand`'s, since `expand` repeats the
+outline and source reads for an address target. A `ref` target reads no outline.
 
 **A partial update** (`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: its
 requests are the lock, the base read(s), the write, the read back and the unlock of §7.3.

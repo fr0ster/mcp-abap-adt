@@ -449,7 +449,8 @@ const codeAnalyzer: CodeAnalyzerFactory = (client, connection) =>
 const exporter = new HandlerExporter({ systemType: "onprem", codeAnalyzer });
 ```
 
-The contract (`CodeAnalyzer`: `outline`, `resolve`, `part`, `interfaces`) and
+The contract (`CodeAnalyzer`: `outline`, `resolve`, `part`, `interfaces`, and the optional
+`expand`: an analyzer without it keeps today's `crosses_include`, SOURCE_PARTS §4.6) and
 the factory type are exported from `@mcp-abap-adt/lib/embeddable`; each
 call's requests are design §4.5's. As for `SearchSource`'s strategies, on
 `getHandlerEntries()` and `registerOnServer` the exporter's option applies; on

@@ -1956,7 +1956,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/source/readonly/handleGetSourcePart.ts`
 
-**Structured answer:** `data.object`, `version`, `parts` and `errors` retain the root and per-target results. Pass an outline's exact ref or address (one per target); each part contains `target_index` (zero-based), address, include, inclusive one-based absolute bounds, text, whole-include line count and SHA-256 hash, sharing information and optional ETag. Relative `start_line`/`end_line` are separate from absolute bounds. Per-target errors preserve indices; failures do not produce synthetic parts.
+**Structured answer:** `data.object`, `version`, `parts` and `errors` retain the root and per-target results. Pass an outline's exact ref or address (one per target); each part contains `target_index` (zero-based), address, include, inclusive one-based absolute bounds, text, whole-include line count and SHA-256 hash, sharing information and optional ETag. Relative `start_line`/`end_line` are separate from absolute bounds. Per-target errors preserve indices; failures do not produce synthetic parts. A `parts` entry is either `kind: "part"` (it may carry `header`) or `kind: "expanded"`: a handler crossing `INCLUDE`, carrying `header`, `complete` and `segments`, each of kind `source` or `gap`.
 
 **Parameters:**
 - `end_line` (integer, optional) - Inclusive last element-relative line.

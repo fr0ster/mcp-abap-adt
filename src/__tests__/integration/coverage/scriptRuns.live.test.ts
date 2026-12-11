@@ -470,6 +470,30 @@ return counts;
 `;
 }
 
+/**
+ * The parallel script: three reads started together and awaited with
+ * `Promise.all`, each answer returned under the read's own name.
+ */
+function parallelReadsScript(classNames: readonly [string, string]): string {
+  return `
+const [first, second] = ${JSON.stringify(classNames)};
+const textOf = (answer) => answer.content[0].text;
+const [firstClass, secondClass, outline] = await Promise.all([
+  mcp.call('GetClass', { class_name: first }),
+  mcp.call('GetClass', { class_name: second }),
+  mcp.call('GetObjectOutline', { object_type: 'CLAS/OC', object_name: first, detail: 'medium' }),
+]);
+for (const [name, answer] of [['GetClass ' + first, firstClass], ['GetClass ' + second, secondClass], ['GetObjectOutline ' + first, outline]]) {
+  if (answer.isError) throw new Error(name + ': ' + textOf(answer));
+}
+return {
+  firstClass: textOf(firstClass),
+  secondClass: textOf(secondClass),
+  methods: JSON.parse(textOf(outline)).outline.children.filter((child) => child.type === 'CLAS/OM').length,
+};
+`;
+}
+
 // ---------------------------------------------------------------------------
 // The write case: its own class
 
@@ -645,6 +669,44 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       expected[name] = count;
     }
     assertEquals(result, expected);
+
+    const stopped = await liveCall('StopScript', { handle });
+    discardedBy('StopScript', stopped, handle);
+    notAvailable(await livePrepare('GetScriptRun', { handle }));
+  });
+
+  it('RunScript: a script reads three objects in parallel with Promise.all and each answer is its own read', async () => {
+    if (!scriptRunsHere()) return;
+    // Parallel calls run each on its own pooled SAP connection: on premise.
+    if (configuredSystem() !== 'onprem') {
+      skipRunningTest('parallel script calls are covered on premise only');
+      return;
+    }
+    const named = outlineCase();
+    if ('skipped' in named) {
+      skipRunningTest(named.skipped);
+      return;
+    }
+    const { classNames } = named;
+    const started = await liveCall('RunScript', {
+      script: parallelReadsScript(classNames),
+      wait: false,
+    });
+    const handle = startedHandle('RunScript', started);
+    await runs().ended(handle);
+    const read = await liveCall('GetScriptRun', { handle });
+    // Three reads, made together.
+    const result = finishedResult(runRead('GetScriptRun', read, handle), 3);
+
+    // Each answer is its own read's: a class's source names that class, and
+    // the outline's count is the one read directly.
+    const [first, second] = classNames;
+    const firstClass = String(member(result, 'firstClass')).toUpperCase();
+    const secondClass = String(member(result, 'secondClass')).toUpperCase();
+    assert.ok(firstClass.includes(first), `the first read: ${firstClass}`);
+    assert.ok(secondClass.includes(second), `the second read: ${secondClass}`);
+    assert.notEqual(firstClass, secondClass);
+    assert.equal(member(result, 'methods'), await methodCount(first));
 
     const stopped = await liveCall('StopScript', { handle });
     discardedBy('StopScript', stopped, handle);

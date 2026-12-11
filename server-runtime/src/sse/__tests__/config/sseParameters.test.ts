@@ -490,6 +490,7 @@ describe('the YAML template and validation come from the table', () => {
         'requests',
         'resources',
         'restrictions',
+        'script-runs',
         'session-keep-alive-minutes',
         'shutdown-timeout',
         'sql-line-break',

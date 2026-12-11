@@ -252,8 +252,12 @@ The `script` argument is the body of an async function. Three names reach outsid
 - **`mcp.call(name, args)`** calls a tool of this session and resolves to the tool's MCP result
   as it is: `{ content, structuredContent?, isError? }`, every content entry included. A tool's
   refusal or failure is a result with `isError: true`, so `mcp.call` resolves for it too — it never
-  rejects for `isError`; read the result. `args` omitted sends `{}`. Calls run one at a time, in
-  the order the script makes them; a call not awaited is queued and still runs in order.
+  rejects for `isError`; read the result. `args` omitted sends `{}`. Calls not awaited run
+  in parallel, up to the bound (16 by default; see below); calls past it wait in the order the
+  script made them. Their answers come back in any order, so the script orders what it needs
+  with `await` (`Promise.all` for independent reads, `await` between a call and the one that uses
+  its answer). The `RunScript` description states the bound in effect; the static tool pages
+  state none, because a page has no server.
   For tools with structured answers, read `structuredContent.answer` instead of parsing
   the text: `kind: "answer"` carries typed `data`, `kind: "error"` carries `errors`,
   and raw-capable tools can return `kind: "raw"`. Tools without structured answers keep
@@ -418,6 +422,25 @@ session's settings, and owns every connection opened on its behalf (a lock sessi
 own session). Its first connection behaves as a session's main connection: stateless until a
 lock needs a stateful session. No credential is written anywhere; the connections live in memory
 while the run lives, and are logged off when it ends.
+
+**Parallel calls and sessions.** Each call in flight has its own SAP connection, and so its own
+SAP session, taken from the run's pool; a finished call returns its connection for reuse, and
+there are never more connections than the bound (`--script-parallel-calls`,
+`MCP_SCRIPT_PARALLEL_CALLS`, YAML `script-runs.parallel-calls`, an embedder's `ScriptRunOwner`
+`parallelCalls`: a whole number of at least 1, anything else refused at startup;
+[CLI options](CLI_OPTIONS.md)). The run never uses the long session's connection, and the
+model's own calls on that session stay one at a time. Every pooled connection is logged off
+exactly once, when the run ends.
+
+**Locks belong to the call that took them.** Cross-call locks exist only in the compact tools
+(`HandlerLock`); in the core tools a write locks and unlocks inside one call. A lock needs a
+stateful session, so it belongs to one editor and never leaves the run: lock, change and unlock
+in the same script. A call naming a held `lock_handle` goes to the session holding it and waits
+if that session is busy; a handle the run does not hold is refused at once; a failed lock reaches
+the script as an `isError` answer. A script may leave an object inactive but never locked: at
+the run's end every lock left is released in its own session before that session's logoff. When
+the host's shutdown ends the run, no unlock is sent: the logoff ends the lock, and the step is
+recorded in `cleanup_failures`.
 
 **No timeouts, no step limit, no memory limit.** A run ends when its script finishes, when it is
 stopped, or when its session or the server ends:

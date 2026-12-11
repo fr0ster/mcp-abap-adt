@@ -616,7 +616,7 @@ key captured at its start.
   `RangeError` (about 2,180 plain calls). The result is the value the script returns once all of
   its work is done. The runner never interrupts a script; only closing or stopping the run does,
   and a stopped script has no result. The runner drains QuickJS's jobs (`executePendingJobs()`),
-  sends the script's calls one at a time, and ends the run once the top-level promise has settled,
+  sends the script's calls in parallel up to the bound (`--script-parallel-calls`, 16 by default; each in flight on its own pooled connection, never the long session's; calls past the bound queue in the order made), and ends the run once the top-level promise has settled,
   no job is pending and no call is queued or waiting; the value is then read without running guest
   code and converted, which runs only the value's own `toJSON` and getters (their log lines count;
   a call they make is never sent, a job they queue is discarded). An uncaught exception in a job

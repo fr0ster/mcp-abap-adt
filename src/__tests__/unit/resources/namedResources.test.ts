@@ -72,7 +72,6 @@ describe('named resources', () => {
       const uri = String(write.payload.uri);
       assert.deepEqual(write.payload, {
         uri,
-        name: NAME,
         kind: 'transfer',
         scope: 'session',
         bytes: 3,
@@ -164,7 +163,6 @@ describe('named resources', () => {
     assert.equal(name.length, 308);
     try {
       const write = await one.call('WriteResource', { text: 'a', name });
-      assert.equal(write.payload.name, name);
       const uri = String(write.payload.uri);
       assert.equal(
         (await one.call('ReadResource', { uri })).payload.name,
@@ -227,29 +225,28 @@ describe('named resources', () => {
     }
   });
 
-  it('the write acknowledgement answers uri, name, kind, scope and bytes, whatever the description', async () => {
-    // The bound of one resource is at least 4 MiB, so a description near it
-    // is large data: the acknowledgement's shape and size are proved instead
-    // — they do not grow with the description (here of '"', which JSON
-    // escapes), so a committed write always returns its URI within one
+  it('the write acknowledgement answers uri, kind, scope and bytes, whatever the name and description', async () => {
+    // The bound of one resource is at least 4 MiB, so metadata near it is
+    // large data: the acknowledgement's shape and size are proved instead —
+    // they do not grow with the name or the description (here of '"', which
+    // JSON escapes), so a committed write always returns its URI within one
     // transport frame.
     const one = await session(standaloneResourceStore());
     try {
       const short = await one.call('WriteResource', {
         text: 'a',
-        name: NAME,
+        name: '"',
         description: '"',
       });
       const long = await one.call('WriteResource', {
         text: 'a',
-        name: NAME,
+        name: '"'.repeat(10_000),
         description: '"'.repeat(10_000),
       });
       for (const write of [short, long]) {
         assert.equal(write.isError, false);
         assert.deepEqual(Object.keys(write.payload), [
           'uri',
-          'name',
           'kind',
           'scope',
           'bytes',
@@ -260,6 +257,7 @@ describe('named resources', () => {
         JSON.stringify(short.content).length,
       );
       const read = await one.call('ReadResource', { uri: long.payload.uri });
+      assert.equal(read.payload.name, '"'.repeat(10_000));
       assert.equal(read.payload.description, '"'.repeat(10_000));
     } finally {
       await one.close();
@@ -302,10 +300,8 @@ describe('named resources', () => {
         description: DESCRIPTION,
       });
       assert.equal(write.payload.kind, 'script');
-      assert.equal(write.payload.name, NAME);
       assert.deepEqual(Object.keys(write.payload), [
         'uri',
-        'name',
         'kind',
         'scope',
         'bytes',

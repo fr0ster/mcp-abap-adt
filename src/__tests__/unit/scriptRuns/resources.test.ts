@@ -146,7 +146,7 @@ it('a script writes a named resource and finds it in the listing', async () => {
     };
     child.call(1, 'WriteResource', { text: 'part', name, description });
     const written = await answerOf(1);
-    assert.equal(written.name, name);
+    assert.equal('name' in written, false);
     child.call(2, 'ListResources', {});
     const listing = await answerOf(2);
     assert.deepEqual(listing, {

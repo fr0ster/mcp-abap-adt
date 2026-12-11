@@ -41,14 +41,14 @@ function referenceOf(reference: ResourceReference) {
 }
 
 /**
- * A write's acknowledgement: the URI, the name the store kept, the kind,
- * the scope and the text's size. It carries no description, so its size
- * does not grow with one and a committed write always returns its URI
- * within one transport frame.
+ * A write's acknowledgement: the URI, the kind, the scope and the text's
+ * size. It carries neither the name nor the description, so its size does
+ * not grow with them and a committed write always returns its URI within
+ * one transport frame; they are read back from the listing or a read.
  */
 function acknowledgementOf(reference: ResourceReference) {
-  const { uri, name, kind, scope, bytes } = reference;
-  return { uri, ...namesOf({ name }), kind, scope, bytes };
+  const { uri, kind, scope, bytes } = reference;
+  return { uri, kind, scope, bytes };
 }
 
 /** One entry of ListResources: the reference without its MIME type. */

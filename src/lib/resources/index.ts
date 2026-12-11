@@ -297,13 +297,15 @@ type CodePointRanges = readonly (readonly [number, number])[];
 
 /**
  * Code points a name or description never holds: the C0 and C1 controls
- * with DEL, the line and paragraph separators, the bidi embeddings,
+ * with DEL, the line and paragraph separators, the bidi marks, embeddings,
  * overrides and isolates (a listing name must not display as something
  * else), and the surrogates (a lone one, as `for … of` meets it).
  */
 const REFUSED_CODE_POINTS: CodePointRanges = [
   [0x0000, 0x001f],
   [0x007f, 0x009f],
+  [0x061c, 0x061c],
+  [0x200e, 0x200f],
   [0x2028, 0x2029],
   [0x202a, 0x202e],
   [0x2066, 0x2069],
@@ -311,20 +313,30 @@ const REFUSED_CODE_POINTS: CodePointRanges = [
 ];
 
 /**
- * Code points that show nothing: the space, Unicode white space and the
- * zero-width and format characters. A text of these alone is blank.
+ * Code points that show nothing: the space, Unicode white space, the
+ * zero-width and format characters, the variation selectors and the other
+ * default-ignorable characters. A text of these alone is blank.
  */
 const INVISIBLE_CODE_POINTS: CodePointRanges = [
   [0x0020, 0x0020],
   [0x00a0, 0x00a0],
+  [0x00ad, 0x00ad],
+  [0x034f, 0x034f],
+  [0x115f, 0x1160],
   [0x1680, 0x1680],
+  [0x17b4, 0x17b5],
+  [0x180b, 0x180f],
   [0x2000, 0x200a],
-  [0x200b, 0x200f],
+  [0x200b, 0x200d],
   [0x202f, 0x202f],
   [0x205f, 0x205f],
   [0x2060, 0x2060],
   [0x3000, 0x3000],
+  [0x3164, 0x3164],
+  [0xfe00, 0xfe0f],
   [0xfeff, 0xfeff],
+  [0xffa0, 0xffa0],
+  [0xe0000, 0xe0fff],
 ];
 
 function inRanges(code: number, ranges: CodePointRanges): boolean {
@@ -334,10 +346,12 @@ function inRanges(code: number, ranges: CodePointRanges): boolean {
 /**
  * Whether `value` is printable, single-line text, the rule of a resource's
  * `name` and `description`: at least one character that shows something
- * (not a space, Unicode white space, or a zero-width or format character),
- * and no code point among the controls (U+0000–U+001F, U+007F–U+009F), the
- * line and paragraph separators (U+2028, U+2029), the bidi controls
- * (U+202A–U+202E, U+2066–U+2069) and the lone surrogates. Its length is not
+ * (not a space, Unicode white space, a zero-width or format character, a
+ * variation selector or another default-ignorable character), and no code
+ * point among the controls (U+0000–U+001F, U+007F–U+009F), the line and
+ * paragraph separators (U+2028, U+2029), the bidi marks (U+061C, U+200E,
+ * U+200F) and controls (U+202A–U+202E, U+2066–U+2069) and the lone
+ * surrogates. Its length is not
  * looked at: the bound of one resource counts it (`resourceContentBytes`).
  */
 export function isPrintableResourceText(value: string): boolean {

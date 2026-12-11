@@ -46,8 +46,9 @@ and `text/plain` for other resources. The URI is `mcp-abap://resource/<id>`, its
 
 **Names and descriptions** (since 26.6.0). `name` says which object or part a resource holds; `description`
 says what is in it, in one line. Both are optional, and both must be printable text on one line:
-at least one visible character (not only spaces, other white space or zero-width characters), and
-no control character, line or paragraph separator or bidi control. The server keeps them as given,
+at least one visible character (not only spaces, other white space, zero-width, variation-selector
+or other default-ignorable characters), and no control character, line or paragraph separator,
+bidi mark or bidi control. The server keeps them as given,
 never parses them, and does not require a name to be unique: two writes of one name are two
 resources with two URIs. They count inside the bound of one resource, with the text (below).
 `ListResources` answers every resource with its name and description; to read one, find its entry

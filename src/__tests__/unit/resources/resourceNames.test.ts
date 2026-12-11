@@ -80,8 +80,6 @@ describe('isPrintableResourceText', () => {
       '\u200b',
       '\u200c',
       '\u200d',
-      '\u200e',
-      '\u200f',
       '\u2060',
       '\ufeff',
     ];
@@ -97,6 +95,44 @@ describe('isPrintableResourceText', () => {
         isPrintableResourceText(`OBJECT${character}A`),
         true,
         JSON.stringify(character),
+      );
+    }
+  });
+
+  it('blank: only variation selectors or other default-ignorable characters', () => {
+    const ignorable = [
+      0x00ad, 0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b, 0x180f, 0x3164,
+      0xfe00, 0xfe0f, 0xffa0, 0xe0000, 0xe0100, 0xe01ef, 0xe0fff,
+    ].map((code) => String.fromCodePoint(code));
+    for (const value of [...ignorable, ignorable.join(''), ' \ufe0f ']) {
+      assert.equal(
+        isPrintableResourceText(value),
+        false,
+        JSON.stringify(value),
+      );
+    }
+    for (const character of ignorable) {
+      assert.equal(
+        isPrintableResourceText(`OBJECT${character}A`),
+        true,
+        JSON.stringify(character),
+      );
+    }
+  });
+
+  it('refused: the bidi marks', () => {
+    for (const value of [
+      'A\u200eB',
+      'A\u200fB',
+      'A\u061cB',
+      '\u200e',
+      '\u200f',
+      '\u061c',
+    ]) {
+      assert.equal(
+        isPrintableResourceText(value),
+        false,
+        JSON.stringify(value),
       );
     }
   });

@@ -425,23 +425,33 @@ while the run lives, and are logged off when it ends.
 
 **Parallel calls and sessions.** Each call in flight has its own SAP connection, and so its own
 SAP session, taken from the run's pool; a finished call returns its connection for reuse, and
-there are never more connections than the bound (`--script-parallel-calls`,
+there are never more pooled connections than the bound (`--script-parallel-calls`,
 `MCP_SCRIPT_PARALLEL_CALLS`, YAML `script-runs.parallel-calls`, an embedder's `ScriptRunOwner`
 `parallelCalls`: a whole number of at least 1, anything else refused at startup;
-[CLI options](CLI_OPTIONS.md)). The run never uses the long session's connection, and the
-model's own calls on that session stay one at a time. Every pooled connection is logged off
-exactly once, when the run ends.
+[CLI options](CLI_OPTIONS.md)) — a connection still opening counts. A call takes an idle
+connection that holds no lock, else opens a new one within the bound, else waits for one to be
+given back. The run never uses the long session's connection, and the model's own calls on that
+session stay one at a time. A pooled connection whose session SAP ended (a timeout, a logoff) is
+logged off when a call next takes it, and a new one takes its place in the pool; every other
+pooled connection is logged off exactly once, when the run ends.
 
-**Locks belong to the call that took them.** Cross-call locks exist only in the compact tools
-(`HandlerLock`); in the core tools a write locks and unlocks inside one call. A lock needs a
+**Locks belong to their session and stay in the run.** Cross-call locks exist only in the compact
+tools (`HandlerLock`); in the core tools a write locks and unlocks inside one call. A lock needs a
 stateful session, so it belongs to one editor and never leaves the run: lock, change and unlock
-in the same script. A call naming a held `lock_handle` goes to the session holding it and waits
-if that session is busy; a handle the run does not hold is refused at once; a failed lock reaches
-the script as an `isError` answer. A script may leave an object inactive but never locked: at
-the run's end every lock left is released in its own session before that session's logoff. A
-release that fails (the unlock is refused, it throws, or the session is gone) is recorded in
-`cleanup_failures` in fixed words, and the logoff still runs. When the host's shutdown ends the
-run, no unlock is sent at all: the logoff ends the lock, and the same words are recorded.
+in the same script. From the lock until its unlock, the connection whose session holds it is
+reserved: only calls naming that `lock_handle` run on it, one at a time — a call naming it waits
+while another has it — and no other call takes it, even when it is idle. While reserved it counts
+against the bound, so the script's other calls share the remaining connections; when every
+connection of the bound is reserved, a call naming no lock waits for an unlock (at bound 1, a
+script that awaits such a call between a lock and its unlock waits until it is stopped: unlock
+first, or raise the bound). After the unlock the connection is an ordinary one again. A handle the run does
+not hold is refused at once; a failed lock reaches the script as an `isError` answer. A script
+may leave an object inactive but never locked: at the run's end every lock left is released in
+its own session — after the call still in flight on that session, if any, has settled — before
+that session's logoff. A release that fails (the unlock is refused, it throws, or the session is
+gone) is recorded in `cleanup_failures` in fixed words, and the logoff still runs. When the
+host's shutdown ends the run, no unlock is sent at all (a release still waiting for its session
+is not sent either): the logoff ends the lock, and the same words are recorded.
 
 **No timeouts, no step limit, no memory limit.** A run ends when its script finishes, when it is
 stopped, or when its session or the server ends:

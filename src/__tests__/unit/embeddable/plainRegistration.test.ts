@@ -929,7 +929,7 @@ describe('registerTool and the access decision', () => {
   const compactUnder = (policy: Policy) => {
     const context = { ...noConnectionContext(), systemType: 'onprem' as const };
     const groups = [
-      ...compactToolSet.groups(context, 'stdio', { dataTools: false }),
+      ...compactToolSet.groups(context, 'stdio', { dataTools: true }),
       new PlainGroup(context),
     ];
     const access = toolAccess(
@@ -989,7 +989,32 @@ describe('registerTool and the access decision', () => {
     assert.ok(answer.includes('wrapped'), answer);
   });
 
+  it('deny-actions HandlerGetData.SQL matches nothing (the value is lowercase sql): a wrapper entry registers and the tool is listed and callable', async () => {
+    const { registry, original } = compactUnder({
+      deny: ['HandlerGetData.SQL'],
+    });
+    const server = new McpServer({ name: 'single', version: '1.0.0' });
+    // Registers, though the registry's decision touched the tool's entry.
+    registry.registerTool(server, wrapped(original('HandlerGetData')));
+    const listed = (await listedOn(server)).find(
+      (each) => each.name === 'HandlerGetData',
+    );
+    assert.ok(listed !== undefined);
+    // Its call is reached: data tools run in a session of their own, which
+    // this host supplies none of, so the answer says so.
+    const answer = await callOn(server, 'HandlerGetData', {
+      max_rows: 1,
+      object_name: 'T000',
+    });
+    assert.ok(answer.includes('fresh_connection_unavailable'), answer);
+  });
+
   for (const [label, policy, tool] of [
+    [
+      'deny HandlerGetData.sql',
+      { deny: ['HandlerGetData.sql'] },
+      'HandlerGetData',
+    ],
     [
       'script-only HandlerGet.CLASS',
       { scriptOnly: ['HandlerGet.CLASS'] },

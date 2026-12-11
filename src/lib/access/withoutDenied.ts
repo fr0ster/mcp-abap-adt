@@ -302,6 +302,25 @@ function availableOn(
   );
 }
 
+/** Whether `left` takes no value, code, action or pair from `narrowing` on `variant`. */
+function leavesEverything(
+  narrowing: Narrowing,
+  variant: ProjectionVariant,
+  left: LeftOn,
+): boolean {
+  const values = narrowing.values(variant);
+  const actions = narrowing.actions;
+  return (
+    left.values.length === values.length &&
+    left.codes === undefined &&
+    (actions === undefined ||
+      (left.actions?.length === actions.length &&
+        values.every((value) =>
+          actions.every((action) => left.allowsPair?.(value, action) === true),
+        )))
+  );
+}
+
 /** `entry` narrowed by its value entries, or left out (`undefined`). */
 function narrowed(
   entry: HandlerEntry,
@@ -310,6 +329,20 @@ function narrowed(
 ): HandlerEntry | undefined {
   const { onprem, cloud } = leftOnBoth(narrowing, selection);
   if (onprem.empty && cloud.empty) return undefined;
+  // A value list that matched nothing narrows nothing: the original entry
+  // stays, unmarked, so a registry accepts a wrapper of it as of any tool.
+  if (
+    selection.fallback &&
+    VARIANTS.every((variant) =>
+      leavesEverything(
+        narrowing,
+        variant,
+        variant === 'onprem' ? onprem : cloud,
+      ),
+    )
+  ) {
+    return entry;
+  }
   // The narrowed listing keeps the tool's own rules on that variant (its
   // routes' checks, `HandlerGet`'s), where its builder states none.
   const stated = (variant: ProjectionVariant, left: LeftOn) => {
@@ -557,7 +590,7 @@ function narrowedEntries(
           ? withClosedRows(entry, verdict.closed)
           : narrowed(entry, verdict.narrowing, verdict.selection);
     if (kept !== undefined) {
-      markNarrowed(kept);
+      if (kept !== entry) markNarrowed(kept);
       out.push(kept);
     }
   }

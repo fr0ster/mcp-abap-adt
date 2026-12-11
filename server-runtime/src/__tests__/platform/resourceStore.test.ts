@@ -888,7 +888,11 @@ describe('names and descriptions', () => {
     for (const path of paths) await stat(path);
   });
 
-  it('disk: the bound is checked on text, name and description together', async () => {
+  // The disk store takes no bound below 4 MiB (`resourceMaxBytes`), so the
+  // summed bound itself is proved on small data through
+  // `resourceInputProblem` (resourceNames.test.ts); this proves that `bytes`
+  // in a named record stays the text's size, not the sum.
+  it("disk: a named record's bytes header is the text's size, and it reads back", async () => {
     new FileResourceStore(root);
     await recordFile('scripts', ID, { ...valid(), ...named });
     const store = standaloneResourceStore({ directory: root });

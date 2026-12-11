@@ -7,8 +7,8 @@
  *   `HandlerProfileRun`, with `background: true`) cannot be cut: a running
  *   synchronous request dies with its socket or its session, and its write
  *   is lost. Its kept answer stays until `DiscardBackgroundRun`;
- * - **a read run** (every listed long tool, `background` defaulting to
- *   `true`) only reads: `DiscardBackgroundRun` on a running one cancels it —
+ * - **a read run** (every listed long tool called with `background: true`;
+ *   its `background` defaults to `false`, the result in the call) only reads: `DiscardBackgroundRun` on a running one cancels it —
  *   its connection is logged off, and the run is kept with a cancelled
  *   answer (`cancelled: true`). A read run's finished or cancelled answer is
  *   removed once a read of it answered it (the library calls `discard` right

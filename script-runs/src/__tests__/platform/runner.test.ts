@@ -22,6 +22,7 @@ import {
   MESSAGE_NOT_SENT,
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT,
+  RUNNER_FAULT_WORDS,
 } from '../../runner/wire';
 import { Inbox } from '../helpers/inbox';
 
@@ -32,7 +33,7 @@ const RUNNER_WORDS: readonly string[] = [
   MALFORMED_MESSAGE,
   MESSAGE_NOT_SENT,
   QUICKJS_NOT_STARTED,
-  RUNNER_FAULT,
+  ...Object.values(RUNNER_FAULT_WORDS),
 ];
 
 /** The runner forked with the plain options of these tests. */
@@ -246,6 +247,25 @@ describe('the script runner', () => {
       });
     });
 
+    it('a script that replaces Object.is changes nothing in the conversion', async () => {
+      const outcome = await runScript(
+        'Object.is = () => true;\n' +
+          'const s = { x: 1 };\n' +
+          'return { n: null, t: true, f: false, a: [s, s], o: { s } };',
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: {
+          n: null,
+          t: true,
+          f: false,
+          a: [{ x: 1 }, { x: 1 }],
+          o: { s: { x: 1 } },
+        },
+        log: [],
+      });
+    });
+
     it('a throwing getter is an error naming its path', async () => {
       const message = failedWith(
         await runScript(
@@ -343,24 +363,148 @@ describe('the script runner', () => {
     assert.deepEqual(outcome.end, { type: 'done', result: 1, log: [] });
   });
 
-  it('a call not yet started at the end is not sent', async () => {
-    const outcome = await runScript("mcp.call('Late', {}); return 'over';");
-    assert.deepEqual(outcome.calls, []);
-    assert.deepEqual(outcome.end, { type: 'done', result: 'over', log: [] });
+  it('a call not awaited, made before the return, is sent and answered before the run ends', async () => {
+    const answered: string[] = [];
+    const outcome = await runScript(
+      "mcp.call('Late', {}).then((r) => console.log(r.content[0].text));\n" +
+        "return 'over';",
+      (call) => {
+        answered.push(call.name);
+        return text(call.name);
+      },
+    );
+    assert.deepEqual(
+      outcome.calls.map((call) => call.name),
+      ['Late'],
+    );
+    assert.deepEqual(answered, ['Late']);
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: 'over',
+      log: ['Late'],
+    });
   });
 
-  it('a top-level promise settled while jobs are still queued ends the run', async () => {
+  it('a job queued after the return runs, and its line is logged', async () => {
     const outcome = await runScript(
-      'let n = 0;\n' +
-        'const spin = async () => { for (;;) { n += 1; await null; } };\n' +
-        'spin();\n' +
-        'await null; await null;\n' +
-        "return 'settled';",
+      'await null;\n' +
+        "Promise.resolve().then(() => console.log('late'));\n" +
+        "console.log('early');\n" +
+        'return 1;',
     );
     assert.deepEqual(outcome.end, {
       type: 'done',
-      result: 'settled',
+      result: 1,
+      log: ['early', 'late'],
+    });
+  });
+
+  it('the result is the value once all of the work is done: a job queued before the return runs', async () => {
+    const outcome = await runScript(
+      'await null;\n' +
+        'const obj = { n: 1 };\n' +
+        'Promise.resolve().then(() => { obj.n = 2; });\n' +
+        'return obj;',
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: { n: 2 },
       log: [],
+    });
+  });
+
+  it('a returned promise: work before it settles is part of the result', async () => {
+    const outcome = await runScript(
+      'const obj = { n: 1 };\n' +
+        'queueMicrotask(() => { obj.n = 2; });\n' +
+        'return Promise.resolve(obj);',
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: { n: 2 },
+      log: [],
+    });
+  });
+
+  it("an exception thrown in a microtask while the run is pending fails the run with the script's error", async () => {
+    const outcome = await runScript(
+      "queueMicrotask(() => { throw new Error('from a microtask'); });\n" +
+        'await null;\n' +
+        'await null;\n' +
+        "return 'after';",
+    );
+    assert.equal(failedWith(outcome), 'from a microtask');
+    if (outcome.end.type === 'failed') {
+      assert.ok(
+        outcome.end.error.stack?.includes('<input>'),
+        outcome.end.error.stack,
+      );
+    }
+    assert.equal(outcome.code, 0);
+  });
+
+  it("a job's exception: its error's getters are read once", async () => {
+    const outcome = await runScript(
+      'let reads = 0;\n' +
+        'class Counted extends Error {\n' +
+        '  get message() {\n' +
+        '    reads += 1;\n' +
+        "    console.log('read message');\n" +
+        '    return `message ${reads}`;\n' +
+        '  }\n' +
+        '}\n' +
+        'queueMicrotask(() => { throw new Counted(); });\n' +
+        'await null;\n' +
+        'await null;\n' +
+        "return 'after';",
+    );
+    assert.equal(failedWith(outcome), 'message 1');
+    assert.deepEqual(outcome.end.log, ['read message']);
+  });
+
+  it("a job's primitive throw fails the run with its text", async () => {
+    const outcome = await runScript(
+      "queueMicrotask(() => { throw 'plain words'; });\n" +
+        'await null;\n' +
+        'await null;\n' +
+        "return 'after';",
+    );
+    assert.deepEqual(outcome.end, {
+      type: 'failed',
+      error: { message: 'plain words' },
+      log: [],
+    });
+  });
+
+  it("a rejection's message read by a getter that computes is the script's", async () => {
+    const outcome = await runScript(
+      'class Computed extends Error {\n' +
+        '  get message() {\n' +
+        '    let sum = 0;\n' +
+        '    for (let i = 0; i < 1000000; i += 1) sum += i;\n' +
+        '    return `computed ${sum}`;\n' +
+        '  }\n' +
+        '}\n' +
+        'await null;\n' +
+        'throw new Computed();',
+    );
+    assert.equal(failedWith(outcome), 'computed 499999500000');
+  });
+
+  it("the value's conversion: a line its toJSON logs is sent, a call it makes is not", async () => {
+    const outcome = await runScript(
+      'await null;\n' +
+        'return { toJSON() {\n' +
+        "  console.log('converting');\n" +
+        "  mcp.call('Never', {});\n" +
+        '  return 1;\n' +
+        '} };',
+    );
+    assert.deepEqual(outcome.calls, []);
+    assert.deepEqual(outcome.end, {
+      type: 'done',
+      result: 1,
+      log: ['converting'],
     });
   });
 
@@ -527,7 +671,7 @@ describe('the script runner', () => {
         stderr,
       );
       const message = failedWith(outcome);
-      assert.equal(message, 'stack overflow');
+      assert.equal(message, 'Maximum call stack size exceeded');
       assert.notEqual(message, RUNNER_FAULT);
       if (outcome.end.type === 'failed') {
         assert.ok(
@@ -542,11 +686,11 @@ describe('the script runner', () => {
       const outcome = await runScript(
         'function f(n) { return f(n + 1) + 1; }\n' +
           'try { f(0); return "no overflow"; }' +
-          ' catch (e) { return ["caught", e instanceof InternalError, e.message]; }',
+          ' catch (e) { return ["caught", e instanceof RangeError, e.message]; }',
       );
       assert.deepEqual(outcome.end, {
         type: 'done',
-        result: ['caught', true, 'stack overflow'],
+        result: ['caught', true, 'Maximum call stack size exceeded'],
         log: [],
       });
     });
@@ -559,7 +703,7 @@ describe('the script runner', () => {
       );
       assert.deepEqual(outcome.end, {
         type: 'done',
-        result: 'InternalError: stack overflow',
+        result: 'RangeError: Maximum call stack size exceeded',
         log: [],
       });
     });
@@ -568,11 +712,11 @@ describe('the script runner', () => {
       const outcome = await runScript(
         'const o = { toString() { return String(o); } };\n' +
           'try { String(o); return "no overflow"; }' +
-          ' catch (e) { return [e instanceof InternalError, e.message]; }',
+          ' catch (e) { return [e instanceof RangeError, e.message]; }',
       );
       assert.deepEqual(outcome.end, {
         type: 'done',
-        result: [true, 'stack overflow'],
+        result: [true, 'Maximum call stack size exceeded'],
         log: [],
       });
     });
@@ -594,7 +738,7 @@ describe('the script runner', () => {
       if (outcome.end.type === 'done') {
         assert.deepEqual(outcome.end, { type: 'done', result: depth, log: [] });
       } else {
-        assert.equal(failedWith(outcome), 'stack overflow');
+        assert.equal(failedWith(outcome), 'Maximum call stack size exceeded');
       }
     });
 
@@ -618,6 +762,7 @@ describe('the script runner', () => {
           type: 'failed',
           error: { message: MESSAGE_NOT_SENT },
           log: [],
+          fault: { cause: 'ipc', error_class: 'RangeError' },
         });
       }
       assert.equal(stderr.join(''), '');
@@ -651,6 +796,63 @@ describe('the script runner', () => {
         () => ({ content: [], structuredContent: { v: value } }),
       );
       assert.deepEqual(outcome.end, { type: 'done', result: depth, log: [] });
+    });
+
+    it('after an await, a JSON.stringify a few MB long returns its length', async () => {
+      // #478 item 1: on Bellard's QuickJS (2025-09-13, quickjs-emscripten
+      // 0.32.0) this left an object the runtime's release asserted on, and
+      // the run ended in the runner's fault although the script had
+      // returned.
+      const outcome = await runScript(
+        'await null;\n' +
+          'const items = [];\n' +
+          "for (let i = 0; i < 10000; i += 1) items.push('d'.repeat(270));\n" +
+          'return JSON.stringify(items).length;',
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: 10_000 * 273 + 1,
+        log: [],
+      });
+    });
+
+    it('after an await, a 3 MB tool answer parsed and serialised returns its lengths', async () => {
+      // #478 item 1, the answer's shape: its text and its structured content
+      // together about 3 MB. On quickjs-ng through quickjs-emscripten 0.32.0
+      // the runtime's release asserted on what this left behind, as on
+      // Bellard's QuickJS.
+      const items: JsonValue[] = [];
+      for (let i = 0; i < 5_000; i += 1) {
+        items.push({
+          name: `OBJECT_${i}`,
+          type: 'TYPE/XX',
+          uri: `/objects/${i}`,
+          description: 'd'.repeat(250),
+        });
+      }
+      const data = { items, totals: { count: items.length } };
+      const answer: McpResult = {
+        content: [{ type: 'text', text: JSON.stringify(data) }],
+        structuredContent: data,
+      };
+      const outcome = await runScript(
+        'await null;\n' +
+          "const r = await mcp.call('T', {});\n" +
+          'const parsed = JSON.parse(r.content[0].text);\n' +
+          'return [JSON.stringify(parsed).length, JSON.stringify(r).length,' +
+          ' JSON.stringify(r, null, 2).length];',
+        () => answer,
+      );
+      assert.deepEqual(outcome.end, {
+        type: 'done',
+        result: [
+          JSON.stringify(data).length,
+          JSON.stringify(answer).length,
+          JSON.stringify(answer, null, 2).length,
+        ],
+        log: [],
+      });
+      assert.ok(JSON.stringify(answer).length > 3_000_000);
     });
 
     it('a cycle below a deep path is named at its depth', async () => {

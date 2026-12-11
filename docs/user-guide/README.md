@@ -15,7 +15,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](PROMPTS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](SOURCE_PARTS.md)
-- **Background long reads**: a handle at once, the result read or cancelled later — [Background runs](README.md#background-runs-of-the-long-reads)
+- **Background long reads**: with `background: true`, a handle at once, the result read or cancelled later (by default the result in the call) — [Background runs](README.md#background-runs-of-the-long-reads)
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle; not in a portable build — [Script runs](SCRIPT_RUNS.md)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../../README.md#answers)
 - **Tool search**: keywords and semantic texts per tool — [Tool Search](TOOL_SEARCH.md)
@@ -98,22 +98,22 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
    - [High-level tools](AVAILABLE_TOOLS_HIGH.md)
    - [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md) (the low set's analogue since 19.0.0)
    - Compact tools — in the `@mcp-abap-adt/compact` package
-4. **Long reads run in the background by default** — the approved list
-   (`tools/long-handlers.json`), each on an ABAP session of its own: a call without `background`
-   answers a `run_handle` at once; `background: false` answers the result in the call. A running
-   read is cancelled with `DiscardBackgroundRun`. No tool takes a `timeout` — see below.
+4. **Long reads answer in the call** — the approved list (`tools/long-handlers.json`), each on
+   an ABAP session of its own: a call without `background` answers the result in the call, however
+   long the read takes (since 26.5.15); `background: true` answers a `run_handle` at once, and a
+   running read is cancelled with `DiscardBackgroundRun`. No tool takes a `timeout` — see below.
 5. **A class or program run may go on in the background** (`background: true`): it cannot be
    cut, so instead of waiting the call answers at once with a `run_handle` — see below.
 
 ## Background runs of the long reads
 
 A long read (where-used and search, `SearchSource`, package walks, data preview, the dump feed,
-profiler traces, ATC results, …) only reads. Called **without** `background` (or with
-`background: true`), it answers at once with a `run_handle` and reads on an ABAP session of its
-own; `background: false` answers the result in the call, on a session of its own, as 23.x did.
-A run is state of the long session, so over Streamable HTTP a call **without** a long session's
-`state_handle` reads in the call (the default becomes "in the call"), and `background: true`
-there is refused `long_session_required`, nothing sent (since 26.5.1).
+profiler traces, ATC results, …) only reads, on an ABAP session of its own. Called **without**
+`background` (or with `background: false`), it answers the result in the call, however long the
+read takes (since 26.5.15; from 24.0.0 to 26.5.14 the default was a `run_handle`). With
+`background: true` it answers at once with a `run_handle`. A run is state of the long session, so
+over Streamable HTTP `background: true` without a long session's `state_handle` is refused
+`long_session_required`, nothing sent (since 26.5.1).
 
 - `GetBackgroundRun { run_handle }` (compact `HandlerBackgroundRunGet`) — `running`; `finished`
   followed by what the tool would have answered in the call; or `cancelled`. A read's finished or

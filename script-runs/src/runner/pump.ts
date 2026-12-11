@@ -1,13 +1,24 @@
 /**
- * The job pump (spec §3.3, §3.4, §7): one script run inside one QuickJS
- * context.
+ * The job pump (spec §3.3, §3.4, §7): one script run inside one QuickJS VM
+ * (quickjs-wasi).
  *
- * The body is evaluated as an async function; the pump then runs pending
- * jobs one at a time and reads the top-level promise after evaluation and
- * after each job. The moment it is settled the run ends, whatever jobs are
- * still queued — they are dropped with the context. A tool answer resolves
- * its call's deferred and pumps again. A promise that stays pending with
- * nothing queued and no call in flight waits: nothing detects it.
+ * The result is the value the script returns once all of its work is
+ * done. The runner never interrupts a script; only closing or stopping the
+ * run does, and a stopped script has no result.
+ *
+ * The body is evaluated as an async function. The pump drains the pending
+ * jobs (quickjs-wasi's `executePendingJobs()`), sends the next queued call
+ * when none is in flight, and pumps again on each answer. The script's work
+ * is done when its top-level promise has settled, no job is pending (the
+ * drain just ran) and no call is queued or waiting for its answer: a job
+ * queued before or after the settlement runs, an un-awaited call is sent
+ * and answered. Only then is the value read (without running guest code)
+ * and converted: the conversion runs the value's own `toJSON` and getters,
+ * whose `console.log` lines are part of the run's log; a call they make is
+ * never sent. A job's uncatchable exception (one thrown in a
+ * `queueMicrotask` callback, say) fails the run with it. Work that never
+ * completes — a promise pending forever, a loop of jobs — runs until the
+ * run is stopped; nothing of the runner's detects or cuts it.
  *
  * The program's global `args` is the start's JSON object (`{}` when the
  * start gave none), parsed in the guest realm before the body runs.
@@ -15,39 +26,36 @@
  * `mcp.call(name, args)` converts `args` by the one JSON rule (a refusal
  * rejects with a TypeError naming the path, nothing sent; args omitted or
  * `undefined` at the top are `{}`) and queues the
- * call; calls go to the parent one at a time, in the order made, and only
- * while the script runs on — a call not yet sent when it ends is never
- * sent. `console.log` lines are buffered and travel with the next call and
- * with the end.
+ * call; calls go to the parent one at a time, in the order made.
+ * `console.log` lines are buffered and travel with the next call and with
+ * the end.
  */
 
-import type {
-  QuickJSContext,
-  QuickJSDeferredPromise,
-  QuickJSHandle,
-  QuickJSRuntime,
-} from 'quickjs-emscripten-core';
+import type { Deferred, QuickJS } from 'quickjs-wasi' with {
+  'resolution-mode': 'import',
+};
 import { jsonText, toJsonValue } from './json';
-import { GuestRealm } from './realm';
+import { type Engine, GuestRealm, type QuickJSHandle } from './realm';
 import type { ChildToParent, JsonValue } from './wire';
 
 type CallMessage = Extract<ChildToParent, { type: 'call' }>;
 type EndMessage = Extract<ChildToParent, { type: 'done' | 'failed' }>;
 
-/** What the pump hands its host: a call to send, and the run's end. */
+/** What the pump hands its host: a call to send, the run's end, a fault. */
 export interface PumpHost {
   sendCall(message: CallMessage): void;
-  /** Called once; the context is disposed before it. */
+  /** Called once; the VM is disposed before it. */
   end(message: EndMessage): void;
+  /** A host exception while the settled value was read (outside a message). */
+  fault(thrown: unknown): void;
+  /** Whether the VM's interrupt handler found the server gone. */
+  serverGone(): boolean;
 }
-
-/** What a host function answers the guest: a value, or a throw. */
-type GuestAnswer = QuickJSHandle | { error: QuickJSHandle };
 
 interface QueuedCall {
   readonly name: string;
   readonly args: JsonValue;
-  readonly deferred: QuickJSDeferredPromise;
+  readonly deferred: Deferred;
 }
 
 /** One run: started once, answered a call at a time, ended once. */
@@ -60,14 +68,16 @@ export class ScriptPump {
     | undefined;
   private calls = 0;
   private top: QuickJSHandle | undefined;
+  /** The top-level promise was found settled: its value is being read. */
+  private settling = false;
   private ended = false;
 
   constructor(
-    private readonly runtime: QuickJSRuntime,
-    private readonly context: QuickJSContext,
+    private readonly vm: QuickJS,
+    engine: Engine,
     private readonly host: PumpHost,
   ) {
-    this.realm = GuestRealm.take(context);
+    this.realm = GuestRealm.take(vm, engine);
     this.install();
   }
 
@@ -83,16 +93,16 @@ export class ScriptPump {
    * function, and pumps.
    */
   start(script: string, argsText: string): void {
-    const text = this.context.newString(argsText);
+    const text = this.vm.newString(argsText);
     const args = this.realm.call('parse', text);
     text.dispose();
     if ('thrown' in args) {
       this.fail(args.thrown);
       return;
     }
-    this.context.setProp(this.context.global, 'args', args.value);
+    this.vm.setProp(this.vm.global, 'args', args.value);
     args.value.dispose();
-    const body = this.context.newString(script);
+    const body = this.vm.newString(script);
     const started = this.realm.call('run', body);
     body.dispose();
     if ('thrown' in started) {
@@ -113,7 +123,7 @@ export class ScriptPump {
     const inFlight = this.inFlight;
     if (inFlight === undefined || inFlight.id !== id) return false;
     this.inFlight = undefined;
-    const text = this.context.newString(resultText);
+    const text = this.vm.newString(resultText);
     const parsed = this.realm.call('parse', text);
     text.dispose();
     if ('thrown' in parsed) {
@@ -123,49 +133,59 @@ export class ScriptPump {
       inFlight.call.deferred.resolve(parsed.value);
       parsed.value.dispose();
     }
-    inFlight.call.deferred.dispose();
+    // The host's own handle to the promise: kept, it would keep the answer
+    // reachable for the rest of the run.
+    inFlight.call.deferred.handle.dispose();
     this.pump();
     return true;
   }
 
-  /** Disposes every handle, the context and the runtime. */
+  /** Disposes every handle and the VM. */
   dispose(): void {
-    for (const queued of this.queue.splice(0)) queued.deferred.dispose();
-    this.inFlight?.call.deferred.dispose();
+    for (const queued of this.queue.splice(0)) queued.deferred.handle.dispose();
+    this.inFlight?.call.deferred.handle.dispose();
     this.inFlight = undefined;
     this.top?.dispose();
     this.top = undefined;
     this.realm.dispose();
-    this.context.dispose();
-    this.runtime.dispose();
+    this.vm.dispose();
   }
 
   /** `mcp.call` and `console.log`, the guest's only host API. */
   private install(): void {
-    const { context } = this;
-    const mcp = context.newObject();
-    const call = context.newFunction('call', (name, args) =>
-      this.call(name, args),
+    const { vm } = this;
+    const mcp = vm.newObject();
+    // The guest's `mcp.call` is the realm's wrapper around this host
+    // function: a refusal thrown here becomes a promise the wrapper rejects
+    // with a `TypeError` of its words, in the guest.
+    const hostCall = vm.newFunction(
+      'call',
+      (name?: QuickJSHandle, args?: QuickJSHandle) => this.call(name, args),
     );
-    context.setProp(mcp, 'call', call);
-    call.dispose();
-    context.setProp(context.global, 'mcp', mcp);
+    const call = this.realm.call('callOf', hostCall);
+    hostCall.dispose();
+    // Our own intrinsic over a function: a throw is the runner's.
+    if ('thrown' in call) this.realm.throwGuest(call.thrown);
+    vm.setProp(mcp, 'call', call.value);
+    call.value.dispose();
+    vm.setProp(vm.global, 'mcp', mcp);
     mcp.dispose();
 
-    const console = context.newObject();
-    const log = context.newFunction('log', (...values) => {
+    const console = vm.newObject();
+    const log = vm.newFunction('log', (...values: QuickJSHandle[]) => {
       this.log.push(values.map((value) => this.logText(value)).join(' '));
+      return vm.undefined;
     });
-    context.setProp(console, 'log', log);
+    vm.setProp(console, 'log', log);
     log.dispose();
-    context.setProp(context.global, 'console', console);
+    vm.setProp(vm.global, 'console', console);
     console.dispose();
   }
 
   /** One `console.log` argument: a string as it is, else JSON, else `String(value)`. */
   private logText(value: QuickJSHandle): string {
-    if (this.context.typeof(value) === 'string') {
-      return this.context.getString(value);
+    if (this.vm.typeof(value) === 'string') {
+      return value.toString();
     }
     const converted = toJsonValue(this.realm, value);
     if (converted.ok && converted.value !== undefined) {
@@ -174,14 +194,20 @@ export class ScriptPump {
     return this.realm.text(value) ?? 'a value that cannot be shown';
   }
 
-  /** `mcp.call(name, args)`: a promise of the tool's result. */
+  /**
+   * `mcp.call(name, args)`: a promise of the tool's result, or a refusal
+   * thrown as an `Error` of its words: the engine makes it a guest error,
+   * whose message the guest's wrapper rejects its promise with, as a
+   * `TypeError`; nothing else of the host error reaches the script. No
+   * handle is kept for a refusal; a call keeps its own promise's.
+   */
   private call(
     name: QuickJSHandle | undefined,
     args: QuickJSHandle | undefined,
-  ): GuestAnswer {
-    const { context } = this;
-    if (name === undefined || context.typeof(name) !== 'string') {
-      return this.rejectType('mcp.call: the tool name must be a string');
+  ): QuickJSHandle {
+    const { vm } = this;
+    if (name === undefined || vm.typeof(name) !== 'string') {
+      throw new Error('mcp.call: the tool name must be a string');
     }
     // The conversion runs the script's getters and `toJSON`: one that calls
     // `mcp.call` queues its call before this one, which is queued only once
@@ -190,40 +216,51 @@ export class ScriptPump {
       args === undefined
         ? ({ ok: true, value: undefined } as const)
         : toJsonValue(this.realm, args);
-    if (!converted.ok) return this.rejectType(converted.error);
-    const deferred = context.newPromise();
+    if (!converted.ok) throw new Error(converted.error);
+    const deferred = vm.newPromise();
     this.queue.push({
-      name: context.getString(name),
+      name: name.toString(),
       // Args omitted, or `undefined` at the top: a tool called with no
       // arguments (the owner's ruling). A member holding `undefined` is left
       // out; an array element that is `undefined` stays refused.
       args: converted.value ?? {},
       deferred,
     });
-    // The library disposes what a host function returns; the deferred keeps its own.
-    return deferred.handle.dup();
+    // The engine takes its own reference to what a host function returns;
+    // the deferred's handle is the host's, disposed once it is settled.
+    return deferred.handle;
   }
 
-  /** A promise rejected with a guest `TypeError` of `words`. */
-  private rejectType(words: string): GuestAnswer {
-    const message = this.context.newString(words);
-    const rejected = this.realm.call('rejectType', message);
-    message.dispose();
-    return 'thrown' in rejected ? { error: rejected.thrown } : rejected.value;
-  }
-
-  /** Runs jobs one at a time until the run ends or waits. */
+  /**
+   * Drains the pending jobs, sends the next call, and ends the run once the
+   * script's work is done. A job's uncatchable exception fails the run;
+   * once the server is gone (the interrupt handler reported it) the process
+   * ends, nothing more is run.
+   */
   private pump(): void {
-    for (;;) {
-      if (this.ended || this.settle()) return;
-      if (!this.runtime.hasPendingJob()) break;
-      const ran = this.runtime.executePendingJobs(1);
-      if (ran.error !== undefined) {
-        this.fail(ran.error);
+    if (this.ended || this.settling) return;
+    try {
+      this.vm.executePendingJobs();
+    } catch (thrown) {
+      if (!this.realm.isGuestException(thrown)) throw thrown;
+      if (this.host.serverGone()) {
+        thrown.dispose();
         return;
       }
+      // The engine's exception has read the error's `message`, `name` and
+      // `stack` already (a primitive's text as its message): the failure is
+      // built from those, so no getter of the guest's error runs twice.
+      const { message, stack } = thrown;
+      thrown.dispose();
+      this.end({
+        type: 'failed',
+        error: stack === undefined ? { message } : { message, stack },
+        log: this.log.splice(0),
+      });
+      return;
     }
     this.sendNext();
+    if (this.inFlight === undefined) this.settle();
   }
 
   /** Sends the oldest queued call when none is in flight. */
@@ -242,17 +279,35 @@ export class ScriptPump {
     });
   }
 
-  /** Ends the run when the top-level promise is settled; `true` then. */
+  /**
+   * Ends the run when the top-level promise is settled — called once no job
+   * is pending and no call is queued or in flight; `true` then. The engine
+   * reads a settled promise's result without running guest code and answers
+   * it through a host promise; nothing of the guest runs until it is
+   * converted.
+   */
   private settle(): boolean {
-    if (this.top === undefined) return false;
-    const state = this.context.getPromiseState(this.top);
-    if (state.type === 'pending') return false;
-    if (state.type === 'rejected') {
-      this.fail(state.error);
-      return true;
-    }
-    const converted = toJsonValue(this.realm, state.value);
-    state.value.dispose();
+    const top = this.top;
+    if (top === undefined || top.promiseState === 0) return false;
+    this.settling = true;
+    this.vm.resolvePromise(top).then(
+      (settled) => {
+        try {
+          if ('error' in settled) this.fail(settled.error);
+          else this.finish(settled.value);
+        } catch (thrown) {
+          this.host.fault(thrown);
+        }
+      },
+      (thrown: unknown) => this.host.fault(thrown),
+    );
+    return true;
+  }
+
+  /** The settled value (disposed here), converted: the run's `done`. */
+  private finish(value: QuickJSHandle): void {
+    const converted = toJsonValue(this.realm, value);
+    value.dispose();
     if (!converted.ok) {
       this.end({
         type: 'failed',
@@ -268,7 +323,6 @@ export class ScriptPump {
         log: this.log.splice(0),
       });
     }
-    return true;
   }
 
   /** Ends the run failed with what `thrown` (disposed here) says. */

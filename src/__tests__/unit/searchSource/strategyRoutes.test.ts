@@ -85,7 +85,7 @@ describe('EmbeddableMcpServer: the options reach the handler on every route', ()
     }
   });
 
-  it("a background run's derived context (background, the default)", async () => {
+  it("a background run's derived context (background: true)", async () => {
     const rec = recorder();
     const stand = await longStand('SearchSource', {
       backgroundRuns: new InMemoryBackgroundRuns(),
@@ -94,7 +94,10 @@ describe('EmbeddableMcpServer: the options reach the handler on every route', ()
       recordContext: rec.record,
     });
     try {
-      const started = await stand.call('SearchSource', ARGS);
+      const started = await stand.call('SearchSource', {
+        ...ARGS,
+        background: true,
+      });
       assert.ok(!started.isError);
       const context = await rec.called;
       assert.equal(context.sapAnswerStrategy, sap);
@@ -112,7 +115,10 @@ describe('EmbeddableMcpServer: the options reach the handler on every route', ()
         recordContext: rec.record,
       });
       try {
-        await stand.call('SearchSource', ARGS);
+        await stand.call(
+          'SearchSource',
+          backgroundRuns !== undefined ? { ...ARGS, background: true } : ARGS,
+        );
         const context = await rec.called;
         assert.equal('sapAnswerStrategy' in context, false);
         assert.equal('lineMatchStrategy' in context, false);

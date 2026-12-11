@@ -562,7 +562,7 @@ describe('the exporter and script runs carry scope the same way', () => {
     Object.assign(s.owner, { resources: store });
     const call = caller(exporterOf(s).getHandlerEntries());
     const before = s.runner.children.length;
-    const answer = call('RunScript', { script: 'return 1' });
+    const answer = call('RunScript', { script: 'return 1', wait: false });
     await until(() => s.runner.children.length === before + 1);
     const child = s.runner.children[before];
     assert.ok(child !== undefined);

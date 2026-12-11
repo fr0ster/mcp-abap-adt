@@ -18,7 +18,7 @@ In publish order (`scripts/publish-all.sh`), which is dependency order. "Peers" 
 |---|---|---|---|
 | `.` | `@mcp-abap-adt/lib` | — | — |
 | `background-runs-memory/` | `@mcp-abap-adt/background-runs-memory` | — | `lib` |
-| `script-runs/` | `@mcp-abap-adt/script-runs` (`engines` `>=22.0.0`; scripts run on 22.13 or later) | — (`quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync`, both exactly `0.32.0`) | `lib` |
+| `script-runs/` | `@mcp-abap-adt/script-runs` (`engines` `>=22.0.0`; scripts run on 22.13 or later) | — (`quickjs-wasi`, exactly `3.7.1`) | `lib` |
 | `responsible-rules/` | `@mcp-abap-adt/responsible-rules` | — | `lib` |
 | `compact-readonly-entries/` | `@mcp-abap-adt/compact-readonly-entries` | — | `lib` |
 | `compact-modify/` | `@mcp-abap-adt/compact-modify` | — | `lib` |

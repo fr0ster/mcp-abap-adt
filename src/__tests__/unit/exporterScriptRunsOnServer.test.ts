@@ -142,7 +142,7 @@ async function startOn(
   const before = s.runner.children.length;
   const answer = served.client.callTool({
     name: 'RunScript',
-    arguments: { script: 'return 1' },
+    arguments: { script: 'return 1', wait: false },
   });
   await until(() => s.runner.children.length === before + 1);
   const child = s.runner.children[before];
@@ -481,7 +481,7 @@ describe('a run started on registerOnServer', () => {
     };
     const answer = entry('RunScript').call(
       { connection: from, logger: noopLogger },
-      { script: 'return 1' } as never,
+      { script: 'return 1', wait: false } as never,
     );
     await until(() => s.runner.children.length === 1);
     s.runner.children[0]?.ready();
@@ -516,7 +516,7 @@ describe('a run started on registerOnServer', () => {
     try {
       const answer = one.client.callTool({
         name: 'RunScript',
-        arguments: { script: 'return 1' },
+        arguments: { script: 'return 1', wait: false },
       });
       await until(() => s.runner.children.length === 1);
       s.runner.children[0]?.ready();
@@ -557,7 +557,7 @@ describe('a run started on registerOnServer', () => {
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
     const answer = client.callTool({
       name: 'RunScript',
-      arguments: { script: 'return 1' },
+      arguments: { script: 'return 1', wait: false },
     });
     await until(() => s.runner.children.length === 1);
     const child = s.runner.children[0];
@@ -583,7 +583,7 @@ describe('a run started on registerOnServer', () => {
     try {
       const answer = served.client.callTool({
         name: 'RunScript',
-        arguments: { script: 'return 1' },
+        arguments: { script: 'return 1', wait: false },
       });
       await until(() => s.runner.children.length === 1);
       s.runner.children[0]?.ready();

@@ -195,17 +195,15 @@ describe("the child's launch", () => {
     });
   });
 
-  it('grants both QuickJS packages, the WASM file included, where npm put them', () => {
+  it('grants the QuickJS package, its ES module entry and WASM file included, where npm put it', () => {
     const { execArgv } = launchConfiguration();
     const dirs = execArgv
       .filter((flag) => flag.startsWith('--allow-fs-read='))
       .map((flag) => flag.slice('--allow-fs-read='.length))
       .map((dir) => path.resolve(PACKAGE_DIR, dir));
     for (const file of [
-      require.resolve('quickjs-emscripten-core', { paths: [PACKAGE_DIR] }),
-      require.resolve('@jitl/quickjs-wasmfile-release-sync/wasm', {
-        paths: [PACKAGE_DIR],
-      }),
+      require.resolve('quickjs-wasi', { paths: [PACKAGE_DIR] }),
+      require.resolve('quickjs-wasi/quickjs.wasm', { paths: [PACKAGE_DIR] }),
     ]) {
       assert.ok(
         dirs.some((dir) => inside(dir, file)),
@@ -336,6 +334,34 @@ describe("the child's launch", () => {
       type: 'failed',
       error: { message: QUICKJS_NOT_STARTED },
       log: [],
+      fault: { cause: 'worker-error', error_class: 'Error' },
+    });
+    assert.equal(await inbox.exited, 1);
+  });
+
+  it("QuickJS not readable under the grant: failed in the start's words, the cause named", async () => {
+    const configuration = launchConfiguration();
+    const engineDir = path.dirname(
+      require.resolve('quickjs-wasi/package.json', { paths: [PACKAGE_DIR] }),
+    );
+    const execArgv = configuration.execArgv.filter(
+      (flag) =>
+        path.resolve(PACKAGE_DIR, flag.slice('--allow-fs-read='.length)) !==
+        engineDir,
+    );
+    assert.equal(execArgv.length, configuration.execArgv.length - 1);
+    const inbox = new Inbox(
+      fork(RUNNER, [], {
+        ...configuration.options,
+        execArgv,
+      }),
+    );
+    const end = await inbox.next();
+    assert.deepEqual(end, {
+      type: 'failed',
+      error: { message: QUICKJS_NOT_STARTED },
+      log: [],
+      fault: { cause: 'guest-host-exception', error_class: 'Error' },
     });
     assert.equal(await inbox.exited, 1);
   });

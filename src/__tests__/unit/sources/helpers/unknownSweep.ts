@@ -354,7 +354,10 @@ function valueNode(node: ts.Expression): boolean {
     ts.isExportDeclaration(parent) ||
     ts.isExternalModuleReference(parent) ||
     ts.isModuleDeclaration(parent) ||
-    ts.isImportTypeNode(parent)
+    ts.isImportTypeNode(parent) ||
+    // An import attribute's name and value (`with { 'resolution-mode':
+    // 'import' }`) are syntax, like the module specifier: no value.
+    ts.isImportAttribute(parent)
   ) {
     return false;
   }

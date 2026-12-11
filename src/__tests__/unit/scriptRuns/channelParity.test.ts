@@ -276,7 +276,11 @@ async function startOn(
   from?: IAbapConnection,
 ): Promise<{ handle: string; child: FakeChild }> {
   const before = s.runner.children.length;
-  const answer = on.tool('RunScript', { script: 'return 1' }, from);
+  const answer = on.tool(
+    'RunScript',
+    { script: 'return 1', wait: false },
+    from,
+  );
   await until(() => s.runner.children.length === before + 1);
   const child = s.runner.children[before];
   assert.ok(child !== undefined);
@@ -531,7 +535,10 @@ describe('one table of script calls answers alike on the three channels', () => 
     const client = await clientOf(server);
     try {
       const before = s.runner.children.length;
-      const started = client.call('RunScript', { script: 'return 1' });
+      const started = client.call('RunScript', {
+        script: 'return 1',
+        wait: false,
+      });
       await until(() => s.runner.children.length === before + 1);
       const child = s.runner.children[before];
       assert.ok(child !== undefined);
@@ -625,6 +632,7 @@ describe('an embedder tool that starts a run', () => {
               assert.ok(on !== undefined);
               const outcome = await on.tool('RunScript', {
                 script: 'return 2',
+                wait: false,
               });
               nested.push(outcome);
               return {

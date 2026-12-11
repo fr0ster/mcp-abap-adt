@@ -51,7 +51,7 @@ set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. What is **new in
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries, `-ro` included) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
 - **Read envelopes** (**new in 25.0.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries, `-ro` included) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
-- **Background long reads**: where-used, search, package walks and other long reads answer a handle at once and are read or cancelled later, in every binary — [Background runs](docs/user-guide/README.md#background-runs-of-the-long-reads).
+- **Background long reads**: where-used, search, package walks and other long reads answer their result in the call by default; with `background: true` they answer a handle at once and are read or cancelled later, in every binary — [Background runs](docs/user-guide/README.md#background-runs-of-the-long-reads).
 - **Tool search texts**: every tool carries keywords for BM25 and a sentence for vector search beside its description — [Tool Search](docs/user-guide/TOOL_SEARCH.md).
 - **The long session**: every call runs in a long session, and every piece of state a call creates (a lock, a read envelope, a debug session, a session resource, a script or background run) is that session's — on stdio the process, on SSE the client's SSE session, over Streamable HTTP the session `SessionOpen` (compact `HandlerSession`) opens, named by its `state_handle` — [Held state and the long session](http/README.md#held-state-and-the-long-session).
 - **Full or compact**: the full set has one tool per action and object type; the compact set has one tool per operation with the object type in the arguments — [Compact tools](compact/docs/AVAILABLE_TOOLS.md).
@@ -277,13 +277,14 @@ Key examples of high-value workflows and tools:
 - **Transport and activation support**: `CreateTransport`, `CreateTransportTask`, `GetTransport` (a transport request or a task, by its number: a request's header and tasks, a task's header, parent request and objects with their positions), `ListTransports`, `ReadTransportObjects`, `AddTransportObject`, `MoveTransportObjects`, `ActivateObjects`
 - **Quality and testing**: `RunATC`, `GetATCRunStatus`, `GetATCFindings` (ABAP Test Cockpit — one run over several objects, findings read back by worklist), `ListATCResults`, `GetATCResult` (the stored ATC results — central and users' runs — listed by user, kind and age, one read by its Display ID), ABAP Unit per test carrier — `CreateUnitTest`/`UpdateUnitTest`/`DeleteUnitTest`/`RunUnitTest` for a class, `CreateCdsUnitTest`/`RunCdsUnitTest` for a CDS view, `CreateProgramUnitTest`/`RunProgramUnitTest` for a report, `CreateFunctionGroupUnitTest`/`RunFunctionGroupUnitTest`/`RunFunctionModuleUnitTest` for a function group (`runner: 'async'`, the default, starts the run; with `wait: true`, the default, the call reads the run's status at once and long-polls it while SAP answers it running, and once more when SAP answers that first read `NOT_STARTED` (the run it just started may not have begun yet), and answers the result of a run SAP answers finished, lasting as long as the run, or the `run_id` and `NOT_STARTED` when the long-polled read still answers it; `GetUnitTestResult`, given a `run_id`, answers `NOT_STARTED` at once; with `wait: false` it answers the `run_id` right after the start, which `GetUnitTestResult` reads — the way to start a long run under a client with a request time limit; `runner: 'sync'` is one request to `/abapunit/testruns` answering the finished result — for a system that has that endpoint alone; a function module's synchronous run takes `function_group_name` and covers every test of its group), and `RunAbapUnit` (with the same `wait`) for any ABAP Unit run target: an object of any type of the run registry (`CLAS/OCL`, `DDLS/DF`, …) or a package, with or without its subpackages; a CDS view's tests are assigned tests and execute with `scope.foreign_tests: true` — `CheckClass` and the rest of the `Check*` family
 
-### Long reads run in the background
+### Long reads answer in the call
 
 The long reads on an approved list (where-used and search, `SearchSource`, package walks, data
 preview, the dump feed, profiler traces, … — `tools/long-handlers.json`) run on an ABAP session
-of their own. Since 24.0.0 a call **without** `background` answers a `run_handle` at once, and the
-result is read with `GetBackgroundRun` (compact `HandlerBackgroundRunGet`); `background: false`
-answers the result in the call. `DiscardBackgroundRun` (compact `HandlerBackgroundRunDiscard`) on a
+of their own. Since 26.5.15 a call **without** `background` answers the result in the call,
+however long the read takes (from 24.0.0 to 26.5.14 it answered a `run_handle`). `background:
+true` answers a `run_handle` at once, and the result is read with `GetBackgroundRun` (compact
+`HandlerBackgroundRunGet`). `DiscardBackgroundRun` (compact `HandlerBackgroundRunDiscard`) on a
 running read cancels it: its session is logged off, and nothing was changed. No tool takes a
 `timeout`: a read ends when SAP answers or when you cancel it. Once Get answers a finished or cancelled read, that read is gone: a Get response lost on the way cannot be recovered, `ListBackgroundRuns` no longer shows it, and the read must be started again. Every binary serves the background-run tools, the `-ro` ones included (their runs are reads
 alone). A server without background runs (an embedder without a store) lists a long tool without
@@ -297,9 +298,10 @@ New in 26.2.0: the model writes a JavaScript program and hands it to `RunScript`
 session's tools by name — `await mcp.call('GetWhereUsed', { object_type: 'CLAS', object_name:
 'ZCL_X' })` resolves to the tool's result — and returns what it found. Loops and the processing of
 answers move out of the conversation: walking a transport and collecting every object's
-where-used edges is one script. The call answers a handle at once; `GetScriptRun`
-(`HandlerScriptGet`) reads the run's state, result and `console.log` lines, `StopScript`
-(`HandlerScriptStop`) stops it or discards it once ended. A script calls only what the model
+where-used edges is one script. By default the call answers once the run ended, with its state,
+result and `console.log` lines; with `wait: false` it answers a handle at once, `GetScriptRun`
+(`HandlerScriptGet`) reads the run, and `StopScript` (`HandlerScriptStop`) stops it or discards
+it once ended. A script calls only what the model
 could — the same admission, tool policy and access lists — and never the session-bound, batch,
 debugger, background-run or script tools. Runs are their long session's, 16 executing at once
 per session, with no timeout. The installed servers serve the tools on Node 22.13 or later; a portable
@@ -577,7 +579,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **📡 Dumps and feeds**: `RuntimeListFeeds` (dumps — filtered by user, runtime error, exception, object, package or component, and read past SAP's 100 entries per request — system messages, gateway errors), `RuntimeGetDumpById`, `RuntimeListSystemMessages` (SM02), `RuntimeGetGatewayErrorLog` (onprem)
 
 **Server and sessions**:
-- **⏳ Background runs**: `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun` — the long reads answer a `run_handle` at once (see [Long reads run in the background](#long-reads-run-in-the-background)); a class or program run may go on in the background too
+- **⏳ Background runs**: `GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun` — a long read called with `background: true` answers a `run_handle` at once (see [Long reads answer in the call](#long-reads-answer-in-the-call)); a class or program run may go on in the background too
 - **🔗 Long session**: on stdio the process and on SSE the client's SSE session are the long session; over Streamable HTTP (`mcp-abap-adt-http`, `-compact-http` and their `-ro`) `SessionOpen` / `SessionClose` (compact: `HandlerSession`) open and close one, every tool takes an optional `state_handle` argument that routes the call to it, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) without one is refused `long_session_required`, nothing sent; the session keeps one instance and its SAP session for a run of calls and logs it off at the close, or at the idle bound. See [`@mcp-abap-adt/http`](http/README.md#held-state-and-the-long-session)
 - **🧹 Leftover sessions** (stdio binaries): `ListLeftoverSessions`, and in the write binaries `LogoffLeftoverSession` — the SAP sessions an ended process left
 - **📦 Batch mode** (compact binaries): `HandlerBatch` — see [Batch mode](#batch-mode)

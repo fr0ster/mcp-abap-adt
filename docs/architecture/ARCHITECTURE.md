@@ -600,22 +600,39 @@ key captured at its start.
 
 - **The child process.** `child_process.fork` of the runner with `execArgv` set explicitly to
   `--permission`, `--allow-worker` and a read grant of the runner package and its QuickJS
-  packages where `require.resolve` finds them (never the parent's flags), `env: {}`, `cwd` the
+  package where `require.resolve` finds it (never the parent's flags), `env: {}`, `cwd` the
   runner package, `stdio` the IPC channel alone (a stdio server owns stdout), JSON
   serialisation. Node 22.13 or later; on an older Node the launchers create no owner and list no
   script tool. Node's permission model is a second line; the trust boundary is QuickJS and the
   runner's two host bindings, `mcp.call` and `console.log`.
-- **The worker.** Inside the child, QuickJS runs in one `worker_threads` Worker with a native
-  stack large enough (`resourceLimits.stackSizeMb`) that the guest's own 1 MB limit
-  (`setMaxStackSize`) is reached first: a deep recursion is the guest's catchable
-  `InternalError`, never a crash of the runner. The runner pumps QuickJS's jobs one at a time
-  and ends the run the moment the top-level promise settles. No timer, no instruction or memory
-  limit.
+- **The worker.** Inside the child, QuickJS (the quickjs-ng engine as `quickjs-wasi` compiles it
+  to WASI) runs in one `worker_threads` Worker. `quickjs-wasi` is an ES module: the worker loads
+  it with `import()` and reads its `quickjs.wasm`, both inside the package's read grant. The
+  engine requires two settings of its host, neither a limit of the runner's: its stack guard at
+  the binary's maximum, 512 KiB (the binary has a 1 MiB stack, half kept for native frames;
+  without the guard a deep recursion crashes the instance), and a 64 MB native stack for the
+  worker (`resourceLimits.stackSizeMb`: on Node's default 4 MB a `JSON.stringify` 20,000 levels
+  deep overflows the host before the guard). With both, a deep recursion is the guest's catchable
+  `RangeError` (about 2,180 plain calls). The result is the value the script returns once all of
+  its work is done. The runner never interrupts a script; only closing or stopping the run does,
+  and a stopped script has no result. The runner drains QuickJS's jobs (`executePendingJobs()`),
+  sends the script's calls one at a time, and ends the run once the top-level promise has settled,
+  no job is pending and no call is queued or waiting; the value is then read without running guest
+  code and converted, which runs only the value's own `toJSON` and getters (their log lines count;
+  a call they make is never sent, a job they queue is discarded). An uncaught exception in a job
+  fails the run at once, abandoning the jobs and calls still queued; a rejected detached promise
+  does not; a detached promise that never settles does not hold the run once the top-level promise
+  has settled and nothing runnable or awaited remains. The interrupt handler serves the parent
+  check alone. No timer, no instruction or memory limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
-  `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log }`. JSON
-  data only, validated on arrival in both directions; one message in flight per run in each
+  `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
+  JSON data only, validated on arrival in both directions; one message in flight per run in each
   direction — a tool call and its answer, then the next — which is the run's flow control. A
-  malformed message ends the run `failed`.
+  malformed message ends the run `failed`. `fault` names why the runner itself failed outside the
+  script (`cause`: `guest-host-exception`, `quickjs-abort`, `worker-out-of-memory`,
+  `worker-error`, `worker-exit`, `ipc`; `exit_code`, `error_class` where known): the
+  run's `error` keeps one fixed sentence per cause, and the server logs the cause (`warn`, the run
+  context's logger).
 - **The admission path.** A script's call goes through `admitAndExecute`
   (`src/embeddable/admission/admitAndExecute.ts`), the one function a model's call runs through
   too — the session's tool set, the raw abapGit refusals, the argument parse, the access checks,

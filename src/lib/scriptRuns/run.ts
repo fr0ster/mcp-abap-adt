@@ -41,6 +41,7 @@
  */
 
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { Logger } from '@mcp-abap-adt/logger';
 import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
 import { latch, registerActiveTool } from '../activeTools';
 import { ServerRefusal } from '../auth/serverRefusal';
@@ -70,6 +71,23 @@ export type RunnerParentMessage =
       readonly result: CallAnswer;
     };
 
+/**
+ * Why the runner failed outside the script, on its `failed` message (#478):
+ * for the server's log only — the run's error keeps the runner's fixed
+ * words.
+ */
+export interface RunnerFault {
+  readonly cause:
+    | 'guest-host-exception'
+    | 'quickjs-abort'
+    | 'worker-out-of-memory'
+    | 'worker-error'
+    | 'worker-exit'
+    | 'ipc';
+  readonly exit_code?: number;
+  readonly error_class?: string;
+}
+
 /** What the runner sends the server, as the host's reader read it (spec §3.4). */
 export type RunnerChildMessage =
   | { readonly type: 'ready' }
@@ -89,6 +107,8 @@ export type RunnerChildMessage =
       readonly type: 'failed';
       readonly error: { readonly message: string; readonly stack?: string };
       readonly log: string[];
+      /** A fault of the runner itself: its cause. */
+      readonly fault?: RunnerFault;
     };
 
 /**
@@ -139,6 +159,8 @@ export interface RunContext {
   ): Promise<CallAnswer>;
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
+  /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
+  readonly logger?: Logger | undefined;
 }
 
 /** What a run needs of its owner. */
@@ -479,6 +501,11 @@ export class ScriptRun {
     if (!this.stoppable) return;
     const message = this.port.runner.readMessage(raw);
     if (this.phase === 'starting') {
+      // A runner that failed before `ready` (QuickJS not started) names its
+      // cause too: logged here, the start failing in its own words.
+      if (message?.type === 'failed' && message.fault !== undefined) {
+        this.logFault(message.fault);
+      }
       // Before `start` only `ready`, once.
       if (this.onReady !== undefined) {
         this.onReady(message?.type === 'ready' ? 'ready' : 'malformed');
@@ -508,6 +535,7 @@ export class ScriptRun {
         return;
       case 'failed':
         this.log.push(...message.log);
+        if (message.fault !== undefined) this.logFault(message.fault);
         this.scriptEnded({ kind: 'failed', error: message.error });
         return;
       default:
@@ -516,6 +544,30 @@ export class ScriptRun {
           state: 'failed',
           error: { message: MALFORMED_CHILD_MESSAGE_WORDS },
         });
+    }
+  }
+
+  /**
+   * A runner fault's cause, to the run's logger: the cause and what the
+   * runner says of it — its exit code, the class of what was thrown. A
+   * logger that throws changes nothing.
+   */
+  private logFault(fault: RunnerFault): void {
+    const logger = this.context?.logger;
+    if (logger === undefined) return;
+    const parts = [`cause=${fault.cause}`];
+    if (fault.exit_code !== undefined) {
+      parts.push(`exit_code=${fault.exit_code}`);
+    }
+    if (fault.error_class !== undefined) {
+      parts.push(`error_class=${JSON.stringify(fault.error_class)}`);
+    }
+    try {
+      logger.warn(
+        `[ScriptRun] the script runner failed outside the script: ${parts.join(' ')}`,
+      );
+    } catch {
+      // A logger that throws changes nothing.
     }
   }
 

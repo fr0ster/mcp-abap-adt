@@ -639,7 +639,7 @@ describe('where the background-run tools are served: beside the run tools and th
 });
 
 describe('which tools take background', () => {
-  // A long tool's default (`true`) is the wrapper's: the schema states it in
+  // A long tool's default (`false`) is the wrapper's: the schema states it in
   // words only, so a call that leaves it out is told from one that states it.
   /** Every tool definition the packages ship: full groups and compact. */
   const definitions: ToolDefinition[] = [

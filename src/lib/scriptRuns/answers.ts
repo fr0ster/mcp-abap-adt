@@ -77,7 +77,10 @@ export function runListDocument(runs: readonly ScriptRunListing[]) {
 /**
  * Starts a run (spec §2.1): its document once the start settled — `running`,
  * `stopped` or `failed` —, or refused with nothing reserved: the session's
- * limit of executing runs, the shutdown.
+ * limit of executing runs, the shutdown. By default (`wait` absent or
+ * true) the call answers once the run ended, with `GetScriptRun`'s document
+ * of it: the wait ends only by the run's own end, never by a timer;
+ * `wait: false` answers the start's document.
  */
 export async function answerScriptStarted(
   context: HandlerContext,
@@ -86,6 +89,7 @@ export async function answerScriptStarted(
         script?: string | undefined;
         script_uri?: string | undefined;
         args?: JsonObject | undefined;
+        wait?: boolean | undefined;
       }
     | string,
 ): Promise<ScriptRunToolAnswer | FailureAnswer> {
@@ -107,7 +111,9 @@ export async function answerScriptStarted(
       scriptRunLimitWords(started.limit),
     );
   }
-  return json(startDocument(started));
+  const wait = typeof source === 'string' || source.wait !== false;
+  if (!wait) return json(startDocument(started));
+  return json(runDocument(started.handle, await started.ended()));
 }
 
 /** Reads the caller's run `handle`, or lists the caller's runs without one (spec §2.2). */

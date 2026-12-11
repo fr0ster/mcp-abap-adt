@@ -15,7 +15,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 
 | Full set | Compact set | Arguments | What it does |
 |---|---|---|---|
-| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional) | starts a run and answers its handle |
+| `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional); `wait` (optional) | runs a script and answers once it ended, with its result; with `wait: false`, answers its handle at once |
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
@@ -108,8 +108,9 @@ Both forms use the same runner and tool policy, and both take `args`
 The resource tools are read-only with respect to SAP and open no SAP connection. Resource
 writes store content on the MCP host.
 
-Tool calls return their regular answers. The run store keeps the value returned by the
-script, which the caller receives through `GetScriptRun` or `HandlerScriptGet`.
+Tool calls return their regular answers. The value the script returns is the run's `result`: by
+default the run call itself answers it once the run ended; the run store keeps it, and
+`GetScriptRun` or `HandlerScriptGet` reads it again by the run's handle.
 To retain a tool result separately, write it as a checkpoint and return its reference:
 
 ```javascript
@@ -126,15 +127,16 @@ The public store interface is available from `@mcp-abap-adt/lib/resources`.
 
 ### `RunScript`
 
-Runs JavaScript in QuickJS. The script calls the session's MCP tools, including available
-resource tools, through `mcp.call`.
+Runs JavaScript in QuickJS (the quickjs-ng engine, as `quickjs-wasi` compiles it to WebAssembly).
+The script calls the session's MCP tools, including available resource tools, through `mcp.call`.
+By default the call answers the run as it ended (below); with `wait: false` it answers at once:
 
 ```json
 { "handle": "…", "state": "running", "started_at": "2026-12-04T09:15:02.118Z" }
 ```
 
-The call answers as soon as the run has its own SAP connection and its process is ready; the
-session that started it is not blocked and goes on serving other calls. `state` is:
+With `wait: false`, the call answers as soon as the run has its own SAP connection and its process
+is ready; the session that started it is not blocked and goes on serving other calls. `state` is:
 
 - `running` — the script was handed to its process;
 - `stopped` — a stop came while the run was still starting; no script code ran;
@@ -146,6 +148,18 @@ session that started it is not blocked and goes on serving other calls. `state` 
   or, on an exporter's own paths, `fresh_connection_unavailable` with its factory's connection not
   a new one. No script code ran. Such a run is kept and counted like any ended run; discard it
   with `StopScript`.
+
+**By default** (`wait` absent or `true`; since 26.5.15 — before, a start always answered at once)
+the call answers once the run ended, with the document
+`GetScriptRun` answers for it then ([below](#getscriptrun)): `state` `finished`, `failed` or
+`stopped`, the `result` or the `error`, `calls`, `log`. The run is the same as with `wait: false`: it
+is kept, and `GetScriptRun` reads it again by its handle until it is discarded or its long session
+ends; the answer of the waiting call does not depend on either. The wait ends only by the run's own
+end — its script's, a `StopScript` from another call, its long session's end, the server's
+shutdown — never by a timer of the server's. A client that stops waiting for its call first (its
+own request timeout, a cancel) stops nothing: the run goes on, and `GetScriptRun` reads it by the
+handle `GetScriptRun` without a handle lists. A start that fails or is stopped while starting
+answers its ended document at once.
 
 Refused, with nothing kept:
 
@@ -188,6 +202,22 @@ With a handle, the run as it is now:
 | `log` | the script's `console.log` lines received so far |
 | `cleanup_failures` | only when a step of the run's cleanup failed: fixed words per step (a process not confirmed ended — the server keeps it and kills it at its shutdown —; a connection not logged off completely — a logoff that failed is recorded here; the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send it again) |
 | `store_failure` | only when the store refused the run's final record: the server keeps the run until it is discarded |
+
+When the script runner itself fails outside the script, `error.message` is one of these fixed
+words, one per cause. Nothing else of the cause reaches the answer; the server logs the cause
+(`warn`, through its logger: the cause, the worker's exit code, the class of what was thrown).
+The same causes are logged when the runner fails before it is ready (the start then fails
+`script_runner_unavailable`) and when it cannot send a message (`ipc`, the words "the script
+runner could not send its message to the server").
+
+| `error.message` | Cause |
+|---|---|
+| `the script runner failed outside the script` | an exception of the runner's host code around QuickJS |
+| `the script runner failed outside the script: QuickJS aborted` | QuickJS aborted (a WebAssembly abort or trap) |
+| `the script runner failed outside the script: its worker ran out of memory` | Node ended the runner's worker out of memory |
+| `the script runner failed outside the script: its worker failed` | another uncaught error of the runner's worker |
+| `the script runner failed outside the script: its worker exited` | the runner's worker exited before the run's end |
+| `the script runner failed outside the script: a message between its threads could not be read` | a message between the runner's two threads could not be read |
 
 Without a handle: `{ "runs": [{ "handle", "state", "started_at", "ended_at"? }] }` — this long
 session's runs in every state, without their output.
@@ -236,11 +266,32 @@ The `script` argument is the body of an async function. Three names reach outsid
 **`return`** gives the run's `result`. Returning nothing (`undefined`) finishes the run without
 one. A throw ends the run `failed`, with the error's message and the script's stack.
 
-There is nothing else: no `require` or `import`, no timers, no files, no network, no processes,
-no environment, no host globals — only the language and the three names above.
+There is nothing else: no `require` or `import`, no timers, no files, no network, no processes, no
+environment — only the language, the three names above, and the few globals the engine adds beyond
+the language, none of them a way out: `performance` (a millisecond clock, as `Date`),
+`queueMicrotask`, `atob` / `btoa` and `DOMException`.
 
-The run ends when its top-level promise settles. A call the script made but did not await, still
-queued at that moment, is not started; a call already sent completes in SAP and is counted.
+**The result is the value the script returns once all of its work is done. The runner never
+interrupts a script; only closing or stopping the run does, and a stopped script has no result.**
+The script's work is done when its top-level promise has settled (the body returned or threw, or
+the promise it returned settled), no job it queued is pending and no call it made waits for an
+answer: a job queued before or after its return runs, and a call it did not await is sent and
+answered. The run then ends `done` with the returned value (`failed` with what was thrown). Work
+that never completes — a top-level promise that never settles, a loop of jobs — runs until the run
+is stopped (`StopScript`, the session's end, the server's shutdown). The returned value is
+converted by the JSON rule below, which runs its own `toJSON` methods and getters: a line they log
+is part of the run's `log`; a call they make is never sent, and a job they queue is discarded.
+
+Precisely:
+
+- An uncaught exception in a job (one thrown in a `queueMicrotask` callback, say) fails the run at
+  once with that error; the jobs and calls still queued are abandoned, and a failed script has no
+  result either.
+- A rejected promise the script does not await (a detached reaction that rejects) does not fail the
+  run; only an uncaught exception in a job does.
+- A detached promise that never settles does not hold the run: once the top-level promise has
+  settled and nothing is left to run or to answer, the run ends.
+- Jobs and calls the value's conversion schedules (its getters, `toJSON`) are discarded.
 
 ### Which tools a script may call
 
@@ -256,8 +307,8 @@ Every tool this session offers, by the names and arguments its schema states, **
 Such a call is refused to the script, nothing sent. On a callable tool the arguments
 **`state_handle`** and **`background`** are refused too: a script's call runs in the script's own
 run, in the call. The long reads (`GetWhereUsed`, `SearchSource`, package walks, …), which answer
-a `run_handle` to a model by default, run in the call for a script and answer their result
-directly.
+a `run_handle` to a model only with `background: true`, always run in the call for a script and
+answer their result directly.
 
 **A strategy can refuse more, never less.** An application embedding the library may give a
 strategy ([Channels](#channels-an-embedder-serves)) that decides, call by call, whether a script may
@@ -313,9 +364,11 @@ element, a function, a symbol, a `bigint`, `NaN`, `±Infinity`, a cycle.
 
 ### The stack
 
-The script's call stack is about 1 MB, as Node's own. A recursion too deep throws the script's own
-`InternalError: stack overflow`, which the script can catch; uncaught, it ends the run `failed`
-like any throw.
+A recursion too deep throws the script's own `RangeError: Maximum call stack size exceeded`, which
+the script can catch; uncaught, it ends the run `failed` like any throw. A plain recursive function
+reaches about 2,180 calls; `JSON.stringify` and `JSON.parse` reach far deeper (200,000 levels throw
+the same `RangeError`). The server sets no stack limit of its own: the two settings behind this are
+what the engine requires of its host (see [Requirements and limits](#requirements-and-limits)).
 
 ## Channels an embedder serves
 
@@ -407,6 +460,15 @@ answer, handed to the script as it is.
   refused before it reaches the server — the script with its JSON encoding and the rest of the MCP
   request. This follows from Express's documented default and has not been measured here. stdio
   sets no such limit.
+- **What the engine requires of its host** — neither a limit of the server's:
+  - QuickJS's own stack guard is set to 512 KiB (524,288 bytes), the most `quickjs-wasi` allows:
+    its binary has a 1 MiB stack, half of it kept for native frames and for handling the overflow.
+    Without the guard a deep recursion crashes the engine instead of throwing the script's
+    `RangeError`.
+  - The script runner's worker thread runs on a 64 MB native stack. Node's default (4 MB) is the
+    real limit otherwise: on it, a `JSON.stringify` of a value 20,000 levels deep overflows the
+    runner's own stack before QuickJS's guard, and the run ends in the runner's fault instead of
+    the script's `RangeError`.
 - **The trust boundary** is QuickJS (its WebAssembly build) and the runner's two bindings: the
   script has no other way out. Node's permission model around the process (no writes, no child
   processes, reads only of the runner's own packages) is a second line, not the sandbox; before
@@ -474,9 +536,9 @@ console.log(`${objects.size} request entries, ${edges.length} usage edges, ${unr
 return { transport, request_objects: [...objects.values()], edges, unresolved };
 ```
 
-The model calls `RunScript` with that text and `args: { transport_number: "<transport_request>" }`,
-then `GetScriptRun` with the handle until `state` is
-no longer `running`, reads `result`, and discards the run with `StopScript`.
+The model calls `RunScript` with that text and `args: { transport_number: "<transport_request>" }`;
+the call answers once the run ended, with its `result`. The run stays readable by its handle until
+the model discards it with `StopScript`.
 
 - An entry `GetWhereUsed` cannot take as it is (a sub-object such as a `LIMU` method, a function
   module, which it names `GROUP|FM_NAME`, or a type code with several sub-types) comes back as an

@@ -41,10 +41,11 @@ scriptRuns?.killAll();
   **`scriptRunner(launchConfiguration())`** — the runner alone, for an owner over a store of your
   own.
 - **The child** is forked with `--permission`, `--allow-worker` and a read grant of this package
-  and its QuickJS packages only, an empty environment, no stdio but the IPC channel, and JSON
+  and its QuickJS package only, an empty environment, no stdio but the IPC channel, and JSON
   serialisation. The script has `mcp.call` and `console.log` and nothing else.
-- **Dependencies, pinned exactly:** `quickjs-emscripten-core` and
-  `@jitl/quickjs-wasmfile-release-sync`, both `0.32.0`.
+- **Dependency, pinned exactly:** `quickjs-wasi` `3.7.1` (MIT; QuickJS, the quickjs-ng engine,
+  compiled to WASI). An ES module: the runner's worker loads it with `import()` and reads its
+  `quickjs.wasm`; the launch grants the package's directory.
 
 The user guide: [Script runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/SCRIPT_RUNS.md).
 The embedder's part: [Script runs: the owner](https://github.com/fr0ster/mcp-abap-adt/blob/main/src/embeddable/docs/ARCHITECTURE.md#script-runs-the-owner-2620).

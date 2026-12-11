@@ -18,8 +18,9 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
  * - a handle of an open long session: runs inside it.
  *
  * A compact tool whose actions differ (`HandlerLock`: lock creates state,
- * unlock does not), and long reads: in the call without a session,
- * `background: true` refused there, in the background inside one.
+ * unlock does not), and long reads: in the call by default, with or
+ * without a session; `background: true` refused without one, in the
+ * background inside one.
  *
  * Runs in `npm test` over real sockets against the ADT stand-in; no system.
  */
@@ -333,16 +334,23 @@ for (const form of ['argument', 'header'] as const) {
       );
     });
 
-    it('inside a long session a long read runs in the background by default; background false in the call', async () => {
+    it('inside a long session a long read answers in the call without background and with background false; background true answers a run_handle', async () => {
       const handle = await open();
-      const read = await callWith(form, 'GetSqlQuery', handle, { id: 'b1' });
-      assert.equal(read.isError, false, read.text);
-      assert.match(read.text, /run_handle/);
+      const omitted = await callWith(form, 'GetSqlQuery', handle, { id: 'b1' });
+      assert.equal(omitted.isError, false, omitted.text);
+      assert.equal(omitted.text, 'in-call b1');
       const inCall = await callWith(form, 'GetSqlQuery', handle, {
         id: 'b2',
         background: false,
       });
       assert.equal(inCall.text, 'in-call b2');
+      const started = await callWith(form, 'GetSqlQuery', handle, {
+        id: 'b3',
+        background: true,
+      });
+      assert.equal(started.isError, false, started.text);
+      assert.ok(started.text.includes('run_handle'), started.text);
+      assert.notEqual(started.text, 'in-call b3');
     });
   });
 }

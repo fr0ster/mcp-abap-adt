@@ -4,7 +4,7 @@
  * (`registryOf(toolSet, 'stdio', { dataTools: true })`) on an in-process server holding the
  * launchers' background-run store — on both systems:
  *
- * - called without `background`, it answers a `run_handle` at once; its
+ * - called with `background: true`, it answers a `run_handle` at once; its
  *   finished answer is read once, and a second read answers "not
  *   available";
  * - with `background: false` it answers its result in the call, on an ABAP
@@ -599,11 +599,12 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
   describe('core', () => {
     servedBy(fullToolSet);
 
-    it('a long read called without background answers a run_handle, read finished once', async () => {
+    it('a long read called with background true answers a run_handle, read finished once', async () => {
       const started = await liveCall('GetSqlQuery', {
         sql_query: query(),
         detail: 'medium',
         row_number: 5,
+        background: true,
       });
       const handle = startedHandle('GetSqlQuery', started);
       await current().runs.ended(handle);
@@ -643,6 +644,7 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
           sql_query: query(),
           detail: 'medium',
           row_number: 5,
+          background: true,
         }),
       );
       const own = current().own.at(-1);
@@ -707,11 +709,12 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
       ]);
     });
 
-    it('a long read called without background answers a run_handle, read finished once', async () => {
+    it('a long read called with background true answers a run_handle, read finished once', async () => {
       const started = await liveCall('GetSqlQuery', {
         sql_query: query(),
         detail: 'medium',
         row_number: 5,
+        background: true,
       });
       const handle = startedHandle('GetSqlQuery', started);
       await current().runs.ended(handle);
@@ -738,11 +741,12 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
       ]);
     });
 
-    it('a long read called without background answers a run_handle, read finished once', async () => {
+    it('a long read called with background true answers a run_handle, read finished once', async () => {
       const started = await liveCall('HandlerGetData', {
         sql_query: query(),
         detail: 'medium',
         max_rows: 5,
+        background: true,
       });
       const handle = startedHandle('HandlerGetData', started);
       await current().runs.ended(handle);
@@ -764,6 +768,7 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
           sql_query: query(),
           detail: 'medium',
           max_rows: 5,
+          background: true,
         }),
       );
       await current().runs.ended(handle);
@@ -803,6 +808,7 @@ liveSuite(['onprem', 'cloud'], 'Background runs of a long read', () => {
           packages: [MISSING_PACKAGE],
           include_subpackages: false,
           query: 'FUNCTION',
+          background: true,
         }),
       );
       const own = current().own.at(-1);

@@ -245,9 +245,9 @@ mcp-abap-adt --env-path=/path/to/your/your-system.env --system-type=<onprem|clou
 > `.env` — setting them changes nothing. A client-side deadline closes the socket
 > under a request SAP is still running, and SAP then ends it: an aborted
 > `POST /deletion/delete` once left the lock alive and unreachable, the object
-> locked and inactive. The long reads take no `timeout` either: since 24.0.0 they run in
-> the background by default, and a run is read, listed and cancelled by the background-run
-> tools ([MIGRATION-24.0](../../MIGRATION-24.0.md), "Callers of the long tools").
+> locked and inactive. The long reads take no `timeout` either: since 26.5.15 they answer
+> in the call by default, however long they take; with `background: true` a run is read,
+> listed and cancelled by the background-run tools ([MIGRATION-24.0](../../MIGRATION-24.0.md), "Callers of the long tools").
 
 ## 🔌 Step 5: Connect to AI Tools
 

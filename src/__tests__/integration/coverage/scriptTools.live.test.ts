@@ -925,7 +925,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
   it(OUTLINE_CASE, async () => {
     const run = prepared(outlineRun());
     if (run === undefined) return;
-    const started = await liveCall('RunScript', { script: run.script });
+    const started = await liveCall('RunScript', {
+      script: run.script,
+      wait: false,
+    });
     const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
@@ -936,7 +939,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
   it(BOTH_CASE, async () => {
     const run = prepared(bothRun());
     if (run === undefined) return;
-    const started = await liveCall('RunScript', { script: run.script });
+    const started = await liveCall('RunScript', {
+      script: run.script,
+      wait: false,
+    });
     const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
@@ -950,7 +956,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
     it(REFUSED_CASE, async () => {
       const run = prepared(refusedRun('getHandlerEntries()'));
       if (run === undefined) return;
-      const started = await liveCall('RunScript', { script: run.script });
+      const started = await liveCall('RunScript', {
+        script: run.script,
+        wait: false,
+      });
       const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
@@ -961,7 +970,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: getHandlerEntries()', () => {
     it(WRITE_CASE, async () => {
       const run = prepared(writeRun('getHandlerEntries()'));
       if (run === undefined) return;
-      const started = await liveCall('RunScript', { script: run.script });
+      const started = await liveCall('RunScript', {
+        script: run.script,
+        wait: false,
+      });
       const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
@@ -977,7 +989,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
   it(OUTLINE_CASE, async () => {
     const run = prepared(outlineRun());
     if (run === undefined) return;
-    const started = await liveCall('RunScript', { script: run.script });
+    const started = await liveCall('RunScript', {
+      script: run.script,
+      wait: false,
+    });
     const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
@@ -988,7 +1003,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
   it(BOTH_CASE, async () => {
     const run = prepared(bothRun());
     if (run === undefined) return;
-    const started = await liveCall('RunScript', { script: run.script });
+    const started = await liveCall('RunScript', {
+      script: run.script,
+      wait: false,
+    });
     const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
@@ -1002,7 +1020,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
     it(REFUSED_CASE, async () => {
       const run = prepared(refusedRun('registerOnServer()'));
       if (run === undefined) return;
-      const started = await liveCall('RunScript', { script: run.script });
+      const started = await liveCall('RunScript', {
+        script: run.script,
+        wait: false,
+      });
       const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
@@ -1013,7 +1034,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: registerOnServer()', () => {
     it(WRITE_CASE, async () => {
       const run = prepared(writeRun('registerOnServer()'));
       if (run === undefined) return;
-      const started = await liveCall('RunScript', { script: run.script });
+      const started = await liveCall('RunScript', {
+        script: run.script,
+        wait: false,
+      });
       const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
@@ -1029,7 +1053,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
   it(OUTLINE_CASE, async () => {
     const run = prepared(outlineRun());
     if (run === undefined) return;
-    const started = await liveCall('RunScript', { script: run.script });
+    const started = await liveCall('RunScript', {
+      script: run.script,
+      wait: false,
+    });
     const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
@@ -1040,7 +1067,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
   it(BOTH_CASE, async () => {
     const run = prepared(bothRun());
     if (run === undefined) return;
-    const started = await liveCall('RunScript', { script: run.script });
+    const started = await liveCall('RunScript', {
+      script: run.script,
+      wait: false,
+    });
     const handle = await ended(started);
     const read = await liveCall('GetScriptRun', { handle });
     await run.check(read, handle);
@@ -1054,7 +1084,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
     it(REFUSED_CASE, async () => {
       const run = prepared(refusedRun('createRegistry()'));
       if (run === undefined) return;
-      const started = await liveCall('RunScript', { script: run.script });
+      const started = await liveCall('RunScript', {
+        script: run.script,
+        wait: false,
+      });
       const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);
@@ -1065,7 +1098,10 @@ liveSuite(['onprem', 'cloud'], 'Script tools: createRegistry()', () => {
     it(WRITE_CASE, async () => {
       const run = prepared(writeRun('createRegistry()'));
       if (run === undefined) return;
-      const started = await liveCall('RunScript', { script: run.script });
+      const started = await liveCall('RunScript', {
+        script: run.script,
+        wait: false,
+      });
       const handle = await ended(started);
       const read = await liveCall('GetScriptRun', { handle });
       await run.check(read, handle);

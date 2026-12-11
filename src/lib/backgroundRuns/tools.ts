@@ -10,7 +10,7 @@
  * (`LinkAbapGitRepo`, `PullAbapGitRepo`, `PushAbapGitRepo`, compact's
  * `HandlerAbapGit`) — `background` without a default. The listed long
  * tools (`longTools.ts`) declare their own `background`, defaulting to
- * `true`. A source test keeps every tool's schema equal to the two lists: a
+ * `false`. A source test keeps every tool's schema equal to the two lists: a
  * listed tool without the parameter, or a tool outside both with it, fails.
  */
 

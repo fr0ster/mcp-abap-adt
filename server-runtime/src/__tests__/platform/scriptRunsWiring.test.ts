@@ -222,8 +222,7 @@ describe('stdio: the launcher’s script runs', () => {
   });
 
   it("a launch configuration that throws (the runner's packages not found): the launcher starts, no script-run tool, one line in fixed words", async () => {
-    const thrown =
-      'script runs: /secret/path/quickjs-emscripten-core is not installed';
+    const thrown = 'script runs: /secret/path/quickjs-wasi is not installed';
     mock.method(launchModule, 'launchConfiguration', () => {
       throw new Error(thrown);
     });

@@ -83,8 +83,8 @@ long session. **State lives only inside a long session** (26.5.1): open one with
 session resource, script run and background run taken with its `state_handle` is that session's.
 A call that would create state without a `state_handle` is refused `long_session_required` —
 "open a long session first (SessionOpen, or HandlerSession with action open) and pass its
-state_handle" —, nothing sent; a long read without one runs in the call (its `background`
-default becomes false), and `background: true` without one is refused. A call that creates no
+state_handle" —, nothing sent; a long read without one runs in the call (as every long read does
+by default), and `background: true` without one is refused. A call that creates no
 state runs without a session, as before. **Send the `state_handle` as the argument** of every call
 that must reach the session: every tool of this binary declares that optional argument (the debugger tools keep
 their own declaration, required where it is required). A client that sets request headers may

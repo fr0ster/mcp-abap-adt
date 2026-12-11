@@ -5,8 +5,7 @@
  * dispatching argument; beside it, a call that runs in the background
  * creates a run whatever its tool — a run tool's `background: true`, a
  * listed long read's explicit `background: true`. A listed long read that
- * states no `background` is decided by the caller: in the call outside a
- * long session (Streamable HTTP), in the background inside one.
+ * states no `background` runs in the call and creates no run.
  *
  * Not state: anything a call acquires and releases inside itself (a
  * high-level update's own lock, a stateful SAP session used and closed in

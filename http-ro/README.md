@@ -14,7 +14,7 @@ It is [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)'s
   (`RunATC`, `GetATCRunStatus`, `GetATCFindings`, and the stored results:
   `ListATCResults`, `GetATCResult`);
 - **search** (`SearchObject`);
-- the background-run tools of the long reads (`GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun`): a long read runs in the background by default and is read, listed and cancelled by them;
+- the background-run tools of the long reads (`GetBackgroundRun`, `ListBackgroundRuns`, `DiscardBackgroundRun`): a long read called with `background: true` runs in the background and is read, listed and cancelled by them (without it, the call answers its result);
 - the **long session** (`SessionOpen`, `SessionClose`): an instance and its SAP connection kept
   for every call carrying the `state_handle` open answers, until close or the idle bound
   ([`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http#held-state-and-the-long-session)).

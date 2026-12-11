@@ -17,7 +17,7 @@ It is [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http)'s
   where-used, package tree, transports, ATC findings and results), and `HandlerAbapGitGet`, the abapGit reads
   (repositories, an external repository, modified objects, staging, checks, a file, the error log)
   (from [`@mcp-abap-adt/compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries));
-- the **background-run tools** (`HandlerBackgroundRunGet`, `HandlerBackgroundRunList`, `HandlerBackgroundRunDiscard`): a long read runs in the background by default and is read, listed and cancelled by them;
+- the **background-run tools** (`HandlerBackgroundRunGet`, `HandlerBackgroundRunList`, `HandlerBackgroundRunDiscard`): a long read called with `background: true` runs in the background and is read, listed and cancelled by them (without it, the call answers its result);
 - **`HandlerBatch`** (`action: 'begin' | 'end' | 'answers'`): batch mode;
 - **`HandlerSession`** (`action: 'open' | 'close'`): the long session — an instance and its SAP
   connection kept for every call carrying the `state_handle` open answers, until close or the idle

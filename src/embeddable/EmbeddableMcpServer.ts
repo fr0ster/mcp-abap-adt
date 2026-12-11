@@ -102,8 +102,9 @@ export interface EmbeddableMcpServerBaseOptions {
    * keeps them in this process's memory).
    * A run tool called with `background: true` runs on a connection of its
    * own — from `freshConnection` on an injected connection — and its answer
-   * is handed to the strategy; a listed long tool runs in the background by
-   * default, and the server serves the background-run tools beside any long
+   * is handed to the strategy; a listed long tool runs in the background
+   * with `background: true` (by default it answers in the call), and the
+   * server serves the background-run tools beside any long
    * tool its registry carries. Without it, a code run's `background: true` and the
    * background-run tools are refused (`background_runs_unavailable`), and a
    * long tool answers in the call.

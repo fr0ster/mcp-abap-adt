@@ -162,7 +162,7 @@ async function started(
   tool = 'RunScript',
 ) {
   const before = s.runner.children.length;
-  const answer = call(tool, { script: 'return 1' });
+  const answer = call(tool, { script: 'return 1', wait: false });
   await until(() => s.runner.children.length > before);
   const child = s.runner.children[before] as FakeChild;
   child.ready();
@@ -279,7 +279,7 @@ describe('the read-only sets', () => {
 });
 
 describe('RunScript (spec §2.1)', () => {
-  it('answers { handle, state: running, started_at } once the script was handed over', async () => {
+  it('wait: false answers { handle, state: running, started_at } once the script was handed over', async () => {
     const s = stand();
     const client = await clientOf(s.server);
     try {
@@ -306,7 +306,10 @@ describe('RunScript (spec §2.1)', () => {
     const s = stand(fullToolSet, { runnerFails: true });
     const client = await clientOf(s.server);
     try {
-      const answer = await client.call('RunScript', { script: 'return 1' });
+      const answer = await client.call('RunScript', {
+        script: 'return 1',
+        wait: false,
+      });
       assert.equal(answer.isError, false);
       assert.deepEqual(Object.keys(answer.payload), [
         'handle',
@@ -405,6 +408,186 @@ describe('RunScript (spec §2.1)', () => {
       assert.equal(s.events.includes('reserve'), false);
     } finally {
       resetProcessLatchForTests();
+      await client.close();
+    }
+  });
+});
+
+describe('RunScript with wait: the call answers once the run ended', () => {
+  /** Starts a run with `wait` through `tool`, playing the child up to `ready`. */
+  async function startedWaiting(
+    s: Stand,
+    call: Awaited<ReturnType<typeof clientOf>>['call'],
+    tool = 'RunScript',
+  ) {
+    const before = s.runner.children.length;
+    let settled = false;
+    const answer = call(tool, { script: 'return 1', wait: true }).then(
+      (value) => {
+        settled = true;
+        return value;
+      },
+    );
+    await until(() => s.runner.children.length > before);
+    const child = s.runner.children[before] as FakeChild;
+    child.ready();
+    await until(() => child.sent.length > 0);
+    return { answer, child, settled: () => settled };
+  }
+
+  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+    it(`${tool}: answers nothing while the script runs, then GetScriptRun's ended document`, async () => {
+      const set = SETS.find(([kind]) =>
+        tool === 'RunScript' ? kind === 'core' : kind === 'compact',
+      )?.[1];
+      assert.ok(set);
+      const s = stand(set);
+      const client = await clientOf(s.server);
+      try {
+        const run = await startedWaiting(s, client.call, tool);
+        const listed = await client.call(
+          tool === 'RunScript' ? 'GetScriptRun' : 'HandlerScriptGet',
+          {},
+        );
+        assert.equal(run.settled(), false);
+        const runs = listed.payload.runs as Array<{ state: string }>;
+        assert.equal(runs[0]?.state, 'running');
+        run.child.done({ n: 1 }, ['a line']);
+        const answer = await run.answer;
+        assert.equal(answer.isError, false);
+        assert.deepEqual(Object.keys(answer.payload), [
+          'handle',
+          'state',
+          'started_at',
+          'ended_at',
+          'result',
+          'calls',
+          'log',
+        ]);
+        assert.equal(answer.payload.state, 'finished');
+        assert.deepEqual(answer.payload.result, { n: 1 });
+        assert.deepEqual(answer.payload.log, ['a line']);
+        const read = await client.call(
+          tool === 'RunScript' ? 'GetScriptRun' : 'HandlerScriptGet',
+          { handle: answer.payload.handle },
+        );
+        assert.deepEqual(read.payload, answer.payload);
+      } finally {
+        await client.close();
+      }
+    });
+  }
+
+  it('a script that throws: the ended document with its error', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const run = await startedWaiting(s, client.call);
+      run.child.failed('boom');
+      const answer = await run.answer;
+      assert.equal(answer.payload.state, 'failed');
+      assert.deepEqual(answer.payload.error, { message: 'boom' });
+      assert.equal('result' in answer.payload, false);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('a stop from another call ends the wait: stopped, stopped_by stop', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const run = await startedWaiting(s, client.call);
+      const listed = await client.call('GetScriptRun', {});
+      const handle = (listed.payload.runs as Array<{ handle: string }>)[0]
+        ?.handle;
+      assert.equal(typeof handle, 'string');
+      await client.call('StopScript', { handle });
+      const answer = await run.answer;
+      assert.equal(answer.payload.handle, handle);
+      assert.equal(answer.payload.state, 'stopped');
+      assert.equal(answer.payload.stopped_by, 'stop');
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('a startup failure: the ended document of the failed run, at once', async () => {
+    const s = stand(fullToolSet, { runnerFails: true });
+    const client = await clientOf(s.server);
+    try {
+      const answer = await client.call('RunScript', {
+        script: 'return 1',
+        wait: true,
+      });
+      assert.equal(answer.isError, false);
+      assert.equal(answer.payload.state, 'failed');
+      assert.deepEqual(answer.payload.error, {
+        message: SCRIPT_RUNNER_UNAVAILABLE_WORDS,
+      });
+      assert.equal(typeof answer.payload.ended_at, 'string');
+    } finally {
+      await client.close();
+    }
+  });
+
+  for (const tool of ['RunScript', 'HandlerScriptRun'] as const) {
+    it(`${tool} without wait waits: answers nothing while the script runs, then the ended document`, async () => {
+      const set = SETS.find(([kind]) =>
+        tool === 'RunScript' ? kind === 'core' : kind === 'compact',
+      )?.[1];
+      assert.ok(set);
+      const s = stand(set);
+      const client = await clientOf(s.server);
+      try {
+        const before = s.runner.children.length;
+        let settled = false;
+        const pending = client
+          .call(tool, { script: 'return 1' })
+          .then((value) => {
+            settled = true;
+            return value;
+          });
+        await until(() => s.runner.children.length > before);
+        const child = s.runner.children[before] as FakeChild;
+        child.ready();
+        await until(() => child.sent.length > 0);
+        await client.call(
+          tool === 'RunScript' ? 'GetScriptRun' : 'HandlerScriptGet',
+          {},
+        );
+        assert.equal(settled, false);
+        child.done(7);
+        const answer = await pending;
+        assert.equal(answer.isError, false);
+        assert.equal(answer.payload.state, 'finished');
+        assert.equal(answer.payload.result, 7);
+        assert.equal(typeof answer.payload.ended_at, 'string');
+      } finally {
+        await client.close();
+      }
+    });
+  }
+
+  it('wait: false answers at the start, with the start document', async () => {
+    const s = stand();
+    const client = await clientOf(s.server);
+    try {
+      const before = s.runner.children.length;
+      const pending = client.call('RunScript', {
+        script: 'return 1',
+        wait: false,
+      });
+      await until(() => s.runner.children.length > before);
+      (s.runner.children[before] as FakeChild).ready();
+      const answer = await pending;
+      assert.deepEqual(Object.keys(answer.payload), [
+        'handle',
+        'state',
+        'started_at',
+      ]);
+      assert.equal(answer.payload.state, 'running');
+    } finally {
       await client.close();
     }
   });

@@ -6,9 +6,11 @@
  * `backgroundRuns/run.ts` (in the background).
  *
  * One rule (the owner, 2026-11-07): a listed tool only reads and runs on an
- * ABAP session of its own. By default it runs in the background and the
- * call answers a `run_handle` at once; `background: false` answers the
- * result in the call. A running read is cancelled by `DiscardBackgroundRun`:
+ * ABAP session of its own. By default the call answers the result itself,
+ * however long the read takes (the owner, 2026-12-11: no answer of ours
+ * imitates asynchrony over a synchronous SAP call by default);
+ * `background: true` runs it in the background and answers a `run_handle`
+ * at once. A running read is cancelled by `DiscardBackgroundRun`:
  * its own session is logged off, and nothing was changed. No deadline of
  * the server's: a read ends when SAP answers or when it is cancelled.
  */
@@ -98,7 +100,7 @@ export const BACKGROUND_NOT_FOR_RUN_WORDS =
  * that read and cancel a run are named in the `background` parameter.
  */
 export const LONG_TOOL_ADVICE =
-  'Runs on an ABAP session of its own. By default the run goes on after the call, and its result comes back under the run_handle the call gives; with background false the result comes back in the call.';
+  'Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.';
 
 /**
  * The words a listed tool's description carries where it is listed without
@@ -110,11 +112,11 @@ export const LONG_TOOL_IN_CALL_ADVICE =
 
 /** The `background` property of a listed full tool. */
 export const LONG_BACKGROUND_DESCRIPTION =
-  'Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. false: the call answers the result itself. Over Streamable HTTP without the state_handle of a long session the default is false, and true is refused.';
+  'Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
 
 /** The `background` property of a listed compact tool. */
 export const COMPACT_LONG_BACKGROUND_DESCRIPTION =
-  'Default true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. false: the call answers the result itself. Over Streamable HTTP without the state_handle of a long session the default is false, and true is refused.';
+  'Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
 
 /** The `background` field of a listed full tool's zod input schema. */
 export const LONG_BACKGROUND_FIELD = z
@@ -129,12 +131,12 @@ export const COMPACT_LONG_BACKGROUND_FIELD = z
   .describe(COMPACT_LONG_BACKGROUND_DESCRIPTION);
 
 /**
- * A listed read's `background`: `true` when not given (the default),
- * `null` when given and not a boolean.
+ * A listed read's `background`: `false` when not given (the default: the
+ * result in the call), `null` when given and not a boolean.
  */
 export function readLongBackground(args: ToolArgs): boolean | null {
   const value = args.background;
-  if (value === undefined) return true;
+  if (value === undefined) return false;
   return typeof value === 'boolean' ? value : null;
 }
 

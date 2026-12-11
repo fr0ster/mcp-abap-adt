@@ -358,7 +358,7 @@ describe('HandlerExporter: a script run calls an abapGit tool', () => {
     const starting = await connectionTo(standIn);
     const answer = runScript.call(
       { connection: starting, logger: noopLogger },
-      { script: 'return 1' } as never,
+      { script: 'return 1', wait: false } as never,
     );
     await until(() => s.runner.children.length === 1);
     const child = s.runner.children[0];

@@ -5,8 +5,8 @@
  * guest's worker has loaded QuickJS, takes one `start { script }`, relays
  * each `call` the guest makes and its `answer`, one in flight, and ends
  * with the guest's `done` or `failed` and exits. The guest runs in the
- * runner's one worker (`guest.ts`), whose native stack outlasts the guest's
- * own stack limit (spec §3.3).
+ * runner's one worker (`guest.ts`), on the native stack the engine needs
+ * (`GUEST_NATIVE_STACK_MB`, spec §3.3).
  *
  * Every message from the server is read as data from outside the type
  * system; a malformed or unexpected one, a message the channel cannot carry,
@@ -19,6 +19,12 @@
 
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
+import {
+  ipcFault,
+  workerErrorFault,
+  workerExitFault,
+  workerStartFault,
+} from './faults';
 import { jsonText } from './json';
 import {
   GUEST_NATIVE_STACK_MB,
@@ -30,7 +36,8 @@ import {
   MALFORMED_MESSAGE,
   MESSAGE_NOT_SENT,
   QUICKJS_NOT_STARTED,
-  RUNNER_FAULT,
+  RUNNER_FAULT_WORDS,
+  type RunnerFault,
   readChildMessage,
   readParentMessage,
 } from './wire';
@@ -40,36 +47,43 @@ const recordedPpid = process.ppid;
 
 /**
  * Sends `message`; `then` runs once it is handed over or the channel is
- * gone. `false` when the message cannot be written at all — Node's JSON
- * serialisation of the IPC channel refuses it (on Node 22 and 24, a value
- * nested more than about four thousand levels deep).
+ * gone. What was thrown when the message cannot be written at all — Node's
+ * JSON serialisation of the IPC channel refuses it (on Node 22 and 24, a
+ * value nested more than about four thousand levels deep) —, else
+ * `undefined`.
  */
-function send(message: ChildToParent, then?: () => void): boolean {
+function send(
+  message: ChildToParent,
+  then?: () => void,
+): { readonly thrown: unknown } | undefined {
   const done = then ?? (() => undefined);
   if (process.send === undefined || !process.connected) {
     done();
-    return true;
+    return undefined;
   }
   try {
     process.send(message, undefined, {}, () => done());
-    return true;
-  } catch {
-    return false;
+    return undefined;
+  } catch (thrown) {
+    return { thrown };
   }
 }
 
 /**
  * Sends the last message and exits with `code` once it is handed over; a
- * message that cannot be written ends the run `failed` with fixed words.
+ * message that cannot be written ends the run `failed` with fixed words,
+ * its cause `ipc`.
  */
 function finish(message: ChildToParent, code: number, log: string[]): void {
-  if (send(message, () => process.exit(code))) return;
+  const refused = send(message, () => process.exit(code));
+  if (refused === undefined) return;
   const failed: ChildToParent = {
     type: 'failed',
     error: { message: MESSAGE_NOT_SENT },
     log,
+    fault: ipcFault(refused.thrown),
   };
-  if (!send(failed, () => process.exit(1))) process.exit(1);
+  if (send(failed, () => process.exit(1)) !== undefined) process.exit(1);
 }
 
 /** One run's lifetime in this process: the server's side of the worker. */
@@ -82,16 +96,28 @@ class Runner {
 
   constructor(private readonly guest: Worker) {
     guest.on('message', (message: GuestToMain) => this.fromGuest(message));
-    guest.on('error', () =>
-      this.fault(this.ready ? RUNNER_FAULT : QUICKJS_NOT_STARTED),
-    );
-    guest.on('exit', () =>
-      this.fault(this.ready ? RUNNER_FAULT : QUICKJS_NOT_STARTED),
-    );
+    // Before `ready` the words stay the start's (QuickJS did not start);
+    // the cause is the worker's either way.
+    guest.on('error', (error: Error) => {
+      if (this.ready) this.faultOf(workerErrorFault(error));
+      else this.fault(QUICKJS_NOT_STARTED, [], workerErrorFault(error));
+    });
+    guest.on('exit', (exitCode: number) => {
+      if (this.ready) this.faultOf(workerExitFault(exitCode));
+      else this.fault(QUICKJS_NOT_STARTED, [], workerExitFault(exitCode));
+    });
   }
 
-  private toGuest(message: MainToGuest): void {
-    this.guest.postMessage(message);
+  /**
+   * Writes and posts a message to the worker; a message that cannot be
+   * written (its JSON text) or posted ends the run, cause `ipc`.
+   */
+  private toGuest(build: () => MainToGuest): void {
+    try {
+      this.guest.postMessage(build());
+    } catch (thrown) {
+      this.faultOf(ipcFault(thrown));
+    }
   }
 
   /** A message of the server's. */
@@ -106,21 +132,21 @@ class Runner {
         return;
       }
       this.started = true;
-      this.toGuest({
+      this.toGuest(() => ({
         kind: 'start',
         script: message.script,
         argsText: jsonText(message.args ?? {}),
         recordedPpid,
-      });
+      }));
     } else if (this.inFlight === undefined || this.inFlight !== message.id) {
       this.fault(MALFORMED_MESSAGE);
     } else {
       this.inFlight = undefined;
-      this.toGuest({
+      this.toGuest(() => ({
         kind: 'answer',
         id: message.id,
         resultText: jsonText(message.result),
-      });
+      }));
     }
   }
 
@@ -135,7 +161,7 @@ class Runner {
         process.exit(0);
         return;
       case 'fault':
-        this.fault(message.words, message.log);
+        this.fault(message.words, message.log, message.fault);
         return;
       case 'call':
       case 'end': {
@@ -145,7 +171,10 @@ class Runner {
         const read = readChildMessage(parsed);
         if (read?.type === 'call' && message.kind === 'call') {
           this.inFlight = read.id;
-          if (!send(read)) this.fault(MESSAGE_NOT_SENT, read.log);
+          const refused = send(read);
+          if (refused !== undefined) {
+            this.fault(MESSAGE_NOT_SENT, read.log, ipcFault(refused.thrown));
+          }
         } else if (
           (read?.type === 'done' || read?.type === 'failed') &&
           message.kind === 'end'
@@ -153,7 +182,7 @@ class Runner {
           this.over = true;
           finish(read, 0, read.log);
         } else {
-          this.fault(RUNNER_FAULT);
+          this.faultOf({ cause: 'ipc' });
         }
         return;
       }
@@ -164,10 +193,21 @@ class Runner {
    * Ends the run `failed` with fixed `words`. The worker is not asked to
    * free QuickJS first: it may be computing, and the process exit ends it.
    */
-  private fault(words: string, log: string[] = []): void {
+  private fault(words: string, log: string[] = [], fault?: RunnerFault): void {
     if (this.over) return;
     this.over = true;
-    finish({ type: 'failed', error: { message: words }, log }, 1, log);
+    finish(
+      fault === undefined
+        ? { type: 'failed', error: { message: words }, log }
+        : { type: 'failed', error: { message: words }, log, fault },
+      1,
+      log,
+    );
+  }
+
+  /** Ends the run `failed` in the fixed words of `fault`'s cause, the cause on the message. */
+  private faultOf(fault: RunnerFault): void {
+    this.fault(RUNNER_FAULT_WORDS[fault.cause], [], fault);
   }
 }
 
@@ -178,11 +218,17 @@ function main(): void {
     guest = new Worker(path.join(__dirname, 'guest.js'), {
       resourceLimits: { stackSizeMb: GUEST_NATIVE_STACK_MB },
     });
-  } catch {
+  } catch (thrown) {
     // Refused at creation — under `--permission` without `--allow-worker`,
-    // say: the run ends `failed` in fixed words, never Node's stack trace.
+    // say: the run ends `failed` in fixed words, never Node's stack trace;
+    // the cause names the worker.
     finish(
-      { type: 'failed', error: { message: QUICKJS_NOT_STARTED }, log: [] },
+      {
+        type: 'failed',
+        error: { message: QUICKJS_NOT_STARTED },
+        log: [],
+        fault: workerStartFault(thrown),
+      },
       1,
       [],
     );

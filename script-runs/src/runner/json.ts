@@ -18,8 +18,7 @@
  * same way.
  */
 
-import type { QuickJSHandle } from 'quickjs-emscripten-core';
-import type { GuestRealm } from './realm';
+import type { GuestRealm, QuickJSHandle } from './realm';
 import type { JsonValue } from './wire';
 
 /** A conversion: the value (`undefined` for a top-level `undefined`), or an error naming its path. */
@@ -135,10 +134,7 @@ class Walk {
       found.thrown.dispose();
       return false;
     }
-    const open = this.realm.context.sameValue(
-      found.value,
-      this.realm.context.true,
-    );
+    const open = this.realm.same(found.value, this.realm.context.true);
     found.value.dispose();
     return open;
   }
@@ -257,7 +253,7 @@ class Walk {
     const { context } = this.realm;
     let value = handle;
     const isObject = (h: QuickJSHandle): boolean =>
-      context.typeof(h) === 'object' && !context.sameValue(h, context.null);
+      context.typeof(h) === 'object' && !this.realm.same(h, context.null);
 
     // toJSON, as JSON.stringify asks it: of an object or a bigint.
     if (isObject(value) || context.typeof(value) === 'bigint') {
@@ -302,7 +298,7 @@ class Walk {
       case 'string':
         return { leaf: context.getString(value) };
       case 'boolean':
-        return { leaf: context.sameValue(value, context.true) };
+        return { leaf: this.realm.same(value, context.true) };
       case 'number': {
         const number = context.getNumber(value);
         if (Number.isNaN(number)) return { error: refusal(path, 'NaN') };
@@ -315,7 +311,7 @@ class Walk {
         return { leaf: number };
       }
       case 'object':
-        if (context.sameValue(value, context.null)) return { leaf: null };
+        if (this.realm.same(value, context.null)) return { leaf: null };
         return this.container(value, owned, path);
       default:
         return {
@@ -336,7 +332,7 @@ class Walk {
     }
     const isArray = this.realm.call('isArray', value);
     if ('thrown' in isArray) return this.threw(path, isArray.thrown);
-    const array = context.sameValue(isArray.value, context.true);
+    const array = this.realm.same(isArray.value, context.true);
     isArray.value.dispose();
     if (array) {
       const length = this.length(value, path);

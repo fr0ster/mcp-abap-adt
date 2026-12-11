@@ -87,7 +87,7 @@ it('direct, script and background-stated calls reach one verdict per resource to
     }
 
     // A script's own calls.
-    const start = client.call('RunScript', { script: 'return 1' });
+    const start = client.call('RunScript', { script: 'return 1', wait: false });
     await until(() => s.runner.children.length === 1);
     const child = s.runner.children[0];
     assert.ok(child);

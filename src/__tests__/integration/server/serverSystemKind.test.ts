@@ -403,6 +403,7 @@ describe('EmbeddableMcpServer systemType, SAP_SYSTEM_TYPE absent (live)', () => 
         await current().session.callTool('SearchObject', {
           object_name: SEARCHED,
           maxResults: 1,
+          background: true,
         }),
       ),
     );

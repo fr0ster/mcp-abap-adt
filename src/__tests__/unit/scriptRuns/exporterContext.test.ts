@@ -62,6 +62,7 @@ import {
   sapConnection,
   stand,
   testEntries,
+  turns,
   until,
 } from './runHarness';
 
@@ -781,6 +782,61 @@ describe("the exporter's run context: the pool", () => {
     assert.equal(locker.length, 1);
     assert.deepEqual(sentOn(r, `lockHandle=${HANDLE}`), locker);
     await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it('a stop while a routed call is in flight: the UNLOCK goes out only after that call settles', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const busy = deferred();
+    let underLock = 0;
+    const r = exporterRun(s, {
+      factory: recording(s),
+      entries: [
+        ...compactModifyEntries(),
+        {
+          ...defineTool(
+            {
+              name: 'UnderLock',
+              description: 'held until the case releases it',
+              inputSchema: z.object({ lock_handle: z.string() }),
+            },
+            async () => {
+              underLock += 1;
+              await busy.promise;
+              return {
+                isError: false,
+                content: [{ type: 'text' as const, text: 'held' }],
+              };
+            },
+          ),
+          heldLockOf: (args: Readonly<Record<string, unknown>>) =>
+            typeof args.lock_handle === 'string' ? args.lock_handle : undefined,
+        },
+      ],
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'HandlerLock', lock);
+    await answerTo(child, 1);
+    const [locker] = sentOn(r, '_action=LOCK');
+    child.call(2, 'UnderLock', { lock_handle: HANDLE });
+    await until(() => underLock === 1);
+    let stopped = false;
+    const stopping = s.owner.stop(handle, s.runs, 'stop').then((answer) => {
+      stopped = true;
+      return answer;
+    });
+    try {
+      await turns();
+      assert.deepEqual(sentOn(r, '_action=UNLOCK'), []);
+      assert.equal(stopped, false);
+    } finally {
+      busy.resolve();
+    }
+    await stopping;
+    assert.deepEqual(sentOn(r, '_action=UNLOCK'), [locker]);
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
   });
 
   it("a lock left at the end is released on its connection before that connection's logoff", async () => {

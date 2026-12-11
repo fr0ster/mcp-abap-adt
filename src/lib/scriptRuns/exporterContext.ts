@@ -345,9 +345,10 @@ export function exporterRunContext(
             (own) => runWithRequestSignal(own, () => front(name, args, own)),
           )
         ).catch((thrown: unknown) => plainToolAnswer({ thrown })),
-      // As the run's: a connection an unlock opens is the run's.
+      // As the run's: a connection an unlock opens is the run's. Each
+      // session's locks in its turn, after the call in flight on it.
       releaseLocks: (signal) =>
-        runAsOwner(run, () => locks.releaseLocks(signal)),
+        runAsOwner(run, () => pool.releaseLocks(signal)),
       dispose: async () => {
         try {
           await locks.dispose();

@@ -44,9 +44,11 @@ How these apply here:
 - `script-only: *` leaves `RunScript` (`HandlerScriptRun`) listed for the model (Task 3 test
   `a script-only pattern skips the script-run tools`; Task 6 test `RunScript stays listed under
   script-only *`).
-- Beside a script-only list, `deny: *`, `deny: Run*` and the default leave the script-run tools
-  to the model, and an exact `deny: RunScript` closes it. Without a script-only list, `deny: *`
-  closes it as today (Task 3 test `only an exact deny closes a script-run tool`).
+- Beside a script-only list, `deny: *`, `deny: Run*` and an allowlist's implicit default leave
+  the script-run tools to the model. An exact `deny: RunScript` and a stated
+  `default-action: deny` close them, and an exact allow reopens them. Without a script-only
+  list, `deny: *` closes them as today (Task 3 test `only an exact deny or a stated default
+  closes a script-run tool`).
 - A script-only tool's direct call is byte-equal to a denied tool's (Task 6 test `direct call of
   a script-only tool answers as a denied one`).
 - Nothing configured: no script view anywhere, the same groups and entries (Task 5 test `no
@@ -176,17 +178,21 @@ How these apply here:
   - `a script-only pattern skips the script-run tools`: `script-only: *` over a group holding
     `RunScript` and `HandlerScriptRun` keeps both in `forModel` (row 16). Break: drop the skip;
     red.
-  - `only an exact deny closes a script-run tool` (rows 16–18), over a group holding `RunScript`
+  - `only an exact deny or a stated default closes a script-run tool` (rows 16–18), over a group holding `RunScript`
     and `GetClass`, each case asserting `may('model', 'RunScript')` and its presence in
     `forModel`:
     - `script-only: GetClass` with `deny: *`: open;
     - `script-only: GetClass` with `deny: Run*`: open;
     - `script-only: GetClass` with `allow: GetProgram` (implicit default deny): open;
-    - `script-only: GetClass` with `default-action: deny`: open;
+    - `script-only: GetClass` with `default-action: deny`: closed;
+    - `script-only: GetClass` with `default-action: deny` and `allow: RunScript` (allowed by
+      name): open;
     - `script-only: GetClass` with `deny: RunScript` (the exact-deny case): closed;
     - no script-only list, `deny: *`: closed (as today).
     - Break (a): drop the pattern skip, and the first two cases go red.
     - Break (b): let the skip ignore an exact deny, and the exact-deny case goes red.
+    - Break (d): let the skip ignore a stated `default-action: deny`, and the stated-default case
+      goes red; drop the exact allow's precedence, and the allowed-by-name case goes red.
     - Break (c): apply the skip without a script-only list, and the last case goes red.
   - `a tool no script may call is closed for everyone`: rows 20 and 21, and
     `closedForEveryone(groups)` is `1` for row 20 and `0` for row 21. Break: count without the
@@ -224,7 +230,8 @@ How these apply here:
     `rules.denied`.
   - A script-only tool entry denies a name in the model view only when `!isScriptRunTool(name)`.
   - With a script-only list given, a script-run tool in the model view is closed only by an
-    exact, value-less deny entry naming it; deny patterns and the default skip it (spec §5.4).
+    exact, value-less deny entry naming it or by a stated `default-action: deny`, unless an
+    exact allow names it; deny patterns and an allowlist's implicit default skip it (spec §5.4).
   - The ceiling filters the model view by name.
   - `withoutDenied` delegates to `forModel`.
 - [ ] **Step 4: Run and see them pass,** with `withoutDenied.test.ts`,
@@ -460,6 +467,9 @@ How these apply here:
   - `deny-actions: ['*']` with `script-only-actions: [GetClass, UpdateClass]`. The model keeps
     the script-run tools, and scripts get the two: script-only wins over deny.
   - `deny-actions: [RunScript]` beside a script-only list: the exact deny still closes it.
+  - `default-action: deny`, `allow-actions: [RunScript, StopScript, GetScriptRun]` and
+    `script-only-actions: [GetClass]`: the model sees the three script-run tools, scripts get
+    `GetClass`; without the allow entries the model would see nothing.
   - Code: `new HandlerExporter({ deniedActions, scriptOnlyActions:
     entries.map((e) => parseScriptOnlyEntry(e, 'scriptOnlyActions')), scriptRuns })`, and
     `restrictedStart(set, transport, served, restrictions, true, { modelCeiling:

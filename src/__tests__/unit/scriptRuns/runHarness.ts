@@ -17,7 +17,10 @@ import {
   launchRunner,
 } from '../../../../script-runs/src/launch';
 import { readChildMessage } from '../../../../script-runs/src/runner/wire';
-import type { SiteTool } from '../../../embeddable/admission/admitAndExecute';
+import type {
+  CallAnswer,
+  SiteTool,
+} from '../../../embeddable/admission/admitAndExecute';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from '../../../lib/access/compactReadOnlyTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { withInCallSchema } from '../../../lib/handlers/argumentRules';
@@ -814,4 +817,34 @@ export function stand(options: StandOptions = {}): Stand {
 export function boundRuns(store: IScriptRuns): SessionScriptRuns {
   const keys = new LiveSessionKeys({ stores: [store] });
   return sessionScriptRuns({ store, keys, key: keys.begin() });
+}
+
+/**
+ * What a script's `mcp.call` of `tool` answers: the run `start` starts on
+ * `runner` (its next child), the call handed to it once ready, the answer's
+ * result read off the wire, then the run ended.
+ */
+export async function answerInRun(
+  start: () => Promise<unknown>,
+  runner: Stand['runner'],
+  tool: string,
+  args: unknown,
+): Promise<CallAnswer> {
+  const at = runner.children.length;
+  const started = start();
+  await until(() => runner.children.length === at + 1);
+  const child = runner.children[at];
+  if (child === undefined) throw new Error('no run started');
+  child.ready();
+  await started;
+  child.call(1, tool, args);
+  await until(() =>
+    child.sent.some((sent) => sent.type === 'answer' && sent.id === 1),
+  );
+  const answer = child.sent.find(
+    (sent) => sent.type === 'answer' && sent.id === 1,
+  );
+  child.done(0);
+  if (answer?.type !== 'answer') throw new Error('no answer');
+  return answer.result;
 }

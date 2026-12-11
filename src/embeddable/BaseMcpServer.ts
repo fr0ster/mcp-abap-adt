@@ -147,6 +147,7 @@ import {
   type SapEnvironment,
   schemaOn,
   type ToolArgs,
+  type ToolDefinition,
 } from '../lib/handlers/interfaces.js';
 import { noConnection } from '../lib/handlers/noConnection.js';
 import { CompositeHandlersRegistry } from '../lib/handlers/registry/CompositeHandlersRegistry.js';
@@ -164,6 +165,7 @@ import {
   sapAnswerOf,
 } from '../lib/leftoverSessions/port.js';
 import {
+  type ListedTool,
   listedTool,
   searchMeta,
   statedEnvironment,
@@ -373,6 +375,55 @@ function isCompositeRegistry(
   return registry instanceof CompositeHandlersRegistry;
 }
 
+/** What a view's groups decide for each of its tools (`siteToolOf`). */
+interface SiteFlags {
+  /** The view serves the read envelopes' tools (the core sets). */
+  readonly servesEnvelopes: boolean;
+  /** Every tool name of the view: whether a long tool's runs can be read. */
+  readonly served: ReadonlySet<string>;
+}
+
+/** A core tool beside the read envelopes: the keys its schema declares, and whether its reads are recorded. */
+interface Enveloping {
+  readonly declared: Set<string>;
+  readonly admitted: boolean;
+}
+
+/** Every tool name of `groups`. */
+function servedNames(groups: readonly IHandlerGroup[]): Set<string> {
+  return new Set(
+    groups.flatMap((group) =>
+      group
+        .getHandlers()
+        .map((entry: HandlerEntry) => entry.toolDefinition.name),
+    ),
+  );
+}
+
+/** Whether `groups` hold a read envelopes' tool. */
+function servesEnvelopesIn(groups: readonly IHandlerGroup[]): boolean {
+  return groups.some((group) =>
+    group
+      .getHandlers()
+      .some((entry: HandlerEntry) => isEnvelopeTool(entry.toolDefinition.name)),
+  );
+}
+
+/** An abapGit tool's schema on `environment`: what a denied compact action is read from. */
+function abapGitSchemaOf(
+  definition: ToolDefinition,
+  environment: SapEnvironment | undefined,
+): ReturnType<typeof schemaOn> {
+  return schemaOn(
+    definition,
+    environment === 'cloud'
+      ? 'cloud'
+      : environment === 'onprem'
+        ? 'onprem'
+        : undefined,
+  );
+}
+
 /**
  * Base MCP Server class that extends SDK McpServer
  * Manages connection context and provides connection injection for handlers
@@ -526,6 +577,18 @@ export abstract class BaseMcpServer extends McpServer {
     string,
     ReturnType<typeof schemaOn>
   >();
+
+  /**
+   * The script's map, where a script view is given (a script-only list or
+   * a model ceiling, script-only spec §6): what a run's snapshot copies.
+   * Absent: a script calls what the model calls (`siteTools`).
+   */
+  private scriptSiteTools: Map<string, SiteTool> | undefined;
+
+  /** The script's abapGit schemas, beside `scriptSiteTools`: what a run's raw admission reads. */
+  private scriptAbapGitSchemas:
+    | Map<string, ReturnType<typeof schemaOn>>
+    | undefined;
 
   /**
    * Where background runs and their answers are kept — the host's strategy
@@ -2553,6 +2616,24 @@ export abstract class BaseMcpServer extends McpServer {
         ...registered,
         ...(handlersRegistry.filterImplicitGroups?.(inferred) ?? inferred),
       ];
+      // A script view (a script-only list or a model ceiling): what a
+      // script may call, the inferred groups filtered by its own policy
+      // (script-only spec §6). Absent: the model's map serves both.
+      const scriptRegistered = handlersRegistry.getScriptHandlerGroups();
+      const scriptGroups =
+        scriptRegistered === undefined
+          ? undefined
+          : [
+              ...scriptRegistered,
+              ...(handlersRegistry.filterImplicitScriptGroups?.(inferred) ??
+                inferred),
+            ];
+      if (scriptGroups !== undefined && this.scriptSiteTools === undefined) {
+        // The tools an earlier registration without a script view gave
+        // both callers.
+        this.scriptSiteTools = new Map(this.siteTools);
+        this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
+      }
       // Where the instance has a batch owner and its set serves the
       // communication batch, every tool's description but a batch tool's
       // ends with its batch sentence (spec §3); a set without batch mode
@@ -2566,117 +2647,29 @@ export abstract class BaseMcpServer extends McpServer {
         this.batch !== undefined && this.servesCommunicationBatch;
       // A set with the read envelopes' tools (the core sets): its reads are
       // recorded by `envelope_handle` (spec §5).
-      const servesEnvelopes = groups.some((group) =>
-        group
-          .getHandlers()
-          .some((entry: HandlerEntry) =>
-            isEnvelopeTool(entry.toolDefinition.name),
-          ),
-      );
+      const servesEnvelopes = servesEnvelopesIn(groups);
       // A listed long tool offers `background` only where its run can be
       // read: this instance holds a strategy and serves the tool that reads
       // its runs. Elsewhere it is listed without the parameter and answers
       // in the call.
       // The background-run tools are listed only where a strategy keeps the
       // runs: without one, none is listed, whichever registry brought them.
-      const served = new Set(
-        groups.flatMap((group) =>
-          group
-            .getHandlers()
-            .map((entry: HandlerEntry) => entry.toolDefinition.name),
-        ),
-      );
+      const served = servedNames(groups);
 
       // Every tool listed, as listed: what the prompts are built from.
       const promptTools: ListedPromptTool[] = [];
       for (const group of groups) {
         const handlers = group.getHandlers();
         for (const entry of handlers) {
-          // The tool as the declared variant lists it (`listedTool`, the
-          // rule a plain registration of the groups applies too): not at
-          // all when the variant's ADT type table lists no operation it
-          // needs, or its `available_in` leaves the environment out; else
-          // with the variant's description, schema and search members. The
-          // kind is never guessed: with none stated (stdio's inspection-only
-          // mode, which has no system; an embedder's own transport host that
-          // states none) nothing is filtered — every tool of the set is
-          // listed as it is, and a call that would reach a system is refused
-          // `system_type_required` before anything is sent.
           const environment = statedEnvironment(this.statedSystemType());
           const name = entry.toolDefinition.name;
-          if (this.backgroundRuns === undefined && isBackgroundRunTool(name)) {
-            continue;
-          }
-          // The script-run tools likewise, only where the host gave an
-          // owner of script runs.
-          if (this.scriptRunOwner === undefined && isScriptRunTool(name)) {
-            continue;
-          }
-          if (
-            isLongTool(name) &&
-            (this.backgroundRuns === undefined ||
-              !served.has(runToolsOf(name).get))
-          ) {
-            this.longToolsInTheCall.add(name);
-          }
-          const longDefinition = this.longToolsInTheCall.has(name)
-            ? longToolInTheCall(entry.toolDefinition)
-            : entry.toolDefinition;
-          // The program's tool calls in flight at once: this server's
-          // owner's bound, stated where the run is started.
-          const definition =
-            this.scriptRunOwner !== undefined && startsScriptRun(name)
-              ? withParallelCallsNote(
-                  longDefinition,
-                  this.scriptRunOwner.parallelCalls,
-                )
-              : longDefinition;
-          const listed = listedTool(definition, environment);
-          if (!listed.listed) {
-            this.logger.debug(
-              listed.reason === 'not-served'
-                ? `[BaseMcpServer] Skipping tool ${entry.toolDefinition.name}: the ADT type table of ${environment} does not serve it`
-                : `[BaseMcpServer] Skipping tool ${entry.toolDefinition.name}: available_in=${JSON.stringify(entry.toolDefinition.available_in)}, currentEnv=${environment}, source=${this.systemType ? 'option' : 'env'}, SAP_SYSTEM_TYPE=${process.env.SAP_SYSTEM_TYPE || '(not set)'}`,
-            );
-            continue;
-          }
-          // What the access checks read of this tool's calls, computed once
-          // here; nothing when the host gave no strategy.
-          const checked =
-            this.readOnlyTools === undefined
-              ? undefined
-              : checkedArgumentsOf(entry.toolDefinition, this.readOnlyTools);
-          // The host's `state_handle` declaration, where it states one and
-          // the tool declares none of its own: the argument routes the call
-          // (the pool) and reaches no handler — the handler gets the
-          // arguments it got before.
-          // `declared`: the declaration was added — a schema that declares
-          // its own, or one it cannot extend, is registered as it is and
-          // its arguments reach the handler as they came.
-          const withHandle = this.stateHandleArgument
-            ? withStateHandle(listed.inputSchema)
-            : listed.inputSchema;
-          const declared = withHandle !== listed.inputSchema;
-          // The core sets' tools beside the read envelopes (spec §5.2): an
-          // admitted read declares `envelope_handle`; every other tool but
-          // the envelope tools' own is loose, so a stray `envelope_handle`
-          // reaches the dispatch and is refused, never dropped unseen.
-          const enveloping =
-            servesEnvelopes && !isEnvelopeTool(entry.toolDefinition.name)
-              ? {
-                  declared: new Set(Object.keys(withHandle.shape)),
-                  admitted:
-                    envelopeSentence(entry.toolDefinition.name) !== undefined,
-                }
-              : undefined;
-          const inputSchema =
-            enveloping === undefined
-              ? withHandle
-              : envelopeSurfaceOf({
-                  name: entry.toolDefinition.name,
-                  description: listed.description,
-                  inputSchema: withHandle,
-                }).inputSchema;
+          const tool = this.siteToolOf(entry, environment, {
+            servesEnvelopes,
+            served,
+          });
+          if (tool === undefined) continue;
+          const { listed, definition, withHandle, enveloping } = tool;
+          const inputSchema = tool.site.inputSchema;
           // The prompts read the tool's own schema: an envelope's
           // `envelope_handle` and looseness are the dispatch's.
           promptTools.push({ definition, inputSchema: withHandle });
@@ -2685,32 +2678,21 @@ export abstract class BaseMcpServer extends McpServer {
           // model's, through the registered callback below, and a script
           // run's — admitted and executed by one function (spec §6.1).
           const toolName = entry.toolDefinition.name;
-          this.siteTools.set(toolName, {
-            entry,
-            ...(listed.outputSchema === undefined
-              ? {}
-              : { outputSchema: listed.outputSchema }),
-            inputSchema,
-            checked,
-            stateHandleDeclared: declared,
-            envelopeDeclared: enveloping?.declared,
-          });
+          this.siteTools.set(toolName, tool.site);
+          // No script view here: a script calls what the model calls.
+          if (scriptGroups === undefined) {
+            this.scriptSiteTools?.set(toolName, tool.site);
+          }
           // The seam and the SDK's validation ran steps 2 and 3 in front
           // of it, against this schema (`executeValidated`).
           const wrappedHandler = (args: ToolArgs) =>
             executeValidated(this.callSite(), toolName, args);
           if (isAbapGitTool(entry.toolDefinition.name)) {
-            this.abapGitSchemas.set(
-              entry.toolDefinition.name,
-              schemaOn(
-                definition,
-                environment === 'cloud'
-                  ? 'cloud'
-                  : environment === 'onprem'
-                    ? 'onprem'
-                    : undefined,
-              ),
-            );
+            const schema = abapGitSchemaOf(definition, environment);
+            this.abapGitSchemas.set(entry.toolDefinition.name, schema);
+            if (scriptGroups === undefined) {
+              this.scriptAbapGitSchemas?.set(entry.toolDefinition.name, schema);
+            }
           }
           // Register wrapped handler via SDK registerTool, with the
           // description the declared variant serves beside its schema.
@@ -2790,6 +2772,29 @@ export abstract class BaseMcpServer extends McpServer {
         }
       }
       this.registerListedPrompts(promptTools);
+      if (scriptGroups !== undefined) {
+        // The script's map: the same site tools, registered with nothing —
+        // tools/list, the prompts and a direct call see the model's alone.
+        const flags = {
+          servesEnvelopes: servesEnvelopesIn(scriptGroups),
+          served: servedNames(scriptGroups),
+        };
+        for (const group of scriptGroups) {
+          for (const entry of group.getHandlers()) {
+            const environment = statedEnvironment(this.statedSystemType());
+            const tool = this.siteToolOf(entry, environment, flags);
+            if (tool === undefined) continue;
+            const name = entry.toolDefinition.name;
+            this.scriptSiteTools?.set(name, tool.site);
+            if (isAbapGitTool(name)) {
+              this.scriptAbapGitSchemas?.set(
+                name,
+                abapGitSchemaOf(tool.definition, environment),
+              );
+            }
+          }
+        }
+      }
     } else {
       // A registry that registers its own tools: no connection is injected,
       // but every tool it registers goes through the same call tracking —
@@ -2800,6 +2805,130 @@ export abstract class BaseMcpServer extends McpServer {
       });
     }
   }
+
+  /**
+   * `entry` as a call site holds it on `environment`, under one view's
+   * `flags` (script-only spec §6): `undefined` when this instance does not
+   * serve it (no background-run strategy, no owner of script runs, the
+   * variant's table or `available_in`); else what it is listed with, its
+   * site tool, its definition, its schema with the `state_handle`
+   * declaration and how it stands beside the read envelopes. The model's
+   * registration and the script's map both build theirs here.
+   */
+  private siteToolOf(
+    entry: HandlerEntry,
+    environment: SapEnvironment | undefined,
+    flags: SiteFlags,
+  ):
+    | {
+        readonly listed: Extract<ListedTool, { listed: true }>;
+        readonly site: SiteTool;
+        readonly definition: ToolDefinition;
+        readonly withHandle: ReturnType<typeof withStateHandle>;
+        readonly enveloping: Enveloping | undefined;
+      }
+    | undefined {
+    // The tool as the declared variant lists it (`listedTool`, the
+    // rule a plain registration of the groups applies too): not at
+    // all when the variant's ADT type table lists no operation it
+    // needs, or its `available_in` leaves the environment out; else
+    // with the variant's description, schema and search members. The
+    // kind is never guessed: with none stated (stdio's inspection-only
+    // mode, which has no system; an embedder's own transport host that
+    // states none) nothing is filtered — every tool of the set is
+    // listed as it is, and a call that would reach a system is refused
+    // `system_type_required` before anything is sent.
+    const name = entry.toolDefinition.name;
+    if (this.backgroundRuns === undefined && isBackgroundRunTool(name)) {
+      return undefined;
+    }
+    // The script-run tools likewise, only where the host gave an
+    // owner of script runs.
+    if (this.scriptRunOwner === undefined && isScriptRunTool(name)) {
+      return undefined;
+    }
+    if (
+      isLongTool(name) &&
+      (this.backgroundRuns === undefined ||
+        !flags.served.has(runToolsOf(name).get))
+    ) {
+      this.longToolsInTheCall.add(name);
+    }
+    const longDefinition = this.longToolsInTheCall.has(name)
+      ? longToolInTheCall(entry.toolDefinition)
+      : entry.toolDefinition;
+    // The program's tool calls in flight at once: this server's
+    // owner's bound, stated where the run is started.
+    const definition =
+      this.scriptRunOwner !== undefined && startsScriptRun(name)
+        ? withParallelCallsNote(
+            longDefinition,
+            this.scriptRunOwner.parallelCalls,
+          )
+        : longDefinition;
+    const listed = listedTool(definition, environment);
+    if (!listed.listed) {
+      this.logger.debug(
+        listed.reason === 'not-served'
+          ? `[BaseMcpServer] Skipping tool ${entry.toolDefinition.name}: the ADT type table of ${environment} does not serve it`
+          : `[BaseMcpServer] Skipping tool ${entry.toolDefinition.name}: available_in=${JSON.stringify(entry.toolDefinition.available_in)}, currentEnv=${environment}, source=${this.systemType ? 'option' : 'env'}, SAP_SYSTEM_TYPE=${process.env.SAP_SYSTEM_TYPE || '(not set)'}`,
+      );
+      return undefined;
+    }
+    // What the access checks read of this tool's calls, computed once
+    // here; nothing when the host gave no strategy.
+    const checked =
+      this.readOnlyTools === undefined
+        ? undefined
+        : checkedArgumentsOf(entry.toolDefinition, this.readOnlyTools);
+    // The host's `state_handle` declaration, where it states one and
+    // the tool declares none of its own: the argument routes the call
+    // (the pool) and reaches no handler — the handler gets the
+    // arguments it got before.
+    // `declared`: the declaration was added — a schema that declares
+    // its own, or one it cannot extend, is registered as it is and
+    // its arguments reach the handler as they came.
+    const withHandle = this.stateHandleArgument
+      ? withStateHandle(listed.inputSchema)
+      : listed.inputSchema;
+    const declared = withHandle !== listed.inputSchema;
+    // The core sets' tools beside the read envelopes (spec §5.2): an
+    // admitted read declares `envelope_handle`; every other tool but
+    // the envelope tools' own is loose, so a stray `envelope_handle`
+    // reaches the dispatch and is refused, never dropped unseen.
+    const enveloping =
+      flags.servesEnvelopes && !isEnvelopeTool(entry.toolDefinition.name)
+        ? {
+            declared: new Set(Object.keys(withHandle.shape)),
+            admitted: envelopeSentence(entry.toolDefinition.name) !== undefined,
+          }
+        : undefined;
+    const inputSchema =
+      enveloping === undefined
+        ? withHandle
+        : envelopeSurfaceOf({
+            name: entry.toolDefinition.name,
+            description: listed.description,
+            inputSchema: withHandle,
+          }).inputSchema;
+    return {
+      listed,
+      site: {
+        entry,
+        ...(listed.outputSchema === undefined
+          ? {}
+          : { outputSchema: listed.outputSchema }),
+        inputSchema,
+        checked,
+        stateHandleDeclared: declared,
+        envelopeDeclared: enveloping?.declared,
+      },
+      definition,
+      withHandle,
+      enveloping,
+    };
+  }
+
   /**
    * Registers the prompts built from every tool this instance listed on its
    * kind, `tools` (this registration's) joining those of the registrations
@@ -3391,7 +3520,11 @@ export abstract class BaseMcpServer extends McpServer {
                   key: this.callSessionKey(),
                 }),
                 source: () => this.scriptRunStart(signal),
-                ...(resources !== undefined && this.siteTools.has(READ_RESOURCE)
+                // A stored script is read where either view keeps
+                // ReadResource (script-only spec §5.5).
+                ...(resources !== undefined &&
+                (this.siteTools.has(READ_RESOURCE) ||
+                  this.scriptSiteTools?.has(READ_RESOURCE) === true)
                   ? {
                       readScript: async (uri: string) => {
                         const record = await resources.read(uri);
@@ -3619,7 +3752,7 @@ export abstract class BaseMcpServer extends McpServer {
       const keys = this.liveSessionKeys;
       const key = this.callSessionKey();
       const snapshot: ScriptRunSnapshot = {
-        tools: new Map(this.siteTools),
+        tools: new Map(this.scriptSiteTools ?? this.siteTools),
         readOnlyTools: this.readOnlyTools ?? readOnlyToolNames(),
         ...(store === undefined
           ? {}
@@ -3634,7 +3767,9 @@ export abstract class BaseMcpServer extends McpServer {
           restrictions: this.abapGitRestrictions,
           rawContext: {
             ...this.rawAdmissionContext(),
-            deniedAction: deniedActionIn(new Map(this.abapGitSchemas)),
+            deniedAction: deniedActionIn(
+              new Map(this.scriptAbapGitSchemas ?? this.abapGitSchemas),
+            ),
           },
           endpoints,
           servedOn: (own) => abapGitServed(own, systemKey, logger),

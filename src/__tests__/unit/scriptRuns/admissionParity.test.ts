@@ -13,12 +13,19 @@
  * Each side runs on an instance of its own, built alike, so neither sees
  * what the other's call left behind. Runs in the unit suite; nothing leaves
  * the process (a recording connection answers every request).
+ *
+ * A script's call reads the script's map (script-only spec §6, §8 "Script
+ * parity"): a script-only tool answers a run as it answers with no list,
+ * its package check refuses as the model's does, a tool closed for
+ * everyone answers with today's exclusion words, and the run's raw abapGit
+ * admission reads the script view's schemas.
  */
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
+import { compactToolSet } from '../../../../compact/src/launcher';
 import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
 import {
   admitAndExecute,
@@ -31,15 +38,24 @@ import {
   parsePackageEntry,
   parseRequestEntry,
 } from '../../../lib/access/accessLists';
-import { parseDeniedEntry } from '../../../lib/access/deniedActions';
+import {
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+  type ToolActionPolicy,
+} from '../../../lib/access/deniedActions';
 import { listedAccessChecks } from '../../../lib/access/listedAccessChecks';
 import { withoutDenied } from '../../../lib/access/withoutDenied';
+import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { AbapGitHandlersGroup } from '../../../lib/handlers/groups/AbapGitHandlersGroup';
 import { HighLevelHandlersGroup } from '../../../lib/handlers/groups/HighLevelHandlersGroup';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
+import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
 import { recordingConnection } from '../../helpers/recordingConnection';
+import { McpSession } from '../../integration/helpers/testers/hardMode';
+import { answerInRun, type Stand, sapConnection, stand } from './runHarness';
 
 const NAME = 'parity';
 
@@ -228,5 +244,178 @@ describe('the model’s call is registered in the tick it arrives', () => {
     const answer = executeValidated(spied, 'GetClass', { class_name: 'ZC' });
     assert.equal(tracked, true);
     assert.ok(JSON.stringify(await answer).includes('\\"success\\":true'));
+  });
+});
+
+/**
+ * A server of `set` on `onprem`, its registry built as a launcher builds it
+ * (`registryOf`) under `policy`, with an owner of script runs on `s`'s fake
+ * runner.
+ */
+function runServer(
+  s: Stand,
+  set: ToolSet,
+  policy: ToolActionPolicy,
+  checks?: IAccessChecks,
+): EmbeddableMcpServer {
+  return new EmbeddableMcpServer({
+    connection: sapConnection('starting', 'SAP_USER'),
+    freshConnection: async () => sapConnection('run', 'SAP_USER'),
+    systemType: 'onprem',
+    logger: noopLogger,
+    structuredContent: true,
+    scriptRunPrincipal: 'ALICE',
+    handlersRegistry: registryOf(
+      set,
+      'stdio',
+      { dataTools: false },
+      [],
+      policy,
+    ),
+    scriptRuns: {
+      owner: s.owner,
+      tools: set === compactToolSet ? 'compact' : 'full',
+      scope: 'all',
+    },
+    ...(checks !== undefined ? { accessChecks: checks } : {}),
+  });
+}
+
+const scriptOnly = (...entries: string[]): ToolActionPolicy => ({
+  scriptOnlyActions: entries.map((entry) => parseScriptOnlyEntry(entry, NAME)),
+});
+
+const ZPACKAGES = () =>
+  listedAccessChecks({ allowedPackages: [parsePackageEntry('Z*', NAME)] });
+
+const CREATE_OUTSIDE = {
+  class_name: 'ZC',
+  package_name: 'YFOO',
+  description: 'D',
+};
+
+describe('a script’s call on the script’s map', () => {
+  const sessions: McpSession[] = [];
+  const servers: EmbeddableMcpServer[] = [];
+  afterEach(async () => {
+    for (const session of sessions.splice(0)) await session.close();
+    for (const server of servers.splice(0)) await server.terminalClose();
+    resetProcessLatchForTests();
+  });
+
+  const sessionOn = async (server: EmbeddableMcpServer) => {
+    servers.push(server);
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const session = new McpSession(clientSide);
+    await server.connect(serverSide);
+    await session.initialize();
+    sessions.push(session);
+    return session;
+  };
+
+  /** What a run's call of `tool` answers on a server of `set` under `policy`, read as a client reads a result. */
+  const inRun = async (
+    set: ToolSet,
+    policy: ToolActionPolicy,
+    tool: string,
+    args: Record<string, unknown>,
+    checks?: IAccessChecks,
+  ): Promise<string> => {
+    const s = stand();
+    const session = await sessionOn(runServer(s, set, policy, checks));
+    return JSON.stringify(
+      CallToolResultSchema.parse(
+        await answerInRun(
+          () =>
+            session.callTool(
+              set === compactToolSet ? 'HandlerScriptRun' : 'RunScript',
+              { script: 'return 1', wait: false },
+            ),
+          s.runner,
+          tool,
+          args,
+        ),
+      ),
+    );
+  };
+
+  /** What the model's direct call of `tool` answers, read as a client reads a result. */
+  const direct = async (
+    set: ToolSet,
+    policy: ToolActionPolicy,
+    tool: string,
+    args: Record<string, unknown>,
+    checks?: IAccessChecks,
+  ): Promise<string> => {
+    const session = await sessionOn(runServer(stand(), set, policy, checks));
+    return JSON.stringify(
+      CallToolResultSchema.parse(
+        await session.request('tools/call', { name: tool, arguments: args }),
+      ),
+    );
+  };
+
+  it('mcp.call reaches a script-only tool', async () => {
+    const args = { class_name: 'ZC' };
+    const open = await inRun(fullToolSet, {}, 'GetClass', args);
+    assert.ok(open.includes('\\"success\\":true'), open);
+    assert.equal(
+      await inRun(fullToolSet, scriptOnly('GetClass'), 'GetClass', args),
+      open,
+    );
+    const refused = await direct(
+      fullToolSet,
+      {},
+      'CreateClass',
+      CREATE_OUTSIDE,
+      ZPACKAGES(),
+    );
+    assert.ok(refused.includes('package_not_allowed'), refused);
+    assert.equal(
+      await inRun(
+        fullToolSet,
+        scriptOnly('CreateClass'),
+        'CreateClass',
+        CREATE_OUTSIDE,
+        ZPACKAGES(),
+      ),
+      refused,
+    );
+  });
+
+  it('a tool closed for everyone', async () => {
+    const answer = await inRun(
+      fullToolSet,
+      scriptOnly('*'),
+      'ListLeftoverSessions',
+      {},
+    );
+    assert.ok(
+      answer.includes(scriptExcludedWords('ListLeftoverSessions')),
+      answer,
+    );
+    assert.equal(
+      answer,
+      await inRun(fullToolSet, {}, 'ListLeftoverSessions', {}),
+    );
+  });
+
+  it('abapGit schemas per view', async () => {
+    const push = { action: 'push', repository_key: 'K1' };
+    const policy = scriptOnly('HandlerAbapGit.push');
+    const model = await direct(compactToolSet, policy, 'HandlerAbapGit', push);
+    assert.ok(
+      model.includes('Invalid arguments for tool HandlerAbapGit'),
+      model,
+    );
+    const script = await inRun(compactToolSet, policy, 'HandlerAbapGit', push);
+    // Past the raw admission: refused only where the system serves no
+    // abapGit (the recording connection's).
+    assert.equal(
+      script.includes('Invalid arguments for tool HandlerAbapGit'),
+      false,
+      script,
+    );
+    assert.ok(script.includes('abapgit_not_served'), script);
   });
 });

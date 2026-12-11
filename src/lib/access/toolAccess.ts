@@ -1,0 +1,275 @@
+/**
+ * The one access decision (spec §5): what the model sees and what a script
+ * may call. One decision per tool (`verdictOf`, `withoutDenied.ts`), which
+ * both the views (`narrowedEntries`) and `may` (`offers`) read, run once per
+ * view with the view's inputs (§5.1):
+ * - the model view: deny plus script-only denied, exact allows kept whole;
+ *   beside a script-only list a script-run tool is closed only by an exact
+ *   deny or a stated `default-action: deny` (§5.4); a model ceiling, when
+ *   given, is the model view by name, whatever the lists say (§5.3);
+ * - the script view: deny denied, exact allows and every script-only entry
+ *   opening what they name, beating deny.
+ * Nothing configured, nothing changes: the same groups in both views.
+ */
+import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
+import type { IHandlerGroup } from '../handlers/interfaces.js';
+import { scriptEligible } from '../scriptRuns/eligibility.js';
+import { isScriptRunTool, SCRIPT_RUN_TOOL_NAMES } from '../scriptRuns/tools.js';
+import {
+  type DeniedActions,
+  namesText,
+  type ToolActionPolicy,
+} from './deniedActions.js';
+import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
+import {
+  offers,
+  type PreparedView,
+  prepared,
+  underRules,
+  unmatchedEntries,
+} from './withoutDenied.js';
+
+/** Who calls: the model directly, or a script through `mcp.call`. */
+export type Caller = 'model' | 'script';
+
+export interface ToolAccessOptions {
+  /**
+   * The model view by name, whatever the lists say (spec §5.3); a lib
+   * option only, read from no configuration.
+   */
+  readonly modelCeiling?: ReadonlySet<string> | undefined;
+}
+
+/**
+ * tiny's model ceiling: the script-run tools (`SCRIPT_RUN_TOOL_NAMES`, so a
+ * script-run tool added there joins it) and the resource tools (spec §5.3,
+ * the owner's decision 2).
+ */
+export const SCRIPT_MODEL_CEILING: ReadonlySet<string> = new Set([
+  ...SCRIPT_RUN_TOOL_NAMES,
+  'ListResources',
+  'ReadResource',
+  'WriteResource',
+  'WriteScript',
+  'DiscardResource',
+]);
+
+export interface ToolAccess {
+  /** The groups the model sees, each group keeping its class. */
+  forModel(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];
+  forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[];
+  /**
+   * The groups a script's policy allows; whether a script may call a tool
+   * at all (`scriptEligible`) is decided where it is today.
+   */
+  forScripts(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];
+  forScripts(groups: readonly IHandlerGroup[]): IHandlerGroup[];
+  /**
+   * Whether `caller`'s view keeps `tool`, exactly as `forModel` /
+   * `forScripts` build it (the pair rule, the closed rows, a tool every
+   * value of which is denied); with `value`, whether its narrowed
+   * definition still offers that value — a value of its dispatching
+   * argument, an ADT code, an action (`unlock`) or a `TYPE.action` pair,
+   * and for `UpdateSourcePart` a row (`class_main`) or an object type
+   * (`CLAS/OC`). Whether a script may call the tool at all is
+   * `scriptEligible`'s.
+   *
+   * The views, and so this answer, hold for the tools of
+   * `BaseHandlerGroup`s (every group lib ships). An embedder's own
+   * `IHandlerGroup` that is not one passes through `forModel` and
+   * `forScripts` untouched, ceiling included, while `may` answers for its
+   * tools as the lists say: restricting such a group is the embedder's.
+   */
+  may(caller: Caller, tool: string, value?: string): boolean;
+  /** Whether a script-only list or a model ceiling is given. */
+  hasScriptView(): boolean;
+  /** The deny and the script-only entries that name nothing of `groups`. */
+  unmatched(groups: readonly IHandlerGroup[]): {
+    readonly denied: readonly string[];
+    readonly scriptOnly: readonly string[];
+  };
+  /**
+   * How many tools of `groups` a script-only entry closed for everyone: out
+   * of the model view, and no script may call them (spec §5.2 row 20). The
+   * script-run tools are not counted: script-only never closes them. Nor is
+   * a tool deny, allow or the default close anyway; under a ceiling, only
+   * the tools the script-only list names.
+   */
+  closedForEveryone(groups: readonly IHandlerGroup[]): number;
+}
+
+/** `groups` with each `BaseHandlerGroup` cut to the ceiling's names. */
+function underCeiling(
+  groups: readonly IHandlerGroup[],
+  ceiling: ReadonlySet<string>,
+): IHandlerGroup[] {
+  return groups.map((group) => {
+    if (!(group instanceof BaseHandlerGroup)) return group;
+    const entries = group.getHandlers();
+    const kept = entries.filter((entry) =>
+      ceiling.has(entry.toolDefinition.name),
+    );
+    return kept.length === entries.length
+      ? group
+      : new NarrowedHandlerGroup(group, kept);
+  });
+}
+
+/**
+ * A view that keeps every tool whole: what a ceiling tool offers. Built on
+ * call, never at load (`withoutDenied.js` and this module import each
+ * other).
+ */
+function wholeView(): PreparedView {
+  return prepared({
+    denied: [],
+    whole: [],
+    allowedValues: [],
+    defaultAllowed: true,
+    defaultDenyStated: false,
+    exactDenied: new Set(),
+    scriptOnlyGiven: false,
+  });
+}
+
+export function toolAccess(
+  denied: DeniedActions,
+  policy: ToolActionPolicy = {},
+  options: ToolAccessOptions = {},
+): ToolAccess {
+  const ceiling = options.modelCeiling;
+  const scriptOnly = policy.scriptOnlyActions ?? [];
+  const scriptOnlyGiven = scriptOnly.length > 0;
+  // Only exact allow entries count.
+  const allowed = (policy.allowedActions ?? []).filter(
+    (entry) => !entry.toolIsPrefix && !entry.valueIsPrefix,
+  );
+  const allowedWhole = allowed.filter((entry) => entry.value === undefined);
+  const allowedValues = allowed.filter((entry) => entry.value !== undefined);
+  const defaultAllowed =
+    (policy.defaultAction ??
+      (policy.allowedActions === undefined ? 'allow' : 'deny')) === 'allow';
+  const defaultDenyStated = policy.defaultAction === 'deny';
+  const restricts =
+    denied.length > 0 ||
+    policy.allowedActions !== undefined ||
+    policy.defaultAction === 'deny';
+  const exactDenied = new Set(
+    denied
+      .filter((entry) => !entry.toolIsPrefix && entry.value === undefined)
+      .map((entry) => entry.tool),
+  );
+  const model = prepared({
+    denied: [...denied, ...scriptOnly],
+    whole: allowedWhole,
+    allowedValues,
+    defaultAllowed,
+    defaultDenyStated,
+    exactDenied,
+    // Beside a script-only list the script-run tools follow §5.4 alone, so
+    // no script-only entry reaches them.
+    scriptOnlyGiven,
+  });
+  // The model view as it would be with no script-only list: what deny,
+  // allow and the default close anyway.
+  const withoutScriptOnly = prepared({
+    denied,
+    whole: allowedWhole,
+    allowedValues,
+    defaultAllowed,
+    defaultDenyStated,
+    exactDenied,
+    scriptOnlyGiven: false,
+  });
+  const script = prepared({
+    denied,
+    whole: [
+      ...allowedWhole,
+      ...scriptOnly.filter((entry) => entry.value === undefined),
+    ],
+    allowedValues: [
+      ...allowedValues,
+      ...scriptOnly.filter((entry) => entry.value !== undefined),
+    ],
+    defaultAllowed,
+    defaultDenyStated,
+    exactDenied,
+    scriptOnlyGiven: false,
+  });
+
+  function forModel(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];
+  function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[];
+  function forModel(groups: readonly IHandlerGroup[]): IHandlerGroup[] {
+    if (ceiling !== undefined) return underCeiling(groups, ceiling);
+    if (!restricts && !scriptOnlyGiven) return [...groups];
+    return underRules(groups, model);
+  }
+
+  function forScripts(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];
+  function forScripts(groups: readonly IHandlerGroup[]): IHandlerGroup[];
+  function forScripts(groups: readonly IHandlerGroup[]): IHandlerGroup[] {
+    // Script-only only opens: without a restriction, nothing to open.
+    if (!restricts) return [...groups];
+    return underRules(groups, script);
+  }
+
+  return {
+    forModel,
+    forScripts,
+    may(caller, tool, value) {
+      if (caller === 'script') return offers(script, tool, value);
+      if (ceiling === undefined) return offers(model, tool, value);
+      // The ceiling's tools are whole: what the tool offers, unnarrowed.
+      return ceiling.has(tool) && offers(wholeView(), tool, value);
+    },
+    hasScriptView() {
+      return scriptOnlyGiven || ceiling !== undefined;
+    },
+    unmatched(groups) {
+      return {
+        denied: unmatchedEntries(groups, denied),
+        scriptOnly: unmatchedEntries(groups, scriptOnly),
+      };
+    },
+    closedForEveryone(groups) {
+      if (!scriptOnlyGiven) return 0;
+      const namesIn = (view: readonly IHandlerGroup[]) =>
+        new Set(
+          view.flatMap((group) =>
+            group.getHandlers().map((entry) => entry.toolDefinition.name),
+          ),
+        );
+      const seen = namesIn(forModel(groups));
+      // Without a ceiling, a tool deny, allow or the default close anyway is
+      // not the list's doing, so it is not counted. Under a ceiling the
+      // lists do not reach the model: what script-only names is counted.
+      const openWithout =
+        ceiling !== undefined
+          ? undefined
+          : namesIn(restricts ? underRules(groups, withoutScriptOnly) : groups);
+      // A blind spot, left as it is: where the server has no owner of script
+      // runs, no script calls anything, so every script-only tool is closed
+      // for everyone; the count does not know the owner and counts only the
+      // tools no script may call (row 20).
+      return groups
+        .flatMap((group) => group.getHandlers())
+        .filter(
+          (entry) =>
+            !scriptEligible(entry) &&
+            !isScriptRunTool(entry.toolDefinition.name) &&
+            !seen.has(entry.toolDefinition.name) &&
+            (openWithout === undefined ||
+              openWithout.has(entry.toolDefinition.name)) &&
+            scriptOnly.some(
+              (each) =>
+                each.value === undefined &&
+                namesText(
+                  each.tool,
+                  each.toolIsPrefix,
+                  entry.toolDefinition.name,
+                ),
+            ),
+        ).length;
+    },
+  };
+}

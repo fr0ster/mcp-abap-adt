@@ -4,12 +4,15 @@
  * (where a resource store is held), so a launcher that serves them states
  * it (`restrictedStart(…, resourceTools)`): an entry naming one of them,
  * or a prefix reaching only them, then matches; one that serves none still
- * names it.
+ * names it. The script-only entries are matched the same way.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseDeniedEntry } from '../../../lib/access/deniedActions';
+import {
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+} from '../../../lib/access/deniedActions';
 import { fullToolSet, restrictedStart } from '../../../lib/toolSet';
 
 const deny = (...texts: string[]) => ({
@@ -59,6 +62,25 @@ describe('the start line and the resource tools', () => {
         'matching nothing here: WriteNothingAtAll',
       ),
       true,
+    );
+  });
+
+  it('the start line counts script-only', () => {
+    assert.equal(
+      restrictedStart(
+        fullToolSet,
+        'stdio',
+        { dataTools: false },
+        {
+          deniedActions: [],
+          scriptOnlyActions: ['ListResources', 'GetFoo'].map((text) =>
+            parseScriptOnlyEntry(text, 'test'),
+          ),
+          lists: {},
+        },
+        true,
+      ).startLine,
+      '[MCP] Access restrictions: script-only-actions 2 (matching nothing here: GetFoo)',
     );
   });
 });

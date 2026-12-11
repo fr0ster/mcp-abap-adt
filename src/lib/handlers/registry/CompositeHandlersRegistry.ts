@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { isNarrowedEntry } from '../../access/narrowedEntries.js';
 import {
   isBackgroundRunTool,
   longToolInTheCall,
@@ -25,6 +26,39 @@ export const REGISTER_TOOL_UNHELD_WORDS = (toolName: string): string =>
   `registerTool registers a tool of one of the registry's handler groups: no group of this registry holds "${toolName}", so its call has no context to run on`;
 
 /**
+ * Why `registerTool` refuses a tool: the registry's access decision narrowed
+ * it (a value, an action, a row or a code taken out), so registering it
+ * from its original entry would bring back what the decision took out.
+ */
+export const REGISTER_TOOL_RESTRICTED_WORDS = (toolName: string): string =>
+  `registerTool cannot register "${toolName}": the registry's access restrictions narrow this tool, and a restricted tool cannot be re-registered from its original entry`;
+
+/**
+ * The groups a script may call through `mcp.call`, and the script policy
+ * for the groups added later: those the server adds
+ * (`filterImplicitGroups`) and those `addHandlerGroup` adds (`forScripts`),
+ * one policy typed for each (script-only spec §5.6, §6).
+ */
+export interface ScriptView<Group extends IHandlerGroup> {
+  readonly groups: Group[];
+  readonly filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[];
+  forScripts(groups: Group[]): Group[];
+}
+
+/**
+ * The access decision a registry was built with (`toolAccess`), in its two
+ * views: `forModel` for the model's groups, and the script view when it
+ * differs from the model's (a script-only list or a model ceiling).
+ * `addHandlerGroup` runs an added group through each, as the groups given
+ * at construction were.
+ */
+export interface RegistryViews<Group extends IHandlerGroup> {
+  forModel(groups: Group[]): Group[];
+  /** Absent: no script view, the model's groups serve both callers. */
+  readonly script?: ScriptView<Group> | undefined;
+}
+
+/**
  * Composite handlers registry that accepts multiple handler groups via Dependency Injection
  * Allows flexible composition of handler sets based on requirements
  */
@@ -35,12 +69,27 @@ export class CompositeHandlersRegistry<
   private registeredTools: Set<string> = new Set();
   private handlerGroups: Group[];
   private readonly failOnDuplicate: boolean;
+  /** The access decision the registry was built with; `undefined`: none. */
+  private readonly views: RegistryViews<Group> | undefined;
+  /** The script view's groups; `undefined`: no script view. */
+  private scriptGroups: Group[] | undefined;
+  /**
+   * The script policy for the groups the server adds later; `undefined`:
+   * no script view, the server builds one map.
+   */
+  readonly filterImplicitScriptGroups:
+    | ((groups: IHandlerGroup[]) => IHandlerGroup[])
+    | undefined;
 
   /**
    * Creates a composite registry with the specified handler groups
    * @param handlerGroups - Array of handler groups to register
    * @param failOnDuplicate - When true, throws on duplicate tool names (useful in dev)
    * @param filterImplicitGroups - The same tool policy for groups the server adds later
+   * @param views - The access decision the groups were built with: applied
+   *   to a group `addHandlerGroup` adds, in each view, and the script view
+   *   when it differs from the model's; absent: an added group is taken as
+   *   it is, and there is no script view
    */
   constructor(
     handlerGroups: Group[] = [],
@@ -48,25 +97,58 @@ export class CompositeHandlersRegistry<
     readonly filterImplicitGroups?: (
       groups: IHandlerGroup[],
     ) => IHandlerGroup[],
+    views?: RegistryViews<Group>,
   ) {
     this.handlerGroups = handlerGroups;
     this.failOnDuplicate = failOnDuplicate;
+    this.views = views;
+    this.scriptGroups =
+      views?.script === undefined ? undefined : [...views.script.groups];
+    this.filterImplicitScriptGroups = views?.script?.filterImplicitGroups;
   }
 
   /**
-   * Adds a handler group to the registry
+   * The groups a script may call; `undefined` when there is no script view
+   * (the model's groups serve both).
+   */
+  getScriptHandlerGroups(): Group[] | undefined {
+    return this.scriptGroups === undefined ? undefined : [...this.scriptGroups];
+  }
+
+  /**
+   * Adds a handler group to the registry, and to its script view when it
+   * has one: each view takes the group through the access decision the
+   * registry was built with (deny, allow, the default, script-only and the
+   * model ceiling), as it took the groups given at construction. Without a
+   * decision the group is added as it is.
    * @param group - Handler group to add
    */
   addHandlerGroup(group: Group): void {
-    this.handlerGroups.push(group);
+    this.handlerGroups.push(...this.modelViewOf(group));
+    const script = this.views?.script;
+    if (script !== undefined) {
+      this.scriptGroups?.push(...script.forScripts([group]));
+    }
   }
 
   /**
-   * Removes a handler group from the registry
+   * `group` as the model's view takes it (`addHandlerGroup`); as it is
+   * without a decision.
+   */
+  protected modelViewOf(group: Group): Group[] {
+    return this.views === undefined ? [group] : this.views.forModel([group]);
+  }
+
+  /**
+   * Removes a handler group from the registry, and from its script view
+   * when it has one.
    * @param groupName - Name of the group to remove
    */
   removeHandlerGroup(groupName: string): void {
     this.handlerGroups = this.handlerGroups.filter(
+      (g) => g.getName() !== groupName,
+    );
+    this.scriptGroups = this.scriptGroups?.filter(
       (g) => g.getName() !== groupName,
     );
   }
@@ -190,6 +272,14 @@ export class CompositeHandlersRegistry<
    * stating different variants — one of them none included — are refused
    * before anything is registered; so is a tool no `BaseHandlerGroup` of the
    * registry holds, which has no context to run on.
+   *
+   * The entry given is registered as it is, its call included — unless
+   * the registry's access decision narrowed that tool (a value, an action,
+   * a row or a code taken out, as `HandlerGet.CLASS` under a deny or
+   * script-only list) and the entry given is not the registry's own
+   * narrowed one: then the registration is refused
+   * (`REGISTER_TOOL_RESTRICTED_WORDS`) and nothing is registered, since the
+   * original entry would bring back what the decision took out.
    * Note: This method is provided for compatibility, but it's recommended to use handler groups
    */
   registerTool(
@@ -199,15 +289,20 @@ export class CompositeHandlersRegistry<
   ): void {
     const toolName = entry.toolDefinition.name;
     this.refuseDifferentVariants();
-    const holder = this.handlerGroups.find((group) =>
-      group
+    for (const group of this.handlerGroups) {
+      const held = group
         .getHandlers()
-        .some((entry) => entry.toolDefinition.name === toolName),
-    );
-    if (!(holder instanceof BaseHandlerGroup)) {
-      throw new Error(REGISTER_TOOL_UNHELD_WORDS(toolName));
+        .find((each) => each.toolDefinition.name === toolName);
+      if (held === undefined) continue;
+      if (!(group instanceof BaseHandlerGroup)) break;
+      // The registry's own narrowed entry, handed back, registers as it is.
+      if (isNarrowedEntry(held) && entry !== held) {
+        throw new Error(REGISTER_TOOL_RESTRICTED_WORDS(toolName));
+      }
+      group.registerOneTool(server, entry, undefined, options);
+      return;
     }
-    holder.registerOneTool(server, entry, undefined, options);
+    throw new Error(REGISTER_TOOL_UNHELD_WORDS(toolName));
   }
 
   /**

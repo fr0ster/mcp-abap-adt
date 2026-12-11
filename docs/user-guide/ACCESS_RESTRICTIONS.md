@@ -17,6 +17,7 @@ authorization, which remains the boundary (see [SECURITY.md](../../SECURITY.md))
 | Allowed actions | `--allow-actions` | `MCP_ALLOW_ACTIONS` | `restrictions.allow-actions` |
 | Default action | `--default-action` | `MCP_DEFAULT_ACTION` | `restrictions.default-action` |
 | Denied actions | `--deny-actions` | `MCP_DENY_ACTIONS` | `restrictions.deny-actions` |
+| Script-only actions | `--script-only-actions` | `MCP_SCRIPT_ONLY_ACTIONS` | `restrictions.script-only-actions` |
 | Allowed packages | `--allowed-packages` | `MCP_ALLOWED_PACKAGES` | `restrictions.allowed-packages` |
 | Allowed requests | `--allowed-requests` | `MCP_ALLOWED_REQUESTS` | `restrictions.allowed-requests` |
 | Denied tables | `--denied-tables` | `MCP_DENIED_TABLES` | `restrictions.denied-tables` |
@@ -85,6 +86,189 @@ restrictions:
 `default-action: deny` or a YAML `deny-actions: ['*']` closes the catalog until actions are
 explicitly allowed. A present empty allowlist also closes the catalog under its implicit deny default.
 
+## Script-only actions
+
+A script-only tool is hidden from the model and stays callable from a script with `mcp.call`
+([Script runs](SCRIPT_RUNS.md)). The model's `tools/list` does not carry it, and a direct call of
+it is refused as a tool the server does not serve. A pipeline the model starts can still reach
+it, so the tool's description never enters the model's context.
+
+`script-only-actions` takes the grammar of `deny-actions` (`*`, `Tool`, `Prefix*`, `Tool.value`,
+`Tool.CODE`, `Tool.prefix*`). Set nothing, and nothing is hidden: every tool is open to both.
+
+The rules:
+
+- **Script-only beats deny for scripts.** A tool in both lists is hidden from the model and
+  callable by scripts, including under a deny pattern or `deny-actions: ['*']`.
+- **An exact allow opens the tool for the model too.** An exact `allow-actions` entry beats
+  script-only, as it beats deny.
+- **An allowlist brings an implicit default of `deny`**, as before. A tool in neither the
+  allowlist nor the script-only list is then closed for the model and for scripts. Script-only
+  opens a tool for scripts.
+- **A script-only `Tool.value` entry narrows the model's tool and leaves the script's whole.**
+  With `script-only-actions: [HandlerGet.CLASS]`, the model's `HandlerGet` lists no `CLASS`, and a
+  script's `HandlerGet` takes it.
+- Script-only opens only what it names. It does not re-open a route a deny closed: under
+  `deny-actions: [HandlerGet]` and `script-only-actions: [HandlerGet]`, scripts get `HandlerGet`
+  and not `HandlerGetPartial`; name `HandlerGetPartial` too to open it.
+- A tool no script may call (the session, batch, envelope, debugger and background-run tools) is
+  closed for everyone by a script-only entry: the model does not see it, and a script's call is
+  refused as before. An exact allow of it opens it to the model alone. The start line counts
+  these tools. An exact entry for such a tool does not stop the start, so one configuration fits
+  every binary.
+
+| X in allow | X in script-only | X in deny | Model | Script |
+|---|---|---|---|---|
+| no allowlist given | no | no | yes | yes |
+| no allowlist given | yes | no | no | yes |
+| no allowlist given | no | yes | no | no |
+| no allowlist given | yes | yes | no | yes |
+| yes | any | any | yes | yes |
+| allowlist given, X not in it | no | no | no | no |
+| allowlist given, X not in it | yes | any | no | yes |
+| allowlist given, X not in it | no | yes | no | no |
+| `default-action: allow` with an allowlist | no | no | yes | yes |
+| `default-action: deny`, no allowlist | no | no | no | no |
+| `default-action: deny`, no allowlist | yes | no | no | yes |
+
+"In allow" means an exact entry names X. "In script-only" and "in deny" mean an entry of that list
+names X, exactly or by a pattern. A script never calls the script-run tools, whatever the lists
+say.
+
+### The script-run tools
+
+`RunScript`, `StopScript`, `GetScriptRun` and, in the compact binaries, `HandlerScriptRun`,
+`HandlerScriptStop` and `HandlerScriptGet` are the model's way to start, read and stop scripts.
+Script-only never hides them: a script-only pattern skips them, so `script-only-actions: ['*']`
+leaves the model these tools.
+
+- **A script-only entry that names one exactly stops the start** (`RunScript`, `RunScript.x`):
+  `[MCP] Invalid <form> entry "RunScript": the script-run tools start scripts; hide them with
+  <deny form>`, where `<deny form>` is the deny list in the same form: `--deny-actions`,
+  `MCP_DENY_ACTIONS` or `restrictions.deny-actions`. A name of an embedder's own gets "a deny
+  entry".
+- **Beside a script-only list, what closes them is narrower than for other tools:**
+  - a deny pattern (`*`, `Prefix*`) and the implicit default an allowlist brings leave them open;
+  - an exact deny entry (`deny-actions: [RunScript]`) closes them;
+  - a stated `default-action: deny` closes them;
+  - once closed, only an exact allow entry opens them again.
+- With no script-only list, deny and the default reach them as for any tool.
+
+### Examples
+
+In every example the server serves `GetClass`, `UpdateClass`, `GetProgram`, `GetTable` and the
+script-run tools `RunScript`, `StopScript` and `GetScriptRun`. Each example lists the tools the
+model sees and the tools a script reaches.
+
+YAML:
+
+```yaml
+restrictions:
+  script-only-actions: [GetClass, UpdateClass]
+```
+
+- Model sees: `GetProgram`, `GetTable`, `RunScript`, `StopScript`, `GetScriptRun`
+- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
+
+The same list on the command line, and in the environment:
+
+```bash
+--script-only-actions=GetClass,UpdateClass
+MCP_SCRIPT_ONLY_ACTIONS=GetClass,UpdateClass
+```
+
+`script-only-actions: ['*']` with exact allows. The model keeps the script-run tools without
+naming them in the allowlist, and scripts reach every tool:
+
+```yaml
+restrictions:
+  script-only-actions: ['*']
+  allow-actions: [GetProgram]
+```
+
+- Model sees: `GetProgram`, `RunScript`, `StopScript`, `GetScriptRun`
+- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
+
+Script-only with deny. Script-only wins, so the model keeps the script-run tools and scripts get
+the two tools:
+
+```yaml
+restrictions:
+  deny-actions: ['*']
+  script-only-actions: [GetClass, UpdateClass]
+```
+
+- Model sees: `RunScript`, `StopScript`, `GetScriptRun`
+- Scripts reach: `GetClass`, `UpdateClass`
+
+An exact deny of a script-run tool still closes it:
+
+```yaml
+restrictions:
+  deny-actions: [RunScript]
+  script-only-actions: [GetClass]
+```
+
+- Model sees: `UpdateClass`, `GetProgram`, `GetTable`, `StopScript`, `GetScriptRun`
+- Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
+
+A stated `default-action: deny` closes everything not allowed, the script-run tools too, so they
+are allowed by name:
+
+```yaml
+restrictions:
+  default-action: deny
+  allow-actions: [RunScript, StopScript, GetScriptRun]
+  script-only-actions: [GetClass]
+```
+
+- Model sees: `RunScript`, `StopScript`, `GetScriptRun`
+- Scripts reach: `GetClass`
+
+Without the three allow entries the model would see nothing.
+
+### In code: an embedder, or a hub
+
+An embedder passes the list through lib, as it passes deny and allow: `scriptOnlyActions` on
+`ToolActionPolicy`, parsed with `parseScriptOnlyEntry`.
+
+```ts
+const exporter = new HandlerExporter({
+  deniedActions,
+  scriptOnlyActions: entries.map((e) => parseScriptOnlyEntry(e, 'scriptOnlyActions')),
+  scriptRuns,
+});
+
+const start = restrictedStart(set, transport, served, restrictions, true, {
+  modelCeiling: SCRIPT_MODEL_CEILING,
+});
+```
+
+`toolAccess(denied, policy, options)` (lib, `@mcp-abap-adt/lib`) is the one decision behind
+both views: `forModel(groups)` and `forScripts(groups)` return the groups each caller sees, and
+`may('model' | 'script', tool, value?)` answers for one tool. `withoutDenied` equals
+`toolAccess(…).forModel`. A registry built with the decision (`registryOf`,
+`HandlerExporter.createRegistry()`) keeps it: a group added later with `addHandlerGroup` goes
+through both views, ceiling included, as the groups it was built with did, and
+`registerTool(server, entry)` registers the entry given, its call included, but refuses a tool
+the decision narrowed (`registerTool cannot register "<tool>": … a restricted tool cannot be
+re-registered from its original entry`) unless the entry is the registry's own.
+
+**The policy reaches the `BaseHandlerGroup` tools.** The lists, the ceiling and `may` apply to
+the tools of groups that extend `BaseHandlerGroup` (every group lib ships). An embedder's own
+`IHandlerGroup` that is not one passes through both views untouched, whatever the lists name,
+while `may` answers for its tools as the lists say: restricting such a group is the embedder's.
+
+**The model ceiling is for embedders only.** `modelCeiling` (a `ReadonlySet<string>` of tool
+names, passed in `ToolAccessOptions` or to `HandlerExporter`) fixes the model's tools: the model
+sees exactly the ceiling's tools that the server serves, whatever allow, deny and script-only say, and no setting
+widens it. Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
+is the six script-run tools plus `ListResources`, `ReadResource`, `WriteResource`, `WriteScript`
+and `DiscardResource`, the ceiling the tiny packages will pass; no binary passes a ceiling yet.
+No flag, variable or YAML key reads it. With the
+ceiling and the first example's list, the model sees `RunScript`, `StopScript` and `GetScriptRun`,
+and scripts reach what the lists leave them.
+
 ## Denied actions
 
 Applied once, when the server registers its tools. A denied tool is not registered: the model
@@ -103,10 +287,16 @@ does not see it and cannot call it. No call checks a deny list.
   more than one `.`, an empty part, a tool part with anything but ASCII letters and digits, a
   value with anything but ASCII letters, digits, `_` and `/`.
 - **Each entry denies exactly what it names.** A denied value is removed from the tool's
-  schema, its description and its search text; every other value stays, even one that reaches
-  the same ADT endpoint (`HandlerActivate.CLASS` leaves `BEHAVIOR_IMPLEMENTATION` and the code
-  `CLAS/OC`). An administrator who wants a whole object kind out denies every value that names
-  it.
+  schema and its description; every other value stays, even one that reaches the same ADT
+  endpoint (`HandlerActivate.CLASS` leaves `BEHAVIOR_IMPLEMENTATION` and the code `CLAS/OC`).
+  An administrator who wants a whole object kind out denies every value that names it.
+- **The search text drops only the words the search table ties to a value**
+  ([TOOL_SEARCH.md](TOOL_SEARCH.md#texts-per-system-type)): the object types the table groups
+  on the `object_type` / `target_type` tools, and `HandlerSystem`'s actions. The other compact
+  tools' search texts do not follow their narrowed values: `HandlerGetData.sql` leaves the SQL
+  words in `HandlerGetData`'s, `HandlerAbapGit.push` leaves `push`, and the same holds for the
+  batch, session, lock and debugger actions. A script-only value is left out of the model's
+  texts the same way, no more.
 - **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerActivate.CLAS/OC`
   closes the code. While any code of the tool is denied, its code arguments (`objects[].type`
   and `object_adt_type` on HandlerActivate, `object_adt_type` on HandlerGet) take codes as
@@ -362,14 +552,19 @@ Each server writes one line on stderr at start (a pooled http server once):
 ```
 [MCP] Access restrictions: none
 [MCP] Access restrictions: deny-actions 4 (matching nothing here: DebugStep), allowed-packages 3 (package tree read), allowed-requests 2
+[MCP] Access restrictions: script-only-actions 3 (matching nothing here: GetFoo; closed for everyone: 2)
 ```
 
 It names list counts, any explicit default action, the package-tree read when a subtree entry
-is configured, and the deny entries that match nothing in this binary.
+is configured, and the deny entries that match nothing in this binary. The script-only clause
+counts its entries, names those that match nothing and counts the tools it closed for everyone
+(the tools no script may call); each part appears only when there is something to say. A model
+ceiling, which only an embedder sets, adds `model ceiling <n>`.
 
 ## Script runs
 
-A script ([Script runs](SCRIPT_RUNS.md), new in 26.2.0) reaches nothing the model could not. Its
+A script ([Script runs](SCRIPT_RUNS.md), new in 26.2.0) reaches nothing the model could not,
+except what [script-only actions](#script-only-actions) open to it. Its
 calls go through **the same admission** as a model's call — one function on both paths: the
 session's effective tool set (with the tool policy already applied), the
 raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit
@@ -395,7 +590,9 @@ process, so a run keeps them for its life; changing them takes a restart, which 
 `HandlerScriptStop`. Denying `RunScript` (`HandlerScriptRun`) keeps scripts out of that server;
 the other two then have nothing to read or stop. The names are new in 26.2.0, so no deny list
 written before names them, except through a prefix (`Run*` denies `RunScript`, `Get*`
-`GetScriptRun`). A list that denies the write tools one by one does not deny a script calling the
+`GetScriptRun`). Beside a script-only list a deny pattern (`Run*`, `Get*`, `*`) leaves the
+script-run tools open: only an exact deny entry or a stated `default-action: deny` closes them
+([The script-run tools](#the-script-run-tools)). A list that denies the write tools one by one does not deny a script calling the
 ones it leaves; it needs no new entry for that, since a script reaches only what the list left.
 A list meant to keep programs the model writes off the server adds `RunScript`
 (`HandlerScriptRun`).
@@ -406,8 +603,11 @@ The same action lists apply to `WriteResource`, `WriteScript` (26.5.8), `ReadRes
 `List*`, `Discard*`; a deny list reaches `WriteScript` by its name or a prefix such as `Write*`,
 an allow list — exact names only — by its name). All five are `read-only` in the policy: they change no SAP object and open
 no SAP connection. The lists apply alike to an MCP call, to `mcp.call` inside a script and to a
-call stating `background: true`: the three reach the same verdict. Denying `ReadResource` also
-prevents starting a script by `script_uri`. Writing or discarding a resource affects the MCP
+call stating `background: true`: the three reach the same verdict, except for script-only
+actions, which a script reaches and the model does not. `RunScript` takes `script_uri` while
+either view keeps `ReadResource`, the model's or a script's: a deny of `ReadResource` prevents
+starting a script by `script_uri` only when no script-only entry and no model ceiling keeps
+`ReadResource` in one of them. Writing or discarding a resource affects the MCP
 host's store only.
 
 ## Embedding
@@ -421,9 +621,13 @@ package read. A reader an embedder gives must throw for a missing, empty or mism
 document: a resolved `undefined` reads as a top-level package — a create's parent counts as
 read, and a subtree walk ends there, refused `package_not_allowed` when no allowed root was
 reached. An embedder may
-give its own strategy. `HandlerExporter` takes `deniedActions`, `allowedActions` and `defaultAction`.
-Parse list entries with `parseDeniedEntry` and `parseAllowedEntry`. `withoutDenied(groups, denied, policy)`
-and `registryOf(…, denied, policy)` narrow groups.
+give its own strategy. `HandlerExporter` takes `deniedActions`, `allowedActions`, `defaultAction`, `scriptOnlyActions`
+and `modelCeiling`.
+Parse list entries with `parseDeniedEntry`, `parseAllowedEntry` and `parseScriptOnlyEntry`.
+`toolAccess(denied, policy, options)` answers what the model sees and what a script may call;
+`withoutDenied(groups, denied, policy)` is its model view, and `registryOf(…, denied, policy,
+options)` narrows groups for both
+([Script-only actions](#in-code-an-embedder-or-a-hub)).
 Handlers an embedder takes into its own hands (a registry of its own, its own parsing of the
 exported entries' arguments) are its own. See
 [HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md).

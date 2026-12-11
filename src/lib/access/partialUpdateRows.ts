@@ -94,6 +94,30 @@ function openOn(
   );
 }
 
+/** Whether a row is left on either variant: `withClosedRows` keeps the tool. */
+export function anyRowOpen(closed: ReadonlyMap<WritableRow, string>): boolean {
+  return openOn('onprem', closed) || openOn('cloud', closed);
+}
+
+/**
+ * Whether `UpdateSourcePart` with the `closed` rows offers `value`: a row
+ * (`class_main`) that is not closed, or an object type (`CLAS/OC`) with a
+ * row left, on a variant that lists it.
+ */
+export function offersRow(
+  closed: ReadonlyMap<WritableRow, string>,
+  value: string,
+): boolean {
+  const variants: readonly ProjectionVariant[] = ['onprem', 'cloud'];
+  return variants.some((variant) =>
+    UPDATE_PART_TYPES[variant].some((type) =>
+      TYPE_ROWS[type].some(
+        (row) => (type === value || row === value) && !closed.has(row),
+      ),
+    ),
+  );
+}
+
 /**
  * `entry` (UpdateSourcePart) with the `closed` rows refused, or left out
  * (`undefined`) when no row is left on either variant.
@@ -103,9 +127,9 @@ export function withClosedRows(
   closed: ReadonlyMap<WritableRow, string>,
 ): HandlerEntry | undefined {
   if (closed.size === 0) return entry;
+  if (!anyRowOpen(closed)) return undefined;
   const onprem = openOn('onprem', closed);
   const cloud = openOn('cloud', closed);
-  if (!onprem && !cloud) return undefined;
   const stated: readonly SapEnvironment[] = entry.toolDefinition
     .available_in ?? ['onprem', 'cloud', 'legacy'];
   const available = stated.filter((environment) =>

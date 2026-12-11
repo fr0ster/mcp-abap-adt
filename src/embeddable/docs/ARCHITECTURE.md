@@ -156,13 +156,38 @@ same way.
    `IPackageReader` whose first read takes the call's connection and its turn in the main flow,
    exactly as the wrapper would next; the call then goes on with what it took. A refusal is the
    server's own (`package_not_allowed`, `package_tree_unreadable`, `request_not_allowed`,
-   `table_not_allowed`). `registryOf` and `withoutDenied` apply the tool policy at registration.
+   `table_not_allowed`). `registryOf` and `withoutDenied` apply the tool policy at registration; `toolAccess` applies it per caller (see
+   "Two views of the tool policy" below).
 4. **The answer.** A failure is read by `readFailure(thrown)`, which is lib's `failureOf`; core
    reads the destination layer's failures first. A failure it knows is answered as JSON `{ error,
    kind?, message, hint?, … }`: `authentication_failed`, `destination_refused`, or one of the
    server's own refusals (`inspection_only`,
    `fresh_connection_unavailable`, `credentials_required`). Anything else goes through
    `return_error`.
+
+### Two views of the tool policy
+
+`toolAccess(denied, policy, options)` (`@mcp-abap-adt/lib`) is the one access decision. It answers
+two questions: what the model sees (`forModel(groups)`) and what a script may call
+(`forScripts(groups)`); `may('model' | 'script', tool, value?)` answers for one tool. A policy
+with `scriptOnlyActions` has two views: a script-only tool is a denial in the model's view and an
+allow, beating deny, in the script's. With no script-only list and no ceiling there is one view and
+nothing changes. `HandlerExporter` and `registryOf` take the same lists and build both views; the
+server registers the model's and gives a run the script's. A registry they build keeps the
+decision: a group added with `addHandlerGroup` goes through both views, ceiling included, and
+`registerTool(server, entry)` registers the entry given, its call included, but refuses a tool
+the decision narrowed unless the entry is the registry's own. The views, the ceiling and `may` reach the tools of `BaseHandlerGroup`s (every group lib
+ships); an embedder's own `IHandlerGroup` that is not one passes both views untouched, and
+restricting it is the embedder's.
+
+**The model ceiling is lib only.** `ToolAccessOptions.modelCeiling` (a `ReadonlySet<string>`, also
+a `HandlerExporter` option and the sixth parameter of `restrictedStart`) fixes the model's tools by
+name: the model sees the ceiling's tools the server serves, whatever allow, deny and script-only
+say, and no setting widens it. The lists then decide only what scripts may call. Lib exports
+`SCRIPT_MODEL_CEILING` (the script-run tools and `ListResources`, `ReadResource`, `WriteResource`,
+`WriteScript`, `DiscardResource`), the ceiling the tiny packages will pass; no binary passes a
+ceiling yet. No flag, variable or YAML key reads a ceiling. An embedder parses its entries with
+`parseScriptOnlyEntry`, which refuses an exact script-run tool name. See [Access restrictions](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#script-only-actions).
 
 ### Held state
 
@@ -672,7 +697,7 @@ Supply a store to `scriptRunOwner({ resources: store })` and use that owner in
 the resource tools; since 26.5.2 so do the exporter's own paths — `getHandlerEntries()` hands
 them out and `registerOnServer()` registers them (asking no connection provider), each call bound
 to the long session that entry list or server began, `RunScript` takes `script_uri` where
-`ReadResource` is served, and a script's resource calls reach the store under its run's session.
+either view, the model's or a script's, serves `ReadResource`, and a script's resource calls reach the store under its run's session.
 The `IResourceStore` contract
 (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`; keyed by session since
 26.5.1, 26.5.0's `ResourceOwner` gone) is:
@@ -790,7 +815,11 @@ and `createRegistry()` carries the configuration (`scriptRunConfiguration()`), s
 `EmbeddableMcpServer` given that registry serves them with this owner and strategy.
 `createRegistry().registerAllTools(mcpServer)` on a plain `McpServer` registers none: it has no
 connection provider, so it keeps no runs. Absent, no path offers a script tool. `deniedActions`, `allowedActions` and `defaultAction`
-apply to the three as to any tool; a denied `RunScript` leaves `GetScriptRun` and `StopScript` to
+apply to the three as to any tool while no `scriptOnlyActions` are given; beside a script-only
+list, script-only never hides them, a deny pattern (`Run*`, `*`) or an allowlist's implicit
+default leaves them open, and only an exact deny or a stated `defaultAction: 'deny'` closes
+them ([The script-run tools](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#the-script-run-tools)).
+A denied `RunScript` leaves `GetScriptRun` and `StopScript` to
 read and end runs started elsewhere. `RunScript` is `[read-only]` when every tool of the path is
 read-only and the strategy has no `embedderTools` — their presence alone, never what a run's
 `list` answers —, else scope `all`; the other two are

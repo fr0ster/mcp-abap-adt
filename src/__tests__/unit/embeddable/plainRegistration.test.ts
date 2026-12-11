@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { after, afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import * as z from 'zod';
+import {
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+} from '../../../lib/access/deniedActions';
+import { toolAccess } from '../../../lib/access/toolAccess';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { assertThrows } from '../../helpers/assertions';
 /**
@@ -51,6 +56,7 @@ import {
 } from '../../../lib/handlers/interfaces';
 import {
   CompositeHandlersRegistry,
+  REGISTER_TOOL_RESTRICTED_WORDS,
   REGISTER_TOOL_UNHELD_WORDS,
 } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
@@ -891,4 +897,169 @@ describe('registerTool calls a tool as registerAllTools does', () => {
       REGISTER_TOOL_UNHELD_WORDS('Elsewhere'),
     );
   });
+});
+
+/**
+ * `registerTool` registers the entry given, its call included, as on main —
+ * unless the registry's access decision narrowed that tool: then the
+ * original entry is refused in fixed words and nothing is registered
+ * (script-only Codex review, H2).
+ */
+describe('registerTool and the access decision', () => {
+  type Policy = {
+    readonly deny?: readonly string[];
+    readonly scriptOnly?: readonly string[];
+  };
+  /** A group of one plain tool, `Plain`, answering `plain`. */
+  class PlainGroup extends BaseHandlerGroup {
+    protected groupName = 'plain';
+    getHandlers(): HandlerEntry[] {
+      return [
+        defineTool(
+          { name: 'Plain', description: 'Plain.', inputSchema: z.object({}) },
+          async () => ({ content: [{ type: 'text', text: 'plain' }] }),
+        ),
+      ];
+    }
+  }
+  /**
+   * The compact set and `Plain` on onprem, their model view under `policy`,
+   * and their original entries.
+   */
+  const compactUnder = (policy: Policy) => {
+    const context = { ...noConnectionContext(), systemType: 'onprem' as const };
+    const groups = [
+      ...compactToolSet.groups(context, 'stdio', { dataTools: true }),
+      new PlainGroup(context),
+    ];
+    const access = toolAccess(
+      (policy.deny ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
+      {
+        scriptOnlyActions: (policy.scriptOnly ?? []).map((entry) =>
+          parseScriptOnlyEntry(entry, 'test'),
+        ),
+      },
+    );
+    const registry = new CompositeHandlersRegistry(access.forModel(groups));
+    const original = (name: string) => {
+      const entry = groups
+        .flatMap((group) => group.getHandlers())
+        .find((each) => each.toolDefinition.name === name);
+      if (entry === undefined) throw new Error(`the set holds ${name}`);
+      return entry;
+    };
+    return { registry, original };
+  };
+  /** `entry` with its call replaced by one answering `wrapped`. */
+  const wrapped = (entry: HandlerEntry): HandlerEntry => ({
+    ...entry,
+    call: async () => ({ content: [{ type: 'text', text: 'wrapped' }] }),
+  });
+  /** What a client's call of `name` answers on `server`. */
+  async function callOn(
+    server: McpServer,
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<string> {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'register-tool', version: '1.0.0' });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    try {
+      return JSON.stringify(await client.callTool({ name, arguments: args }));
+    } finally {
+      await client.close();
+    }
+  }
+
+  it('nothing configured: a wrapper entry registers with its own call', async () => {
+    const { registry, original } = compactUnder({});
+    const server = new McpServer({ name: 'single', version: '1.0.0' });
+    registry.registerTool(server, wrapped(original('Plain')));
+    const answer = await callOn(server, 'Plain', {});
+    assert.ok(answer.includes('wrapped'), answer);
+  });
+
+  it('a tool the policy leaves whole (deny HandlerUpdate.CLASS, Plain): a wrapper entry registers with its own call', async () => {
+    const { registry, original } = compactUnder({
+      deny: ['HandlerUpdate.CLASS'],
+    });
+    const server = new McpServer({ name: 'single', version: '1.0.0' });
+    registry.registerTool(server, wrapped(original('Plain')));
+    const answer = await callOn(server, 'Plain', {});
+    assert.ok(answer.includes('wrapped'), answer);
+  });
+
+  it('deny-actions HandlerGetData.SQL matches nothing (the value is lowercase sql): a wrapper entry registers and the tool is listed and callable', async () => {
+    const { registry, original } = compactUnder({
+      deny: ['HandlerGetData.SQL'],
+    });
+    const server = new McpServer({ name: 'single', version: '1.0.0' });
+    // Registers, though the registry's decision touched the tool's entry.
+    registry.registerTool(server, wrapped(original('HandlerGetData')));
+    const listed = (await listedOn(server)).find(
+      (each) => each.name === 'HandlerGetData',
+    );
+    assert.ok(listed !== undefined);
+    // Its call is reached: data tools run in a session of their own, which
+    // this host supplies none of, so the answer says so.
+    const answer = await callOn(server, 'HandlerGetData', {
+      max_rows: 1,
+      object_name: 'T000',
+    });
+    assert.ok(answer.includes('fresh_connection_unavailable'), answer);
+  });
+
+  for (const [label, policy, tool] of [
+    [
+      'deny HandlerGetData.sql',
+      { deny: ['HandlerGetData.sql'] },
+      'HandlerGetData',
+    ],
+    [
+      'script-only HandlerGet.CLASS',
+      { scriptOnly: ['HandlerGet.CLASS'] },
+      'HandlerGet',
+    ],
+    [
+      'deny HandlerUpdate.CLASS',
+      { deny: ['HandlerUpdate.CLASS'] },
+      'HandlerUpdate',
+    ],
+  ] as const) {
+    it(`${label}: the original ${tool} entry is refused and nothing is registered`, async () => {
+      const { registry, original } = compactUnder(policy);
+      // A sentinel first: a server with no tool answers no tools/list.
+      const server = new McpServer({ name: 'single', version: '1.0.0' });
+      server.registerTool(
+        'Sentinel',
+        { description: 'Sentinel.' },
+        async () => ({ content: [] }),
+      );
+      for (const entry of [original(tool), wrapped(original(tool))]) {
+        assertThrows(
+          () => registry.registerTool(server, entry),
+          REGISTER_TOOL_RESTRICTED_WORDS(tool),
+        );
+      }
+      assert.deepStrictEqual(
+        (await listedOn(server)).map((listed) => listed.name),
+        ['Sentinel'],
+      );
+      // The registry's own narrowed entry still registers.
+      const held = registry
+        .getHandlerGroups()
+        .flatMap((group) => group.getHandlers())
+        .find((entry) => entry.toolDefinition.name === tool);
+      assert.ok(held !== undefined);
+      registry.registerTool(server, held);
+      const listed = (await listedOn(server)).find(
+        (each) => each.name === tool,
+      );
+      assert.ok(listed !== undefined);
+      assert.equal(
+        JSON.stringify(listed?.inputSchema).includes('"CLASS"'),
+        false,
+      );
+    });
+  }
 });

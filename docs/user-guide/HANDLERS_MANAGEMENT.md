@@ -345,11 +345,20 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
 
 - `registryOf(toolSet, transport, served, denied, policy)` (`@mcp-abap-adt/lib/tool-set`) and
   `withoutDenied(groups, denied, policy)` (`@mcp-abap-adt/lib`) leave denied tools out and narrow a
-  compact tool's values; `parseDeniedEntry(text, row)` and `parseAllowedEntry(text, row)` parse the rules. A group that is not a
-  `BaseHandlerGroup` is the embedder's and is returned as it is.
+  compact tool's values; `parseDeniedEntry(text, row)`, `parseAllowedEntry(text, row)` and `parseScriptOnlyEntry` parse the rules. A group that is not a
+  `BaseHandlerGroup` is the embedder's and is returned as it is: the lists, the ceiling and
+  `toolAccess(…).may` reach only `BaseHandlerGroup` tools, and restricting the embedder's own
+  groups is the embedder's. The registry `registryOf` builds keeps the decision: a group added
+  with `addHandlerGroup` goes through the model's and the script's view as the set's groups did,
+  and `registerTool(server, entry)` registers the entry given, but refuses a tool the decision
+  narrowed unless the entry is the registry's own.
 - `HandlerExporter` applies `deniedActions`, `allowedActions` and `defaultAction` to every entry,
-  registration and registry it hands out. `accessChecks` applies the call-time restrictions. It also takes `scriptRuns` (26.3.0),
-  which adds `RunScript`, `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools ([Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
+  registration and registry it hands out. It also takes `scriptOnlyActions` (tools hidden from the
+  model and callable from scripts; parse entries with `parseScriptOnlyEntry`) and `modelCeiling`
+  (lib only: the model's tools by name, whatever the lists say). The model view is what it hands
+  out and registers; the script view is what a run's map holds. `toolAccess(denied, policy,
+  options)` answers both questions ([Script-only actions](ACCESS_RESTRICTIONS.md#script-only-actions)). `accessChecks` applies the call-time restrictions. It also takes `scriptRuns` (26.3.0),
+  which adds `RunScript`, `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools but beside a script-only list, where only an exact deny or a stated `defaultAction: 'deny'` closes them ([The script-run tools](ACCESS_RESTRICTIONS.md#the-script-run-tools), [Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
   without it no path carries a script tool.
 - `BaseMcpServer` / `EmbeddableMcpServer` take `accessChecks` (`IAccessChecks`): checked once per
   call before the call's connection is taken, on the server's own path (`registerHandlers`),

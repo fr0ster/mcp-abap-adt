@@ -5,14 +5,16 @@
  * runs (a server instance given `scriptRunOwner`).
  */
 
-const SCRIPT_RUN_TOOLS: ReadonlySet<string> = new Set([
+export const SCRIPT_RUN_TOOL_NAMES: readonly string[] = [
   'RunScript',
   'StopScript',
   'GetScriptRun',
   'HandlerScriptRun',
   'HandlerScriptStop',
   'HandlerScriptGet',
-]);
+];
+
+const SCRIPT_RUN_TOOLS: ReadonlySet<string> = new Set(SCRIPT_RUN_TOOL_NAMES);
 
 /** Whether `name` starts, stops or reads script runs. */
 export function isScriptRunTool(name: string): boolean {

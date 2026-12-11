@@ -20,6 +20,8 @@ import {
   type ToolDefinition,
   type VariantToolDefinition,
 } from '../handlers/interfaces.js';
+import { isScriptRunTool } from '../scriptRuns/tools.js';
+import type { WritableRow } from '../sourceParts/writableIncludes.js';
 import { isCompactOutputSchema } from '../structuredAnswers/compact';
 import {
   type DeniedActions,
@@ -29,10 +31,19 @@ import {
   UNLOCK_TOOL,
 } from './deniedActions.js';
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
+import { markNarrowed } from './narrowedEntries.js';
 import { NARROWINGS, type Narrowing } from './narrowing.js';
-import { closedRows, withClosedRows } from './partialUpdateRows.js';
+import {
+  anyRowOpen,
+  closedRows,
+  offersRow,
+  withClosedRows,
+} from './partialUpdateRows.js';
+import { toolAccess } from './toolAccess.js';
 
 const VARIANTS: readonly ProjectionVariant[] = ['onprem', 'cloud'];
+
+const UPDATE_SOURCE_PART = 'UpdateSourcePart';
 
 /**
  * `denied` with each entry that names the 23.x unlock tool (`HandlerUnlock`,
@@ -234,6 +245,47 @@ function leftOn(
   };
 }
 
+/** What is left of a narrowable tool on each variant. */
+function leftOnBoth(
+  narrowing: Narrowing,
+  selection: Selection,
+): { readonly onprem: LeftOn; readonly cloud: LeftOn } {
+  return {
+    onprem: leftOn(narrowing, 'onprem', selection),
+    cloud: leftOn(narrowing, 'cloud', selection),
+  };
+}
+
+/**
+ * Whether `left` (of `narrowing`, on one variant) offers `value`: a value of
+ * its dispatching argument, an ADT code, an action (HandlerLock's `unlock`),
+ * or a `TYPE.action` pair the pair rule leaves.
+ */
+function offersOn(
+  narrowing: Narrowing,
+  variant: ProjectionVariant,
+  left: LeftOn,
+  value: string,
+): boolean {
+  const dot = value.indexOf('.');
+  if (dot !== -1) {
+    const type = value.slice(0, dot);
+    const action = value.slice(dot + 1);
+    return (
+      left.allowsPair !== undefined &&
+      left.values.includes(type) &&
+      (left.actions ?? []).includes(action) &&
+      left.allowsPair(type, action)
+    );
+  }
+  const codes = left.codes ?? narrowing.codes?.(variant) ?? [];
+  return (
+    left.values.includes(value) ||
+    codes.includes(value) ||
+    (left.actions ?? []).includes(value)
+  );
+}
+
 /** `environments` without those whose variant has nothing left. */
 function availableOn(
   definition: ToolDefinition,
@@ -250,15 +302,47 @@ function availableOn(
   );
 }
 
+/** Whether `left` takes no value, code, action or pair from `narrowing` on `variant`. */
+function leavesEverything(
+  narrowing: Narrowing,
+  variant: ProjectionVariant,
+  left: LeftOn,
+): boolean {
+  const values = narrowing.values(variant);
+  const actions = narrowing.actions;
+  return (
+    left.values.length === values.length &&
+    left.codes === undefined &&
+    (actions === undefined ||
+      (left.actions?.length === actions.length &&
+        values.every((value) =>
+          actions.every((action) => left.allowsPair?.(value, action) === true),
+        )))
+  );
+}
+
 /** `entry` narrowed by its value entries, or left out (`undefined`). */
 function narrowed(
   entry: HandlerEntry,
   narrowing: Narrowing,
   selection: Selection,
 ): HandlerEntry | undefined {
-  const onprem = leftOn(narrowing, 'onprem', selection);
-  const cloud = leftOn(narrowing, 'cloud', selection);
+  const { onprem, cloud } = leftOnBoth(narrowing, selection);
   if (onprem.empty && cloud.empty) return undefined;
+  // A value list that matched nothing narrows nothing: the original entry
+  // stays, unmarked, so a registry accepts a wrapper of it as of any tool.
+  if (
+    selection.fallback &&
+    VARIANTS.every((variant) =>
+      leavesEverything(
+        narrowing,
+        variant,
+        variant === 'onprem' ? onprem : cloud,
+      ),
+    )
+  ) {
+    return entry;
+  }
   // The narrowed listing keeps the tool's own rules on that variant (its
   // routes' checks, `HandlerGet`'s), where its builder states none.
   const stated = (variant: ProjectionVariant, left: LeftOn) => {
@@ -352,64 +436,171 @@ function narrowed(
   };
 }
 
-/** One group's entries with the deny list applied; `undefined`: unchanged. */
+/**
+ * One view's inputs (spec §5.1): the model's or a script's. Built by
+ * `toolAccess`; `prepared` and `narrowedEntries` read nothing else.
+ */
+export interface ViewRules {
+  /** The view's denials; the derived ones (unlock, partial routes, rows) come from it. */
+  readonly denied: DeniedActions;
+  /** `Tool` / `Prefix*` / `*` entries that keep a tool whole, beating every denial. */
+  readonly whole: DeniedActions;
+  /** `Tool.value` / `Tool.prefix*` entries that open a value. */
+  readonly allowedValues: DeniedActions;
+  /** What nothing names: `default-action`, else `deny` with an allowlist, else `allow`. */
+  readonly defaultAllowed: boolean;
+  /** Whether `default-action: deny` is stated, not implied by an allowlist. */
+  readonly defaultDenyStated: boolean;
+  /** The tools an exact, value-less deny entry names (the deny list's alone). */
+  readonly exactDenied: ReadonlySet<string>;
+  /**
+   * The model view beside a script-only list (spec §5.4): a script-run tool
+   * is closed only by `exactDenied` or a stated `default-action: deny`.
+   * Always `false` in the script view.
+   */
+  readonly scriptOnlyGiven: boolean;
+}
+
+/** A view's rules with the derived denials and the closed rows computed once. */
+export interface PreparedView {
+  readonly rules: ViewRules;
+  readonly denied: DeniedActions;
+  readonly closed: ReadonlyMap<WritableRow, string>;
+}
+
+export function prepared(rules: ViewRules): PreparedView {
+  return {
+    rules,
+    denied: [
+      ...withUnlockAction(rules.denied),
+      ...partialReadDenials(rules.denied),
+      ...partialUpdateDenials(rules.denied),
+    ],
+    // The full set's Update<Type> denials close UpdateSourcePart's rows.
+    closed: closedRows(rules.denied),
+  };
+}
+
+/** What a view does with one tool: the one decision both answers read. */
+type Verdict =
+  | { readonly kind: 'whole' }
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'rows'; readonly closed: ReadonlyMap<WritableRow, string> }
+  | {
+      readonly kind: 'narrowed';
+      readonly narrowing: Narrowing;
+      readonly selection: Selection;
+    };
+
+const WHOLE: Verdict = { kind: 'whole' };
+const CLOSED: Verdict = { kind: 'closed' };
+
+/**
+ * The script-run tool `name` in the model view beside a script-only list
+ * (spec §5.4): closed by an exact deny or a stated `default-action: deny`;
+ * a pattern and an allowlist's implicit default skip it.
+ */
+function scriptRunVerdict(rules: ViewRules, name: string): Verdict {
+  return rules.defaultDenyStated || rules.exactDenied.has(name)
+    ? CLOSED
+    : WHOLE;
+}
+
+function verdictOf(view: PreparedView, name: string): Verdict {
+  const rules = view.rules;
+  if (rules.whole.some((entry) => deniesTool(entry, name))) return WHOLE;
+  if (rules.scriptOnlyGiven && isScriptRunTool(name)) {
+    return scriptRunVerdict(rules, name);
+  }
+  const fallback =
+    rules.defaultAllowed && !view.denied.some((each) => deniesTool(each, name));
+  const narrowing = NARROWINGS.get(name);
+  const allowed = valueEntries(rules.allowedValues, name);
+  if (!fallback && (narrowing === undefined || allowed.length === 0)) {
+    return CLOSED;
+  }
+  if (name === UPDATE_SOURCE_PART && view.closed.size > 0) {
+    return { kind: 'rows', closed: view.closed };
+  }
+  const denied = valueEntries(view.denied, name);
+  if (narrowing === undefined || (fallback && denied.length === 0)) {
+    return WHOLE;
+  }
+  return {
+    kind: 'narrowed',
+    narrowing,
+    selection: { fallback, denied, allowed },
+  };
+}
+
+const EVERY_VALUE: Selection = { fallback: true, denied: [], allowed: [] };
+
+/**
+ * Whether `view` keeps the tool `name` (with `value`, whether its narrowed
+ * definition still offers that value), as `narrowedEntries` builds it. A
+ * value is a value of the tool's dispatching argument, an ADT code, an
+ * action (`unlock`) or a `TYPE.action` pair; `UpdateSourcePart`'s a row
+ * (`class_main`) or an object type (`CLAS/OC`). A tool with no values
+ * answers a value as it answers its name.
+ */
+export function offers(
+  view: PreparedView,
+  name: string,
+  value?: string,
+): boolean {
+  const verdict = verdictOf(view, name);
+  if (verdict.kind === 'closed') return false;
+  if (verdict.kind === 'rows' || name === UPDATE_SOURCE_PART) {
+    const closed: ReadonlyMap<WritableRow, string> =
+      verdict.kind === 'rows' ? verdict.closed : new Map();
+    return value === undefined ? anyRowOpen(closed) : offersRow(closed, value);
+  }
+  const narrowing =
+    verdict.kind === 'narrowed' ? verdict.narrowing : NARROWINGS.get(name);
+  if (narrowing === undefined) return true;
+  const { onprem, cloud } = leftOnBoth(
+    narrowing,
+    verdict.kind === 'narrowed' ? verdict.selection : EVERY_VALUE,
+  );
+  if (value === undefined) return !(onprem.empty && cloud.empty);
+  return (
+    offersOn(narrowing, 'onprem', onprem, value) ||
+    offersOn(narrowing, 'cloud', cloud, value)
+  );
+}
+
+/** One group's entries with a view applied; `undefined`: unchanged. */
 function narrowedEntries(
   entries: readonly HandlerEntry[],
-  deniedActions: DeniedActions,
-  policy: ToolActionPolicy,
+  view: PreparedView,
 ): HandlerEntry[] | undefined {
-  const denied = [
-    ...withUnlockAction(deniedActions),
-    ...partialReadDenials(deniedActions),
-    ...partialUpdateDenials(deniedActions),
-  ];
-  // The full set's Update<Type> denials close UpdateSourcePart's rows.
-  const closed = closedRows(deniedActions);
-  const allowedActions = (policy.allowedActions ?? []).filter(
-    (entry) => !entry.toolIsPrefix && !entry.valueIsPrefix,
-  );
-  const defaultAllowed =
-    (policy.defaultAction ??
-      (policy.allowedActions === undefined ? 'allow' : 'deny')) === 'allow';
   let changed = false;
   const out: HandlerEntry[] = [];
   for (const entry of entries) {
-    const name = entry.toolDefinition.name;
-    if (allowedActions.some((each) => deniesTool(each, name))) {
+    const verdict = verdictOf(view, entry.toolDefinition.name);
+    if (verdict.kind === 'whole') {
       out.push(entry);
       continue;
     }
-    const fallback =
-      defaultAllowed && !denied.some((each) => deniesTool(each, name));
-    const narrowing = NARROWINGS.get(name);
-    const allowedValues = valueEntries(allowedActions, name);
-    if (!fallback && (narrowing === undefined || allowedValues.length === 0)) {
-      changed = true;
-      continue;
-    }
-    if (name === 'UpdateSourcePart' && closed.size > 0) {
-      changed = true;
-      const kept = withClosedRows(entry, closed);
-      if (kept !== undefined) out.push(kept);
-      continue;
-    }
-    const deniedValues = valueEntries(denied, name);
-    if (narrowing === undefined || (fallback && deniedValues.length === 0)) {
-      out.push(entry);
-      continue;
-    }
-    const kept = narrowed(entry, narrowing, {
-      fallback,
-      denied: deniedValues,
-      allowed: allowedValues,
-    });
     changed = true;
-    if (kept !== undefined) out.push(kept);
+    const kept =
+      verdict.kind === 'closed'
+        ? undefined
+        : verdict.kind === 'rows'
+          ? withClosedRows(entry, verdict.closed)
+          : narrowed(entry, verdict.narrowing, verdict.selection);
+    if (kept !== undefined) {
+      if (kept !== entry) markNarrowed(kept);
+      out.push(kept);
+    }
   }
   return changed ? out : undefined;
 }
 
-/** The deny list applied to `groups`, each group keeping its class. */
+/**
+ * The deny list applied to `groups`, each group keeping its class: the
+ * model's view (`toolAccess(denied, policy).forModel(groups)`).
+ */
 export function withoutDenied(
   groups: readonly BaseHandlerGroup[],
   denied: DeniedActions,
@@ -425,17 +616,20 @@ export function withoutDenied(
   denied: DeniedActions,
   policy: ToolActionPolicy = {},
 ): IHandlerGroup[] {
-  if (
-    denied.length === 0 &&
-    policy.allowedActions === undefined &&
-    policy.defaultAction !== 'deny'
-  )
-    return [...groups];
+  return toolAccess(denied, policy).forModel(groups);
+}
+
+/**
+ * `groups` with `view` applied to each `BaseHandlerGroup`; a group that is
+ * not one is an embedder's own, its tools its own.
+ */
+export function underRules(
+  groups: readonly IHandlerGroup[],
+  view: PreparedView,
+): IHandlerGroup[] {
   return groups.map((group) => {
-    // A group that is not a BaseHandlerGroup is an embedder's own: its
-    // tools are its own.
     if (!(group instanceof BaseHandlerGroup)) return group;
-    const entries = narrowedEntries(group.getHandlers(), denied, policy);
+    const entries = narrowedEntries(group.getHandlers(), view);
     return entries === undefined
       ? group
       : new NarrowedHandlerGroup(group, entries);

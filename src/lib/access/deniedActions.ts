@@ -7,6 +7,7 @@
  * regular expression.
  */
 import { ParameterRefusal } from '../config/authParameters.js';
+import { isScriptRunTool } from '../scriptRuns/tools.js';
 
 /** One parsed deny entry. */
 export interface DeniedEntry {
@@ -39,6 +40,8 @@ export interface AllowedEntry extends DeniedEntry {
 export interface ToolActionPolicy {
   readonly allowedActions?: readonly AllowedEntry[];
   readonly defaultAction?: 'allow' | 'deny';
+  /** Hidden from the model, callable from scripts: the deny grammar. */
+  readonly scriptOnlyActions?: DeniedActions | undefined;
 }
 
 function isLetterOrDigit(code: number): boolean {
@@ -143,6 +146,40 @@ export function parseDeniedEntry(text: string, name: string): DeniedEntry {
     value: value.body,
     valueIsPrefix: value.prefix,
   };
+}
+
+/**
+ * The deny list in the form a script-only list was given in: the CLI
+ * option, the variable or the YAML key, bare or as a start names its form
+ * (`parameterSource`: `… (config file)`); see `SCRIPT_ONLY_ACTIONS_ROW` and
+ * `DENY_ACTIONS_ROW`, `config/accessRestrictions.ts`.
+ */
+const DENY_FORM_BESIDE: ReadonlyMap<string, string> = new Map([
+  ['--script-only-actions', '--deny-actions'],
+  ['MCP_SCRIPT_ONLY_ACTIONS', 'MCP_DENY_ACTIONS'],
+  ['restrictions.script-only-actions', 'restrictions.deny-actions'],
+  [
+    'restrictions.script-only-actions (config file)',
+    'restrictions.deny-actions (config file)',
+  ],
+]);
+
+/**
+ * One script-only entry: the deny grammar, except that an exact script-run
+ * tool cannot be named (a script cannot be the only way to start scripts).
+ * The refusal names the deny list in the form `name` is; a name of no form
+ * (an embedder's own) gets "a deny entry".
+ */
+export function parseScriptOnlyEntry(text: string, name: string): DeniedEntry {
+  const entry = parseDeniedEntry(text, name);
+  if (!entry.toolIsPrefix && isScriptRunTool(entry.tool)) {
+    throw refused(
+      name,
+      text,
+      `the script-run tools start scripts; hide them with ${DENY_FORM_BESIDE.get(name) ?? 'a deny entry'}`,
+    );
+  }
+  return entry;
 }
 
 /** An allow entry names exactly one tool or one of its actions. */

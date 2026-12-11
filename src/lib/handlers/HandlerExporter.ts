@@ -33,7 +33,7 @@ import type {
 } from '../access/deniedActions.js';
 import { refusalOf } from '../access/listedAccessChecks.js';
 import { lazyPackageReader } from '../access/packageReader.js';
-import { withoutDenied } from '../access/withoutDenied.js';
+import { type Caller, toolAccess } from '../access/toolAccess.js';
 import {
   NO_RUN_CONNECTION_SOURCE_WORDS,
   ServerRefusal,
@@ -109,7 +109,10 @@ import type {
 } from './interfaces.js';
 import { argumentsRefusalOf, schemaOn } from './interfaces.js';
 import { noConnection } from './noConnection.js';
-import { CompositeHandlersRegistry } from './registry/CompositeHandlersRegistry.js';
+import {
+  CompositeHandlersRegistry,
+  type ScriptView,
+} from './registry/CompositeHandlersRegistry.js';
 import { type CallContext, inStatedScope } from './utils/handlerCall.js';
 
 /**
@@ -172,17 +175,45 @@ class ExportedAbapGitHandlersGroup extends AbapGitHandlersGroup {
  * `background`, as `getHandlerEntries()` hands them out.
  */
 class ExportedRegistry extends CompositeHandlersRegistry {
+  /** What a server reads (`getHandlerGroups`); the exporter's list copied. */
+  private servedGroups: IHandlerGroup[];
+
   constructor(
-    private readonly servedGroups: BaseHandlerGroup[],
+    servedGroups: BaseHandlerGroup[],
     plainGroups: BaseHandlerGroup[],
     private readonly scriptRuns: ScriptRunConfiguration | undefined,
     filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[],
+    scriptView: ScriptView<IHandlerGroup> | undefined,
   ) {
-    super(plainGroups, true, filterImplicitGroups);
+    // The plain groups copied: a group this registry adds or removes reaches
+    // no other registry and none of the exporter's own paths.
+    super([...plainGroups], true, filterImplicitGroups, {
+      forModel: filterImplicitGroups,
+      script: scriptView,
+    });
+    this.servedGroups = [...servedGroups];
   }
 
-  override getHandlerGroups(): BaseHandlerGroup[] {
+  override getHandlerGroups(): IHandlerGroup[] {
     return [...this.servedGroups];
+  }
+
+  /**
+   * Adds the group to the served groups too, through the model's view of
+   * the exporter's access decision, as `CompositeHandlersRegistry` adds it
+   * to its own groups (and through the script view to its script view).
+   */
+  override addHandlerGroup(group: IHandlerGroup): void {
+    super.addHandlerGroup(group);
+    this.servedGroups.push(...this.modelViewOf(group));
+  }
+
+  /** Removes the group from the served groups too. */
+  override removeHandlerGroup(groupName: string): void {
+    super.removeHandlerGroup(groupName);
+    this.servedGroups = this.servedGroups.filter(
+      (group) => group.getName() !== groupName,
+    );
   }
 
   /**
@@ -274,14 +305,17 @@ interface ExporterScriptRuns {
   readonly keys: LiveSessionKeys;
   /**
    * The resource store (`owner.resources`) and the four resource tools the
-   * exporter's own paths serve over it, the denied removed; none without a
-   * store.
+   * exporter's own paths serve over it, per view, the denied removed; none
+   * without a store.
    */
   readonly resources:
     | {
         readonly store: IResourceStore;
-        readonly entries: readonly HandlerEntry[];
-        /** Whether `ReadResource` is served: RunScript then takes `script_uri`. */
+        readonly entries: Readonly<Record<Caller, readonly HandlerEntry[]>>;
+        /**
+         * Whether `ReadResource` is served in either view: RunScript then
+         * takes `script_uri`.
+         */
         readonly readsScripts: boolean;
       }
     | undefined;
@@ -355,12 +389,23 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
 
   /**
    * The denied actions (`readAccessRestrictions`, `parseDeniedEntry`):
-   * applied once to the exporter's groups (`withoutDenied`), so a denied
+   * applied once to the exporter's groups (`toolAccess`), so a denied
    * tool is in none of `getHandlerEntries()`, `registerOnServer()` and
    * `createRegistry()`. A `Tool.value` entry matches only a compact tool's
    * values; the full set's tools carry none. Absent or empty: nothing denied.
    */
   deniedActions?: DeniedActions | undefined;
+
+  /**
+   * The model view by name, whatever the lists say (`toolAccess`,
+   * `SCRIPT_MODEL_CEILING`): `getHandlerEntries()`, `registerOnServer()`
+   * and `createRegistry()` hand out and list only these tools, and a script
+   * run started there calls on the script view (the lists alone). With
+   * `scriptOnlyActions` (inherited from `ToolActionPolicy`), a script-only
+   * tool is likewise out of every path's model view and in its runs' map.
+   * Absent, and no script-only list: one view, as before.
+   */
+  modelCeiling?: ReadonlySet<string> | undefined;
 
   /**
    * The access checks (spec §3.2): applied to every call of the entries
@@ -512,7 +557,8 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * bound to the long session of that entry list or server (a registered
    * one asks no connection provider); a server given `createRegistry()`
    * adds them itself.
-   * Where `ReadResource` is served, `RunScript` takes `script_uri` (a
+   * Where either view serves `ReadResource` (the model's or a script's),
+   * `RunScript` takes `script_uri` (a
    * `script` resource; another kind is refused `resource_kind_mismatch`),
    * and a script's resource calls reach the store under its run's session.
    * Absent: no script tool.
@@ -550,18 +596,33 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
 export class HandlerExporter {
   private readonly structuredContent: boolean;
   private readonly logger: Logger;
+  /** The tool policy on a server's own groups: the model view. */
   private readonly filterImplicitGroups: (
     groups: IHandlerGroup[],
   ) => IHandlerGroup[];
+  /** The tool policy on a server's own groups: the script view. */
+  private readonly filterImplicitScriptGroups: (
+    groups: IHandlerGroup[],
+  ) => IHandlerGroup[];
+  /** Whether a script-only list or a model ceiling is given (`hasScriptView`). */
+  private readonly scriptView: boolean;
   /** The `logger` option as given: a handed-out handler's logger when stated. */
   private readonly statedLogger: Logger | undefined;
+  /** The groups the model sees on the exporter's own paths. */
   private readonly handlerGroups: BaseHandlerGroup[];
+  /**
+   * The groups a script run calls on the exporter's own paths: the model's
+   * without a script view.
+   */
+  private readonly scriptHandlerGroups: BaseHandlerGroup[];
   /**
    * The groups `createRegistry()` hands a server: the same, but the run
    * tools keep `background` — the hosting server lists it when it has
    * background runs, and strips it when it has none.
    */
   private readonly registryGroups: BaseHandlerGroup[];
+  /** `registryGroups` in the script view: the model's without a script view. */
+  private readonly scriptRegistryGroups: BaseHandlerGroup[];
   private readonly systemContextResolver: SystemContextResolver | null;
   private readonly systemContextRules: SystemContextRules | null;
   private readonly systemType: SapEnvironment | undefined;
@@ -705,20 +766,28 @@ export class HandlerExporter {
           ? new AbapGitHandlersGroup(dummyContext, group.abapGitScope)
           : group,
     );
+    // The one access decision, in two views (`toolAccess`): the model's
+    // and a script's. Nothing configured, one view: the script's is the
+    // model's.
+    const access = toolAccess(options?.deniedActions ?? [], options, {
+      modelCeiling: options?.modelCeiling,
+    });
+    this.scriptView = access.hasScriptView();
     // The tool policy also applies to groups a server adds to an exported registry.
-    this.filterImplicitGroups = (groups) =>
-      withoutDenied(groups, options?.deniedActions ?? [], options);
+    this.filterImplicitGroups = (groups) => access.forModel(groups);
+    this.filterImplicitScriptGroups = this.scriptView
+      ? (groups) => access.forScripts(groups)
+      : this.filterImplicitGroups;
     // The denied actions, applied once: every path starts from these groups.
-    this.handlerGroups = withoutDenied(
-      this.handlerGroups,
-      options?.deniedActions ?? [],
-      options,
-    );
-    this.registryGroups = withoutDenied(
-      registryGroups,
-      options?.deniedActions ?? [],
-      options,
-    );
+    const builtGroups = this.handlerGroups;
+    this.handlerGroups = access.forModel(builtGroups);
+    this.scriptHandlerGroups = this.scriptView
+      ? access.forScripts(builtGroups)
+      : this.handlerGroups;
+    this.registryGroups = access.forModel(registryGroups);
+    this.scriptRegistryGroups = this.scriptView
+      ? access.forScripts(registryGroups)
+      : this.registryGroups;
     const abapGitKind = this.abapGitRawKind();
     this.abapGitSchemas = new Map(
       this.handlerGroups
@@ -745,39 +814,43 @@ export class HandlerExporter {
       // their `list` (that run's tools and dispatcher). Its `admit` is read
       // at each run's start (spec §2.3).
       const embedderTools = scriptRuns.tools.embedderTools;
-      const denied = options?.deniedActions ?? [];
       const store = scriptRuns.owner.resources;
       // The resource tools, as a server serves them beside an owner with a
-      // store: subject to the same denied actions as any group.
-      const resourceEntries =
+      // store: subject to the same access decision as any group, per view.
+      const resourceGroups =
         store === undefined
           ? []
-          : withoutDenied(
-              [
-                new ResourceHandlersGroup(
-                  dummyContext,
-                  // The store's scopes, an embedder's values: checked
-                  // once, here — a malformed set refuses the construction.
-                  offeredResourceScopes(store),
-                ),
-              ],
-              denied,
-              options,
-            ).flatMap((group) => group.getHandlers());
+          : [
+              new ResourceHandlersGroup(
+                dummyContext,
+                // The store's scopes, an embedder's values: checked
+                // once, here — a malformed set refuses the construction.
+                offeredResourceScopes(store),
+              ),
+            ];
+      const modelResources = access
+        .forModel(resourceGroups)
+        .flatMap((group) => group.getHandlers());
+      const resourceEntries: Readonly<Record<Caller, readonly HandlerEntry[]>> =
+        {
+          model: modelResources,
+          script: this.scriptView
+            ? access
+                .forScripts(resourceGroups)
+                .flatMap((group) => group.getHandlers())
+            : modelResources,
+        };
       this.scriptRuns = {
         config: { ...scriptRuns },
+        // The model's alone: scripts never call the script-run tools.
         groupsOf: (scope) =>
-          withoutDenied(
-            [
-              new ScriptRunHandlersGroup(
-                dummyContext,
-                scope,
-                scriptRuns.owner.parallelCalls,
-              ),
-            ],
-            denied,
-            options,
-          ),
+          access.forModel([
+            new ScriptRunHandlersGroup(
+              dummyContext,
+              scope,
+              scriptRuns.owner.parallelCalls,
+            ),
+          ]),
         embedderTools,
         readOnly,
         keys:
@@ -795,13 +868,16 @@ export class HandlerExporter {
             : {
                 store,
                 entries: resourceEntries,
-                readsScripts: resourceEntries.some(
-                  (entry) => entry.toolDefinition.name === READ_RESOURCE,
-                ),
+                // Either view serving ReadResource (script-only spec §5.5).
+                readsScripts: [
+                  ...resourceEntries.model,
+                  ...resourceEntries.script,
+                ].some((entry) => entry.toolDefinition.name === READ_RESOURCE),
               },
       };
+      // RunScript's scope reads what a script may call: the script view.
       this.scriptRunGroups = this.scriptRuns.groupsOf(
-        this.scriptRunScope(this.libraryEntries(), this.scriptRuns),
+        this.scriptRunScope(this.libraryEntries('script'), this.scriptRuns),
       );
     }
   }
@@ -828,7 +904,9 @@ export class HandlerExporter {
   getHandlerEntries(): HandlerEntry[] {
     const scriptRuns = this.scriptRuns;
     const key = scriptRuns?.keys.begin();
-    const entries = this.handedOut(key).map((entry) => this.wrapEntry(entry));
+    const entries = this.handedOut(key, 'model').map((entry) =>
+      this.wrapEntry(entry),
+    );
     if (key !== undefined) this.sessions.set(entries, key);
     return entries;
   }
@@ -859,17 +937,18 @@ export class HandlerExporter {
   private readonly sessions = new WeakMap<object, SessionKey>();
 
   /**
-   * The entries `getHandlerEntries()` hands out, before the wrapping: the
-   * script runs' map on that path (spec §4.0), their port bound to `key`,
-   * and the resource tools' port bound to the same key.
+   * The entries `getHandlerEntries()` hands out in `view`, before the
+   * wrapping: the model's are handed out, the script's are the script runs'
+   * map on that path (spec §4.0); the run tools' port bound to `key`, and
+   * the resource tools' port bound to the same key.
    */
-  private handedOut(key: SessionKey | undefined): HandlerEntry[] {
-    const entries = this.libraryEntries();
+  private handedOut(key: SessionKey | undefined, view: Caller): HandlerEntry[] {
+    const entries = this.libraryEntries(view);
     const scriptRuns = this.scriptRuns;
     if (scriptRuns !== undefined) {
-      entries.push(...this.resourceEntries(scriptRuns, key));
+      entries.push(...this.resourceEntries(scriptRuns, key, view));
       const map: RunMap = () =>
-        this.scriptRunMap(this.handedOut(key), scriptRuns.readOnly);
+        this.scriptRunMap(this.handedOut(key, 'script'), scriptRuns.readOnly);
       for (const group of this.scriptRunGroups) {
         for (const entry of group.getHandlers()) {
           entries.push(this.withScriptRunPort(entry, scriptRuns, map, key));
@@ -880,18 +959,19 @@ export class HandlerExporter {
   }
 
   /**
-   * The resource tools of a path (none without a store), each call given
-   * the store through the live-key port bound to `key` — the long session
-   * the path began, a run's own calls included —, with the request's signal
-   * in scope, else one that never aborts (spec §4).
+   * The resource tools of a path in `view` (none without a store), each
+   * call given the store through the live-key port bound to `key` — the long
+   * session the path began, a run's own calls included —, with the
+   * request's signal in scope, else one that never aborts (spec §4).
    */
   private resourceEntries(
     { resources, keys }: ExporterScriptRuns,
     key: SessionKey | undefined,
+    view: Caller,
   ): HandlerEntry[] {
     if (resources === undefined) return [];
     const { store } = resources;
-    return resources.entries.map((entry) => {
+    return resources.entries[view].map((entry) => {
       const original = entry.call;
       return {
         ...entry,
@@ -913,12 +993,14 @@ export class HandlerExporter {
   }
 
   /**
-   * The library's tools as the exporter hands them out, without the
-   * script-run tools: a listed long tool without `background`.
+   * The library's tools in `view` as the exporter hands them out, without
+   * the script-run tools: a listed long tool without `background`.
    */
-  private libraryEntries(): HandlerEntry[] {
+  private libraryEntries(view: Caller): HandlerEntry[] {
     const entries: HandlerEntry[] = [];
-    for (const group of this.handlerGroups) {
+    const groups =
+      view === 'model' ? this.handlerGroups : this.scriptHandlerGroups;
+    for (const group of groups) {
       for (const entry of group.getHandlers()) {
         // The exporter keeps no background runs: a listed long tool is
         // handed out without `background`, as the run tools are.
@@ -1392,7 +1474,8 @@ export class HandlerExporter {
     scriptRuns: ExporterScriptRuns,
   ): void {
     const kind = statedEnvironment(this.systemType);
-    const library = this.libraryEntries().filter(
+    // The run's map and RunScript's scope read the script view.
+    const library = this.libraryEntries('script').filter(
       (entry) => listedTool(entry.toolDefinition, kind).listed,
     );
     const scope = this.scriptRunScope(library, scriptRuns);
@@ -1409,13 +1492,17 @@ export class HandlerExporter {
       .map((entry) =>
         this.withScriptRunPort(entry, scriptRuns, map, sessionKey),
       );
-    // The resource tools, bound to this server's session: in the run's map
-    // and registered beside the script tools.
-    const resources = this.resourceEntries(scriptRuns, sessionKey);
+    // The resource tools, bound to this server's session: the script view's
+    // in the run's map, the model view's registered beside the script tools.
     recorded = this.scriptRunMap(
-      [...library, ...resources, ...scripts],
+      [
+        ...library,
+        ...this.resourceEntries(scriptRuns, sessionKey, 'script'),
+        ...scripts,
+      ],
       scriptRuns.readOnly,
     );
+    const resources = this.resourceEntries(scriptRuns, sessionKey, 'model');
     const registered: RegisteredTool[] = [];
     for (const entry of [...resources, ...scripts]) {
       const listed = listedTool(entry.toolDefinition, kind);
@@ -1505,17 +1592,20 @@ export class HandlerExporter {
         this.handlerGroups,
         undefined,
         this.filterImplicitGroups,
+        this.registryScriptView([]),
       );
     }
-    // RunScript's scope decided from the registry's tools before a server
-    // lists them (spec §3): a server's listing only removes tools.
-    const library = this.registryGroups.flatMap((group) => group.getHandlers());
+    // RunScript's scope decided from the tools a script may call before a
+    // server lists them (spec §3): a server's listing only removes tools.
+    const library = this.scriptRegistryGroups.flatMap((group) =>
+      group.getHandlers(),
+    );
     const strategy = scriptRuns.config.tools;
+    const scriptRunGroups = scriptRuns.groupsOf(
+      this.scriptRunScope(library, scriptRuns),
+    );
     return new ExportedRegistry(
-      [
-        ...this.registryGroups,
-        ...scriptRuns.groupsOf(this.scriptRunScope(library, scriptRuns)),
-      ],
+      [...this.registryGroups, ...scriptRunGroups],
       this.handlerGroups,
       {
         owner: scriptRuns.config.owner,
@@ -1531,7 +1621,26 @@ export class HandlerExporter {
         },
       },
       this.filterImplicitGroups,
+      this.registryScriptView(scriptRunGroups),
     );
+  }
+
+  /**
+   * The script view a server given `createRegistry()` builds its runs' map
+   * from: the script view's groups beside `scriptRunGroups` (the model's
+   * script-run tools, which a run's map holds as on the other paths), and
+   * the policy on the server's own groups. None without a script view: the
+   * server builds one map.
+   */
+  private registryScriptView(
+    scriptRunGroups: readonly BaseHandlerGroup[],
+  ): ScriptView<IHandlerGroup> | undefined {
+    if (!this.scriptView) return undefined;
+    return {
+      groups: [...this.scriptRegistryGroups, ...scriptRunGroups],
+      filterImplicitGroups: this.filterImplicitScriptGroups,
+      forScripts: this.filterImplicitScriptGroups,
+    };
   }
 }
 

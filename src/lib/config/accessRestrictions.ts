@@ -1,6 +1,6 @@
 /**
  * The access-restriction rows (spec §2), in every binary's table:
- * `--deny-actions`, `--allowed-packages`, `--allowed-requests`,
+ * `--deny-actions`, `--script-only-actions`, `--allowed-packages`, `--allowed-requests`,
  * `--denied-tables`, `--allowed-tables`, each with its environment and YAML
  * form (`restrictions.*`). None has a default: a row given in no form
  * restricts nothing. CLI and environment take entries separated by `,`,
@@ -24,6 +24,7 @@ import {
   type DeniedEntry,
   parseAllowedEntry,
   parseDeniedEntry,
+  parseScriptOnlyEntry,
 } from '../access/deniedActions.js';
 import type { JsonValue } from '../json.js';
 import {
@@ -113,6 +114,15 @@ export const DENY_ACTIONS_ROW: Parameter = row(
   'Tools or tool actions this server does not register: Tool (DeleteClass), Prefix* (Delete*), * (all), Tool.value (HandlerDelete.CLASS, HandlerActivate.CLAS/OC, HandlerGetData.sql) or Tool.prefix* (HandlerDebugSession.get*). Matched exactly, case included; an entry that matches nothing in this binary is ignored and named at start. Default: none.',
 );
 
+export const SCRIPT_ONLY_ACTIONS_ROW: Parameter = row(
+  'scriptOnlyActions',
+  '--script-only-actions',
+  'MCP_SCRIPT_ONLY_ACTIONS',
+  'script-only-actions',
+  parseScriptOnlyEntry,
+  'Tools or tool actions hidden from the model and callable from scripts: the deny grammar. Wins over --deny-actions; an exact --allow-actions entry opens the tool for the model too. The script-run tools cannot be named exactly. Default: none.',
+);
+
 export const ALLOW_ACTIONS_ROW: Parameter = row(
   'allowedActions',
   '--allow-actions',
@@ -172,6 +182,7 @@ export const ALLOWED_TABLES_ROW: Parameter = row(
 /** The rows, in every binary's table after the shared rows. */
 export const ACCESS_RESTRICTION_ROWS: readonly Parameter[] = [
   DENY_ACTIONS_ROW,
+  SCRIPT_ONLY_ACTIONS_ROW,
   ALLOW_ACTIONS_ROW,
   DEFAULT_ACTION_ROW,
   ALLOWED_PACKAGES_ROW,
@@ -223,6 +234,12 @@ export function readAccessRestrictions(
   const deniedActions: readonly DeniedEntry[] =
     parsed(values, 'denyActions', formOf('denyActions'), parseDeniedEntry) ??
     [];
+  const scriptOnlyActions: readonly DeniedEntry[] | undefined = parsed(
+    values,
+    'scriptOnlyActions',
+    formOf('scriptOnlyActions'),
+    parseScriptOnlyEntry,
+  );
   const allowedPackages: readonly PackageEntry[] | undefined = parsed(
     values,
     'allowedPackages',
@@ -269,6 +286,7 @@ export function readAccessRestrictions(
   return {
     deniedActions,
     lists,
+    ...(scriptOnlyActions === undefined ? {} : { scriptOnlyActions }),
     ...(allowedActions === undefined ? {} : { allowedActions }),
     ...(defaultAction === 'allow' || defaultAction === 'deny'
       ? { defaultAction }

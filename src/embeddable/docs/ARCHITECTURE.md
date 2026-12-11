@@ -540,24 +540,28 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   cannot launch the runner (`scriptRunsSupported()`), and an instance without an owner lists no
   script tool. An owner over a store of your own: `new ScriptRunOwner({ store, runner:
   scriptRunner(launchConfiguration()) })`.
-- **A run's calls in flight: the bound and the pool.** `ScriptRunOwner`'s option `parallelCalls`
-  (`scriptRunOwner({ parallelCalls })` hands it on) is how many of a run's tool calls are in flight
-  at once: a whole number of at least 1, `DEFAULT_PARALLEL_CALLS` (16) when absent; any other value
-  makes the constructor throw a `RangeError` in fixed words (`parallelCallsRefusal`, the value
-  never repeated). The runner queues the calls past it, and `RunScript` / `HandlerScriptRun`
-  state the bound in their description. Each call in flight runs on a connection of the run's own
-  pool: **a run opens up to `parallelCalls` connections**, calling your `freshConnection` (the
-  server's, or the exporter's `freshConnection(from)`) or `openFreshConnection` once per pooled
-  connection — possibly several times concurrently, so the factory must be safe to call in
-  parallel — and once more for each replacement of a connection whose session SAP ended. A
-  connection still opening counts against the bound; a failed open frees its place.
-- **Locks reserve their connection.** A lock taken by compact `HandlerLock` lives in the SAP
-  session of the call's pooled connection. From the lock until its unlock that connection serves
-  only calls naming its `lock_handle` (one at a time), is leased to no other call even when idle,
-  and counts against the bound; after the unlock it is an ordinary pooled connection again. A
-  call naming no lock takes an idle connection holding none, else opens one within the bound, else
-  waits for one given back or freed by an unlock — no timer: every lock ends with the run at the
-  latest.
+- **A run's sessions: the bound and the keys.** `ScriptRunOwner`'s option `parallelCalls`
+  (`scriptRunOwner({ parallelCalls })` hands it on) is how many SAP sessions a run has: a whole
+  number of at least 1, `DEFAULT_PARALLEL_CALLS` (16) when absent; any other value makes the
+  constructor throw a `RangeError` in fixed words (`parallelCallsRefusal`, the value never
+  repeated). A script names a session with `mcp.call(tool, args, { session: n })`, `n` a whole
+  number from 0 to `parallelCalls` − 1, session 0 when it names none; a key outside the range is
+  an `isError` answer and nothing opens. `RunScript` / `HandlerScriptRun` state the bound in their
+  description. Calls on one key run one at a time in the order made; keys run in parallel. A
+  key's connection is opened by its first call, calling your `freshConnection` (the server's, or
+  the exporter's `freshConnection(from)`) or `openFreshConnection` — possibly several times
+  concurrently, for different keys, so the factory must be safe to call in parallel — and once
+  more for each replacement of a connection whose session SAP ended. Key 0 is the run's main
+  connection. A run's long read runs on its key's connection. A failed open leaves nothing: the
+  key's next call opens again. Each run has its own keys: a server carries up to 16 runs per long
+  session, each with up to `parallelCalls` sessions.
+- **Locks belong to their key.** A lock taken by compact `HandlerLock` lives in the SAP session of
+  its key's connection. From the lock until its unlock that key takes only calls naming its
+  `lock_handle` and read-only calls (a resource tool, or one in `readOnlyToolNames()`; the
+  exporter's entries carry `readOnly`); any other call is refused at once in fixed words
+  (`SESSION_UNDER_LOCK_WORDS`), a handle held by another key likewise
+  (`LOCK_ON_ANOTHER_SESSION_WORDS`), an unknown one as before. Another key takes any call. No
+  timer: every lock ends with the run at the latest.
 - **The cleanup releases what a script left locked**, before the run's connections are logged
   off: each held lock through the release its tool registered (`HeldLocks.hold(handle, session,
   release)` — compact `HandlerLock` passes its own unlock), in its own session, **only in that
@@ -875,8 +879,8 @@ error first), keeps the first registration's session and leaves its tools and re
   `the run cannot open a connection of its own: the connection is not one the library built and no
   freshConnection was given; nothing was started`). On a server given `createRegistry()` the server's
   own `freshConnection` applies. A run's long reads open a connection of their own and log it off
-  after the answer, as on the server. The run's pool (see [the bound and the
-  pool](#script-runs-the-owner-2620)) calls `freshConnection(from)` once per pooled connection, up
+  after the answer, as on the server. The run's keys (see [the bound and the
+  keys](#script-runs-the-owner-2620)) call `freshConnection(from)` once per key a script uses, up
   to the owner's `parallelCalls`, possibly concurrently; each must be a new connection of its own.
 - **Sessions on the exporter paths** (26.5.1). Each `registerOnServer(server)` and each
   `getHandlerEntries()` call is one long session, its key minted in `scriptRuns.keys` (a

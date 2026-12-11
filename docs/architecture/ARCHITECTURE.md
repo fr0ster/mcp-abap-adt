@@ -617,8 +617,9 @@ key captured at its start.
   its work is done. The runner never interrupts a script; only closing or stopping the run does,
   and a stopped script has no result. The runner drains QuickJS's jobs (`executePendingJobs()`),
   sends the script's calls in parallel up to the bound (`--script-parallel-calls`, 16 by
-  default; each in flight on its own pooled connection, never the long session's; calls past the
-  bound queue in the order made), and ends the run once the top-level promise has settled,
+  default; each call names its SAP session by key, `mcp.call(tool, args, { session: n })`, key 0
+  when it names none; calls on one key run in order, keys in parallel, each key on its own
+  connection, never the long session's), and ends the run once the top-level promise has settled,
   no job is pending and no call is queued or waiting; the value is then read without running guest
   code and converted, which runs only the value's own `toJSON` and getters (their log lines count;
   a call they make is never sent, a job they queue is discarded). An uncaught exception in a job
@@ -627,9 +628,11 @@ key captured at its start.
   has settled and nothing runnable or awaited remains. The interrupt handler serves the parent
   check alone. No timer, no instruction or memory limit.
 - **The wire.** Parent → child `start { script }`, `answer { id, result }`; child → parent
-  `ready`, `call { id, name, args, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
+  `ready`, `call { id, name, args, session, log }`, `done { result?, log }`, `failed { error, log, fault? }`.
   JSON data only, validated on arrival in both directions. `start` carries `parallelCalls`, the
-  run's bound: the child keeps at most that many calls in flight, ids rising by one, and each
+  run's bound: the child keeps at most that many calls in flight, ids rising by one, each call
+  carrying its `session` (a whole number of at least 0; the range against the bound is the
+  server's, which refuses a key outside 0 to bound − 1), and each
   answer comes back under its own call's id in the order the calls settle; a call past the bound
   waits in the child's queue. A call past the bound or an id out of order, like any other
   malformed message, ends the run `failed`. `fault` names why the runner itself failed outside the
@@ -650,8 +653,10 @@ key captured at its start.
   is callable from a script unless its metadata excludes it; a test classifies every registered
   tool of every set.
 - **Connections.** From its reservation the run is a connection owner (`runAsOwner(run, …)`):
-  its main connection, opened from the starting session's settings (`openFreshConnection`), and
-  every connection a handler opens for it. The end of its long session (`closeInstance` →
+  its main connection (key 0), opened from the starting session's settings
+  (`openFreshConnection`), the connection of every other key its script names, opened by that
+  key's first call, and every connection a handler opens for it. Locks are kept per key; from a
+  lock to its unlock a key takes only the calls naming its handle and read-only calls. The end of its long session (`closeInstance` →
   `cutScriptRuns`, or a Streamable HTTP long session's idle end) and the shutdown reach them. At its end the run
   latches new connections, logs every owned one off and tracks each logoff to its completion; one
   that did not complete stays owned, for `forceClose` to reach.

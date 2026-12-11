@@ -474,17 +474,18 @@ return counts;
 }
 
 /**
- * The parallel script: three reads started together and awaited with
- * `Promise.all`, each answer returned under the read's own name.
+ * The parallel script: three reads started together on sessions 1 to 3 and
+ * awaited with `Promise.all`, each answer returned under the read's own
+ * name.
  */
 function parallelReadsScript(classNames: readonly [string, string]): string {
   return `
 const [first, second] = ${JSON.stringify(classNames)};
 const textOf = (answer) => answer.content[0].text;
 const [firstClass, secondClass, outline] = await Promise.all([
-  mcp.call('GetClass', { class_name: first }),
-  mcp.call('GetClass', { class_name: second }),
-  mcp.call('GetObjectOutline', { object_type: 'CLAS/OC', object_name: first, detail: 'medium' }),
+  mcp.call('GetClass', { class_name: first }, { session: 1 }),
+  mcp.call('GetClass', { class_name: second }, { session: 2 }),
+  mcp.call('GetObjectOutline', { object_type: 'CLAS/OC', object_name: first, detail: 'medium' }, { session: 3 }),
 ]);
 for (const [name, answer] of [['GetClass ' + first, firstClass], ['GetClass ' + second, secondClass], ['GetObjectOutline ' + first, outline]]) {
   if (answer.isError) throw new Error(name + ': ' + textOf(answer));
@@ -503,6 +504,7 @@ return {
 const SUFFIX = randomBytes(2).toString('hex').toUpperCase();
 const CLASS = `ZMCP_SR${SUFFIX}`;
 const MARKER = 'lv_script_wrote';
+const CHAIN_MARKER = 'lv_script_chain';
 
 /** The class's source the script writes: it declares the marker. */
 const WRITTEN_SOURCE = [
@@ -542,6 +544,43 @@ try {
 }
 if (written.isError) throw new Error('HandlerUpdate: ' + textOf(written));
 return { locked: typeof handle === 'string' && handle !== '', written: true, unlocked: true };
+`;
+}
+
+/** The class's source the compact chain writes: it declares the chain's marker. */
+const CHAIN_SOURCE = WRITTEN_SOURCE.replace(MARKER, CHAIN_MARKER);
+
+/**
+ * The compact chain on session 0, the default: lock, a read of the class's
+ * source, the write under the handle, the unlock. The read goes between the
+ * lock and the write, on the locked session; each step's answer is returned.
+ */
+function chainScript(): string {
+  return `
+const className = ${JSON.stringify(CLASS)};
+const onRequest = ${JSON.stringify(onRequest())};
+const textOf = (answer) => answer.content[0].text;
+const locked = await mcp.call('HandlerLock', { object_type: 'CLASS', object_name: className });
+if (locked.isError) throw new Error('HandlerLock: ' + textOf(locked));
+const handle = JSON.parse(textOf(locked)).lock_handle;
+let read;
+let written;
+try {
+  read = await mcp.call('HandlerGet', { object_type: 'CLASS', part: 'source', class_name: className });
+  if (read.isError) throw new Error('HandlerGet: ' + textOf(read));
+  written = await mcp.call('HandlerUpdate', {
+    object_type: 'CLASS',
+    class_name: className,
+    source_code: ${JSON.stringify(CHAIN_SOURCE)},
+    lock_handle: handle,
+    ...onRequest,
+  });
+} finally {
+  const unlocked = await mcp.call('HandlerLock', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: handle });
+  if (unlocked.isError) throw new Error('HandlerLock unlock: ' + textOf(unlocked));
+}
+if (written.isError) throw new Error('HandlerUpdate: ' + textOf(written));
+return { locked: typeof handle === 'string' && handle !== '', source: textOf(read), written: true, unlocked: true };
 `;
 }
 
@@ -693,7 +732,7 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
 
   it('RunScript: a script reads three objects in parallel with Promise.all and each answer is its own read', async () => {
     if (!scriptRunsHere()) return;
-    // Parallel calls run each on its own pooled SAP connection: on premise.
+    // Each session key has a SAP connection of its own: on premise.
     if (configuredSystem() !== 'onprem') {
       skipRunningTest('parallel script calls are covered on premise only');
       return;
@@ -794,9 +833,57 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       notAvailable(await livePrepare('HandlerScriptGet', { handle }));
     });
 
+    it('HandlerScriptRun: lock, HandlerGet, HandlerUpdate under the handle and unlock complete on session 0 at the default bound', async () => {
+      if (!scriptRunsHere()) return;
+      // The lock's stateful session and the read on it: on premise.
+      if (configuredSystem() !== 'onprem') {
+        skipRunningTest('the compact chain is covered on premise only');
+        return;
+      }
+      const started = await liveCall('HandlerScriptRun', {
+        script: chainScript(),
+        wait: false,
+      });
+      const handle = startedHandle('HandlerScriptRun', started);
+      await runs().ended(handle);
+      const got = await liveCall('HandlerScriptGet', { handle });
+      const run = runRead('HandlerScriptGet', got, handle);
+      // The lock, the read, the write and the unlock.
+      const result = finishedResult(run, 4);
+      assertEquals(
+        {
+          locked: member(result, 'locked'),
+          written: member(result, 'written'),
+          unlocked: member(result, 'unlocked'),
+        },
+        { locked: true, written: true, unlocked: true },
+      );
+      // The read answered this class's source, as it stood before the write.
+      const source = String(member(result, 'source')).toUpperCase();
+      assert.ok(source.includes(`CLASS ${CLASS} DEFINITION`), source);
+      assert.ok(!source.includes(CHAIN_MARKER.toUpperCase()), source);
+
+      // The write is the class's inactive source.
+      const after = succeeded(
+        'GetClass inactive',
+        await livePrepare('GetClass', {
+          class_name: CLASS,
+          version: 'inactive',
+        }),
+      );
+      assert.ok(
+        after.text.includes(`DATA ${CHAIN_MARKER} TYPE i.`),
+        after.text,
+      );
+
+      const stopped = await liveCall('HandlerScriptStop', { handle });
+      discardedBy('HandlerScriptStop', stopped, handle);
+      notAvailable(await livePrepare('HandlerScriptGet', { handle }));
+    });
+
     it("HandlerScriptRun: a lock the script leaves is released by the run's cleanup; the model then locks and unlocks the class", async () => {
       if (!scriptRunsHere()) return;
-      // The cleanup's unlock in the lock's own pooled session: on premise.
+      // The cleanup's unlock in the lock's own session: on premise.
       if (configuredSystem() !== 'onprem') {
         skipRunningTest(
           "the cleanup's release of a left lock is covered on premise only",

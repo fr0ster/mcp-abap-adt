@@ -1324,8 +1324,8 @@ export function parseScriptParallelCalls(raw: JsonValue, name: string): number {
 
 /**
  * `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML
- * `script-runs.parallel-calls`: how many tool calls one script run has in
- * flight at once; calls past it wait their turn. In the table of every
+ * `script-runs.parallel-calls`: how many SAP sessions one script run has;
+ * a call names one with `{ session: n }`. In the table of every
  * binary that serves script runs.
  */
 export const SCRIPT_PARALLEL_CALLS_ROW: Parameter = {
@@ -1338,7 +1338,7 @@ export const SCRIPT_PARALLEL_CALLS_ROW: Parameter = {
   valueHint: '=<calls>',
   default: DEFAULT_PARALLEL_CALLS,
   section: 'OPTIONS',
-  help: `How many tool calls one script run (RunScript) has in flight at once; calls past it wait their turn. A whole number of at least 1. Default (not given or blank): ${DEFAULT_PARALLEL_CALLS}.`,
+  help: `How many SAP sessions one script run (RunScript) has: a call names one with { session: n }, n from 0 to the bound minus 1, and the calls of one session run in order. A whole number of at least 1. Default (not given or blank): ${DEFAULT_PARALLEL_CALLS}.`,
 };
 
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';

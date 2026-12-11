@@ -249,15 +249,28 @@ The `script` argument is the body of an async function. Three names reach outsid
   out), and is handed to the run's process with the script; like the script, it is not kept in the
   run's record.
 
-- **`mcp.call(name, args)`** calls a tool of this session and resolves to the tool's MCP result
-  as it is: `{ content, structuredContent?, isError? }`, every content entry included. A tool's
-  refusal or failure is a result with `isError: true`, so `mcp.call` resolves for it too — it never
-  rejects for `isError`; read the result. `args` omitted sends `{}`. Calls not awaited run
-  in parallel, up to the bound (16 by default; see below); calls past it wait in the order the
-  script made them. Their answers come back in any order, so the script orders what it needs
-  with `await` (`Promise.all` for independent reads, `await` between a call and the one that uses
-  its answer). The `RunScript` description states the bound in effect; the static tool pages
-  state none, because a page has no server.
+- **`mcp.call(name, args, options?)`** calls a tool of this session and resolves to the tool's MCP
+  result as it is: `{ content, structuredContent?, isError? }`, every content entry included. A
+  tool's refusal or failure is a result with `isError: true`, so `mcp.call` resolves for it too — it
+  never rejects for `isError`; read the result. `args` omitted sends `{}`. `options` is
+  `{ session: n }`, `n` a whole number from 0 to the run's bound minus 1 (16 by default, so 0 to
+  15; see below); omitted, a call runs on session 0. A malformed `options` (not an object, an
+  unknown member, a `session` that is not a whole number of at least 0) rejects the call with a
+  `TypeError` and sends nothing. Calls on one session run one at a time, in the order the script
+  made them; calls on different sessions run in parallel, and their answers come back in any order,
+  so the script orders what it needs with `await` (`Promise.all` for independent reads on
+  different sessions, `await` between a call and the one that uses its answer). The `RunScript`
+  description states the bound in effect; the static tool pages state none, because a page has no
+  server.
+
+  ```js
+  const names = ['ZCL_A', 'ZCL_B', 'ZCL_C'];
+  const answers = await Promise.all(
+    names.map((name, key) =>
+      mcp.call('GetClass', { class_name: name }, { session: key })),
+  );
+  ```
+
   For tools with structured answers, read `structuredContent.answer` instead of parsing
   the text: `kind: "answer"` carries typed `data`, `kind: "error"` carries `errors`,
   and raw-capable tools can return `kind: "raw"`. Tools without structured answers keep
@@ -423,36 +436,53 @@ own session). Its first connection behaves as a session's main connection: state
 lock needs a stateful session. No credential is written anywhere; the connections live in memory
 while the run lives, and are logged off when it ends.
 
-**Parallel calls and sessions.** Each call in flight has its own SAP connection, and so its own
-SAP session, taken from the run's pool; a finished call returns its connection for reuse, and
-there are never more pooled connections than the bound (`--script-parallel-calls`,
-`MCP_SCRIPT_PARALLEL_CALLS`, YAML `script-runs.parallel-calls`, an embedder's `ScriptRunOwner`
-`parallelCalls`: a whole number of at least 1, anything else refused at startup;
-[CLI options](CLI_OPTIONS.md)) — a connection still opening counts. A call takes an idle
-connection that holds no lock, else opens a new one within the bound, else waits for one to be
-given back. The run never uses the long session's connection, and the model's own calls on that
-session stay one at a time. A pooled connection whose session SAP ended (a timeout, a logoff) is
-logged off when a call next takes it, and a new one takes its place in the pool; every other
-pooled connection is logged off exactly once, when the run ends.
+**Sessions by key.** A run's SAP sessions are named by the key of `mcp.call`'s third argument,
+`{ session: n }`; a call that names none runs on key 0. A key is a whole number from 0 to the
+bound minus 1 (`--script-parallel-calls`, `MCP_SCRIPT_PARALLEL_CALLS`, YAML
+`script-runs.parallel-calls`, an embedder's `ScriptRunOwner` `parallelCalls`: a whole number of at
+least 1, default 16, anything else refused at startup; [CLI options](CLI_OPTIONS.md)). Each run has
+its own keys and its own bound, so a server can carry up to 16 runs per long session, each with up
+to N sessions: 16 × N connections at most. A key's connection is opened by the first call that
+names it and lives until the run ends; key 0 is the run's main connection, opened when the run
+starts. The run never uses the long session's connection, and the model's own calls on that
+session stay one at a time. A key whose session SAP ended (a timeout, a logoff) gets a new
+connection on its next call, and only the locks of that session are gone. Every connection is
+logged off exactly once, when the run ends. A key outside the range is refused at once as an
+`isError` result, nothing opened or sent: `the session a script's call names is not one of the
+run's: a session is a whole number from 0 to the run's bound of parallel calls minus 1; nothing was
+sent`. A long read (a listed long tool) in a run runs on its key's connection, in that key's turn.
 
 **Locks belong to their session and stay in the run.** Cross-call locks exist only in the compact
 tools (`HandlerLock`); in the core tools a write locks and unlocks inside one call. A lock needs a
-stateful session, so it belongs to one editor and never leaves the run: lock, change and unlock
-in the same script. From the lock until its unlock, the connection whose session holds it is
-reserved: only calls naming that `lock_handle` run on it, one at a time — a call naming it waits
-while another has it — and no other call takes it, even when it is idle. While reserved it counts
-against the bound, so the script's other calls share the remaining connections; when every
-connection of the bound is reserved, a call naming no lock waits for an unlock (at bound 1, a
-script that awaits such a call between a lock and its unlock waits until it is stopped: unlock
-first, or raise the bound). After the unlock the connection is an ordinary one again. A handle
-the run does not hold is refused at once; a failed lock reaches the script as an `isError` answer. A script
-may leave an object inactive but never locked: at the run's end every lock left is released in
-its own session — after the call still in flight on that session, if any, has settled — before
-that session's logoff. A release that fails (the unlock is refused or it throws) is recorded in
-`cleanup_failures` in fixed words, and the logoff still runs; a lock whose session SAP reports
-gone went with that session and is not recorded. When the
-host's shutdown ends the run, no unlock is sent at all (a release still waiting for its session
-is not sent either): the logoff ends the lock, and the same words are recorded.
+stateful session, so it belongs to one key and never leaves the run: lock, change and unlock in the
+same script. From the lock until its unlock, its key takes only the calls naming that
+`lock_handle` and the calls that change nothing (reads); any other call on that key is refused at
+once, nothing sent. Another key takes any call meanwhile, so a script that wants a parallel write
+puts it on another key. The compact chain on one key, at any bound, completes:
+
+```js
+const lock = await mcp.call('HandlerLock', { /* object, action: 'lock' */ });
+const handle = lock.structuredContent.answer.data.lock_handle;
+await mcp.call('HandlerGet', { /* the same object */ });
+await mcp.call('HandlerUpdate', { /* the object, source */, lock_handle: handle });
+await mcp.call('HandlerLock', { /* the object, action: 'unlock', lock_handle: handle */ });
+```
+
+The refusals, each an `isError` result with fixed words ending in "nothing was sent":
+
+| Call | Words |
+|---|---|
+| any other write, or another lock, on a locked key | `this session holds a lock: until its unlock, it takes only the calls naming that lock_handle and the calls that change nothing; send any other call on another session; nothing was sent` |
+| a handle held by another key | `lock_handle is held by another session of this run: send the call on the session whose HandlerLock issued it; nothing was sent` |
+| a handle the run does not hold (unknown, or another run's) | refused at once, nothing sent |
+
+A failed lock reaches the script as an `isError` answer. A script may leave an object inactive but
+never locked: at the run's end, for each key, the run waits for the call still in flight on that
+key, releases the key's locks in its own session, then logs the connection off. A release that
+fails (the unlock is refused or it throws) is recorded in `cleanup_failures` in fixed words, and
+the logoff still runs; a lock whose session SAP reports gone went with that session and is not
+recorded. When the host's shutdown ends the run, no unlock is sent at all (a release still waiting
+for its session is not sent either): the logoff ends the lock, and the same words are recorded.
 
 **No timeouts, no step limit, no memory limit.** A run ends when its script finishes, when it is
 stopped, or when its session or the server ends:

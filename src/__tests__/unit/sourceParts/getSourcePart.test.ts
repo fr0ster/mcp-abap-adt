@@ -15,6 +15,7 @@ import { describe, it } from 'node:test';
 import type * as z from 'zod';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerEntry, ToolArgs } from '../../../lib/handlers/interfaces';
+import { failedEntry } from '../../../lib/sourceParts/answers';
 import type {
   CodeAnalyzer,
   ExpandedPart,
@@ -739,6 +740,12 @@ describe('GetSourcePart: report event handlers', () => {
       [gap.include, gap.line, gap.name, gap.reason],
       [REPORT, 35, 'ZPROBE_EVT_ABBR_I3', 'sap'],
     );
+    // One rendering of a SAP failure in the text answer: a failed target's.
+    assert.deepStrictEqual(
+      gap.error,
+      failedEntry({ kind: 'sap', error: SAP_ERROR }),
+    );
+    assert.equal(gap.error.kind, 'sap');
     assert.equal(gap.error.message, SAP_ERROR.message);
     const [structured] = structuredData(answer.structured).parts;
     assert.ok(structured?.kind === 'expanded');
@@ -748,6 +755,48 @@ describe('GetSourcePart: report event handlers', () => {
     assert.equal(structuredGap.error.code, SAP_ERROR.adtType);
     assert.equal(structuredGap.error.message, SAP_ERROR.message);
     assert.equal(structuredGap.error.target_index, 0);
+  });
+
+  it("expand refusing the whole call: each crossing target's error, the other target's part kept", async () => {
+    const { analyzer, expanded } = reportAnalyzer(
+      [
+        located(
+          VALUE_REQUEST,
+          17,
+          18,
+          'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A',
+        ),
+        crossing(SELECTION, 31),
+      ],
+      async () => ({
+        kind: 'refusal',
+        refusal: {
+          code: 'include_unknown',
+          message: 'the include is not one of the object',
+          include: I1,
+        },
+      }),
+    );
+    const answer = await callWith(analyzer, {
+      ...REPORT_ARGS,
+      targets: [{ ref: 'r-value' }, { ref: 'r-selection' }],
+    });
+    assert.equal(answer.isError, false);
+    assert.deepStrictEqual(expanded, [[{ ref: 'r-selection' }]]);
+    const [part, refused] = answer.payload.parts;
+    assert.equal(part.kind, 'part');
+    assert.equal(part.header, 'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A');
+    assert.equal(refused.kind, 'refusal');
+    assert.equal(refused.code, 'include_unknown');
+    assert.equal(refused.include, I1);
+    const data = structuredData(answer.structured);
+    assert.deepStrictEqual(
+      data.parts.map((each) => `${each.target_index} ${each.kind}`),
+      ['0 part'],
+    );
+    assert.equal(data.errors.length, 1);
+    assert.equal(data.errors[0]?.code, 'include_unknown');
+    assert.equal(data.errors[0]?.target_index, 1);
   });
 
   it('expand throwing: answered as a thrown part', async () => {

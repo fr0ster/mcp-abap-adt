@@ -31,7 +31,6 @@ import {
   addressFields,
   failedEntry,
   refusalAnswer,
-  sapFields,
 } from '../../../lib/sourceParts/answers';
 import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
@@ -219,6 +218,8 @@ async function withExpansions(
   const reads: TargetRead[] = [...parts];
   for (const [position, [index]] of crossing.entries()) {
     const answer = expanded.kind === 'ok' ? expanded.value[position] : expanded;
+    // The contract answers one entry per target; the check is for
+    // noUncheckedIndexedAccess.
     if (answer === undefined) continue;
     reads[index] =
       answer.kind === 'ok' ? { kind: 'expanded', value: answer.value } : answer;
@@ -259,7 +260,7 @@ function partsAnswer(
         target_index,
       });
       entries.push({
-        ...expandedEntry(expanded, sapFields),
+        ...expandedEntry(expanded, failedEntry),
         address: addressFields(expanded.address),
       });
       continue;

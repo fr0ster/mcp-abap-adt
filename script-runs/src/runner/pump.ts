@@ -31,8 +31,8 @@
  * a call past it waiting in the queue; answers come in any order, each to
  * its own call.
  * `options` is `{ session: n }` (a whole number of at least 0, default 0):
- * the session the call runs on, sent with it. A malformed `options` is
- * answered at once as an `isError` result in fixed words, nothing sent.
+ * the session the call runs on, sent with it. A malformed `options` rejects
+ * with a TypeError in fixed words, nothing sent.
  * `console.log` lines are buffered and travel with the next call and with
  * the end.
  */
@@ -47,7 +47,6 @@ import {
   type ChildToParent,
   isSession,
   type JsonValue,
-  type McpResult,
 } from './wire';
 
 type CallMessage = Extract<ChildToParent, { type: 'call' }>;
@@ -78,8 +77,6 @@ export class ScriptPump {
   private readonly queue: QueuedCall[] = [];
   /** The calls sent and not yet answered, by id. */
   private readonly inFlight = new Map<number, QueuedCall>();
-  /** Promises of refused calls, already settled: disposed once the engine holds them. */
-  private readonly refused: QuickJSHandle[] = [];
   private calls = 0;
   private top: QuickJSHandle | undefined;
   /** The top-level promise was found settled: its value is being read. */
@@ -161,7 +158,6 @@ export class ScriptPump {
     for (const queued of this.queue.splice(0)) queued.deferred.handle.dispose();
     for (const call of this.inFlight.values()) call.deferred.handle.dispose();
     this.inFlight.clear();
-    this.disposeRefused();
     this.top?.dispose();
     this.top = undefined;
     this.realm.dispose();
@@ -237,8 +233,8 @@ export class ScriptPump {
         : toJsonValue(this.realm, args);
     if (!converted.ok) throw new Error(converted.error);
     const session = this.readSession(options);
+    if (session === undefined) throw new Error(CALL_OPTIONS_REFUSAL);
     const deferred = vm.newPromise();
-    if (session === undefined) return this.refuse(deferred);
     this.queue.push({
       name: name.toString(),
       // Args omitted, or `undefined` at the top: a tool called with no
@@ -274,31 +270,6 @@ export class ScriptPump {
     return session;
   }
 
-  /** Settles `deferred` at once with the options refusal, as a tool's failure. */
-  private refuse(deferred: Deferred): QuickJSHandle {
-    const answer: McpResult = {
-      content: [{ type: 'text', text: CALL_OPTIONS_REFUSAL }],
-      isError: true,
-    };
-    const text = this.vm.newString(jsonText(answer));
-    const parsed = this.realm.call('parse', text);
-    text.dispose();
-    if ('thrown' in parsed) {
-      deferred.reject(parsed.thrown);
-      parsed.thrown.dispose();
-    } else {
-      deferred.resolve(parsed.value);
-      parsed.value.dispose();
-    }
-    // Returned to the engine below: disposed once it holds its own.
-    this.refused.push(deferred.handle);
-    return deferred.handle;
-  }
-
-  private disposeRefused(): void {
-    for (const handle of this.refused.splice(0)) handle.dispose();
-  }
-
   /**
    * Drains the pending jobs, sends the next call, and ends the run once the
    * script's work is done. A job's uncatchable exception fails the run;
@@ -327,7 +298,6 @@ export class ScriptPump {
       });
       return;
     }
-    this.disposeRefused();
     this.sendNext();
     if (this.inFlight.size === 0 && this.queue.length === 0) this.settle();
   }

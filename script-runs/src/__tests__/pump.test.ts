@@ -219,9 +219,9 @@ describe("mcp.call's third argument names the session", () => {
     ['a function', '() => 1'],
   ];
   for (const [title, options] of MALFORMED) {
-    it(`${title} is refused in the script as an isError answer; nothing is sent`, async () => {
+    it(`${title} rejects in the script with a TypeError of the fixed words; nothing is sent`, async () => {
       const run = await started(
-        `const r = await mcp.call('A', {}, ${options}); return [r.isError, r.content[0].text];`,
+        `try { await mcp.call('A', {}, ${options}); return 'no refusal'; } catch (e) { return [e instanceof TypeError, e.message]; }`,
         2,
       );
       assert.deepEqual(await run.end, {

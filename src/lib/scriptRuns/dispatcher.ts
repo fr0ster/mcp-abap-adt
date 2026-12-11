@@ -353,16 +353,16 @@ export interface RunSessions {
     signal: AbortSignal,
   ): Promise<RunSessionTurn | { readonly refused: string }>;
   /**
-   * Releases every lock a script left held, each in its own session: the
-   * turn of each session that holds a lock or has a lock-taking call in
-   * flight (`takesLock`; such a call records its lock when it answers) taken
-   * first — after the call in flight on it answers —, under `signal`
-   * (aborted only by the host's shutdown, which cuts the wait too); then its
-   * locks read and released: `false` when any was not released. Every other
-   * session is left to the logoff that follows. Called before the run's
-   * connections are logged off.
+   * Ends every session of the run, each on its own and all at once: a
+   * session that holds no lock and has no lock-taking call in flight
+   * (`takesLock`; such a call records its lock when it answers) is logged
+   * off at once; any other takes its turn first — after the call in flight
+   * on it answers —, under `signal` (aborted only by the host's shutdown,
+   * which cuts the wait too: then nothing is sent), releases its locks in
+   * its own session, then is logged off. `false` when any lock was not
+   * released. Called before the run's other connections are logged off.
    */
-  releaseLocks(signal: AbortSignal): Promise<boolean>;
+  endSessions(signal: AbortSignal): Promise<boolean>;
 }
 
 /**
@@ -521,6 +521,50 @@ export function runSessions(options: {
         },
       };
     });
+  /** The session's connection logged off (an open still in flight ends on arrival: the run is latched). */
+  const logOff = async (entry: SessionEntry) => {
+    const current = entry.connection;
+    if (current !== undefined) await endConnection(current);
+  };
+  /**
+   * One session's end (the cleanup): a session that holds no lock and takes
+   * none is logged off at once, which ends a call still in flight on it (a
+   * call held at SAP included). Any other waits for its turn — after the
+   * call in flight on it answers: no UNLOCK goes into a session while a call
+   * is in flight, and a lock call in flight records its lock only when it
+   * answers —, under `signal` (aborted only by the host's shutdown, which
+   * cuts the wait: then nothing is sent); then its locks are released in it
+   * — a lock whose session SAP ended went with it — and it is logged off.
+   * `false` when any of its locks was not released.
+   */
+  const endSession = async (
+    entry: SessionEntry,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    if (entry.heldLocks.count() === 0 && entry.lockCalls === 0) {
+      await logOff(entry);
+      return true;
+    }
+    let turn = false;
+    try {
+      await turnOf(entry, signal);
+      turn = true;
+    } catch {
+      // Aborted: `releaseHeld` sends nothing under the aborted signal.
+    }
+    try {
+      if (entry.heldLocks.count() === 0) return true;
+      return await runWithRequestSignal(signal, () =>
+        entry.heldLocks.releaseHeld(signal),
+      );
+    } finally {
+      try {
+        await logOff(entry);
+      } finally {
+        if (turn) giveBack(entry);
+      }
+    }
+  };
   return {
     connect: async () => {
       const main = await open();
@@ -545,36 +589,15 @@ export function runSessions(options: {
       }
       return { ...admitted, release: () => place.release() };
     },
-    releaseLocks: async (signal) => {
-      let all = true;
-      for (const entry of [...sessions.values()]) {
-        // Only a session that holds a lock or is taking one waits: no
-        // UNLOCK goes into a session while a call is in flight on it, and
-        // a lock call in flight records its lock only when it answers.
-        // Every other session's call in flight is ended by the logoff that
-        // follows (a call held at SAP included).
-        if (entry.heldLocks.count() === 0 && entry.lockCalls === 0) continue;
-        // The session's turn. Only the host's shutdown cuts the wait; then
-        // nothing is sent, and the session's logoff ends the lock.
-        let turn = false;
-        try {
-          await turnOf(entry, signal);
-          turn = true;
-        } catch {
-          // Aborted: `releaseHeld` sends nothing under the aborted signal.
-        }
-        try {
-          if (entry.heldLocks.count() === 0) continue;
-          // Every session is handled, whatever an earlier one answered.
-          const released = await runWithRequestSignal(signal, () =>
-            entry.heldLocks.releaseHeld(signal),
-          );
-          if (!released) all = false;
-        } finally {
-          if (turn) giveBack(entry);
-        }
-      }
-      return all;
+    endSessions: async (signal) => {
+      // Each session on its own, all at once: one waiting for its turn holds
+      // up no other session's logoff.
+      const ended = await Promise.all(
+        [...sessions.values()].map((entry) =>
+          endSession(entry, signal).catch(() => false),
+        ),
+      );
+      return ended.every((released) => released);
     },
   };
 }
@@ -863,12 +886,12 @@ export function detachedContext(
     },
     // As the run's, in the starting call's request context: a connection
     // an unlock opens is the run's.
-    releaseLocks: (signal) =>
+    endSessions: (signal) =>
       runAsOwner(run, () =>
         snapshot.requestContext === undefined
-          ? sessions.releaseLocks(signal)
+          ? sessions.endSessions(signal)
           : runWithRequestContext(snapshot.requestContext, () =>
-              sessions.releaseLocks(signal),
+              sessions.endSessions(signal),
             ),
       ),
     dispose: () => locks.dispose(),

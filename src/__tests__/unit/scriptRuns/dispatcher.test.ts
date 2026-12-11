@@ -1476,7 +1476,7 @@ describe("a session's turn", () => {
     const { sessions, routed, sent } = await inFlightUnderLock();
     const releases = new AbortController();
     let answer: boolean | undefined;
-    const releasing = sessions.releaseLocks(releases.signal).then((all) => {
+    const releasing = sessions.endSessions(releases.signal).then((all) => {
       answer = all;
     });
     try {
@@ -1497,7 +1497,7 @@ describe("a session's turn", () => {
   it("the host's shutdown cuts the cleanup's wait: nothing is sent, the release is not done", async () => {
     const { sessions, routed, sent } = await inFlightUnderLock();
     const releases = new AbortController();
-    const releasing = sessions.releaseLocks(releases.signal);
+    const releasing = sessions.endSessions(releases.signal);
     try {
       await turns();
       releases.abort();

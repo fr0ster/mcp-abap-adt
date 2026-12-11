@@ -333,9 +333,10 @@ export function exporterRunContext(
         ).catch((thrown: unknown) => plainToolAnswer({ thrown }));
       },
       // As the run's: a connection an unlock opens is the run's. Each
-      // session's locks in its turn, after the call in flight on it.
-      releaseLocks: (signal) =>
-        runAsOwner(run, () => sessions.releaseLocks(signal)),
+      // session ends on its own: one holding or taking a lock releases it in
+      // its turn, after the call in flight on it; any other logs off at once.
+      endSessions: (signal) =>
+        runAsOwner(run, () => sessions.endSessions(signal)),
       dispose: async () => {
         try {
           await locks.dispose();

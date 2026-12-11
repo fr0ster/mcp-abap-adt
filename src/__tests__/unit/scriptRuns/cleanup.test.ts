@@ -42,6 +42,7 @@ import {
   type FakeChild,
   type Stand,
   type StandOptions,
+  settledWithin,
   stand,
   turns,
   until,
@@ -807,4 +808,79 @@ describe("a run's cleanup and the locks it cannot or must release elsewhere", ()
       undefined,
     );
   });
+});
+
+describe("a run's cleanup ends each session on its own", () => {
+  async function answerOf(child: FakeChild, id: number) {
+    const sent = () =>
+      child.sent.find(
+        (message) => message.type === 'answer' && message.id === id,
+      );
+    await until(() => sent() !== undefined);
+    const message = sent();
+    assert.ok(message?.type === 'answer' && 'result' in message);
+    const result = message.result;
+    assert.ok(typeof result === 'object' && result !== null);
+    return result as { isError?: boolean; content: { text: string }[] };
+  }
+
+  /**
+   * A run of bound 2 serving compact's lock tools: session 0 holds a lock
+   * and has a call in flight that ignores the stop (held at SAP); with
+   * `busySecond`, session 1 holds no lock and has such a call too.
+   */
+  async function lockedAndBusy(busySecond: boolean) {
+    const s = stand({
+      parallelCalls: 2,
+      entries: compactModifyEntries(),
+      beforeRequest: async (connection, url) => {
+        if (url.includes('_action=UNLOCK')) {
+          s.events.push(`unlock ${connection.name}`);
+        }
+      },
+    });
+    const { handle, child } = await running(s);
+    child.call(1, 'HandlerLock', {
+      object_type: 'CLASS',
+      object_name: 'ZCL_A',
+    });
+    const locked = await answerOf(child, 1);
+    assert.notEqual(locked.isError, true, locked.content[0]?.text);
+    child.call(2, 'Wait', {}, [], 0);
+    if (busySecond) child.call(3, 'Wait', {}, [], 1);
+    const waits = busySecond ? 2 : 1;
+    await until(
+      () => s.events.filter((event) => event === 'tool Wait').length === waits,
+    );
+    const [first, second] = s.opened;
+    assert.ok(first !== undefined);
+    assert.equal(s.opened.length, busySecond ? 2 : 1);
+    return { s, handle, first, second };
+  }
+
+  it("a stop: the unlocked session is logged off at once, before the locked session's call settles", async () => {
+    const { s, handle, first, second } = await lockedAndBusy(true);
+    assert.ok(second !== undefined);
+    const stopping = s.owner.stop(handle, s.runs, 'stop');
+    try {
+      await until(() => s.events.includes(`logoff ${second.name}`));
+      assert.ok(!s.events.includes('tool Wait answered'));
+      assert.ok(!s.events.includes(`logoff ${first.name}`));
+      assert.ok(!s.events.includes(`unlock ${first.name}`));
+    } finally {
+      s.gate.resolve();
+    }
+    await settledWithin(stopping);
+    const unlock = s.events.indexOf(`unlock ${first.name}`);
+    assert.ok(unlock > s.events.indexOf('tool Wait answered'));
+    assert.ok(unlock < s.events.indexOf(`logoff ${first.name}`));
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+    for (const connection of s.opened) {
+      assert.equal(connection.logoffs, 1, connection.name);
+    }
+  });
+
 });

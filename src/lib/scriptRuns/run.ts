@@ -24,12 +24,13 @@
  * - **Cleanup**, in order: (a) the child confirmed exited — its `exit`
  *   event, after a `SIGKILL` if it is still alive; a kill that fails leaves
  *   it owned (`liveChildren`, killed again at shutdown) and is a cleanup
- *   failure; (a') every lock the script left held released in its own
- *   session (`releaseLocks`): the turn of each session that holds a lock or
- *   is taking one taken first — after the call in flight on it answered —,
- *   a wait only the host's shutdown cuts
- *   (then nothing is sent, the logoff ends the lock); a lock not released is
- *   a cleanup failure; (b) every connection the run owns logged off
+ *   failure; (a') every session of the run ended on its own, all at once
+ *   (`endSessions`): a session that holds no lock and takes none logged off
+ *   at once; each other one's turn taken — after the call in flight on it
+ *   answered —, a wait only the host's shutdown cuts (then nothing is sent,
+ *   the logoff ends the lock), its locks released in it, then logged off; a
+ *   lock not released is a cleanup failure; (b) once every session ended,
+ *   every other connection the run owns logged off
  *   (`closeOwnedConnections(run)`); one whose logoff did not complete stays
  *   owned (`retainUntilLogoffCompleted`) and is a cleanup failure — a logoff
  *   that failed is not sent again: the run's SAP session ends by SAP's own
@@ -173,11 +174,13 @@ export interface RunContext {
     session: number,
   ): Promise<CallAnswer>;
   /**
-   * Releases every lock the script left held, each in its own session,
-   * under `signal` (aborted only by the host's shutdown): `false` when any
-   * was not released. Cleanup asks it before the run's logoffs.
+   * Ends the run's sessions, each on its own: one holding or taking a lock
+   * releases it in its own session after its call in flight, under `signal`
+   * (aborted only by the host's shutdown), then logs off; every other logs
+   * off at once. `false` when any lock was not released. Cleanup asks it
+   * before the run's other logoffs.
    */
-  releaseLocks(signal: AbortSignal): Promise<boolean>;
+  endSessions(signal: AbortSignal): Promise<boolean>;
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
@@ -798,13 +801,14 @@ export class ScriptRun {
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
     await ending;
     // A lock the script left is released in its own session before that
-    // session's logoff: an object may stay inactive, never locked. At the
-    // host's shutdown nothing is sent: the lock is recorded as not
+    // session's logoff: an object may stay inactive, never locked. Each
+    // session ends on its own: one without a lock is logged off at once. At
+    // the host's shutdown nothing is sent: the lock is recorded as not
     // released, and its session's logoff ends it in SAP.
     let released = true;
     try {
       released =
-        (await this.context?.releaseLocks(this.releases.signal)) ?? true;
+        (await this.context?.endSessions(this.releases.signal)) ?? true;
     } catch {
       released = false;
     }

@@ -1,0 +1,448 @@
+/**
+ * The one access decision (spec §5): what the model sees and what a script
+ * may call. The precedence table of §5.2 row by row, the script-run tools
+ * beside a script-only list (§5.4), the tools no script may call, the model
+ * ceiling (§5.3), script-only by value and on the derived routes, and the
+ * identity when nothing is configured.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import * as z from 'zod';
+import { compactToolSet } from '../../../../compact/src/launcher';
+import {
+  type AllowedEntry,
+  type DeniedActions,
+  parseAllowedEntry,
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+  type ToolActionPolicy,
+} from '../../../lib/access/deniedActions';
+import {
+  SCRIPT_MODEL_CEILING,
+  type ToolAccess,
+  toolAccess,
+} from '../../../lib/access/toolAccess';
+import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
+import {
+  defineTool,
+  type HandlerEntry,
+  type IHandlerGroup,
+  schemaOn,
+} from '../../../lib/handlers/interfaces';
+import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+import {
+  excludedFromScripts,
+  scriptEligible,
+} from '../../../lib/scriptRuns/eligibility';
+import { declareSystemKind } from '../../../lib/systemKind';
+import { fullToolSet } from '../../../lib/toolSet';
+import { parityConnection, silentLogger } from '../../helpers/lowToCompact';
+
+/** A plain tool named `name`. */
+function plain(name: string): HandlerEntry {
+  return defineTool(
+    { name, description: name, inputSchema: z.object({}) },
+    async () => ({ content: [{ type: 'text' as const, text: name }] }),
+  );
+}
+
+class Fixture extends BaseHandlerGroup {
+  protected groupName = 'fixture';
+  private readonly entries: readonly HandlerEntry[];
+  constructor(entries: readonly HandlerEntry[]) {
+    super(noConnectionContext());
+    this.entries = entries;
+  }
+  getHandlers(): HandlerEntry[] {
+    return [...this.entries];
+  }
+}
+
+const compactGroups = (): IHandlerGroup[] =>
+  compactToolSet.groups(noConnectionContext(), 'stdio', { dataTools: true });
+
+const fullGroups = (): IHandlerGroup[] =>
+  fullToolSet.groups(noConnectionContext(), 'stdio', { dataTools: true });
+
+function entryIn(
+  groups: readonly IHandlerGroup[],
+  name: string,
+): HandlerEntry | undefined {
+  return groups
+    .flatMap((group) => group.getHandlers())
+    .find((entry) => entry.toolDefinition.name === name);
+}
+
+function entryOf(groups: readonly IHandlerGroup[], name: string): HandlerEntry {
+  const entry = entryIn(groups, name);
+  if (entry === undefined) throw new Error(`no tool ${name}`);
+  return entry;
+}
+
+const namesOf = (groups: readonly IHandlerGroup[]): string[] =>
+  groups.flatMap((group) =>
+    group.getHandlers().map((entry) => entry.toolDefinition.name),
+  );
+
+/** The fixture: two plain tools, compact's HandlerGet, a session tool. */
+function fixture(...more: readonly HandlerEntry[]): IHandlerGroup[] {
+  return [
+    new Fixture([
+      plain('GetClass'),
+      plain('GetProgram'),
+      entryOf(compactGroups(), 'HandlerGet'),
+      ...excludedFromScripts('session', [plain('SessionTool')]),
+      ...more,
+    ]),
+  ];
+}
+
+interface Lists {
+  readonly allow?: readonly string[];
+  readonly scriptOnly?: readonly string[];
+  readonly deny?: readonly string[];
+  readonly defaultAction?: 'allow' | 'deny';
+  readonly modelCeiling?: ReadonlySet<string>;
+}
+
+function accessOf(lists: Lists): ToolAccess {
+  const denied: DeniedActions = (lists.deny ?? []).map((entry) =>
+    parseDeniedEntry(entry, 'deny'),
+  );
+  const allowed: AllowedEntry[] | undefined = lists.allow?.map((entry) =>
+    parseAllowedEntry(entry, 'allow'),
+  );
+  const scriptOnly = lists.scriptOnly?.map((entry) =>
+    parseScriptOnlyEntry(entry, 'script-only'),
+  );
+  const policy: ToolActionPolicy = {
+    ...(allowed === undefined ? {} : { allowedActions: allowed }),
+    ...(lists.defaultAction === undefined
+      ? {}
+      : { defaultAction: lists.defaultAction }),
+    ...(scriptOnly === undefined ? {} : { scriptOnlyActions: scriptOnly }),
+  };
+  return toolAccess(
+    denied,
+    policy,
+    lists.modelCeiling === undefined
+      ? {}
+      : { modelCeiling: lists.modelCeiling },
+  );
+}
+
+describe('toolAccess', () => {
+  it('the precedence table', () => {
+    const X = 'GetClass';
+    const other = 'GetProgram';
+    /** Row, lists, model, script (spec §5.2 rows 1–15). */
+    const ROWS: readonly [number, Lists, boolean, boolean][] = [
+      [1, {}, true, true],
+      [2, { scriptOnly: [X] }, false, true],
+      [3, { deny: [X] }, false, false],
+      [4, { scriptOnly: [X], deny: [X] }, false, true],
+      [5, { allow: [X] }, true, true],
+      [6, { allow: [X], scriptOnly: [X] }, true, true],
+      [7, { allow: [X], deny: [X] }, true, true],
+      [8, { allow: [X], scriptOnly: [X], deny: [X] }, true, true],
+      [9, { allow: [other] }, false, false],
+      [10, { allow: [other], scriptOnly: [X] }, false, true],
+      [11, { allow: [other], deny: [X] }, false, false],
+      [12, { allow: [other], scriptOnly: [X], deny: [X] }, false, true],
+      [13, { allow: [other], defaultAction: 'allow' }, true, true],
+      [14, { defaultAction: 'deny' }, false, false],
+      [15, { defaultAction: 'deny', scriptOnly: [X] }, false, true],
+    ];
+    // Every row is checked; the failures name each row that went wrong.
+    const wrong: string[] = [];
+    for (const [row, lists, model, script] of ROWS) {
+      const access = accessOf(lists);
+      const groups = fixture();
+      const check = (what: string, seen: boolean, expected: boolean) => {
+        if (seen !== expected) wrong.push(`row ${row}: ${what}`);
+      };
+      check('may model', access.may('model', X), model);
+      check('may script', access.may('script', X), script);
+      check('forModel', namesOf(access.forModel(groups)).includes(X), model);
+      check(
+        'forScripts',
+        namesOf(access.forScripts(groups)).includes(X),
+        script,
+      );
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  it('a script-only pattern skips the script-run tools', () => {
+    const groups = fixture(plain('RunScript'), plain('HandlerScriptRun'));
+    const access = accessOf({ scriptOnly: ['*'] });
+    const model = namesOf(access.forModel(groups));
+    assert.ok(model.includes('RunScript'));
+    assert.ok(model.includes('HandlerScriptRun'));
+    assert.equal(model.includes('GetClass'), false);
+  });
+
+  it('only an exact deny or a stated default closes a script-run tool', () => {
+    const groups = [new Fixture([plain('RunScript'), plain('GetClass')])];
+    const CASES: readonly [string, Lists, boolean][] = [
+      ['deny *', { scriptOnly: ['GetClass'], deny: ['*'] }, true],
+      ['deny Run*', { scriptOnly: ['GetClass'], deny: ['Run*'] }, true],
+      [
+        'an allowlist without it',
+        { scriptOnly: ['GetClass'], allow: ['GetProgram'] },
+        true,
+      ],
+      [
+        'a stated default-action deny',
+        { scriptOnly: ['GetClass'], defaultAction: 'deny' },
+        false,
+      ],
+      [
+        'a stated default-action deny, allowed by name',
+        {
+          scriptOnly: ['GetClass'],
+          defaultAction: 'deny',
+          allow: ['RunScript'],
+        },
+        true,
+      ],
+      [
+        'an exact deny',
+        { scriptOnly: ['GetClass'], deny: ['RunScript'] },
+        false,
+      ],
+      ['no script-only list, deny *', { deny: ['*'] }, false],
+    ];
+    const wrong: string[] = [];
+    for (const [name, lists, open] of CASES) {
+      const access = accessOf(lists);
+      if (access.may('model', 'RunScript') !== open) wrong.push(`${name}: may`);
+      if (namesOf(access.forModel(groups)).includes('RunScript') !== open) {
+        wrong.push(`${name}: forModel`);
+      }
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  it('a tool no script may call is closed for everyone', () => {
+    const groups = fixture();
+    /** Whether a script may call `name`: the script view and eligibility. */
+    const scriptCalls = (access: ToolAccess, name: string) => {
+      const entry = entryIn(access.forScripts(groups), name);
+      return entry !== undefined && scriptEligible(entry);
+    };
+    // Row 20: closed for everyone, and counted; GetProgram is eligible.
+    const row20 = accessOf({ scriptOnly: ['SessionTool', 'GetProgram'] });
+    assert.equal(row20.may('model', 'SessionTool'), false);
+    assert.equal(
+      namesOf(row20.forModel(groups)).includes('SessionTool'),
+      false,
+    );
+    assert.equal(scriptCalls(row20, 'SessionTool'), false);
+    assert.equal(scriptCalls(row20, 'GetProgram'), true);
+    assert.equal(row20.closedForEveryone(groups), 1);
+    // Row 21: an exact allow opens it to the model.
+    const row21 = accessOf({
+      allow: ['SessionTool'],
+      scriptOnly: ['SessionTool'],
+    });
+    assert.equal(row21.may('model', 'SessionTool'), true);
+    assert.ok(namesOf(row21.forModel(groups)).includes('SessionTool'));
+    assert.equal(scriptCalls(row21, 'SessionTool'), false);
+    assert.equal(row21.closedForEveryone(groups), 0);
+  });
+
+  it('the model ceiling', () => {
+    const groups = fixture(plain('ReadResource'));
+    const modelCeiling = new Set(['ReadResource']);
+    const denyAll = accessOf({ deny: ['*'], modelCeiling });
+    assert.deepEqual(namesOf(denyAll.forModel(groups)), ['ReadResource']);
+    assert.deepEqual(namesOf(denyAll.forScripts(groups)), []);
+    assert.equal(denyAll.may('model', 'ReadResource'), true);
+    assert.equal(denyAll.may('script', 'ReadResource'), false);
+    const allowOne = accessOf({ allow: ['GetClass'], modelCeiling });
+    assert.deepEqual(namesOf(allowOne.forModel(groups)), ['ReadResource']);
+    assert.deepEqual(namesOf(allowOne.forScripts(groups)), ['GetClass']);
+    assert.equal(allowOne.may('model', 'GetClass'), false);
+    assert.equal(allowOne.may('script', 'GetClass'), true);
+  });
+
+  it('SCRIPT_MODEL_CEILING', () => {
+    assert.deepEqual(
+      [...SCRIPT_MODEL_CEILING].sort(),
+      [
+        'RunScript',
+        'StopScript',
+        'GetScriptRun',
+        'HandlerScriptRun',
+        'HandlerScriptStop',
+        'HandlerScriptGet',
+        'ListResources',
+        'ReadResource',
+        'WriteResource',
+        'WriteScript',
+        'DiscardResource',
+      ].sort(),
+    );
+  });
+
+  it('script-only by value', () => {
+    const groups = fixture();
+    /** Whether the schema takes `objectType` (the type's own fields aside). */
+    const parses = (entry: HandlerEntry, objectType: string) =>
+      !(
+        schemaOn(entry.toolDefinition, 'onprem')
+          .safeParse({ object_type: objectType, object_name: 'Z_A' })
+          .error?.issues.some((issue) => issue.path[0] === 'object_type') ??
+        false
+      );
+    const access = accessOf({ scriptOnly: ['HandlerGet.CLASS'] });
+    const model = entryOf(access.forModel(groups), 'HandlerGet');
+    const script = entryOf(access.forScripts(groups), 'HandlerGet');
+    assert.equal(parses(model, 'CLASS'), false);
+    assert.equal(parses(model, 'INTERFACE'), true);
+    assert.equal(parses(script, 'CLASS'), true);
+    const denyAll = accessOf({ scriptOnly: ['HandlerGet.CLASS'], deny: ['*'] });
+    const narrowed = entryOf(denyAll.forScripts(groups), 'HandlerGet');
+    assert.equal(parses(narrowed, 'CLASS'), true);
+    assert.equal(parses(narrowed, 'INTERFACE'), false);
+    assert.equal(entryIn(denyAll.forModel(groups), 'HandlerGet'), undefined);
+  });
+
+  it('HandlerLock unlock script-only', () => {
+    const groups = compactGroups();
+    const access = accessOf({
+      deny: ['HandlerLock'],
+      scriptOnly: ['HandlerLock.unlock'],
+    });
+    const lock = entryOf(access.forScripts(groups), 'HandlerLock');
+    const parses = (args: Record<string, unknown>) =>
+      schemaOn(lock.toolDefinition, 'onprem').safeParse(args).success;
+    assert.equal(
+      parses({
+        action: 'unlock',
+        object_type: 'CLASS',
+        object_name: 'ZCL_A',
+        lock_handle: 'H',
+      }),
+      true,
+    );
+    assert.equal(
+      parses({ action: 'lock', object_type: 'CLASS', object_name: 'ZCL_A' }),
+      false,
+    );
+    assert.equal(entryIn(access.forModel(groups), 'HandlerLock'), undefined);
+  });
+
+  describe('derived routes per view', () => {
+    it('script-only HandlerGet: HandlerGetPartial out of the model, in the scripts', () => {
+      const groups = compactGroups();
+      const access = accessOf({ scriptOnly: ['HandlerGet'] });
+      assert.equal(
+        entryIn(access.forModel(groups), 'HandlerGetPartial'),
+        undefined,
+      );
+      assert.ok(entryIn(access.forScripts(groups), 'HandlerGetPartial'));
+    });
+
+    it('deny HandlerGet plus script-only HandlerGet: scripts get HandlerGet, not HandlerGetPartial', () => {
+      const groups = compactGroups();
+      const access = accessOf({
+        deny: ['HandlerGet'],
+        scriptOnly: ['HandlerGet'],
+      });
+      const scripts = access.forScripts(groups);
+      assert.ok(entryIn(scripts, 'HandlerGet'));
+      assert.equal(entryIn(scripts, 'HandlerGetPartial'), undefined);
+    });
+
+    it("script-only UpdateClass closes UpdateSourcePart's class rows for the model only", async () => {
+      const groups = fullGroups();
+      const access = accessOf({ scriptOnly: ['UpdateClass'] });
+      const codeOf = async (entry: HandlerEntry): Promise<unknown> => {
+        const connection = parityConnection();
+        declareSystemKind(connection, 'onprem');
+        const answer = await entry.call(
+          { connection, logger: silentLogger },
+          {
+            source_hash: 'h',
+            edits: [],
+            object_type: 'CLAS/OC',
+            object_name: 'ZCL_A',
+            include: '/sap/bc/adt/oo/classes/zcl_a/source/main',
+          },
+        );
+        assert.equal(connection.requests.length, 0);
+        const first = answer.content?.[0];
+        const text =
+          first !== undefined && 'text' in first ? String(first.text) : '';
+        return JSON.parse(text).code;
+      };
+      assert.equal(
+        await codeOf(entryOf(access.forModel(groups), 'UpdateSourcePart')),
+        'include_denied',
+      );
+      assert.equal(
+        await codeOf(entryOf(access.forScripts(groups), 'UpdateSourcePart')),
+        'edits_empty',
+      );
+    });
+  });
+
+  describe('the identity returns', () => {
+    it('no lists: the same group objects in both views', () => {
+      const groups = fixture();
+      const access = accessOf({});
+      const model = access.forModel(groups);
+      const scripts = access.forScripts(groups);
+      assert.equal(model.length, groups.length);
+      assert.equal(scripts.length, groups.length);
+      groups.forEach((group, i) => {
+        assert.equal(model[i], group);
+        assert.equal(scripts[i], group);
+      });
+    });
+
+    it('script-only alone: the scripts get the input groups as they are', () => {
+      const groups = fixture();
+      const scripts = accessOf({ scriptOnly: ['GetClass'] }).forScripts(groups);
+      assert.equal(scripts.length, groups.length);
+      groups.forEach((group, i) => {
+        assert.equal(scripts[i], group);
+      });
+    });
+
+    it('hasScriptView: a script-only list or a ceiling', () => {
+      assert.equal(accessOf({}).hasScriptView(), false);
+      assert.equal(accessOf({ deny: ['GetClass'] }).hasScriptView(), false);
+      assert.equal(accessOf({ scriptOnly: [] }).hasScriptView(), false);
+      assert.equal(
+        accessOf({ scriptOnly: ['GetClass'] }).hasScriptView(),
+        true,
+      );
+      assert.equal(
+        accessOf({ modelCeiling: SCRIPT_MODEL_CEILING }).hasScriptView(),
+        true,
+      );
+    });
+  });
+
+  it('may answers by value', () => {
+    const access = accessOf({ scriptOnly: ['HandlerGet.CLASS'] });
+    assert.equal(access.may('script', 'HandlerGet', 'CLASS'), true);
+    assert.equal(access.may('model', 'HandlerGet', 'CLASS'), false);
+    assert.equal(access.may('model', 'HandlerGet', 'INTERFACE'), true);
+    assert.equal(access.may('model', 'HandlerGet'), true);
+  });
+
+  it('unmatched names both lists', () => {
+    const access = accessOf({
+      deny: ['DebugStep', 'GetClass'],
+      scriptOnly: ['GetFoo', 'GetProgram'],
+    });
+    assert.deepEqual(access.unmatched(fixture()), {
+      denied: ['DebugStep'],
+      scriptOnly: ['GetFoo'],
+    });
+  });
+});

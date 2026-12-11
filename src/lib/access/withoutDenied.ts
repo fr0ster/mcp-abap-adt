@@ -20,6 +20,7 @@ import {
   type ToolDefinition,
   type VariantToolDefinition,
 } from '../handlers/interfaces.js';
+import { isScriptRunTool } from '../scriptRuns/tools.js';
 import { isCompactOutputSchema } from '../structuredAnswers/compact';
 import {
   type DeniedActions,
@@ -31,6 +32,7 @@ import {
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
 import { NARROWINGS, type Narrowing } from './narrowing.js';
 import { closedRows, withClosedRows } from './partialUpdateRows.js';
+import { toolAccess } from './toolAccess.js';
 
 const VARIANTS: readonly ProjectionVariant[] = ['onprem', 'cloud'];
 
@@ -352,37 +354,109 @@ function narrowed(
   };
 }
 
-/** One group's entries with the deny list applied; `undefined`: unchanged. */
+/**
+ * One view's inputs (spec §5.1): the model's or a script's. Built by
+ * `toolAccess`; `narrowedEntries` and `opens` read nothing else.
+ */
+export interface ViewRules {
+  /** The view's denials; the derived ones (unlock, partial routes, rows) come from it. */
+  readonly denied: DeniedActions;
+  /** `Tool` / `Prefix*` / `*` entries that keep a tool whole, beating every denial. */
+  readonly whole: DeniedActions;
+  /** `Tool.value` / `Tool.prefix*` entries that open a value. */
+  readonly allowedValues: DeniedActions;
+  /** What nothing names: `default-action`, else `deny` with an allowlist, else `allow`. */
+  readonly defaultAllowed: boolean;
+  /** Whether `default-action: deny` is stated, not implied by an allowlist. */
+  readonly defaultDenyStated: boolean;
+  /**
+   * The model view beside a script-only list (spec §5.4): a script-run tool
+   * is closed only by an exact, value-less deny entry or a stated
+   * `default-action: deny`. Always `false` in the script view.
+   */
+  readonly scriptOnlyGiven: boolean;
+}
+
+/** `denied` with the denials it carries onto the derived routes. */
+function withDerived(denied: DeniedActions): DeniedActions {
+  return [
+    ...withUnlockAction(denied),
+    ...partialReadDenials(denied),
+    ...partialUpdateDenials(denied),
+  ];
+}
+
+/** Whether a `whole` entry keeps the tool `name` whole. */
+function keptWhole(rules: ViewRules, name: string): boolean {
+  return rules.whole.some((entry) => deniesTool(entry, name));
+}
+
+/**
+ * Whether the script-run tool `name` is closed in the model view beside a
+ * script-only list: by an exact, value-less deny entry or a stated
+ * `default-action: deny`; a pattern and an allowlist's implicit default
+ * skip it (spec §5.4).
+ */
+function scriptRunClosed(rules: ViewRules, name: string): boolean {
+  return (
+    rules.defaultDenyStated ||
+    rules.denied.some(
+      (entry) =>
+        !entry.toolIsPrefix && entry.value === undefined && entry.tool === name,
+    )
+  );
+}
+
+/** Whether the special rule of the script-run tools decides `name`. */
+function byScriptRunRule(rules: ViewRules, name: string): boolean {
+  return rules.scriptOnlyGiven && isScriptRunTool(name);
+}
+
+/**
+ * Whether `rules` open the tool `name` (with `value`, that value of it), by
+ * the rule `narrowedEntries` applies.
+ */
+export function opens(rules: ViewRules, name: string, value?: string): boolean {
+  if (keptWhole(rules, name)) return true;
+  if (byScriptRunRule(rules, name)) return !scriptRunClosed(rules, name);
+  const denied = withDerived(rules.denied);
+  const selection: Selection = {
+    fallback:
+      rules.defaultAllowed && !denied.some((each) => deniesTool(each, name)),
+    denied: valueEntries(denied, name),
+    allowed: valueEntries(rules.allowedValues, name),
+  };
+  if (value !== undefined) return allows(selection, value);
+  return (
+    selection.fallback || (NARROWINGS.has(name) && selection.allowed.length > 0)
+  );
+}
+
+/** One group's entries with a view's rules applied; `undefined`: unchanged. */
 function narrowedEntries(
   entries: readonly HandlerEntry[],
-  deniedActions: DeniedActions,
-  policy: ToolActionPolicy,
+  rules: ViewRules,
 ): HandlerEntry[] | undefined {
-  const denied = [
-    ...withUnlockAction(deniedActions),
-    ...partialReadDenials(deniedActions),
-    ...partialUpdateDenials(deniedActions),
-  ];
+  const denied = withDerived(rules.denied);
   // The full set's Update<Type> denials close UpdateSourcePart's rows.
-  const closed = closedRows(deniedActions);
-  const allowedActions = (policy.allowedActions ?? []).filter(
-    (entry) => !entry.toolIsPrefix && !entry.valueIsPrefix,
-  );
-  const defaultAllowed =
-    (policy.defaultAction ??
-      (policy.allowedActions === undefined ? 'allow' : 'deny')) === 'allow';
+  const closed = closedRows(rules.denied);
   let changed = false;
   const out: HandlerEntry[] = [];
   for (const entry of entries) {
     const name = entry.toolDefinition.name;
-    if (allowedActions.some((each) => deniesTool(each, name))) {
+    if (keptWhole(rules, name)) {
       out.push(entry);
       continue;
     }
+    if (byScriptRunRule(rules, name)) {
+      if (scriptRunClosed(rules, name)) changed = true;
+      else out.push(entry);
+      continue;
+    }
     const fallback =
-      defaultAllowed && !denied.some((each) => deniesTool(each, name));
+      rules.defaultAllowed && !denied.some((each) => deniesTool(each, name));
     const narrowing = NARROWINGS.get(name);
-    const allowedValues = valueEntries(allowedActions, name);
+    const allowedValues = valueEntries(rules.allowedValues, name);
     if (!fallback && (narrowing === undefined || allowedValues.length === 0)) {
       changed = true;
       continue;
@@ -409,7 +483,10 @@ function narrowedEntries(
   return changed ? out : undefined;
 }
 
-/** The deny list applied to `groups`, each group keeping its class. */
+/**
+ * The deny list applied to `groups`, each group keeping its class: the
+ * model's view (`toolAccess(denied, policy).forModel(groups)`).
+ */
 export function withoutDenied(
   groups: readonly BaseHandlerGroup[],
   denied: DeniedActions,
@@ -425,17 +502,20 @@ export function withoutDenied(
   denied: DeniedActions,
   policy: ToolActionPolicy = {},
 ): IHandlerGroup[] {
-  if (
-    denied.length === 0 &&
-    policy.allowedActions === undefined &&
-    policy.defaultAction !== 'deny'
-  )
-    return [...groups];
+  return toolAccess(denied, policy).forModel(groups);
+}
+
+/**
+ * `groups` with `rules` applied to each `BaseHandlerGroup`; a group that is
+ * not one is an embedder's own, its tools its own.
+ */
+export function underRules(
+  groups: readonly IHandlerGroup[],
+  rules: ViewRules,
+): IHandlerGroup[] {
   return groups.map((group) => {
-    // A group that is not a BaseHandlerGroup is an embedder's own: its
-    // tools are its own.
     if (!(group instanceof BaseHandlerGroup)) return group;
-    const entries = narrowedEntries(group.getHandlers(), denied, policy);
+    const entries = narrowedEntries(group.getHandlers(), rules);
     return entries === undefined
       ? group
       : new NarrowedHandlerGroup(group, entries);

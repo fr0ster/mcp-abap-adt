@@ -59,6 +59,7 @@ import {
 import { isJsonObject, type JsonValue } from '../json';
 import { runLongCall } from '../longCall';
 import { isLongRead, isLongTool } from '../longTools';
+import { runAsOwner } from '../ownedConnections';
 import {
   currentRequestSignal,
   runWithRequestSignal,
@@ -212,7 +213,7 @@ export interface ExporterRunInput {
  */
 export function exporterRunContext(
   input: ExporterRunInput,
-): (run: object) => RunContext {
+): (run: object, parallelCalls: number) => RunContext {
   const { scripted, exporter } = input;
   const entries = new Map<string, RunEntry>();
   /** Each tool's own declaration of the lock handle a call names. */
@@ -224,7 +225,7 @@ export function exporterRunContext(
     });
     heldLockOf.set(name, tool.entry.heldLockOf);
   }
-  return (run) => {
+  return (run, parallelCalls) => {
     const source = runConnectionSource(
       run,
       input.runConnections.from,
@@ -239,6 +240,7 @@ export function exporterRunContext(
         return opened;
       },
       runState: locks,
+      parallelCalls,
       systemType: exporter.systemType,
       kindRequired: false,
     });
@@ -343,7 +345,9 @@ export function exporterRunContext(
             (own) => runWithRequestSignal(own, () => front(name, args, own)),
           )
         ).catch((thrown: unknown) => plainToolAnswer({ thrown })),
-      releaseLocks: (signal) => locks.releaseLocks(signal),
+      // As the run's: a connection an unlock opens is the run's.
+      releaseLocks: (signal) =>
+        runAsOwner(run, () => locks.releaseLocks(signal)),
       dispose: async () => {
         try {
           await locks.dispose();

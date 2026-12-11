@@ -70,11 +70,14 @@ function sourced(
   s: Stand,
   from: IAbapConnection,
   factory: RunConnectionFactory,
-): { context: (run: object) => RunContext; userReads: () => number } {
+): {
+  context: (run: object, parallelCalls: number) => RunContext;
+  userReads: () => number;
+} {
   let reads = 0;
   return {
     userReads: () => reads,
-    context: (run) => {
+    context: (run, parallelCalls) => {
       const source = runConnectionSource(run, from, factory, noopLogger);
       return detachedContext(
         {
@@ -90,6 +93,7 @@ function sourced(
           },
         },
         run,
+        parallelCalls,
       ).context;
     },
   };

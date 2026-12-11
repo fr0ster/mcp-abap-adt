@@ -227,7 +227,11 @@ export async function startScriptRun(
       return fail(SCRIPT_CONTEXT_UNAVAILABLE_WORDS);
     }
   } else {
-    context = detachedContext(input.snapshot, started).context;
+    context = detachedContext(
+      input.snapshot,
+      started,
+      started.parallelCalls,
+    ).context;
   }
   started.attach(context);
   let connection: Awaited<ReturnType<typeof context.connect>>;

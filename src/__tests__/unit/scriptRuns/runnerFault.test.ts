@@ -112,7 +112,7 @@ describe("a runner fault's cause", () => {
       runs: s.runs,
       script: 'return 1',
       context: (run): RunContext => ({
-        ...detachedContext(snapshot, run).context,
+        ...detachedContext(snapshot, run, 1).context,
         logger: undefined,
       }),
     });

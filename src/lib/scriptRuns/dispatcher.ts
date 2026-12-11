@@ -314,6 +314,8 @@ export interface RunConnectionPool {
 export function runConnectionPool(options: {
   readonly open: () => Promise<IAbapConnection>;
   readonly runState: RunState;
+  /** The run's bound of calls in flight: the most connections it opens. */
+  readonly parallelCalls: number;
   readonly systemType: SapEnvironment | undefined;
   readonly kindRequired: boolean;
 }): RunConnectionPool {
@@ -355,15 +357,23 @@ export function runConnectionPool(options: {
       signal.addEventListener('abort', onAbort, { once: true });
     });
   };
-  /** An idle connection, one holding no lock first; else a new one. */
+  /**
+   * For a call under no lock handle: an idle connection holding no lock;
+   * else a new one, within the bound; only at the bound, an idle one that
+   * holds a lock — so a locked session waits for its own calls first.
+   */
   const anyIdle = async (): Promise<PooledConnection> => {
-    const idle =
-      pool.find((entry) => !entry.busy && entry.heldLocks.count() === 0) ??
-      pool.find((entry) => !entry.busy);
-    if (idle !== undefined) {
-      idle.busy = true;
-      return idle;
-    }
+    const taken = (entry: PooledConnection) => {
+      entry.busy = true;
+      return entry;
+    };
+    const free = pool.find(
+      (entry) => !entry.busy && entry.heldLocks.count() === 0,
+    );
+    if (free !== undefined) return taken(free);
+    if (pool.length < options.parallelCalls) return pooled(await open(), true);
+    const locked = pool.find((entry) => !entry.busy);
+    if (locked !== undefined) return taken(locked);
     return pooled(await open(), true);
   };
   return {
@@ -385,13 +395,17 @@ export function runConnectionPool(options: {
           routed !== undefined ? turnOf(routed, signal) : anyIdle()
         ).then((entry) => {
           if (returned) {
-            // The call answered while its lease was pending.
+            // The call answered while its lease was pending: the
+            // connection goes back at once, and the late take is refused.
             giveBack(entry);
             throw new RequestAbortedError();
           }
           leased = entry;
           return entry;
         });
+        // Its refusal reaches every take that waits on it; one that nobody
+        // waits on any more (the call answered) is not left unhandled.
+        leasing.catch(() => undefined);
         return leasing;
       };
       return {
@@ -468,7 +482,8 @@ export function trackRunCall<T>(
 
 /** A run's detached context: its call site and what its run does with it. */
 export interface DetachedRun {
-  readonly site: CallSite;
+  /** A call site for one direct call, as each of the run's calls gets one. */
+  callSite(): CallSite;
   readonly context: RunContext;
 }
 
@@ -493,6 +508,7 @@ export interface DetachedFront {
 export function detachedContext(
   snapshot: ScriptRunSnapshot,
   run: object,
+  parallelCalls: number,
   front?: DetachedFront | undefined,
 ): DetachedRun {
   const locks = runState();
@@ -500,6 +516,7 @@ export function detachedContext(
   const pool = runConnectionPool({
     open: () => runAsOwner(run, () => snapshot.openConnection()),
     runState: locks,
+    parallelCalls,
     systemType: snapshot.systemType,
     kindRequired: true,
   });
@@ -639,7 +656,6 @@ export function detachedContext(
       },
     };
   };
-  const site = siteFor(undefined, undefined);
   /** The lock handle a call names, read by its tool's own declaration. */
   const lockHandleOf = (name: string, args: JsonValue) => {
     const heldLockOf = snapshot.tools.get(name)?.entry.heldLockOf;
@@ -666,9 +682,18 @@ export function detachedContext(
         { notOfferedWords: true },
       ).catch((thrown: unknown) => refusalAnswer(thrown));
     },
-    releaseLocks: (signal) => locks.releaseLocks(signal),
+    // As the run's, in the starting call's request context: a connection
+    // an unlock opens is the run's.
+    releaseLocks: (signal) =>
+      runAsOwner(run, () =>
+        snapshot.requestContext === undefined
+          ? locks.releaseLocks(signal)
+          : runWithRequestContext(snapshot.requestContext, () =>
+              locks.releaseLocks(signal),
+            ),
+      ),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
   };
-  return { site, context };
+  return { callSite: () => siteFor(undefined, undefined), context };
 }

@@ -34,9 +34,12 @@ import { defineTool } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { endConnection } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import { RequestAbortedError } from '../../../lib/requestSignal';
 import {
   detachedContext,
   dispatchScriptCall,
+  runConnectionPool,
+  runState,
 } from '../../../lib/scriptRuns/dispatcher';
 import {
   scriptArgumentWords,
@@ -55,6 +58,7 @@ import {
   deferred,
   type FakeChild,
   type FakeConnection,
+  fakeConnection as fakeConnectionFor,
   fakeRunner,
   RecordingStore,
   type Seen,
@@ -151,7 +155,7 @@ describe("a script run's call site", () => {
     const w = world();
     const { snapshot } = await snapshotOf(w);
     const run = {};
-    const { site } = detachedContext(snapshot, run);
+    const site = detachedContext(snapshot, run, 1).callSite();
     const theirs = w.instance.site();
     // The admission snapshot's values are the server's start's, equal by
     // design (spec §5.3): the logger, the access-check strategy, the
@@ -192,7 +196,7 @@ describe("a script run's call site", () => {
   it('holds its own HeldLocks (not routed by state_handle) and a state with no idle bound', async () => {
     const w = world();
     const { snapshot } = await snapshotOf(w);
-    const { site } = detachedContext(snapshot, {});
+    const site = detachedContext(snapshot, {}, 1).callSite();
     assert.ok(site.heldLocks instanceof HeldLocks);
     assert.equal(site.heldLocks.routedByStateHandle, false);
     assert.equal(site.state.idleMinutes, NO_IDLE_BOUND);
@@ -203,7 +207,7 @@ describe("a script's call", () => {
   it('refuses a tool a script may not call, running nothing', async () => {
     const w = world();
     const { snapshot } = await snapshotOf(w);
-    const { site } = detachedContext(snapshot, {});
+    const site = detachedContext(snapshot, {}, 1).callSite();
     const answer = await dispatchScriptCall(site, 'Session', {});
     assert.equal(answer.isError, true);
     assert.ok(textOf(answer).includes(scriptExcludedWords('Session')));
@@ -213,7 +217,7 @@ describe("a script's call", () => {
     it(`refuses a ${argument} argument, running nothing`, async () => {
       const w = world();
       const { snapshot } = await snapshotOf(w);
-      const { site } = detachedContext(snapshot, {});
+      const site = detachedContext(snapshot, {}, 1).callSite();
       const answer = await dispatchScriptCall(site, 'Echo', {
         text: 'x',
         [argument]: argument === 'background' ? false : 'H',
@@ -227,7 +231,8 @@ describe("a script's call", () => {
   it('runs a listed long tool in the call, on a connection of its own', async () => {
     const w = world();
     const { snapshot } = await snapshotOf(w);
-    const { site, context } = detachedContext(snapshot, {});
+    const { callSite, context } = detachedContext(snapshot, {}, 1);
+    const site = callSite();
     await context.connect();
     const answer = await dispatchScriptCall(site, 'SearchObject', {
       query: 'ZCL',
@@ -247,7 +252,8 @@ describe("a script's call", () => {
       const w = world(new InMemoryBackgroundRuns());
       const { snapshot } = await snapshotOf(w);
       // Building the run's site narrows no schema: it does not throw.
-      const { site, context } = detachedContext(snapshot, {});
+      const { callSite, context } = detachedContext(snapshot, {}, 1);
+      const site = callSite();
       assert.equal(
         'background' in (site.tools.get(tool)?.inputSchema.shape ?? {}),
         true,
@@ -279,7 +285,8 @@ describe("a script's call", () => {
     it(`serves the compact HandlerGet's run mode (${label}) where the session lists it with background, as the model's same call is`, async () => {
       const w = world(new InMemoryBackgroundRuns());
       const { snapshot } = await snapshotOf(w);
-      const { site, context } = detachedContext(snapshot, {});
+      const { callSite, context } = detachedContext(snapshot, {}, 1);
+      const site = callSite();
       assert.equal(
         'background' in (site.tools.get('HandlerGet')?.inputSchema.shape ?? {}),
         true,
@@ -295,7 +302,8 @@ describe("a script's call", () => {
   it("runs on the run's own connection, with its session's held locks and the run's state", async () => {
     const w = world();
     const { snapshot } = await snapshotOf(w);
-    const { site, context } = detachedContext(snapshot, {});
+    const { callSite, context } = detachedContext(snapshot, {}, 1);
+    const site = callSite();
     const main = await context.connect();
     const answer = await dispatchScriptCall(site, 'Echo', { text: 'hi' });
     assert.equal(textOf(answer), 'hi');
@@ -313,7 +321,8 @@ describe("a script's call", () => {
   it("a script's call carries the server's SQL line break (#363)", async () => {
     const w = world(undefined, 'lf');
     const { snapshot } = await snapshotOf(w);
-    const { site, context } = detachedContext(snapshot, {});
+    const { callSite, context } = detachedContext(snapshot, {}, 1);
+    const site = callSite();
     await context.connect();
     const answer = await dispatchScriptCall(site, 'Echo', { text: 'hi' });
     assert.equal(textOf(answer), 'hi');
@@ -474,7 +483,8 @@ describe("a script's free SQL query", () => {
     const w = sqlWorld();
     const source = await w.instance.source();
     assert.ok('snapshot' in source);
-    const { site, context } = detachedContext(source.snapshot, {});
+    const { callSite, context } = detachedContext(source.snapshot, {}, 1);
+    const site = callSite();
     await context.connect();
     const refused = await dispatchScriptCall(site, 'GetSqlQuery', {
       sql_query: 'SELECT * FROM mara UNION SELECT * FROM marc',
@@ -619,44 +629,142 @@ describe("a script run's connection pool", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it('a call under a lock whose connection is busy waits for it, and runs nowhere else', async () => {
-    const held = deferred();
-    let holding = false;
+  /**
+   * A tool held until `gate` settles, recording the connection it got; with
+   * `lock`, it declares the lock handle it runs under (as compact's do).
+   */
+  function heldTool(
+    name: string,
+    gate: Promise<void>,
+    got: IAbapConnection[],
+    lock: boolean,
+  ) {
+    return {
+      ...defineTool(
+        {
+          name,
+          description: 'held until the case releases it',
+          inputSchema: z.object({ lock_handle: z.string().optional() }),
+        },
+        async (context) => {
+          got.push(context.connection);
+          await gate;
+          return {
+            isError: false,
+            content: [{ type: 'text' as const, text: name }],
+          };
+        },
+      ),
+      ...(lock
+        ? {
+            heldLockOf: (args: Readonly<Record<string, unknown>>) =>
+              typeof args.lock_handle === 'string'
+                ? args.lock_handle
+                : undefined,
+          }
+        : {}),
+    };
+  }
+
+  /** Whether the run answered call `id` yet. */
+  const answered = (child: FakeChild, id: number) =>
+    child.sent.some(
+      (message) => message.type === 'answer' && message.id === id,
+    );
+
+  it("a call under a lock whose connection is busy waits for it, then runs on the lock's connection", async () => {
+    const busy = deferred();
+    const got: IAbapConnection[] = [];
     const { s, handle, child } = await running({
       parallelCalls: 3,
-      // The lock's own session is busy with a request held here.
-      beforeRequest: async (_connection, url) => {
-        if (url.includes('_action=UNLOCK') && !holding) {
-          holding = true;
-          await held.promise;
-        }
-      },
+      entries: [
+        ...compactModifyEntries(),
+        heldTool('UnderLock', busy.promise, got, true),
+      ],
     });
     await burst(s, child, 1);
     child.call(3, 'HandlerLock', lock);
     await answerOf(child, 3);
-    const [locker] = sentOn(s, '_action=LOCK');
-    // A first unlock under the handle occupies the lock's connection.
-    child.call(4, 'HandlerLock', unlock);
-    await until(() => holding);
+    const [lockerName] = sentOn(s, '_action=LOCK');
+    const locker = s.opened.find((c) => c.name === lockerName);
+    assert.ok(locker !== undefined);
+    // A call under the lock occupies the lock's connection.
+    child.call(4, 'UnderLock', { lock_handle: HANDLE });
+    await until(() => got.length === 1);
+    assert.equal(got[0], locker);
     child.call(5, 'HandlerUpdate', update);
-    for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
-    // Waiting: nothing of the update was sent anywhere, no connection opened.
-    assert.deepEqual(
-      s.opened.flatMap((c) =>
-        c.requests.filter((r) => r.method === 'PUT').map(() => c.name),
-      ),
-      [],
-    );
+    await turns();
+    // Waiting: no answer, nothing sent anywhere, no connection opened.
+    assert.equal(answered(child, 5), false);
+    assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), []);
     assert.equal(s.opened.length, 2);
-    held.resolve();
+    busy.resolve();
     await answerOf(child, 4);
     const updated = await answerOf(child, 5);
-    // It ran on the lock's connection, after the unlock: the lock is gone.
-    assert.equal(updated.isError, true);
-    assert.ok(updated.content[0]?.text.includes(LOCK_NOT_HELD_HERE_WORDS));
-    assert.deepEqual(sentOn(s, '_action=UNLOCK'), [locker]);
+    // Its turn came on the lock's connection, the lock still held there.
+    assert.notEqual(updated.isError, true, updated.content[0]?.text);
+    assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), [lockerName]);
     await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  describe('a call under no lock handle takes, in order', () => {
+    async function lockedPool(parallelCalls: number) {
+      const hold = deferred();
+      const got: IAbapConnection[] = [];
+      const r = await running({
+        parallelCalls,
+        entries: [
+          ...compactModifyEntries(),
+          heldTool('Hold', hold.promise, got, false),
+        ],
+      });
+      await burst(r.s, r.child, 1);
+      r.child.call(3, 'HandlerLock', lock);
+      await answerOf(r.child, 3);
+      const [lockerName] = sentOn(r.s, '_action=LOCK');
+      return { ...r, hold, got, lockerName };
+    }
+
+    it('an idle connection holding no lock', async () => {
+      const { s, handle, child, lockerName } = await lockedPool(2);
+      child.call(4, 'Echo', { text: 'free' });
+      await answerOf(child, 4);
+      assert.notEqual(
+        s.seen.at(-1)?.context.connection,
+        s.opened.find((c) => c.name === lockerName),
+      );
+      assert.equal(s.opened.length, 2);
+      await s.owner.stop(handle, s.runs, 'stop');
+    });
+
+    it('else a new connection, within the bound', async () => {
+      const { s, handle, child, hold, got, lockerName } = await lockedPool(3);
+      // The one lock-free connection is busy.
+      child.call(4, 'Hold', {});
+      await until(() => got.length === 1);
+      child.call(5, 'Echo', { text: 'new' });
+      await answerOf(child, 5);
+      assert.equal(s.opened.length, 3);
+      assert.equal(s.seen.at(-1)?.context.connection, s.opened[2]);
+      assert.notEqual(s.opened[2]?.name, lockerName);
+      hold.resolve();
+      await s.owner.stop(handle, s.runs, 'stop');
+    });
+
+    it('only at the bound, an idle connection that holds a lock', async () => {
+      const { s, handle, child, hold, got, lockerName } = await lockedPool(2);
+      child.call(4, 'Hold', {});
+      await until(() => got.length === 1);
+      child.call(5, 'Echo', { text: 'locked one' });
+      await answerOf(child, 5);
+      assert.equal(s.opened.length, 2);
+      assert.equal(
+        s.seen.at(-1)?.context.connection,
+        s.opened.find((c) => c.name === lockerName),
+      );
+      hold.resolve();
+      await s.owner.stop(handle, s.runs, 'stop');
+    });
   });
 
   it('a call under a handle the run does not hold is refused at once, sent on no connection', async () => {
@@ -884,6 +992,51 @@ describe("a run's pool beside the long session", () => {
       scriptGate.resolve();
       await owner.stop(started.handle, runs, 'stop');
       await client.close();
+    }
+  });
+});
+
+/**
+ * A lease that resolves after its call answered (the call's work settled
+ * while its connection was still being opened): the connection goes back
+ * to the pool at once, the late take is refused where it is awaited, and
+ * nothing is rejected unobserved.
+ */
+describe('a late lease', () => {
+  it('gives its connection back; the late take is refused, nothing unhandled', async () => {
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', record);
+    try {
+      const opening = deferred<IAbapConnection>();
+      let opens = 0;
+      const pool = runConnectionPool({
+        open: () => {
+          opens += 1;
+          return opening.promise;
+        },
+        runState: runState(),
+        parallelCalls: 2,
+        systemType: undefined,
+        kindRequired: false,
+      });
+      const lease = pool.lease(undefined);
+      const late = lease.take(new AbortController().signal);
+      const refused = assert.rejects(late, RequestAbortedError);
+      // The call answered while its connection was being opened.
+      lease.release();
+      const connection = fakeConnectionFor('late');
+      opening.resolve(connection);
+      await refused;
+      // Given back: the next call takes it, opening nothing.
+      const next = pool.lease(undefined);
+      assert.equal(await next.take(new AbortController().signal), connection);
+      assert.equal(opens, 1);
+      next.release();
+      await turns();
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('unhandledRejection', record);
     }
   });
 });

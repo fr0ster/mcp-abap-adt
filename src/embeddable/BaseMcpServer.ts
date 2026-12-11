@@ -3691,8 +3691,9 @@ export abstract class BaseMcpServer extends McpServer {
     if ('refused' in scripted) return scripted;
     return {
       scripted,
-      context: (run: object) =>
-        detachedContext(snapshot, run, { scripted, map }).context,
+      context: (run: object, parallelCalls: number) =>
+        detachedContext(snapshot, run, parallelCalls, { scripted, map })
+          .context,
     };
   }
 

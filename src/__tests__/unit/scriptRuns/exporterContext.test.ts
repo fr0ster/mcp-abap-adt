@@ -14,6 +14,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it, mock } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
+import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
@@ -262,6 +263,8 @@ function exporterRun(
     systemType?: SapEnvironment | undefined;
     accessVerdict?: AccessVerdict;
     factory?: (made: FakeConnection[]) => RunConnectionFactory;
+    /** Tools served beside this file's. */
+    entries?: readonly HandlerEntry[];
   } = {},
 ): ExporterRun {
   const systemType = 'systemType' in options ? options.systemType : 'onprem';
@@ -332,6 +335,7 @@ function exporterRun(
     createPackage,
     variantTool,
     lockMain,
+    ...(options.entries ?? []),
   ];
   // Not wrapped: the context wraps each with the run's invocation.
   const entries = new Map<string, RunEntry>(
@@ -374,9 +378,9 @@ function exporterRun(
         instance: s.instance,
         runs: s.runs,
         script: 'return 1',
-        context: (held) => {
+        context: (held, parallelCalls) => {
           run = held;
-          return build(held);
+          return build(held, parallelCalls);
         },
       });
       await until(() => s.runner.children.length === 1);
@@ -686,5 +690,118 @@ describe('26.2.0 paths bind no run source', () => {
       'lib/packageSessions.ts',
       'lib/scriptRuns/runConnections.ts',
     ]);
+  });
+});
+
+/**
+ * The exporter path's pool (spec "Connections"): the same pool as the
+ * server's run — a connection per call in flight, a call under a lock
+ * handle on the lock's own connection, and every lock a script left
+ * released in its own session before that session's logoff.
+ */
+describe("the exporter's run context: the pool", () => {
+  const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
+  const lock = { object_type: 'CLASS', object_name: 'ZCL_A' };
+
+  /** The factory's connections, each UNLOCK it sends recorded by name. */
+  const recording =
+    (s: Stand) =>
+    (made: FakeConnection[]): RunConnectionFactory =>
+    async () => {
+      const connection = sapConnection(
+        `c${made.length + 1}`,
+        'RUN_USER',
+        s.events,
+      );
+      const answer = connection.makeAdtRequest.bind(connection);
+      connection.makeAdtRequest = (async (request) => {
+        if (request.url.includes('_action=UNLOCK')) {
+          s.events.push(`unlock ${connection.name}`);
+        }
+        return answer(request);
+      }) as IAbapConnection['makeAdtRequest'];
+      made.push(connection);
+      return connection;
+    };
+
+  const pooledRun = (s: Stand) =>
+    exporterRun(s, {
+      factory: recording(s),
+      entries: compactModifyEntries(),
+    });
+
+  /** Which of the run's connections sent a request whose URL holds `part`. */
+  const sentOn = (r: ExporterRun, part: string) =>
+    r.made
+      .filter((c) => c.requests.some((request) => request.url.includes(part)))
+      .map((c) => c.name);
+
+  async function burst(s: Stand, child: FakeChild) {
+    child.call(1, 'Wait', {});
+    child.call(2, 'Wait', {});
+    await until(() => s.seen.length === 2);
+    s.gate.resolve();
+    await answerTo(child, 1);
+    await answerTo(child, 2);
+  }
+
+  it('two parallel calls run on two connections', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const r = pooledRun(s);
+    const { handle, child } = await r.start();
+    child.call(1, 'Wait', {});
+    child.call(2, 'Wait', {});
+    await until(() => s.seen.length === 2);
+    assert.notEqual(
+      s.seen[0]?.context.connection,
+      s.seen[1]?.context.connection,
+    );
+    assert.equal(r.made.length, 2);
+    s.gate.resolve();
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it("a call under a lock runs on the lock's connection", async () => {
+    const s = stand({ parallelCalls: 2 });
+    const r = pooledRun(s);
+    const { handle, child } = await r.start();
+    await burst(s, child);
+    child.call(3, 'HandlerLock', lock);
+    const locked = await answerTo(child, 3);
+    assert.notEqual(locked.isError, true, locked.content[0]?.text);
+    child.call(4, 'HandlerUpdate', {
+      object_type: 'CLASS',
+      class_name: 'ZCL_A',
+      source_code: 'source text',
+      lock_handle: HANDLE,
+    });
+    const updated = await answerTo(child, 4);
+    assert.notEqual(updated.isError, true, updated.content[0]?.text);
+    const locker = sentOn(r, '_action=LOCK');
+    assert.equal(locker.length, 1);
+    assert.deepEqual(sentOn(r, `lockHandle=${HANDLE}`), locker);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it("a lock left at the end is released on its connection before that connection's logoff", async () => {
+    const s = stand({ parallelCalls: 2 });
+    const r = pooledRun(s);
+    const { handle, child } = await r.start();
+    await burst(s, child);
+    child.call(3, 'HandlerLock', lock);
+    await answerTo(child, 3);
+    const [locker] = sentOn(r, '_action=LOCK');
+    child.done('done');
+    await until(() => s.store.finished.length === 1);
+    const unlock = s.events.indexOf(`unlock ${locker}`);
+    assert.ok(unlock >= 0, s.events.join(', '));
+    assert.ok(unlock < s.events.indexOf(`logoff ${locker}`));
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+    for (const connection of r.made) {
+      assert.equal(connection.logoffs, 1, connection.name);
+    }
   });
 });

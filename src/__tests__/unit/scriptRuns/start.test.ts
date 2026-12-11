@@ -600,7 +600,7 @@ describe('a run built from a context, and its start failures', () => {
   const contextOf =
     (s: Stand, change: (base: RunContext) => RunContext = (c) => c) =>
     (run: object): RunContext =>
-      change(detachedContext(s.snapshot, run as never).context);
+      change(detachedContext(s.snapshot, run as never, 1).context);
 
   it('starts from a context builder', async () => {
     const s = stand();

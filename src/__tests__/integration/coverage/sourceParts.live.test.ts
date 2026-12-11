@@ -1002,25 +1002,20 @@ liveSuite(['onprem'], 'Source code read in parts: an expanded handler', () => {
       }),
     );
 
-    const view = payloadOf(
-      'GetObjectOutline parts',
-      await liveCall('GetObjectOutline', {
-        object_type: 'PROG/P',
-        object_name: EXPAND_PROGRAM,
-        view: 'parts',
-        element_types: ['PROG/PE'],
-      }),
-    );
-    const refs = refsOf(view);
+    const outline = await liveCall('GetObjectOutline', {
+      object_type: 'PROG/P',
+      object_name: EXPAND_PROGRAM,
+      view: 'parts',
+      element_types: ['PROG/PE'],
+    });
+    const refs = refsOf(payloadOf('GetObjectOutline parts', outline));
     assert.equal(refs.length, 1, 'START-OF-SELECTION is the one handler');
-    const answered = payloadOf(
-      'GetSourcePart',
-      await liveCall('GetSourcePart', {
-        object_type: 'PROG/P',
-        object_name: EXPAND_PROGRAM,
-        targets: refs.map((ref) => ({ ref })),
-      }),
-    );
+    const read = await liveCall('GetSourcePart', {
+      object_type: 'PROG/P',
+      object_name: EXPAND_PROGRAM,
+      targets: refs.map((ref) => ({ ref })),
+    });
+    const answered = payloadOf('GetSourcePart', read);
     const part = list(answered.parts)[0];
     assert.equal(member(part, 'kind'), 'expanded');
     assert.equal(member(part, 'header'), 'START-OF-SELECTION');

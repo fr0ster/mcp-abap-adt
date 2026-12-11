@@ -47,11 +47,13 @@ import type { HandlerContext } from './handlers/interfaces';
 import {
   endConnection,
   isEnded,
+  isRecorded,
   own,
   refuseIfClosed,
   refuseWhenClosed,
   whenEnded,
 } from './ownedConnections';
+import type { LockSession } from './state/heldLocks';
 
 type Logger = HandlerContext['logger'];
 
@@ -155,11 +157,15 @@ export function inheritFreshConnectionFactory(
  * that started it, whose close then reaches it while it still connects. A
  * `born` that throws (that instance closed while the host's factory ran)
  * refuses the open: the connection is ended unconnected, nothing sent.
+ *
+ * `notNew`, when given, requires the host's `freshConnection` to return a
+ * new object (`acquireFreshConnection`): a script run's sessions.
  */
 export async function openFreshConnection(
   connection: IAbapConnection,
   logger: Logger,
   born?: (connection: IAbapConnection) => void,
+  notNew?: () => Error,
 ): Promise<IAbapConnection> {
   refuseIfClosed();
   // A script run's own connection opens from its run's source first
@@ -185,7 +191,7 @@ export async function openFreshConnection(
   }
   const factory = hostFactories.get(connection);
   if (!factory) throw new ServerRefusal('fresh_connection_unavailable');
-  return acquireFreshConnection(connection, logger, factory, born);
+  return acquireFreshConnection(connection, logger, factory, born, notNew);
 }
 
 /**
@@ -203,12 +209,20 @@ export async function openFreshConnection(
  *   ended at once and refused, never used;
  * - handed to `born` (`bornOrEnded`), then connected — closed when the
  *   connect fails (`connectedOrClosed`).
+ *
+ * With `notNew` (a script run's sessions, spec §6.3), what `factory`
+ * returned must be a new object: `from` itself, or one already recorded
+ * (another run's, a pooled one handed out twice — to two sessions opening
+ * at once too), is refused with `notNew()` and left untouched. The check
+ * and the record (`own()`) follow the factory's answer with no await
+ * between them, so two acquisitions in flight cannot both take one object.
  */
 export async function acquireFreshConnection(
   from: IAbapConnection,
   logger: Logger,
   factory: () => Promise<IAbapConnection>,
   born?: (connection: IAbapConnection) => void,
+  notNew?: () => Error,
 ): Promise<IAbapConnection> {
   refuseIfClosed();
   // Once handed over it is the server's, treated exactly like a
@@ -216,6 +230,11 @@ export async function acquireFreshConnection(
   // It runs on the kind of the connection it is fresh for (the server
   // declared its systemType on it), never on what SAP_SYSTEM_TYPE says now.
   const returned = await factory();
+  // From here to `own()` nothing is awaited: no other acquisition records
+  // this object between the check and the record.
+  if (notNew !== undefined && (returned === from || isRecorded(returned))) {
+    throw notNew();
+  }
   // The one kind: a connection the host's factory built or declared for
   // another kind than the one it is fresh for is refused before its
   // connect — nothing sent.
@@ -321,6 +340,17 @@ export async function inOwnSessionOverRfc<T>(
   }
 }
 
+/**
+ * Where a package lock taken on `connection` lives: over RFC a session of
+ * its own (`own`, `connectionForPackageLock`), over HTTP the caller's
+ * (`main`). A held lock is classed by it, so the end of the caller's
+ * session drops an HTTP package lock with the session it lived in, and
+ * leaves an RFC one, whose session is another.
+ */
+export function packageLockSession(connection: IAbapConnection): LockSession {
+  return isRfcConnection(connection) ? 'own' : 'main';
+}
+
 /** Sessions holding a package lock, by lock handle. */
 const lockSessions = new Map<string, IAbapConnection>();
 
@@ -342,7 +372,7 @@ export async function connectionForPackageLock(
   // stateful`), so the PUT runs outside it, as Eclipse's does, and the caller's
   // connection serves. RFC has no stateless request, so there it is a session
   // of its own.
-  if (!isRfcConnection(connection)) {
+  if (packageLockSession(connection) === 'main') {
     return { connection, keep: () => {}, drop: async () => {} };
   }
   const fresh = await openFreshConnection(connection, logger);
@@ -351,14 +381,17 @@ export async function connectionForPackageLock(
     connection: fresh,
     keep: (lockHandle) => {
       lockSessions.set(lockHandle, fresh);
-      // Held under its handle until the unlock — or the instance's terminal
-      // close, which logs it off and forgets it here.
-      own(fresh, { role: 'lock' });
+      // Forgotten here once the session ends, whatever ends it — installed
+      // first, so nothing below can leave the record behind.
       whenEnded(fresh, () => {
         if (lockSessions.get(lockHandle) === fresh) {
           lockSessions.delete(lockHandle);
         }
       });
+      // Held under its handle until the unlock — or the instance's terminal
+      // close, which logs it off and forgets it here. Its owner already
+      // holds it: a stop meanwhile changes its role all the same.
+      own(fresh, { role: 'lock' });
     },
     drop: () => closeQuietly(fresh, logger, 'LockPackage'),
   };

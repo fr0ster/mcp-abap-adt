@@ -36,6 +36,11 @@ import type {
   ScriptRunAnswer,
   ScriptRunListing,
 } from './contract';
+import {
+  DEFAULT_PARALLEL_CALLS,
+  isParallelCalls,
+  parallelCallsRefusal,
+} from './parallelCalls';
 import type {
   RunnerChild,
   ScriptRun,
@@ -81,6 +86,14 @@ export interface ScriptRunOwnerOptions {
   readonly runner: ScriptRunner;
   /** The clock of `started_at` / `ended_at`; for tests. */
   readonly now?: (() => Date) | undefined;
+  /**
+   * How many SAP sessions a run may use at once: its session keys run from 0
+   * to this number minus 1, and the runner keeps at most this many calls in
+   * flight. A whole number of at least 1, handed to every run and its runner;
+   * absent, `DEFAULT_PARALLEL_CALLS`; any other value makes the constructor
+   * throw (`parallelCallsRefusal`).
+   */
+  readonly parallelCalls?: number | undefined;
 }
 
 const NOT_AVAILABLE = { refused: 'script_run_not_available' } as const;
@@ -117,6 +130,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
   private readonly port: StartPort;
   readonly resources: IResourceStore | undefined;
+  /** How many of a run's calls are in flight at once (`ScriptRunOwnerOptions.parallelCalls`). */
+  readonly parallelCalls: number;
   /**
    * The host's store of runs: bound to a key before any use
    * (`sessionScriptRuns`), and held by the host's live-key registry.
@@ -130,9 +145,15 @@ export class ScriptRunOwner implements ScriptRunChildren {
     this.resources = own.resources;
     this.store = own.store;
     const now = own.now ?? (() => new Date());
+    const parallelCalls = own.parallelCalls ?? DEFAULT_PARALLEL_CALLS;
+    if (!isParallelCalls(parallelCalls)) {
+      throw new RangeError(parallelCallsRefusal('parallelCalls'));
+    }
+    this.parallelCalls = parallelCalls;
     this.port = {
       runner: own.runner,
       liveChildren: this.children,
+      parallelCalls: this.parallelCalls,
       now,
       hold: (run) => {
         this.runs.set(run.handle, run);
@@ -310,13 +331,13 @@ export class ScriptRunOwner implements ScriptRunChildren {
 
   /**
    * The host's shutdown (spec §5.5), synchronous: every run a stop still
-   * changes is stopped (`host_shutdown`) and every child not confirmed
-   * ended is killed (`SIGKILL`). Idempotent.
+   * changes is stopped (`host_shutdown`); every run already stopping or in
+   * its cleanup keeps its end, and its cleanup's lock releases are cut — no
+   * UNLOCK is sent after this —; and every child not confirmed ended is
+   * killed (`SIGKILL`). Idempotent.
    */
   killAll(): void {
-    for (const run of [...this.runs.values()]) {
-      if (run.stoppable) void run.stop('host_shutdown');
-    }
+    for (const run of [...this.runs.values()]) void run.stop('host_shutdown');
     for (const child of [...this.children]) {
       try {
         child.kill('SIGKILL');

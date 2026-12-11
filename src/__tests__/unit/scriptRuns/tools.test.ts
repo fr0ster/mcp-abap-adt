@@ -296,7 +296,9 @@ describe('RunScript (spec §2.1)', () => {
         new Date(String(answer.payload.started_at)).toISOString(),
         answer.payload.started_at,
       );
-      assert.deepEqual(child.sent, [{ type: 'start', script: 'return 1' }]);
+      assert.deepEqual(child.sent, [
+        { type: 'start', script: 'return 1', parallelCalls: 16 },
+      ]);
     } finally {
       await client.close();
     }

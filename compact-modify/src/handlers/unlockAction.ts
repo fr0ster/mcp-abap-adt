@@ -34,7 +34,15 @@ export interface UnlockArgs {
   readonly lock_handle: string;
 }
 
-export async function unlockAction(context: HandlerContext, args: UnlockArgs) {
+/**
+ * `signal`, given by a host's release (`LockRelease`): checked right before
+ * the UNLOCK is sent; once aborted, nothing is sent.
+ */
+export async function unlockAction(
+  context: HandlerContext,
+  args: UnlockArgs,
+  signal?: AbortSignal,
+) {
   // The boundary of object_type: one of the declared variant's members
   // (`COMPACT_LOCK`); past it, the kind is typed (`COMPACT_LOCK_KINDS`).
   const variant = variantOf(context.connection);
@@ -80,6 +88,7 @@ export async function unlockAction(context: HandlerContext, args: UnlockArgs) {
     (error) => {
       spent = spentBy(error);
     },
+    signal,
   );
   if (spent) {
     // A spent connection (the owner's decision): the lock went with its SAP

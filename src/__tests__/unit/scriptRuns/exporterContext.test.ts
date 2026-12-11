@@ -14,6 +14,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it, mock } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
+import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
@@ -31,23 +32,30 @@ import {
   type HandlerEntry,
   type SapEnvironment,
 } from '../../../lib/handlers/interfaces';
-import { endConnection, isOwnedBy } from '../../../lib/ownedConnections';
+import { isOwnedBy } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
+import {
+  LOCK_ON_ANOTHER_SESSION_WORDS,
+  SESSION_OUT_OF_RANGE_WORDS,
+} from '../../../lib/scriptRuns/dispatcher';
 import * as exporterContextModule from '../../../lib/scriptRuns/exporterContext';
 import {
   type ExporterRunInput,
   exporterCaller,
   exporterRunContext,
   type RunEntry,
-  scriptRunInvoke,
 } from '../../../lib/scriptRuns/exporterContext';
 import {
   DISPATCH_FAILED_WORDS,
   FRESH_CONNECTION_NOT_NEW_WORDS,
 } from '../../../lib/scriptRuns/run';
 import type { RunConnectionFactory } from '../../../lib/scriptRuns/runConnections';
-import type { ScriptCaller } from '../../../lib/scriptRuns/scriptTools';
+import type {
+  IScriptTools,
+  ScriptCaller,
+} from '../../../lib/scriptRuns/scriptTools';
+import type { ScriptedRun } from '../../../lib/scriptRuns/start';
 import { plainToolAnswer } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import { repositoryRoot } from '../../helpers/repoRoot';
@@ -56,11 +64,13 @@ import {
   type FakeChild,
   type FakeConnection,
   fakeConnection,
+  READ_ONLY_TEST_TOOLS,
   CALLER as STAND_CALLER,
   type Stand,
   sapConnection,
   stand,
   testEntries,
+  turns,
   until,
 } from './runHarness';
 
@@ -221,6 +231,42 @@ async function exporterWrap(
   return wrap;
 }
 
+/**
+ * The map a real exporter hands a run's context (`scriptRunMap`), taken where
+ * it hands it, as `exporterWrap` takes the wrapping.
+ */
+async function exporterEntries(
+  exporter: HandlerExporter,
+): Promise<ExporterRunInput['entries']> {
+  let entries: ExporterRunInput['entries'] | undefined;
+  const taken = new Error('the entries were taken');
+  const spy = mock.method(
+    exporterContextModule,
+    'exporterRunContext',
+    (input: ExporterRunInput) => {
+      entries = input.entries;
+      throw taken;
+    },
+  );
+  try {
+    const runScript = exporter
+      .getHandlerEntries()
+      .find((entry) => entry.toolDefinition.name === 'RunScript');
+    assert.ok(runScript !== undefined);
+    await assert.rejects(
+      runScript.call(
+        { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
+        { script: 'return 1' } as never,
+      ),
+      (thrown) => thrown === taken,
+    );
+  } finally {
+    spy.mock.restore();
+  }
+  assert.ok(entries !== undefined);
+  return entries;
+}
+
 /** The variant tool: stated per kind, so it has none without the exporter's. */
 const variantTool: HandlerEntry = (() => {
   const schema = z.object({});
@@ -262,6 +308,12 @@ function exporterRun(
     systemType?: SapEnvironment | undefined;
     accessVerdict?: AccessVerdict;
     factory?: (made: FakeConnection[]) => RunConnectionFactory;
+    /** Tools served beside this file's. */
+    entries?: readonly HandlerEntry[];
+    /** The strategy's `admit`; absent: every call allowed. */
+    admit?: IScriptTools['admit'];
+    /** The embedder's tools the run captured; absent: none. */
+    embedder?: ScriptedRun['embedder'];
   } = {},
 ): ExporterRun {
   const systemType = 'systemType' in options ? options.systemType : 'onprem';
@@ -332,10 +384,14 @@ function exporterRun(
     createPackage,
     variantTool,
     lockMain,
+    ...(options.entries ?? []),
   ];
   // Not wrapped: the context wraps each with the run's invocation.
   const entries = new Map<string, RunEntry>(
-    raw.map((entry) => [entry.toolDefinition.name, { entry, readOnly: false }]),
+    raw.map((entry) => [
+      entry.toolDefinition.name,
+      { entry, readOnly: READ_ONLY_TEST_TOOLS.has(entry.toolDefinition.name) },
+    ]),
   );
   const from = sapConnection('from', 'RUN_USER');
   const made: FakeConnection[] = [];
@@ -355,7 +411,13 @@ function exporterRun(
     exporterRunContext({
       entries,
       wrap,
-      scripted: { caller: CALLER, admit: () => ({ allowed: true }) },
+      scripted: {
+        caller: CALLER,
+        admit: options.admit ?? (() => ({ allowed: true })),
+        ...(options.embedder !== undefined
+          ? { embedder: options.embedder }
+          : {}),
+      },
       runConnections: { from, factory },
       exporter: { logger: noopLogger, strategies: {}, systemType },
     });
@@ -374,9 +436,9 @@ function exporterRun(
         instance: s.instance,
         runs: s.runs,
         script: 'return 1',
-        context: (held) => {
+        context: (held, parallelCalls) => {
           run = held;
-          return build(held);
+          return build(held, parallelCalls);
         },
       });
       await until(() => s.runner.children.length === 1);
@@ -405,6 +467,27 @@ async function answerTo(child: FakeChild, id: number): Promise<CallAnswer> {
   assert.ok(found !== undefined);
   return found;
 }
+
+describe("the exporter's real read-only source", () => {
+  it('marks its read tools read-only and its write tools not, as the run admits them under a lock', async () => {
+    const s = stand();
+    const exporter = new HandlerExporter({
+      includeReadOnly: true,
+      includeHighLevel: true,
+      includeSystem: false,
+      includeSearch: false,
+      systemType: 'onprem',
+      scriptRuns: {
+        owner: s.owner,
+        tools: { admit: () => ({ allowed: true }) },
+        freshConnection: async () => sapConnection('unused', 'RUN_USER'),
+      },
+    });
+    const entries = await exporterEntries(exporter);
+    assert.equal(entries.get('GetClass')?.readOnly, true);
+    assert.equal(entries.get('UpdateClass')?.readOnly, false);
+  });
+});
 
 describe("the exporter's run context: answers", () => {
   it("a schema refusal reaches the script in plainToolAnswer's words, never DISPATCH_FAILED_WORDS", async () => {
@@ -503,16 +586,15 @@ describe("the exporter's run context: answers", () => {
 });
 
 describe("the exporter's run context: long reads", () => {
-  it('a long read opens its own run-owned connection and logs it off', async () => {
+  it("a long read runs on its session's connection, opening none of its own", async () => {
     const s = stand();
     const r = exporterRun(s);
     const { child } = await r.start();
     child.call(1, 'SearchSource', { query: 'Z*' });
     assert.deepEqual(await answerTo(child, 1), text('searched Z*'));
-    assert.equal(r.made.length, 2);
-    assert.equal(r.longReads[0]?.connection, r.made[1]);
+    assert.equal(r.made.length, 1);
+    assert.equal(r.longReads[0]?.connection, r.made[0]);
     assert.equal(r.longReads[0]?.ownedByRun, true);
-    await until(() => r.made[1]?.logoffs === 1);
     assert.equal(r.made[0]?.logoffs, 0);
   });
 
@@ -536,10 +618,10 @@ describe("the exporter's run context: long reads", () => {
     assert.equal(r.made.length, 1);
   });
 
-  it('a stop while the long read acquires its connection: the handler never runs, the connection is logged off on arrival', async (t) => {
+  it("a stop while a session's first call opens its connection: the handler never runs, the connection is logged off on arrival", async (t) => {
     // The failure answers' stderr line (answerRead), not this case's subject.
     t.mock.method(process.stderr, 'write', () => true);
-    const s = stand();
+    const s = stand({ parallelCalls: 2 });
     const held = deferred<IAbapConnection>();
     const late = sapConnection('late', 'RUN_USER');
     let lateConnects = 0;
@@ -558,7 +640,7 @@ describe("the exporter's run context: long reads", () => {
       },
     });
     const { handle, child } = await r.start();
-    child.call(1, 'SearchObject', { query: 'Z*' });
+    child.call(1, 'SearchObject', { query: 'Z*' }, [], 1);
     await until(() => r.made.length === 2);
     // The stop ends the run — its cleanup and the source's drop included —
     // while the factory is still pending.
@@ -568,41 +650,6 @@ describe("the exporter's run context: long reads", () => {
     assert.equal(lateConnects, 0);
     assert.equal(s.seen.length, 0);
     assert.equal(r.made[0]?.logoffs, 1);
-  });
-
-  it('an abort during the acquisition: the check inside runLongCall runs no handler, the connection is logged off', async () => {
-    const main = fakeConnection('main');
-    const acquired = fakeConnection('own');
-    const connected = deferred();
-    let connecting = false;
-    acquired.connect = () => {
-      connecting = true;
-      return connected.promise;
-    };
-    registerFreshConnectionFactory(main, async () => acquired);
-    let ran = 0;
-    const call: HandlerEntry['call'] = async () => {
-      ran += 1;
-      return text('ran');
-    };
-    const controller = new AbortController();
-    const invoked = runWithRequestSignal(controller.signal, () =>
-      scriptRunInvoke('SearchObject', noopLogger)(
-        call,
-        { connection: main, logger: noopLogger },
-        { query: 'Z*' },
-      ),
-    );
-    const rejected = assert.rejects(invoked, {
-      message: 'The request was cancelled.',
-    });
-    await until(() => connecting);
-    controller.abort();
-    connected.resolve();
-    await rejected;
-    assert.equal(ran, 0);
-    await until(() => acquired.logoffs === 1);
-    assert.equal(main.logoffs, 0);
   });
 });
 
@@ -616,7 +663,8 @@ describe("the exporter's run context: connections", () => {
     assert.equal(s.seen[0]?.context.heldLocks?.holds('LOCK2'), true);
     const first = r.made[0];
     assert.ok(first !== undefined);
-    await endConnection(first);
+    // SAP reports the session gone.
+    first.isConnected = () => false;
     child.call(2, 'Echo', { text: 'after' });
     assert.deepEqual(await answerTo(child, 2), text('after'));
     const seen = s.seen.at(-1);
@@ -628,7 +676,7 @@ describe("the exporter's run context: connections", () => {
   });
 
   it('a mid-run connection from the factory that is not a new one answers that call in FRESH_CONNECTION_NOT_NEW_WORDS; the run goes on', async () => {
-    const s = stand();
+    const s = stand({ parallelCalls: 2 });
     const r = exporterRun(s, {
       factory: (made) => async (given) => {
         if (made.length > 0) return given;
@@ -638,7 +686,8 @@ describe("the exporter's run context: connections", () => {
       },
     });
     const { child } = await r.start();
-    child.call(1, 'SearchObject', { query: 'Z*' });
+    // Session 1's first call opens its connection from the factory.
+    child.call(1, 'SearchObject', { query: 'Z*' }, [], 1);
     assert.deepEqual(await answerTo(child, 1), {
       content: [{ type: 'text', text: FRESH_CONNECTION_NOT_NEW_WORDS }],
       isError: true,
@@ -686,5 +735,378 @@ describe('26.2.0 paths bind no run source', () => {
       'lib/packageSessions.ts',
       'lib/scriptRuns/runConnections.ts',
     ]);
+  });
+});
+
+/**
+ * The exporter path's sessions by key (spec "Connections"): the same as the
+ * server's run — a connection per session, a call naming a lock handle on
+ * the lock's own session, the refusals in their fixed words, and every lock
+ * a script left released in its own session before that session's logoff.
+ */
+describe("the exporter's run context: sessions by key", () => {
+  const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
+  const lock = { object_type: 'CLASS', object_name: 'ZCL_A' };
+
+  /** The factory's connections, each UNLOCK it sends recorded by name. */
+  const recording =
+    (s: Stand) =>
+    (made: FakeConnection[]): RunConnectionFactory =>
+    async () => {
+      const connection = sapConnection(
+        `c${made.length + 1}`,
+        'RUN_USER',
+        s.events,
+      );
+      const answer = connection.makeAdtRequest.bind(connection);
+      connection.makeAdtRequest = (async (request) => {
+        if (request.url.includes('_action=UNLOCK')) {
+          s.events.push(`unlock ${connection.name}`);
+        }
+        return answer(request);
+      }) as IAbapConnection['makeAdtRequest'];
+      made.push(connection);
+      return connection;
+    };
+
+  const keyedRun = (s: Stand) =>
+    exporterRun(s, {
+      factory: recording(s),
+      entries: compactModifyEntries(),
+    });
+
+  /** Which of the run's connections sent a request whose URL holds `part`. */
+  const sentOn = (r: ExporterRun, part: string) =>
+    r.made
+      .filter((c) => c.requests.some((request) => request.url.includes(part)))
+      .map((c) => c.name);
+
+  async function burst(s: Stand, child: FakeChild) {
+    child.call(1, 'Wait', {}, [], 0);
+    child.call(2, 'Wait', {}, [], 1);
+    await until(() => s.seen.length === 2);
+    s.gate.resolve();
+    await answerTo(child, 1);
+    await answerTo(child, 2);
+  }
+
+  it('an excluded or unknown tool on a session whose call is in flight is answered before that call settles', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const r = keyedRun(s);
+    const { handle, child } = await r.start();
+    child.call(1, 'Wait', {});
+    await until(() => s.seen.length === 1);
+    child.call(2, 'Session', {});
+    const excluded = await answerTo(child, 2);
+    assert.equal(excluded.isError, true);
+    child.call(3, 'NoSuchTool', {});
+    const unknown = await answerTo(child, 3);
+    assert.equal(unknown.isError, true);
+    assert.equal(
+      child.sent.some((m) => m.type === 'answer' && m.id === 1),
+      false,
+    );
+    s.gate.resolve();
+    await answerTo(child, 1);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it("two calls on one session run in the order the script made them, whatever order admit settles in: admit runs in the session's turn", async () => {
+    const s = stand({ parallelCalls: 2 });
+    const first = deferred<{ allowed: true }>();
+    const asked: unknown[] = [];
+    const r = exporterRun(s, {
+      factory: recording(s),
+      admit: (call) => {
+        asked.push(call.args);
+        // The first call's admit settles only when the case says; a later
+        // one at once — in reverse order, were both asked together.
+        return asked.length === 1 ? first.promise : { allowed: true };
+      },
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'Echo', { text: 'one' }, [], 1);
+    child.call(2, 'Echo', { text: 'two' }, [], 1);
+    try {
+      await turns();
+      // The second call waits for the session's turn: its admit is not
+      // asked while the first call holds it.
+      assert.deepEqual(asked, [{ text: 'one' }]);
+    } finally {
+      first.resolve({ allowed: true });
+    }
+    await answerTo(child, 1);
+    await answerTo(child, 2);
+    assert.deepEqual(
+      s.events.filter((event) => event.startsWith('tool Echo')),
+      ['tool Echo one', 'tool Echo two'],
+    );
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it("two embedder calls on one session run in the order the script made them: the second waits for the first's answer", async () => {
+    const s = stand({ parallelCalls: 2 });
+    const first = deferred<{ content: { type: 'text'; text: string }[] }>();
+    const called: string[] = [];
+    const r = exporterRun(s, {
+      factory: recording(s),
+      embedder: {
+        names: new Map([
+          ['Write', { name: 'Write', inputSchema: {} }],
+          ['Read', { name: 'Read', inputSchema: {} }],
+        ]),
+        call: (name) => {
+          called.push(name);
+          return name === 'Write'
+            ? first.promise
+            : { content: [{ type: 'text', text: 'read' }] };
+        },
+      },
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'Write', {});
+    child.call(2, 'Read', {});
+    try {
+      await turns();
+      assert.deepEqual(called, ['Write']);
+    } finally {
+      first.resolve({ content: [{ type: 'text', text: 'written' }] });
+    }
+    await answerTo(child, 1);
+    await answerTo(child, 2);
+    assert.deepEqual(called, ['Write', 'Read']);
+    // Run outside the run's connection ownership: no connection opened.
+    assert.equal(r.made.length, 1);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it('a stop while a lock is being taken on a session holding none: the UNLOCK goes out after the lock settles, then the logoff', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const lockSent = deferred();
+    let locking = false;
+    const r = exporterRun(s, {
+      factory: (made) => {
+        const base = recording(s)(made);
+        return async (from) => {
+          const connection = await base(from);
+          const answer = connection.makeAdtRequest.bind(connection);
+          connection.makeAdtRequest = (async (request) => {
+            if (request.url.includes('_action=LOCK')) {
+              locking = true;
+              await lockSent.promise;
+            }
+            return answer(request);
+          }) as IAbapConnection['makeAdtRequest'];
+          return connection;
+        };
+      },
+      entries: compactModifyEntries(),
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'HandlerLock', lock, [], 1);
+    await until(() => locking);
+    let stopped = false;
+    const stopping = s.owner.stop(handle, s.runs, 'stop').then((answer) => {
+      stopped = true;
+      return answer;
+    });
+    try {
+      await turns();
+      // The lock call is in flight on session 1: nothing logged off there
+      // yet, the stop not yet answered.
+      assert.equal(stopped, false);
+      assert.equal(r.made[1]?.logoffs, 0);
+    } finally {
+      lockSent.resolve();
+    }
+    await stopping;
+    const [locker] = sentOn(r, '_action=LOCK');
+    assert.equal(locker, r.made[1]?.name);
+    const unlock = s.events.indexOf(`unlock ${locker}`);
+    assert.ok(unlock >= 0, s.events.join(', '));
+    assert.ok(unlock < s.events.indexOf(`logoff ${locker}`), s.events.join());
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+  });
+
+  it("a stop while a call's admit never settles on a locked session: the UNLOCK and the logoff go out", async () => {
+    const s = stand({ parallelCalls: 2 });
+    let asked = false;
+    const r = exporterRun(s, {
+      factory: recording(s),
+      entries: compactModifyEntries(),
+      // The lock is allowed; the next call's admit never settles (a human
+      // approval that never comes), its signal ignored.
+      admit: (call) => {
+        if (call.name === 'HandlerLock') return { allowed: true };
+        asked = true;
+        return new Promise(() => undefined);
+      },
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'HandlerLock', lock);
+    const locked = await answerTo(child, 1);
+    assert.notEqual(locked.isError, true, locked.content[0]?.text);
+    const [locker] = sentOn(r, '_action=LOCK');
+    assert.equal(locker, r.made[0]?.name);
+    child.call(2, 'Echo', { text: 'held' });
+    await until(() => asked);
+    // Observed before the stop is awaited: a stop that waits for that admit
+    // fails here at once rather than hanging.
+    const stopping = s.owner.stop(handle, s.runs, 'stop');
+    await until(() => s.events.includes(`logoff ${locker}`));
+    await stopping;
+    const unlock = s.events.indexOf(`unlock ${locker}`);
+    assert.ok(unlock >= 0, s.events.join(', '));
+    assert.ok(unlock < s.events.indexOf(`logoff ${locker}`), s.events.join());
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+  });
+
+  it('two sessions run in parallel on two connections', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const r = keyedRun(s);
+    const { handle, child } = await r.start();
+    child.call(1, 'Wait', {}, [], 0);
+    child.call(2, 'Wait', {}, [], 1);
+    await until(() => s.seen.length === 2);
+    assert.notEqual(
+      s.seen[0]?.context.connection,
+      s.seen[1]?.context.connection,
+    );
+    assert.equal(r.made.length, 2);
+    s.gate.resolve();
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it("a call under a lock runs on the lock's session; its handle on another session and a session past the bound are refused; another lock there runs", async () => {
+    const s = stand({ parallelCalls: 2 });
+    const r = keyedRun(s);
+    const { handle, child } = await r.start();
+    await burst(s, child);
+    child.call(3, 'HandlerLock', lock, [], 1);
+    const locked = await answerTo(child, 3);
+    assert.notEqual(locked.isError, true, locked.content[0]?.text);
+    const update = {
+      object_type: 'CLASS',
+      class_name: 'ZCL_A',
+      source_code: 'source text',
+      lock_handle: HANDLE,
+    };
+    const sent = () => r.made.flatMap((c) => c.requests).length;
+    const before = sent();
+    const refusals: Array<[number, string, unknown, number, string]> = [
+      [4, 'HandlerUpdate', update, 0, LOCK_ON_ANOTHER_SESSION_WORDS],
+      [5, 'Echo', { text: 'past' }, 2, SESSION_OUT_OF_RANGE_WORDS],
+    ];
+    for (const [id, name, args, session, words] of refusals) {
+      child.call(id, name, args, [], session);
+      const refused = await answerTo(child, id);
+      assert.equal(refused.isError, true, name);
+      assert.ok(
+        refused.content.some((part) => part.text.includes(words)),
+        JSON.stringify(refused),
+      );
+    }
+    assert.equal(sent(), before);
+    assert.equal(r.made.length, 2);
+    // Any other call on the locked session runs, a lock of another object
+    // included (SAP alone refuses a second lock of the same object).
+    child.call(6, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }, [], 1);
+    const second = await answerTo(child, 6);
+    assert.notEqual(second.isError, true, second.content[0]?.text);
+    child.call(7, 'Echo', { text: 'read' }, [], 1);
+    assert.deepEqual(await answerTo(child, 7), text('read'));
+    child.call(8, 'CreatePackage', { package_name: 'ZPKG' }, [], 1);
+    assert.deepEqual(await answerTo(child, 8), text('created'));
+    child.call(9, 'HandlerUpdate', update, [], 1);
+    const updated = await answerTo(child, 9);
+    assert.notEqual(updated.isError, true, updated.content[0]?.text);
+    const locker = sentOn(r, '_action=LOCK');
+    assert.deepEqual(locker, [r.made[1]?.name]);
+    assert.deepEqual(sentOn(r, `lockHandle=${HANDLE}`), locker);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it('a stop while a routed call is in flight: the UNLOCK goes out only after that call settles', async () => {
+    const s = stand({ parallelCalls: 2 });
+    const busy = deferred();
+    let underLock = 0;
+    const r = exporterRun(s, {
+      factory: recording(s),
+      entries: [
+        ...compactModifyEntries(),
+        {
+          ...defineTool(
+            {
+              name: 'UnderLock',
+              description: 'held until the case releases it',
+              inputSchema: z.object({ lock_handle: z.string() }),
+            },
+            async () => {
+              underLock += 1;
+              await busy.promise;
+              return {
+                isError: false,
+                content: [{ type: 'text' as const, text: 'held' }],
+              };
+            },
+          ),
+          heldLockOf: (args: Readonly<Record<string, unknown>>) =>
+            typeof args.lock_handle === 'string' ? args.lock_handle : undefined,
+        },
+      ],
+    });
+    const { handle, child } = await r.start();
+    child.call(1, 'HandlerLock', lock);
+    await answerTo(child, 1);
+    const [locker] = sentOn(r, '_action=LOCK');
+    child.call(2, 'UnderLock', { lock_handle: HANDLE });
+    await until(() => underLock === 1);
+    let stopped = false;
+    const stopping = s.owner.stop(handle, s.runs, 'stop').then((answer) => {
+      stopped = true;
+      return answer;
+    });
+    try {
+      await turns();
+      assert.deepEqual(sentOn(r, '_action=UNLOCK'), []);
+      assert.equal(stopped, false);
+    } finally {
+      busy.resolve();
+    }
+    await stopping;
+    assert.deepEqual(sentOn(r, '_action=UNLOCK'), [locker]);
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+  });
+
+  it("a lock left at the end is released on its connection before that connection's logoff", async () => {
+    const s = stand({ parallelCalls: 2 });
+    const r = keyedRun(s);
+    const { handle, child } = await r.start();
+    await burst(s, child);
+    child.call(3, 'HandlerLock', lock, [], 1);
+    await answerTo(child, 3);
+    const [locker] = sentOn(r, '_action=LOCK');
+    assert.equal(locker, r.made[1]?.name);
+    child.done('done');
+    await until(() => s.store.finished.length === 1);
+    const unlock = s.events.indexOf(`unlock ${locker}`);
+    assert.ok(unlock >= 0, s.events.join(', '));
+    assert.ok(unlock < s.events.indexOf(`logoff ${locker}`));
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+    for (const connection of r.made) {
+      assert.equal(connection.logoffs, 1, connection.name);
+    }
   });
 });

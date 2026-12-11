@@ -7,10 +7,11 @@
  * run does, and a stopped script has no result.
  *
  * The body is evaluated as an async function. The pump drains the pending
- * jobs (quickjs-wasi's `executePendingJobs()`), sends the next queued call
- * when none is in flight, and pumps again on each answer. The script's work
- * is done when its top-level promise has settled, no job is pending (the
- * drain just ran) and no call is queued or waiting for its answer: a job
+ * jobs (quickjs-wasi's `executePendingJobs()`), sends queued calls while
+ * fewer than the run's bound (`parallelCalls`) are in flight, and pumps
+ * again on each answer. The script's work is done when its top-level
+ * promise has settled, no job is pending (the drain just ran) and no call
+ * is queued or waiting for its answer: a job
  * queued before or after the settlement runs, an un-awaited call is sent
  * and answered. Only then is the value read (without running guest code)
  * and converted: the conversion runs the value's own `toJSON` and getters,
@@ -23,10 +24,15 @@
  * The program's global `args` is the start's JSON object (`{}` when the
  * start gave none), parsed in the guest realm before the body runs.
  *
- * `mcp.call(name, args)` converts `args` by the one JSON rule (a refusal
+ * `mcp.call(name, args, options?)` converts `args` by the one JSON rule (a refusal
  * rejects with a TypeError naming the path, nothing sent; args omitted or
  * `undefined` at the top are `{}`) and queues the
- * call; calls go to the parent one at a time, in the order made.
+ * call; calls go to the parent in the order made, up to the bound at once,
+ * a call past it waiting in the queue; answers come in any order, each to
+ * its own call.
+ * `options` is `{ session: n }` (a whole number of at least 0, default 0):
+ * the session the call runs on, sent with it. A malformed `options` rejects
+ * with a TypeError in fixed words, nothing sent.
  * `console.log` lines are buffered and travel with the next call and with
  * the end.
  */
@@ -36,7 +42,12 @@ import type { Deferred, QuickJS } from 'quickjs-wasi' with {
 };
 import { jsonText, toJsonValue } from './json';
 import { type Engine, GuestRealm, type QuickJSHandle } from './realm';
-import type { ChildToParent, JsonValue } from './wire';
+import {
+  CALL_OPTIONS_REFUSAL,
+  type ChildToParent,
+  isSession,
+  type JsonValue,
+} from './wire';
 
 type CallMessage = Extract<ChildToParent, { type: 'call' }>;
 type EndMessage = Extract<ChildToParent, { type: 'done' | 'failed' }>;
@@ -55,17 +66,17 @@ export interface PumpHost {
 interface QueuedCall {
   readonly name: string;
   readonly args: JsonValue;
+  readonly session: number;
   readonly deferred: Deferred;
 }
 
-/** One run: started once, answered a call at a time, ended once. */
+/** One run: started once, its calls answered in any order, ended once. */
 export class ScriptPump {
   private readonly realm: GuestRealm;
   private readonly log: string[] = [];
   private readonly queue: QueuedCall[] = [];
-  private inFlight:
-    | { readonly id: number; readonly call: QueuedCall }
-    | undefined;
+  /** The calls sent and not yet answered, by id. */
+  private readonly inFlight = new Map<number, QueuedCall>();
   private calls = 0;
   private top: QuickJSHandle | undefined;
   /** The top-level promise was found settled: its value is being read. */
@@ -76,6 +87,8 @@ export class ScriptPump {
     private readonly vm: QuickJS,
     engine: Engine,
     private readonly host: PumpHost,
+    /** How many calls are in flight at most: a whole number, at least 1. */
+    private readonly parallelCalls: number,
   ) {
     this.realm = GuestRealm.take(vm, engine);
     this.install();
@@ -114,28 +127,28 @@ export class ScriptPump {
   }
 
   /**
-   * The answer to the call in flight, as JSON text: resolves its promise
-   * and pumps. The guest's own `JSON.parse` brings it in; a throw there (a
+   * The answer to the call in flight with `id`, as JSON text: resolves its
+   * promise and pumps. The guest's own `JSON.parse` brings it in; a throw there (a
    * result deeper than the guest's stack) rejects the call with the guest's
    * error. `false` when no call with `id` is in flight.
    */
   answer(id: number, resultText: string): boolean {
-    const inFlight = this.inFlight;
-    if (inFlight === undefined || inFlight.id !== id) return false;
-    this.inFlight = undefined;
+    const call = this.inFlight.get(id);
+    if (call === undefined) return false;
+    this.inFlight.delete(id);
     const text = this.vm.newString(resultText);
     const parsed = this.realm.call('parse', text);
     text.dispose();
     if ('thrown' in parsed) {
-      inFlight.call.deferred.reject(parsed.thrown);
+      call.deferred.reject(parsed.thrown);
       parsed.thrown.dispose();
     } else {
-      inFlight.call.deferred.resolve(parsed.value);
+      call.deferred.resolve(parsed.value);
       parsed.value.dispose();
     }
     // The host's own handle to the promise: kept, it would keep the answer
     // reachable for the rest of the run.
-    inFlight.call.deferred.handle.dispose();
+    call.deferred.handle.dispose();
     this.pump();
     return true;
   }
@@ -143,8 +156,8 @@ export class ScriptPump {
   /** Disposes every handle and the VM. */
   dispose(): void {
     for (const queued of this.queue.splice(0)) queued.deferred.handle.dispose();
-    this.inFlight?.call.deferred.handle.dispose();
-    this.inFlight = undefined;
+    for (const call of this.inFlight.values()) call.deferred.handle.dispose();
+    this.inFlight.clear();
     this.top?.dispose();
     this.top = undefined;
     this.realm.dispose();
@@ -160,7 +173,8 @@ export class ScriptPump {
     // with a `TypeError` of its words, in the guest.
     const hostCall = vm.newFunction(
       'call',
-      (name?: QuickJSHandle, args?: QuickJSHandle) => this.call(name, args),
+      (name?: QuickJSHandle, args?: QuickJSHandle, options?: QuickJSHandle) =>
+        this.call(name, args, options),
     );
     const call = this.realm.call('callOf', hostCall);
     hostCall.dispose();
@@ -204,6 +218,7 @@ export class ScriptPump {
   private call(
     name: QuickJSHandle | undefined,
     args: QuickJSHandle | undefined,
+    options: QuickJSHandle | undefined,
   ): QuickJSHandle {
     const { vm } = this;
     if (name === undefined || vm.typeof(name) !== 'string') {
@@ -217,6 +232,8 @@ export class ScriptPump {
         ? ({ ok: true, value: undefined } as const)
         : toJsonValue(this.realm, args);
     if (!converted.ok) throw new Error(converted.error);
+    const session = this.readSession(options);
+    if (session === undefined) throw new Error(CALL_OPTIONS_REFUSAL);
     const deferred = vm.newPromise();
     this.queue.push({
       name: name.toString(),
@@ -224,11 +241,33 @@ export class ScriptPump {
       // arguments (the owner's ruling). A member holding `undefined` is left
       // out; an array element that is `undefined` stays refused.
       args: converted.value ?? {},
+      session,
       deferred,
     });
     // The engine takes its own reference to what a host function returns;
     // the deferred's handle is the host's, disposed once it is settled.
     return deferred.handle;
+  }
+
+  /**
+   * The session `options` names: 0 when absent or `undefined`; `undefined`
+   * when it is not an object `{ session?: n }` with n a whole number of at
+   * least 0. The range against the bound is the server's.
+   */
+  private readSession(options: QuickJSHandle | undefined): number | undefined {
+    if (options === undefined) return 0;
+    const converted = toJsonValue(this.realm, options);
+    if (!converted.ok) return undefined;
+    const value = converted.value;
+    if (value === undefined) return 0;
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return undefined;
+    }
+    const keys = Object.keys(value);
+    if (keys.length === 0) return 0;
+    const session = value.session;
+    if (keys.length !== 1 || !isSession(session)) return undefined;
+    return session;
   }
 
   /**
@@ -260,23 +299,29 @@ export class ScriptPump {
       return;
     }
     this.sendNext();
-    if (this.inFlight === undefined) this.settle();
+    if (this.inFlight.size === 0 && this.queue.length === 0) this.settle();
   }
 
-  /** Sends the oldest queued call when none is in flight. */
+  /**
+   * Sends the oldest queued calls while fewer than the bound are in flight.
+   * The log lines not yet sent travel with the first of them.
+   */
   private sendNext(): void {
-    if (this.inFlight !== undefined) return;
-    const next = this.queue.shift();
-    if (next === undefined) return;
-    this.calls += 1;
-    this.inFlight = { id: this.calls, call: next };
-    this.host.sendCall({
-      type: 'call',
-      id: this.calls,
-      name: next.name,
-      args: next.args,
-      log: this.log.splice(0),
-    });
+    while (this.inFlight.size < this.parallelCalls) {
+      const next = this.queue.shift();
+      if (next === undefined) return;
+      this.calls += 1;
+      const id = this.calls;
+      this.inFlight.set(id, next);
+      this.host.sendCall({
+        type: 'call',
+        id,
+        name: next.name,
+        args: next.args,
+        session: next.session,
+        log: this.log.splice(0),
+      });
+    }
   }
 
   /**

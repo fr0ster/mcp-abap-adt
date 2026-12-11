@@ -133,6 +133,7 @@ import {
   batchable,
   partsOfDescription,
   toolDescription,
+  withParallelCallsNote,
 } from '../lib/description';
 import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
 import {
@@ -229,6 +230,7 @@ import {
 } from '../lib/scriptRuns/dispatcher.js';
 import {
   captureScriptTools,
+  declaredReadOnly,
   type MappedTool,
 } from '../lib/scriptRuns/front.js';
 import {
@@ -239,14 +241,18 @@ import {
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import { scriptRunTools } from '../lib/scriptRuns/port.js';
-import type { RunContext } from '../lib/scriptRuns/run.js';
+import {
+  FRESH_CONNECTION_NOT_NEW_WORDS,
+  type RunContext,
+  ScriptStartFailure,
+} from '../lib/scriptRuns/run.js';
 import type {
   IScriptTools,
   ScriptCaller,
 } from '../lib/scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../lib/scriptRuns/sessionRuns.js';
 import type { ScriptedRun } from '../lib/scriptRuns/start.js';
-import { isScriptRunTool } from '../lib/scriptRuns/tools.js';
+import { isScriptRunTool, startsScriptRun } from '../lib/scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
 import {
@@ -2613,9 +2619,18 @@ export abstract class BaseMcpServer extends McpServer {
           ) {
             this.longToolsInTheCall.add(name);
           }
-          const definition = this.longToolsInTheCall.has(name)
+          const longDefinition = this.longToolsInTheCall.has(name)
             ? longToolInTheCall(entry.toolDefinition)
             : entry.toolDefinition;
+          // The program's tool calls in flight at once: this server's
+          // owner's bound, stated where the run is started.
+          const definition =
+            this.scriptRunOwner !== undefined && startsScriptRun(name)
+              ? withParallelCallsNote(
+                  longDefinition,
+                  this.scriptRunOwner.parallelCalls,
+                )
+              : longDefinition;
           const listed = listedTool(definition, environment);
           if (!listed.listed) {
             this.logger.debug(
@@ -3605,6 +3620,7 @@ export abstract class BaseMcpServer extends McpServer {
       const key = this.callSessionKey();
       const snapshot: ScriptRunSnapshot = {
         tools: new Map(this.siteTools),
+        readOnlyTools: this.readOnlyTools ?? readOnlyToolNames(),
         ...(store === undefined
           ? {}
           : {
@@ -3630,8 +3646,16 @@ export abstract class BaseMcpServer extends McpServer {
         adtHeaders: this.adtHeadersOf(connection),
         batchAvailability: this.batchAvailabilityOf(connection),
         readFailure: this.failureReader(),
-        openConnection: async () => {
-          const own = await openFreshConnection(connection, logger);
+        openConnection: async (born) => {
+          // Each session's a new object of its own: the host's
+          // `freshConnection` returning the starting connection, or one
+          // already owned, is refused, the object left untouched.
+          const own = await openFreshConnection(
+            connection,
+            logger,
+            born,
+            () => new ScriptStartFailure(FRESH_CONNECTION_NOT_NEW_WORDS),
+          );
           // The run's connection opens fresh ones as the instance's does.
           inheritFreshConnectionFactory(connection, own);
           return own;
@@ -3657,7 +3681,7 @@ export abstract class BaseMcpServer extends McpServer {
     | { readonly refused: ScriptOwnerRefusal }
     | { readonly snapshot: ScriptRunSnapshot }
     | {
-        readonly context: (run: object) => RunContext;
+        readonly context: (run: object, parallelCalls: number) => RunContext;
         readonly scripted: ScriptedRun;
       }
   > {
@@ -3666,20 +3690,20 @@ export abstract class BaseMcpServer extends McpServer {
     const { caller, snapshot } = source;
     const strategy = this.scriptRunStrategy;
     if (strategy === undefined) return { snapshot };
-    const readOnly = readOnlyToolNames();
     const map = new Map<string, MappedTool>();
     for (const [name, tool] of snapshot.tools) {
       map.set(name, {
         entry: tool.entry,
-        readOnly: tool.entry.scriptResource === true || readOnly.has(name),
+        readOnly: declaredReadOnly(tool.entry, name, snapshot.readOnlyTools),
       });
     }
     const scripted = await captureScriptTools(strategy, caller, map, signal);
     if ('refused' in scripted) return scripted;
     return {
       scripted,
-      context: (run: object) =>
-        detachedContext(snapshot, run, { scripted, map }).context,
+      context: (run: object, parallelCalls: number) =>
+        detachedContext(snapshot, run, parallelCalls, { scripted, map })
+          .context,
     };
   }
 
@@ -3888,6 +3912,7 @@ export abstract class BaseMcpServer extends McpServer {
         requested: (args) => this.backgroundRequested(args),
         longReadInBackground: (tool, args) =>
           this.longReadInBackground(tool, args),
+        longReadInCall: 'own',
         start: (tool, kind, call, context, args) =>
           this.startBackground(tool, kind, call, context, args),
       },

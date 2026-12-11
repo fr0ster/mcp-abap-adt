@@ -72,7 +72,7 @@ import {
   exporterSystemKey,
   type RunEntry,
 } from '../scriptRuns/exporterContext.js';
-import { captureScriptTools } from '../scriptRuns/front.js';
+import { captureScriptTools, declaredReadOnly } from '../scriptRuns/front.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
 import { type ScriptRunTools, scriptRunTools } from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
@@ -768,7 +768,13 @@ export class HandlerExporter {
         config: { ...scriptRuns },
         groupsOf: (scope) =>
           withoutDenied(
-            [new ScriptRunHandlersGroup(dummyContext, scope)],
+            [
+              new ScriptRunHandlersGroup(
+                dummyContext,
+                scope,
+                scriptRuns.owner.parallelCalls,
+              ),
+            ],
             denied,
             options,
           ),
@@ -1042,7 +1048,7 @@ export class HandlerExporter {
           scripted,
           context: exporterRunContext({
             entries,
-            wrap: (entry, invoke) => this.wrapEntry(entry, invoke),
+            wrap: (entry) => this.wrapEntry(entry),
             scripted,
             runConnections: {
               from: connection,
@@ -1070,9 +1076,11 @@ export class HandlerExporter {
         {
           entry,
           // A resource tool changes no SAP object, as on the server.
-          readOnly:
-            entry.scriptResource === true ||
-            readOnly.has(entry.toolDefinition.name),
+          readOnly: declaredReadOnly(
+            entry,
+            entry.toolDefinition.name,
+            readOnly,
+          ),
         },
       ]),
     );
@@ -1088,14 +1096,7 @@ export class HandlerExporter {
    * failure renderer's transport hint), and with the system lookup when a
    * resolver is given.
    */
-  private wrapEntry(
-    entry: HandlerEntry,
-    invoke?: (
-      call: HandlerEntry['call'],
-      context: HandlerContext,
-      args: Parameters<HandlerEntry['call']>[1],
-    ) => ReturnType<HandlerEntry['call']>,
-  ): HandlerEntry {
+  private wrapEntry(entry: HandlerEntry): HandlerEntry {
     const original = entry.call;
     const access = this.access;
     // An abapGit call is checked by its admission (`admittedAbapGitCall`),
@@ -1161,10 +1162,7 @@ export class HandlerExporter {
             // The last step before the handler: a stop during the
             // resolution or an access check never invokes it.
             throwIfRequestAborted(requestSignal);
-            const own = this.withStrategies(context);
-            return invoke === undefined
-              ? original(own, args)
-              : invoke(original, own, args);
+            return original(this.withStrategies(context), args);
           },
         );
       },

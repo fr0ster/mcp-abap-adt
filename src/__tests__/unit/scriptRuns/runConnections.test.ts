@@ -70,11 +70,14 @@ function sourced(
   s: Stand,
   from: IAbapConnection,
   factory: RunConnectionFactory,
-): { context: (run: object) => RunContext; userReads: () => number } {
+): {
+  context: (run: object, parallelCalls: number) => RunContext;
+  userReads: () => number;
+} {
   let reads = 0;
   return {
     userReads: () => reads,
-    context: (run) => {
+    context: (run, parallelCalls) => {
       const source = runConnectionSource(run, from, factory, noopLogger);
       return detachedContext(
         {
@@ -90,6 +93,7 @@ function sourced(
           },
         },
         run,
+        parallelCalls,
       ).context;
     },
   };
@@ -222,6 +226,38 @@ describe('a connection that is not a new one', () => {
 });
 
 describe('the run-scoped source', () => {
+  it('one unrecorded object returned to two concurrent opens: the second is refused, the first kept', async () => {
+    const run = { name: 'run' };
+    const from = fakeConnection('from');
+    const shared = fakeConnection('shared');
+    const source = runConnectionSource(
+      run,
+      from,
+      async () => shared,
+      noopLogger,
+    );
+    const [first, second] = await settledWithin(
+      Promise.allSettled([source.open(), source.open()]),
+    );
+    try {
+      assert.equal(first?.status, 'fulfilled');
+      assert.equal(
+        first?.status === 'fulfilled' ? first.value : undefined,
+        shared,
+      );
+      assert.equal(second?.status, 'rejected');
+      const reason = second?.status === 'rejected' ? second.reason : undefined;
+      assert.ok(
+        reason instanceof ScriptStartFailure &&
+          reason.words === FRESH_CONNECTION_NOT_NEW_WORDS,
+      );
+      assert.equal(shared.logoffs, 0);
+      assert.equal(isOwnedBy(shared, run), true);
+    } finally {
+      await endConnection(shared);
+    }
+  });
+
   it('a connection that arrives after a stop is closed and never connected', async () => {
     const run = { name: 'run' };
     const from = fakeConnection('from');

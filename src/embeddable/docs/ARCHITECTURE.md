@@ -540,6 +540,46 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   cannot launch the runner (`scriptRunsSupported()`), and an instance without an owner lists no
   script tool. An owner over a store of your own: `new ScriptRunOwner({ store, runner:
   scriptRunner(launchConfiguration()) })`.
+- **A run's sessions: the bound and the keys.** `ScriptRunOwner`'s option `parallelCalls`
+  (`scriptRunOwner({ parallelCalls })` hands it on) is how many SAP sessions a run has: a whole
+  number of at least 1, `DEFAULT_PARALLEL_CALLS` (16) when absent; any other value makes the
+  constructor throw a `RangeError` in fixed words (`parallelCallsRefusal`, the value never
+  repeated). A script names a session with `mcp.call(tool, args, { session: n })`, `n` a whole
+  number from 0 to `parallelCalls` − 1, session 0 when it names none; a key outside the range is
+  an `isError` answer and nothing opens. `RunScript` / `HandlerScriptRun` state the bound in their
+  description. Calls on one key run one at a time in the order made; keys run in parallel. A
+  key's connection is opened by its first call, calling your `freshConnection` (the server's, or
+  the exporter's `freshConnection(from)`) or `openFreshConnection` — possibly several times
+  concurrently, for different keys, so the factory must be safe to call in parallel — and once
+  more for each replacement of a connection whose session SAP ended. Key 0 is the run's main
+  connection. A run's long read runs on its key's connection. A failed open leaves nothing: the
+  key's next call opens again. Each run has its own keys: a server carries up to 16 runs per long
+  session, each with up to `parallelCalls` sessions.
+- **Locks belong to their key.** A lock taken by compact `HandlerLock` lives in the SAP session of
+  its key's connection. From the lock until its unlock that key takes any call, another lock of a
+  different object included (SAP refuses a second lock of the same object, and its refusal reaches
+  the script as it is; the server counts no locks); a handle held by another key is refused in its turn
+  (`LOCK_ON_ANOTHER_SESSION_WORDS`), an unknown one as before. Another key takes any call. No
+  timer: every lock ends with the run at the latest.
+- **The cleanup releases what a script left locked**, each session on its own and all at once:
+  each held lock through the release its tool registered (`HeldLocks.hold(handle, session,
+  release)` — compact `HandlerLock` passes its own unlock), in its own session, **only in that
+  session's turn** — after the call still in flight on it settles, as a routed call waits —, then
+  that session is logged off. The cleanup waits for a session's call in flight only when that
+  session holds a lock or is taking one (a call whose entry declares `takesLock`, compact
+  `HandlerLock`'s lock); every other session is logged off at once, whatever another session
+  waits for, which ends a call held at SAP there — a session's connection still connecting too
+  (`openConnection(born)` hands it over once owned). The run's other connections are logged off
+  once every session ended. Only the host's shutdown cuts that wait — its interruption, or your
+  `owner.killAll()`, also when a stop's cleanup is already under way (the run keeps its
+  `stopped_by`) — and it also cuts a release already running: the release is no longer awaited,
+  and `LockRelease` receives the signal, checking it right before its UNLOCK is sent (compact
+  `HandlerLock`'s does, after its function module group check too); then nothing more is sent and
+  the logoff ends the lock. A logoff the server sent itself (the process's shutdown) does not
+  count as SAP ending the session: the lock left is recorded as not released. A release that fails or is
+  not sent, and a lock held with no release (`hold(handle)`), is recorded in the run's
+  `cleanup_failures`, and the logoff still runs; a lock whose session SAP ended went with it and
+  is not recorded. The same holds on the exporter paths.
 - **The options of `EmbeddableMcpServer`** (deprecated in 26.3.0: give the script runs to the
   exporter instead — [see below](#script-runs-the-exporters-channels-and-the-strategy-2630); this
   option keeps working as in 26.2.0):
@@ -599,6 +639,31 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   connection you give without `flushGoodbye()` cannot show its completion: it is released from
   the run's ownership once its logoff is written and answered, with no `cleanup_failures` entry,
   while that logoff may still be in flight.
+
+**Changed — script runs: sessions by key (26.6.0)**
+- `mcp.call(tool, args, { session: n })` runs the call on the run's SAP session `n`, a whole number from 0 to the bound − 1. Calls on one session run in order; sessions run in parallel. A call without the third argument runs on session 0, so existing scripts keep their order.
+- The bound is a whole number of at least 1, default 16. It is set by `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML `script-runs.parallel-calls` / `ScriptRunOwner`'s `parallelCalls`. `RunScript` and `HandlerScriptRun` state it in their description.
+
+**Migrating — scripts**
+- **A third argument of `mcp.call`** used to be ignored. Anything other than `{ session: n }` now rejects with a `TypeError`.
+- **A lock the script leaves** is now released by an UNLOCK at the run's end, before the logoff. A failed release appears in `cleanup_failures`.
+- **A long read inside a run** runs on its session's connection, no longer on a connection of its own.
+
+**Migrating — hosts and embedders**
+- **Update together.** Update `@mcp-abap-adt/lib`, `@mcp-abap-adt/script-runs`, `@mcp-abap-adt/server-runtime` and `@mcp-abap-adt/compact-modify` together to 26.6.0. The runner's wire changed: `start` carries `parallelCalls`, and `call` carries `session`. A mixed pair fails every run as a malformed message.
+- **A `ScriptRunner` of your own** must return `session` on `call` from `readMessage`. Its child must honour `parallelCalls` from `start`: at most that many calls in flight, with ids rising by one.
+- **`freshConnection`** (the server's and the exporter's) is called once per session key a script uses, up to `parallelCalls`, possibly concurrently. Each call must return a new connection. Plan for up to 16 runs × `parallelCalls` SAP sessions per long session, plus a session of its own for each PACKAGE lock.
+- **`ScriptRunOwner`** throws a `RangeError` for a `parallelCalls` that is not a whole number of at least 1.
+- **Internal signatures changed,** for code that reached them:
+  - `detachedContext(snapshot, run, parallelCalls, front?)`;
+  - `DetachedRun.site` is now `callSite()`;
+  - `ScriptRunSnapshot.readOnlyTools` is required, and `openConnection(born?)` hands `born` the connection once owned;
+  - a start's `context` builder receives `(run, parallelCalls)`.
+- **New exports:**
+  - `DEFAULT_PARALLEL_CALLS`, `isParallelCalls`, `parallelCallsRefusal`;
+  - `HeldLocks.hold(handle, session?, release?)`, `HeldLocks.releaseHeld(signal)`, `LockRelease` — `(signal: AbortSignal) => Promise<boolean>`: check `signal` right before your UNLOCK is sent, and send nothing once it aborted.
+- **compact-modify 26.6.0** registers the release that the run's cleanup uses, and holds a PACKAGE lock over HTTP as the caller's session's (`packageLockSession`, a new export of `@mcp-abap-adt/lib/handlers/write`; over RFC it lives in a session of its own). With an older compact-modify, a left lock ends only with the logoff and is recorded in `cleanup_failures`.
+- **An embedder tool's call** now takes its session's turn as a library call's does: two calls on one session reach your `call` one after another, in the script's order.
 
 ### Script resources
 
@@ -775,7 +840,11 @@ error first), keeps the first registration's session and leaves its tools and re
   list, run and check them**: validate `args` yourself, and answer a refusal or a failure as
   `isError: true` with your own words, which reach the script as they are and leave the run going.
   A throw or rejection is answered in fixed words naming the tool, your text reaching neither the
-  script nor a log line — answer your words rather than throw them. One call in flight per run.
+  script nor a log line — answer your words rather than throw them. Your call takes its session's
+  turn as a library call does (`mcp.call(tool, args, { session: n })`, session 0 by default): calls
+  on one session reach you one at a time, in the order the script made them, after the library
+  calls before them on that session; calls on different sessions may be in flight together, up to
+  the owner's `parallelCalls`.
   **No timeout is applied** — your tools are external and their time is yours: a slow tool keeps
   the script waiting for as long as it takes. `StopScript` and the host's `owner.killAll()` end the
   run regardless: they abort `signal`, the run ends at once (its connections logged off, its
@@ -849,8 +918,10 @@ error first), keeps the first registration's session and leaves its tools and re
   `freshConnection`, `RunScript` is refused before anything is reserved (`fresh_connection_unavailable`:
   `the run cannot open a connection of its own: the connection is not one the library built and no
   freshConnection was given; nothing was started`). On a server given `createRegistry()` the server's
-  own `freshConnection` applies. A run's long reads open a connection of their own and log it off
-  after the answer, as on the server.
+  own `freshConnection` applies. A run's long reads run on their key's connection, in that key's
+  turn — no connection of their own, on the server too. The run's keys (see [the bound and the
+  keys](#script-runs-the-owner-2620)) call `freshConnection(from)` once per key a script uses, up
+  to the owner's `parallelCalls`, possibly concurrently; each must be a new connection of its own.
 - **Sessions on the exporter paths** (26.5.1). Each `registerOnServer(server)` and each
   `getHandlerEntries()` call is one long session, its key minted in `scriptRuns.keys` (a
   `LiveSessionKeys` you give, which must hold `owner.store` and `owner.resources`; absent, the

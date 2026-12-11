@@ -141,7 +141,9 @@ describe("lib's read and write handler barrels", () => {
     // 26.1.0: the partial update, `UpdateSourcePart` (109); its sequence
     // under the caller's lock, `parsedEditsOf` and `updateUnderHandle`, for
     // compact `HandlerUpdatePartial` (111).
-    assert.equal(write.length, 111);
+    // 26.6.0: where a package lock lives, `packageLockSession`, for compact's
+    // `HandlerLock` PACKAGE (112).
+    assert.equal(write.length, 112);
   });
 
   it('share not one symbol', () => {

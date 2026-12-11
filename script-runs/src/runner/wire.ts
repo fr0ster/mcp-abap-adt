@@ -1,7 +1,8 @@
 /**
  * The runner's wire (spec §3.4): JSON data messages between the server
- * (the parent) and the runner (this child), one in flight per direction at
- * a time. Every message is data from outside the type system and is read
+ * (the parent) and the runner (this child). The runner keeps up to the
+ * start's `parallelCalls` calls in flight; each answer names its call by
+ * `id`, in any order. Every message is data from outside the type system and is read
  * as such on arrival; a malformed one ends the run `failed` with fixed
  * words.
  */
@@ -32,6 +33,8 @@ export type ParentToChild =
       readonly script: string;
       /** The program's global `args`; absent, `{}`. */
       readonly args?: JsonObject;
+      /** How many calls the runner keeps in flight at once: a whole number, at least 1. */
+      readonly parallelCalls: number;
     }
   | {
       readonly type: 'answer';
@@ -86,6 +89,12 @@ export type ChildToParent =
       readonly id: number;
       readonly name: string;
       readonly args: JsonValue;
+      /**
+       * The session the call runs on: a whole number, at least 0 (the
+       * script's `{ session }`, default 0). The range against the bound is
+       * the server's.
+       */
+      readonly session: number;
       readonly log: string[];
     }
   | {
@@ -104,6 +113,10 @@ export type ChildToParent =
 /** The fixed words of a malformed message from the parent. */
 export const MALFORMED_MESSAGE =
   'the script runner received a malformed message from the server';
+
+/** The fixed words of a malformed third argument of `mcp.call`. */
+export const CALL_OPTIONS_REFUSAL =
+  "mcp.call's third argument must be an object { session: n } with n a whole number of at least 0";
 
 /** The fixed words of a fault of the runner itself, outside the script. */
 export const RUNNER_FAULT = 'the script runner failed outside the script';
@@ -207,6 +220,11 @@ function isMcpResult(value: unknown): value is McpResult {
   );
 }
 
+/** A bound of calls in flight: a whole number, at least 1. */
+function isBound(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
 /**
  * The parent's message `raw` as the wire states it, or `undefined` when it
  * is malformed: an unknown `type`, a missing or mistyped field, or any field
@@ -215,15 +233,16 @@ function isMcpResult(value: unknown): value is McpResult {
 export function readParentMessage(raw: unknown): ParentToChild | undefined {
   if (!isRecord(raw)) return undefined;
   if (raw.type === 'start') {
-    const { script, args } = raw;
-    if (typeof script !== 'string') return undefined;
+    const { script, args, parallelCalls } = raw;
+    if (typeof script !== 'string' || !isBound(parallelCalls)) return undefined;
     if (args === undefined) {
-      return hasExactKeys(raw, ['type', 'script'])
-        ? { type: 'start', script }
+      return hasExactKeys(raw, ['type', 'script', 'parallelCalls'])
+        ? { type: 'start', script, parallelCalls }
         : undefined;
     }
-    return hasExactKeys(raw, ['type', 'script', 'args']) && isJsonObject(args)
-      ? { type: 'start', script, args }
+    return hasExactKeys(raw, ['type', 'script', 'args', 'parallelCalls']) &&
+      isJsonObject(args)
+      ? { type: 'start', script, args, parallelCalls }
       : undefined;
   }
   if (raw.type === 'answer') {
@@ -241,6 +260,11 @@ export function readParentMessage(raw: unknown): ParentToChild | undefined {
 /** A positive safe integer: a call's id. */
 function isCallId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+/** A call's session: a whole number, at least 0. */
+export function isSession(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 /** An array of strings: a message's log lines. */
@@ -262,15 +286,18 @@ export function readChildMessage(raw: unknown): ChildToParent | undefined {
     case 'ready':
       return hasExactKeys(raw, ['type']) ? { type: 'ready' } : undefined;
     case 'call': {
-      if (!hasExactKeys(raw, ['type', 'id', 'name', 'args', 'log'])) {
+      if (
+        !hasExactKeys(raw, ['type', 'id', 'name', 'args', 'session', 'log'])
+      ) {
         return undefined;
       }
-      const { id, name, args, log } = raw;
+      const { id, name, args, session, log } = raw;
       return isCallId(id) &&
         typeof name === 'string' &&
         isJsonValue(args) &&
+        isSession(session) &&
         isLog(log)
-        ? { type: 'call', id, name, args, log }
+        ? { type: 'call', id, name, args, session, log }
         : undefined;
     }
     case 'done': {

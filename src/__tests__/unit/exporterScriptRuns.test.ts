@@ -23,6 +23,7 @@ import {
   NO_RUN_CONNECTION_SOURCE_WORDS,
   ServerRefusal,
 } from '../../lib/auth/serverRefusal';
+import { withScriptParallelCalls } from '../../lib/description';
 import { noopLogger } from '../../lib/handlerLogger';
 import {
   HandlerExporter,
@@ -31,6 +32,7 @@ import {
 import type { HandlerEntry } from '../../lib/handlers/interfaces';
 import { currentOwner, endConnection, own } from '../../lib/ownedConnections';
 import { runWithRequestSignal } from '../../lib/requestSignal';
+import { DEFAULT_PARALLEL_CALLS } from '../../lib/scriptRuns/parallelCalls';
 import { DISPATCH_FAILED_WORDS } from '../../lib/scriptRuns/run';
 import type { IScriptTools } from '../../lib/scriptRuns/scriptTools';
 import { plainToolAnswer } from '../../lib/toolResult';
@@ -201,7 +203,10 @@ describe("RunScript's [read-only] tag", () => {
   } as const;
   const tagged = (exporter: HandlerExporter) =>
     entryOf(exporter, 'RunScript').toolDefinition.description ===
-    RunScriptReadOnly.description;
+    withScriptParallelCalls(
+      RunScriptReadOnly.description,
+      DEFAULT_PARALLEL_CALLS,
+    );
 
   it('read-only when every handed-out tool is read-only and the strategy has no embedder tools', () => {
     assert.equal(tagged(served(stand(), readsOnly).exporter), true);
@@ -383,10 +388,11 @@ describe('a run started on getHandlerEntries', () => {
     const document = documentOf(await r.call('GetScriptRun', { handle }, from));
     assert.equal(document.state, 'finished');
     assert.deepEqual(document.result, { searched: true, read: true });
-    // The search read long on a connection of its own; the read ran on the
-    // run's main connection; the starting connection recorded nothing (its
-    // systeminformation reads, the caller's, are answered before recording).
-    assert.equal(r.made.length, 2);
+    // The search and the read ran on the run's main connection, key 0 (a
+    // long read runs on its key's connection); the starting connection
+    // recorded nothing (its systeminformation reads, the caller's, are
+    // answered before recording).
+    assert.equal(r.made.length, 1);
     const sent = (connection: FakeConnection) =>
       (connection as unknown as { requests: { url: string }[] }).requests.map(
         (request) => request.url,
@@ -394,7 +400,6 @@ describe('a run started on getHandlerEntries', () => {
     assert.ok(
       sent(r.made[0] as FakeConnection).some((url) => url.includes('zcl_one')),
     );
-    assert.ok(sent(r.made[1] as FakeConnection).length > 0);
     assert.deepEqual(sent(from), []);
   });
 
@@ -489,9 +494,14 @@ describe('a run started on getHandlerEntries', () => {
     const holder = await locked.promise;
     assert.ok(r.made.includes(holder));
     assert.equal(holder.logoffs, 0);
-    const stopped = documentOf(await r.call('StopScript', { handle }, from));
-    assert.deepEqual(stopped, { handle, state: 'stopped' });
+    // The session holds no lock the run recorded (the update's own lock
+    // lives inside its call): its logoff ends the call held at SAP, and the
+    // stop does not wait for it. Observed before the stop is awaited, so a
+    // stop that waited fails here rather than hanging.
+    const stopping = r.call('StopScript', { handle }, from);
     await until(() => holder.logoffs === 1);
+    const stopped = documentOf(await stopping);
+    assert.deepEqual(stopped, { handle, state: 'stopped' });
     assert.equal(from.logoffs, 0);
   });
 

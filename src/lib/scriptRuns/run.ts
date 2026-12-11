@@ -1,26 +1,36 @@
 /**
  * One script run's state machine (spec §5.4): `starting` (reserved,
  * initialising) → `running` (committed) → `finishing` (the script settled,
- * the call in flight still settling) → cleanup → recorded `finished`,
+ * the calls in flight still settling) → cleanup → recorded `finished`,
  * `failed` or `stopped`.
  *
  * - **A stop wins at every phase before cleanup**: in `starting`, `running`
  *   or `finishing` it moves the run to `stopping` — the connection latch
  *   (`latch(run)`) first, in the same tick, then the call latch, the child's
- *   `SIGKILL` and the in-flight call's abort — and the run ends `stopped`
+ *   `SIGKILL` and every in-flight call's abort — and the run ends `stopped`
  *   with the first stop's `stopped_by`; later stops join. A result or an
  *   error the script already reported (`finishing`) is kept beside it.
+ * - **Calls in flight**: up to the owner's bound (`parallelCalls`, handed
+ *   to the runner on `start`), their ids in order; the runner queues the
+ *   rest, so a call past the bound or out of order is malformed. Each
+ *   answer goes back under its own id, in the order the calls settle.
  * - **Otherwise the script's end decides**: `done` or `failed` closes the
- *   call latch; the run enters cleanup once the in-flight call settled (its
- *   SAP effect is real, spec §7). The child's unexpected exit, a malformed
- *   message or an answer that could not be sent enters cleanup at once,
- *   `failed`. A startup failure (spec §5.2) does too, its step named.
+ *   call latch; the run enters cleanup once every call in flight settled
+ *   (their SAP effects are real, spec §7). The child's unexpected exit, a
+ *   malformed message or an answer that could not be sent enters cleanup at
+ *   once, `failed`, every call in flight aborted as a stop aborts it. A startup failure (spec §5.2) does too, its step named.
  * - **Entering cleanup is the single winner's**: the terminal state is fixed
  *   there; every later event joins.
  * - **Cleanup**, in order: (a) the child confirmed exited — its `exit`
  *   event, after a `SIGKILL` if it is still alive; a kill that fails leaves
  *   it owned (`liveChildren`, killed again at shutdown) and is a cleanup
- *   failure; (b) every connection the run owns logged off
+ *   failure; (a') every session of the run ended on its own, all at once
+ *   (`endSessions`): a session that holds no lock and takes none logged off
+ *   at once; each other one's turn taken — after the call in flight on it
+ *   answered —, a wait only the host's shutdown cuts (then nothing is sent,
+ *   the logoff ends the lock), its locks released in it, then logged off; a
+ *   lock not released is a cleanup failure; (b) once every session ended,
+ *   every other connection the run owns logged off
  *   (`closeOwnedConnections(run)`); one whose logoff did not complete stays
  *   owned (`retainUntilLogoffCompleted`) and is a cleanup failure — a logoff
  *   that failed is not sent again: the run's SAP session ends by SAP's own
@@ -64,6 +74,8 @@ export type RunnerParentMessage =
       readonly script: string;
       /** The program's global `args` (RunScript's `args`); absent, the runner gives `{}`. */
       readonly args?: JsonObject;
+      /** How many of the script's calls the runner keeps in flight at once. */
+      readonly parallelCalls: number;
     }
   | {
       readonly type: 'answer';
@@ -96,6 +108,8 @@ export type RunnerChildMessage =
       readonly id: number;
       readonly name: string;
       readonly args: JsonValue;
+      /** The session the call runs on: a whole number, at least 0. */
+      readonly session: number;
       readonly log: string[];
     }
   | {
@@ -156,7 +170,17 @@ export interface RunContext {
     name: string,
     args: JsonValue,
     signal: AbortSignal,
+    /** The session the script named for the call (0 by default); the bound's range is checked by the dispatcher. */
+    session: number,
   ): Promise<CallAnswer>;
+  /**
+   * Ends the run's sessions, each on its own: one holding or taking a lock
+   * releases it in its own session after its call in flight, under `signal`
+   * (aborted only by the host's shutdown), then logs off; every other logs
+   * off at once. `false` when any lock was not released. Cleanup asks it
+   * before the run's other logoffs.
+   */
+  endSessions(signal: AbortSignal): Promise<boolean>;
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
@@ -168,6 +192,8 @@ export interface RunOwnerPort {
   readonly runner: ScriptRunner;
   /** The children whose end is not confirmed: killed again at shutdown. */
   readonly liveChildren: Set<RunnerChild>;
+  /** How many of a run's calls may be in flight at once: a whole number of at least 1. */
+  readonly parallelCalls: number;
   now(): Date;
   /** The store kept the run's terminal record: the owner lets it go. */
   kept(run: ScriptRun): void;
@@ -239,6 +265,10 @@ export const CHILD_NOT_ENDED_WORDS =
 export const LOGOFF_NOT_COMPLETED_WORDS =
   "a connection of the run was not logged off completely: the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send the logoff again";
 
+/** Cleanup (b'): a lock the script left held, not released before its session's logoff. */
+export const LOCK_NOT_RELEASED_WORDS =
+  "a lock the script left held could not be released; its session's logoff follows";
+
 /** Cleanup (c): the run's state could not be let go. */
 export const STATE_NOT_DISPOSED_WORDS =
   "the run's state and held locks could not be let go";
@@ -293,9 +323,8 @@ export class ScriptRun {
   private stoppedBy: ScriptRunStoppedBy | undefined;
   /** No new call is admitted (the script ended, or a stop). */
   private callLatched = false;
-  private inFlight:
-    | { readonly controller: AbortController; readonly id: number }
-    | undefined;
+  /** The calls in flight, by id: each one's abort. */
+  private readonly inFlight = new Map<number, AbortController>();
   /** A startup step still pending when a stop came: awaited before cleanup. */
   private pendingStep: Promise<unknown> | undefined;
   /** Whether `pendingStep` has not settled yet. */
@@ -312,6 +341,8 @@ export class ScriptRun {
   private terminal: ScriptRunAnswer | undefined;
   private storeFailure: string | undefined;
   private readonly unregister: () => void;
+  /** Aborted by the host's shutdown alone: the cleanup's lock releases run under it. */
+  private readonly releases = new AbortController();
   private resolveEnded: () => void = () => {};
   /** Settles once cleanup completed and `finish` was asked. */
   readonly ended: Promise<void>;
@@ -326,13 +357,28 @@ export class ScriptRun {
     private readonly port: RunOwnerPort,
     /** The run's registration among the live tools: the shutdown names it. */
     unregister: () => void,
+    /** The process's interruption (the host's shutdown). */
+    shutdown: AbortSignal,
   ) {
     this.unregister = unregister;
+    // The cleanup's lock releases are cut by the host's shutdown alone: its
+    // interruption, or its stop of this run.
+    if (shutdown.aborted) this.releases.abort();
+    else {
+      shutdown.addEventListener('abort', () => this.releases.abort(), {
+        once: true,
+      });
+    }
     this.ended = new Promise<void>((resolve) => {
       this.resolveEnded = resolve;
     });
     // Its connections stay owned until their logoff completed (D4).
     retainUntilLogoffCompleted(this);
+  }
+
+  /** How many of the run's calls may be in flight at once (its owner's bound). */
+  get parallelCalls(): number {
+    return this.port.parallelCalls;
   }
 
   /** Whether a stop still changes this run (`starting`, `running`, `finishing`). */
@@ -463,7 +509,12 @@ export class ScriptRun {
   sendStart(script: string, args?: JsonObject): boolean {
     this.phase = 'running';
     return this.sendToChild(
-      { type: 'start', script, ...(args !== undefined ? { args } : {}) },
+      {
+        type: 'start',
+        script,
+        ...(args !== undefined ? { args } : {}),
+        parallelCalls: this.port.parallelCalls,
+      },
       START_NOT_SENT_WORDS,
     );
   }
@@ -478,18 +529,23 @@ export class ScriptRun {
   /**
    * A stop (spec §5.4): wins in `starting`, `running` and `finishing`.
    * Synchronous, in this tick: the connection latch first, then the call
-   * latch, the child's `SIGKILL`, the in-flight call's abort; cleanup then
+   * latch, the child's `SIGKILL`, every in-flight call's abort; cleanup then
    * runs once a startup step still pending settled. Resolves when the run
-   * ended (its record asked). A later stop joins.
+   * ended (its record asked). A later stop joins — the host's shutdown
+   * (`host_shutdown`) still cuts the cleanup's lock releases.
    */
   stop(by: ScriptRunStoppedBy): Promise<void> {
+    // The host's shutdown cuts a cleanup already under way too (a stop's or
+    // a decision's): no UNLOCK is sent after it; the run keeps its first
+    // terminal decision and `stopped_by`.
+    if (by === 'host_shutdown') this.releases.abort();
     if (!this.stoppable) return this.ended;
     this.stoppedBy = by;
     this.phase = 'stopping';
     latch(this);
     this.callLatched = true;
     this.killChild();
-    this.inFlight?.controller.abort();
+    for (const controller of this.inFlight.values()) controller.abort();
     this.onReady?.('gone');
     void this.cleanup();
     return this.ended;
@@ -571,10 +627,13 @@ export class ScriptRun {
     }
   }
 
-  /** A `call`: one in flight, ids in order; dropped after the call latch. */
+  /** A `call`: up to the bound in flight, ids in order; dropped after the call latch. */
   private called(message: Extract<RunnerChildMessage, { type: 'call' }>): void {
     if (this.callLatched) return;
-    if (this.inFlight !== undefined || message.id !== this.calls + 1) {
+    if (
+      this.inFlight.size >= this.port.parallelCalls ||
+      message.id !== this.calls + 1
+    ) {
       this.decide({
         state: 'failed',
         error: { message: MALFORMED_CHILD_MESSAGE_WORDS },
@@ -595,7 +654,7 @@ export class ScriptRun {
     }
     const controller = new AbortController();
     const id = message.id;
-    this.inFlight = { controller, id };
+    this.inFlight.set(id, controller);
     void (async () => {
       let answer: CallAnswer;
       try {
@@ -603,6 +662,7 @@ export class ScriptRun {
           message.name,
           message.args,
           controller.signal,
+          message.session,
         );
       } catch {
         answer = {
@@ -610,11 +670,11 @@ export class ScriptRun {
           isError: true,
         };
       }
-      if (this.inFlight?.id !== id) return;
-      this.inFlight = undefined;
+      if (this.inFlight.get(id) !== controller) return;
+      this.inFlight.delete(id);
       if (this.phase === 'running') {
         this.sendToChild({ type: 'answer', id, result: answer });
-      } else if (this.phase === 'finishing') {
+      } else if (this.phase === 'finishing' && this.inFlight.size === 0) {
         this.afterScriptEnd();
       }
       // Stopping or in cleanup: the late answer is ignored.
@@ -633,7 +693,7 @@ export class ScriptRun {
     this.scriptEnd = end;
     this.callLatched = true;
     this.phase = 'finishing';
-    if (this.inFlight === undefined) this.afterScriptEnd();
+    if (this.inFlight.size === 0) this.afterScriptEnd();
   }
 
   /** The script ended and nothing is in flight: its end decides. */
@@ -695,13 +755,15 @@ export class ScriptRun {
 
   // ---- cleanup ----
 
-  /** Enters cleanup without a stop: the first decision only. */
+  /** Enters cleanup without a stop: the first decision only; calls still in flight are aborted. */
   private decide(decided: Decided): void {
     if (!this.stoppable) return;
     this.decided = decided;
     this.phase = 'cleanup';
     latch(this);
     this.callLatched = true;
+    // A failed run aborts every call in flight, as a stop does.
+    for (const controller of this.inFlight.values()) controller.abort();
     this.onReady?.('gone');
     void this.cleanup();
   }
@@ -742,6 +804,19 @@ export class ScriptRun {
     const failures: string[] = [];
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
     await ending;
+    // A lock the script left is released in its own session before that
+    // session's logoff: an object may stay inactive, never locked. Each
+    // session ends on its own: one without a lock is logged off at once. At
+    // the host's shutdown nothing is sent: the lock is recorded as not
+    // released, and its session's logoff ends it in SAP.
+    let released = true;
+    try {
+      released =
+        (await this.context?.endSessions(this.releases.signal)) ?? true;
+    } catch {
+      released = false;
+    }
+    if (!released) failures.push(LOCK_NOT_RELEASED_WORDS);
     await closeOwnedConnections(this);
     if (ownedConnections(this).length > 0) {
       failures.push(LOGOFF_NOT_COMPLETED_WORDS);
@@ -809,7 +884,14 @@ export class ScriptRun {
 export function registerRun(
   key: object,
   stop: () => void,
-): { unregister: () => void; interrupted: () => boolean } | undefined {
+):
+  | {
+      unregister: () => void;
+      interrupted: () => boolean;
+      /** The process's interruption: aborted by the host's shutdown alone. */
+      shutdown: AbortSignal;
+    }
+  | undefined {
   const controller = new AbortController();
   const unregister = registerActiveTool(controller, {
     instance: key,
@@ -817,5 +899,9 @@ export function registerRun(
   });
   if (unregister === undefined) return undefined;
   controller.signal.addEventListener('abort', stop, { once: true });
-  return { unregister, interrupted: () => controller.signal.aborted };
+  return {
+    unregister,
+    interrupted: () => controller.signal.aborted,
+    shutdown: controller.signal,
+  };
 }

@@ -289,7 +289,11 @@ describe('getHandlerEntries with a resource store', () => {
     const child = await started(s, () =>
       call('RunScript', { wait: false, script_uri: script.uri }),
     );
-    assert.deepEqual(child.sent[0], { type: 'start', script: 'return 42' });
+    assert.deepEqual(child.sent[0], {
+      type: 'start',
+      script: 'return 42',
+      parallelCalls: 16,
+    });
     child.done(42);
   });
 
@@ -316,6 +320,7 @@ describe('getHandlerEntries with a resource store', () => {
       type: 'start',
       script: 'return args.n * 2',
       args: { n: 21 },
+      parallelCalls: 16,
     });
     child.done(42);
   });
@@ -474,7 +479,11 @@ describe('registerOnServer with a resource store', () => {
       const child = await started(s, () =>
         served.call('RunScript', { wait: false, script_uri: script.uri }),
       );
-      assert.deepEqual(child.sent[0], { type: 'start', script: 'return 7' });
+      assert.deepEqual(child.sent[0], {
+        type: 'start',
+        script: 'return 7',
+        parallelCalls: 16,
+      });
       child.call(1, 'ReadResource', { uri: transfer.uri });
       const read = await answerTo(child, 1);
       assert.notEqual(read.isError, true, read.content[0]?.text);
@@ -865,7 +874,11 @@ describe('createRegistry with a resource store: served by the hosting server', (
       assert.ok(child !== undefined);
       child.ready();
       assert.equal((await start).payload.state, 'running');
-      assert.deepEqual(child.sent[0], { type: 'start', script: 'return 5' });
+      assert.deepEqual(child.sent[0], {
+        type: 'start',
+        script: 'return 5',
+        parallelCalls: 16,
+      });
       child.done(5);
     } finally {
       await client.close();

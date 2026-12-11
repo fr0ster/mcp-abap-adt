@@ -11,6 +11,7 @@ import {
   handleStopScript,
   TOOL_DEFINITION as StopScript_Tool,
 } from '../../../handlers/script_run/handleStopScript';
+import { withParallelCallsNote } from '../../description/index.js';
 import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
@@ -33,15 +34,22 @@ export type ScriptRunScope = 'all' | 'reads';
  * instance (`connectionless`): the process's owner of script runs keeps
  * them, and the caller is resolved from the request. A script calls none of
  * them (`scriptExcluded: 'script'`). Listed only where the host gave an
- * owner of script runs.
+ * owner of script runs. `parallelCalls`: the owner's bound, stated in
+ * RunScript's description (a server states its own).
  */
-export function scriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
+export function scriptRunEntries(
+  scope: ScriptRunScope,
+  parallelCalls?: number | undefined,
+): HandlerEntry[] {
+  const runScript = scope === 'reads' ? RunScriptReadOnly_Tool : RunScript_Tool;
   return excludedFromScripts(
     'script',
     [
       {
         ...defineTool(
-          scope === 'reads' ? RunScriptReadOnly_Tool : RunScript_Tool,
+          parallelCalls === undefined
+            ? runScript
+            : withParallelCallsNote(runScript, parallelCalls),
           handleRunScript,
         ),
         // The run it starts is state of the long session.
@@ -60,11 +68,12 @@ export class ScriptRunHandlersGroup extends BaseHandlerGroup {
   constructor(
     context: HandlerContext,
     private readonly scope: ScriptRunScope = 'all',
+    private readonly parallelCalls?: number | undefined,
   ) {
     super(context);
   }
 
   getHandlers(): HandlerEntry[] {
-    return scriptRunEntries(this.scope);
+    return scriptRunEntries(this.scope, this.parallelCalls);
   }
 }

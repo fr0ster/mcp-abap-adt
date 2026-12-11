@@ -166,27 +166,32 @@ describe('the paths that hand a connection to work', () => {
     );
     const block = text.slice(text.indexOf('connections: {'));
     assert.ok(block.includes('get: (signal) => take(signal),'));
-    // The take is the one every run context shares (`runMainConnection`);
-    // the server's run requires a kind.
+    // The take is the call's session's, of the sessions every run context
+    // shares (`runSessions`); the server's run requires a kind.
     const detached = text.slice(
       text.indexOf('export function detachedContext('),
     );
-    assert.ok(detached.includes('const take = main.take;'));
+    assert.ok(
+      detached.includes(
+        'const take = (signal: AbortSignal) => session.take(signal);',
+      ),
+    );
     assert.ok(detached.includes('kindRequired: true,'));
-    const take = text.slice(
-      text.indexOf('export function runMainConnection('),
+    const sessions = text.slice(
+      text.indexOf('export function runSessions('),
       text.indexOf('export function trackRunCall<'),
     );
+    const take = sessions.slice(sessions.indexOf('const take = async ('));
     // No kind (where one is required): refused before anything is opened;
     // another kind: refused before the connection is handed on.
     const refusedFirst = take.indexOf(
       "new ServerRefusal('system_type_required')",
     );
     assert.ok(refusedFirst > 0);
-    assert.ok(refusedFirst < take.indexOf('current = await open()'));
+    assert.ok(refusedFirst < take.indexOf('entry.opening ??= open('));
     assert.ok(
       take.indexOf('admitOnKind(current, kind)') >
-        take.indexOf('current = await open()'),
+        take.indexOf('current = await entry.opening'),
     );
     assert.ok(
       take.indexOf('admitOnKind(current, kind)') <
@@ -197,12 +202,12 @@ describe('the paths that hand a connection to work', () => {
   it("an exporter run's take is the shared one, checking the stated kind on every take", () => {
     // Its connections come from the run's source (`runConnections.ts`,
     // pinned above); the exporter's kind, when stated, is checked on each
-    // one taken (`runMainConnection`, pinned in the case above).
+    // one taken (`runSessions`, pinned in the case above).
     const text = fs.readFileSync(
       path.join(ROOT, 'src/lib/scriptRuns/exporterContext.ts'),
       'utf8',
     );
-    const built = text.slice(text.indexOf('runMainConnection({'));
+    const built = text.slice(text.indexOf('runSessions({'));
     assert.ok(built.includes('systemType: exporter.systemType,'));
     assert.ok(built.includes('kindRequired: false,'));
     assert.ok(!text.includes('admitOnKind('));

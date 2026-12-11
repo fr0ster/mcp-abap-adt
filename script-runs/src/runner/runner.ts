@@ -3,7 +3,8 @@
  *
  * The main thread keeps the IPC with the server: it says `ready` once the
  * guest's worker has loaded QuickJS, takes one `start { script }`, relays
- * each `call` the guest makes and its `answer`, one in flight, and ends
+ * each `call` the guest makes and its `answer` — up to the start's
+ * `parallelCalls` in flight, each answer for one of them —, and ends
  * with the guest's `done` or `failed` and exits. The guest runs in the
  * runner's one worker (`guest.ts`), on the native stack the engine needs
  * (`GUEST_NATIVE_STACK_MB`, spec §3.3).
@@ -90,8 +91,8 @@ function finish(message: ChildToParent, code: number, log: string[]): void {
 class Runner {
   private ready = false;
   private started = false;
-  /** The id of the call the server is answering, if one is in flight. */
-  private inFlight: number | undefined;
+  /** The ids of the calls in flight: the server answers each once. */
+  private readonly inFlight = new Set<number>();
   private over = false;
 
   constructor(private readonly guest: Worker) {
@@ -136,12 +137,12 @@ class Runner {
         kind: 'start',
         script: message.script,
         argsText: jsonText(message.args ?? {}),
+        parallelCalls: message.parallelCalls,
         recordedPpid,
       }));
-    } else if (this.inFlight === undefined || this.inFlight !== message.id) {
+    } else if (!this.inFlight.delete(message.id)) {
       this.fault(MALFORMED_MESSAGE);
     } else {
-      this.inFlight = undefined;
       this.toGuest(() => ({
         kind: 'answer',
         id: message.id,
@@ -170,7 +171,7 @@ class Runner {
         const parsed: unknown = JSON.parse(message.text);
         const read = readChildMessage(parsed);
         if (read?.type === 'call' && message.kind === 'call') {
-          this.inFlight = read.id;
+          this.inFlight.add(read.id);
           const refused = send(read);
           if (refused !== undefined) {
             this.fault(MESSAGE_NOT_SENT, read.log, ipcFault(refused.thrown));

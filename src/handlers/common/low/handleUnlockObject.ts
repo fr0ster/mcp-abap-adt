@@ -50,6 +50,10 @@ import {
   connectionHoldingPackageLock,
   releasePackageLockSession,
 } from '../../../lib/packageSessions';
+import {
+  currentRequestSignal,
+  throwIfRequestAborted,
+} from '../../../lib/requestSignal';
 import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
 import { terseWrite } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -127,6 +131,13 @@ export async function unlockObject(
   args: Omit<UnlockObjectArgs, 'object_type'> & { object_type: UnlockKind },
   /** Hears the unlock's failed verdict, typed, before it is answered. */
   onFailure?: (error: IAdtError) => void,
+  /**
+   * A host's release signal (a script run's cleanup, `LockRelease`); absent,
+   * the request's signal (`currentRequestSignal`: an explicit unlock, a
+   * model's or a script's). Checked right before the UNLOCK is sent, after
+   * any read that precedes it; once aborted, nothing is sent.
+   */
+  signal?: AbortSignal,
 ) {
   const { connection, logger } = context;
   const { object_name, object_type, lock_handle } = args;
@@ -169,7 +180,14 @@ export async function unlockObject(
   const objectName = object_name.toUpperCase();
   const client = createAdtClient(connection, logger);
 
+  // The host's release signal, else the request's, read right before the
+  // UNLOCK goes out.
+  const stop = signal ?? currentRequestSignal();
+  const beforeSend = () => {
+    if (stop !== undefined) throwIfRequestAborted(stop);
+  };
   const sent = () => {
+    beforeSend();
     switch (objectType) {
       case 'class':
         return client
@@ -223,8 +241,10 @@ export async function unlockObject(
           client,
           functionGroupName,
           functionModuleName,
-          () =>
-            client
+          () => {
+            // The group check was a read: the release signal again.
+            beforeSend();
+            return client
               .getFunctionModule(resultsFor(functionModuleDocuments))
               .unlock(
                 {
@@ -233,7 +253,8 @@ export async function unlockObject(
                 },
                 lock_handle,
                 { analyse: analyseException },
-              ),
+              );
+          },
         );
       case 'function_include':
         // The function include's own unlock, as UpdateFunctionInclude sends it.

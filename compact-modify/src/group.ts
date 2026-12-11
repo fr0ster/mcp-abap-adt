@@ -109,6 +109,8 @@ export function compactModifyEntries(): HandlerEntry[] {
     {
       ...defineTool(HandlerLock_Tool, handleHandlerLock),
       heldLockOf: lockHeldLockOf,
+      // A lock (the default action) outlives the call.
+      takesLock: (args) => args.action !== 'unlock',
       // The lock answers its lock_handle to the caller: state of the long
       // session (an unlock releases it, a lock absent its action locks).
       createsState: stateCreatingCalls(

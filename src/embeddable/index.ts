@@ -180,7 +180,13 @@ export type {
   ScriptToolCall,
   ScriptToolVerdict,
 } from '../lib/scriptRuns/index.js';
-export { defaultScriptTools, ScriptRunOwner } from '../lib/scriptRuns/index.js';
+export {
+  DEFAULT_PARALLEL_CALLS,
+  defaultScriptTools,
+  isParallelCalls,
+  parallelCallsRefusal,
+  ScriptRunOwner,
+} from '../lib/scriptRuns/index.js';
 /**
  * `SearchSource`'s strategies, the consumer's: passed as
  * `EmbeddableMcpServer`'s (or `HandlerExporter`'s) `sapAnswerStrategy` and

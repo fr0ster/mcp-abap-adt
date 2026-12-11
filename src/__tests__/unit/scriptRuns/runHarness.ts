@@ -18,6 +18,7 @@ import {
 } from '../../../../script-runs/src/launch';
 import { readChildMessage } from '../../../../script-runs/src/runner/wire';
 import type { SiteTool } from '../../../embeddable/admission/admitAndExecute';
+import { COMPACT_READ_ONLY_TOOL_NAMES } from '../../../lib/access/compactReadOnlyTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { withInCallSchema } from '../../../lib/handlers/argumentRules';
 import {
@@ -49,7 +50,10 @@ import {
   LiveSessionKeys,
   type SessionKey,
 } from '../../../lib/state/sessionKeys';
-import { recordingConnection } from '../../helpers/recordingConnection';
+import {
+  type RecordedRequest,
+  recordingConnection,
+} from '../../helpers/recordingConnection';
 
 /** The starting connection's identity in the stands: what the strategy is told, never the owner. */
 export const CALLER = {
@@ -171,8 +175,14 @@ export class FakeChild extends EventEmitter implements RunnerChild {
     this.say({ type: 'ready' });
   }
 
-  call(id: number, name: string, args: unknown, log: string[] = []): void {
-    this.say({ type: 'call', id, name, args, log });
+  call(
+    id: number,
+    name: string,
+    args: unknown,
+    log: string[] = [],
+    session = 0,
+  ): void {
+    this.say({ type: 'call', id, name, args, session, log });
   }
 
   done(result?: unknown, log: string[] = []): void {
@@ -223,7 +233,23 @@ export function realRunner(): ScriptRunner {
 export interface FakeConnection extends IAbapConnection {
   readonly name: string;
   logoffs: number;
+  /** Every request sent on it, in order. */
+  readonly requests: RecordedRequest[];
+  /**
+   * The session mode each request went out in, index for index with
+   * `requests`: as `setSessionType` last set it, `stateless` before any.
+   */
+  readonly requestModes: Array<'stateful' | 'stateless'>;
 }
+
+/**
+ * The tools the stands declare as changing nothing (`readOnlyToolNames` on a
+ * real server): the compact read-only half, and the test tool `Echo`.
+ */
+export const READ_ONLY_TEST_TOOLS: ReadonlySet<string> = new Set([
+  ...COMPACT_READ_ONLY_TOOL_NAMES,
+  'Echo',
+]);
 
 export function fakeConnection(
   name: string,
@@ -231,10 +257,20 @@ export function fakeConnection(
   options: { logoffAnswered?: boolean; noFlush?: boolean } = {},
 ): FakeConnection {
   const base = recordingConnection();
+  const requestModes: Array<'stateful' | 'stateless'> = [];
+  let mode: 'stateful' | 'stateless' = 'stateless';
   const connection: FakeConnection = {
     ...base,
     name,
     logoffs: 0,
+    requestModes,
+    setSessionType(type) {
+      mode = type;
+    },
+    makeAdtRequest: ((options) => {
+      requestModes.push(mode);
+      return base.makeAdtRequest(options);
+    }) as IAbapConnection['makeAdtRequest'],
     async disconnect() {
       connection.logoffs += 1;
       events.push(`logoff ${name}`);
@@ -627,6 +663,21 @@ export interface StandOptions {
   /** Reading the run connection's user fails (a transport failure). */
   sapUserFails?: boolean;
   runner?: ScriptRunner;
+  /** The owner's bound of calls in flight per run; absent, its default. */
+  parallelCalls?: number;
+  /** Tools the snapshot serves beside the test tools. */
+  entries?: readonly HandlerEntry[];
+  /**
+   * Asked before a run connection answers a request (its own failure the
+   * request's): a case holds a request, or fails it, by its URL.
+   */
+  beforeRequest?: (connection: FakeConnection, url: string) => Promise<void>;
+  /** The opens (counted from 1) that fail: the source rejects. */
+  openFails?: readonly number[];
+  /** The run's connections are RFC ones (`getConfig().connectionType`). */
+  rfc?: boolean;
+  /** The open (counted from 1) held until `gate` settles, before its connection exists. */
+  openHeld?: { readonly at: number; readonly gate: Promise<void> };
 }
 
 /** A stand: an owner over a recording store and a fake runner, one instance, a snapshot. */
@@ -641,13 +692,21 @@ export function stand(options: StandOptions = {}): Stand {
   const owner = new ScriptRunOwner({
     store,
     runner: options.runner ?? runner,
+    ...(options.parallelCalls !== undefined
+      ? { parallelCalls: options.parallelCalls }
+      : {}),
   });
   const seen: Seen[] = [];
   const gate = deferred();
   const opened: FakeConnection[] = [];
+  let opens = 0;
   const tools = testTools({ seen, gate: gate.promise, events });
+  for (const entry of options.entries ?? []) {
+    tools.set(entry.toolDefinition.name, siteTool(entry));
+  }
   const snapshot: ScriptRunSnapshot = {
     tools,
+    readOnlyTools: READ_ONLY_TEST_TOOLS,
     logger: noopLogger,
     systemType: 'onprem',
     accessChecks: undefined,
@@ -666,6 +725,12 @@ export function stand(options: StandOptions = {}): Stand {
     readFailure: () => undefined,
     openConnection: async () => {
       events.push('connection');
+      opens += 1;
+      const attempt = opens;
+      if (options.openHeld?.at === attempt) await options.openHeld.gate;
+      if (options.openFails?.includes(attempt) === true) {
+        throw new Error('the source refused');
+      }
       if (options.connectGate !== undefined) await options.connectGate;
       if (options.connectFails === true) throw new Error('no connection');
       if (options.connectHangs === true) {
@@ -685,9 +750,25 @@ export function stand(options: StandOptions = {}): Stand {
           : {}),
         ...(options.noFlush !== undefined ? { noFlush: options.noFlush } : {}),
       });
+      const prepared = (made: FakeConnection) => {
+        const { beforeRequest } = options;
+        if (beforeRequest !== undefined) {
+          const answer = made.makeAdtRequest.bind(made);
+          made.makeAdtRequest = (async (request) => {
+            await beforeRequest(made, request.url);
+            return answer(request);
+          }) as IAbapConnection['makeAdtRequest'];
+        }
+        // An RFC destination: a package lock takes a session of its own.
+        if (options.rfc === true) {
+          made.getConfig = () => ({ connectionType: 'rfc' }) as never;
+        }
+        return made;
+      };
+      prepared(connection);
       own(connection, { role: 'fresh' });
       registerFreshConnectionFactory(connection, async () =>
-        fakeConnection('long', events),
+        prepared(fakeConnection('long', events)),
       );
       opened.push(connection);
       return connection;

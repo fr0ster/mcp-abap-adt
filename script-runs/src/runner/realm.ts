@@ -113,8 +113,8 @@ const INTRINSICS = `(() => {
     text: (v) => text(v),
     toNumber: (v) => +v,
     parse: (s) => parse(s),
-    callOf: (hostCall) => (name, args) => {
-      try { return hostCall(name, args); }
+    callOf: (hostCall) => (name, args, options) => {
+      try { return hostCall(name, args, options); }
       catch (e) { return reject(new TypeErrorOf(e.message)); }
     },
     run: (body) => new AsyncFunction(body)(),

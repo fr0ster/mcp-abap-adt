@@ -120,6 +120,13 @@ export interface IServerConfig {
   resourceMaxMb?: number | undefined;
 
   /**
+   * How many tool calls one script run has in flight at once
+   * (`--script-parallel-calls`, `MCP_SCRIPT_PARALLEL_CALLS`,
+   * `script-runs.parallel-calls`): a whole number from 1. Absent: 16.
+   */
+  scriptParallelCalls?: number | undefined;
+
+  /**
    * Whether the binary serves the data tools (`--enable-data-tools`,
    * `MCP_ENABLE_DATA_TOOLS`, `enable-data-tools`). Default `false`.
    */

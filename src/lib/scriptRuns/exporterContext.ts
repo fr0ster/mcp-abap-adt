@@ -14,30 +14,33 @@
  * - **the run's connections**: a run-scoped source (`runConnectionSource`)
  *   built for the run once it is held — the exporter's `freshConnection`,
  *   else `openFreshConnection` of the starting connection — bound only to
- *   the connections the run owns (its main one and each replacement), so a
+ *   the connections the run owns (each session's and each replacement), so a
  *   lock session or a long read opened from them comes from it; dropped at
  *   the run's cleanup, after the run was latched, so an `open()` still in
  *   flight ends its connection on arrival.
- * - **an embedder tool's call** (`embedderDispatch`): through the run's own
- *   dispatcher (what `list` answered at its start), outside the run's
- *   owner and request scope, as on the server — with the run's call
- *   signal, which a stop aborts —, so a connection it opens is never the
- *   run's.
+ * - **an embedder tool's call** (`embedderDispatch`): in its session's turn,
+ *   as a library call's, through the run's own dispatcher (what `list`
+ *   answered at its start), outside the run's owner and request scope, as
+ *   on the server — with the run's call signal, which a stop aborts —, so a
+ *   connection it opens is never the run's.
  * - **every library call**: registered with the run (`trackRunCall`, shared
  *   with the server's run), run as the run's, in the call's signal scope
  *   (`runWithRequestSignal`) — so `admit`, the access checks and the
  *   handler all see the stop —; the shared front's library steps
- *   (`libraryDispatch`, `notOfferedWords`), then the run's main connection taken
- *   (`runMainConnection`, the server's run's: the kind checked on every
- *   take, replaced when SAP ended its session, the held locks then gone),
- *   an abort check, and the exporter's wrapped entry on
- *   it; the answer is the plain registration's conversion (`plainToolAnswer`).
- * - **long reads** (`scriptRunInvoke`, the invocation the context wraps
- *   every entry with, through the exporter's `wrap`): `isLongTool(name) && isLongRead(name, args)` runs through
- *   `runLongCall` on a connection of its own, opened from the run's main
- *   connection, the request signal checked inside its callback — after the
- *   acquisition, immediately before the handler. A run mode (HandlerGet's
- *   `UNIT_TEST`, `ACTIVATION_STATUS`, …) runs on the main connection.
+ *   (`libraryDispatch`, `notOfferedWords`) — the call's place in its
+ *   session's order taken before the strategy's `admit`, so calls on one
+ *   session run in the order the script made them —, then, in that
+ *   session's turn (`runSessions`, the server's run's), `admit`, the schema,
+ *   the call admitted against the session's locks by the lock handle the
+ *   tool declares (and whether it takes a lock), the kind checked on every take,
+ *   the connection replaced when SAP ended its session (only its own held
+ *   locks then gone), an abort check, and the exporter's wrapped entry on
+ *   it, the turn given back when the call answers; the answer is the plain registration's conversion
+ *   (`plainToolAnswer`).
+ * - **long reads** run as any other call: on the call's session's
+ *   connection, in that session's turn — a run has no main flow for a
+ *   connection of their own (`runLongCall`) to free —, as do the run modes
+ *   (HandlerGet's `UNIT_TEST`, `ACTIVATION_STATUS`, …).
  *
  * Identity stays 26.2.0's (spec §6.2): the first connection's SAP user is
  * compared with the caller's (`sameUser`); nothing else is checked.
@@ -55,16 +58,18 @@ import {
   type ToolArgs,
 } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue } from '../json';
-import { runLongCall } from '../longCall';
-import { isLongRead, isLongTool } from '../longTools';
-import {
-  currentRequestSignal,
-  runWithRequestSignal,
-  throwIfRequestAborted,
-} from '../requestSignal';
+import { runAsOwner } from '../ownedConnections';
+import { runWithRequestSignal, throwIfRequestAborted } from '../requestSignal';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult';
-import { runMainConnection, runState, trackRunCall } from './dispatcher';
+import {
+  type RunSession,
+  type RunSessionPlace,
+  runSessions,
+  runState,
+  sessionKeyRefusal,
+  trackRunCall,
+} from './dispatcher';
 import { refused } from './exclusions';
 import {
   embedderDispatch,
@@ -82,13 +87,6 @@ import type { ScriptCaller, ScriptToolAnswer } from './scriptTools';
 import type { ScriptedRun } from './start';
 
 type Logger = HandlerContext['logger'];
-
-/** How a wrapped entry runs its original handler (`HandlerExporter.wrapEntry`'s seam). */
-export type EntryInvoke = (
-  call: HandlerEntry['call'],
-  context: HandlerContext,
-  args: ToolArgs,
-) => ReturnType<HandlerEntry['call']>;
 
 /**
  * The caller of a call on an exporter path (spec §6.1) — what the strategy
@@ -132,32 +130,6 @@ export async function exporterSystemKey(
   return trimmed === '' ? undefined : JSON.stringify(['http', trimmed, '']);
 }
 
-/**
- * The invocation a run's entries are wrapped with (`wrapEntry(entry,
- * scriptRunInvoke(name, logger))`, spec §4.1 H10/H11): a long read through
- * `runLongCall` on a connection of its own opened from the call's
- * connection — the run's main one —, the request signal checked inside its
- * callback, immediately before the handler; anything else as the entry
- * runs it.
- */
-export function scriptRunInvoke(name: string, logger: Logger): EntryInvoke {
-  return (call, context, args) => {
-    if (!(isLongTool(name) && isLongRead(name, args))) {
-      return call(context, args);
-    }
-    const signal = currentRequestSignal() ?? new AbortController().signal;
-    return runLongCall({
-      name,
-      connection: context.connection,
-      logger,
-      run: (own) => {
-        throwIfRequestAborted(signal);
-        return call({ ...context, connection: own }, args);
-      },
-    });
-  };
-}
-
 /** One library tool of a run on an exporter path, as the exporter hands it out. */
 export interface RunEntry extends MappedTool {
   /** The entry before the exporter wraps it: the context wraps it for the run. */
@@ -170,10 +142,9 @@ export interface ExporterRunInput {
   readonly entries: ReadonlyMap<string, RunEntry>;
   /**
    * The exporter's wrapping (`wrapEntry`): the schema on its kind, the
-   * stated scope, the access checks, its strategies and logger, `invoke`
-   * where the handler runs. The context hands every entry `scriptRunInvoke`.
+   * stated scope, the access checks, its strategies and logger.
    */
-  readonly wrap: (entry: HandlerEntry, invoke: EntryInvoke) => HandlerEntry;
+  readonly wrap: (entry: HandlerEntry) => HandlerEntry;
   /** The strategy as captured at the start, and the caller. */
   readonly scripted: ScriptedRun;
   /** Where the run's connections come from (spec §6.3). */
@@ -200,56 +171,68 @@ export interface ExporterRunInput {
 
 /**
  * The builder of a run's context on an exporter path (see the file header),
- * for the start's context form. Every entry is wrapped here, once, with the
- * run's invocation (`scriptRunInvoke`).
+ * for the start's context form. Every entry is wrapped here, once.
  */
 export function exporterRunContext(
   input: ExporterRunInput,
-): (run: object) => RunContext {
+): (run: object, parallelCalls: number) => RunContext {
   const { scripted, exporter } = input;
   const entries = new Map<string, RunEntry>();
+  /** Each tool's own declaration of the lock handle a call names. */
+  const heldLockOf = new Map<string, HandlerEntry['heldLockOf']>();
+  /** Each tool's own declaration of a lock its call takes. */
+  const takesLock = new Map<string, HandlerEntry['takesLock']>();
   for (const [name, tool] of input.entries) {
     entries.set(name, {
-      entry: input.wrap(tool.entry, scriptRunInvoke(name, exporter.logger)),
+      entry: input.wrap(tool.entry),
       readOnly: tool.readOnly,
     });
+    heldLockOf.set(name, tool.entry.heldLockOf);
+    takesLock.set(name, tool.entry.takesLock);
   }
-  return (run) => {
+  return (run, parallelCalls) => {
     const source = runConnectionSource(
       run,
       input.runConnections.from,
       input.runConnections.factory,
       exporter.logger,
     );
-    const { heldLocks, state, dispose } = runState();
-    const main = runMainConnection({
-      open: async () => {
-        const opened = await source.open();
+    const locks = runState();
+    const sessions = runSessions({
+      open: async (born) => {
+        const opened = await source.open(born);
         source.attach(opened);
         return opened;
       },
-      heldLocks,
+      runState: locks,
       systemType: exporter.systemType,
       kindRequired: false,
     });
     const contextOn = (
       connection: IAbapConnection,
+      session: RunSession,
       signal: AbortSignal,
     ): HandlerContext => ({
       connection,
       logger: exporter.logger,
-      state,
-      heldLocks,
-      onMainConnection: async (send) => send(await main.take(signal)),
+      state: locks.state,
+      heldLocks: session.heldLocks,
+      onMainConnection: async (send) => send(await session.take(signal)),
       ...exporter.strategies,
       ...(exporter.systemType !== undefined
         ? { systemType: exporter.systemType }
         : {}),
     });
+    /**
+     * The call in its session's turn — the place the shared front took and
+     * gives back —: the schema, the lock-state check, then the wrapped
+     * entry on the session's connection.
+     */
     const execute = async (
       name: string,
       args: JsonValue,
       signal: AbortSignal,
+      place: RunSessionPlace,
     ): Promise<ScriptToolAnswer> => {
       const tool = entries.get(name);
       if (tool === undefined) return refused(notOfferedWords(name));
@@ -276,11 +259,23 @@ export function exporterRunContext(
           ),
         });
       }
+      // The call admitted against its session's locks; refused in the
+      // session's words, nothing sent.
+      let session: RunSession | { readonly refused: string };
       try {
-        const connection = await main.take(signal);
+        session = place.admit({
+          lockHandle: heldLockOf.get(name)?.(toolArgs),
+          takesLock: takesLock.get(name)?.(toolArgs) === true,
+        });
+      } catch (thrown) {
+        return plainToolAnswer({ thrown });
+      }
+      if ('refused' in session) return refused(session.refused);
+      try {
+        const connection = await session.take(signal);
         throwIfRequestAborted(signal);
         const result = await tool.entry.call(
-          contextOn(connection, signal),
+          contextOn(connection, session, signal),
           toolArgs,
         );
         return plainToolAnswer({ result });
@@ -298,38 +293,56 @@ export function exporterRunContext(
       name: string,
       args: JsonValue,
       signal: AbortSignal,
+      key: number,
     ): Promise<ScriptToolAnswer> =>
-      libraryDispatch(
+      libraryDispatch<RunSessionPlace>(
         scripted,
         entries,
         name,
         args,
         signal,
-        (scope) => execute(name, args, scope),
-        { notOfferedWords: true },
+        (scope, place) => execute(name, args, scope, place),
+        {
+          notOfferedWords: true,
+          // The call's place in its session's order, taken before `admit`.
+          place: (scope) => sessions.place(key, scope),
+        },
       ).catch((thrown: unknown) => plainToolAnswer({ thrown }));
 
     return {
-      connect: () => main.connect(),
+      connect: () => sessions.connect(),
       sameUser: async (connection) =>
         sameSapUser(scripted.caller.user, await sapUserOf(connection)),
       // The embedder's tool runs outside the run's owner and request scope,
       // as on the server (spec §4.4): with the run's call signal, which a
-      // stop aborts; only the library's steps are the run's call.
-      dispatch: (name, args, signal) =>
-        (
-          embedderDispatch(scripted, name, args, signal) ??
+      // stop aborts, in its session's turn; only the library's steps are the
+      // run's call. A session outside the run's is refused first, whatever
+      // the tool.
+      dispatch: (name, args, signal, session) => {
+        const outside = sessionKeyRefusal(session, parallelCalls);
+        if (outside !== undefined) return Promise.resolve(refused(outside));
+        return (
+          embedderDispatch(scripted, name, args, signal, (scope) =>
+            sessions.place(session, scope),
+          ) ??
           trackRunCall(
             run,
             name,
             signal,
             (fn) => fn(),
-            (own) => runWithRequestSignal(own, () => front(name, args, own)),
+            (own) =>
+              runWithRequestSignal(own, () => front(name, args, own, session)),
           )
-        ).catch((thrown: unknown) => plainToolAnswer({ thrown })),
+        ).catch((thrown: unknown) => plainToolAnswer({ thrown }));
+      },
+      // As the run's: a connection an unlock opens is the run's. Each
+      // session ends on its own: one holding or taking a lock releases it in
+      // its turn, after the call in flight on it; any other logs off at once.
+      endSessions: (signal) =>
+        runAsOwner(run, () => sessions.endSessions(signal)),
       dispose: async () => {
         try {
-          await dispose();
+          await locks.dispose();
         } finally {
           // The run is latched by now (its stop or its decision): an
           // `open()` still in flight ends its connection on arrival.

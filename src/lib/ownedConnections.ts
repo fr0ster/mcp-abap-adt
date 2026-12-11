@@ -180,8 +180,9 @@ export function currentOwner(): object | undefined {
 /**
  * Records `connection` as the server's own: its instance (`owner`, else the
  * instance whose call runs) and its role. Recording it again changes its role
- * (a fresh connection the debugger keeps becomes the state's). An ended
- * connection is not recorded again.
+ * (a fresh connection the debugger keeps becomes the state's), also once its
+ * owner is latched (a stop while an RFC package lock was being taken): it is
+ * not a new acquisition. An ended connection is not recorded again.
  */
 export function own(
   connection: OwnedConnection,
@@ -190,6 +191,14 @@ export function own(
   if (ending.has(connection)) return;
   const known = owned.get(connection);
   const owner = options.owner ?? known?.owner ?? currentOwner();
+  if (known !== undefined && known.owner === owner) {
+    // A new role for a connection its owner already holds — not a new
+    // acquisition: a latched owner's close reaches it still (its sweep has
+    // not run yet, or the connection would be ending), so it is kept, not
+    // refused.
+    owned.set(connection, { owner, role: options.role });
+    return;
+  }
   owners.set(connection, owner);
   if (isLatched(owner)) {
     // Its owner's terminal close already ran: nothing would end it later.

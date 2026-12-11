@@ -255,6 +255,7 @@ describe("the child's launch", () => {
         '    typeof setTimeout, typeof globalThis.os, typeof globalThis.std],',
         '};',
       ].join('\n'),
+      parallelCalls: 1,
     });
     const call = await inbox.next();
     assert.deepEqual(call, {
@@ -262,6 +263,7 @@ describe("the child's launch", () => {
       id: 1,
       name: 'Echo',
       args: { n: 1 },
+      session: 0,
       log: ['before'],
     });
     inbox.send({

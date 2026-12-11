@@ -30,16 +30,14 @@ import {
 
 /** `reads`: the read-only compact set's tools — HandlerScriptRun `[read-only]` there. */
 export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
+  const run =
+    scope === 'reads' ? HandlerScriptRunReadOnly_Tool : HandlerScriptRun_Tool;
   return excludedFromScripts(
     'script',
     [
       {
-        ...defineTool(
-          scope === 'reads'
-            ? HandlerScriptRunReadOnly_Tool
-            : HandlerScriptRun_Tool,
-          handleHandlerScriptRun,
-        ),
+        // The bound's note is the server's, put on at registration.
+        ...defineTool(run, handleHandlerScriptRun),
         // The run it starts is state of the long session.
         createsState: true as const,
       },

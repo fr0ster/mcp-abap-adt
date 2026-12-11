@@ -40,6 +40,8 @@ export const RESOURCE_DIRECTORY_REFUSED_LINE = `[MCP] MCP_RESOURCE_DIR: ${RESOUR
 export interface LauncherResourceSettings {
   /** `--resource-max-mb` / `MCP_RESOURCE_MAX_MB` / YAML `resources.max-mb`; absent, the default. */
   readonly maxMegabytes?: number | undefined;
+  /** `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML `script-runs.parallel-calls`; absent, the default. */
+  readonly parallelCalls?: number | undefined;
 }
 
 /**
@@ -72,7 +74,10 @@ export function launcherScriptRuns(
   }
   let owner: ScriptRunOwner | undefined;
   try {
-    owner = scriptRunOwner({ resources });
+    owner = scriptRunOwner({
+      resources,
+      parallelCalls: settings.parallelCalls,
+    });
   } catch {
     // The manifest walk threw: its words name paths, so none of them is
     // printed.

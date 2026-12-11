@@ -65,7 +65,9 @@ reach into the connection's session.
 - **Compact `HandlerLock` → `HandlerUpdate { lock_handle }` → `HandlerLock` `action: unlock`**: on
   stdio and SSE, where the connection lives across calls, the lock stays in the
   session between the calls — the consumer's choice. Every call between them is
-  stateless; the `UNLOCK` reaches the lock's context. At the latest the instance's
+  stateless; the `UNLOCK` reaches the lock's context. A session may hold locks of several objects at
+  once; a second lock of the same object is SAP's to refuse, and that refusal reaches the caller as
+  it is. At the latest the instance's
   logoff ends it (a logoff releases the session's locks). Over Streamable HTTP every
   request is an MCP session of its own, so a long session carries the chain: `SessionOpen` (compact
   `HandlerSession` `open`) first, then compact `HandlerLock` with its `state_handle` holds the lock

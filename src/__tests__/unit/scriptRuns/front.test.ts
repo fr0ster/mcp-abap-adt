@@ -29,6 +29,12 @@ const map = new Map<string, MappedTool>([
   ['RunScript', { entry: { scriptExcluded: 'script' }, readOnly: false }],
 ]);
 const live = () => new AbortController().signal;
+
+/** The library steps' options on no session: a place that holds nothing. */
+const unkeyed = (notOfferedWords: boolean) => ({
+  notOfferedWords,
+  place: async () => ({ release: () => undefined }),
+});
 const text = (answer: ScriptToolAnswer) => answer.content[0]?.text;
 
 /**
@@ -176,7 +182,7 @@ describe('captureScriptTools', () => {
       {},
       live(),
       async () => OK,
-      { notOfferedWords: true },
+      unkeyed(true),
     );
     assert.equal(
       text(answer),
@@ -202,9 +208,15 @@ describe('captureScriptTools', () => {
     const second = await captureScriptTools(strategy, CALLER, map, live());
     assert.ok(!('refused' in first) && !('refused' in second));
     const dispatch = (scripted: typeof first) =>
-      scriptedDispatch(scripted, map, 'Mine', {}, live(), async () => OK, {
-        notOfferedWords: true,
-      });
+      scriptedDispatch(
+        scripted,
+        map,
+        'Mine',
+        {},
+        live(),
+        async () => OK,
+        unkeyed(true),
+      );
     assert.equal((await dispatch(second)).isError, true);
     assert.equal(text(await dispatch(first)), 'ran');
     assert.deepEqual(seen, ['run1:Mine']);
@@ -283,7 +295,7 @@ describe('captureScriptTools', () => {
       {},
       live(),
       async () => OK,
-      { notOfferedWords: true },
+      unkeyed(true),
     );
     assert.equal(text(answer), 'ran');
     const mine = await scriptedDispatch(
@@ -293,7 +305,7 @@ describe('captureScriptTools', () => {
       {},
       live(),
       async () => OK,
-      { notOfferedWords: true },
+      unkeyed(true),
     );
     assert.equal(text(mine), 'receiver');
   });
@@ -321,7 +333,7 @@ describe('scriptedDispatch', () => {
             executed.push(name);
             return OK;
           },
-          options,
+          { ...options, place: unkeyed(true).place },
         );
         return { answer, executed };
       },
@@ -392,7 +404,7 @@ describe('scriptedDispatch', () => {
         {},
         controller.signal,
         async () => OK,
-        { notOfferedWords: true },
+        unkeyed(true),
       ),
       RequestAbortedError,
     );
@@ -498,8 +510,13 @@ describe('scriptedDispatch', () => {
   it('a stop during a pending admit: execute is not called', async () => {
     const controller = new AbortController();
     let release: (v: ScriptToolVerdict) => void = () => undefined;
+    let asked = false;
     const tools: IScriptTools = {
-      admit: () => new Promise((resolve) => (release = resolve)),
+      admit: () =>
+        new Promise((resolve) => {
+          asked = true;
+          release = resolve;
+        }),
     };
     const executed: string[] = [];
     const scripted = await captureScriptTools(
@@ -519,9 +536,12 @@ describe('scriptedDispatch', () => {
         executed.push('GetClass');
         return OK;
       },
-      { notOfferedWords: true },
+      unkeyed(true),
     );
     const rejected = assert.rejects(pending, RequestAbortedError);
+    // admit runs once the call's place is its turn, a turn later.
+    for (let turn = 0; turn < 20 && !asked; turn += 1) await Promise.resolve();
+    assert.equal(asked, true);
     controller.abort();
     release({ allowed: true });
     await rejected;
@@ -547,7 +567,7 @@ describe('scriptedDispatch', () => {
         { a: 1 },
         live(),
         async () => OK,
-        { notOfferedWords: true },
+        unkeyed(true),
       );
     assert.equal((await call()).isError, true);
     open = true;

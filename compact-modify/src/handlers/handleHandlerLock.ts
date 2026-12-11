@@ -12,7 +12,10 @@ import {
   UNLOCK_NEEDS_HANDLE_WORDS,
 } from '@mcp-abap-adt/lib/compact-shared';
 import { type HandlerContext, variantOf } from '@mcp-abap-adt/lib/handlers';
-import { lockObjectAnswering } from '@mcp-abap-adt/lib/handlers/write';
+import {
+  lockObjectAnswering,
+  packageLockSession,
+} from '@mcp-abap-adt/lib/handlers/write';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import type * as z from 'zod';
 import { lockedNameOf } from './lockedName';
@@ -83,11 +86,12 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
 
   // The lock answered from its typed handle: kept as the instance's state
   // (every transport's instance has its held locks; a package lock over RFC
-  // lives in a session of its own), and named beside the instance's
-  // `state_handle`. An empty handle (a service binding open in an editing
-  // session) holds nothing.
+  // lives in a session of its own, over HTTP in the caller's), and named
+  // beside the instance's `state_handle`. An empty handle (a service binding
+  // open in an editing session) holds nothing.
   const locks = context.heldLocks;
-  const session = member === 'PACKAGE' ? 'own' : 'main';
+  const session =
+    member === 'PACKAGE' ? packageLockSession(context.connection) : 'main';
   return lockObjectAnswering(
     context,
     { object_name: name, object_type: COMPACT_LOCK_KINDS[member] },
@@ -97,7 +101,25 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
         ? { lock_handle: lockHandle, state_handle: context.state.handle }
         : { lock_handle: lockHandle },
     (lockHandle) => {
-      if (lockHandle !== '') locks.hold(lockHandle, session);
+      if (lockHandle !== '') {
+        // Its release, for a host that releases what a caller left held
+        // (a script run's cleanup): this tool's own unlock, in the session
+        // the lock was taken in, sending nothing once the host's signal
+        // aborted.
+        locks.hold(lockHandle, session, async (signal) => {
+          const unlocked = await unlockAction(
+            context,
+            {
+              object_type: args.object_type,
+              object_name: args.object_name,
+              function_group_name: args.function_group_name,
+              lock_handle: lockHandle,
+            },
+            signal,
+          );
+          return unlocked.isError !== true;
+        });
+      }
     },
   );
 }

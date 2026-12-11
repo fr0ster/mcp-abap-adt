@@ -6,7 +6,7 @@
  * maximum (`QUICKJS_STACK_BYTES`). With both, a recursion too deep is the
  * guest's catchable `RangeError: Maximum call stack size exceeded`.
  *
- * The main thread validates the server's messages and keeps one call in
+ * The main thread validates the server's messages and tracks the calls in
  * flight; this worker takes `start` and `answer`, and posts `call`, the
  * end, a fault of its own, or — from the interrupt handler, whose one
  * purpose is the parent check — that the server is gone.
@@ -59,7 +59,12 @@ class Guest {
     if (this.over) return;
     try {
       if (message.kind === 'start') {
-        this.start(message.script, message.argsText, message.recordedPpid);
+        this.start(
+          message.script,
+          message.argsText,
+          message.parallelCalls,
+          message.recordedPpid,
+        );
       } else if (!this.pump?.answer(message.id, message.resultText)) {
         this.fault({ cause: 'ipc' });
       }
@@ -85,34 +90,44 @@ class Guest {
     return true;
   }
 
-  private start(script: string, argsText: string, recordedPpid: number): void {
+  private start(
+    script: string,
+    argsText: string,
+    parallelCalls: number,
+    recordedPpid: number,
+  ): void {
     this.recordedPpid = recordedPpid;
-    this.pump = new ScriptPump(this.vm, this.engine, {
-      sendCall: (message) => {
-        // A call that cannot be written or posted is the channel's: `ipc`.
-        try {
-          post({ kind: 'call', text: jsonText(message) });
-        } catch (thrown) {
-          this.fault(ipcFault(thrown));
-        }
+    this.pump = new ScriptPump(
+      this.vm,
+      this.engine,
+      {
+        sendCall: (message) => {
+          // A call that cannot be written or posted is the channel's: `ipc`.
+          try {
+            post({ kind: 'call', text: jsonText(message) });
+          } catch (thrown) {
+            this.fault(ipcFault(thrown));
+          }
+        },
+        end: (message) => {
+          // Written and posted before the run is over: a failure here (a
+          // result whose text is longer than a string can be) is the run's
+          // `failed`, never a worker that stays without a message.
+          let text: string;
+          try {
+            text = jsonText(message);
+            post({ kind: 'end', text });
+          } catch (thrown) {
+            this.fault(ipcFault(thrown));
+            return;
+          }
+          this.over = true;
+        },
+        fault: (thrown) => this.fault(guestFault(thrown)),
+        serverGone: () => this.parentReported,
       },
-      end: (message) => {
-        // Written and posted before the run is over: a failure here (a
-        // result whose text is longer than a string can be) is the run's
-        // `failed`, never a worker that stays without a message.
-        let text: string;
-        try {
-          text = jsonText(message);
-          post({ kind: 'end', text });
-        } catch (thrown) {
-          this.fault(ipcFault(thrown));
-          return;
-        }
-        this.over = true;
-      },
-      fault: (thrown) => this.fault(guestFault(thrown)),
-      serverGone: () => this.parentReported,
-    });
+      parallelCalls,
+    );
     this.pump.start(script, argsText);
   }
 

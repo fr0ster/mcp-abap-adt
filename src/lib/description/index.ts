@@ -26,6 +26,7 @@ export {
   type Note,
   outlineViews,
   scriptCallableTools,
+  scriptParallelCalls,
   scriptSavedRun,
   sourcePartTargets,
   sourcePartUpdate,
@@ -33,6 +34,10 @@ export {
   underLock,
   unlockUnderLock,
 } from './notes';
+export {
+  withParallelCallsNote,
+  withScriptParallelCalls,
+} from './parallelCalls';
 export {
   type Purpose,
   pairsPurpose,

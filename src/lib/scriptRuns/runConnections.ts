@@ -30,12 +30,7 @@
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ServerRefusal } from '../auth/serverRefusal';
 import type { HandlerContext } from '../handlers/interfaces';
-import {
-  isOwnedBy,
-  isRecorded,
-  runAsOwner,
-  whenEnded,
-} from '../ownedConnections';
+import { isOwnedBy, runAsOwner, whenEnded } from '../ownedConnections';
 import {
   acquireFreshConnection,
   bindRunConnectionSource,
@@ -83,16 +78,8 @@ export function runConnectionSource(
   let dropped = false;
   const attached = new Set<IAbapConnection>();
 
-  /** The factory's connection, refused unless it is a new object. */
-  const newConnection = async (
-    make: RunConnectionFactory,
-  ): Promise<IAbapConnection> => {
-    const returned = await make(from);
-    if (returned === from || isRecorded(returned)) {
-      throw new ScriptStartFailure(FRESH_CONNECTION_NOT_NEW_WORDS);
-    }
-    return returned;
-  };
+  /** The refusal of a factory's connection that is not a new object. */
+  const notNew = () => new ScriptStartFailure(FRESH_CONNECTION_NOT_NEW_WORDS);
 
   const open: RunConnectionOpener = (born) =>
     runAsOwner(run, () => {
@@ -102,11 +89,15 @@ export function runConnectionSource(
         );
       }
       if (factory === undefined) return openFreshConnection(from, logger, born);
+      // The new-object check and the record, with no await between them
+      // (`acquireFreshConnection`): two sessions opening at once cannot
+      // both take one object.
       return acquireFreshConnection(
         from,
         logger,
-        () => newConnection(factory),
+        () => factory(from),
         born,
+        notNew,
       );
     });
 

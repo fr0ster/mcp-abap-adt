@@ -155,23 +155,6 @@ describe('wrapEntry and the request signal', () => {
     await rejected;
     assert.equal(ran, 0);
   });
-
-  it('runs the invocation where the handler ran, after the last check', async () => {
-    const exporter = new HandlerExporter({});
-    const seen: string[] = [];
-    const wrapped = (
-      exporter as unknown as {
-        wrapEntry(e: HandlerEntry, invoke?: unknown): HandlerEntry;
-      }
-    ).wrapEntry(probe, async (_call: unknown, _c: unknown, a: unknown) => {
-      seen.push(JSON.stringify(a));
-      return { content: [{ type: 'text', text: 'via invoke' }] };
-    });
-    const answer = await wrapped.call(contextOf(), ARGS);
-    assert.deepEqual(seen, ['{"package_name":"ZPKG"}']);
-    assert.equal(ran, 0);
-    assert.equal(answer.content?.[0]?.text, 'via invoke');
-  });
 });
 
 describe('plainToolAnswer', () => {

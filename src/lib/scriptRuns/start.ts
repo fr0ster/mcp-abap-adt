@@ -137,7 +137,7 @@ export async function startScriptRun(
     void run?.stop('host_shutdown');
   });
   if (registered === undefined) return { refused: 'shutdown' };
-  const { unregister, interrupted } = registered;
+  const { unregister, interrupted, shutdown } = registered;
 
   // 2. The reservation.
   const startedAt = port.now().toISOString();
@@ -162,6 +162,7 @@ export async function startScriptRun(
     startedAt,
     port,
     unregister,
+    shutdown,
   );
   run = started;
   port.hold(started);

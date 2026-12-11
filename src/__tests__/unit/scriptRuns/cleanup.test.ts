@@ -15,6 +15,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { describe, it } from 'node:test';
+import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
@@ -28,6 +29,7 @@ import {
 } from '../../../lib/ownedConnections';
 import {
   CHILD_NOT_ENDED_WORDS,
+  LOCK_NOT_RELEASED_WORDS,
   LOGOFF_NOT_COMPLETED_WORDS,
   STORE_FAILURE_WORDS,
 } from '../../../lib/scriptRuns/run';
@@ -534,5 +536,165 @@ describe("a run's pooled connections", () => {
     assert.equal(s.seen[2]?.context.connection, s.opened[2]);
     await s.owner.stop(handle, s.runs, 'stop');
     closedOnce(s, 3);
+  });
+});
+
+/**
+ * A script may leave an object inactive, never locked (the owner's rule):
+ * the run's cleanup releases every lock the script left held, with the
+ * UNLOCK of the tool that took it, in that lock's own pooled session, and
+ * only then logs that session off.
+ */
+describe("a run's cleanup releases the locks a script left", () => {
+  const lock = { object_type: 'CLASS', object_name: 'ZCL_A' };
+
+  async function answerOf(child: FakeChild, id: number) {
+    const sent = () =>
+      child.sent.find(
+        (message) => message.type === 'answer' && message.id === id,
+      );
+    await until(() => sent() !== undefined);
+    const message = sent();
+    assert.ok(message?.type === 'answer' && 'result' in message);
+    const result = message.result;
+    assert.ok(typeof result === 'object' && result !== null);
+    return result as { isError?: boolean; content: { text: string }[] };
+  }
+
+  /** A stand of bound 2 serving compact's lock tools, recording each UNLOCK by connection. */
+  function lockStand(
+    failUnlock: (count: number) => boolean = () => false,
+    holdLocks = 1,
+  ) {
+    let unlocks = 0;
+    let locks = 0;
+    const allLocked = deferred();
+    const s = stand({
+      parallelCalls: 2,
+      entries: compactModifyEntries(),
+      beforeRequest: async (connection, url) => {
+        if (url.includes('_action=LOCK')) {
+          locks += 1;
+          if (locks === holdLocks) allLocked.resolve();
+          await allLocked.promise;
+        }
+        if (url.includes('_action=UNLOCK')) {
+          unlocks += 1;
+          s.events.push(`unlock ${connection.name}`);
+          if (failUnlock(unlocks)) throw new Error('SAP refused the unlock');
+        }
+        if (url.includes('activation')) s.events.push('activation');
+      },
+    });
+    return s;
+  }
+
+  /** Every connection opened was logged off exactly once. */
+  function closedOnce(s: Stand) {
+    for (const connection of s.opened) {
+      assert.equal(connection.logoffs, 1, connection.name);
+    }
+  }
+
+  async function lockedBesideAnother(s: Stand) {
+    const { handle, child } = await running(s);
+    // Two parallel calls: two pooled connections, then a lock on one.
+    child.call(1, 'Wait', {});
+    child.call(2, 'Wait', {});
+    await until(() => s.seen.length === 2);
+    s.gate.resolve();
+    await answerOf(child, 1);
+    await answerOf(child, 2);
+    child.call(3, 'HandlerLock', lock);
+    const locked = await answerOf(child, 3);
+    assert.notEqual(locked.isError, true, locked.content[0]?.text);
+    const locker = s.opened.find((c) =>
+      c.requests.some((r) => r.url.includes('_action=LOCK')),
+    );
+    assert.ok(locker !== undefined);
+    assert.equal(s.opened.length, 2);
+    return { handle, child, locker };
+  }
+
+  for (const [end, ending] of [
+    [
+      'a normal end',
+      async (s: Stand, child: FakeChild) => {
+        child.done('done');
+        await until(() => s.store.finished.length === 1);
+      },
+    ],
+    [
+      'a stop',
+      async (s: Stand, _child: FakeChild, handle: string) => {
+        await s.owner.stop(handle, s.runs, 'stop');
+      },
+    ],
+  ] as const) {
+    it(`${end}: the lock is released on its own connection before that connection's logoff; nothing is activated`, async () => {
+      const s = lockStand();
+      const { handle, child, locker } = await lockedBesideAnother(s);
+      await ending(s, child, handle);
+      const unlock = s.events.indexOf(`unlock ${locker.name}`);
+      assert.ok(unlock >= 0, 'the unlock was sent');
+      assert.ok(unlock < s.events.indexOf(`logoff ${locker.name}`));
+      assert.deepEqual(
+        s.events.filter((event) => event.startsWith('unlock ')),
+        [`unlock ${locker.name}`],
+      );
+      assert.ok(!s.events.includes('activation'));
+      assert.equal(
+        (await s.owner.get(handle, s.runs))?.cleanup_failures,
+        undefined,
+      );
+      closedOnce(s);
+    });
+  }
+
+  it('a release that fails is recorded in its fixed words; every lock is still tried and every connection logged off', async () => {
+    // Two locks, one on each pooled connection; the first UNLOCK fails.
+    const s = lockStand((count) => count === 1, 2);
+    const { handle, child } = await running(s);
+    child.call(1, 'HandlerLock', lock);
+    child.call(2, 'HandlerLock', { ...lock, object_name: 'ZCL_B' });
+    await answerOf(child, 1);
+    await answerOf(child, 2);
+    assert.equal(s.opened.length, 2);
+    child.done('done');
+    await until(() => s.store.finished.length === 1);
+    assert.equal(
+      s.events.filter((event) => event.startsWith('unlock ')).length,
+      2,
+    );
+    assert.deepEqual((await s.owner.get(handle, s.runs))?.cleanup_failures, [
+      LOCK_NOT_RELEASED_WORDS,
+    ]);
+    closedOnce(s);
+  });
+
+  it('a lock the script unlocked itself is not released again', async () => {
+    const s = lockStand();
+    const { handle, child } = await running(s);
+    child.call(1, 'HandlerLock', lock);
+    const locked = await answerOf(child, 1);
+    const lockHandle = JSON.parse(locked.content[0]?.text ?? '').lock_handle;
+    child.call(2, 'HandlerLock', {
+      ...lock,
+      action: 'unlock',
+      lock_handle: lockHandle,
+    });
+    const unlocked = await answerOf(child, 2);
+    assert.notEqual(unlocked.isError, true, unlocked.content[0]?.text);
+    child.done('done');
+    await until(() => s.store.finished.length === 1);
+    assert.equal(
+      s.events.filter((event) => event.startsWith('unlock ')).length,
+      1,
+    );
+    assert.equal(
+      (await s.owner.get(handle, s.runs))?.cleanup_failures,
+      undefined,
+    );
+    closedOnce(s);
   });
 });

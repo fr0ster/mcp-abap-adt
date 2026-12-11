@@ -61,11 +61,16 @@ import {
   type getRequestContext,
   runWithRequestContext,
 } from '../requestContext';
-import { RequestAbortedError, throwIfRequestAborted } from '../requestSignal';
+import {
+  RequestAbortedError,
+  runWithRequestSignal,
+  throwIfRequestAborted,
+} from '../requestSignal';
 import type { ResolvedSystemContext } from '../requestSystemResolution';
 import type { ResourceTools } from '../resources/port.js';
 import {
   HeldLocks,
+  type LockRelease,
   type LockSession,
   lockNotHeldWords,
 } from '../state/heldLocks';
@@ -147,9 +152,13 @@ export class RunHeldLocks extends HeldLocks {
     this.closed = true;
   }
 
-  override hold(handle: string, session?: LockSession): void {
+  override hold(
+    handle: string,
+    session?: LockSession,
+    release?: LockRelease,
+  ): void {
     if (this.closed) return;
-    super.hold(handle, session);
+    super.hold(handle, session, release);
   }
 }
 
@@ -197,6 +206,12 @@ export interface RunState {
   sessionLocks(): RunHeldLocks;
   /** The held locks of a call that has no connection yet: none, ever. */
   readonly none: RunHeldLocks;
+  /**
+   * Releases every lock a script left held, each in its own session, under
+   * `signal` (aborted only by the host's shutdown): `false` when any was
+   * not released. Called before the run's connections are logged off.
+   */
+  releaseLocks(signal: AbortSignal): Promise<boolean>;
   /** Every session's held locks closed to a late handler, the state let go. */
   dispose(): Promise<void>;
 }
@@ -217,6 +232,17 @@ export function runState(): RunState {
       sessions.push(locks);
       state.attach(locks);
       return locks;
+    },
+    releaseLocks: async (signal) => {
+      let all = true;
+      for (const locks of sessions) {
+        // Every session is handled, whatever an earlier one answered.
+        const released = await runWithRequestSignal(signal, () =>
+          locks.releaseHeld(signal),
+        );
+        if (!released) all = false;
+      }
+      return all;
     },
     dispose: async () => {
       closed = true;
@@ -640,6 +666,7 @@ export function detachedContext(
         { notOfferedWords: true },
       ).catch((thrown: unknown) => refusalAnswer(thrown));
     },
+    releaseLocks: (signal) => locks.releaseLocks(signal),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
   };

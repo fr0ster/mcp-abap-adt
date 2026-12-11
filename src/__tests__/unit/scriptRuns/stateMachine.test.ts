@@ -59,6 +59,7 @@ async function contextRun(
         calls.push(held);
         return held.answer.promise;
       },
+      releaseLocks: async () => true,
       dispose: async () => undefined,
     }),
   });

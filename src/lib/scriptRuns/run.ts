@@ -163,6 +163,12 @@ export interface RunContext {
     args: JsonValue,
     signal: AbortSignal,
   ): Promise<CallAnswer>;
+  /**
+   * Releases every lock the script left held, each in its own session,
+   * under `signal` (aborted only by the host's shutdown): `false` when any
+   * was not released. Cleanup asks it before the run's logoffs.
+   */
+  releaseLocks(signal: AbortSignal): Promise<boolean>;
   /** The run's state and held locks let go; a late handler repopulates nothing. */
   dispose(): Promise<void>;
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
@@ -246,6 +252,10 @@ export const CHILD_NOT_ENDED_WORDS =
 /** Cleanup (b): a logoff that did not complete. */
 export const LOGOFF_NOT_COMPLETED_WORDS =
   "a connection of the run was not logged off completely: the run's SAP session then ends by SAP's own timeout, and its locks with it; the server does not send the logoff again";
+
+/** Cleanup (b'): a lock the script left held, not released before its session's logoff. */
+export const LOCK_NOT_RELEASED_WORDS =
+  "a lock the script left held could not be released; its session's logoff follows";
 
 /** Cleanup (c): the run's state could not be let go. */
 export const STATE_NOT_DISPOSED_WORDS =
@@ -333,6 +343,8 @@ export class ScriptRun {
     private readonly port: RunOwnerPort,
     /** The run's registration among the live tools: the shutdown names it. */
     unregister: () => void,
+    /** Aborted by the host's shutdown alone: the cleanup's lock releases run under it. */
+    private readonly shutdown: AbortSignal,
   ) {
     this.unregister = unregister;
     this.ended = new Promise<void>((resolve) => {
@@ -764,6 +776,15 @@ export class ScriptRun {
     const failures: string[] = [];
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
     await ending;
+    // A lock the script left is released in its own session before that
+    // session's logoff: an object may stay inactive, never locked.
+    let released = true;
+    try {
+      released = (await this.context?.releaseLocks(this.shutdown)) ?? true;
+    } catch {
+      released = false;
+    }
+    if (!released) failures.push(LOCK_NOT_RELEASED_WORDS);
     await closeOwnedConnections(this);
     if (ownedConnections(this).length > 0) {
       failures.push(LOGOFF_NOT_COMPLETED_WORDS);
@@ -831,7 +852,14 @@ export class ScriptRun {
 export function registerRun(
   key: object,
   stop: () => void,
-): { unregister: () => void; interrupted: () => boolean } | undefined {
+):
+  | {
+      unregister: () => void;
+      interrupted: () => boolean;
+      /** The process's interruption: aborted by the host's shutdown alone. */
+      shutdown: AbortSignal;
+    }
+  | undefined {
   const controller = new AbortController();
   const unregister = registerActiveTool(controller, {
     instance: key,
@@ -839,5 +867,9 @@ export function registerRun(
   });
   if (unregister === undefined) return undefined;
   controller.signal.addEventListener('abort', stop, { once: true });
-  return { unregister, interrupted: () => controller.signal.aborted };
+  return {
+    unregister,
+    interrupted: () => controller.signal.aborted,
+    shutdown: controller.signal,
+  };
 }

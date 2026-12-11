@@ -343,6 +343,7 @@ export function exporterRunContext(
             (own) => runWithRequestSignal(own, () => front(name, args, own)),
           )
         ).catch((thrown: unknown) => plainToolAnswer({ thrown })),
+      releaseLocks: (signal) => locks.releaseLocks(signal),
       dispose: async () => {
         try {
           await locks.dispose();

@@ -34,6 +34,13 @@ export const LOCKS_NOT_KEPT_WORDS =
 
 type HandlerLockArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
+/** A held lock's release asked after its host aborted it. */
+const LOCK_RELEASE_ABORTED_WORDS =
+  'the release of a held lock was aborted before its UNLOCK';
+
+/** A held lock's UNLOCK that SAP did not answer as done. */
+const LOCK_NOT_RELEASED_HERE_WORDS = 'the UNLOCK of a held lock failed';
+
 export { UNLOCK_NEEDS_HANDLE_WORDS };
 
 /** `action: 'lock'` (the default) locks the object; `action: 'unlock'` releases its lock. */
@@ -97,7 +104,23 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
         ? { lock_handle: lockHandle, state_handle: context.state.handle }
         : { lock_handle: lockHandle },
     (lockHandle) => {
-      if (lockHandle !== '') locks.hold(lockHandle, session);
+      if (lockHandle !== '') {
+        // Its release, for a host that releases what a caller left held
+        // (a script run's cleanup): this tool's own unlock, in the session
+        // the lock was taken in.
+        locks.hold(lockHandle, session, async (signal) => {
+          if (signal.aborted) throw new Error(LOCK_RELEASE_ABORTED_WORDS);
+          const unlocked = await unlockAction(context, {
+            object_type: args.object_type,
+            object_name: args.object_name,
+            function_group_name: args.function_group_name,
+            lock_handle: lockHandle,
+          });
+          if (unlocked.isError === true) {
+            throw new Error(LOCK_NOT_RELEASED_HERE_WORDS);
+          }
+        });
+      }
     },
   );
 }

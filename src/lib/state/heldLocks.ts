@@ -43,9 +43,17 @@ export const LOCK_NOT_HELD_HERE_WORDS =
  */
 export type LockSession = 'main' | 'own';
 
+/**
+ * How a held lock is released by its holder's host (a script run's cleanup,
+ * spec "Connections"): the UNLOCK the tool that took it would send, in the
+ * session it lives in, under `signal`. Rejects when the lock was not
+ * released.
+ */
+export type LockRelease = (signal: AbortSignal) => Promise<void>;
+
 /** What a handler does with the instance's held locks: keep, ask, let go. */
 export interface HeldLockPort {
-  hold(handle: string, session?: LockSession): void;
+  hold(handle: string, session?: LockSession, release?: LockRelease): void;
   holds(handle: string): boolean;
   release(handle: string): void;
   /** The instance's live SAP session, as a token that changes when it ends. */
@@ -65,6 +73,8 @@ export interface HeldLocksOptions {
 export class HeldLocks implements StatePart, HeldLockPort {
   readonly routedByStateHandle: boolean;
   private readonly handles = new Map<string, LockSession>();
+  /** How each held lock is released, where its tool said. */
+  private readonly releases = new Map<string, LockRelease>();
   /** The sessions whose locks the last disposal let go of. */
   private dropped = new Set<LockSession>();
   private readonly listeners: Array<() => void> = [];
@@ -75,10 +85,41 @@ export class HeldLocks implements StatePart, HeldLockPort {
     this.routedByStateHandle = options.routedByStateHandle === true;
   }
 
-  /** Keeps `handle` as held by this instance, in `session`. */
-  hold(handle: string, session: LockSession = 'main'): void {
+  /**
+   * Keeps `handle` as held by this instance, in `session`; `release`, when
+   * the tool gives one, is how its host releases it (`releaseHeld`).
+   */
+  hold(
+    handle: string,
+    session: LockSession = 'main',
+    release?: LockRelease,
+  ): void {
     this.handles.set(handle, session);
+    if (release !== undefined) this.releases.set(handle, release);
+    else this.releases.delete(handle);
     this.notify();
+  }
+
+  /**
+   * Releases every held lock that names its release, one after another,
+   * each in its own session, under `signal`: `false` when any was not
+   * released. Each is held no more afterwards, released or not — the
+   * logoff of its session follows.
+   */
+  async releaseHeld(signal: AbortSignal): Promise<boolean> {
+    let all = true;
+    for (const [handle, release] of [...this.releases]) {
+      if (signal.aborted) all = false;
+      else {
+        try {
+          await release(signal);
+        } catch {
+          all = false;
+        }
+      }
+      this.release(handle);
+    }
+    return all;
   }
 
   /**
@@ -94,6 +135,7 @@ export class HeldLocks implements StatePart, HeldLockPort {
     for (const [handle, session] of this.handles) {
       if (session === 'main') {
         this.handles.delete(handle);
+        this.releases.delete(handle);
         changed = true;
       }
     }
@@ -115,9 +157,9 @@ export class HeldLocks implements StatePart, HeldLockPort {
    */
   heldIn(sentIn: () => number | undefined): HeldLockPort {
     return {
-      hold: (handle, session = 'main') => {
+      hold: (handle, session = 'main', release) => {
         if (session === 'main' && sentIn() !== this.generation) return;
-        this.hold(handle, session);
+        this.hold(handle, session, release);
       },
       holds: (handle) => this.holds(handle),
       release: (handle) => this.release(handle),
@@ -138,6 +180,7 @@ export class HeldLocks implements StatePart, HeldLockPort {
 
   /** The UNLOCK of `handle` was answered: it is held no more. */
   release(handle: string): void {
+    this.releases.delete(handle);
     if (this.handles.delete(handle)) this.notify();
   }
 
@@ -160,6 +203,7 @@ export class HeldLocks implements StatePart, HeldLockPort {
    */
   async dispose(): Promise<void> {
     this.dropped = new Set(this.handles.values());
+    this.releases.clear();
     if (this.handles.size === 0) return;
     this.handles.clear();
     this.notify();

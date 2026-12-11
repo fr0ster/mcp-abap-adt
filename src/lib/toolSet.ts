@@ -172,6 +172,8 @@ export interface ServedTools {
  * `denied` actions applied (`toolAccess(…).forModel`, as `withoutDenied`;
  * none by default). With a script-only list or a model ceiling
  * (`options`), it carries the script view beside the model's; without, none.
+ * A group added to it later (`addHandlerGroup`) is taken through the same
+ * decision, in each view.
  */
 export function registryOf(
   toolSet: ToolSet,
@@ -185,14 +187,16 @@ export function registryOf(
   const groups = toolSet.groups(noConnectionContext(), transport, served);
   const filter = (groups: IHandlerGroup[]) => access.forModel(groups);
   const filterScript = (groups: IHandlerGroup[]) => access.forScripts(groups);
-  return new CompositeHandlersRegistry(
-    filter(groups),
-    true,
-    filter,
-    access.hasScriptView()
-      ? { groups: filterScript(groups), filterImplicitGroups: filterScript }
+  return new CompositeHandlersRegistry(filter(groups), true, filter, {
+    forModel: filter,
+    script: access.hasScriptView()
+      ? {
+          groups: filterScript(groups),
+          filterImplicitGroups: filterScript,
+          forScripts: filterScript,
+        }
       : undefined,
-  );
+  });
 }
 
 /** What a Streamable HTTP binary of a set serves beside its stdio binary. */

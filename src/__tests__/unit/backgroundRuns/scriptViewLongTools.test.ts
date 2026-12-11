@@ -48,12 +48,16 @@ describe('a script view beside the long tools', () => {
     standIn = await adtStandIn();
     const groups = shippedGroups().getHandlerGroups();
     const registry = new CompositeHandlersRegistry(groups, true, undefined, {
-      groups: groups.filter(
-        (group) =>
-          !(group instanceof BackgroundRunHandlersGroup) &&
-          !(group instanceof CompactBackgroundRunHandlersGroup),
-      ),
-      filterImplicitGroups: (implicit) => implicit,
+      forModel: (added) => added,
+      script: {
+        groups: groups.filter(
+          (group) =>
+            !(group instanceof BackgroundRunHandlersGroup) &&
+            !(group instanceof CompactBackgroundRunHandlersGroup),
+        ),
+        filterImplicitGroups: (implicit) => implicit,
+        forScripts: (added) => added,
+      },
     });
     caller = await callerOn(
       standIn,

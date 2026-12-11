@@ -25,12 +25,28 @@ export const REGISTER_TOOL_UNHELD_WORDS = (toolName: string): string =>
   `registerTool registers a tool of one of the registry's handler groups: no group of this registry holds "${toolName}", so its call has no context to run on`;
 
 /**
- * The groups a script may call through `mcp.call`, and the same script
- * policy for the groups the server adds later (script-only spec §5.6, §6).
+ * The groups a script may call through `mcp.call`, and the script policy
+ * for the groups added later: those the server adds
+ * (`filterImplicitGroups`) and those `addHandlerGroup` adds (`forScripts`),
+ * one policy typed for each (script-only spec §5.6, §6).
  */
 export interface ScriptView<Group extends IHandlerGroup> {
   readonly groups: Group[];
   readonly filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[];
+  forScripts(groups: Group[]): Group[];
+}
+
+/**
+ * The access decision a registry was built with (`toolAccess`), in its two
+ * views: `forModel` for the model's groups, and the script view when it
+ * differs from the model's (a script-only list or a model ceiling).
+ * `addHandlerGroup` runs an added group through each, as the groups given
+ * at construction were.
+ */
+export interface RegistryViews<Group extends IHandlerGroup> {
+  forModel(groups: Group[]): Group[];
+  /** Absent: no script view, the model's groups serve both callers. */
+  readonly script?: ScriptView<Group> | undefined;
 }
 
 /**
@@ -44,6 +60,9 @@ export class CompositeHandlersRegistry<
   private registeredTools: Set<string> = new Set();
   private handlerGroups: Group[];
   private readonly failOnDuplicate: boolean;
+  /** The access decision the registry was built with; `undefined`: none. */
+  private readonly views: RegistryViews<Group> | undefined;
+  /** The script view's groups; `undefined`: no script view. */
   private scriptGroups: Group[] | undefined;
   /**
    * The script policy for the groups the server adds later; `undefined`:
@@ -58,8 +77,10 @@ export class CompositeHandlersRegistry<
    * @param handlerGroups - Array of handler groups to register
    * @param failOnDuplicate - When true, throws on duplicate tool names (useful in dev)
    * @param filterImplicitGroups - The same tool policy for groups the server adds later
-   * @param scriptView - What a script may call, when it differs from what the
-   *   model sees (a script-only list or a model ceiling); absent: no script view
+   * @param views - The access decision the groups were built with: applied
+   *   to a group `addHandlerGroup` adds, in each view, and the script view
+   *   when it differs from the model's; absent: an added group is taken as
+   *   it is, and there is no script view
    */
   constructor(
     handlerGroups: Group[] = [],
@@ -67,13 +88,14 @@ export class CompositeHandlersRegistry<
     readonly filterImplicitGroups?: (
       groups: IHandlerGroup[],
     ) => IHandlerGroup[],
-    scriptView?: ScriptView<Group>,
+    views?: RegistryViews<Group>,
   ) {
     this.handlerGroups = handlerGroups;
     this.failOnDuplicate = failOnDuplicate;
+    this.views = views;
     this.scriptGroups =
-      scriptView === undefined ? undefined : [...scriptView.groups];
-    this.filterImplicitScriptGroups = scriptView?.filterImplicitGroups;
+      views?.script === undefined ? undefined : [...views.script.groups];
+    this.filterImplicitScriptGroups = views?.script?.filterImplicitGroups;
   }
 
   /**
@@ -86,16 +108,26 @@ export class CompositeHandlersRegistry<
 
   /**
    * Adds a handler group to the registry, and to its script view when it
-   * has one.
+   * has one: each view takes the group through the access decision the
+   * registry was built with (deny, allow, the default, script-only and the
+   * model ceiling), as it took the groups given at construction. Without a
+   * decision the group is added as it is.
    * @param group - Handler group to add
    */
   addHandlerGroup(group: Group): void {
-    this.handlerGroups.push(group);
-    // The script view takes the group as the registry received it, the
-    // same way the model's side does: neither filters an added group
-    // through its policy. The caller adds what both may call; a group meant
-    // for one caller only is the caller's to narrow before adding it.
-    this.scriptGroups?.push(group);
+    this.handlerGroups.push(...this.modelViewOf(group));
+    const script = this.views?.script;
+    if (script !== undefined) {
+      this.scriptGroups?.push(...script.forScripts([group]));
+    }
+  }
+
+  /**
+   * `group` as the model's view takes it (`addHandlerGroup`); as it is
+   * without a decision.
+   */
+  protected modelViewOf(group: Group): Group[] {
+    return this.views === undefined ? [group] : this.views.forModel([group]);
   }
 
   /**

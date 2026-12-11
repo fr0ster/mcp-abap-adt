@@ -35,6 +35,7 @@ import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import {
   defineTool,
   type HandlerEntry,
+  type IHandlerGroup,
 } from '../../../lib/handlers/interfaces';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
@@ -183,25 +184,27 @@ function serverOn(
   });
 }
 
-/** A group of one plain tool named `name`, answering its name. */
+/** A group of plain tools, one per name of `names`, each answering its name. */
 class OneTool extends BaseHandlerGroup {
   protected groupName = 'one-tool';
-  constructor(private readonly name: string) {
+  private readonly names: readonly string[];
+  constructor(...names: string[]) {
     super(noConnectionContext());
+    this.names = names;
   }
   getHandlers(): HandlerEntry[] {
-    return [
+    return this.names.map((name) =>
       defineTool(
         {
-          name: this.name,
-          description: this.name,
+          name,
+          description: name,
           inputSchema: z.object({}),
         },
         async () => ({
-          content: [{ type: 'text' as const, text: this.name }],
+          content: [{ type: 'text' as const, text: name }],
         }),
       ),
-    ];
+    );
   }
 }
 
@@ -451,15 +454,61 @@ describe('script-only tools on the server', () => {
     );
   });
 
-  it('an added group reaches the script view as received', async () => {
+  it('an added group takes the saved policy: a script-only tool reaches scripts, not the model', async () => {
     const registry = scriptOnlyRegistry([], scriptOnly('GetClass', 'Added'));
-    registry.addHandlerGroup(new OneTool('Added'));
+    registry.addHandlerGroup(new OneTool('Added', 'AddedOpen'));
     const s = stand();
     const session = await sessionFor(serverOn(s, registry));
     const answer = await inRun(s, session, 'Added');
     assert.notEqual(answer.isError, true, JSON.stringify(answer));
-    // As received, unfiltered: the model lists it too, script-only or not.
-    assert.ok((await listedOn(session)).includes('Added'));
+    const listed = await listedOn(session);
+    assert.equal(listed.includes('Added'), false);
+    // What the lists do not name the model sees.
+    assert.ok(listed.includes('AddedOpen'));
+  });
+
+  it('an added group under script-only GetClass and deny DeleteClass: the model gets neither, scripts GetClass alone', async () => {
+    const registry = scriptOnlyRegistry(
+      ['DeleteClass'],
+      scriptOnly('GetClass'),
+    );
+    // The set's own GetClass and DeleteClass leave, so the added group's
+    // are the only ones.
+    for (const tool of ['GetClass', 'DeleteClass']) {
+      const holder = (registry.getScriptHandlerGroups() ?? []).find((group) =>
+        group.getHandlers().some((entry) => entry.toolDefinition.name === tool),
+      );
+      if (holder !== undefined) registry.removeHandlerGroup(holder.getName());
+    }
+    registry.addHandlerGroup(new OneTool('GetClass', 'DeleteClass'));
+    const named = (groups: readonly IHandlerGroup[]) =>
+      groups.flatMap((group) =>
+        group
+          .getHandlers()
+          .map((entry) => entry.toolDefinition.name)
+          .filter((name) => name === 'GetClass' || name === 'DeleteClass'),
+      );
+    assert.deepEqual(named(registry.getHandlerGroups()), []);
+    assert.deepEqual(named(registry.getScriptHandlerGroups() ?? []), [
+      'GetClass',
+    ]);
+    const s = stand();
+    const session = await sessionFor(serverOn(s, registry));
+    const listed = await listedOn(session);
+    assert.equal(listed.includes('GetClass'), false);
+    assert.equal(listed.includes('DeleteClass'), false);
+    const read = await inRun(s, session, 'GetClass');
+    assert.notEqual(read.isError, true, JSON.stringify(read));
+    const s2 = stand();
+    const deleted = await inRun(
+      s2,
+      await sessionFor(serverOn(s2, registry)),
+      'DeleteClass',
+    );
+    assert.ok(
+      JSON.stringify(deleted).includes('Tool DeleteClass not found'),
+      JSON.stringify(deleted),
+    );
   });
 
   it("a script's RunScript meets the exclusion words under deny *", async () => {

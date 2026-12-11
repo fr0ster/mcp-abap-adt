@@ -183,9 +183,12 @@ class ExportedRegistry extends CompositeHandlersRegistry {
     plainGroups: BaseHandlerGroup[],
     private readonly scriptRuns: ScriptRunConfiguration | undefined,
     filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[],
-    scriptView: ScriptView<BaseHandlerGroup> | undefined,
+    scriptView: ScriptView<IHandlerGroup> | undefined,
   ) {
-    super(plainGroups, true, filterImplicitGroups, scriptView);
+    super(plainGroups, true, filterImplicitGroups, {
+      forModel: filterImplicitGroups,
+      script: scriptView,
+    });
     this.servedGroups = [...servedGroups];
   }
 
@@ -194,12 +197,13 @@ class ExportedRegistry extends CompositeHandlersRegistry {
   }
 
   /**
-   * Adds the group to the served groups too, as pushed and unfiltered, as
-   * `CompositeHandlersRegistry` adds it to its own lists and script view.
+   * Adds the group to the served groups too, through the model's view of
+   * the exporter's access decision, as `CompositeHandlersRegistry` adds it
+   * to its own groups (and through the script view to its script view).
    */
   override addHandlerGroup(group: IHandlerGroup): void {
     super.addHandlerGroup(group);
-    this.servedGroups.push(group);
+    this.servedGroups.push(...this.modelViewOf(group));
   }
 
   /** Removes the group from the served groups too. */
@@ -1627,11 +1631,12 @@ export class HandlerExporter {
    */
   private registryScriptView(
     scriptRunGroups: readonly BaseHandlerGroup[],
-  ): ScriptView<BaseHandlerGroup> | undefined {
+  ): ScriptView<IHandlerGroup> | undefined {
     if (!this.scriptView) return undefined;
     return {
       groups: [...this.scriptRegistryGroups, ...scriptRunGroups],
       filterImplicitGroups: this.filterImplicitScriptGroups,
+      forScripts: this.filterImplicitScriptGroups,
     };
   }
 }

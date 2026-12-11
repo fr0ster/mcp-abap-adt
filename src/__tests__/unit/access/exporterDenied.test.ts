@@ -109,19 +109,24 @@ describe('HandlerExporter with deniedActions', () => {
  * out and registers the model view, a run started there calls on the script
  * view, and RunScript's scope is read from the script view.
  */
-/** A group of one plain tool, `Extra`, named `extra`. */
+/**
+ * A group named `extra` of plain tools, one per name of `tools` (`Extra` by
+ * default), stating onprem as the exporters here do.
+ */
 class ExtraGroup extends BaseHandlerGroup {
   protected groupName = 'extra';
-  constructor() {
-    super(noConnectionContext());
+  private readonly tools: readonly string[];
+  constructor(...tools: string[]) {
+    super({ ...noConnectionContext(), systemType: 'onprem' });
+    this.tools = tools.length > 0 ? tools : ['Extra'];
   }
   getHandlers(): HandlerEntry[] {
-    return [
+    return this.tools.map((name) =>
       defineTool(
-        { name: 'Extra', description: 'Extra', inputSchema: z.object({}) },
-        async () => ({ content: [{ type: 'text' as const, text: 'Extra' }] }),
+        { name, description: name, inputSchema: z.object({}) },
+        async () => ({ content: [{ type: 'text' as const, text: name }] }),
       ),
-    ];
+    );
   }
 }
 
@@ -240,22 +245,50 @@ describe('HandlerExporter with scriptOnlyActions', () => {
     assert.equal(plain.filterImplicitScriptGroups, undefined);
   });
 
-  it("createRegistry's add and remove reach both views", () => {
+  it("createRegistry's add takes the exporter's policy in each view, and remove reaches both", () => {
     const registry = exporterOf(stand(), {
-      deniedActions: [parseDeniedEntry('Extra', 'test')],
-      ...SCRIPT_ONLY_GETCLASS,
+      deniedActions: [parseDeniedEntry('ExtraDenied', 'test')],
+      scriptOnlyActions: [
+        parseScriptOnlyEntry('GetClass', 'test'),
+        parseScriptOnlyEntry('ExtraScript', 'test'),
+      ],
     }).createRegistry();
-    const carries = (groups: readonly IHandlerGroup[] | undefined) =>
-      (groups ?? []).some((group) =>
-        names(group.getHandlers()).includes('Extra'),
-      );
-    // Added as pushed, unfiltered: the deny of Extra does not reach it.
-    registry.addHandlerGroup(new ExtraGroup());
-    assert.equal(carries(registry.getHandlerGroups()), true);
-    assert.equal(carries(registry.getScriptHandlerGroups()), true);
+    const extras = (groups: readonly IHandlerGroup[] | undefined) =>
+      (groups ?? [])
+        .flatMap((group) => names(group.getHandlers()))
+        .filter((name) => name.startsWith('Extra'));
+    const plainExtras = () =>
+      registry
+        .plainListing()
+        .tools.map((tool) => tool.definition.name)
+        .filter((name) => name.startsWith('Extra'));
+    registry.addHandlerGroup(
+      new ExtraGroup('Extra', 'ExtraScript', 'ExtraDenied'),
+    );
+    // The served groups and the plain ones: the model's view.
+    assert.deepEqual(extras(registry.getHandlerGroups()), ['Extra']);
+    assert.deepEqual(plainExtras(), ['Extra']);
+    assert.deepEqual(extras(registry.getScriptHandlerGroups()), [
+      'Extra',
+      'ExtraScript',
+    ]);
     registry.removeHandlerGroup('extra');
-    assert.equal(carries(registry.getHandlerGroups()), false);
-    assert.equal(carries(registry.getScriptHandlerGroups()), false);
+    assert.deepEqual(extras(registry.getHandlerGroups()), []);
+    assert.deepEqual(plainExtras(), []);
+    assert.deepEqual(extras(registry.getScriptHandlerGroups()), []);
+  });
+
+  it("createRegistry's add under a model ceiling: the model keeps only the ceiling's tools", () => {
+    const registry = exporterOf(stand(), {
+      modelCeiling: SCRIPT_MODEL_CEILING,
+    }).createRegistry();
+    const extras = (groups: readonly IHandlerGroup[] | undefined) =>
+      (groups ?? [])
+        .flatMap((group) => names(group.getHandlers()))
+        .filter((name) => name.startsWith('Extra'));
+    registry.addHandlerGroup(new ExtraGroup());
+    assert.deepEqual(extras(registry.getHandlerGroups()), []);
+    assert.deepEqual(extras(registry.getScriptHandlerGroups()), ['Extra']);
   });
 
   it("RunScript's scope reads the script view", async () => {

@@ -277,12 +277,19 @@ The discovery script of the script library (a separate package task) writes, thr
    The exception is a dynamic call, whose target is known only at run time, not in the code:
    `CALL FUNCTION lv_name`, `CALL METHOD (lv_meth)`, `PERFORM (lv_form) IN PROGRAM (lv_prog)`,
    `SUBMIT (lv_report)`, `CREATE OBJECT … TYPE (lv_class)`. The graph cannot resolve such a call.
-   So it records the call site as an unresolved dynamic edge, carrying:
+   Such links do not appear in the graph at all.
+
+   What a script can do is detect the constructs that signal a dynamic call, and list them as a
+   separate named resource: `<corpus> / dynamic call candidates`. Each entry carries:
    - the statement kind;
    - the name of the unit's code resource;
    - the line.
 
-   The analysis reads exactly that piece of code, and only for those edges.
+   The analysis then does not read every method. It sends only the listed units to an LLM, and
+   only when the task really needs the dynamic links. That LLM may be the model itself or
+   subagents, each analysing one unit's code. This does not save tokens, but it keeps each
+   context small, so the context limit is never reached. The server runs no LLM; that is the
+   consumer's.
 2. **One corpus index resource**: `kind: 'transfer'`, `mime_type: 'application/json'`, `name`
    `<corpus> / index`, `description` naming the corpus; its text is
    `{ "resources": [ { "uri", "name", "description" } ] }` — the same keys as a `ListResources`

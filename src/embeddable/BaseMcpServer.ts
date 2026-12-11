@@ -133,6 +133,7 @@ import {
   batchable,
   partsOfDescription,
   toolDescription,
+  withScriptParallelCalls,
 } from '../lib/description';
 import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
 import {
@@ -246,7 +247,7 @@ import type {
 } from '../lib/scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../lib/scriptRuns/sessionRuns.js';
 import type { ScriptedRun } from '../lib/scriptRuns/start.js';
-import { isScriptRunTool } from '../lib/scriptRuns/tools.js';
+import { isScriptRunTool, startsScriptRun } from '../lib/scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../lib/search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../lib/search-source/readFailure.js';
 import {
@@ -2613,9 +2614,21 @@ export abstract class BaseMcpServer extends McpServer {
           ) {
             this.longToolsInTheCall.add(name);
           }
-          const definition = this.longToolsInTheCall.has(name)
+          const longDefinition = this.longToolsInTheCall.has(name)
             ? longToolInTheCall(entry.toolDefinition)
             : entry.toolDefinition;
+          // The program's tool calls in flight at once: this server's
+          // owner's bound, stated where the run is started.
+          const definition =
+            this.scriptRunOwner !== undefined && startsScriptRun(name)
+              ? {
+                  ...longDefinition,
+                  description: withScriptParallelCalls(
+                    longDefinition.description,
+                    this.scriptRunOwner.parallelCalls,
+                  ),
+                }
+              : longDefinition;
           const listed = listedTool(definition, environment);
           if (!listed.listed) {
             this.logger.debug(

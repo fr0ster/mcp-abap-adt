@@ -6,6 +6,7 @@
  * an owner of script runs.
  */
 
+import { withScriptParallelCalls } from '../../description/index';
 import type { ScriptRunScope } from '../../handlers/groups/ScriptRunHandlersGroup';
 import {
   BaseHandlerGroup,
@@ -29,15 +30,26 @@ import {
 } from './handleHandlerScriptStop';
 
 /** `reads`: the read-only compact set's tools — HandlerScriptRun `[read-only]` there. */
-export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
+export function compactScriptRunEntries(
+  scope: ScriptRunScope,
+  parallelCalls?: number | undefined,
+): HandlerEntry[] {
+  const run =
+    scope === 'reads' ? HandlerScriptRunReadOnly_Tool : HandlerScriptRun_Tool;
   return excludedFromScripts(
     'script',
     [
       {
         ...defineTool(
-          scope === 'reads'
-            ? HandlerScriptRunReadOnly_Tool
-            : HandlerScriptRun_Tool,
+          parallelCalls === undefined
+            ? run
+            : {
+                ...run,
+                description: withScriptParallelCalls(
+                  run.description,
+                  parallelCalls,
+                ),
+              },
           handleHandlerScriptRun,
         ),
         // The run it starts is state of the long session.
@@ -55,11 +67,12 @@ export class CompactScriptRunHandlersGroup extends BaseHandlerGroup {
   constructor(
     context: HandlerContext,
     private readonly scope: ScriptRunScope = 'all',
+    private readonly parallelCalls?: number | undefined,
   ) {
     super(context);
   }
 
   getHandlers(): HandlerEntry[] {
-    return compactScriptRunEntries(this.scope);
+    return compactScriptRunEntries(this.scope, this.parallelCalls);
   }
 }

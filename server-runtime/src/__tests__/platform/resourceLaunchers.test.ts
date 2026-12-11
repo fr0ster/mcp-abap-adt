@@ -117,6 +117,21 @@ for (const [name, main, program, packageName, where, field] of LISTENERS) {
       }
     });
 
+    it('--script-parallel-calls reaches the owner; 16 when not given', async () => {
+      const given = await started(['--script-parallel-calls=5']);
+      try {
+        assert.equal(ownerOf(given.server)?.parallelCalls, 5);
+      } finally {
+        await given.server?.stop();
+      }
+      const absent = await started([]);
+      try {
+        assert.equal(ownerOf(absent.server)?.parallelCalls, 16);
+      } finally {
+        await absent.server?.stop();
+      }
+    });
+
     it('nothing given: 4 MiB', async () => {
       const { server } = await started([]);
       try {
@@ -193,6 +208,16 @@ describe('stdio: the launcher’s resource store', () => {
     const { owner } = await launched(['--resource-max-mb=5']);
     assert.equal(await keeps(owner, 5 * MiB), true);
     assert.equal(await keeps(owner, 5 * MiB + 1), false);
+  });
+
+  it('--script-parallel-calls reaches the owner', async () => {
+    const { owner } = await launched(['--script-parallel-calls=5']);
+    assert.equal(owner?.parallelCalls, 5);
+  });
+
+  it('--script-parallel-calls not given: 16', async () => {
+    const { owner } = await launched([]);
+    assert.equal(owner?.parallelCalls, 16);
   });
 
   it('MCP_RESOURCE_DIR as a link stops the start before any transport opens', async () => {

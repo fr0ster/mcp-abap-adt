@@ -18,3 +18,8 @@ const SCRIPT_RUN_TOOLS: ReadonlySet<string> = new Set([
 export function isScriptRunTool(name: string): boolean {
   return SCRIPT_RUN_TOOLS.has(name);
 }
+
+/** Whether `name` starts a script run: `RunScript`, compact's `HandlerScriptRun`. */
+export function startsScriptRun(name: string): boolean {
+  return name === 'RunScript' || name === 'HandlerScriptRun';
+}

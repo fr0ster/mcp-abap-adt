@@ -768,7 +768,13 @@ export class HandlerExporter {
         config: { ...scriptRuns },
         groupsOf: (scope) =>
           withoutDenied(
-            [new ScriptRunHandlersGroup(dummyContext, scope)],
+            [
+              new ScriptRunHandlersGroup(
+                dummyContext,
+                scope,
+                scriptRuns.owner.parallelCalls,
+              ),
+            ],
             denied,
             options,
           ),

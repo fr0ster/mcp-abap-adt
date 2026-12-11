@@ -170,6 +170,7 @@ export async function launch(
   // shutdown, which kills every run's child (spec §5.5).
   const scriptRuns = launcherScriptRuns(options.toolSet, deps.stderr, {
     maxMegabytes: config.resourceMaxMb,
+    parallelCalls: config.scriptParallelCalls,
   });
   // The resource directory cannot be used: said on stderr, the start stops.
   if (scriptRuns === 'stopped') {

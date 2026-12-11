@@ -23,6 +23,7 @@ import {
   NO_RUN_CONNECTION_SOURCE_WORDS,
   ServerRefusal,
 } from '../../lib/auth/serverRefusal';
+import { withScriptParallelCalls } from '../../lib/description';
 import { noopLogger } from '../../lib/handlerLogger';
 import {
   HandlerExporter,
@@ -31,6 +32,7 @@ import {
 import type { HandlerEntry } from '../../lib/handlers/interfaces';
 import { currentOwner, endConnection, own } from '../../lib/ownedConnections';
 import { runWithRequestSignal } from '../../lib/requestSignal';
+import { DEFAULT_PARALLEL_CALLS } from '../../lib/scriptRuns/parallelCalls';
 import { DISPATCH_FAILED_WORDS } from '../../lib/scriptRuns/run';
 import type { IScriptTools } from '../../lib/scriptRuns/scriptTools';
 import { plainToolAnswer } from '../../lib/toolResult';
@@ -201,7 +203,10 @@ describe("RunScript's [read-only] tag", () => {
   } as const;
   const tagged = (exporter: HandlerExporter) =>
     entryOf(exporter, 'RunScript').toolDefinition.description ===
-    RunScriptReadOnly.description;
+    withScriptParallelCalls(
+      RunScriptReadOnly.description,
+      DEFAULT_PARALLEL_CALLS,
+    );
 
   it('read-only when every handed-out tool is read-only and the strategy has no embedder tools', () => {
     assert.equal(tagged(served(stand(), readsOnly).exporter), true);

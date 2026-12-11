@@ -28,6 +28,11 @@ export {
   type StopAnswer,
 } from './owner';
 export {
+  DEFAULT_PARALLEL_CALLS,
+  isParallelCalls,
+  parallelCallsRefusal,
+} from './parallelCalls';
+export {
   type ScriptRunTools,
   type ScriptRunToolsSource,
   type StoppedScriptRun,

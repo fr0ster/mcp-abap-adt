@@ -44,12 +44,16 @@ export function scriptRunner(configuration: LaunchConfiguration): ScriptRunner {
  * says so in its own words.
  */
 export function scriptRunOwner(
-  options: InMemoryScriptRunsOptions & { resources?: IResourceStore } = {},
+  options: InMemoryScriptRunsOptions & {
+    resources?: IResourceStore;
+    parallelCalls?: number | undefined;
+  } = {},
 ): ScriptRunOwner | undefined {
   if (!scriptRunsSupported()) return undefined;
   return new ScriptRunOwner({
     store: new InMemoryScriptRuns(options),
     runner: scriptRunner(launchConfiguration()),
     resources: options.resources,
+    parallelCalls: options.parallelCalls,
   });
 }

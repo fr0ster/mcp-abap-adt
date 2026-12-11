@@ -29,6 +29,11 @@ import {
   resourceMaxMbRefusal,
 } from '../resources/index.js';
 import {
+  DEFAULT_PARALLEL_CALLS,
+  isParallelCalls,
+  parallelCallsRefusal,
+} from '../scriptRuns/parallelCalls.js';
+import {
   DEFAULT_SESSION_KEEP_ALIVE_MINUTES,
   MAX_SESSION_KEEP_ALIVE_MINUTES,
   parseSessionKeepAliveMinutes,
@@ -1292,6 +1297,48 @@ export const RESOURCE_MAX_MB_ROW: Parameter = {
   default: DEFAULT_RESOURCE_MAX_MB,
   section: 'OPTIONS',
   help: `The largest text one resource (WriteResource) may hold, in megabytes; a larger write is refused. A whole number from ${DEFAULT_RESOURCE_MAX_MB} to ${RESOURCE_MAX_MB_LIMIT}. Default (not given or blank): ${DEFAULT_RESOURCE_MAX_MB}.`,
+};
+
+export const SCRIPT_PARALLEL_CALLS_CLI = '--script-parallel-calls';
+export const SCRIPT_PARALLEL_CALLS_ENV = 'MCP_SCRIPT_PARALLEL_CALLS';
+export const SCRIPT_PARALLEL_CALLS_YAML = 'script-runs.parallel-calls';
+
+/**
+ * `--script-parallel-calls`'s value: a whole number of at least 1, read by
+ * plain code — ASCII digits as a string, or a YAML integer. Any other value
+ * is refused in fixed words (`parallelCallsRefusal`), never repeated.
+ */
+export function parseScriptParallelCalls(raw: JsonValue, name: string): number {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : isDigits(text)
+        ? Number.parseInt(text, 10)
+        : Number.NaN;
+  if (!isParallelCalls(value)) {
+    throw new ParameterRefusal(parallelCallsRefusal(name));
+  }
+  return value;
+}
+
+/**
+ * `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML
+ * `script-runs.parallel-calls`: how many tool calls one script run has in
+ * flight at once; calls past it wait their turn. In the table of every
+ * binary that serves script runs.
+ */
+export const SCRIPT_PARALLEL_CALLS_ROW: Parameter = {
+  key: 'scriptParallelCalls',
+  cli: SCRIPT_PARALLEL_CALLS_CLI,
+  env: SCRIPT_PARALLEL_CALLS_ENV,
+  yaml: SCRIPT_PARALLEL_CALLS_YAML,
+  kind: 'custom',
+  parse: parseScriptParallelCalls,
+  valueHint: '=<calls>',
+  default: DEFAULT_PARALLEL_CALLS,
+  section: 'OPTIONS',
+  help: `How many tool calls one script run (RunScript) has in flight at once; calls past it wait their turn. A whole number of at least 1. Default (not given or blank): ${DEFAULT_PARALLEL_CALLS}.`,
 };
 
 export const ENABLE_DATA_TOOLS_CLI = '--enable-data-tools';

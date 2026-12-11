@@ -36,6 +36,11 @@ import type {
   ScriptRunAnswer,
   ScriptRunListing,
 } from './contract';
+import {
+  DEFAULT_PARALLEL_CALLS,
+  isParallelCalls,
+  parallelCallsRefusal,
+} from './parallelCalls';
 import type {
   RunnerChild,
   ScriptRun,
@@ -84,13 +89,11 @@ export interface ScriptRunOwnerOptions {
   /**
    * How many of a run's tool calls are in flight at once: a whole number of
    * at least 1, handed to every run and its runner; absent,
-   * `DEFAULT_PARALLEL_CALLS`. The runner queues the calls past it.
+   * `DEFAULT_PARALLEL_CALLS`; any other value makes the constructor throw
+   * (`parallelCallsRefusal`). The runner queues the calls past it.
    */
   readonly parallelCalls?: number | undefined;
 }
-
-/** The bound of a run's calls in flight when the host gives none. */
-export const DEFAULT_PARALLEL_CALLS = 16;
 
 const NOT_AVAILABLE = { refused: 'script_run_not_available' } as const;
 
@@ -141,7 +144,11 @@ export class ScriptRunOwner implements ScriptRunChildren {
     this.resources = own.resources;
     this.store = own.store;
     const now = own.now ?? (() => new Date());
-    this.parallelCalls = own.parallelCalls ?? DEFAULT_PARALLEL_CALLS;
+    const parallelCalls = own.parallelCalls ?? DEFAULT_PARALLEL_CALLS;
+    if (!isParallelCalls(parallelCalls)) {
+      throw new RangeError(parallelCallsRefusal('parallelCalls'));
+    }
+    this.parallelCalls = parallelCalls;
     this.port = {
       runner: own.runner,
       liveChildren: this.children,

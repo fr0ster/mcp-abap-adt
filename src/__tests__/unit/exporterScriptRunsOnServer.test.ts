@@ -17,11 +17,13 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { READ_ONLY_TOOL_DEFINITION as RunScriptReadOnly } from '../../handlers/script_run/handleRunScript';
+import { withScriptParallelCalls } from '../../lib/description';
 import { noopLogger } from '../../lib/handlerLogger';
 import {
   HandlerExporter,
   type HandlerExporterOptions,
 } from '../../lib/handlers/HandlerExporter';
+import { DEFAULT_PARALLEL_CALLS } from '../../lib/scriptRuns/parallelCalls';
 import type {
   EmbedderScriptRunTools,
   IScriptTools,
@@ -222,7 +224,13 @@ describe('registerOnServer with scriptRuns: the tools listed', () => {
       const runScript = (await served.client.listTools()).tools.find(
         (tool) => tool.name === 'RunScript',
       );
-      assert.equal(runScript?.description, RunScriptReadOnly.description);
+      assert.equal(
+        runScript?.description,
+        withScriptParallelCalls(
+          RunScriptReadOnly.description,
+          DEFAULT_PARALLEL_CALLS,
+        ),
+      );
     } finally {
       await served.close();
     }

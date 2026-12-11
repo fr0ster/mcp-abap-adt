@@ -92,6 +92,17 @@ export const scriptSavedRun: Note = new Note(
   'Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
 );
 
+/**
+ * RunScript: how many of the program's tool calls run at once on this
+ * server — the owner's bound, stated per server.
+ */
+export function scriptParallelCalls(bound: number): Note {
+  return new Note(
+    minted,
+    `Runs up to ${bound} tool calls at once; calls past ${bound} wait their turn.`,
+  );
+}
+
 /** Whether and how `tool` runs in batch mode. */
 export function batchable(tool: string): Note {
   return new Note(minted, batchSentence(tool));

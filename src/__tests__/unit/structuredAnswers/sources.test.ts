@@ -339,7 +339,7 @@ it('parts outline hands exact ref and address to GetSourcePart; main hash matche
     assert.deepEqual(answer.data.errors, []);
     assert.equal(answer.data.parts.length, 1);
     const part = answer.data.parts[0];
-    assert.ok(part);
+    assert.ok(part?.kind === 'part');
     assert.deepEqual(part.address, member.address);
     assert.equal(part.source_hash, hash);
     assert.equal(part.include, classAnswer.data.source_part.include);
@@ -454,7 +454,7 @@ it('source part range, mixed failures and call refusal retain indices and hash',
   assert.equal(sliced.answer.kind, 'answer');
   const full = whole.answer.data.parts[0];
   const cut = sliced.answer.data.parts[0];
-  assert.ok(full && cut);
+  assert.ok(full?.kind === 'part' && cut?.kind === 'part');
   assert.equal(cut.source_hash, full.source_hash);
   assert.equal(cut.line_count, full.line_count);
   assert.equal(cut.first_line, (full.first_line ?? 0) + 1);

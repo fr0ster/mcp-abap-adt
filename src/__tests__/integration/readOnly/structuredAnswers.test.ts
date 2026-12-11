@@ -515,7 +515,7 @@ liveSuite(
       assert.equal(answer.data.errors.length, 0);
       assert.equal(answer.data.parts.length, 1);
       const located = answer.data.parts[0];
-      assert.ok(located);
+      assert.ok(located?.kind === 'part');
       assert.deepEqual(located.address, member.address);
       assert.equal(located.include, whole.include);
       assert.equal(located.source_hash, whole.source_hash);

@@ -557,7 +557,8 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * bound to the long session of that entry list or server (a registered
    * one asks no connection provider); a server given `createRegistry()`
    * adds them itself.
-   * Where `ReadResource` is served, `RunScript` takes `script_uri` (a
+   * Where either view serves `ReadResource` (the model's or a script's),
+   * `RunScript` takes `script_uri` (a
    * `script` resource; another kind is refused `resource_kind_mismatch`),
    * and a script's resource calls reach the store under its run's session.
    * Absent: no script tool.

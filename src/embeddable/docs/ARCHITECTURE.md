@@ -692,7 +692,7 @@ Supply a store to `scriptRunOwner({ resources: store })` and use that owner in
 the resource tools; since 26.5.2 so do the exporter's own paths — `getHandlerEntries()` hands
 them out and `registerOnServer()` registers them (asking no connection provider), each call bound
 to the long session that entry list or server began, `RunScript` takes `script_uri` where
-`ReadResource` is served, and a script's resource calls reach the store under its run's session.
+either view, the model's or a script's, serves `ReadResource`, and a script's resource calls reach the store under its run's session.
 The `IResourceStore` contract
 (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`; keyed by session since
 26.5.1, 26.5.0's `ResourceOwner` gone) is:
@@ -809,8 +809,12 @@ the exporter has no compact groups) — and, with `owner.resources`, the resourc
 and `createRegistry()` carries the configuration (`scriptRunConfiguration()`), so an
 `EmbeddableMcpServer` given that registry serves them with this owner and strategy.
 `createRegistry().registerAllTools(mcpServer)` on a plain `McpServer` registers none: it has no
-connection provider, so it keeps no runs. Absent, no path offers a script tool. `deniedActions`, `allowedActions`, `defaultAction` and `scriptOnlyActions`
-apply to the three as to any tool; a denied `RunScript` leaves `GetScriptRun` and `StopScript` to
+connection provider, so it keeps no runs. Absent, no path offers a script tool. `deniedActions`, `allowedActions` and `defaultAction`
+apply to the three as to any tool while no `scriptOnlyActions` are given; beside a script-only
+list, script-only never hides them, a deny pattern (`Run*`, `*`) or an allowlist's implicit
+default leaves them open, and only an exact deny or a stated `defaultAction: 'deny'` closes
+them ([The script-run tools](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#the-script-run-tools)).
+A denied `RunScript` leaves `GetScriptRun` and `StopScript` to
 read and end runs started elsewhere. `RunScript` is `[read-only]` when every tool of the path is
 read-only and the strategy has no `embedderTools` — their presence alone, never what a run's
 `list` answers —, else scope `all`; the other two are

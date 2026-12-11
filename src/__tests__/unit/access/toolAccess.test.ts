@@ -23,6 +23,7 @@ import {
   type ToolAccess,
   toolAccess,
 } from '../../../lib/access/toolAccess';
+import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
 import {
   defineTool,
@@ -35,8 +36,13 @@ import {
   excludedFromScripts,
   scriptEligible,
 } from '../../../lib/scriptRuns/eligibility';
+import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { fullToolSet } from '../../../lib/toolSet';
+import {
+  EXAMPLE_TOOLS,
+  readAccessDocExamples,
+} from '../../helpers/accessDocsExamples';
 import { parityConnection, silentLogger } from '../../helpers/lowToCompact';
 
 /** A plain tool named `name`. */
@@ -663,5 +669,103 @@ describe('toolAccess', () => {
       denied: ['DebugStep'],
       scriptOnly: ['GetFoo'],
     });
+  });
+});
+
+describe('the examples of ACCESS_RESTRICTIONS.md', () => {
+  const docs = readAccessDocExamples();
+  const groups = () => [new Fixture(EXAMPLE_TOOLS.map(plain))];
+  const sorted = (names: readonly string[]) => [...names].sort();
+
+  /** The views of `config` as the docs read it, scripts without the script tools. */
+  function viewsOf(
+    config: (typeof docs.examples)[number]['config'],
+    options: { modelCeiling?: ReadonlySet<string> } = {},
+  ) {
+    const read = readAccessRestrictions([], {}, config);
+    const access = toolAccess(read.deniedActions, read, options);
+    return {
+      model: sorted(namesOf(access.forModel(groups()))),
+      scripts: sorted(
+        namesOf(access.forScripts(groups())).filter(
+          (name) => !isScriptRunTool(name),
+        ),
+      ),
+      access,
+    };
+  }
+
+  it('the docs state the served tools and five examples', () => {
+    for (const tool of EXAMPLE_TOOLS) {
+      assert.ok(docs.served.includes(`\`${tool}\``), tool);
+    }
+    assert.equal(docs.examples.length, 5);
+  });
+
+  it('each example has the model view and the script view the docs state', () => {
+    const wrong: string[] = [];
+    for (const example of docs.examples) {
+      const seen = viewsOf(example.config);
+      if (seen.model.join() !== sorted(example.model).join()) {
+        wrong.push(`${example.yaml}\nmodel: ${seen.model.join(', ')}`);
+      }
+      if (seen.scripts.join() !== sorted(example.scripts).join()) {
+        wrong.push(`${example.yaml}\nscripts: ${seen.scripts.join(', ')}`);
+      }
+      for (const tool of EXAMPLE_TOOLS) {
+        if (seen.access.may('model', tool) !== example.model.includes(tool)) {
+          wrong.push(`${example.yaml}\nmay model ${tool}`);
+        }
+        if (
+          !isScriptRunTool(tool) &&
+          seen.access.may('script', tool) !== example.scripts.includes(tool)
+        ) {
+          wrong.push(`${example.yaml}\nmay script ${tool}`);
+        }
+      }
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  it('the code example: entries parsed and a ceiling, as the docs write them', () => {
+    assert.ok(
+      docs.code.includes("parseScriptOnlyEntry(e, 'scriptOnlyActions')"),
+    );
+    assert.ok(docs.code.includes('modelCeiling: SCRIPT_MODEL_CEILING'));
+    const first = docs.examples[0];
+    if (first === undefined) throw new Error('no example');
+    const entries = ['GetClass', 'UpdateClass'];
+    const access = toolAccess(
+      [],
+      {
+        scriptOnlyActions: entries.map((e) =>
+          parseScriptOnlyEntry(e, 'scriptOnlyActions'),
+        ),
+      },
+      { modelCeiling: SCRIPT_MODEL_CEILING },
+    );
+    assert.deepEqual(sorted(namesOf(access.forModel(groups()))), [
+      'GetScriptRun',
+      'RunScript',
+      'StopScript',
+    ]);
+    assert.deepEqual(
+      sorted(
+        namesOf(access.forScripts(groups())).filter(
+          (name) => !isScriptRunTool(name),
+        ),
+      ),
+      sorted(first.scripts),
+    );
+    // The same through the YAML example's own lists.
+    const viaYaml = viewsOf(first.config, {
+      modelCeiling: SCRIPT_MODEL_CEILING,
+    });
+    assert.deepEqual(viaYaml.model, [
+      'GetScriptRun',
+      'RunScript',
+      'StopScript',
+    ]);
+    assert.deepEqual(viaYaml.scripts, sorted(first.scripts));
   });
 });

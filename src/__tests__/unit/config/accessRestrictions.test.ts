@@ -26,6 +26,7 @@ import {
 } from '../../../lib/config/accessRestrictions';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 import type { JsonValue } from '../../../lib/json';
+import { readAccessDocExamples } from '../../helpers/accessDocsExamples';
 
 interface Row {
   readonly cli: string;
@@ -362,5 +363,37 @@ describe('--script-only-actions', () => {
       ACCESS_RESTRICTION_ROWS.indexOf(SCRIPT_ONLY_ACTIONS_ROW),
       ACCESS_RESTRICTION_ROWS.indexOf(DENY_ACTIONS_ROW) + 1,
     );
+  });
+});
+
+describe('the examples of ACCESS_RESTRICTIONS.md', () => {
+  const docs = readAccessDocExamples();
+
+  it('every YAML example is read verbatim and carries script-only entries', () => {
+    assert.ok(docs.examples.length > 0);
+    for (const example of docs.examples) {
+      const read = readAccessRestrictions([], {}, example.config);
+      assert.ok(
+        (read.scriptOnlyActions ?? []).length > 0,
+        `no script-only entries in:\n${example.yaml}`,
+      );
+    }
+  });
+
+  it('the first example reads the same from the command line and the environment', () => {
+    const first = docs.examples[0];
+    if (first === undefined) throw new Error('no example');
+    const fromYaml = readAccessRestrictions([], {}, first.config);
+    const [cli, env] = docs.commandLine;
+    assert.equal(docs.commandLine.length, 2);
+    assert.ok(cli?.startsWith('--script-only-actions='));
+    assert.ok(env?.startsWith('MCP_SCRIPT_ONLY_ACTIONS='));
+    const fromCli = readAccessRestrictions([cli ?? ''], {}, null);
+    const [name, value] = (env ?? '').split('=');
+    const fromEnv = readAccessRestrictions([], { [name ?? '']: value }, null);
+    const texts = (read: typeof fromYaml) =>
+      read.scriptOnlyActions?.map((entry) => entry.text).join();
+    assert.equal(texts(fromCli), texts(fromYaml));
+    assert.equal(texts(fromEnv), texts(fromYaml));
   });
 });

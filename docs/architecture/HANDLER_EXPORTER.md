@@ -378,7 +378,8 @@ migration from `EmbeddableMcpServer`'s deprecated option — is in
 (26.5.8), `ListResources` and `DiscardResource`, as a server instance does: `getHandlerEntries()` hands them out and
 `registerOnServer()` registers them (their calls ask no connection provider), each call bound to
 the long session that entry list or server began; an `EmbeddableMcpServer` given `createRegistry()`
-adds them itself. `deniedActions` apply to the five as to any tool. Where `ReadResource` is served,
+adds them itself. `deniedActions` apply to the five as to any tool, and `scriptOnlyActions` hide them from the model
+as from any tool (a script's resource calls go through the script view). Where `ReadResource` is served,
 `RunScript` takes `script_uri` (a resource of kind `script`; another kind is refused
 `resource_kind_mismatch`), and a script's own resource calls reach the store under its run's
 session. `WriteResource` lists the store's scopes (`IResourceStore.scopes`) as its optional

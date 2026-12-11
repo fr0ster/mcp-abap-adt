@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-11
+
+### Added
+
+- **Script-only actions** (`--script-only-actions`, `MCP_SCRIPT_ONLY_ACTIONS`, `restrictions.script-only-actions`, lib `scriptOnlyActions`). A matched tool is hidden from the model and callable from scripts. Script-only wins over deny. An exact allow opens the tool for both.
+  - The script-run tools are never hidden by it, and naming one exactly stops the start.
+  - Beside a script-only list, a script-run tool is closed only by an exact deny entry or a stated `default-action: deny`, and then only an exact allow opens it. A deny pattern or an allowlist's implicit default does not close it.
+  - A script-only entry on a tool no script may call closes it for everyone and is counted on the start line.
+  - lib also takes a `modelCeiling`, which fixes the model's tools whatever the lists say. It is lib only: no flag, variable or key reads it, and the tiny binaries use `SCRIPT_MODEL_CEILING`.
+  - `toolAccess` answers both questions, what the model sees and what a script may call, for embedders.
+- **Migrating:** nothing changes without a script-only list or a ceiling.
+  - An embedder or a hub adds `scriptOnlyActions` beside `deniedActions`, parsed with `parseScriptOnlyEntry`.
+  - A `CompositeHandlersRegistry` built by hand, without the new parameter, serves no script-only tools.
+
 ## [26.5.14] - 2026-12-10
 
 ### Changed

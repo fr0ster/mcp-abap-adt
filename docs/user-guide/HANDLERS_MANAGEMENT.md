@@ -348,7 +348,11 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
   compact tool's values; `parseDeniedEntry(text, row)` and `parseAllowedEntry(text, row)` parse the rules. A group that is not a
   `BaseHandlerGroup` is the embedder's and is returned as it is.
 - `HandlerExporter` applies `deniedActions`, `allowedActions` and `defaultAction` to every entry,
-  registration and registry it hands out. `accessChecks` applies the call-time restrictions. It also takes `scriptRuns` (26.3.0),
+  registration and registry it hands out. It also takes `scriptOnlyActions` (tools hidden from the
+  model and callable from scripts; parse entries with `parseScriptOnlyEntry`) and `modelCeiling`
+  (lib only: the model's tools by name, whatever the lists say). The model view is what it hands
+  out and registers; the script view is what a run's map holds. `toolAccess(denied, policy,
+  options)` answers both questions ([Script-only actions](ACCESS_RESTRICTIONS.md#script-only-actions)). `accessChecks` applies the call-time restrictions. It also takes `scriptRuns` (26.3.0),
   which adds `RunScript`, `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools ([Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
   without it no path carries a script tool.
 - `BaseMcpServer` / `EmbeddableMcpServer` take `accessChecks` (`IAccessChecks`): checked once per

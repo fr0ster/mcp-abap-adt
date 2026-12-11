@@ -348,13 +348,13 @@ describe("a run's cleanup", () => {
 });
 
 /**
- * The run's pooled connections are opened and closed correctly (the owner's
- * hard requirement): every connection the pool opens is logged off exactly
+ * The run's sessions' connections are opened and closed correctly (the owner's
+ * hard requirement): every connection a session opens is logged off exactly
  * once on every end of the run; an open that fails leaves nothing; an open
  * that arrives after the run stopped is ended at once, never used; a spent
  * connection is ended and its replacement closed like any other.
  */
-describe("a run's pooled connections", () => {
+describe("a run's sessions' connections", () => {
   /** The answer the run sent for call `id`, once sent. */
   async function answerOf(child: FakeChild, id: number) {
     const sent = () =>
@@ -369,11 +369,11 @@ describe("a run's pooled connections", () => {
     return result as { isError?: boolean; content: { text: string }[] };
   }
 
-  /** Two parallel calls, answered: the pool then holds two connections. */
+  /** Two parallel calls on sessions 0 and 1, answered: two connections open. */
   async function burst(s: Stand, child: FakeChild, first: number) {
     const before = s.seen.length;
-    child.call(first, 'Wait', {});
-    child.call(first + 1, 'Wait', {});
+    child.call(first, 'Wait', {}, [], 0);
+    child.call(first + 1, 'Wait', {}, [], 1);
     await until(() => s.seen.length === before + 2);
     s.gate.resolve();
     await answerOf(child, first);
@@ -395,7 +395,7 @@ describe("a run's pooled connections", () => {
     }
   }
 
-  const pooled = (options: StandOptions = {}) =>
+  const keyed = (options: StandOptions = {}) =>
     stand({ parallelCalls: 2, ...options });
 
   for (const [end, ending] of [
@@ -420,8 +420,8 @@ describe("a run's pooled connections", () => {
       },
     ],
   ] as const) {
-    it(`every pooled connection is logged off exactly once: ${end}`, async () => {
-      const s = pooled();
+    it(`every session's connection is logged off exactly once: ${end}`, async () => {
+      const s = keyed();
       const { handle, child } = await running(s);
       await burst(s, child, 1);
       await ending(s, child, handle);
@@ -429,8 +429,8 @@ describe("a run's pooled connections", () => {
     });
   }
 
-  it("every pooled connection is logged off exactly once: the session's close", async () => {
-    const s = pooled();
+  it("every session's connection is logged off exactly once: the session's close", async () => {
+    const s = keyed();
     const mine = { name: 'mine' };
     const { child } = await running(s, mine);
     await burst(s, child, 1);
@@ -443,8 +443,8 @@ describe("a run's pooled connections", () => {
     closedOnce(s, 2);
   });
 
-  it("every pooled connection is logged off exactly once: the host's shutdown", async () => {
-    const s = pooled();
+  it("every session's connection is logged off exactly once: the host's shutdown", async () => {
+    const s = keyed();
     const { child } = await running(s);
     await burst(s, child, 1);
     const start = installShutdownSequence({
@@ -464,26 +464,25 @@ describe("a run's pooled connections", () => {
   });
 
   it('every connection is logged off exactly once: a startup failure', async () => {
-    const s = pooled({ runUser: 'ANOTHER_USER' });
+    const s = keyed({ runUser: 'ANOTHER_USER' });
     const answer = await s.owner.start(s.input());
     await until(() => s.store.finished.length === 1);
     assert.ok('state' in answer);
     closedOnce(s, 1);
   });
 
-  it('an open that fails leaves nothing: the call answers the failure, the pool counts no member', async () => {
-    const s = pooled({ openFails: [2] });
+  it('an open that fails leaves nothing: the call answers the failure, its session opens again on its next call', async () => {
+    const s = keyed({ openFails: [2] });
     const { handle, child } = await running(s);
     child.call(1, 'Wait', {});
     await until(() => s.seen.length === 1);
-    child.call(2, 'Echo', { text: 'second' });
+    child.call(2, 'Echo', { text: 'second' }, [], 1);
     const failed = await answerOf(child, 2);
     assert.equal(failed.isError, true);
     assert.ok(failed.content[0]?.text.includes('the source refused'));
     assert.equal(s.opened.length, 1);
-    // The next call beside the held one opens again: the failed open was
-    // no member.
-    child.call(3, 'Echo', { text: 'third' });
+    // The session's next call opens again: the failed open left nothing.
+    child.call(3, 'Echo', { text: 'third' }, [], 1);
     const third = await answerOf(child, 3);
     assert.notEqual(third.isError, true);
     assert.equal(s.opened.length, 2);
@@ -495,11 +494,11 @@ describe("a run's pooled connections", () => {
 
   it('an open still pending when the run stops: its connection is ended on arrival and never used', async () => {
     const held = deferred();
-    const s = pooled({ openHeld: { at: 2, gate: held.promise } });
+    const s = keyed({ openHeld: { at: 2, gate: held.promise } });
     const { handle, child } = await running(s);
     child.call(1, 'Wait', {});
     await until(() => s.seen.length === 1);
-    child.call(2, 'Echo', { text: 'late' });
+    child.call(2, 'Echo', { text: 'late' }, [], 1);
     await until(
       () => s.events.filter((event) => event === 'connection').length === 2,
     );
@@ -517,19 +516,19 @@ describe("a run's pooled connections", () => {
     );
     assert.equal(s.seen.length, 1);
     assert.ok(!s.events.includes('tool Echo late'));
-    // Refused by the run's latch: never a member, so only the main one counts.
+    // Refused by the run's latch: never the session's, so only the main one counts.
     closedOnce(s, 1);
   });
 
   it('a spent connection is ended and replaced; the replacement is closed like any other', async () => {
-    const s = pooled();
+    const s = keyed();
     const { handle, child } = await running(s);
     await burst(s, child, 1);
     const [first] = s.opened;
     assert.ok(first !== undefined);
-    // SAP ends the first connection's session.
+    // SAP ends session 0's connection's session.
     await endConnection(first);
-    // The next call takes it (the pool's first idle one) and replaces it.
+    // Session 0's next call replaces it on its key.
     child.call(3, 'Echo', { text: 'after' });
     await answerOf(child, 3);
     assert.equal(s.opened.length, 3);
@@ -538,8 +537,8 @@ describe("a run's pooled connections", () => {
     closedOnce(s, 3);
   });
 
-  it('a session SAP ended (isConnected false) is logged off by the pool itself, exactly once, and replaced', async () => {
-    const s = pooled();
+  it('a session SAP ended (isConnected false) is logged off by the run itself, exactly once, and replaced', async () => {
+    const s = keyed();
     const { handle, child } = await running(s);
     await burst(s, child, 1);
     const [first] = s.opened;
@@ -558,7 +557,7 @@ describe("a run's pooled connections", () => {
 /**
  * A script may leave an object inactive, never locked (the owner's rule):
  * the run's cleanup releases every lock the script left held, with the
- * UNLOCK of the tool that took it, in that lock's own pooled session, and
+ * UNLOCK of the tool that took it, in that lock's own session, and
  * only then logs that session off.
  */
 describe("a run's cleanup releases the locks a script left", () => {
@@ -614,14 +613,14 @@ describe("a run's cleanup releases the locks a script left", () => {
 
   async function lockedBesideAnother(s: Stand) {
     const { handle, child } = await running(s);
-    // Two parallel calls: two pooled connections, then a lock on one.
-    child.call(1, 'Wait', {});
-    child.call(2, 'Wait', {});
+    // Two parallel calls on sessions 0 and 1, then a lock on session 1.
+    child.call(1, 'Wait', {}, [], 0);
+    child.call(2, 'Wait', {}, [], 1);
     await until(() => s.seen.length === 2);
     s.gate.resolve();
     await answerOf(child, 1);
     await answerOf(child, 2);
-    child.call(3, 'HandlerLock', lock);
+    child.call(3, 'HandlerLock', lock, [], 1);
     const locked = await answerOf(child, 3);
     assert.notEqual(locked.isError, true, locked.content[0]?.text);
     const locker = s.opened.find((c) =>
@@ -668,11 +667,11 @@ describe("a run's cleanup releases the locks a script left", () => {
   }
 
   it('a release that fails is recorded in its fixed words; every lock is still tried and every connection logged off', async () => {
-    // Two locks, one on each pooled connection; the first UNLOCK fails.
+    // Two locks, one on each session; the first UNLOCK fails.
     const s = lockStand((count) => count === 1, 2);
     const { handle, child } = await running(s);
-    child.call(1, 'HandlerLock', lock);
-    child.call(2, 'HandlerLock', { ...lock, object_name: 'ZCL_B' });
+    child.call(1, 'HandlerLock', lock, [], 0);
+    child.call(2, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }, [], 1);
     await answerOf(child, 1);
     await answerOf(child, 2);
     assert.equal(s.opened.length, 2);
@@ -778,7 +777,7 @@ describe("a run's cleanup and the locks it cannot or must release elsewhere", ()
     }
   });
 
-  it("a package lock (its own session over RFC), its pool entry replaced: released in the lock's session before that session's logoff", async () => {
+  it("a package lock (its own session over RFC), its session's connection replaced: released in the lock's session before that session's logoff", async () => {
     const s = recordingStand(true);
     const { handle, child } = await running(s);
     child.call(1, 'HandlerLock', {
@@ -791,8 +790,9 @@ describe("a run's cleanup and the locks it cannot or must release elsewhere", ()
     assert.ok(s.events.includes('connection'));
     const [main] = s.opened;
     assert.ok(main !== undefined);
-    // SAP ends the pool entry's session: replaced on the next call; the
-    // package lock's own session is not that one, so the lock stays.
+    // SAP ends session 0's connection's session: replaced on its next call
+    // (a read); the package lock's own session is not that one, so the lock
+    // stays.
     main.isConnected = () => false;
     child.call(2, 'Echo', { text: 'after' });
     await answerOf(child, 2);

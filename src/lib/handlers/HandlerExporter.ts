@@ -72,7 +72,7 @@ import {
   exporterSystemKey,
   type RunEntry,
 } from '../scriptRuns/exporterContext.js';
-import { captureScriptTools } from '../scriptRuns/front.js';
+import { captureScriptTools, declaredReadOnly } from '../scriptRuns/front.js';
 import type { ScriptRunOwner } from '../scriptRuns/owner.js';
 import { type ScriptRunTools, scriptRunTools } from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
@@ -1076,9 +1076,11 @@ export class HandlerExporter {
         {
           entry,
           // A resource tool changes no SAP object, as on the server.
-          readOnly:
-            entry.scriptResource === true ||
-            readOnly.has(entry.toolDefinition.name),
+          readOnly: declaredReadOnly(
+            entry,
+            entry.toolDefinition.name,
+            readOnly,
+          ),
         },
       ]),
     );

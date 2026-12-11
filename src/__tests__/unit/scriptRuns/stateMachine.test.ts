@@ -289,8 +289,8 @@ describe('a script run ends', () => {
   it('a call past the bound is malformed: the run fails, the call never runs', async () => {
     const s = stand({ parallelCalls: 2 });
     const { handle, child } = await running(s);
-    child.call(1, 'Wait', {});
-    child.call(2, 'Wait', {});
+    child.call(1, 'Wait', {}, [], 0);
+    child.call(2, 'Wait', {}, [], 1);
     await until(
       () => s.events.filter((event) => event === 'tool Wait').length === 2,
     );

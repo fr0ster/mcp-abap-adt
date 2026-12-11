@@ -17,6 +17,7 @@ import { describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
+import { compactReadOnlyEntries } from '@mcp-abap-adt/compact-readonly-entries';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
 import type { CallSite } from '../../../embeddable/admission/admitAndExecute';
@@ -38,8 +39,11 @@ import { RequestAbortedError } from '../../../lib/requestSignal';
 import {
   detachedContext,
   dispatchScriptCall,
-  runConnectionPool,
+  LOCK_ON_ANOTHER_SESSION_WORDS,
+  runSessions,
   runState,
+  SESSION_OUT_OF_RANGE_WORDS,
+  SESSION_UNDER_LOCK_WORDS,
 } from '../../../lib/scriptRuns/dispatcher';
 import {
   scriptArgumentWords,
@@ -310,10 +314,9 @@ describe("a script's call", () => {
     const seen = w.seen[0]?.context;
     assert.equal(seen?.connection, main);
     assert.notEqual(seen?.connection, w.starting);
-    // The held locks of the leased connection's session; the call answered,
-    // the site leases nothing and holds none.
+    // The held locks of session 0, the site's own.
     assert.ok(seen?.heldLocks instanceof HeldLocks);
-    assert.notEqual(seen?.heldLocks, site.heldLocks);
+    assert.equal(seen?.heldLocks, site.heldLocks);
     assert.equal(seen?.state, site.state);
     assert.equal(seen?.state.idleMinutes, NO_IDLE_BOUND);
   });
@@ -506,12 +509,16 @@ describe("a script's free SQL query", () => {
 });
 
 /**
- * The run's connection pool (spec "Connections"): a connection per call in
- * flight, returned when the call answers; one editor per lock — a lock taken
- * by a call is held in that call's session only, and a later call under its
- * handle runs on that session's connection, waiting for it when busy.
+ * A run's sessions by key (spec "Connections", the owner's revision): a
+ * call runs on the session its `{ session: n }` names, 0 by default; each
+ * session's connection is opened by its first call, key 0's being the run's
+ * main one; calls on one session run one at a time, in order, and sessions
+ * run in parallel. From a lock until its unlock a session takes only the
+ * calls naming that lock_handle and the calls that change nothing; any other
+ * call there, a key outside the run's sessions and a handle held on another
+ * session are refused at once, in fixed words, nothing sent.
  */
-describe("a script run's connection pool", () => {
+describe("a script run's sessions by key", () => {
   const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
 
   async function running(
@@ -542,7 +549,13 @@ describe("a script run's connection pool", () => {
     return result as { isError?: boolean; content: { text: string }[] };
   }
 
-  /** Which pooled connection sent requests whose URL holds `part`. */
+  /** Whether the run answered call `id` yet. */
+  const answered = (child: FakeChild, id: number) =>
+    child.sent.some(
+      (message) => message.type === 'answer' && message.id === id,
+    );
+
+  /** Which of the run's connections sent requests whose URL holds `part`. */
   const sentOn = (s: Stand, part: string) =>
     s.opened
       .filter((connection) =>
@@ -550,15 +563,8 @@ describe("a script run's connection pool", () => {
       )
       .map((connection) => connection.name);
 
-  /** Two parallel Waits, answered: the pool then holds two idle connections. */
-  async function burst(s: Stand, child: FakeChild, first: number) {
-    child.call(first, 'Wait', {});
-    child.call(first + 1, 'Wait', {});
-    await until(() => s.seen.length === 2);
-    s.gate.resolve();
-    await answerOf(child, first);
-    await answerOf(child, first + 1);
-  }
+  /** Every request the run's connections sent. */
+  const allSent = (s: Stand) => s.opened.flatMap((c) => c.requests);
 
   const lock = { object_type: 'CLASS', object_name: 'ZCL_A' };
   const update = {
@@ -569,65 +575,13 @@ describe("a script run's connection pool", () => {
   };
   const unlock = { ...lock, action: 'unlock', lock_handle: HANDLE };
 
-  it('two parallel calls hold different connections', async () => {
-    const { s, handle, child } = await running({ parallelCalls: 2 });
-    child.call(1, 'Wait', {});
-    child.call(2, 'Wait', {});
-    await until(() => s.seen.length === 2);
-    const [first, second] = s.seen.map((seen) => seen.context.connection);
-    assert.ok(first !== undefined && second !== undefined);
-    assert.notEqual(first, second);
-    assert.notEqual(s.seen[0]?.context.heldLocks, s.seen[1]?.context.heldLocks);
-    s.gate.resolve();
-    await s.owner.stop(handle, s.runs, 'stop');
-  });
-
-  it('a returned connection is reused by the next call', async () => {
-    const { s, handle, child } = await running({ parallelCalls: 2 });
-    await burst(s, child, 1);
-    assert.equal(s.opened.length, 2);
-    child.call(3, 'Echo', { text: 'again' });
-    await answerOf(child, 3);
-    assert.equal(s.opened.length, 2);
-    assert.ok(s.opened.some((c) => c === s.seen[2]?.context.connection));
-    await s.owner.stop(handle, s.runs, 'stop');
-  });
-
-  it('bound 1 uses one connection, as before', async () => {
-    const { s, handle, child } = await running({ parallelCalls: 1 });
-    // The runner sends one call at a time under bound 1.
-    child.call(1, 'Wait', {});
-    await until(() => s.seen.length === 1);
-    s.gate.resolve();
-    await answerOf(child, 1);
-    child.call(2, 'Echo', { text: 'next' });
-    await answerOf(child, 2);
-    assert.equal(s.opened.length, 1);
-    assert.equal(s.seen[0]?.context.connection, s.seen[1]?.context.connection);
-    await s.owner.stop(handle, s.runs, 'stop');
-  });
-
-  it("the lock flow: Lock, Update and Unlock run on the lock's own connection, another idle one beside it", async () => {
-    const { s, handle, child } = await running({ parallelCalls: 2 });
-    await burst(s, child, 1);
-    assert.equal(s.opened.length, 2);
-    child.call(3, 'HandlerLock', lock);
-    const locked = await answerOf(child, 3);
-    assert.notEqual(locked.isError, true, locked.content[0]?.text);
-    assert.equal(JSON.parse(locked.content[0]?.text ?? '').lock_handle, HANDLE);
-    child.call(4, 'HandlerUpdate', update);
-    const updated = await answerOf(child, 4);
-    assert.notEqual(updated.isError, true, updated.content[0]?.text);
-    child.call(5, 'HandlerLock', unlock);
-    const unlocked = await answerOf(child, 5);
-    assert.notEqual(unlocked.isError, true, unlocked.content[0]?.text);
-    const locker = sentOn(s, '_action=LOCK');
-    assert.equal(locker.length, 1);
-    assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), locker);
-    assert.deepEqual(sentOn(s, '_action=UNLOCK'), locker);
-    assert.equal(s.opened.length, 2);
-    await s.owner.stop(handle, s.runs, 'stop');
-  });
+  /** A lock taken on session `session` by call `id`, answered. */
+  async function locked(child: FakeChild, id: number, session = 0) {
+    child.call(id, 'HandlerLock', lock, [], session);
+    const answer = await answerOf(child, id);
+    assert.notEqual(answer.isError, true, answer.content[0]?.text);
+    assert.equal(JSON.parse(answer.content[0]?.text ?? '').lock_handle, HANDLE);
+  }
 
   /**
    * A tool held until `gate` settles, recording the connection it got; with
@@ -666,147 +620,200 @@ describe("a script run's connection pool", () => {
     };
   }
 
-  /** Whether the run answered call `id` yet. */
-  const answered = (child: FakeChild, id: number) =>
-    child.sent.some(
-      (message) => message.type === 'answer' && message.id === id,
+  it('bound 1: the compact chain lock → HandlerGet → update → unlock completes on session 0, the read sent stateless', async () => {
+    const handlerGet = compactReadOnlyEntries().filter(
+      (entry) => entry.toolDefinition.name === 'HandlerGet',
     );
-
-  it("a call under a lock whose connection is busy waits for it, then runs on the lock's connection", async () => {
-    const busy = deferred();
-    const got: IAbapConnection[] = [];
+    // Every connection a request went out on, the run's and a long read's own.
+    const used = new Set<FakeConnection>();
     const { s, handle, child } = await running({
-      parallelCalls: 3,
-      entries: [
-        ...compactModifyEntries(),
-        heldTool('UnderLock', busy.promise, got, true),
-      ],
+      parallelCalls: 1,
+      entries: [...compactModifyEntries(), ...handlerGet],
+      beforeRequest: async (connection) => {
+        used.add(connection);
+      },
     });
-    await burst(s, child, 1);
-    child.call(3, 'HandlerLock', lock);
-    await answerOf(child, 3);
-    const [lockerName] = sentOn(s, '_action=LOCK');
-    const locker = s.opened.find((c) => c.name === lockerName);
-    assert.ok(locker !== undefined);
-    // A call under the lock occupies the lock's connection.
-    child.call(4, 'UnderLock', { lock_handle: HANDLE });
-    await until(() => got.length === 1);
-    assert.equal(got[0], locker);
-    child.call(5, 'HandlerUpdate', update);
-    await turns();
-    // Waiting: no answer, nothing sent anywhere, no connection opened.
-    assert.equal(answered(child, 5), false);
-    assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), []);
-    assert.equal(s.opened.length, 2);
-    busy.resolve();
-    await answerOf(child, 4);
-    const updated = await answerOf(child, 5);
-    // Its turn came on the lock's connection, the lock still held there.
+    await locked(child, 1);
+    child.call(2, 'HandlerGet', {
+      object_type: 'CLASS',
+      class_name: 'ZCL_A',
+    });
+    const read = await answerOf(child, 2);
+    assert.notEqual(read.isError, true, read.content[0]?.text);
+    child.call(3, 'HandlerUpdate', update);
+    const updated = await answerOf(child, 3);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);
-    assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), [lockerName]);
+    child.call(4, 'HandlerLock', unlock);
+    const unlocked = await answerOf(child, 4);
+    assert.notEqual(unlocked.isError, true, unlocked.content[0]?.text);
+    // One connection, the run's main one: everything ran on session 0.
+    assert.equal(s.opened.length, 1);
+    const [main] = s.opened;
+    assert.ok(main !== undefined);
+    const modeOf = (find: (url: string) => boolean) =>
+      main.requests.flatMap((request, at) =>
+        find(request.url) ? [main.requestModes[at]] : [],
+      );
+    // The lock in the session's stateful context; the read outside it.
+    assert.deepEqual(
+      modeOf((url) => url.includes('_action=LOCK')),
+      ['stateful'],
+    );
+    // The read is sent stateless, wherever it goes: HandlerGet is a listed
+    // long read, so on a connection of its own (`runLongCall`).
+    const reads = [...used].flatMap((connection) =>
+      connection.requests.flatMap((request, at) =>
+        request.method === 'GET' && request.url.includes('/oo/classes/zcl_a')
+          ? [connection.requestModes[at]]
+          : [],
+      ),
+    );
+    assert.ok(reads.length > 0, 'the read was sent');
+    assert.ok(
+      reads.every((mode) => mode === 'stateless'),
+      reads.join(', '),
+    );
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it('a stop while a routed call is in flight: the UNLOCK goes out only after that call settles', async () => {
-    const busy = deferred();
-    const got: IAbapConnection[] = [];
-    const { s, handle, child } = await running({
-      parallelCalls: 2,
-      entries: [
-        ...compactModifyEntries(),
-        heldTool('UnderLock', busy.promise, got, true),
-      ],
-    });
-    child.call(1, 'HandlerLock', lock);
+  it('two sessions run in parallel, each on a connection of its own', async () => {
+    const { s, handle, child } = await running({ parallelCalls: 2 });
+    child.call(1, 'Wait', {}, [], 0);
+    child.call(2, 'Wait', {}, [], 1);
+    // Both in flight at once.
+    await until(() => s.seen.length === 2);
+    const [first, second] = s.seen.map((seen) => seen.context.connection);
+    assert.ok(first !== undefined && second !== undefined);
+    assert.notEqual(first, second);
+    assert.equal(s.opened.length, 2);
+    assert.notEqual(s.seen[0]?.context.heldLocks, s.seen[1]?.context.heldLocks);
+    s.gate.resolve();
     await answerOf(child, 1);
-    const [lockerName] = sentOn(s, '_action=LOCK');
-    child.call(2, 'UnderLock', { lock_handle: HANDLE });
-    await until(() => got.length === 1);
-    let stopped = false;
-    const stopping = s.owner.stop(handle, s.runs, 'stop').then((answer) => {
-      stopped = true;
-      return answer;
-    });
-    try {
-      await turns();
-      // The call ignores the stop and stays in flight: no UNLOCK into its
-      // session, the stop not yet answered.
-      assert.deepEqual(sentOn(s, '_action=UNLOCK'), []);
-      assert.equal(stopped, false);
-    } finally {
-      busy.resolve();
-    }
-    await stopping;
-    assert.deepEqual(sentOn(s, '_action=UNLOCK'), [lockerName]);
-    const record = await s.runs.get(handle);
-    assert.deepEqual(record?.cleanup_failures ?? [], []);
+    await answerOf(child, 2);
+    await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  describe('a call under no lock handle takes, in order', () => {
-    async function lockedPool(parallelCalls: number) {
-      const hold = deferred();
-      const got: IAbapConnection[] = [];
-      const r = await running({
-        parallelCalls,
-        entries: [
-          ...compactModifyEntries(),
-          heldTool('Hold', hold.promise, got, false),
-        ],
-      });
-      await burst(r.s, r.child, 1);
-      r.child.call(3, 'HandlerLock', lock);
-      await answerOf(r.child, 3);
-      const [lockerName] = sentOn(r.s, '_action=LOCK');
-      return { ...r, hold, got, lockerName };
+  it("one session's calls run one at a time, in the order they came, on its one connection", async () => {
+    const { s, handle, child } = await running({ parallelCalls: 3 });
+    child.call(1, 'Wait', {}, [], 1);
+    child.call(2, 'Echo', { text: 'second' }, [], 1);
+    child.call(3, 'Echo', { text: 'third' }, [], 1);
+    await until(() => s.seen.length === 1);
+    await turns();
+    // The later calls wait for the first: nothing of theirs ran.
+    assert.equal(s.seen.length, 1);
+    assert.equal(answered(child, 2), false);
+    assert.equal(answered(child, 3), false);
+    s.gate.resolve();
+    await answerOf(child, 3);
+    assert.deepEqual(
+      s.events.filter((event) => event.startsWith('tool ')),
+      [
+        'tool Wait',
+        'tool Wait answered',
+        'tool Echo second',
+        'tool Echo third',
+      ],
+    );
+    // Session 1's one connection beside the main one, opened by its first call.
+    assert.equal(s.opened.length, 2);
+    const connections = new Set(s.seen.map((seen) => seen.context.connection));
+    assert.deepEqual([...connections], [s.opened[1]]);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it('a session = the bound is refused at once, nothing opened or sent', async () => {
+    const { s, handle, child } = await running({ parallelCalls: 2 });
+    child.call(1, 'Echo', { text: 'out' }, [], 2);
+    const refused = await answerOf(child, 1);
+    assert.equal(refused.isError, true);
+    assert.ok(
+      refused.content[0]?.text.includes(SESSION_OUT_OF_RANGE_WORDS),
+      refused.content[0]?.text,
+    );
+    assert.equal(s.opened.length, 1);
+    assert.deepEqual(allSent(s), []);
+    assert.equal(s.seen.length, 0);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it('a negative session is refused at once by the dispatch, nothing opened or sent', async () => {
+    const s = stand({ entries: compactModifyEntries() });
+    const { context } = detachedContext(s.snapshot, { name: 'run' }, 2);
+    const refused = await context.dispatch(
+      'Echo',
+      { text: 'out' },
+      new AbortController().signal,
+      -1,
+    );
+    assert.equal(refused.isError, true);
+    assert.ok(textOf(refused).includes(SESSION_OUT_OF_RANGE_WORDS));
+    assert.equal(s.opened.length, 0);
+    assert.equal(s.seen.length, 0);
+  });
+
+  it('between a lock and its unlock, a write without the handle and a second lock are refused at once on that session, nothing sent', async () => {
+    const { s, handle, child } = await running({ parallelCalls: 2 });
+    await locked(child, 1);
+    const before = allSent(s).length;
+    const calls: Array<[number, string, unknown]> = [
+      [
+        2,
+        'HandlerUpdate',
+        { object_type: 'CLASS', class_name: 'ZCL_A', source_code: 'text' },
+      ],
+      [3, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }],
+      [4, 'Wait', {}],
+    ];
+    for (const [id, name, args] of calls) {
+      child.call(id, name, args);
+      const refused = await answerOf(child, id);
+      assert.equal(refused.isError, true, `call ${id}`);
+      assert.ok(
+        refused.content[0]?.text.includes(SESSION_UNDER_LOCK_WORDS),
+        refused.content[0]?.text,
+      );
     }
+    assert.equal(allSent(s).length, before);
+    assert.equal(s.seen.length, 0);
+    // The calls naming the handle still run; after the unlock, any call does.
+    child.call(5, 'HandlerUpdate', update);
+    assert.notEqual((await answerOf(child, 5)).isError, true);
+    child.call(6, 'HandlerLock', unlock);
+    assert.notEqual((await answerOf(child, 6)).isError, true);
+    child.call(7, 'HandlerLock', { ...lock, object_name: 'ZCL_B' });
+    const relocked = await answerOf(child, 7);
+    assert.notEqual(relocked.isError, true, relocked.content[0]?.text);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
 
-    it('an idle connection holding no lock', async () => {
-      const { s, handle, child, lockerName } = await lockedPool(2);
-      child.call(4, 'Echo', { text: 'free' });
-      await answerOf(child, 4);
-      assert.notEqual(
-        s.seen.at(-1)?.context.connection,
-        s.opened.find((c) => c.name === lockerName),
+  it('another session takes any call while one session holds a lock', async () => {
+    const { s, handle, child } = await running({ parallelCalls: 2 });
+    await locked(child, 1);
+    child.call(2, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }, [], 1);
+    const other = await answerOf(child, 2);
+    assert.notEqual(other.isError, true, other.content[0]?.text);
+    assert.equal(s.opened.length, 2);
+    await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it('a handle held on another session is refused at once, nothing opened or sent', async () => {
+    const { s, handle, child } = await running({ parallelCalls: 2 });
+    await locked(child, 1);
+    const before = allSent(s).length;
+    child.call(2, 'HandlerUpdate', update, [], 1);
+    child.call(3, 'HandlerLock', unlock, [], 1);
+    for (const id of [2, 3]) {
+      const refused = await answerOf(child, id);
+      assert.equal(refused.isError, true, `call ${id}`);
+      assert.ok(
+        refused.content[0]?.text.includes(LOCK_ON_ANOTHER_SESSION_WORDS),
+        refused.content[0]?.text,
       );
-      assert.equal(s.opened.length, 2);
-      await s.owner.stop(handle, s.runs, 'stop');
-    });
-
-    it('else a new connection, within the bound', async () => {
-      const { s, handle, child, hold, got, lockerName } = await lockedPool(3);
-      // The one lock-free connection is busy.
-      child.call(4, 'Hold', {});
-      await until(() => got.length === 1);
-      child.call(5, 'Echo', { text: 'new' });
-      await answerOf(child, 5);
-      assert.equal(s.opened.length, 3);
-      assert.equal(s.seen.at(-1)?.context.connection, s.opened[2]);
-      assert.notEqual(s.opened[2]?.name, lockerName);
-      hold.resolve();
-      await s.owner.stop(handle, s.runs, 'stop');
-    });
-
-    it('at the bound, never the idle locked connection: the next ordinary one given back', async () => {
-      const { s, handle, child, hold, got, lockerName } = await lockedPool(2);
-      child.call(4, 'Hold', {});
-      await until(() => got.length === 1);
-      const seenBefore = s.seen.length;
-      child.call(5, 'Echo', { text: 'waits' });
-      await turns();
-      // Waiting: the locked connection is idle, and reserved for its lock.
-      assert.equal(answered(child, 5), false);
-      assert.equal(s.seen.length, seenBefore);
-      assert.equal(s.opened.length, 2);
-      hold.resolve();
-      await answerOf(child, 5);
-      assert.equal(s.seen.at(-1)?.context.connection, got[0]);
-      assert.notEqual(
-        s.seen.at(-1)?.context.connection,
-        s.opened.find((c) => c.name === lockerName),
-      );
-      assert.equal(s.opened.length, 2);
-      await s.owner.stop(handle, s.runs, 'stop');
-    });
+    }
+    assert.equal(allSent(s).length, before);
+    assert.equal(s.opened.length, 1);
+    await s.owner.stop(handle, s.runs, 'stop');
   });
 
   it('a call under a handle the run does not hold is refused at once, sent on no connection', async () => {
@@ -815,26 +822,19 @@ describe("a script run's connection pool", () => {
     const refused = await answerOf(child, 1);
     assert.equal(refused.isError, true);
     assert.ok(refused.content[0]?.text.includes(LOCK_NOT_HELD_HERE_WORDS));
-    assert.deepEqual(
-      s.opened.flatMap((c) => c.requests),
-      [],
-    );
+    assert.deepEqual(allSent(s), []);
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
   it("another run's lock handle is unknown to this run", async () => {
     const a = await running({ parallelCalls: 2 });
-    a.child.call(1, 'HandlerLock', lock);
-    await answerOf(a.child, 1);
+    await locked(a.child, 1);
     const b = await running({ parallelCalls: 2 });
     b.child.call(1, 'HandlerUpdate', update);
     const refused = await answerOf(b.child, 1);
     assert.equal(refused.isError, true);
     assert.ok(refused.content[0]?.text.includes(LOCK_NOT_HELD_HERE_WORDS));
-    assert.deepEqual(
-      b.s.opened.flatMap((c) => c.requests),
-      [],
-    );
+    assert.deepEqual(allSent(b.s), []);
     await a.s.owner.stop(a.handle, a.s.runs, 'stop');
     await b.s.owner.stop(b.handle, b.s.runs, 'stop');
   });
@@ -866,7 +866,7 @@ describe("a script run's connection pool", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it('core: two parallel writes each lock, write and unlock inside their own call, each in its own session', async () => {
+  it('core: two parallel writes on two sessions each lock, write and unlock inside their own call, each in its own session', async () => {
     const bothLocked = deferred();
     let locks = 0;
     const { s, handle, child } = await running({
@@ -881,14 +881,20 @@ describe("a script run's connection pool", () => {
         }
       },
     });
-    child.call(1, 'UpdateClass', {
-      class_name: 'ZCL_A',
-      source_code: 'source a',
-    });
-    child.call(2, 'UpdateClass', {
-      class_name: 'ZCL_B',
-      source_code: 'source b',
-    });
+    child.call(
+      1,
+      'UpdateClass',
+      { class_name: 'ZCL_A', source_code: 'source a' },
+      [],
+      0,
+    );
+    child.call(
+      2,
+      'UpdateClass',
+      { class_name: 'ZCL_B', source_code: 'source b' },
+      [],
+      1,
+    );
     await answerOf(child, 1);
     await answerOf(child, 2);
     assert.equal(s.opened.length, 2);
@@ -915,44 +921,86 @@ describe("a script run's connection pool", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it("one editor per lock: ending a parallel call's session leaves the lock alone; ending its own drops it", async () => {
+  it("one editor per lock: another session's end leaves the lock alone; its own session's end drops it", async () => {
     const { s, handle, child } = await running({ parallelCalls: 2 });
-    await burst(s, child, 1);
-    child.call(3, 'HandlerLock', lock);
-    await answerOf(child, 3);
-    const [lockerName] = sentOn(s, '_action=LOCK');
-    const locker = s.opened.find((c) => c.name === lockerName);
-    const other = s.opened.find((c) => c.name !== lockerName);
-    assert.ok(locker !== undefined && other !== undefined);
-    // The other call's session ends in SAP; its next call replaces it.
+    child.call(1, 'Echo', { text: 'opens session 1' }, [], 1);
+    await answerOf(child, 1);
+    await locked(child, 2);
+    const [main, other] = s.opened;
+    assert.ok(main !== undefined && other !== undefined);
+    assert.deepEqual(sentOn(s, '_action=LOCK'), [main.name]);
+    // Session 1's SAP session ends; its next call replaces it on its key.
     await endConnection(other);
-    child.call(4, 'Echo', { text: 'elsewhere' });
-    await answerOf(child, 4);
+    child.call(3, 'Echo', { text: 'elsewhere' }, [], 1);
+    await answerOf(child, 3);
     assert.equal(s.opened.length, 3);
-    // The lock is still held, on its own connection.
-    child.call(5, 'HandlerUpdate', update);
-    const updated = await answerOf(child, 5);
+    assert.equal(s.seen.at(-1)?.context.connection, s.opened[2]);
+    // The lock is still held, on session 0.
+    child.call(4, 'HandlerUpdate', update);
+    const updated = await answerOf(child, 4);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);
-    assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), [lockerName]);
-    // Its own session ends: replaced, and the lock went with it.
-    await endConnection(locker);
-    child.call(6, 'HandlerLock', unlock);
-    const unlocked = await answerOf(child, 6);
+    assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), [main.name]);
+    // Session 0's own SAP session ends: replaced, and the lock went with it.
+    await endConnection(main);
+    child.call(5, 'HandlerLock', unlock);
+    const unlocked = await answerOf(child, 5);
     assert.equal(unlocked.isError, true);
     assert.ok(unlocked.content[0]?.text.includes(LOCK_NOT_HELD_HERE_WORDS));
     assert.deepEqual(sentOn(s, '_action=UNLOCK'), []);
+    // A call that is no read runs again on session 0: its lock is gone.
+    child.call(6, 'Wait', {});
+    s.gate.resolve();
+    assert.notEqual((await answerOf(child, 6)).isError, true);
+    assert.equal(s.opened.length, 4);
     await s.owner.stop(handle, s.runs, 'stop');
+  });
+
+  it('a stop while a call under the lock is in flight: the UNLOCK goes out only after that call settles', async () => {
+    const busy = deferred();
+    const got: IAbapConnection[] = [];
+    const { s, handle, child } = await running({
+      parallelCalls: 2,
+      entries: [
+        ...compactModifyEntries(),
+        heldTool('UnderLock', busy.promise, got, true),
+      ],
+    });
+    await locked(child, 1, 1);
+    const [lockerName] = sentOn(s, '_action=LOCK');
+    child.call(2, 'UnderLock', { lock_handle: HANDLE }, [], 1);
+    await until(() => got.length === 1);
+    let stopped = false;
+    const stopping = s.owner.stop(handle, s.runs, 'stop').then((answer) => {
+      stopped = true;
+      return answer;
+    });
+    try {
+      await turns();
+      // The call ignores the stop and stays in flight: no UNLOCK into its
+      // session, the stop not yet answered.
+      assert.deepEqual(sentOn(s, '_action=UNLOCK'), []);
+      assert.equal(stopped, false);
+    } finally {
+      busy.resolve();
+    }
+    await stopping;
+    assert.deepEqual(sentOn(s, '_action=UNLOCK'), [lockerName]);
+    const record = await s.runs.get(handle);
+    assert.deepEqual(record?.cleanup_failures ?? [], []);
+    for (const connection of s.opened) {
+      assert.equal(connection.logoffs, 1, connection.name);
+    }
   });
 });
 
 /**
  * The long session's own connection stays the model's (the owner's check):
- * a run never takes it — its pool opens its own — and the model's calls on
- * it go through the instance's main flow one at a time, whatever the run
+ * a run never takes it — its sessions open their own — and the model's calls
+ * on it go through the instance's main flow one at a time, whatever the run
  * has in flight.
  */
-describe("a run's pool beside the long session", () => {
-  it("the model's calls stay serial on the session's connection while the run's calls run in parallel on its pool", async () => {
+describe("a run's sessions beside the long session", () => {
+  it("the model's calls stay serial on the session's connection while the run's calls run in parallel on its own sessions", async () => {
     const events: string[] = [];
     const seen: Seen[] = [];
     const scriptGate = deferred();
@@ -1009,9 +1057,9 @@ describe("a run's pool beside the long session", () => {
     const started = await answer;
     assert.ok('handle' in started && started.state === 'running');
     try {
-      // The run's two calls in flight, each on a pooled connection.
-      child.call(1, 'Wait', {});
-      child.call(2, 'Wait', {});
+      // The run's two calls in flight, each on a session of its own.
+      child.call(1, 'Wait', {}, [], 0);
+      child.call(2, 'Wait', {}, [], 1);
       await until(() => seen.length === 2);
       // The model's two calls: the second waits for the first.
       const first = client.call('Hold', { n: 0 });
@@ -1039,420 +1087,92 @@ describe("a run's pool beside the long session", () => {
 });
 
 /**
- * A lease that resolves after its call answered (the call's work settled
- * while its connection was still being opened): the connection goes back
- * to the pool at once, the late take is refused where it is awaited, and
- * nothing is rejected unobserved.
+ * A session's turn (spec "Connections"): handed to its calls in the order
+ * they asked; a waiter aborted before its turn is skipped. The cleanup's
+ * release of a lock a script left held goes into its session only in that
+ * session's turn: after the call in flight on it settles. Only the host's
+ * shutdown cuts the wait, and then nothing is sent.
  */
-describe('a late lease', () => {
-  it('gives its connection back; the late take is refused, nothing unhandled', async () => {
-    const unhandled: unknown[] = [];
-    const record = (reason: unknown) => unhandled.push(reason);
-    process.on('unhandledRejection', record);
-    try {
-      const opening = deferred<IAbapConnection>();
-      let opens = 0;
-      const pool = runConnectionPool({
-        open: () => {
-          opens += 1;
-          return opening.promise;
-        },
-        runState: runState(),
-        parallelCalls: 2,
-        systemType: undefined,
-        kindRequired: false,
+describe("a session's turn", () => {
+  const open = () => {
+    let opens = 0;
+    return async () => {
+      opens += 1;
+      return fakeConnectionFor(`c${opens}`);
+    };
+  };
+  const any = { lockHandle: undefined, readOnly: false } as const;
+
+  it('goes to the calls in the order they asked; an aborted waiter is skipped', async () => {
+    const sessions = runSessions({
+      open: open(),
+      runState: runState(),
+      systemType: undefined,
+      kindRequired: false,
+    });
+    const signal = new AbortController().signal;
+    const order: string[] = [];
+    const first = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in first));
+    const stop = new AbortController();
+    const turnOf = (name: string, given: AbortSignal) =>
+      sessions.turn(0, any, given).then((turn) => {
+        order.push(name);
+        return turn;
       });
-      const lease = pool.lease(undefined);
-      const late = lease.take(new AbortController().signal);
-      const refused = assert.rejects(late, RequestAbortedError);
-      // The call answered while its connection was being opened.
-      lease.release();
-      const connection = fakeConnectionFor('late');
-      opening.resolve(connection);
-      await refused;
-      // Given back: the next call takes it, opening nothing.
-      const next = pool.lease(undefined);
-      assert.equal(await next.take(new AbortController().signal), connection);
-      assert.equal(opens, 1);
-      next.release();
-      await turns();
-      assert.deepEqual(unhandled, []);
-    } finally {
-      process.off('unhandledRejection', record);
-    }
-  });
-});
-
-/**
- * The bound counts opens in flight: calls that arrive while a connection
- * is being opened never open past the run's bound; at the bound they take
- * an idle connection holding a lock, and a failed open frees its place.
- */
-describe("the pool's bound", () => {
-  /** A pool of bound 2 whose first connection holds a lock and is idle. */
-  async function lockedFirst(next: () => Promise<IAbapConnection>) {
-    let opens = 0;
-    const first = fakeConnectionFor('first');
-    const pool = runConnectionPool({
-      open: () => {
-        opens += 1;
-        return opens === 1 ? Promise.resolve(first) : next();
-      },
-      runState: runState(),
-      parallelCalls: 2,
-      systemType: undefined,
-      kindRequired: false,
-    });
-    await pool.connect();
-    const locker = pool.lease(undefined);
-    assert.equal(await locker.take(new AbortController().signal), first);
-    locker.heldLocks.hold('H1');
-    locker.release();
-    return { pool, first, opens: () => opens };
-  }
-
-  it('two calls at once behind an idle locked connection open one new connection: opens equal the bound', async () => {
-    const opening = deferred<IAbapConnection>();
-    const { pool, opens } = await lockedFirst(() => opening.promise);
-    const one = pool.lease(undefined);
-    const two = pool.lease(undefined);
-    const signal = new AbortController().signal;
-    const twoStop = new AbortController();
-    const fresh = fakeConnectionFor('second');
-    // Both at once, the first one's open still in flight; the open settles
-    // whatever is asserted, so no take is left waiting on this case.
-    const taking = one.take(signal);
-    const waiting = two.take(twoStop.signal);
-    try {
-      await turns();
-      // The bound is reached with the open in flight: one open, no more.
-      assert.equal(opens(), 2);
-    } finally {
-      opening.resolve(fresh);
-    }
-    assert.equal(await taking, fresh);
-    // The second waits (the locked one is reserved), then gets the one
-    // given back.
-    one.release();
-    assert.equal(await waiting, fresh);
-    assert.equal(opens(), 2);
-    twoStop.abort();
-    two.release();
+    const second = turnOf('second', signal);
+    const aborted = turnOf('aborted', stop.signal);
+    const refused = assert.rejects(aborted, RequestAbortedError);
+    const third = turnOf('third', signal);
+    stop.abort();
+    await refused;
+    await turns();
+    assert.deepEqual(order, []);
+    first.release();
+    const got = await second;
+    assert.ok(!('refused' in got));
+    await turns();
+    assert.deepEqual(order, ['second']);
+    got.release();
+    const last = await third;
+    assert.ok(!('refused' in last));
+    assert.deepEqual(order, ['second', 'third']);
+    last.release();
   });
 
-  it('a failed open frees its place: the next call opens', async () => {
-    const results = [
-      () => Promise.reject(new Error('the source refused')),
-      () => Promise.resolve(fakeConnectionFor('second')),
-    ];
-    const { pool, first, opens } = await lockedFirst(() => {
-      const result = results.shift();
-      assert.ok(result !== undefined);
-      return result();
-    });
-    const signal = new AbortController().signal;
-    const failed = pool.lease(undefined);
-    await assert.rejects(failed.take(signal), /the source refused/);
-    failed.release();
-    const next = pool.lease(undefined);
-    const got = await next.take(signal);
-    assert.notEqual(got, first);
-    assert.equal(opens(), 3);
-    next.release();
-  });
-});
-
-/**
- * At the bound with every connection leased, a call waits: it opens
- * nothing, gets the next connection given back, and an aborted waiter
- * takes none. A failed open frees its place for a waiting call at once.
- * Every case settles what it leaves pending in `finally`, so a defect fails
- * the case instead of leaving it waiting.
- */
-describe("the pool's wait at the bound", () => {
-  /** A take observed without being awaited: its outcome, once settled. */
-  function observed(take: Promise<IAbapConnection>) {
-    const seen: { got?: IAbapConnection; refused?: unknown } = {};
-    take.then(
-      (got) => {
-        seen.got = got;
-      },
-      (refused: unknown) => {
-        seen.refused = refused;
-      },
-    );
-    return seen;
-  }
-
-  it('a third call waits and opens nothing, gets a connection given back; an aborted waiter takes none', async () => {
-    let opens = 0;
-    const pool = runConnectionPool({
-      open: async () => {
-        opens += 1;
-        return fakeConnectionFor(`c${opens}`);
-      },
-      runState: runState(),
-      parallelCalls: 2,
-      systemType: undefined,
-      kindRequired: false,
-    });
-    await pool.connect();
-    const signal = new AbortController().signal;
-    const a = pool.lease(undefined);
-    const b = pool.lease(undefined);
-    const gotA = await a.take(signal);
-    const gotB = await b.take(signal);
-    assert.equal(opens, 2);
-    const third = pool.lease(undefined);
-    const fourth = pool.lease(undefined);
-    const fifth = pool.lease(undefined);
-    const thirdStop = new AbortController();
-    const fourthStop = new AbortController();
-    const fifthStop = new AbortController();
-    const waiting = observed(third.take(thirdStop.signal));
-    const aborted = observed(fourth.take(fourthStop.signal));
-    try {
-      await turns();
-      // Waiting: nothing opened, nothing got.
-      assert.equal(opens, 2);
-      assert.deepEqual(waiting, {});
-      // The fourth is aborted before any give-back: refused.
-      fourthStop.abort();
-      await turns();
-      assert.ok(aborted.refused instanceof RequestAbortedError);
-      // One connection given back: the waiting call gets it.
-      a.release();
-      await turns();
-      assert.equal(waiting.got, gotA);
-      // The other given back: the aborted one does not take it, so it is
-      // idle for the next call.
-      b.release();
-      const next = observed(fifth.take(fifthStop.signal));
-      await turns();
-      assert.equal(next.got, gotB);
-      assert.equal(opens, 2);
-    } finally {
-      thirdStop.abort();
-      fourthStop.abort();
-      fifthStop.abort();
-      for (const lease of [a, b, third, fourth, fifth]) lease.release();
-    }
-  });
-
-  it('a failed open frees its place: a call waiting at the bound opens at once', async () => {
-    const failing = deferred<IAbapConnection>();
-    const served = fakeConnectionFor('served');
-    const results = [() => failing.promise, () => Promise.resolve(served)];
-    let opens = 0;
-    const pool = runConnectionPool({
-      open: () => {
-        opens += 1;
-        if (opens === 1) return Promise.resolve(fakeConnectionFor('first'));
-        const result = results.shift();
-        assert.ok(result !== undefined);
-        return result();
-      },
-      runState: runState(),
-      parallelCalls: 2,
-      systemType: undefined,
-      kindRequired: false,
-    });
-    await pool.connect();
-    const signal = new AbortController().signal;
-    const first = pool.lease(undefined);
-    await first.take(signal);
-    const opener = pool.lease(undefined);
-    const waiter = pool.lease(undefined);
-    const waiterStop = new AbortController();
-    const opening = observed(opener.take(signal));
-    const waiting = observed(waiter.take(waiterStop.signal));
-    try {
-      await turns();
-      // The bound is taken: the first connection leased, one open in flight.
-      assert.deepEqual(waiting, {});
-      failing.reject(new Error('the source refused'));
-      await turns();
-      assert.ok(opening.refused instanceof Error);
-      // Served in the freed place, no give-back needed.
-      assert.equal(opens, 3);
-      assert.equal(waiting.got, served);
-    } finally {
-      failing.reject(new Error('the source refused'));
-      waiterStop.abort();
-      for (const lease of [first, opener, waiter]) lease.release();
-    }
-  });
-});
-
-/**
- * A connection whose session holds a lock is reserved from the lock until
- * its unlock (the owner's rule): only a call naming that lock's handle takes
- * it, even when it is idle; it counts against the bound; after the unlock
- * it is an ordinary connection again. Every case settles what it leaves
- * pending in `finally`.
- */
-describe('a reserved connection', () => {
-  /** A take observed without being awaited: its outcome, once settled. */
-  function observed(take: Promise<IAbapConnection>) {
-    const seen: { got?: IAbapConnection; refused?: unknown } = {};
-    take.then(
-      (got) => {
-        seen.got = got;
-      },
-      (refused: unknown) => {
-        seen.refused = refused;
-      },
-    );
-    return seen;
-  }
-
-  /** A pool of `parallelCalls` whose first connection holds `H1`, idle. */
-  async function reservedFirst(
-    parallelCalls: number,
-    release?: () => Promise<boolean>,
-  ) {
-    let opens = 0;
-    const pool = runConnectionPool({
-      open: async () => {
-        opens += 1;
-        return fakeConnectionFor(`c${opens}`);
-      },
-      runState: runState(),
-      parallelCalls,
-      systemType: undefined,
-      kindRequired: false,
-    });
-    const first = await pool.connect();
-    const locker = pool.lease(undefined);
-    assert.equal(await locker.take(new AbortController().signal), first);
-    locker.heldLocks.hold('H1', 'main', release);
-    locker.release();
-    return { pool, first, opens: () => opens };
-  }
-
-  it('is never leased to a call without its handle, even idle; after the unlock it is leased again', async () => {
-    const { pool, first, opens } = await reservedFirst(1);
-    const signal = new AbortController().signal;
-    const other = pool.lease(undefined);
-    const otherStop = new AbortController();
-    const routed = pool.lease('H1');
-    const waiting = observed(other.take(otherStop.signal));
-    try {
-      await turns();
-      // Idle and reserved: the call without the handle waits, opens nothing.
-      assert.deepEqual(waiting, {});
-      assert.equal(opens(), 1);
-      // The lock's own call takes it at once.
-      assert.equal(await routed.take(signal), first);
-      // Its unlock, then its give-back: the place is free for the waiter.
-      routed.heldLocks.release('H1');
-      routed.release();
-      await turns();
-      assert.equal(waiting.got, first);
-      assert.equal(opens(), 1);
-    } finally {
-      otherStop.abort();
-      routed.release();
-      other.release();
-    }
-  });
-
-  it('at bound 2 with one reserved, the other calls run one at a time on the other connection', async () => {
-    const { pool, first, opens } = await reservedFirst(2);
-    const signal = new AbortController().signal;
-    const one = pool.lease(undefined);
-    const two = pool.lease(undefined);
-    const three = pool.lease(undefined);
-    const twoStop = new AbortController();
-    const threeStop = new AbortController();
-    try {
-      const gotOne = await one.take(signal);
-      assert.notEqual(gotOne, first);
-      assert.equal(opens(), 2);
-      const second = observed(two.take(twoStop.signal));
-      const third = observed(three.take(threeStop.signal));
-      await turns();
-      // The bound is taken: one reserved, one leased.
-      assert.deepEqual(second, {});
-      assert.deepEqual(third, {});
-      one.release();
-      await turns();
-      assert.equal(second.got, gotOne);
-      assert.deepEqual(third, {});
-      two.release();
-      await turns();
-      assert.equal(third.got, gotOne);
-      assert.equal(opens(), 2);
-    } finally {
-      twoStop.abort();
-      threeStop.abort();
-      for (const lease of [one, two, three]) lease.release();
-    }
-  });
-
-  it("an unlock frees the place: a call waiting at the bound gets the lock's connection", async () => {
-    const { pool, first } = await reservedFirst(2);
-    const signal = new AbortController().signal;
-    const busy = pool.lease(undefined);
-    const waiter = pool.lease(undefined);
-    const waiterStop = new AbortController();
-    const routed = pool.lease('H1');
-    try {
-      const gotBusy = await busy.take(signal);
-      const waiting = observed(waiter.take(waiterStop.signal));
-      await turns();
-      assert.deepEqual(waiting, {});
-      assert.equal(await routed.take(signal), first);
-      routed.heldLocks.release('H1');
-      routed.release();
-      await turns();
-      // Not the busy one: the connection the unlock freed.
-      assert.equal(waiting.got, first);
-      assert.notEqual(waiting.got, gotBusy);
-    } finally {
-      waiterStop.abort();
-      for (const lease of [busy, waiter, routed]) lease.release();
-    }
-  });
-});
-
-/**
- * The cleanup's release of a lock a script left held goes into its session
- * only in that session's turn: after the call in flight on it settles. Only
- * the host's shutdown cuts the wait, and then nothing is sent.
- */
-describe("the cleanup's lock release", () => {
-  async function routedInFlight() {
+  async function inFlightUnderLock() {
     const sent: string[] = [];
-    let opens = 0;
-    const pool = runConnectionPool({
-      open: async () => {
-        opens += 1;
-        return fakeConnectionFor(`c${opens}`);
-      },
+    const sessions = runSessions({
+      open: open(),
       runState: runState(),
-      parallelCalls: 2,
       systemType: undefined,
       kindRequired: false,
     });
-    await pool.connect();
-    const locker = pool.lease(undefined);
-    await locker.take(new AbortController().signal);
+    await sessions.connect();
+    const signal = new AbortController().signal;
+    const locker = await sessions.turn(0, any, signal);
+    assert.ok(!('refused' in locker));
+    await locker.take(signal);
     locker.heldLocks.hold('H1', 'main', async () => {
       sent.push('UNLOCK');
       return true;
     });
     locker.release();
-    const routed = pool.lease('H1');
-    await routed.take(new AbortController().signal);
-    return { pool, routed, sent };
+    const routed = await sessions.turn(
+      0,
+      { lockHandle: 'H1', readOnly: false },
+      signal,
+    );
+    assert.ok(!('refused' in routed));
+    await routed.take(signal);
+    return { sessions, routed, sent };
   }
 
-  it('waits for the call in flight on the locked session, then unlocks', async () => {
-    const { pool, routed, sent } = await routedInFlight();
+  it('the cleanup waits for the call in flight on the locked session, then unlocks', async () => {
+    const { sessions, routed, sent } = await inFlightUnderLock();
     const releases = new AbortController();
     let answer: boolean | undefined;
-    const releasing = pool.releaseLocks(releases.signal).then((all) => {
+    const releasing = sessions.releaseLocks(releases.signal).then((all) => {
       answer = all;
     });
     try {
@@ -1470,10 +1190,10 @@ describe("the cleanup's lock release", () => {
     }
   });
 
-  it("the host's shutdown cuts the wait: nothing is sent, the release is not done", async () => {
-    const { pool, routed, sent } = await routedInFlight();
+  it("the host's shutdown cuts the cleanup's wait: nothing is sent, the release is not done", async () => {
+    const { sessions, routed, sent } = await inFlightUnderLock();
     const releases = new AbortController();
-    const releasing = pool.releaseLocks(releases.signal);
+    const releasing = sessions.releaseLocks(releases.signal);
     try {
       await turns();
       releases.abort();

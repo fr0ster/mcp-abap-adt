@@ -11,24 +11,25 @@
  *   access checks, the abapGit restrictions, the system type, the search
  *   strategies, the logger; the starting call's request context, system
  *   context and stated context; an `InstanceState` with `NO_IDLE_BOUND` and
- *   the held locks of the call's own pooled connection
- *   (`routedByStateHandle: false`); no envelope, no batch, no background
- *   run — those steps run and find nothing open;
- * - **its connections** (`runConnectionPool`): the main one, then one more
- *   per call in flight up to the run's bound (`parallelCalls`, opens in
- *   flight counted), opened from the starting session's settings
- *   (`openConnection`, under `runAsOwner(run)`). Each call leases one until
- *   it answers: an idle one holding no lock, else a new one within the
- *   bound, else the next one given back — or, under a lock handle, the one
- *   whose session holds that lock. A connection holding a lock is reserved
- *   for that lock's calls until its unlock (a parallel call neither sees
- *   nor releases it), counted against the bound meanwhile. Checked
- *   for the system kind on every take as an instance's
+ *   the held locks of the call's own session (`routedByStateHandle: false`);
+ *   no envelope, no batch, no background run — those steps run and find
+ *   nothing open;
+ * - **its sessions by key** (`runSessions`): a call runs on the session its
+ *   `{ session: n }` names, 0 by default, `n` from 0 to the run's bound − 1
+ *   (`parallelCalls`), any other refused at once. A session's connection is
+ *   opened by its first call from the starting session's settings
+ *   (`openConnection`, under `runAsOwner(run)`); session 0's is the run's
+ *   main one. Calls on one session run one at a time, in the order they
+ *   came; sessions run in parallel. From a lock until its unlock a session
+ *   takes only the calls naming that lock's handle and the calls that change
+ *   nothing (a parallel call neither sees nor releases the lock); any other
+ *   call there, and a handle another session holds, is refused at once.
+ *   Checked for the system kind on every take as an instance's
  *   (`system_type_required`, `admitOnKind`), replaced as an instance's is
- *   when SAP ended its session (only the locks held in it then gone);
- *   every call registered with the run (`registerActiveTool`, under the
- *   run) and run as the run's (`runAsOwner`), so a connection a handler
- *   opens is the run's;
+ *   when SAP ended its session (only the locks held in it then gone); every
+ *   call registered with the run (`registerActiveTool`, under the run) and
+ *   run as the run's (`runAsOwner`), so a connection a handler opens is the
+ *   run's;
  * - **the dispatcher**: the run's exclusions only (spec §6.2) — a tool whose
  *   entry is not script-eligible, a `state_handle` or `background` argument
  *   — then the shared function, with the converted arguments as they came.
@@ -83,7 +84,7 @@ import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult.js';
 import { return_error } from '../utils';
 import { refused, scriptExcludedWords, scriptExclusion } from './exclusions';
-import { type MappedTool, scriptedDispatch } from './front';
+import { declaredReadOnly, type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
 import type { RunContext } from './run';
 import type { ScriptedRun } from './start';
@@ -97,6 +98,11 @@ import type { ScriptedRun } from './start';
 export interface ScriptRunSnapshot {
   /** The session's tools as registered (spec §6.1 step 1). */
   readonly tools: ReadonlyMap<string, SiteTool>;
+  /**
+   * The tools that change nothing (`readOnlyToolNames`): a call of one is
+   * admitted on a session that holds a lock (spec "Connections").
+   */
+  readonly readOnlyTools: ReadonlySet<string>;
   /**
    * The run's resource tools: the store bound to the key of the session that
    * started the run, through the live-key port — refused once that session
@@ -201,14 +207,12 @@ export function dispatchScriptCall(
 
 /**
  * A run's state: one `InstanceState` with no idle bound, and the held locks
- * of each pooled connection's session attached to it.
+ * of each of its sessions attached to it.
  */
 export interface RunState {
   readonly state: InstanceState;
-  /** The held locks of a new pooled connection's session, attached to the state. */
+  /** The held locks of a new session of the run, attached to the state. */
   sessionLocks(): RunHeldLocks;
-  /** The held locks of a call that has no connection yet: none, ever. */
-  readonly none: RunHeldLocks;
   /** Every session's held locks closed to a late handler, the state let go. */
   dispose(): Promise<void>;
 }
@@ -216,13 +220,10 @@ export interface RunState {
 /** Builds a run's state (spec §5.3, §4.1): one for every run context. */
 export function runState(): RunState {
   const state = new InstanceState({ idleMinutes: NO_IDLE_BOUND });
-  const none = new RunHeldLocks({ routedByStateHandle: false });
-  none.close();
   const sessions: RunHeldLocks[] = [];
   let closed = false;
   return {
     state,
-    none,
     sessionLocks: () => {
       const locks = new RunHeldLocks({ routedByStateHandle: false });
       if (closed) locks.close();
@@ -242,170 +243,196 @@ export function runState(): RunState {
   };
 }
 
-/** One connection of a run's pool, and the locks held in its session. */
-interface PooledConnection {
-  connection: IAbapConnection;
+/** The words of a call naming a session outside the run's (spec "Connections"). */
+export const SESSION_OUT_OF_RANGE_WORDS =
+  "the session a script's call names is not one of the run's: a session is a whole number from 0 to the run's bound of parallel calls minus 1; nothing was sent";
+
+/**
+ * The words of a call on a session that holds a lock, neither naming that
+ * lock's handle nor changing nothing (spec "Connections").
+ */
+export const SESSION_UNDER_LOCK_WORDS =
+  'this session holds a lock: until its unlock, it takes only the calls naming that lock_handle and the calls that change nothing; send any other call on another session; nothing was sent';
+
+/** The words of a call naming a lock handle another session of the run holds. */
+export const LOCK_ON_ANOTHER_SESSION_WORDS =
+  'lock_handle is held by another session of this run: send the call on the session whose HandlerLock issued it; nothing was sent';
+
+/**
+ * The refusal of `key` for a run of `parallelCalls`: `undefined` for a whole
+ * number from 0 to `parallelCalls` − 1.
+ */
+export function sessionKeyRefusal(
+  key: number,
+  parallelCalls: number,
+): string | undefined {
+  return Number.isSafeInteger(key) && key >= 0 && key < parallelCalls
+    ? undefined
+    : SESSION_OUT_OF_RANGE_WORDS;
+}
+
+/** One session of a run: its connection and the locks held in it. */
+interface SessionEntry {
+  /** Opened by the session's first call (key 0's by `connect`); replaced when spent. */
+  connection: IAbapConnection | undefined;
+  /** The open in flight, shared by the takes that wait for it. */
+  opening: Promise<IAbapConnection> | undefined;
   readonly heldLocks: RunHeldLocks;
-  /**
-   * Leased to a call (or to the cleanup's release of its locks). An idle
-   * one whose session holds a lock is reserved: only a call naming that
-   * lock's handle takes it, until its unlock.
-   */
+  /** A call (or the cleanup's release of its locks) has the session's turn. */
   busy: boolean;
-  /** The calls routed here by a lock handle, waiting for it, in order. */
+  /** The calls waiting for the session's turn, in the order they came. */
   readonly waiting: Array<() => void>;
 }
 
-/** A call waiting at the bound for any connection. */
-interface AnyWaiter {
-  /** Hands it `entry`: `false` when it no longer waits (aborted). */
-  take(entry: PooledConnection): boolean;
-  /** Its open in a freed place failed: the call gets the failure. */
-  fail(error: unknown): void;
-}
-
-/**
- * One call's lease of a pooled connection: taken at the call's first need
- * of a connection, kept until the call answers, then returned.
- */
-export interface RunLease {
-  /**
-   * The locks held in the session of the leased connection — before a
-   * connection is leased, the one routed to by a lock handle, else none.
-   */
+/** One session of a run, as a call holding its turn uses it. */
+export interface RunSession {
+  /** The locks held in the session. */
   readonly heldLocks: RunHeldLocks;
   /**
-   * The call's connection: leased once (a routed call waits for its own),
-   * replaced when SAP ended its session (only the locks held in it gone),
-   * the system kind checked on every take.
+   * The session's connection: opened by its first take, replaced when SAP
+   * ended its session (only the locks held in it gone), the system kind
+   * checked on every take.
    */
   take(signal: AbortSignal): Promise<IAbapConnection>;
-  /** The call answered: its connection goes back to the pool. */
+}
+
+/** A call's turn on its session, held until the call answers. */
+export interface RunSessionTurn extends RunSession {
+  /** The call answered: the session's next call takes its turn. */
   release(): void;
 }
 
-/** A run's connections: the main one first, one more per call in flight. */
-export interface RunConnectionPool {
-  /** Opens the run's main connection, the pool's first (spec §5.2 step 3). */
+/** What a call is, as its session admits it. */
+export interface SessionCall {
+  /** The lock handle the call names, by its tool's own declaration. */
+  readonly lockHandle: string | undefined;
+  /** The tool declares that it changes nothing. */
+  readonly readOnly: boolean;
+}
+
+/** A run's sessions by key (spec "Connections"). */
+export interface RunSessions {
+  /** Opens session 0's connection, the run's main one (spec §5.2 step 3). */
   connect(): Promise<IAbapConnection>;
+  /** Session `key`, used without a turn (a call site built for one direct call). */
+  session(key: number): RunSession;
   /**
-   * A lease for one call. A call under `lockHandle` is routed to the pooled
-   * connection whose session holds that lock; under a handle no session of
-   * the run holds, its lease holds no lock and is refused before it takes
-   * a connection.
+   * The turn of session `key` for one call: once every call that came on it
+   * before answered, in the order they came; refused with
+   * `RequestAbortedError` once `signal` is aborted. Then the call is
+   * admitted against the session's locks, nothing sent when refused: a
+   * handle another session holds, a handle no session holds, and — while the
+   * session holds a lock — a call naming none that does not change nothing.
+   * `key` is one of the run's (`sessionKeyRefusal`).
    */
-  lease(lockHandle: string | undefined): RunLease;
+  turn(
+    key: number,
+    call: SessionCall,
+    signal: AbortSignal,
+  ): Promise<RunSessionTurn | { readonly refused: string }>;
   /**
    * Releases every lock a script left held, each in its own session, each
-   * session in its turn — after the call in flight on it settles, as a call
-   * routed to it waits —, under `signal` (aborted only by the host's
-   * shutdown, which cuts the wait too): `false` when any was not released.
-   * Called before the run's connections are logged off.
+   * session in its turn — after the call in flight on it answers —, under
+   * `signal` (aborted only by the host's shutdown, which cuts the wait too):
+   * `false` when any was not released. Called before the run's connections
+   * are logged off.
    */
   releaseLocks(signal: AbortSignal): Promise<boolean>;
 }
 
 /**
- * The run's connection pool (spec "Connections"), taken as an instance's
+ * A run's sessions (spec "Connections"), each taken as an instance's
  * connection is (`getConnection`, spec §5.6) — one implementation for every
- * run context. A call takes an idle connection holding no lock, else opens
- * one through `open()`, as a replacement is opened, while the pool and the
- * opens in flight stay under the run's bound; at the bound it waits for an
- * ordinary connection given back (or a place a failed open freed). A
- * connection whose session holds a lock is reserved from the lock until its
- * unlock: only a call routed by that lock's handle takes it, waiting while
- * another such call has it, and it counts against the bound meanwhile;
- * once its last lock is released it is an ordinary connection again. `kindRequired` (the server's) refuses `system_type_required`
+ * run context. A session's connection is opened by its first call through
+ * `open()`, as a replacement is; session 0's by `connect()`, the run's main
+ * connection. `kindRequired` (the server's) refuses `system_type_required`
  * before anything is opened when no kind is stated; without it (the
  * exporter's) no kind stated is no check here — the wrapped entry decides,
  * as for a model's call.
  */
-export function runConnectionPool(options: {
+export function runSessions(options: {
   readonly open: () => Promise<IAbapConnection>;
   readonly runState: RunState;
-  /** The run's bound of calls in flight: the most connections it opens. */
-  readonly parallelCalls: number;
   readonly systemType: SapEnvironment | undefined;
   readonly kindRequired: boolean;
-}): RunConnectionPool {
+}): RunSessions {
   const { open, runState: locks } = options;
-  const pool: PooledConnection[] = [];
-  const pooled = (connection: IAbapConnection, busy: boolean) => {
-    const entry: PooledConnection = {
-      connection,
+  const sessions = new Map<number, SessionEntry>();
+  const sessionOf = (key: number): SessionEntry => {
+    const known = sessions.get(key);
+    if (known !== undefined) return known;
+    const entry: SessionEntry = {
+      connection: undefined,
+      opening: undefined,
       heldLocks: locks.sessionLocks(),
-      busy,
+      busy: false,
       waiting: [],
     };
-    pool.push(entry);
+    sessions.set(key, entry);
     return entry;
   };
-  /** Opens in flight: each holds its place against the bound. */
-  let opening = 0;
-  /** Calls under no lock handle waiting for any connection, at the bound. */
-  const anyWaiting: AnyWaiter[] = [];
   /**
-   * `entry` back to the pool: to the first call routed to it, else — when
-   * its session holds no lock — to the first call waiting for any
-   * connection, else idle (reserved while it holds a lock).
+   * SAP ended the session's connection: the locks held in it went with it,
+   * and the next take opens its replacement.
    */
-  const giveBack = (entry: PooledConnection) => {
+  const dropSpent = (entry: SessionEntry) => {
+    const current = entry.connection;
+    if (current === undefined || !spent(current)) return;
+    entry.heldLocks.mainSessionEnded();
+    void endConnection(current);
+    entry.connection = undefined;
+  };
+  const take = async (
+    entry: SessionEntry,
+    signal: AbortSignal,
+  ): Promise<IAbapConnection> => {
+    const kind = statedSystemKind(options.systemType);
+    if (options.kindRequired && kind === undefined) {
+      throw new ServerRefusal('system_type_required');
+    }
+    throwIfRequestAborted(signal);
+    dropSpent(entry);
+    let current = entry.connection;
+    if (current === undefined) {
+      entry.opening ??= open().then(
+        (opened) => {
+          entry.opening = undefined;
+          entry.connection = opened;
+          return opened;
+        },
+        (error: unknown) => {
+          // A failed open leaves nothing: the session's next take opens.
+          entry.opening = undefined;
+          throw error;
+        },
+      );
+      current = await entry.opening;
+    }
+    const conflict = admitOnKind(current, kind);
+    if (conflict !== undefined) throw conflict;
+    return current;
+  };
+  const sessionView = (entry: SessionEntry): RunSession => ({
+    heldLocks: entry.heldLocks,
+    take: (signal) => take(entry, signal),
+  });
+  /** The session's turn to the next call waiting, else idle. */
+  const giveBack = (entry: SessionEntry) => {
     const next = entry.waiting.shift();
-    if (next !== undefined) {
-      next();
-      return;
-    }
-    entry.busy = false;
-    if (entry.heldLocks.count() > 0) return;
-    for (let any = anyWaiting.shift(); any !== undefined; ) {
-      entry.busy = true;
-      if (any.take(entry)) return;
-      entry.busy = false;
-      any = anyWaiting.shift();
-    }
+    if (next !== undefined) next();
+    else entry.busy = false;
   };
   /**
-   * A new pooled connection, its open counted against the bound until it
-   * settles. A failed open frees its place, and a call waiting at the bound
-   * opens in it.
+   * The session's turn: at once when idle, else after the calls waiting
+   * before; refused once `signal` is aborted.
    */
-  const opened = async (): Promise<PooledConnection> => {
-    opening += 1;
-    let connection: IAbapConnection;
-    try {
-      connection = await open();
-    } catch (error) {
-      opening -= 1;
-      serveWaiting();
-      throw error;
-    }
-    opening -= 1;
-    return pooled(connection, true);
-  };
-  /** The first call waiting at the bound opens, where a place is free. */
-  const serveWaiting = () => {
-    if (pool.length + opening >= options.parallelCalls) return;
-    const waiter = anyWaiting.shift();
-    if (waiter === undefined) return;
-    opened().then(
-      (entry) => {
-        // Aborted while its open was in flight: the connection goes back.
-        if (!waiter.take(entry)) giveBack(entry);
-      },
-      (error: unknown) => waiter.fail(error),
-    );
-  };
-  /**
-   * `entry` for a call routed to it (or the cleanup's release): at once
-   * when idle, else in its turn; refused once `signal` is aborted.
-   */
-  const turnOf = (entry: PooledConnection, signal: AbortSignal) => {
+  const turnOf = (entry: SessionEntry, signal: AbortSignal) => {
     if (signal.aborted) return Promise.reject(new RequestAbortedError());
     if (!entry.busy) {
       entry.busy = true;
-      return Promise.resolve(entry);
+      return Promise.resolve();
     }
-    return new Promise<PooledConnection>((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       const onAbort = () => {
         const at = entry.waiting.indexOf(turn);
         if (at >= 0) entry.waiting.splice(at, 1);
@@ -413,128 +440,57 @@ export function runConnectionPool(options: {
       };
       const turn = () => {
         signal.removeEventListener('abort', onAbort);
-        resolve(entry);
+        resolve();
       };
       entry.waiting.push(turn);
       signal.addEventListener('abort', onAbort, { once: true });
     });
   };
-  /**
-   * For a call under no lock handle: an idle connection holding no lock;
-   * else a new one, within the bound counting the opens in flight; else the
-   * next ordinary connection given back. A connection holding a lock is
-   * never taken here, idle or not: it is reserved for its lock's calls.
-   */
-  const anyIdle = async (signal: AbortSignal): Promise<PooledConnection> => {
-    const taken = (entry: PooledConnection) => {
-      entry.busy = true;
-      return entry;
-    };
-    const free = pool.find(
-      (entry) => !entry.busy && entry.heldLocks.count() === 0,
-    );
-    if (free !== undefined) return taken(free);
-    if (pool.length + opening < options.parallelCalls) return opened();
-    // At the bound with every ordinary connection leased (the others
-    // reserved by their locks): the next one given back, one whose last
-    // lock was released, or a place freed by a failed open. Every lock ends
-    // with the run at the latest, so the wait ends.
-    return new Promise<PooledConnection>((resolve, reject) => {
-      let done = false;
-      const settle = () => {
-        done = true;
-        signal.removeEventListener('abort', onAbort);
-      };
-      const waiter: AnyWaiter = {
-        take: (entry) => {
-          if (done) return false;
-          settle();
-          resolve(entry);
-          return true;
-        },
-        fail: (error) => {
-          if (done) return;
-          settle();
-          reject(error);
-        },
-      };
-      const onAbort = () => {
-        const at = anyWaiting.indexOf(waiter);
-        if (at >= 0) anyWaiting.splice(at, 1);
-        settle();
-        reject(new RequestAbortedError());
-      };
-      anyWaiting.push(waiter);
-      signal.addEventListener('abort', onAbort, { once: true });
-    });
+  /** Why the session refuses `call`, in its turn; `undefined` when admitted. */
+  const refusalOf = (entry: SessionEntry, call: SessionCall) => {
+    const handle = call.lockHandle;
+    if (handle !== undefined) {
+      if (entry.heldLocks.holds(handle)) return undefined;
+      for (const other of sessions.values()) {
+        if (other.heldLocks.holds(handle)) return LOCK_ON_ANOTHER_SESSION_WORDS;
+      }
+      return lockNotHeldWords(entry.heldLocks);
+    }
+    if (entry.heldLocks.count() > 0 && !call.readOnly) {
+      return SESSION_UNDER_LOCK_WORDS;
+    }
+    return undefined;
   };
   return {
     connect: async () => {
-      const first = await open();
-      pooled(first, false);
-      return first;
+      const main = await open();
+      sessionOf(0).connection = main;
+      return main;
     },
-    lease: (lockHandle) => {
-      const routed =
-        lockHandle === undefined
-          ? undefined
-          : pool.find((entry) => entry.heldLocks.holds(lockHandle));
-      let leased: PooledConnection | undefined;
-      let leasing: Promise<PooledConnection> | undefined;
-      let returned = false;
-      const lease = (signal: AbortSignal) => {
-        leasing ??= (
-          routed !== undefined ? turnOf(routed, signal) : anyIdle(signal)
-        ).then((entry) => {
-          if (returned) {
-            // The call answered while its lease was pending: the
-            // connection goes back at once, and the late take is refused.
-            giveBack(entry);
-            throw new RequestAbortedError();
-          }
-          leased = entry;
-          return entry;
-        });
-        return leasing;
-      };
+    session: (key) => sessionView(sessionOf(key)),
+    turn: async (key, call, signal) => {
+      const entry = sessionOf(key);
+      await turnOf(entry, signal);
+      // A session whose SAP session ended holds no lock any more.
+      dropSpent(entry);
+      const refused = refusalOf(entry, call);
+      if (refused !== undefined) {
+        giveBack(entry);
+        return { refused };
+      }
+      let released = false;
       return {
-        get heldLocks() {
-          return (leased ?? routed)?.heldLocks ?? locks.none;
-        },
-        take: async (signal) => {
-          const kind = statedSystemKind(options.systemType);
-          if (options.kindRequired && kind === undefined) {
-            throw new ServerRefusal('system_type_required');
-          }
-          if (lockHandle !== undefined && routed === undefined) {
-            // A lock no session of this run holds: no connection is its.
-            throw new Error(lockNotHeldWords(locks.none));
-          }
-          throwIfRequestAborted(signal);
-          const entry = await lease(signal);
-          let current = entry.connection;
-          if (spent(current)) {
-            // Its session ended in SAP: the locks held in it went with it.
-            entry.heldLocks.mainSessionEnded();
-            void endConnection(current);
-            current = await open();
-            entry.connection = current;
-          }
-          const conflict = admitOnKind(current, kind);
-          if (conflict !== undefined) throw conflict;
-          return current;
-        },
+        ...sessionView(entry),
         release: () => {
-          if (returned) return;
-          returned = true;
-          if (leased !== undefined) giveBack(leased);
-          leased = undefined;
+          if (released) return;
+          released = true;
+          giveBack(entry);
         },
       };
     },
     releaseLocks: async (signal) => {
       let all = true;
-      for (const entry of [...pool]) {
+      for (const entry of [...sessions.values()]) {
         if (entry.heldLocks.count() === 0) continue;
         // The session's turn: no UNLOCK goes into a session while a call
         // is in flight on it. Only the host's shutdown cuts the wait; then
@@ -628,10 +584,9 @@ export function detachedContext(
 ): DetachedRun {
   const locks = runState();
   const { state } = locks;
-  const pool = runConnectionPool({
+  const sessions = runSessions({
     open: () => runAsOwner(run, () => snapshot.openConnection()),
     runState: locks,
-    parallelCalls,
     systemType: snapshot.systemType,
     kindRequired: true,
   });
@@ -640,28 +595,19 @@ export function detachedContext(
     return read !== undefined ? answerRead(read) : return_error(error);
   };
   /**
-   * The call site of one call at a time: each call it tracks takes a lease
-   * of its own (routed by `lockHandle`), returned when the call answers.
+   * The call site of one call on `session`, its turn held by the caller.
    * `callSignal` is that call's script signal: a stop aborts it.
    */
   const siteFor = (
-    lockHandle: string | undefined,
+    session: RunSession,
     callSignal: AbortSignal | undefined,
   ): CallSite => {
-    let lease: RunLease | undefined;
-    const take = (signal: AbortSignal) => {
-      if (lease === undefined) {
-        return Promise.reject(new Error('a run call took no lease'));
-      }
-      return lease.take(signal);
-    };
+    const take = (signal: AbortSignal) => session.take(signal);
     const track = <T>(
       name: string,
       work: (signal: AbortSignal) => Promise<T>,
     ) => {
       const requestContext = snapshot.requestContext;
-      const own = pool.lease(lockHandle);
-      lease = own;
       return trackRunCall(
         run,
         name,
@@ -670,7 +616,7 @@ export function detachedContext(
           requestContext === undefined
             ? fn()
             : runWithRequestContext(requestContext, fn),
-        (signal) => work(signal).finally(() => own.release()),
+        work,
       );
     };
     return {
@@ -679,9 +625,7 @@ export function detachedContext(
       refusalAnswer,
       logger: snapshot.logger,
       state,
-      get heldLocks() {
-        return lease?.heldLocks ?? locks.none;
-      },
+      heldLocks: session.heldLocks,
       systemType: snapshot.systemType,
       accessChecks: snapshot.accessChecks,
       abapGit: {
@@ -739,8 +683,8 @@ export function detachedContext(
       // `get` checks the system kind on every take, as `getConnection` does.
       connections: {
         get: (signal) => take(signal),
-        // Each call holds its leased connection until it answers: no other
-        // call sends on it, so the call's flow is its own.
+        // Each call holds its session's turn until it answers: no other
+        // call sends on its connection, so the call's flow is its own.
         enterMainFlow: () => Promise.resolve(() => undefined),
         isStale: (connection) => spent(connection),
         released: () => undefined,
@@ -771,21 +715,46 @@ export function detachedContext(
       },
     };
   };
-  /** The lock handle a call names, read by its tool's own declaration. */
-  const lockHandleOf = (name: string, args: JsonValue) => {
-    const heldLockOf = snapshot.tools.get(name)?.entry.heldLockOf;
-    return heldLockOf !== undefined && isJsonObject(args)
-      ? heldLockOf(args)
-      : undefined;
+  /** What a call is, read by its tool's own declarations. */
+  const callOf = (name: string, args: JsonValue): SessionCall => {
+    const entry = snapshot.tools.get(name)?.entry;
+    const heldLockOf = entry?.heldLockOf;
+    return {
+      lockHandle:
+        heldLockOf !== undefined && isJsonObject(args)
+          ? heldLockOf(args)
+          : undefined,
+      readOnly:
+        entry !== undefined &&
+        declaredReadOnly(entry, name, snapshot.readOnlyTools),
+    };
+  };
+  /** The call on `key`, in that session's turn, held until it answers. */
+  const onSession = async (
+    key: number,
+    name: string,
+    args: JsonValue,
+    signal: AbortSignal,
+  ): Promise<CallAnswer> => {
+    const turn = await sessions.turn(key, callOf(name, args), signal);
+    if ('refused' in turn) return refused(turn.refused);
+    try {
+      return await dispatchScriptCall(siteFor(turn, signal), name, args);
+    } finally {
+      turn.release();
+    }
   };
   const context: RunContext = {
-    connect: () => pool.connect(),
+    connect: () => sessions.connect(),
     sameUser: async (connection) =>
       sameSapUser(snapshot.expectedUser, await snapshot.sapUserOf(connection)),
-    dispatch: async (name, args, signal) => {
-      const callSite = siteFor(lockHandleOf(name, args), signal);
+    dispatch: async (name, args, signal, session) => {
+      const outside = sessionKeyRefusal(session, parallelCalls);
+      if (outside !== undefined) return refused(outside);
       if (front === undefined) {
-        return dispatchScriptCall(callSite, name, args);
+        return onSession(session, name, args, signal).catch((thrown: unknown) =>
+          refusalAnswer(thrown),
+        );
       }
       return scriptedDispatch(
         front.scripted,
@@ -793,7 +762,7 @@ export function detachedContext(
         name,
         args,
         signal,
-        () => dispatchScriptCall(callSite, name, args),
+        () => onSession(session, name, args, signal),
         { notOfferedWords: true },
       ).catch((thrown: unknown) => refusalAnswer(thrown));
     },
@@ -802,13 +771,13 @@ export function detachedContext(
     releaseLocks: (signal) =>
       runAsOwner(run, () =>
         snapshot.requestContext === undefined
-          ? pool.releaseLocks(signal)
+          ? sessions.releaseLocks(signal)
           : runWithRequestContext(snapshot.requestContext, () =>
-              pool.releaseLocks(signal),
+              sessions.releaseLocks(signal),
             ),
       ),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
   };
-  return { callSite: () => siteFor(undefined, undefined), context };
+  return { callSite: () => siteFor(sessions.session(0), undefined), context };
 }

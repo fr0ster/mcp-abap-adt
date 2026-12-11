@@ -35,6 +35,11 @@ import {
 import { endConnection, isOwnedBy } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
+import {
+  LOCK_ON_ANOTHER_SESSION_WORDS,
+  SESSION_OUT_OF_RANGE_WORDS,
+  SESSION_UNDER_LOCK_WORDS,
+} from '../../../lib/scriptRuns/dispatcher';
 import * as exporterContextModule from '../../../lib/scriptRuns/exporterContext';
 import {
   type ExporterRunInput,
@@ -57,6 +62,7 @@ import {
   type FakeChild,
   type FakeConnection,
   fakeConnection,
+  READ_ONLY_TEST_TOOLS,
   CALLER as STAND_CALLER,
   type Stand,
   sapConnection,
@@ -340,7 +346,10 @@ function exporterRun(
   ];
   // Not wrapped: the context wraps each with the run's invocation.
   const entries = new Map<string, RunEntry>(
-    raw.map((entry) => [entry.toolDefinition.name, { entry, readOnly: false }]),
+    raw.map((entry) => [
+      entry.toolDefinition.name,
+      { entry, readOnly: READ_ONLY_TEST_TOOLS.has(entry.toolDefinition.name) },
+    ]),
   );
   const from = sapConnection('from', 'RUN_USER');
   const made: FakeConnection[] = [];
@@ -695,12 +704,12 @@ describe('26.2.0 paths bind no run source', () => {
 });
 
 /**
- * The exporter path's pool (spec "Connections"): the same pool as the
- * server's run — a connection per call in flight, a call under a lock
- * handle on the lock's own connection, and every lock a script left
- * released in its own session before that session's logoff.
+ * The exporter path's sessions by key (spec "Connections"): the same as the
+ * server's run — a connection per session, a call naming a lock handle on
+ * the lock's own session, the refusals in their fixed words, and every lock
+ * a script left released in its own session before that session's logoff.
  */
-describe("the exporter's run context: the pool", () => {
+describe("the exporter's run context: sessions by key", () => {
   const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
   const lock = { object_type: 'CLASS', object_name: 'ZCL_A' };
 
@@ -725,7 +734,7 @@ describe("the exporter's run context: the pool", () => {
       return connection;
     };
 
-  const pooledRun = (s: Stand) =>
+  const keyedRun = (s: Stand) =>
     exporterRun(s, {
       factory: recording(s),
       entries: compactModifyEntries(),
@@ -738,20 +747,20 @@ describe("the exporter's run context: the pool", () => {
       .map((c) => c.name);
 
   async function burst(s: Stand, child: FakeChild) {
-    child.call(1, 'Wait', {});
-    child.call(2, 'Wait', {});
+    child.call(1, 'Wait', {}, [], 0);
+    child.call(2, 'Wait', {}, [], 1);
     await until(() => s.seen.length === 2);
     s.gate.resolve();
     await answerTo(child, 1);
     await answerTo(child, 2);
   }
 
-  it('two parallel calls run on two connections', async () => {
+  it('two sessions run in parallel on two connections', async () => {
     const s = stand({ parallelCalls: 2 });
-    const r = pooledRun(s);
+    const r = keyedRun(s);
     const { handle, child } = await r.start();
-    child.call(1, 'Wait', {});
-    child.call(2, 'Wait', {});
+    child.call(1, 'Wait', {}, [], 0);
+    child.call(2, 'Wait', {}, [], 1);
     await until(() => s.seen.length === 2);
     assert.notEqual(
       s.seen[0]?.context.connection,
@@ -762,24 +771,46 @@ describe("the exporter's run context: the pool", () => {
     await s.owner.stop(handle, s.runs, 'stop');
   });
 
-  it("a call under a lock runs on the lock's connection", async () => {
+  it("a call under a lock runs on the lock's session; its handle on another session, a write without it and a session past the bound are refused", async () => {
     const s = stand({ parallelCalls: 2 });
-    const r = pooledRun(s);
+    const r = keyedRun(s);
     const { handle, child } = await r.start();
     await burst(s, child);
-    child.call(3, 'HandlerLock', lock);
+    child.call(3, 'HandlerLock', lock, [], 1);
     const locked = await answerTo(child, 3);
     assert.notEqual(locked.isError, true, locked.content[0]?.text);
-    child.call(4, 'HandlerUpdate', {
+    const update = {
       object_type: 'CLASS',
       class_name: 'ZCL_A',
       source_code: 'source text',
       lock_handle: HANDLE,
-    });
-    const updated = await answerTo(child, 4);
+    };
+    const sent = () => r.made.flatMap((c) => c.requests).length;
+    const before = sent();
+    const refusals: Array<[number, string, unknown, number, string]> = [
+      [4, 'HandlerUpdate', update, 0, LOCK_ON_ANOTHER_SESSION_WORDS],
+      [5, 'Wait', {}, 1, SESSION_UNDER_LOCK_WORDS],
+      [6, 'Echo', { text: 'past' }, 2, SESSION_OUT_OF_RANGE_WORDS],
+    ];
+    for (const [id, name, args, session, words] of refusals) {
+      child.call(id, name, args, [], session);
+      const refused = await answerTo(child, id);
+      assert.equal(refused.isError, true, name);
+      assert.ok(
+        refused.content.some((part) => part.text.includes(words)),
+        JSON.stringify(refused),
+      );
+    }
+    assert.equal(sent(), before);
+    assert.equal(r.made.length, 2);
+    // A read on the locked session runs.
+    child.call(7, 'Echo', { text: 'read' }, [], 1);
+    assert.deepEqual(await answerTo(child, 7), text('read'));
+    child.call(8, 'HandlerUpdate', update, [], 1);
+    const updated = await answerTo(child, 8);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);
     const locker = sentOn(r, '_action=LOCK');
-    assert.equal(locker.length, 1);
+    assert.deepEqual(locker, [r.made[1]?.name]);
     assert.deepEqual(sentOn(r, `lockHandle=${HANDLE}`), locker);
     await s.owner.stop(handle, s.runs, 'stop');
   });
@@ -841,12 +872,13 @@ describe("the exporter's run context: the pool", () => {
 
   it("a lock left at the end is released on its connection before that connection's logoff", async () => {
     const s = stand({ parallelCalls: 2 });
-    const r = pooledRun(s);
+    const r = keyedRun(s);
     const { handle, child } = await r.start();
     await burst(s, child);
-    child.call(3, 'HandlerLock', lock);
+    child.call(3, 'HandlerLock', lock, [], 1);
     await answerTo(child, 3);
     const [locker] = sentOn(r, '_action=LOCK');
+    assert.equal(locker, r.made[1]?.name);
     child.done('done');
     await until(() => s.store.finished.length === 1);
     const unlock = s.events.indexOf(`unlock ${locker}`);

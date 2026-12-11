@@ -18,6 +18,7 @@ import {
 } from '../../../../script-runs/src/launch';
 import { readChildMessage } from '../../../../script-runs/src/runner/wire';
 import type { SiteTool } from '../../../embeddable/admission/admitAndExecute';
+import { COMPACT_READ_ONLY_TOOL_NAMES } from '../../../lib/access/compactReadOnlyTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { withInCallSchema } from '../../../lib/handlers/argumentRules';
 import {
@@ -234,7 +235,21 @@ export interface FakeConnection extends IAbapConnection {
   logoffs: number;
   /** Every request sent on it, in order. */
   readonly requests: RecordedRequest[];
+  /**
+   * The session mode each request went out in, index for index with
+   * `requests`: as `setSessionType` last set it, `stateless` before any.
+   */
+  readonly requestModes: Array<'stateful' | 'stateless'>;
 }
+
+/**
+ * The tools the stands declare as changing nothing (`readOnlyToolNames` on a
+ * real server): the compact read-only half, and the test tool `Echo`.
+ */
+export const READ_ONLY_TEST_TOOLS: ReadonlySet<string> = new Set([
+  ...COMPACT_READ_ONLY_TOOL_NAMES,
+  'Echo',
+]);
 
 export function fakeConnection(
   name: string,
@@ -242,10 +257,20 @@ export function fakeConnection(
   options: { logoffAnswered?: boolean; noFlush?: boolean } = {},
 ): FakeConnection {
   const base = recordingConnection();
+  const requestModes: Array<'stateful' | 'stateless'> = [];
+  let mode: 'stateful' | 'stateless' = 'stateless';
   const connection: FakeConnection = {
     ...base,
     name,
     logoffs: 0,
+    requestModes,
+    setSessionType(type) {
+      mode = type;
+    },
+    makeAdtRequest: ((options) => {
+      requestModes.push(mode);
+      return base.makeAdtRequest(options);
+    }) as IAbapConnection['makeAdtRequest'],
     async disconnect() {
       connection.logoffs += 1;
       events.push(`logoff ${name}`);
@@ -681,6 +706,7 @@ export function stand(options: StandOptions = {}): Stand {
   }
   const snapshot: ScriptRunSnapshot = {
     tools,
+    readOnlyTools: READ_ONLY_TEST_TOOLS,
     logger: noopLogger,
     systemType: 'onprem',
     accessChecks: undefined,

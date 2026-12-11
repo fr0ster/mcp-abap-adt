@@ -230,6 +230,7 @@ import {
 } from '../lib/scriptRuns/dispatcher.js';
 import {
   captureScriptTools,
+  declaredReadOnly,
   type MappedTool,
 } from '../lib/scriptRuns/front.js';
 import {
@@ -3615,6 +3616,7 @@ export abstract class BaseMcpServer extends McpServer {
       const key = this.callSessionKey();
       const snapshot: ScriptRunSnapshot = {
         tools: new Map(this.siteTools),
+        readOnlyTools: this.readOnlyTools ?? readOnlyToolNames(),
         ...(store === undefined
           ? {}
           : {
@@ -3676,12 +3678,11 @@ export abstract class BaseMcpServer extends McpServer {
     const { caller, snapshot } = source;
     const strategy = this.scriptRunStrategy;
     if (strategy === undefined) return { snapshot };
-    const readOnly = readOnlyToolNames();
     const map = new Map<string, MappedTool>();
     for (const [name, tool] of snapshot.tools) {
       map.set(name, {
         entry: tool.entry,
-        readOnly: tool.entry.scriptResource === true || readOnly.has(name),
+        readOnly: declaredReadOnly(tool.entry, name, snapshot.readOnlyTools),
       });
     }
     const scripted = await captureScriptTools(strategy, caller, map, signal);

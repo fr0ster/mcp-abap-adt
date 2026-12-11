@@ -21,6 +21,20 @@ import {
 } from './scriptTools';
 import type { ScriptedRun } from './start';
 
+/**
+ * Whether a tool declares that it changes nothing: a resource tool, which
+ * changes no SAP object, or one of the read-only tool set
+ * (`readOnlyToolNames`, `readOnly`). What a script's call states as
+ * `readOnly`, and what a run's session takes between a lock and its unlock.
+ */
+export function declaredReadOnly(
+  entry: Pick<HandlerEntry, 'scriptResource'>,
+  name: string,
+  readOnly: ReadonlySet<string>,
+): boolean {
+  return entry.scriptResource === true || readOnly.has(name);
+}
+
 /** One tool of a path's library-tool map (spec §4.0). */
 export interface MappedTool {
   readonly entry: Pick<HandlerEntry, 'connectionless' | 'scriptExcluded'>;

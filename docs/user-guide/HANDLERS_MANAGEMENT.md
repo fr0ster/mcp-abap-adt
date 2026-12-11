@@ -346,7 +346,11 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
 - `registryOf(toolSet, transport, served, denied, policy)` (`@mcp-abap-adt/lib/tool-set`) and
   `withoutDenied(groups, denied, policy)` (`@mcp-abap-adt/lib`) leave denied tools out and narrow a
   compact tool's values; `parseDeniedEntry(text, row)`, `parseAllowedEntry(text, row)` and `parseScriptOnlyEntry` parse the rules. A group that is not a
-  `BaseHandlerGroup` is the embedder's and is returned as it is.
+  `BaseHandlerGroup` is the embedder's and is returned as it is: the lists, the ceiling and
+  `toolAccess(…).may` reach only `BaseHandlerGroup` tools, and restricting the embedder's own
+  groups is the embedder's. The registry `registryOf` builds keeps the decision: a group added
+  with `addHandlerGroup` goes through the model's and the script's view as the set's groups did,
+  and `registerTool(server, entry)` registers the registry's own entry of that name.
 - `HandlerExporter` applies `deniedActions`, `allowedActions` and `defaultAction` to every entry,
   registration and registry it hands out. It also takes `scriptOnlyActions` (tools hidden from the
   model and callable from scripts; parse entries with `parseScriptOnlyEntry`) and `modelCeiling`

@@ -73,6 +73,12 @@ export interface ToolAccess {
    * and for `UpdateSourcePart` a row (`class_main`) or an object type
    * (`CLAS/OC`). Whether a script may call the tool at all is
    * `scriptEligible`'s.
+   *
+   * The views, and so this answer, hold for the tools of
+   * `BaseHandlerGroup`s (every group lib ships). An embedder's own
+   * `IHandlerGroup` that is not one passes through `forModel` and
+   * `forScripts` untouched, ceiling included, while `may` answers for its
+   * tools as the lists say: restricting such a group is the embedder's.
    */
   may(caller: Caller, tool: string, value?: string): boolean;
   /** Whether a script-only list or a model ceiling is given. */

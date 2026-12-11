@@ -247,7 +247,16 @@ const start = restrictedStart(set, transport, served, restrictions, true, {
 `toolAccess(denied, policy, options)` (lib, `@mcp-abap-adt/lib`) is the one decision behind
 both views: `forModel(groups)` and `forScripts(groups)` return the groups each caller sees, and
 `may('model' | 'script', tool, value?)` answers for one tool. `withoutDenied` equals
-`toolAccess(…).forModel`.
+`toolAccess(…).forModel`. A registry built with the decision (`registryOf`,
+`HandlerExporter.createRegistry()`) keeps it: a group added later with `addHandlerGroup` goes
+through both views, ceiling included, as the groups it was built with did, and
+`registerTool(server, entry)` registers the registry's own entry of that name, never the one
+given.
+
+**The policy reaches the `BaseHandlerGroup` tools.** The lists, the ceiling and `may` apply to
+the tools of groups that extend `BaseHandlerGroup` (every group lib ships). An embedder's own
+`IHandlerGroup` that is not one passes through both views untouched, whatever the lists name,
+while `may` answers for its tools as the lists say: restricting such a group is the embedder's.
 
 **The model ceiling is for embedders only.** `modelCeiling` (a `ReadonlySet<string>` of tool
 names, passed in `ToolAccessOptions` or to `HandlerExporter`) fixes the model's tools: the model

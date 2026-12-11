@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A script-only entry on a tool no script may call closes it for everyone and is counted on the start line.
   - lib also takes a `modelCeiling`, which fixes the model's tools whatever the lists say. It is a lib option for embedders: no flag, variable or key reads it, and no binary of this release passes one. `SCRIPT_MODEL_CEILING` is the ceiling the tiny packages will pass.
   - `HandlerExporter` takes `scriptOnlyActions` and `modelCeiling`: it hands out the model view and runs scripts on the script view.
-  - `toolAccess` answers both questions, what the model sees and what a script may call, for embedders.
+  - `toolAccess` answers both questions, what the model sees and what a script may call, for embedders. Its views, the ceiling and `may` reach the tools of `BaseHandlerGroup`s; an embedder's own `IHandlerGroup` that is not one passes through untouched, and restricting it is the embedder's.
+  - A registry built under the policy (`registryOf`, `HandlerExporter.createRegistry()`) keeps it: a group added with `addHandlerGroup` goes through the model's and the script's view, ceiling included, as the groups it was built with did. Nothing configured, an added group is taken as it is.
 - **Migrating:** nothing changes without a script-only list or a ceiling.
   - An embedder or a hub adds `scriptOnlyActions` beside `deniedActions`, parsed with `parseScriptOnlyEntry`.
   - A `CompositeHandlersRegistry` built by hand, without the new parameter, serves no script-only tools.
@@ -23,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`CompositeHandlersRegistry.registerTool(server, entry)` registers the entry its group holds**, as the access decision left it; the entry given only names the tool. Under a deny or script-only list, an entry that still carries a removed value (`HandlerGet.CLASS`) no longer brings it back. **Migrating:** a wrapper of your own around a tool a group holds is not registered this way: serve it from a group of your own.
+- **Each `HandlerExporter.createRegistry()` holds its own copy of the groups.** A group one registry added reached `getHandlerEntries()`, `registerOnServer()` and every later registry, and stayed there after its removal.
 - **The access guide no longer promises that a denied value leaves every search text.** A narrowed compact tool's search text drops only the words the search table ties to a value: the object types on the `object_type` / `target_type` tools and `HandlerSystem`'s actions. `HandlerGetData.sql` leaves the SQL words, `HandlerAbapGit.push` leaves `push`, and so do the batch, session, lock and debugger actions; a script-only value alike.
 
 ## [26.5.14] - 2026-12-10

@@ -173,7 +173,12 @@ two questions: what the model sees (`forModel(groups)`) and what a script may ca
 with `scriptOnlyActions` has two views: a script-only tool is a denial in the model's view and an
 allow, beating deny, in the script's. With no script-only list and no ceiling there is one view and
 nothing changes. `HandlerExporter` and `registryOf` take the same lists and build both views; the
-server registers the model's and gives a run the script's.
+server registers the model's and gives a run the script's. A registry they build keeps the
+decision: a group added with `addHandlerGroup` goes through both views, ceiling included, and
+`registerTool(server, entry)` registers the registry's own entry of that name, never the one
+given. The views, the ceiling and `may` reach the tools of `BaseHandlerGroup`s (every group lib
+ships); an embedder's own `IHandlerGroup` that is not one passes both views untouched, and
+restricting it is the embedder's.
 
 **The model ceiling is lib only.** `ToolAccessOptions.modelCeiling` (a `ReadonlySet<string>`, also
 a `HandlerExporter` option and the sixth parameter of `restrictedStart`) fixes the model's tools by

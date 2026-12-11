@@ -3,22 +3,24 @@
  * session it opened is logged off — first so that no session leaks, and so
  * that the locks an UNLOCK did not end go with it). For each interruption —
  * a stop, the host's shutdown (`owner.killAll()`), the process's shutdown
- * sequence (`installShutdownSequence`: `logOffAtOnce`, `forceClose`) —
- * arriving at each point of a run, on the server's path and on the
- * exporter's, every connection the run opened, a PACKAGE lock's own session
- * included, gets its logoff exactly once through the connection-ends
- * registry (`endConnection`), none is left owned (`ownedConnections`), and
- * no package lock's session record is left behind.
+ * (the process latch, then the real `logOffAtOnce`: `killAll`, `forceClose`,
+ * `interrupt`) — arriving at each point of a run, the start included (before
+ * the runner is ready, while the first `freshConnection` is pending), on the
+ * server's path and on the exporter's: every connection the run opened, a
+ * PACKAGE lock's own session included, gets its logoff exactly once through
+ * the connection-ends registry (`endConnection`), none is left owned
+ * (`ownedConnections`), and no package lock's session record is left. A
+ * shutdown logs every connection off before anything SAP holds — a LOCK, an
+ * UNLOCK, a handler, a pending factory — answers: it waits on none of them.
  *
  * Runs in the unit suite on a fake runner child and fake connections;
  * nothing leaves the process.
  */
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import { describe, it, mock } from 'node:test';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { latch, resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import { own, ownedConnections } from '../../../lib/ownedConnections';
@@ -32,7 +34,7 @@ import {
   exporterRunContext,
   type RunEntry,
 } from '../../../lib/scriptRuns/exporterContext';
-import { installShutdownSequence } from '../../../lib/shutdownSequence';
+import { logOffAtOnce } from '../../../lib/shutdownSequence';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
   CALLER,
@@ -42,6 +44,7 @@ import {
   READ_ONLY_TEST_TOOLS,
   type Stand,
   sapConnection,
+  settledWithin,
   stand,
   testEntries,
   turns,
@@ -65,8 +68,16 @@ interface Wire {
   unlocksSeen: number;
   readonly lockGate: ReturnType<typeof deferred<void>>;
   readonly unlockGate: ReturnType<typeof deferred<void>>;
+  /** The open (counted from 1) held before its connection exists: a pending `freshConnection`. */
+  holdOpenAt: number | undefined;
+  opens: number;
+  readonly openGate: ReturnType<typeof deferred<void>>;
+  /** Each open's wait, before its connection exists. */
+  arrive(): Promise<void>;
   /** A connection of the run: recorded, held at SAP as the case says. */
   make(): FakeConnection;
+  /** Every gate the case holds at SAP or in the factory, let go. */
+  release(): void;
 }
 
 function wire(events: string[]): Wire {
@@ -80,6 +91,18 @@ function wire(events: string[]): Wire {
     unlocksSeen: 0,
     lockGate: deferred(),
     unlockGate: deferred(),
+    holdOpenAt: undefined,
+    opens: 0,
+    openGate: deferred(),
+    arrive: async () => {
+      w.opens += 1;
+      if (w.opens === w.holdOpenAt) await w.openGate.promise;
+    },
+    release: () => {
+      w.lockGate.resolve();
+      w.unlockGate.resolve();
+      w.openGate.resolve();
+    },
     make: () => {
       const connection = sapConnection(
         `c${w.opened.length + 1}`,
@@ -118,10 +141,23 @@ function wire(events: string[]): Wire {
   return w;
 }
 
-/** A run on one path, started on the stand, its child ready. */
+/** A run on one path: its start asked on the stand (`launch`), or started with its child ready. */
 interface Path {
   readonly name: 'server' | 'exporter';
-  start(s: Stand, w: Wire): Promise<{ handle: string; child: FakeChild }>;
+  /** The start asked, its answer not awaited (it settles once the child is ready). */
+  launch(
+    s: Stand,
+    w: Wire,
+  ): Promise<{ readonly answer: ReturnType<Stand['owner']['start']> }>;
+}
+
+/** `path`'s run, its child ready. */
+async function started(
+  path: Path,
+  s: Stand,
+  w: Wire,
+): Promise<{ handle: string; child: FakeChild }> {
+  return ready(s, (await path.launch(s, w)).answer);
 }
 
 async function ready(
@@ -132,7 +168,7 @@ async function ready(
   const child = s.runner.children[0];
   assert.ok(child !== undefined);
   child.ready();
-  const started = await answer;
+  const started = await settledWithin(answer);
   assert.ok('handle' in started && started.state === 'running');
   return { handle: started.handle, child };
 }
@@ -140,25 +176,27 @@ async function ready(
 /** The server's path: the snapshot's own opener, as `openFreshConnection` opens. */
 const SERVER: Path = {
   name: 'server',
-  start: (s, w) =>
-    ready(
-      s,
-      s.owner.start({
-        ...s.input(),
-        snapshot: {
-          ...s.snapshot,
-          openConnection: async (born) => {
-            const connection = w.make();
-            own(connection, { role: 'fresh' });
-            born?.(connection);
-            // A lock session opened from it comes from the host's factory.
-            registerFreshConnectionFactory(connection, async () => w.make());
-            await connection.connect();
-            return connection;
-          },
+  launch: async (s, w) => ({
+    answer: s.owner.start({
+      ...s.input(),
+      snapshot: {
+        ...s.snapshot,
+        openConnection: async (born) => {
+          await w.arrive();
+          const connection = w.make();
+          own(connection, { role: 'fresh' });
+          born?.(connection);
+          // A lock session opened from it comes from the host's factory.
+          registerFreshConnectionFactory(connection, async () => {
+            await w.arrive();
+            return w.make();
+          });
+          await connection.connect();
+          return connection;
         },
-      }),
-    ),
+      },
+    }),
+  }),
 };
 
 /** The wrapping a real exporter hands a run's context. */
@@ -197,7 +235,7 @@ async function exporterWrap(
 /** The exporter's path: the run's connections from its factory. */
 const EXPORTER: Path = {
   name: 'exporter',
-  start: async (s, w) => {
+  launch: async (s, w) => {
     const exporter = new HandlerExporter({
       includeReadOnly: false,
       includeHighLevel: false,
@@ -238,19 +276,21 @@ const EXPORTER: Path = {
       scripted: { caller: CALLER, admit: () => ({ allowed: true }) },
       runConnections: {
         from,
-        factory: async () => w.make(),
+        factory: async () => {
+          await w.arrive();
+          return w.make();
+        },
       },
       exporter: { logger: noopLogger, strategies: {}, systemType: 'onprem' },
     });
-    return ready(
-      s,
-      s.owner.start({
+    return {
+      answer: s.owner.start({
         instance: s.instance,
         runs: s.runs,
         script: 'return 1',
         context: (run, parallelCalls) => build(run, parallelCalls),
       }),
-    );
+    };
   },
 };
 
@@ -362,41 +402,76 @@ const POINTS: ReadonlyArray<
   ],
 ];
 
-const INTERRUPTIONS: ReadonlyArray<
-  readonly [string, (s: Stand, handle: string) => void]
-> = [
-  [
-    'a stop',
-    (s, handle) => {
-      void s.owner.stop(handle, s.runs, 'stop');
+/** An interruption, and whether it is a shutdown (which waits on nothing SAP holds). */
+interface Interruption {
+  readonly name: string;
+  readonly shutdown: boolean;
+  interrupt(s: Stand, handle: () => string): void;
+}
+
+const INTERRUPTIONS: readonly Interruption[] = [
+  {
+    name: 'a stop',
+    shutdown: false,
+    interrupt: (s, handle) => {
+      void s.owner.stop(handle(), s.runs, 'stop');
     },
-  ],
-  [
-    "the host's shutdown (killAll)",
-    (s) => {
+  },
+  {
+    name: "the host's shutdown (killAll)",
+    shutdown: true,
+    interrupt: (s) => {
       s.owner.killAll();
     },
+  },
+  {
+    name: "the process's shutdown (latch, then logOffAtOnce: killAll, forceClose, interrupt)",
+    shutdown: true,
+    interrupt: (s) => {
+      // As the shutdown sequence starts: the process latch in the tick, then
+      // the orderly run's logoffs at once.
+      latch();
+      void logOffAtOnce(s.owner);
+    },
+  },
+];
+
+/** Where the interruption comes during the start: the run launched there. */
+const START_POINTS: ReadonlyArray<
+  readonly [
+    string,
+    (
+      path: Path,
+      s: Stand,
+      w: Wire,
+    ) => Promise<{ readonly answer: Promise<unknown> }>,
+  ]
+> = [
+  [
+    'the start, before the runner is ready',
+    async (path, s, w) => {
+      const launched = await path.launch(s, w);
+      await until(() => s.runner.children.length === 1);
+      // Not awaited here: it settles only once the start ends.
+      return launched;
+    },
   ],
   [
-    "the process's shutdown sequence (logOffAtOnce: the runs stopped, forceClose)",
-    (s) => {
-      const start = installShutdownSequence({
-        run: () => new Promise(() => undefined),
-        exit: () => undefined,
-        stderr: () => undefined,
-        processLike: new EventEmitter(),
-        scriptRuns: s.owner,
-      });
-      void start();
+    "the start, while the run's first freshConnection is pending",
+    async (path, s, w) => {
+      w.holdOpenAt = 1;
+      const launched = await path.launch(s, w);
+      await until(() => w.opens === 1);
+      return launched;
     },
   ],
 ];
 
-describe('the logoff matrix: every connection a run owns logs off exactly once', () => {
+describe('the logoff matrix: no SAP session of a run leaks', () => {
   for (const path of [SERVER, EXPORTER]) {
-    for (const [point, drive] of POINTS) {
-      for (const [interruption, interrupt] of INTERRUPTIONS) {
-        it(`${path.name} path, ${interruption} during ${point}`, async () => {
+    for (const interruption of INTERRUPTIONS) {
+      for (const [point, drive] of POINTS) {
+        it(`${path.name} path, ${interruption.name} during ${point}`, async () => {
           const s = stand({
             parallelCalls: 2,
             entries: compactModifyEntries(),
@@ -404,12 +479,41 @@ describe('the logoff matrix: every connection a run owns logs off exactly once',
           const w = wire(s.events);
           // RFC is decided before the first connection is made.
           if (point.includes('RFC')) w.rfc = true;
-          const { handle, child } = await path.start(s, w);
-          await drive(s, w, child);
           try {
-            await interrupted(s, w, handle, interrupt);
+            const { handle, child } = await started(path, s, w);
+            await drive(s, w, child);
+            await interrupted(s, w, () => handle, interruption);
           } finally {
-            // The process's latch the shutdown sequence closed.
+            w.release();
+            s.gate.resolve();
+            // The process's latch a shutdown closed.
+            resetProcessLatchForTests();
+          }
+        });
+      }
+      for (const [point, launch] of START_POINTS) {
+        it(`${path.name} path, ${interruption.name} during ${point}`, async () => {
+          const s = stand({
+            parallelCalls: 2,
+            entries: compactModifyEntries(),
+          });
+          const w = wire(s.events);
+          try {
+            const { answer } = await launch(path, s, w);
+            await interrupted(
+              s,
+              w,
+              () => {
+                const [reserved] = s.store.inner.list(s.key);
+                assert.ok(reserved !== undefined);
+                return reserved.handle;
+              },
+              interruption,
+            );
+            await settledWithin(answer);
+          } finally {
+            w.release();
+            s.gate.resolve();
             resetProcessLatchForTests();
           }
         });
@@ -418,27 +522,39 @@ describe('the logoff matrix: every connection a run owns logs off exactly once',
   }
 });
 
-/** The interruption, then every connection the run opened logged off once, none left owned. */
-async function interrupted(
-  s: Stand,
-  w: Wire,
-  handle: string,
-  interrupt: (s: Stand, handle: string) => void,
-): Promise<void> {
-  interrupt(s, handle);
-  await turns();
-  // What SAP held answers now; the run ends either way.
-  w.lockGate.resolve();
-  w.unlockGate.resolve();
-  s.gate.resolve();
-  await until(() => s.store.finished.length === 1);
-  await turns();
-  assert.ok(w.opened.length > 0);
+/** Every connection the run opened logged off exactly once, so far. */
+function loggedOffOnce(s: Stand, w: Wire): void {
   assert.deepEqual(
     w.opened.map((connection) => [connection.name, connection.logoffs]),
     w.opened.map((connection) => [connection.name, 1]),
     s.events.join(', '),
   );
+}
+
+/**
+ * The interruption, then every connection the run opened logged off once,
+ * none left owned, no package lock record left. A shutdown logs every one
+ * off before anything SAP holds (a LOCK, an UNLOCK, a handler, a pending
+ * `freshConnection`) answers: it waits on none of them.
+ */
+async function interrupted(
+  s: Stand,
+  w: Wire,
+  handle: () => string,
+  interruption: Interruption,
+): Promise<void> {
+  interruption.interrupt(s, handle);
+  if (interruption.shutdown) {
+    await until(() => w.opened.every((connection) => connection.logoffs >= 1));
+    loggedOffOnce(s, w);
+  }
+  await turns();
+  // What SAP held answers now; the run ends either way.
+  w.release();
+  s.gate.resolve();
+  await until(() => s.store.finished.length === 1);
+  await turns();
+  loggedOffOnce(s, w);
   const owned = ownedConnections();
   assert.deepEqual(
     w.opened

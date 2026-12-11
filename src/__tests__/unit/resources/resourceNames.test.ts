@@ -101,8 +101,10 @@ describe('isPrintableResourceText', () => {
 
   it('blank: only variation selectors or other default-ignorable characters', () => {
     const ignorable = [
-      0x00ad, 0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b, 0x180f, 0x3164,
-      0xfe00, 0xfe0f, 0xffa0, 0xe0000, 0xe0100, 0xe01ef, 0xe0fff,
+      0x00ad, 0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b, 0x180f, 0x2061,
+      0x2063, 0x2064, 0x206a, 0x206f, 0x3164, 0xfe00, 0xfe0f, 0xffa0, 0xfff0,
+      0xfff8, 0x1bca0, 0x1bca3, 0x1d173, 0x1d17a, 0xe0000, 0xe0100, 0xe01ef,
+      0xe0fff,
     ].map((code) => String.fromCodePoint(code));
     for (const value of [...ignorable, ignorable.join(''), ' \ufe0f ']) {
       assert.equal(
@@ -118,6 +120,11 @@ describe('isPrintableResourceText', () => {
         JSON.stringify(character),
       );
     }
+  });
+
+  it('an invisible operator: U+2063 alone is blank, after a letter it is kept', () => {
+    assert.equal(isPrintableResourceText('\u2063'), false);
+    assert.equal(isPrintableResourceText('A\u2063'), true);
   });
 
   it('refused: the bidi marks', () => {

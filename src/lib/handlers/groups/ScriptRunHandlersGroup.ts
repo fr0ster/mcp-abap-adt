@@ -11,7 +11,7 @@ import {
   handleStopScript,
   TOOL_DEFINITION as StopScript_Tool,
 } from '../../../handlers/script_run/handleStopScript';
-import { withScriptParallelCalls } from '../../description/index.js';
+import { withParallelCallsNote } from '../../description/index.js';
 import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
@@ -49,13 +49,7 @@ export function scriptRunEntries(
         ...defineTool(
           parallelCalls === undefined
             ? runScript
-            : {
-                ...runScript,
-                description: withScriptParallelCalls(
-                  runScript.description,
-                  parallelCalls,
-                ),
-              },
+            : withParallelCallsNote(runScript, parallelCalls),
           handleRunScript,
         ),
         // The run it starts is state of the long session.

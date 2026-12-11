@@ -133,7 +133,7 @@ import {
   batchable,
   partsOfDescription,
   toolDescription,
-  withScriptParallelCalls,
+  withParallelCallsNote,
 } from '../lib/description';
 import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
 import {
@@ -2621,13 +2621,10 @@ export abstract class BaseMcpServer extends McpServer {
           // owner's bound, stated where the run is started.
           const definition =
             this.scriptRunOwner !== undefined && startsScriptRun(name)
-              ? {
-                  ...longDefinition,
-                  description: withScriptParallelCalls(
-                    longDefinition.description,
-                    this.scriptRunOwner.parallelCalls,
-                  ),
-                }
+              ? withParallelCallsNote(
+                  longDefinition,
+                  this.scriptRunOwner.parallelCalls,
+                )
               : longDefinition;
           const listed = listedTool(definition, environment);
           if (!listed.listed) {

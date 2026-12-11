@@ -34,7 +34,10 @@ export {
   underLock,
   unlockUnderLock,
 } from './notes';
-export { withScriptParallelCalls } from './parallelCalls';
+export {
+  withParallelCallsNote,
+  withScriptParallelCalls,
+} from './parallelCalls';
 export {
   type Purpose,
   pairsPurpose,

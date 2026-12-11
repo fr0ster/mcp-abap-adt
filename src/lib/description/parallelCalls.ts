@@ -22,3 +22,16 @@ export function withScriptParallelCalls(
   if (notes.some((each) => each.text === note.text)) return description;
   return toolDescription({ ...parts, notes: [...notes, note] });
 }
+
+/**
+ * The definition of the tool that starts a run, its description carrying
+ * the note of `bound`: the one place that note is put on a definition.
+ */
+export function withParallelCallsNote<
+  T extends { readonly description: string },
+>(definition: T, bound: number): T {
+  return {
+    ...definition,
+    description: withScriptParallelCalls(definition.description, bound),
+  };
+}

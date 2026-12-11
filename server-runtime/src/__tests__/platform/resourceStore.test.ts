@@ -780,3 +780,133 @@ describe('scopes (#474): session, and global where a directory is configured', (
     assert.deepEqual(await readdir(join(directory, 'checkpoints')), []);
   });
 });
+
+describe('names and descriptions', () => {
+  const named = {
+    name: 'OBJECT_A / PART_B',
+    description: 'the source of a part',
+  } as const;
+
+  it('memory: kept, answered by write, read and list', async () => {
+    const store = new MemoryResourceStore();
+    const ref = written(
+      await store.write(alice, { kind: 'transfer', text: 'abc', ...named }),
+    );
+    assert.deepEqual(ref, {
+      uri: ref.uri,
+      kind: 'transfer',
+      scope: 'session',
+      mime_type: 'text/plain',
+      bytes: 3,
+      ...named,
+    });
+    assert.deepEqual(await store.read(alice, ref.uri), { ...ref, text: 'abc' });
+    assert.deepEqual(await store.list(alice), [ref]);
+  });
+
+  it('memory: an unnamed resource has no name or description key', async () => {
+    const store = new MemoryResourceStore();
+    const ref = written(
+      await store.write(alice, { kind: 'transfer', text: 'abc' }),
+    );
+    assert.deepEqual(Object.keys(ref).sort(), [
+      'bytes',
+      'kind',
+      'mime_type',
+      'scope',
+      'uri',
+    ]);
+    const record = await store.read(alice, ref.uri);
+    assert.ok(record !== undefined);
+    assert.deepEqual(Object.keys(record).sort(), [
+      'bytes',
+      'kind',
+      'mime_type',
+      'scope',
+      'text',
+      'uri',
+    ]);
+  });
+
+  it('disk: kept in the record, read back by a new store on the same directory', async () => {
+    const first = standaloneResourceStore({ directory: root });
+    const ref = written(
+      await first.write(alice, { kind: 'checkpoint', text: 'done', ...named }),
+    );
+    assert.equal(ref.scope, 'global');
+    assert.equal(ref.name, named.name);
+    assert.equal(ref.description, named.description);
+    const second = standaloneResourceStore({ directory: root });
+    assert.deepEqual(await second.read(undefined, ref.uri), {
+      ...ref,
+      text: 'done',
+    });
+    assert.deepEqual(await second.list(bob), [ref]);
+  });
+
+  it('disk: a 26.5 record without the fields reads and lists unnamed', async () => {
+    new FileResourceStore(root);
+    await recordFile('scripts', ID, valid());
+    const store = standaloneResourceStore({ directory: root });
+    const record = await store.read(undefined, URI);
+    assert.ok(record !== undefined);
+    assert.equal('name' in record, false);
+    assert.equal('description' in record, false);
+    const [listed, ...more] = await store.list(undefined);
+    assert.deepEqual(more, []);
+    assert.ok(listed !== undefined);
+    assert.deepEqual(Object.keys(listed).sort(), [
+      'bytes',
+      'kind',
+      'mime_type',
+      'scope',
+      'uri',
+    ]);
+  });
+
+  it('disk: a record whose name is not printable text is not available, and stays', async () => {
+    new FileResourceStore(root);
+    const paths = [
+      await recordFile('scripts', ID, { ...valid(), name: 'A\u0001' }),
+      await recordFile('checkpoints', ID.replace('0', 'f'), {
+        ...valid(),
+        uri: URI.replace('0', 'f'),
+        kind: 'checkpoint',
+        name: 5,
+      }),
+      await recordFile('scripts', ID.replace('1', 'e'), {
+        ...valid(),
+        uri: URI.replace('1', 'e'),
+        description: '   ',
+      }),
+    ];
+    const store = standaloneResourceStore({ directory: root });
+    assert.equal(await store.read(undefined, URI), undefined);
+    assert.equal(await store.read(undefined, URI.replace('0', 'f')), undefined);
+    assert.equal(await store.read(undefined, URI.replace('1', 'e')), undefined);
+    assert.deepEqual(await store.list(undefined), []);
+    for (const path of paths) await stat(path);
+  });
+
+  it('disk: the bound is checked on text, name and description together', async () => {
+    new FileResourceStore(root);
+    await recordFile('scripts', ID, { ...valid(), ...named });
+    const store = standaloneResourceStore({ directory: root });
+    const record = await store.read(undefined, URI);
+    assert.equal(record?.text, 'return 26');
+    assert.equal(record?.name, named.name);
+    assert.equal(record?.bytes, Buffer.byteLength('return 26'));
+  });
+
+  it('two writes of one name: two URIs, both listed', async () => {
+    const store = new MemoryResourceStore();
+    const one = written(
+      await store.write(alice, { kind: 'transfer', text: 'one', ...named }),
+    );
+    const two = written(
+      await store.write(alice, { kind: 'transfer', text: 'two', ...named }),
+    );
+    assert.notEqual(one.uri, two.uri);
+    assert.deepEqual(await store.list(alice), [one, two]);
+  });
+});

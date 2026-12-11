@@ -80,6 +80,7 @@ import { isAbsolute, join, sep } from 'node:path';
 import {
   DEFAULT_RESOURCE_MAX_MB,
   type IResourceStore,
+  isPrintableResourceText,
   MIME_TYPE_MAX_LENGTH,
   mimeTypeOf,
   OPERATOR_SCRIPT_URI_PREFIX,
@@ -95,6 +96,7 @@ import {
   type ResourceScopeInfo,
   type ResourceTooLarge,
   recordMaxBytes,
+  resourceContentBytes,
   resourceInputProblem,
   resourceMaxBytes,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -135,6 +137,18 @@ function admitted(
     : undefined;
 }
 
+/** The name and the description of `source`, each key only when it has a value. */
+function namesOf(
+  source: Pick<ResourceInput, 'name' | 'description'>,
+): Pick<ResourceReference, 'name' | 'description'> {
+  return {
+    ...(source.name === undefined ? {} : { name: source.name }),
+    ...(source.description === undefined
+      ? {}
+      : { description: source.description }),
+  };
+}
+
 function newRecord(
   input: ResourceInput,
   scope: 'session' | 'global',
@@ -145,13 +159,24 @@ function newRecord(
     scope,
     mime_type: mimeTypeOf(input),
     bytes: Buffer.byteLength(input.text),
+    ...namesOf(input),
     text: input.text,
   };
 }
 
 function referenceOf(record: ResourceRecord): ResourceReference {
   const { uri, kind, scope, mime_type, bytes } = record;
-  return { uri, kind, scope, mime_type, bytes };
+  return { uri, kind, scope, mime_type, bytes, ...namesOf(record) };
+}
+
+/** A record's `name` or `description` read from disk: absent, or printable text. */
+function isAbsentOrPrintable(
+  value: JsonValue | undefined,
+): value is string | undefined {
+  return (
+    value === undefined ||
+    (typeof value === 'string' && isPrintableResourceText(value))
+  );
 }
 
 /**
@@ -407,7 +432,7 @@ export class FileResourceStore {
       await handle.writeFile(
         JSON.stringify({
           owner: null,
-          record: { uri, kind, mime_type, bytes, text },
+          record: { uri, kind, mime_type, bytes, ...namesOf(record), text },
         }),
       );
     } finally {
@@ -558,13 +583,21 @@ export class FileResourceStore {
     }
   }
 
-  /** The JSON's shape (spec §3.4, step 6); `owner` is not read. */
+  /**
+   * The JSON's shape (spec §3.4, step 6); `owner` is not read. `name` and
+   * `description` are each absent (a 26.5 record: unnamed) or printable
+   * text; the bound counts the text, the name and the description together.
+   */
   private recordOf(parsed: JsonValue, uri: string): ResourceRecord | undefined {
     const at = (field: string) => jsonAt(parsed, 'record', field);
     const kind = at('kind');
     const text = at('text');
     const mimeType = at('mime_type');
+    const name = at('name');
+    const description = at('description');
     if (
+      !isAbsentOrPrintable(name) ||
+      !isAbsentOrPrintable(description) ||
       at('uri') !== uri ||
       (kind !== 'script' && kind !== 'checkpoint') ||
       typeof text !== 'string' ||
@@ -575,8 +608,21 @@ export class FileResourceStore {
       return undefined;
     }
     const bytes = Buffer.byteLength(text);
-    if (at('bytes') !== bytes || bytes > this.bound.bytes) return undefined;
-    return { uri, kind, scope: 'global', mime_type: mimeType, bytes, text };
+    if (
+      at('bytes') !== bytes ||
+      resourceContentBytes({ text, name, description }) > this.bound.bytes
+    ) {
+      return undefined;
+    }
+    return {
+      uri,
+      kind,
+      scope: 'global',
+      mime_type: mimeType,
+      bytes,
+      ...namesOf({ name, description }),
+      text,
+    };
   }
 }
 

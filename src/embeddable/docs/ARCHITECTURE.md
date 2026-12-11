@@ -558,7 +558,7 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - **Locks belong to their key.** A lock taken by compact `HandlerLock` lives in the SAP session of
   its key's connection. From the lock until its unlock that key takes only calls naming its
   `lock_handle` and read-only calls (a resource tool, or one in `readOnlyToolNames()`; the
-  exporter's entries carry `readOnly`); any other call is refused at once in fixed words
+  exporter's entries carry `readOnly`); any other call is refused in its turn in fixed words
   (`SESSION_UNDER_LOCK_WORDS`), a handle held by another key likewise
   (`LOCK_ON_ANOTHER_SESSION_WORDS`), an unknown one as before. Another key takes any call. No
   timer: every lock ends with the run at the latest.

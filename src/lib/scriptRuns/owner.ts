@@ -87,10 +87,11 @@ export interface ScriptRunOwnerOptions {
   /** The clock of `started_at` / `ended_at`; for tests. */
   readonly now?: (() => Date) | undefined;
   /**
-   * How many of a run's tool calls are in flight at once: a whole number of
-   * at least 1, handed to every run and its runner; absent,
-   * `DEFAULT_PARALLEL_CALLS`; any other value makes the constructor throw
-   * (`parallelCallsRefusal`). The runner queues the calls past it.
+   * How many SAP sessions a run may use at once: its session keys run from 0
+   * to this number minus 1, and the runner keeps at most this many calls in
+   * flight. A whole number of at least 1, handed to every run and its runner;
+   * absent, `DEFAULT_PARALLEL_CALLS`; any other value makes the constructor
+   * throw (`parallelCallsRefusal`).
    */
   readonly parallelCalls?: number | undefined;
 }

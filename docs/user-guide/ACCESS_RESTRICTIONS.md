@@ -144,7 +144,9 @@ leaves the model these tools.
 
 - **A script-only entry that names one exactly stops the start** (`RunScript`, `RunScript.x`):
   `[MCP] Invalid <form> entry "RunScript": the script-run tools start scripts; hide them with
-  --deny-actions`.
+  <deny form>`, where `<deny form>` is the deny list in the same form: `--deny-actions`,
+  `MCP_DENY_ACTIONS` or `restrictions.deny-actions`. A name of an embedder's own gets "a deny
+  entry".
 - **Beside a script-only list, what closes them is narrower than for other tools:**
   - a deny pattern (`*`, `Prefix*`) and the implicit default an allowlist brings leave them open;
   - an exact deny entry (`deny-actions: [RunScript]`) closes them;

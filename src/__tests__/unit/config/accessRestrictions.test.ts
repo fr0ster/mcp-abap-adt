@@ -358,6 +358,29 @@ describe('--script-only-actions', () => {
     );
   });
 
+  it('the refusal names the deny list in the form the entry came from', () => {
+    refusesNaming(
+      () =>
+        readAccessRestrictions(
+          [],
+          { MCP_SCRIPT_ONLY_ACTIONS: 'RunScript' },
+          null,
+        ),
+      'MCP_SCRIPT_ONLY_ACTIONS',
+      'hide them with MCP_DENY_ACTIONS',
+    );
+    refusesNaming(
+      () =>
+        readAccessRestrictions(
+          [],
+          {},
+          { restrictions: { 'script-only-actions': ['RunScript'] } },
+        ),
+      'restrictions.script-only-actions',
+      'hide them with restrictions.deny-actions',
+    );
+  });
+
   it('the row follows the deny row', () => {
     assert.equal(
       ACCESS_RESTRICTION_ROWS.indexOf(SCRIPT_ONLY_ACTIONS_ROW),

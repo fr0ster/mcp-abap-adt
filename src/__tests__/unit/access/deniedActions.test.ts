@@ -115,6 +115,16 @@ describe('parseScriptOnlyEntry', () => {
     }
   });
 
+  it('a name of no form refuses with a deny entry', () => {
+    assert.throws(
+      () => parseScriptOnlyEntry('RunScript', 'scriptOnlyActions'),
+      (error: unknown) =>
+        error instanceof ParameterRefusal &&
+        error.words ===
+          'Invalid scriptOnlyActions entry "RunScript": the script-run tools start scripts; hide them with a deny entry',
+    );
+  });
+
   it('accepts patterns over the script-run tools', () => {
     assert.equal(parseScriptOnlyEntry('Run*', FORM).tool, 'Run');
     assert.equal(parseScriptOnlyEntry('*', FORM).toolIsPrefix, true);

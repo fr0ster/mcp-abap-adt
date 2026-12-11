@@ -9,10 +9,10 @@ import {
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import {
+  descriptionOf,
   isPrintableResourceText,
-  namesOf,
+  RESOURCE_DESCRIPTION_WORDS,
   RESOURCE_KINDS,
-  RESOURCE_NAME_WORDS,
   type ResourceInput,
   type ResourceReference,
   type ResourceScopeInfo,
@@ -33,18 +33,18 @@ function port(context: HandlerContext) {
 
 /**
  * A resource's reference as ReadResource answers it: its scope says whose
- * it is; its name and description as the store kept them.
+ * it is; its description as the store kept it.
  */
 function referenceOf(reference: ResourceReference) {
   const { uri, kind, scope, mime_type, bytes } = reference;
-  return { uri, ...namesOf(reference), kind, scope, mime_type, bytes };
+  return { uri, ...descriptionOf(reference), kind, scope, mime_type, bytes };
 }
 
 /**
  * A write's acknowledgement: the URI, the kind, the scope and the text's
- * size. It carries neither the name nor the description, so its size does
- * not grow with them and a committed write always returns its URI within
- * one transport frame; they are read back from the listing or a read.
+ * size. It carries no description, so its size does not grow with one and
+ * a committed write always returns its URI within one transport frame; the
+ * description is read back from the listing or a read.
  */
 function acknowledgementOf(reference: ResourceReference) {
   const { uri, kind, scope, bytes } = reference;
@@ -54,28 +54,18 @@ function acknowledgementOf(reference: ResourceReference) {
 /** One entry of ListResources: the reference without its MIME type. */
 function listingEntryOf(reference: ResourceReference) {
   const { uri, kind, scope, bytes } = reference;
-  return { uri, ...namesOf(reference), kind, scope, bytes };
+  return { uri, ...descriptionOf(reference), kind, scope, bytes };
 }
 
-/** A `name` or `description` argument: printable text on one line. */
-function printableText() {
-  return z
-    .string()
-    .refine(isPrintableResourceText, { message: RESOURCE_NAME_WORDS });
-}
-
-/** The `name` and `description` arguments of WriteResource and WriteScript. */
-function nameFields() {
+/** The `description` argument of WriteResource and WriteScript: printable text on one line. */
+function descriptionField() {
   return {
-    name: printableText()
+    description: z
+      .string()
+      .refine(isPrintableResourceText, { message: RESOURCE_DESCRIPTION_WORDS })
       .optional()
       .describe(
-        'What the resource holds, such as an object or a part of it; shown in the resource listing.',
-      ),
-    description: printableText()
-      .optional()
-      .describe(
-        'A short summary of what is in the resource, in one line; shown in the resource listing.',
+        'A short summary of what the resource holds, such as an object or a part of it, in one line; shown in the resource listing.',
       ),
   };
 }
@@ -107,11 +97,12 @@ function scopeDescription(scopes: readonly ResourceScopeInfo[]): string {
  * passes it to the store as given; none offered: no `scope` argument. The
  * group routes nothing.
  *
- * WriteResource and WriteScript take an optional `name` and `description`
- * (printable text on one line) and pass them to the store as given; every
- * answer carries them as the store kept them, never echoed from the input.
+ * WriteResource and WriteScript take an optional `description` (printable
+ * text on one line) and pass it to the store as given; a write answers
+ * `uri`, `kind`, `scope` and `bytes`, and a read and the listing carry the
+ * description as the store kept it, never echoed from the input.
  * ListResources takes no argument and lists every resource the caller
- * reaches with its name and description.
+ * reaches with its description.
  */
 export class ResourceHandlersGroup extends BaseHandlerGroup {
   protected groupName = 'ResourceHandlers';
@@ -177,7 +168,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         .max(127)
         .optional()
         .describe('The MIME type of the text.'),
-      ...nameFields(),
+      ...descriptionField(),
     };
     const written = async (context: HandlerContext, input: ResourceInput) => {
       const reference = await port(context).write(input);
@@ -222,14 +213,14 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
             .describe(
               "The program's body, run as an async function when its uri is passed as script_uri.",
             ),
-          ...nameFields(),
+          ...descriptionField(),
         }),
       },
-      async (context, { script, name, description }) => {
+      async (context, { script, description }) => {
         const reference = await port(context).write({
           kind: 'script',
           text: script,
-          ...namesOf({ name, description }),
+          ...descriptionOf({ description }),
         });
         return {
           content: [{ type: 'json', json: acknowledgementOf(reference) }],
@@ -242,7 +233,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         description: toolDescription({
           tag: 'read-only',
           purpose: purpose(
-            'Lists the resources this caller reaches, each with its name and description.',
+            'Lists the resources this caller reaches, each with its description.',
           ),
           notes: [resourceListingFrame],
         }),

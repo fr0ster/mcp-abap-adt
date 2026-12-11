@@ -1,12 +1,13 @@
 /**
- * Named resources through the tools (design §7): `WriteResource` and
- * `WriteScript` take an optional `name` and `description`, printable text on
- * one line, and pass them to the store as given; `ReadResource` answers
- * them with the reference; `ListResources` takes no argument and lists
- * every resource with `uri`, `name`, `description`, `kind`, `scope` and
- * `bytes`, a key present only when it has a value; a refused name stores
- * nothing; names may repeat; the answer is the store's reference, never the
- * input echoed.
+ * Described resources through the tools: `WriteResource` and `WriteScript`
+ * take an optional `description`, printable text on one line, and pass it
+ * to the store as given; a write answers `uri`, `kind`, `scope` and `bytes`;
+ * `ReadResource` answers the description with the reference;
+ * `ListResources` takes no argument and lists every resource with `uri`,
+ * `description`, `kind`, `scope` and `bytes`, a key present only when it
+ * has a value; a refused description stores nothing; descriptions may
+ * repeat; a `name` is no argument: it is neither kept nor listed; what is
+ * answered is the store's reference, never the input echoed.
  *
  * Runs in `npm test`: in-memory stores, recording connections; nothing
  * leaves the process.
@@ -20,7 +21,7 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { closeInstance } from '../../../lib/instanceClose';
 import {
   type IResourceStore,
-  RESOURCE_NAME_WORDS,
+  RESOURCE_DESCRIPTION_WORDS,
   type ResourceRecord,
   type ResourceReference,
 } from '../../../lib/resources/index';
@@ -56,16 +57,21 @@ async function session(resources: IResourceStore): Promise<Client> {
   };
 }
 
-const NAME = 'OBJECT_A / PART_B';
-const DESCRIPTION = 'the source of one part, lines 1 to 9';
+/** The listed entries of `ListResources`. */
+async function listed(one: Client): Promise<Record<string, unknown>[]> {
+  const resources = (await one.call('ListResources', {})).payload.resources;
+  assert.ok(Array.isArray(resources));
+  return resources;
+}
 
-describe('named resources', () => {
-  it('WriteResource keeps a name and a description; ReadResource and ListResources answer them', async () => {
+const DESCRIPTION = 'OBJECT_A / PART_B: the source of one part, lines 1 to 9';
+
+describe('described resources', () => {
+  it('WriteResource keeps a description; ReadResource and ListResources answer it', async () => {
     const one = await session(standaloneResourceStore());
     try {
       const write = await one.call('WriteResource', {
         text: 'abc',
-        name: NAME,
         description: DESCRIPTION,
       });
       assert.equal(write.isError, false);
@@ -78,7 +84,6 @@ describe('named resources', () => {
       });
       assert.deepEqual((await one.call('ReadResource', { uri })).payload, {
         uri,
-        name: NAME,
         description: DESCRIPTION,
         kind: 'transfer',
         scope: 'session',
@@ -86,109 +91,125 @@ describe('named resources', () => {
         bytes: 3,
         text: 'abc',
       });
-      assert.deepEqual((await one.call('ListResources', {})).payload, {
-        resources: [
-          {
-            uri,
-            name: NAME,
-            description: DESCRIPTION,
-            kind: 'transfer',
-            scope: 'session',
-            bytes: 3,
-          },
-        ],
-      });
+      assert.deepEqual(await listed(one), [
+        {
+          uri,
+          description: DESCRIPTION,
+          kind: 'transfer',
+          scope: 'session',
+          bytes: 3,
+        },
+      ]);
     } finally {
       await one.close();
     }
   });
 
-  it('an unnamed resource lists with uri, kind, scope and bytes only', async () => {
+  it('a name is no argument: it is neither kept nor listed', async () => {
+    const one = await session(standaloneResourceStore());
+    try {
+      const tools = (await one.list()).tools;
+      for (const toolName of ['WriteResource', 'WriteScript']) {
+        const tool = tools.find((candidate) => candidate.name === toolName);
+        assert.ok(tool !== undefined);
+        assert.equal('name' in (tool.inputSchema.properties ?? {}), false);
+      }
+      const write = await one.call('WriteResource', {
+        text: 'abc',
+        name: 'OBJECT_A',
+        description: DESCRIPTION,
+      });
+      const uri = String(write.payload.uri);
+      const read = await one.call('ReadResource', { uri });
+      assert.equal('name' in read.payload, false);
+      const [entry] = await listed(one);
+      assert.ok(entry !== undefined);
+      assert.deepEqual(Object.keys(entry), [
+        'uri',
+        'description',
+        'kind',
+        'scope',
+        'bytes',
+      ]);
+    } finally {
+      await one.close();
+    }
+  });
+
+  it('an undescribed resource lists with uri, kind, scope and bytes only', async () => {
     const one = await session(standaloneResourceStore());
     try {
       await one.call('WriteResource', { text: 'abc' });
-      const listed = (await one.call('ListResources', {})).payload.resources;
-      assert.ok(Array.isArray(listed));
-      const [entry] = listed;
+      const [entry] = await listed(one);
+      assert.ok(entry !== undefined);
       assert.deepEqual(Object.keys(entry), ['uri', 'kind', 'scope', 'bytes']);
-      const named = await one.call('WriteResource', {
-        text: 'd',
-        name: NAME,
-        description: DESCRIPTION,
-      });
-      const both = (await one.call('ListResources', {})).payload.resources;
-      assert.ok(Array.isArray(both));
-      assert.deepEqual(
-        Object.keys(both.find((e) => e.uri === named.payload.uri)),
-        ['uri', 'name', 'description', 'kind', 'scope', 'bytes'],
-      );
     } finally {
       await one.close();
     }
   });
 
-  it('a refused name or description stores nothing', async () => {
+  it('a refused description stores nothing', async () => {
     const one = await session(standaloneResourceStore());
     try {
       for (const args of [
-        { text: 'a', name: '   ' },
-        { text: 'a', name: 'A\nB' },
-        { text: 'a', name: 'A\u2028B' },
+        { text: 'a', description: '   ' },
+        { text: 'a', description: 'A\nB' },
+        { text: 'a', description: 'A B' },
         { text: 'a', description: 'A\u0007B' },
       ]) {
         const refused = await one.call('WriteResource', args);
         assert.equal(refused.isError, true, JSON.stringify(args));
         assert.ok(
-          JSON.stringify(refused.content).includes(RESOURCE_NAME_WORDS),
+          JSON.stringify(refused.content).includes(RESOURCE_DESCRIPTION_WORDS),
           JSON.stringify(refused.content),
         );
       }
       const script = await one.call('WriteScript', {
         script: 'return 1',
-        name: '',
+        description: '',
       });
       assert.equal(script.isError, true);
-      assert.deepEqual(
-        (await one.call('ListResources', {})).payload.resources,
-        [],
-      );
+      assert.deepEqual(await listed(one), []);
     } finally {
       await one.close();
     }
   });
 
-  it('a long, non-Latin name with slashes and inner spaces is kept as given', async () => {
+  it('a long, non-Latin description with slashes and inner spaces is kept as given', async () => {
     const one = await session(standaloneResourceStore());
-    const name = ` ОБ_ЄКТ  /  ${'部分'.repeat(148)}`;
-    assert.equal(name.length, 308);
+    const description = ` ОБ_ЄКТ  /  ${'部分'.repeat(148)}`;
+    assert.equal(description.length, 308);
     try {
-      const write = await one.call('WriteResource', { text: 'a', name });
+      const write = await one.call('WriteResource', { text: 'a', description });
       const uri = String(write.payload.uri);
       assert.equal(
-        (await one.call('ReadResource', { uri })).payload.name,
-        name,
+        (await one.call('ReadResource', { uri })).payload.description,
+        description,
       );
-      const listed = (await one.call('ListResources', {})).payload.resources;
-      assert.ok(Array.isArray(listed));
-      assert.equal(listed[0]?.name, name);
+      const [entry] = await listed(one);
+      assert.equal(entry?.description, description);
     } finally {
       await one.close();
     }
   });
 
-  it('two resources of one name: two URIs, both listed', async () => {
+  it('two resources of one description: two URIs, both listed', async () => {
     const one = await session(standaloneResourceStore());
     try {
-      const first = await one.call('WriteResource', { text: '1', name: NAME });
-      const second = await one.call('WriteResource', { text: '2', name: NAME });
+      const first = await one.call('WriteResource', {
+        text: '1',
+        description: DESCRIPTION,
+      });
+      const second = await one.call('WriteResource', {
+        text: '2',
+        description: DESCRIPTION,
+      });
       assert.notEqual(first.payload.uri, second.payload.uri);
-      const listed = (await one.call('ListResources', {})).payload.resources;
-      assert.ok(Array.isArray(listed));
       assert.deepEqual(
-        listed.map((entry) => [entry.uri, entry.name]),
+        (await listed(one)).map((entry) => [entry.uri, entry.description]),
         [
-          [first.payload.uri, NAME],
-          [second.payload.uri, NAME],
+          [first.payload.uri, DESCRIPTION],
+          [second.payload.uri, DESCRIPTION],
         ],
       );
     } finally {
@@ -196,23 +217,20 @@ describe('named resources', () => {
     }
   });
 
-  it('ListResources lists every resource, named and unnamed, and takes no argument', async () => {
+  it('ListResources lists every resource, described and undescribed, and takes no argument', async () => {
     const one = await session(standaloneResourceStore());
     try {
       const uris = [
-        await one.call('WriteResource', { text: 'a', name: NAME }),
+        await one.call('WriteResource', { text: 'a', description: 'OBJECT_A' }),
         await one.call('WriteResource', { kind: 'checkpoint', text: 'b' }),
         await one.call('WriteResource', {
           kind: 'checkpoint',
           text: 'c',
-          name: 'OBJECT_C',
           description: DESCRIPTION,
         }),
       ].map((write) => write.payload.uri);
-      const listed = (await one.call('ListResources', {})).payload.resources;
-      assert.ok(Array.isArray(listed));
       assert.deepEqual(
-        listed.map((entry) => entry.uri),
+        (await listed(one)).map((entry) => entry.uri),
         uris,
       );
       const tool = (await one.list()).tools.find(
@@ -225,22 +243,20 @@ describe('named resources', () => {
     }
   });
 
-  it('the write acknowledgement answers uri, kind, scope and bytes, whatever the name and description', async () => {
-    // The bound of one resource is at least 4 MiB, so metadata near it is
-    // large data: the acknowledgement's shape and size are proved instead —
-    // they do not grow with the name or the description (here of '"', which
-    // JSON escapes), so a committed write always returns its URI within one
+  it('the write acknowledgement answers uri, kind, scope and bytes, whatever the description', async () => {
+    // The bound of one resource is at least 4 MiB, so a description near it
+    // is large data: the acknowledgement's shape and size are proved instead
+    // — they do not grow with the description (here of '"', which JSON
+    // escapes), so a committed write always returns its URI within one
     // transport frame.
     const one = await session(standaloneResourceStore());
     try {
       const short = await one.call('WriteResource', {
         text: 'a',
-        name: '"',
         description: '"',
       });
       const long = await one.call('WriteResource', {
         text: 'a',
-        name: '"'.repeat(10_000),
         description: '"'.repeat(10_000),
       });
       for (const write of [short, long]) {
@@ -257,7 +273,6 @@ describe('named resources', () => {
         JSON.stringify(short.content).length,
       );
       const read = await one.call('ReadResource', { uri: long.payload.uri });
-      assert.equal(read.payload.name, '"'.repeat(10_000));
       assert.equal(read.payload.description, '"'.repeat(10_000));
     } finally {
       await one.close();
@@ -268,14 +283,14 @@ describe('named resources', () => {
     const one = await session(standaloneResourceStore());
     try {
       const tools = (await one.list()).tools;
-      for (const name of ['WriteResource', 'WriteScript']) {
-        const tool = tools.find((candidate) => candidate.name === name);
+      for (const toolName of ['WriteResource', 'WriteScript']) {
+        const tool = tools.find((candidate) => candidate.name === toolName);
         assert.ok(tool !== undefined);
         const description = tool.inputSchema.properties?.description;
         assert.ok(typeof description === 'object' && description !== null);
         assert.match(
           String(Reflect.get(description, 'description')),
-          /^A short summary of what is in the resource, in one line/,
+          /^A short summary of what the resource holds/,
         );
       }
       const list = tools.find(
@@ -291,12 +306,11 @@ describe('named resources', () => {
     }
   });
 
-  it('WriteScript keeps a name and a description', async () => {
+  it('WriteScript keeps a description', async () => {
     const one = await session(standaloneResourceStore());
     try {
       const write = await one.call('WriteScript', {
         script: 'return 1',
-        name: NAME,
         description: DESCRIPTION,
       });
       assert.equal(write.payload.kind, 'script');
@@ -307,16 +321,15 @@ describe('named resources', () => {
         'bytes',
       ]);
       const read = await one.call('ReadResource', { uri: write.payload.uri });
-      assert.equal(read.payload.name, NAME);
       assert.equal(read.payload.description, DESCRIPTION);
     } finally {
       await one.close();
     }
   });
 
-  it('an embedder store that keeps no names answers unnamed references', async () => {
+  it('an embedder store that keeps no descriptions answers undescribed references', async () => {
     const records = new Map<string, ResourceRecord>();
-    const keepsNoNames: IResourceStore = {
+    const keepsNoDescriptions: IResourceStore = {
       async write(_key, input): Promise<ResourceReference> {
         const uri = `embedder:${records.size}`;
         records.set(uri, {
@@ -346,16 +359,15 @@ describe('named resources', () => {
       },
       async endSession() {},
     };
-    const one = await session(keepsNoNames);
+    const one = await session(keepsNoDescriptions);
     try {
       const write = await one.call('WriteResource', {
         text: 'abc',
-        name: NAME,
         description: DESCRIPTION,
       });
       assert.equal(write.isError, false);
-      assert.equal('name' in write.payload, false);
-      assert.equal('description' in write.payload, false);
+      const read = await one.call('ReadResource', { uri: 'embedder:0' });
+      assert.equal('description' in read.payload, false);
       assert.deepEqual((await one.call('ListResources', {})).payload, {
         resources: [
           { uri: 'embedder:0', kind: 'transfer', scope: 'session', bytes: 3 },

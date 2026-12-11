@@ -262,7 +262,6 @@ describe('WriteResource shows the scopes the store offers', () => {
         'kind',
         'text',
         'mime_type',
-        'name',
         'description',
       ]);
       assert.deepEqual(await absent.writeSchema(), today);

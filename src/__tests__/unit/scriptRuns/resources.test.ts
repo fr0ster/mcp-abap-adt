@@ -112,7 +112,7 @@ it('shares resource tools with the script and runs a saved script by URI', async
   }
 });
 
-it('a script writes a named resource and finds it in the listing', async () => {
+it('a script writes a described resource and finds it in the listing', async () => {
   const s = stand();
   const owner = Object.assign(s.owner, {
     resources: new MemoryResourceStore(),
@@ -127,8 +127,7 @@ it('a script writes a named resource and finds it in the listing', async () => {
       scriptRuns: { owner, tools: 'full', scope: 'all' },
     }),
   );
-  const name = 'OBJECT_A / PART_B';
-  const description = 'the source of one part';
+  const description = 'OBJECT_A / PART_B: the source of one part';
   try {
     const start = alice.call('RunScript', { script, wait: false });
     await until(() => s.runner.children.length === 1);
@@ -144,16 +143,15 @@ it('a script writes a named resource and finds it in the listing', async () => {
       assert.ok(answer?.type === 'answer' && !answer.result.isError);
       return JSON.parse(answer.result.content[0]?.text ?? '{}');
     };
-    child.call(1, 'WriteResource', { text: 'part', name, description });
+    child.call(1, 'WriteResource', { text: 'part', description });
     const written = await answerOf(1);
-    assert.equal('name' in written, false);
+    assert.equal('description' in written, false);
     child.call(2, 'ListResources', {});
     const listing = await answerOf(2);
     assert.deepEqual(listing, {
       resources: [
         {
           uri: written.uri,
-          name,
           description,
           kind: 'transfer',
           scope: 'session',
@@ -163,7 +161,6 @@ it('a script writes a named resource and finds it in the listing', async () => {
     });
     child.done(listing);
     const read = await alice.call('ReadResource', { uri: written.uri });
-    assert.equal(read.payload.name, name);
     assert.equal(read.payload.description, description);
   } finally {
     await alice.close();

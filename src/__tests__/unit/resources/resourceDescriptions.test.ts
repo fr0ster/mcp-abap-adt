@@ -1,10 +1,10 @@
 /**
- * Names and descriptions in the resource contract (design §5, §6): the
- * printable rule (`isPrintableResourceText`), the domain every store checks
- * (`resourceInputProblem`) with the bound summed over text, name and
- * description (`resourceContentBytes`), the largest record a file store
- * reads (`recordMaxBytes`) with both fields present, and the words of a
- * too-large write.
+ * Descriptions in the resource contract: the printable rule
+ * (`isPrintableResourceText`), the domain every store checks
+ * (`resourceInputProblem`) with the bound summed over text and description
+ * (`resourceContentBytes`), the largest record a file store reads
+ * (`recordMaxBytes`) with the description present, and the words of a
+ * too-large write. A `name` is no field of the contract.
  *
  * Runs in `npm test`: pure functions, small data; nothing leaves the process.
  */
@@ -154,11 +154,11 @@ describe('isPrintableResourceText', () => {
   });
 });
 
-describe('resourceInputProblem with names and descriptions', () => {
+describe('resourceInputProblem with descriptions', () => {
   const base: ResourceInput = { kind: 'transfer', text: 'abcd' };
 
-  it('a non-printable name or description is outside the domain', () => {
-    for (const field of ['name', 'description']) {
+  it('a non-printable description is outside the domain', () => {
+    for (const field of ['description']) {
       for (const value of [
         '',
         '  ',
@@ -187,45 +187,51 @@ describe('resourceInputProblem with names and descriptions', () => {
     }
     assert.equal(
       resourceInputProblem(
-        { ...base, name: 'OBJECT_A / PART_B', description: 'a part' },
+        { ...base, description: 'OBJECT_A / PART_B: a part' },
         1024,
       ),
       undefined,
     );
   });
 
-  it('the words name the rule for name and description', () => {
+  it('the words name the rule for the description', () => {
     assert.match(
       RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS,
-      /name and description absent or printable text/,
+      /, description absent or printable text$/,
     );
   });
 
-  it('the bound covers text, name and description together', () => {
+  it('the bound covers text and description together', () => {
     const input: ResourceInput = {
       kind: 'transfer',
       text: 'abcd',
-      name: 'efgh',
       description: 'ijkl',
     };
-    assert.equal(resourceContentBytes(input), 12);
-    assert.equal(resourceInputProblem(input, 12), undefined);
+    assert.equal(resourceContentBytes(input), 8);
+    assert.equal(resourceInputProblem(input, 8), undefined);
     for (const larger of [
       { ...input, text: 'abcde' },
-      { ...input, name: 'efghi' },
       { ...input, description: 'ijklm' },
     ]) {
-      assert.equal(resourceInputProblem(larger, 12), 'too-large');
+      assert.equal(resourceInputProblem(larger, 8), 'too-large');
     }
-    // 'é' is two UTF-8 bytes: 4 + 5 + 4 = 13.
-    const multiByte: ResourceInput = { ...input, name: 'efgé' };
-    assert.equal(resourceContentBytes(multiByte), 13);
-    assert.equal(resourceInputProblem(multiByte, 12), 'too-large');
+    // 'é' is two UTF-8 bytes: 4 + 5 = 9.
+    const multiByte: ResourceInput = { ...input, description: 'ijké' };
+    assert.equal(resourceContentBytes(multiByte), 9);
+    assert.equal(resourceInputProblem(multiByte, 8), 'too-large');
     assert.equal(resourceContentBytes({ text: 'abcd' }), 4);
+  });
+
+  it("a name in an embedder's input is no field: not checked, not counted", () => {
+    // An embedder's value, outside the types on purpose.
+    const withName: ResourceInput = JSON.parse(
+      JSON.stringify({ kind: 'transfer', text: 'abcd', name: 'A\nB' }),
+    );
+    assert.equal(resourceInputProblem(withName, 4), undefined);
   });
 });
 
-describe('recordMaxBytes with names and descriptions', () => {
+describe('recordMaxBytes with descriptions', () => {
   it('recordMaxBytes holds the largest record of a small bound', () => {
     const maxBytes = 6;
     const worst = JSON.stringify({
@@ -239,7 +245,6 @@ describe('recordMaxBytes with names and descriptions', () => {
         mime_type: '\u0000'.repeat(127),
         bytes: maxBytes,
         text: '\u0001'.repeat(maxBytes),
-        name: '',
         description: '',
       },
     });
@@ -251,20 +256,20 @@ describe('recordMaxBytes with names and descriptions', () => {
 });
 
 describe('the --resource-max-mb help', () => {
-  it('names text, name and description together', () => {
+  it('names text and description together', () => {
     assert.match(
       RESOURCE_MAX_MB_ROW.help,
-      /^The largest text, name and description one resource \(WriteResource\) may hold together, in megabytes; /,
+      /^The largest text and description one resource \(WriteResource\) may hold together, in megabytes; /,
     );
   });
 });
 
 describe('resourceTooLargeWords', () => {
-  it('the too-large words name the bound, the setting and all three fields', () => {
+  it('the too-large words name the bound, the setting, the text and the description', () => {
     const words = resourceTooLargeWords(5);
     assert.match(
       words,
-      /^the resource's text, name and description are larger than 5 MiB together, the bound of one resource; /,
+      /^the resource's text and description are larger than 5 MiB together, the bound of one resource; /,
     );
     assert.match(words, /--resource-max-mb/);
     assert.match(words, /MCP_RESOURCE_MAX_MB/);

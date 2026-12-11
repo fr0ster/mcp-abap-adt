@@ -1,16 +1,16 @@
 /**
  * `npm run test:check` compiles this file: a resource store written against
- * the 26.5.14 contract — no name, no description — still implements
- * `IResourceStore`, and an input without a name is still a `ResourceInput`
- * (design §8). The two fields are optional on `ResourceInput` and
+ * the 26.5.14 contract — no description — still implements
+ * `IResourceStore`, and an input without a description is still a
+ * `ResourceInput`. The field is optional on `ResourceInput` and
  * `ResourceReference`, so the compiler proves an older store compiles; no
- * runtime guard does. A reference with `name: undefined` (the
+ * runtime guard does. A reference with `description: undefined` (the
  * `exactOptionalPropertyTypes` form) is accepted too. Nothing runs here: it
  * is not a test file, and the runner never loads it.
  *
- * An older store whose own reference type already had a `name` or
- * `description` of another type does not compile any more: the embedder
- * guide's 26.6.0 migration note asks it to rename that field.
+ * An older store whose own reference type already had a `description` of
+ * another type does not compile any more: the embedder guide's 26.6.0
+ * migration note asks it to rename that field.
  */
 import type {
   IResourceStore,
@@ -90,16 +90,15 @@ class StoreOf26_5_14 implements IResourceStore {
 
 export const olderStore: IResourceStore = new StoreOf26_5_14();
 
-/** An input with no name, as a 26.5.14 caller writes one. */
+/** An input with no description, as a 26.5.14 caller writes one. */
 export const unnamedInput: ResourceInput = { kind: 'transfer', text: 'text' };
 
-/** A reference whose name is present as `undefined`. */
-export const nameUndefined: ResourceReference = {
+/** A reference whose description is present as `undefined`. */
+export const descriptionUndefined: ResourceReference = {
   uri: 'embedder:0',
   kind: 'transfer',
   scope: 'session',
   mime_type: 'text/plain',
   bytes: 4,
-  name: undefined,
   description: undefined,
 };

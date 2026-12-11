@@ -781,16 +781,15 @@ describe('scopes (#474): session, and global where a directory is configured', (
   });
 });
 
-describe('names and descriptions', () => {
-  const named = {
-    name: 'OBJECT_A / PART_B',
-    description: 'the source of a part',
+describe('descriptions', () => {
+  const described = {
+    description: 'OBJECT_A / PART_B: the source of a part',
   } as const;
 
   it('memory: kept, answered by write, read and list', async () => {
     const store = new MemoryResourceStore();
     const ref = written(
-      await store.write(alice, { kind: 'transfer', text: 'abc', ...named }),
+      await store.write(alice, { kind: 'transfer', text: 'abc', ...described }),
     );
     assert.deepEqual(ref, {
       uri: ref.uri,
@@ -798,13 +797,37 @@ describe('names and descriptions', () => {
       scope: 'session',
       mime_type: 'text/plain',
       bytes: 3,
-      ...named,
+      ...described,
     });
     assert.deepEqual(await store.read(alice, ref.uri), { ...ref, text: 'abc' });
     assert.deepEqual(await store.list(alice), [ref]);
   });
 
-  it('memory: an unnamed resource has no name or description key', async () => {
+  it('memory and disk: a name in the input is neither kept nor answered', async () => {
+    const store = standaloneResourceStore({ directory: root });
+    for (const kind of ['transfer', 'checkpoint'] as const) {
+      // An embedder's value, outside the types on purpose.
+      const input: ResourceInput = JSON.parse(
+        JSON.stringify({ kind, text: 'abc', name: 'OBJECT_A', ...described }),
+      );
+      const ref = written(await store.write(alice, input));
+      assert.equal('name' in ref, false, kind);
+      const record = await store.read(alice, ref.uri);
+      assert.ok(record !== undefined);
+      assert.equal('name' in record, false, kind);
+    }
+    for (const listed of await store.list(alice)) {
+      assert.equal('name' in listed, false);
+    }
+    for (const file of await readdir(join(root, 'checkpoints'))) {
+      const onDisk = JSON.parse(
+        await readFile(join(root, 'checkpoints', file), 'utf8'),
+      );
+      assert.equal('name' in onDisk.record, false);
+    }
+  });
+
+  it('memory: an undescribed resource has no description key', async () => {
     const store = new MemoryResourceStore();
     const ref = written(
       await store.write(alice, { kind: 'transfer', text: 'abc' }),
@@ -831,11 +854,14 @@ describe('names and descriptions', () => {
   it('disk: kept in the record, read back by a new store on the same directory', async () => {
     const first = standaloneResourceStore({ directory: root });
     const ref = written(
-      await first.write(alice, { kind: 'checkpoint', text: 'done', ...named }),
+      await first.write(alice, {
+        kind: 'checkpoint',
+        text: 'done',
+        ...described,
+      }),
     );
     assert.equal(ref.scope, 'global');
-    assert.equal(ref.name, named.name);
-    assert.equal(ref.description, named.description);
+    assert.equal(ref.description, described.description);
     const second = standaloneResourceStore({ directory: root });
     assert.deepEqual(await second.read(undefined, ref.uri), {
       ...ref,
@@ -844,13 +870,12 @@ describe('names and descriptions', () => {
     assert.deepEqual(await second.list(bob), [ref]);
   });
 
-  it('disk: a 26.5 record without the fields reads and lists unnamed', async () => {
+  it('disk: a 26.5 record without a description reads and lists undescribed', async () => {
     new FileResourceStore(root);
     await recordFile('scripts', ID, valid());
     const store = standaloneResourceStore({ directory: root });
     const record = await store.read(undefined, URI);
     assert.ok(record !== undefined);
-    assert.equal('name' in record, false);
     assert.equal('description' in record, false);
     const [listed, ...more] = await store.list(undefined);
     assert.deepEqual(more, []);
@@ -864,15 +889,39 @@ describe('names and descriptions', () => {
     ]);
   });
 
-  it('disk: a record whose name is not printable text is not available, and stays', async () => {
+  it('disk: a record an earlier build wrote with a name reads without it', async () => {
+    new FileResourceStore(root);
+    await recordFile('scripts', ID, {
+      ...valid(),
+      name: 'OBJECT_A',
+      ...described,
+    });
+    await recordFile('checkpoints', ID.replace('0', 'f'), {
+      ...valid(),
+      uri: URI.replace('0', 'f'),
+      kind: 'checkpoint',
+      name: 5,
+    });
+    const store = standaloneResourceStore({ directory: root });
+    const record = await store.read(undefined, URI);
+    assert.ok(record !== undefined);
+    assert.equal('name' in record, false);
+    assert.equal(record.description, described.description);
+    const other = await store.read(undefined, URI.replace('0', 'f'));
+    assert.ok(other !== undefined);
+    assert.equal('name' in other, false);
+    assert.equal((await store.list(undefined)).length, 2);
+  });
+
+  it('disk: a record whose description is not printable text is not available, and stays', async () => {
     new FileResourceStore(root);
     const paths = [
-      await recordFile('scripts', ID, { ...valid(), name: 'A\u0001' }),
+      await recordFile('scripts', ID, { ...valid(), description: 'A\u0001' }),
       await recordFile('checkpoints', ID.replace('0', 'f'), {
         ...valid(),
         uri: URI.replace('0', 'f'),
         kind: 'checkpoint',
-        name: 5,
+        description: 5,
       }),
       await recordFile('scripts', ID.replace('1', 'e'), {
         ...valid(),
@@ -890,25 +939,25 @@ describe('names and descriptions', () => {
 
   // The disk store takes no bound below 4 MiB (`resourceMaxBytes`), so the
   // summed bound itself is proved on small data through
-  // `resourceInputProblem` (resourceNames.test.ts); this proves that `bytes`
-  // in a named record stays the text's size, not the sum.
-  it("disk: a named record's bytes header is the text's size, and it reads back", async () => {
+  // `resourceInputProblem` (resourceDescriptions.test.ts); this proves that
+  // `bytes` in a described record stays the text's size, not the sum.
+  it("disk: a described record's bytes header is the text's size, and it reads back", async () => {
     new FileResourceStore(root);
-    await recordFile('scripts', ID, { ...valid(), ...named });
+    await recordFile('scripts', ID, { ...valid(), ...described });
     const store = standaloneResourceStore({ directory: root });
     const record = await store.read(undefined, URI);
     assert.equal(record?.text, 'return 26');
-    assert.equal(record?.name, named.name);
+    assert.equal(record?.description, described.description);
     assert.equal(record?.bytes, Buffer.byteLength('return 26'));
   });
 
-  it('two writes of one name: two URIs, both listed', async () => {
+  it('two writes of one description: two URIs, both listed', async () => {
     const store = new MemoryResourceStore();
     const one = written(
-      await store.write(alice, { kind: 'transfer', text: 'one', ...named }),
+      await store.write(alice, { kind: 'transfer', text: 'one', ...described }),
     );
     const two = written(
-      await store.write(alice, { kind: 'transfer', text: 'two', ...named }),
+      await store.write(alice, { kind: 'transfer', text: 'two', ...described }),
     );
     assert.notEqual(one.uri, two.uri);
     assert.deepEqual(await store.list(alice), [one, two]);

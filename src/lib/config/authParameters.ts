@@ -1282,7 +1282,7 @@ export function parseResourceMaxMb(raw: JsonValue, name: string): number {
 
 /**
  * `--resource-max-mb` / `MCP_RESOURCE_MAX_MB` / YAML `resources.max-mb`: the
- * bound of one resource's text, name and description together, in MiB —
+ * bound of one resource's text and description together, in MiB —
  * at least 4 (the default; the owner's exception lets it be raised, not
  * lowered). In the table of every binary that serves script runs and their
  * resources.
@@ -1297,7 +1297,7 @@ export const RESOURCE_MAX_MB_ROW: Parameter = {
   valueHint: '=<megabytes>',
   default: DEFAULT_RESOURCE_MAX_MB,
   section: 'OPTIONS',
-  help: `The largest text, name and description one resource (WriteResource) may hold together, in megabytes; a larger write is refused. A whole number from ${DEFAULT_RESOURCE_MAX_MB} to ${RESOURCE_MAX_MB_LIMIT}. Default (not given or blank): ${DEFAULT_RESOURCE_MAX_MB}.`,
+  help: `The largest text and description one resource (WriteResource) may hold together, in megabytes; a larger write is refused. A whole number from ${DEFAULT_RESOURCE_MAX_MB} to ${RESOURCE_MAX_MB_LIMIT}. Default (not given or blank): ${DEFAULT_RESOURCE_MAX_MB}.`,
 };
 
 export const SCRIPT_PARALLEL_CALLS_CLI = '--script-parallel-calls';

@@ -34,7 +34,7 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 
 | Tool | Arguments | Answer |
 |---|---|---|
-| `WriteResource` | `text`, optional `kind`, `mime_type`, `scope`, `name` and `description` | `uri`, `name` (when the resource has one), `kind`, `scope` and `bytes` |
+| `WriteResource` | `text`, optional `kind`, `mime_type`, `scope`, `name` and `description` | `uri`, `kind`, `scope` and `bytes` |
 | `WriteScript` (new in 26.5.8) | `script`, optional `name` and `description` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
 | `ReadResource` | `uri` | `uri`, `name` and `description` (when the resource has them), `kind`, `scope`, `mime_type`, `bytes` and the original `text` |
 | `ListResources` (new in 26.5.1) | — | `{ resources: [...] }`: `uri`, `name`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`name` and `description` when it has them) |
@@ -53,8 +53,8 @@ never parses them, and does not require a name to be unique: two writes of one n
 resources with two URIs. They count inside the bound of one resource, with the text (below).
 `ListResources` answers every resource with its name and description; to read one, find its entry
 in the listing and pass its `uri` to `ReadResource` — there is no read by name. Since 26.6.0, `mime_type`
-is not in the listing, and a write's answer carries neither `mime_type` nor the description;
-`ReadResource` answers both.
+is not in the listing, and a write's answer carries neither `mime_type` nor the name nor the
+description; `ReadResource` answers all three, and the listing the name and the description.
 
 A name and a description have no bound of their own beyond the bound of one resource. The
 practical ceiling is one transport frame — about 9 MiB on stdio by default
@@ -62,7 +62,8 @@ practical ceiling is one transport frame — about 9 MiB on stdio by default
 descriptions can make the listing exceed one frame; it is then answered with an error naming both
 sizes instead. Keep
 descriptions short: one line saying what the resource holds. A write's answer stays small whatever
-the description, so a stored resource always returns its URI.
+the name and the description, so a stored resource always returns its URI; read the name and the
+description back from the listing or with `ReadResource`.
 
 **Scopes.** `scope` says what a resource is:
 

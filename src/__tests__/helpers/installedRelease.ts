@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { spawnOptionsForNpm } from './platform';
 import { repositoryRoot } from './repoRoot';
@@ -13,29 +14,26 @@ export const ROOT = repositoryRoot(__dirname);
  * Every package of this repository's release, by directory, in publish order
  * (`scripts/publish-all.sh`): the packed-package inventory. A package another
  * one depends on is packed from this checkout with it, never fetched from the
- * registry — the versions being released are not there yet.
+ * registry — the versions being released are not there yet. The list is
+ * `tools/release-dirs.json`, the one source CI reads too
+ * (`scripts/ci/release-dirs.mjs`), so a package added there is packed, linted
+ * and installed with no edit to a workflow.
  */
-export const RELEASE_DIRS: readonly string[] = [
-  '.',
-  'background-runs-memory',
-  'script-runs',
-  'responsible-rules',
-  'compact-readonly-entries',
-  'compact-modify',
-  'server-runtime',
-  'server',
-  'http',
-  'sse',
-  'compact',
-  'compact-http',
-  'compact-sse',
-  'core-ro',
-  'http-ro',
-  'sse-ro',
-  'compact-ro',
-  'compact-http-ro',
-  'compact-sse-ro',
-];
+export const RELEASE_DIRS: readonly string[] = readReleaseDirs();
+
+function readReleaseDirs(): string[] {
+  const file = join(ROOT, 'tools', 'release-dirs.json');
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  if (!Array.isArray(parsed)) throw new Error(`${file}: not an array`);
+  const entries: readonly unknown[] = parsed;
+  const dirs: string[] = [];
+  for (const entry of entries) {
+    if (typeof entry !== 'string' || entry.length === 0)
+      throw new Error(`${file}: an entry is not a directory name`);
+    dirs.push(entry);
+  }
+  return dirs;
+}
 
 const run = (command: string, args: string[], cwd: string): string =>
   execFileSync(command, args, {

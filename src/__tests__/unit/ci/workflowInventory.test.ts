@@ -1,15 +1,16 @@
 /**
  * The pipelines check every package of the release, and only those.
  *
- * `ci.yml` names the packages by hand in four places: the
- * `npm pack` lists (what the install and the images take from this checkout
- * instead of the registry), the `ours` list of the install step's nested-copy
- * check, and one `lint:check` / `test:check` step per package. A package left
- * out of a pack list is installed from the registry — the version being
- * released is not there yet, or an older one is — and the run stays green;
- * one left out of the step lists is never linted or type-checked. 19.2.0 added
- * `server-runtime` to each by hand, so this test holds them to the inventory
- * the install tests pack (`RELEASE_DIRS`).
+ * The packages of the release are one file, `tools/release-dirs.json`: the
+ * install tests read it (`RELEASE_DIRS`) and `ci.yml` reads it through
+ * `scripts/ci/release-dirs.mjs` for the pack for the images, the
+ * packages' lint and their test type-checks, so a branch that adds a package
+ * edits that file and no workflow. A package left out of the pack would be
+ * installed into the images from the registry — the version being released
+ * is not there yet, or an older one is — and the run stays green; one left
+ * out of the lint or the type-check is never checked. This test holds ci.yml
+ * to reading the file in those three steps, fail-fast, naming no package by
+ * hand.
  *
  * Plain line parsing over the workflow text: no YAML parser in the repository.
  */
@@ -34,17 +35,73 @@ const read = (workflow: string): string[] =>
 
 const sorted = (items: Iterable<string>): string[] => [...items].sort();
 
-/** The directories the `npm pack` lines pack; a bare `npm pack` is the root. */
-function packed(lines: string[]): string[] {
-  const dirs: string[] = [];
-  for (const line of lines) {
-    const words = line.trim().split(/\s+/);
-    if (words[0] !== 'npm' || words[1] !== 'pack') continue;
-    const args = words.slice(2);
-    if (args.length === 0) dirs.push('.');
-    for (const arg of args) dirs.push(arg.replace(/^\.\//, ''));
+/** Every `npm pack` command line of the workflow, trimmed. */
+const packLines = (lines: string[]): string[] =>
+  lines
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('npm pack'));
+
+/**
+ * How a step reads the release packages: under `set -eu`, into a variable,
+ * so a failed read or a failed package fails the step whatever shell runs
+ * it — never as a `for` list, which loops over nothing when the read fails.
+ */
+const FAIL_FAST = 'set -eu';
+const READ_ALL = 'dirs=$(node scripts/ci/release-dirs.mjs)';
+const READ_PACKAGES = 'dirs=$(node scripts/ci/release-dirs.mjs --packages)';
+const READ_TESTED =
+  'dirs=$(node scripts/ci/release-dirs.mjs --tested-packages)';
+
+/** The steps that read the list, each with its exact run block. */
+const LIST_STEPS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['Pack the packages for the images', [FAIL_FAST, READ_ALL, 'npm pack $dirs']],
+  [
+    'Run Biome lint (packages)',
+    [
+      FAIL_FAST,
+      READ_PACKAGES,
+      'for dir in $dirs; do',
+      '  npm --prefix "$dir" run lint:check',
+      'done',
+    ],
+  ],
+  [
+    'Type-check package tests',
+    [
+      FAIL_FAST,
+      READ_TESTED,
+      'for dir in $dirs; do',
+      '  npm --prefix "$dir" run test:check',
+      'done',
+    ],
+  ],
+];
+
+/** The count of leading spaces of a line. */
+const indentOf = (line: string): number =>
+  line.length - line.trimStart().length;
+
+/**
+ * The `run: |` body of a step, as YAML reads it: every line after the key
+ * indented deeper than the key, blank lines included, up to the first
+ * non-blank line that is not; trailing blank lines dropped; dedented by the
+ * block's indent, each line's end trimmed. A blank line inside the block is
+ * an empty string, so a command after it is still read.
+ */
+function runBlock(stepLines: string[]): string[] {
+  const start = stepLines.findIndex((line) => line.trim() === 'run: |');
+  assert.ok(start >= 0);
+  const keyIndent = indentOf(stepLines[start] ?? '');
+  const body: string[] = [];
+  for (const line of stepLines.slice(start + 1)) {
+    if (line.trim() !== '' && indentOf(line) <= keyIndent) break;
+    body.push(line.trimEnd());
   }
-  return dirs;
+  while (body.at(-1) === '') body.pop();
+  const blockIndent = Math.min(
+    ...body.filter((line) => line !== '').map(indentOf),
+  );
+  return body.map((line) => (line === '' ? '' : line.slice(blockIndent)));
 }
 
 /** The directories of `run: npm --prefix <dir> run <script>` steps. */
@@ -68,15 +125,66 @@ function prefixed(lines: string[], script: string): string[] {
 const hasStep = (lines: string[], command: string): boolean =>
   lines.some((line) => line.trim() === `run: ${command}`);
 
+describe('runBlock reads a run block to its YAML end', () => {
+  it('keeps a command after a blank line, and stops at the next step or comment', () => {
+    const lines = [
+      '      - name: Type-check package tests',
+      '        run: |',
+      '          set -eu',
+      '          dirs=$(node scripts/ci/release-dirs.mjs --tested-packages)',
+      '',
+      '          npm run something-else',
+      '    ',
+      '            indented further',
+      '',
+      '      # The next step.',
+      '      - name: Next',
+    ];
+    assert.deepStrictEqual(runBlock(lines), [
+      'set -eu',
+      'dirs=$(node scripts/ci/release-dirs.mjs --tested-packages)',
+      '',
+      'npm run something-else',
+      '',
+      '  indented further',
+    ]);
+  });
+});
+
 for (const file of TESTING) {
   describe(format('%s names every package of the release', file), () => {
     const lines = read(file);
     const packages = RELEASE_DIRS.filter((dir) => dir !== '.');
 
-    it('packs each of them once, the root included', () => {
-      const dirs = packed(lines);
-      assert.deepStrictEqual(sorted(dirs), sorted(RELEASE_DIRS));
-      assert.equal(new Set(dirs).size, dirs.length);
+    it('reads tools/release-dirs.json in each step that needs the packages, fail-fast, and nowhere else', () => {
+      for (const [name, block] of LIST_STEPS) {
+        const stepLines = step(lines, name);
+        assert.deepStrictEqual(runBlock(stepLines), block, name);
+        // The step's own shell or one the workflow sets for every step could
+        // drop `-e`; `set -eu` stands whatever runs it, and neither is there.
+        assert.deepStrictEqual(
+          stepLines.filter((line) => line.trim().startsWith('shell:')),
+          [],
+          name,
+        );
+      }
+      assert.deepStrictEqual(
+        lines.filter((line) => line.trim().startsWith('defaults:')),
+        [],
+      );
+      const reads = lines.filter((line) =>
+        line.includes('scripts/ci/release-dirs.mjs'),
+      );
+      assert.deepStrictEqual(
+        reads
+          .filter((line) => !line.trim().startsWith('#'))
+          .map((line) => line.trim()),
+        [READ_PACKAGES, READ_TESTED, READ_ALL],
+      );
+    });
+
+    it('packs them as tools/release-dirs.json lists them, the root included, and names none by hand', () => {
+      assert.deepStrictEqual(packLines(lines), ['npm pack $dirs']);
     });
 
     it("installs none of the tarballs: that is the install tests' (test:install)", () => {
@@ -96,21 +204,25 @@ for (const file of TESTING) {
         hasStep(lines, 'npm run lint:check -- --diagnostic-level=error'),
         true,
       );
-      assert.deepStrictEqual(
-        sorted(prefixed(lines, 'lint:check')),
-        sorted(packages),
-      );
+      // The packages by the loop (LIST_STEPS); none by a step of its own.
+      assert.deepStrictEqual(prefixed(lines, 'lint:check'), []);
     });
 
-    it('type-checks the tests of each package that has a tsconfig.test.json', () => {
+    it('type-checks the tests of each package that has a tsconfig.test.json, after the build', () => {
       assert.equal(hasStep(lines, 'npm run test:check'), true);
-      const withTests = packages.filter((dir) =>
-        existsSync(join(ROOT, dir, 'tsconfig.test.json')),
+      // The packages by the loop (LIST_STEPS: --tested-packages, which
+      // releaseDirs.test.ts holds to the tsconfig.test.json files); none by
+      // a step of its own.
+      assert.ok(
+        packages.some((dir) =>
+          existsSync(join(ROOT, dir, 'tsconfig.test.json')),
+        ),
       );
-      assert.ok(withTests.length > 0);
-      assert.deepStrictEqual(
-        sorted(prefixed(lines, 'test:check')),
-        sorted(withTests),
+      assert.deepStrictEqual(prefixed(lines, 'test:check'), []);
+      const names = stepNames(jobLines(lines, 'static-checks'));
+      assert.ok(
+        names.indexOf('Build project') <
+          names.indexOf('Type-check package tests'),
       );
     });
   });
@@ -218,33 +330,10 @@ const STATIC_STEPS = [
   'Setup Node.js 22',
   'Install dependencies',
   'Run Biome lint',
-  'Run Biome lint (server)',
-  'Run Biome lint (http)',
-  'Run Biome lint (sse)',
-  'Run Biome lint (compact)',
-  'Run Biome lint (compact-readonly-entries)',
-  'Run Biome lint (compact-modify)',
-  'Run Biome lint (background-runs-memory)',
-  'Run Biome lint (script-runs)',
-  'Run Biome lint (responsible-rules)',
-  'Run Biome lint (server-runtime)',
-  'Run Biome lint (compact-http)',
-  'Run Biome lint (compact-sse)',
-  'Run Biome lint (core-ro)',
-  'Run Biome lint (http-ro)',
-  'Run Biome lint (sse-ro)',
-  'Run Biome lint (compact-ro)',
-  'Run Biome lint (compact-http-ro)',
-  'Run Biome lint (compact-sse-ro)',
+  'Run Biome lint (packages)',
   'Build project',
   'Type-check tests',
-  'Type-check server-runtime tests',
-  'Type-check server tests',
-  'Type-check http tests',
-  'Type-check sse tests',
-  'Type-check background-runs-memory tests',
-  'Type-check script-runs tests',
-  'Type-check responsible-rules tests',
+  'Type-check package tests',
   'Check the sources',
 ];
 

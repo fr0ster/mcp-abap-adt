@@ -15,16 +15,30 @@
  *   An open still pending when the run's cleanup begins is no longer waited
  *   for; its connection is ended on arrival (the run is latched).
  * - **The run's cleanup ends it** (`end`), before the run's sessions end and
- *   its connections are logged off: the debugger's own end — an AMDP stop
- *   waiting for a debuggee goes on at once, then both sides stop: the
- *   listener stopped, a held debuggee released, the breakpoints deleted, and
- *   the listener of every identity a compact `end` left behind. It runs
+ *   its connections are logged off: the debugger's own end, the path of the
+ *   model's `DebugStop` and `dispose()` — an AMDP stop waiting for a
+ *   debuggee goes on at once, then both sides stop: the listener stopped
+ *   (which deletes the key's breakpoints; they are deleted by id only when
+ *   that stop fails), a held debuggee released. Because no call follows a
+ *   run's end, it also stops the listener of every identity a compact `end`
+ *   left behind and releases a debuggee a listen caught and no call
+ *   attached (`DebugSessionOptions.runOwned`). It runs
  *   under the run's cleanup permit (`withCleanupPermit`): where only a
  *   polling connection is left, the control connection the stop needs is
  *   still opened; any other open of the latched run stays refused. What SAP
  *   keeps after a final refusal comes back as notes; what could not be
  *   undone as failures.
- * - **Once the cleanup began, only the cleanup sends**: a debugger request
+ * - **It shares the SAP user's one debugging slot** (the owner's decision,
+ *   2026-12-13, on SAP's measured semantics): breakpoints belong to the SAP
+ *   user (with the request user, in user mode), the listener conflict is
+ *   keyed by the IDE id, and a stopListener is the user's — it ends whoever
+ *   of that user listens. So a run's cleanup can end the listener, and
+ *   delete the breakpoints, of the model or an IDE debugging as the same
+ *   SAP user and request user at the same time, as the model's own stop
+ *   can; the race accepted for the model (2026-10-12) is accepted for runs.
+ *   Isolation is the consumer's: another SAP user, or no parallel
+ *   debugging.
+ * - **From the run's latch on, only the cleanup sends**: a debugger request
  *   a call queued before the stop is refused when its turn comes.
  * - **On the host's shutdown nothing is sent**: as for the model's debugger
  *   and for locks, the process logs off everything at once and SAP frees

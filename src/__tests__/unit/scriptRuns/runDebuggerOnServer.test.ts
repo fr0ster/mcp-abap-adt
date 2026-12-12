@@ -2,8 +2,15 @@
  * The debugger in a script on a server instance (spec "The debugger in a
  * script"), from the MCP client down: the model debugs on the instance's
  * debug session, a script's calls on its run's own. Neither sees the
- * other's handle, and the run's cleanup ends the run's session alone — the
- * model's listener, breakpoints and handle are as they were.
+ * other's handle, and the run's cleanup ends the run's session alone: the
+ * model's session on the server — its handle, its connections, what it
+ * knows armed — is as it was.
+ *
+ * That is the server's state, not SAP's: on a system the two share the SAP
+ * user's one debugging slot (the stopListener is the user's, whoever
+ * listens), so the two fake worlds here say nothing of what the model's
+ * listener on SAP survives. Isolation is the consumer's — another SAP user,
+ * or no parallel debugging.
  *
  * Runs in the unit suite: a real `McpServer` over the SDK's in-memory
  * transport, injected recording connections, the runner's children fakes
@@ -203,8 +210,8 @@ async function answerTo(child: FakeChild, id: number) {
 const stops = (world: World) =>
   world.calls.filter((call) => call === 'stopListener').length;
 
-describe("the model's debug session and a run's are apart", () => {
-  it("a run's debugger is its own: its cleanup ends its session, the model's survives with its handle", async () => {
+describe("the model's debug session and a run's are apart on the server", () => {
+  it("a run's debugger is its own: its cleanup works on its session, the model's keeps its handle and its connections", async () => {
     const s = await stand();
     try {
       // The model starts its own session, on the instance.
@@ -253,7 +260,8 @@ describe("the model's debug session and a run's are apart", () => {
       assert.equal(byModel.isError, true);
       assert.ok(byModel.text.includes('state is not available'));
 
-      // The run ends: its session is cleaned up, the model's untouched.
+      // The run ends: its session is cleaned up; nothing is sent on the
+      // model's connections and its state stays.
       child.done('done');
       const answer = read(await call);
       assert.equal(answer.isError, false, answer.text);

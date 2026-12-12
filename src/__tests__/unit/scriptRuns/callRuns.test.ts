@@ -256,6 +256,20 @@ describe('the runs of one call', () => {
     assert.deepEqual(seen, ['kept session_closed']);
   });
 
+  it('a listener taken off by an earlier one during the stop is not run', () => {
+    const s = stand();
+    const scope = opened(s);
+    const seen: string[] = [];
+    let offLater: () => void = () => {};
+    scope.onStop(() => {
+      seen.push('first');
+      offLater();
+    });
+    offLater = scope.onStop(() => seen.push('later'));
+    scope.stop();
+    assert.deepEqual(seen, ['first']);
+  });
+
   it('a run that ended leaves the scope: its stop visits only the runs still held', async (t) => {
     const s = stand();
     const scope = opened(s);

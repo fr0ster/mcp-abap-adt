@@ -122,6 +122,11 @@ describe('isPrintableResourceText', () => {
     }
   });
 
+  it('U+2800 braille pattern blank: alone it is blank, between letters it is kept', () => {
+    assert.equal(isPrintableResourceText('\u2800'), false);
+    assert.equal(isPrintableResourceText('A\u2800B'), true);
+  });
+
   it('an invisible operator: U+2063 alone is blank, after a letter it is kept', () => {
     assert.equal(isPrintableResourceText('\u2063'), false);
     assert.equal(isPrintableResourceText('A\u2063'), true);

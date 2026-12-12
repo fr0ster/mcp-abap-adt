@@ -6,7 +6,8 @@
  * - the model view: deny plus script-only denied, exact allows kept whole;
  *   beside a script-only list a script-run tool is closed only by an exact
  *   deny or a stated `default-action: deny` (§5.4); a model ceiling, when
- *   given, is the model view by name, whatever the lists say (§5.3);
+ *   given, is the model view by name, whatever the lists say (§5.3): no
+ *   list reaches a ceiling tool;
  * - the script view: deny denied, exact allows and every script-only entry
  *   opening what they name, beating deny.
  * Nothing configured, nothing changes: the same groups in both views.
@@ -27,7 +28,6 @@ import {
 import { NarrowedHandlerGroup } from './NarrowedHandlerGroup.js';
 import {
   offers,
-  ownVerdict,
   type PreparedView,
   prepared,
   underRules,
@@ -48,7 +48,7 @@ export interface ToolAccessOptions {
 /**
  * tiny's model ceiling: the script-run tools (`SCRIPT_RUN_TOOL_NAMES`, so a
  * script-run tool added there joins it) and the resource tools (spec §5.3,
- * the owner's decision 2).
+ * the owner's decision 2). The stdio tiny sets carry it.
  */
 export const SCRIPT_MODEL_CEILING: ReadonlySet<string> = new Set([
   ...SCRIPT_RUN_TOOL_NAMES,
@@ -57,6 +57,17 @@ export const SCRIPT_MODEL_CEILING: ReadonlySet<string> = new Set([
   'WriteResource',
   'WriteScript',
   'DiscardResource',
+]);
+
+/**
+ * tiny's model ceiling on Streamable HTTP: {@link SCRIPT_MODEL_CEILING} and
+ * the long session (`SessionOpen`, `SessionClose`), which a script there
+ * needs to keep its instance. The Streamable HTTP tiny sets carry it.
+ */
+export const SCRIPT_MODEL_CEILING_HTTP: ReadonlySet<string> = new Set([
+  ...SCRIPT_MODEL_CEILING,
+  'SessionOpen',
+  'SessionClose',
 ]);
 
 export interface ToolAccess {
@@ -205,17 +216,15 @@ export function toolAccess(
   });
 
   /**
-   * Whether the ceiling keeps `name`: by name; a tool that takes another's
-   * verdict (RunScripts, HandlerScriptRuns) as its base tool is kept,
-   * unless a deny entry names it and not its base.
+   * Whether the ceiling keeps `name`: by name alone, whatever the lists say
+   * (no list reaches a ceiling tool); a tool that takes another's verdict
+   * (RunScripts, HandlerScriptRuns) is kept where the ceiling names its
+   * base tool.
    */
   function ceilingKeeps(names: ReadonlySet<string>, name: string): boolean {
+    if (names.has(name)) return true;
     const base = accessBaseOf(name);
-    if (base === undefined) return names.has(name);
-    return (
-      (names.has(name) || names.has(base)) &&
-      ownVerdict(model.rules, name, base) !== 'closed'
-    );
+    return base !== undefined && names.has(base);
   }
 
   function forModel(groups: readonly BaseHandlerGroup[]): BaseHandlerGroup[];

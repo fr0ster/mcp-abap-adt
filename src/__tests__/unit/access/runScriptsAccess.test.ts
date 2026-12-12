@@ -2,10 +2,12 @@
  * RunScripts and HandlerScriptRuns in the access decision (RunScripts
  * design, "Access control"): each takes its base tool's verdict —
  * `RunScript`'s, `HandlerScriptRun`'s — whatever produced it (deny, allow,
- * a pattern, the rules beside a script-only list, tiny's model ceiling),
- * unless its own name is listed exactly: an exact deny closes it alone, an
- * exact allow opens it even while the base is closed. A script-only list
- * cannot name either exactly: refused at startup as `RunScript` is.
+ * a pattern, the rules beside a script-only list), unless its own name is
+ * listed exactly: an exact deny closes it alone, an exact allow opens it
+ * even while the base is closed. Under a model ceiling no list reaches a
+ * ceiling tool: a ceiling naming the base keeps both, whatever deny says.
+ * A script-only list cannot name either exactly: refused at startup as
+ * `RunScript` is.
  *
  * Runs in the unit suite; nothing leaves the process.
  */
@@ -229,35 +231,32 @@ for (const { base, alias, prefix, ownPrefix } of PAIRS) {
         assert.equal(SCRIPT_MODEL_CEILING.has(alias), true);
       });
 
-      it('nothing listed, or the base denied: both kept, as the ceiling keeps the base', () => {
-        for (const deny of [[], [base], ['*']]) {
+      it('no list reaches either: nothing, the base, the plural, its own prefix or * denied, both kept', () => {
+        for (const deny of [
+          [],
+          [base],
+          [alias],
+          [ownPrefix],
+          [prefix],
+          ['*'],
+        ]) {
           const access = accessOf({ deny, modelCeiling: SCRIPT_MODEL_CEILING });
           assert.equal(open(access, base), true, `${deny}: ${base}`);
           assert.equal(open(access, alias), true, `${deny}: ${alias}`);
         }
       });
 
-      it(`an exact deny ${alias} hides it there, the base kept`, () => {
-        const access = accessOf({
-          deny: [alias],
-          modelCeiling: SCRIPT_MODEL_CEILING,
-        });
-        assert.equal(open(access, base), true);
-        assert.equal(open(access, alias), false);
-      });
-
-      it(`deny ${ownPrefix} hides ${alias} there, the base kept`, () => {
-        const access = accessOf({
-          deny: [ownPrefix],
-          modelCeiling: SCRIPT_MODEL_CEILING,
-        });
-        assert.equal(open(access, base), true);
-        assert.equal(open(access, alias), false);
-      });
-
       it(`a ceiling naming ${base} alone keeps ${alias} with it`, () => {
         const access = accessOf({ modelCeiling: new Set([base]) });
         assert.equal(open(access, alias), true);
+      });
+
+      it(`an embedder's ceiling naming ${base}: deny ${alias} no longer removes it`, () => {
+        for (const deny of [[alias], [ownPrefix]]) {
+          const access = accessOf({ deny, modelCeiling: new Set([base]) });
+          assert.equal(open(access, base), true, `${deny}: ${base}`);
+          assert.equal(open(access, alias), true, `${deny}: ${alias}`);
+        }
       });
     });
   });

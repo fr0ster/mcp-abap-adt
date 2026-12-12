@@ -237,7 +237,7 @@ them. Each bound is also apart from `parallelCalls`, the tool calls in flight in
 **What happens**
 
 1. Every script is resolved first (`script_uri` read). If one cannot be read, the call is refused whole and
-   nothing starts: the refusal names the item's index and keeps `RunScript`'s reason for that URI.
+   nothing starts: the refusal names the item's index, counted from 0 (`runs[0]` is the first item), and keeps `RunScript`'s reason for that URI.
 2. The call runs up to its bound at once; the rest wait in the call's own queue and start, in input order, as
    the call's scripts end. The call waits only for its own scripts and has no time limit: a script that never
    ends holds its place until the call is cancelled, the session ends or the host shuts down.

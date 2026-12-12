@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`RunScripts` (compact `HandlerScriptRuns`): several scripts in parallel inside one call** (2026-12-12). `runs` is a list of `RunScript`-style items (`script` or `script_uri`, `args`); the call answers once every script has ended, `{ runs: [...] }` in input order, no handles. The scripts take no place of the session's run limit, are not recorded in the host's store, and `GetScriptRun` / `StopScript` do not see them.
-  - An unreadable `script_uri` refuses the call whole, naming the item's index. The call runs up to its bound at once and starts the rest in input order as scripts end.
+  - An unreadable `script_uri` refuses the call whole, naming the item's index, counted from 0 (`runs[0]` is the first item). The call runs up to its bound at once and starts the rest in input order as scripts end.
   - The bound: `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script-runs.parallel` / lib `scriptRunsParallel` on `ScriptRunOwner`; default 16, apart from `parallelCalls`.
   - Cancelling stops every script of the call on stdio and SSE; the exporter path joins the SDK's signal on any transport. On Streamable HTTP the cancellation and `SessionClose` queue behind the call, so only the host's shutdown stops a never-ending call there. A long session is required on Streamable HTTP.
   - Access: it takes `RunScript`'s verdict unless an entry names the plural and not its base (`deny: RunScript` + `allow: RunScripts`).

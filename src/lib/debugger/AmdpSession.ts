@@ -164,6 +164,8 @@ interface OnceAmdp {
    * step or delete has moved since — the cleanup deletes each before the stop.
    */
   suspended: Set<string>;
+  /** Counts the breaks its event reads answered: tells a break that came while a step was being answered. */
+  breaks: number;
 }
 
 const bodyOf = (a: IAdtResponse<string | void>): string =>
@@ -984,6 +986,7 @@ export class AmdpSession<O = HandlerContext> {
         hanaSession,
         stopped: false,
         suspended: new Set(),
+        breaks: 0,
       };
       return {
         value: { mainId, hanaSession },
@@ -1012,8 +1015,10 @@ export class AmdpSession<O = HandlerContext> {
       // moved on or ended.
       for (const event of events) {
         if (!event.debuggeeId) continue;
-        if (event.kind === 'ON_BREAK') once.suspended.add(event.debuggeeId);
-        else once.suspended.delete(event.debuggeeId);
+        if (event.kind === 'ON_BREAK') {
+          once.breaks += 1;
+          once.suspended.add(event.debuggeeId);
+        } else once.suspended.delete(event.debuggeeId);
       }
       return { value: events, raw };
     } finally {
@@ -1057,11 +1062,18 @@ export class AmdpSession<O = HandlerContext> {
     debuggeeId: string,
     step: 'over' | 'continue',
   ): Promise<DebugView<{ requestId: string }>> {
+    let breaksBefore = 0;
     return this.command(
       'step',
-      (once) => once.onCommands.step(once.mainId, debuggeeId, step),
-      // Moving: the next break names it again.
-      (once) => once.suspended.delete(debuggeeId),
+      (once) => {
+        breaksBefore = once.breaks;
+        return once.onCommands.step(once.mainId, debuggeeId, step);
+      },
+      // Moving, and the next break names it again — unless a break already
+      // arrived while the step was answered: then it stands there.
+      (once) => {
+        if (once.breaks === breaksBefore) once.suspended.delete(debuggeeId);
+      },
     );
   }
 

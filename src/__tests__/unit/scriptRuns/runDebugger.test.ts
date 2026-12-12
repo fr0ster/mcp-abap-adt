@@ -111,6 +111,8 @@ function amdpWorld(events: string[]) {
     calls.push(call);
     events.push(`amdp ${call}`);
   };
+  /** What the case holds back: a step's acknowledgment. */
+  const hold: { step: Promise<void> } = { step: Promise.resolve() };
   /** What a request is answered with: its body and headers, once it may be. */
   const answerTo = async (
     method: string,
@@ -133,6 +135,8 @@ function amdpWorld(events: string[]) {
     }
     if (method === 'POST' && parts[1] === 'debuggees') {
       said(`step:${parts[2] ?? ''}:${query}`);
+      // Its acknowledgment, held where the case holds it.
+      await hold.step;
       return { headers: { location: 'Q2' } };
     }
     if (method === 'DELETE' && parts[1] === 'debuggees') {
@@ -178,7 +182,7 @@ function amdpWorld(events: string[]) {
     requestUser: async () => 'SAPUSER01',
     run: async () => ({ ok: true, output: '' }),
   };
-  return { ports, reads, calls, closed, opened: () => opened };
+  return { ports, reads, calls, closed, hold, opened: () => opened };
 }
 
 /** The ABAP fake's ports for a run: every debugger request named in `events` as it is sent. */
@@ -747,15 +751,17 @@ describe("the run's debugger is cleaned up at the run's end", () => {
       state_handle: fresh,
     });
     assert.notEqual((await answered(run.child, 5)).isError, true);
-    // The new session changed nothing on the system; the ended one did.
+    // The new session changed nothing on the system; the ended one armed
+    // breakpoints and never listened: deleted by id, no listener stopped.
     run.child.done(0);
     const answer = await ended(run.started);
     assert.equal(answer.cleanup_failures, undefined);
-    assert.equal(count(d.world.calls, 'stopListener'), 1);
-    before(d.s.events, 'debugger stopListener', 'logoff main1');
+    assert.equal(count(d.world.calls, 'stopListener'), 0);
+    assert.ok(d.world.calls.includes('deleteBreakpoint:ID1'));
+    before(d.s.events, 'debugger deleteBreakpoint', 'logoff main1');
   });
 
-  it('a compact end with no new session: the run still deletes what the end left; a session that armed again stops its listener once', async () => {
+  it('a compact end with no new session: the run still deletes what the end left; a session that armed again deletes each row once', async () => {
     const d = debugStand();
     const run = await running(d);
     run.child.call(1, 'HandlerDebugBreakpoints', {
@@ -772,9 +778,10 @@ describe("the run's debugger is cleaned up at the run's end", () => {
     await answered(run.child, 2);
     run.child.done(0);
     await ended(run.started);
-    assert.equal(count(d.world.calls, 'stopListener'), 1);
+    assert.equal(count(d.world.calls, 'deleteBreakpoint:ID1'), 1);
 
-    // The same identity armed again after the end: one stop covers both.
+    // The same identity armed again after the end: its set replaced the
+    // rows the end left, and each row is deleted once.
     const again = debugStand();
     const second = await running(again);
     for (const id of [1, 3]) {
@@ -794,7 +801,8 @@ describe("the run's debugger is cleaned up at the run's end", () => {
     }
     second.child.done(0);
     await ended(second.started);
-    assert.equal(count(again.world.calls, 'stopListener'), 1);
+    assert.equal(count(again.world.calls, 'deleteBreakpoint:ID1'), 1);
+    assert.equal(count(again.world.calls, 'stopListener'), 0);
   });
 
   it("a compact listen SAP refuses leaves the holder's listener and breakpoints alone: no stop is sent for it", async () => {
@@ -839,7 +847,9 @@ describe("the run's debugger is cleaned up at the run's end", () => {
     assert.equal((await answered(run.child, 2)).isError, true);
     run.child.done(0);
     await ended(run.started);
-    assert.equal(count(d.world.calls, 'stopListener'), 1);
+    // No listener of the run's: its breakpoints by id, the holder's left alone.
+    assert.equal(count(d.world.calls, 'stopListener'), 0);
+    assert.equal(count(d.world.calls, 'deleteBreakpoint:ID1'), 1);
   });
 
   it("the host's shutdown sends nothing for the debugger: only the logoffs", async () => {
@@ -977,16 +987,13 @@ describe("races at the run's end", () => {
     before(d.s.events, 'debugger step', 'logoff main1');
   });
 
-  it('after an arming the stop is owed at once; a catch the woken listen answers is released', async () => {
+  it('after an arming too the cleanup waits for the unanswered listen; its catch is released after the stop', async () => {
     const d = debugStand();
     const { run, answer } = await listenHeld(d, true);
-    d.world.override.stopListener = async () => {
-      d.world.calls.push('stopListener');
-      // The stop wakes the open listen — here with a catch that came first.
-      answer.resolve(LISTEN_CATCH());
-      return okResponse(undefined);
-    };
     void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    await turns(40);
+    assert.equal(count(d.world.calls, 'stopListener'), 0);
+    answer.resolve(LISTEN_CATCH());
     const ended_ = await ended(run.started);
     assert.equal(ended_.cleanup_failures, undefined);
     assert.equal(count(d.world.calls, 'stopListener'), 1);
@@ -1122,14 +1129,13 @@ describe("races at the run's end", () => {
     const ended_ = await ended(run.started);
     assert.equal(ended_.cleanup_failures, undefined);
     assert.equal(armings(), 1, d.world.calls.join(', '));
-    assert.equal(count(d.world.calls, 'stopListener'), 1);
+    assert.equal(count(d.world.calls, 'deleteBreakpoint:ID1'), 1);
   });
 
   it("a cleanup under way when the host's shutdown begins sends nothing more", async () => {
     const d = debugStand();
     const run = await running(d);
-    run.child.call(1, 'HandlerDebugBreakpoints', ARM);
-    await answered(run.child, 1);
+    await listening(d, run.child);
     const held = deferred();
     d.world.override.stopListener = async () => {
       d.world.calls.push('stopListener');
@@ -1145,6 +1151,281 @@ describe("races at the run's end", () => {
     await turns(40);
     // The delete by id that follows a failed stop is not sent any more.
     assert.equal(d.world.calls.length, sent, d.world.calls.join(', '));
+  });
+});
+
+describe('what a run never held it does not end', () => {
+  const ARM = { kind: 'abap', operation: 'setBreakpoints', breakpoints: BP };
+  const deletes = (d: DebugStand) =>
+    d.world.calls.filter((call) => call.startsWith('deleteBreakpoint'));
+
+  it('breakpoints set and nothing listened: the exit deletes them by id and stops no listener', async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugBreakpoints', ARM);
+    await answered(run.child, 1);
+    run.child.done(0);
+    const answer = await ended(run.started);
+    assert.equal(answer.cleanup_failures, undefined);
+    // Whoever listens for that user now is not the run's to stop.
+    assert.equal(count(d.world.calls, 'stopListener'), 0);
+    assert.deepEqual(deletes(d), ['deleteBreakpoint:ID1']);
+    assert.equal(d.world.closed.length, d.world.opened.length);
+    before(d.s.events, 'debugger deleteBreakpoint', 'logoff main1');
+  });
+
+  it('breakpoints set, then a compact end, nothing listened: the exit deletes them by id and stops no listener', async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugBreakpoints', ARM);
+    const handle = handleOf(await answered(run.child, 1));
+    run.child.call(2, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'end',
+      state_handle: handle,
+    });
+    await answered(run.child, 2);
+    run.child.done(0);
+    const answer = await ended(run.started);
+    assert.equal(answer.cleanup_failures, undefined);
+    assert.equal(count(d.world.calls, 'stopListener'), 0);
+    assert.deepEqual(deletes(d), ['deleteBreakpoint:ID1']);
+    assert.equal(d.world.closed.length, d.world.opened.length);
+  });
+
+  it('a listen SAP accepted, then a compact end: the listener it left is stopped at the exit', async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'listen',
+      hold_seconds: 1,
+    });
+    await until(() => d.world.polls.length === 1);
+    d.world.polls[0]?.resolve(LISTEN_NOTHING());
+    const handle = handleOf(await answered(run.child, 1));
+    run.child.call(2, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'end',
+      state_handle: handle,
+    });
+    await answered(run.child, 2);
+    assert.equal(count(d.world.calls, 'stopListener'), 0);
+    run.child.done(0);
+    await ended(run.started);
+    assert.equal(count(d.world.calls, 'stopListener'), 1);
+  });
+
+  it('a catch a listen delivered just before the stop is attached and released by the cleanup', async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'listen',
+      hold_seconds: 60,
+    });
+    await until(() => d.world.polls.length === 1);
+    d.world.polls[0]?.resolve(LISTEN_CATCH());
+    assert.notEqual((await answered(run.child, 1)).isError, true);
+    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    const answer = await ended(run.started);
+    assert.equal(answer.cleanup_failures, undefined);
+    const stopAt = d.world.calls.indexOf('stopListener');
+    const attachAt = d.world.calls.findIndex((c) => c.startsWith('attach:'));
+    assert.ok(stopAt >= 0 && attachAt > stopAt, d.world.calls.join(', '));
+    assert.ok(
+      d.world.calls.some((c) => c.startsWith('step:stepContinue')),
+      d.world.calls.join(', '),
+    );
+    assert.equal(d.world.closed.length, d.world.opened.length);
+  });
+
+  it('a catch the script attached itself is not attached again; one SAP let go meanwhile is no failure', async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'listen',
+      hold_seconds: 60,
+    });
+    await until(() => d.world.polls.length === 1);
+    d.world.polls[0]?.resolve(LISTEN_CATCH());
+    const caught = await answered(run.child, 1);
+    const handle = handleOf(caught);
+    const debuggee = documentOf(caught).debuggee_id;
+    assert.ok(typeof debuggee === 'string');
+    run.child.call(2, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'attach',
+      debuggee_id: debuggee,
+      state_handle: handle,
+    });
+    assert.notEqual((await answered(run.child, 2)).isError, true);
+    run.child.done(0);
+    await ended(run.started);
+    assert.equal(
+      d.world.calls.filter((c) => c.startsWith('attach:')).length,
+      1,
+      d.world.calls.join(', '),
+    );
+
+    // Not attached by the script, and gone by the time the run ends.
+    const gone = debugStand();
+    const second = await running(gone);
+    second.child.call(1, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'listen',
+      hold_seconds: 60,
+    });
+    await until(() => gone.world.polls.length === 1);
+    gone.world.polls[0]?.resolve(LISTEN_CATCH());
+    await answered(second.child, 1);
+    gone.world.attachAnswers.push(async () =>
+      refusedResponse('the debuggee is not waiting any more'),
+    );
+    second.child.done(0);
+    const answer = await ended(second.started);
+    assert.equal(answer.cleanup_failures, undefined);
+  });
+
+  it("two listens at once, the first refused and the second accepted: the second's listener is still stopped", async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'checkListener',
+    });
+    const handle = handleOf(await answered(run.child, 1));
+    const answers: Array<ReturnType<typeof deferred<unknown>>> = [];
+    d.world.override.listen = () => {
+      const answer = deferred<unknown>();
+      answers.push(answer);
+      return answer.promise;
+    };
+    for (const [id, session] of [
+      [2, 0],
+      [3, 1],
+    ] as const) {
+      run.child.call(
+        id,
+        'HandlerDebugSession',
+        {
+          kind: 'abap',
+          operation: 'listen',
+          hold_seconds: 60,
+          state_handle: handle,
+        },
+        [],
+        session,
+      );
+      await until(() => answers.length === id - 1);
+    }
+    answers[0]?.resolve(CONFLICT_409());
+    assert.equal((await answered(run.child, 2)).isError, true);
+    void d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    await turns(40);
+    assert.equal(count(d.world.calls, 'stopListener'), 0);
+    answers[1]?.resolve(LISTEN_NOTHING());
+    await ended(run.started);
+    assert.equal(count(d.world.calls, 'stopListener'), 1);
+  });
+
+  it('a compact AMDP break that arrives before the acknowledgment of the step before it is still deleted', async () => {
+    const d = debugStand();
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'start',
+    });
+    const handle = handleOf(await answered(run.child, 1));
+    run.child.call(2, 'HandlerDebugSession', {
+      kind: 'amdp',
+      operation: 'getEvents',
+      state_handle: handle,
+    });
+    await until(() => d.amdp.reads.length === 1);
+    d.amdp.reads[0]?.resolve(AMDP_BREAK);
+    await answered(run.child, 2);
+    // The next event read is out, then the step, its acknowledgment held;
+    // the read answers the next break first.
+    run.child.call(
+      3,
+      'HandlerDebugSession',
+      { kind: 'amdp', operation: 'getEvents', state_handle: handle },
+      [],
+      1,
+    );
+    await until(() => d.amdp.reads.length === 2);
+    const acknowledged = deferred();
+    d.amdp.hold.step = acknowledged.promise;
+    run.child.call(4, 'HandlerDebugStep', {
+      kind: 'amdp',
+      operation: 'stepContinue',
+      debuggee_id: 'D1',
+      state_handle: handle,
+    });
+    await until(() => d.amdp.calls.some((call) => call.startsWith('step:D1')));
+    d.amdp.reads[1]?.resolve(AMDP_BREAK);
+    await answered(run.child, 3);
+    acknowledged.resolve();
+    await answered(run.child, 4);
+    run.child.done(0);
+    await ended(run.started);
+    assert.ok(
+      d.amdp.calls.indexOf('delete:D1') >= 0 &&
+        d.amdp.calls.indexOf('delete:D1') < d.amdp.calls.indexOf('stop'),
+      d.amdp.calls.join(', '),
+    );
+  });
+
+  it("from the run's latch on no queued debugger work is sent, while the run still joins its sub-run", async () => {
+    const d = debugStand({
+      entries: [...scriptRunEntries('all')],
+      scriptNestingDepth: 1,
+      parallelCalls: 3,
+    });
+    const run = await running(d);
+    run.child.call(1, 'HandlerDebugBreakpoints', ARM);
+    const handle = handleOf(await answered(run.child, 1));
+    const held = deferred();
+    d.world.override.checkListener = async () => {
+      d.world.calls.push('checkListener');
+      await held.promise;
+      return okResponse(undefined);
+    };
+    run.child.call(2, 'HandlerDebugSession', {
+      kind: 'abap',
+      operation: 'checkListener',
+      state_handle: handle,
+    });
+    await until(() => d.world.calls.includes('checkListener'));
+    // Queued behind it, on the run's other session.
+    run.child.call(
+      3,
+      'HandlerDebugBreakpoints',
+      { ...ARM, state_handle: handle },
+      [],
+      1,
+    );
+    await until(() => d.s.opened.length === 2);
+    await turns(40);
+    const armings = () =>
+      d.world.calls.filter((call) => call.startsWith('setBreakpoints')).length;
+    assert.equal(armings(), 1);
+    // A sub-run whose process takes a while to end keeps the run joining.
+    run.child.call(4, 'RunScript', { script: 'sub' }, [], 2);
+    await until(() => d.s.runner.children.length === 2);
+    const sub = d.s.runner.children[1];
+    assert.ok(sub !== undefined);
+    sub.ready();
+    await until(() => sub.sent.some((sent) => sent.type === 'start'));
+    sub.windowsKill = true;
+    // Stopped, and the held request answered in the same tick: the queued
+    // arming's turn comes before the run's cleanup reaches its debugger.
+    const stopping = d.s.owner.stop(run.started.handle, d.s.runs, 'stop');
+    held.resolve();
+    await stopping;
+    assert.equal(armings(), 1, d.world.calls.join(', '));
   });
 });
 

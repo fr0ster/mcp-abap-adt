@@ -86,6 +86,8 @@ class DebuggingServer extends BaseMcpServer {
     private readonly model: World,
     private readonly runs: World,
     private readonly policy?: BreakpointConflict,
+    /** What the instance's own debugger resolved (a header of a model's request). */
+    private readonly modelPolicy?: BreakpointConflict,
   ) {
     super({
       name: 'script-runs-debugger',
@@ -100,11 +102,10 @@ class DebuggingServer extends BaseMcpServer {
 
   protected override debuggerFor(): DebuggerInstance {
     if (this.own === undefined) {
+      const own = this.modelPolicy ?? this.policy;
       this.own = createDebuggerInstance(resolveDebuggerIds(), {
         ports: portsOf(this.model),
-        ...(this.policy !== undefined
-          ? { breakpointConflict: this.policy }
-          : {}),
+        ...(own !== undefined ? { breakpointConflict: own } : {}),
       });
       this.state.attach(this.own);
     }
@@ -132,6 +133,7 @@ async function stand(
   set: ToolSet = fullToolSet,
   denied: readonly string[] = [],
   policy?: BreakpointConflict,
+  modelPolicy?: BreakpointConflict,
 ) {
   const events: string[] = [];
   const runner = fakeRunner(events);
@@ -157,6 +159,7 @@ async function stand(
     model,
     runs,
     policy,
+    modelPolicy,
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'debugging', version: '1.0.0' });
@@ -361,4 +364,41 @@ describe("the model's debug session and a run's are apart", () => {
       }
     });
   }
+
+  it("a policy the model's debugger resolved for an earlier request is not the run's: the host's stated one is", async () => {
+    const s = await stand(fullToolSet, [], 'refuse-if-held', 'replace');
+    try {
+      // The model's debugger exists, made under another policy.
+      const starting = s.client.callTool({
+        name: 'DebugStartListener',
+        arguments: { breakpoints: [{ statement: 'WRITE' }] },
+      });
+      await until(() => s.model.polls.length === 1);
+      s.model.polls[0]?.resolve(LISTEN_NOTHING());
+      await starting;
+      const call = s.client.callTool({
+        name: 'RunScript',
+        arguments: { script: 'debug' },
+      });
+      await until(() => s.runner.children.length === 1);
+      const child = s.runner.children[0];
+      assert.ok(child !== undefined);
+      child.ready();
+      await until(() => child.sent.some((sent) => sent.type === 'start'));
+      child.call(1, 'DebugTakeOverListener', {
+        breakpoints: [{ statement: 'WRITE' }],
+      });
+      await until(() => s.runs.polls.length === 1);
+      s.runs.polls[0]?.resolve(LISTEN_NOTHING());
+      await answerTo(child, 1);
+      assert.ok(
+        s.runs.calls.includes('checkListener'),
+        s.runs.calls.join(', '),
+      );
+      child.done('done');
+      await call;
+    } finally {
+      await s.client.close();
+    }
+  });
 });

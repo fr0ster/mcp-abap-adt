@@ -1248,24 +1248,11 @@ export abstract class BaseMcpServer extends McpServer {
    * where the request scope states none. The instance's debugger
    * (`debuggerFor()`) and each script run's own are made with it — an
    * embedder states its policy here, so a script's debugging follows it as
-   * the model's does.
+   * the model's does. A run reads only this (and its own request scope):
+   * never what the instance's debugger resolved for a request before.
    */
   protected debuggerOptions(): { breakpointConflict?: BreakpointConflict } {
     return {};
-  }
-
-  /**
-   * The breakpoint-conflict policy a script run's debugger follows: that of
-   * the instance's debugger once a call took it (an embedder's
-   * `debuggerFor()` may have stated one there), else what
-   * `debuggerOptions()` states. The instance's debugger is not made for
-   * this: a run that never debugs creates nothing on the instance.
-   */
-  private debuggerPolicy(): BreakpointConflict | undefined {
-    return (
-      this.takenDebugger?.abap.breakpointConflict ??
-      this.debuggerOptions().breakpointConflict
-    );
   }
 
   /** The context's `debugger`: `debuggerFor()`, kept for a session close to read. */
@@ -3863,7 +3850,9 @@ export abstract class BaseMcpServer extends McpServer {
       const key = this.callSessionKey();
       const tools = new Map(this.scriptSiteTools ?? this.siteTools);
       // The host's breakpoint-conflict policy is the run's debugger's too.
-      const debuggerPolicy = this.debuggerPolicy();
+      // What the host states (`debuggerOptions()`), never what the
+      // instance's debugger resolved for an earlier request of the model's.
+      const debuggerPolicy = this.debuggerOptions().breakpointConflict;
       const snapshot: ScriptRunSnapshot = {
         tools,
         ...(debuggerPolicy !== undefined

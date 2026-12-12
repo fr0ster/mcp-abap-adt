@@ -224,18 +224,21 @@ export interface DebugSessionOptions {
    * nothing of the run on the system — and nothing of anyone else's ended.
    * Absent (the model's session): none of this applies.
    *
+   * - It ends no listener it never held: where none of its listens was
+   *   accepted, its cleanup deletes the breakpoints it armed by id and sends
+   *   no stopListener — that would end whoever listens for the user now.
+   *   (The model's stop sends the stopListener for an arming, as before.)
    * - What a compact `end` leaves on the system — the identity's
-   *   breakpoints, a listener — is kept on record (`endedLeft`), outside the
-   *   state the session holds, and the next cleanup stops that identity's
-   *   listener, which deletes them; a `stopListener` the script sent itself
-   *   leaves nothing owed. (The model's `end` forgets them, and they stay
-   *   until a stopListener of that user.)
-   * - A cleanup that finds a one-request listen unanswered which alone owes
-   *   the stopListener (`listenMark`) waits for its answer before it sends
-   *   anything: refused, it owes none. (The model's stop sends the
-   *   stopListener at once, which is what ends its open listen.)
-   * - A catch a one-request listen answers during the cleanup is attached
-   *   and released.
+   *   breakpoints, a listener where one of its listens was accepted — is
+   *   kept on record (`endedLeft`), outside the state the session holds,
+   *   and the next cleanup removes it: the listener stopped, else the
+   *   breakpoints deleted by id; a `stopListener` the script sent itself
+   *   leaves nothing owed. (The model's `end` forgets them.)
+   * - Its cleanup waits for every one-request listen still unanswered
+   *   before it decides: refused, a listen owes nothing. (The model's stop
+   *   sends the stopListener at once, which is what ends its open listen.)
+   * - A catch a one-request listen answered and no call attached is
+   *   attached and released by the cleanup.
    */
   runOwned?: boolean;
 }
@@ -317,6 +320,14 @@ type ReleaseOutcome =
   | { kind: 'released' }
   | { kind: 'spent'; note?: DebugFailure }
   | { kind: 'failed'; failure: DebugFailure };
+
+/** One one-request listen in flight. */
+interface OnceListen {
+  /** Its answer, a throw read as a failure, after the session read it. */
+  readonly answered: Promise<IAdtResponse<string>>;
+  /** Taken over by a stop or an end: its answer changes nothing any more. */
+  superseded: boolean;
+}
 
 interface Listener {
   connection: IAbapConnection;
@@ -590,21 +601,33 @@ export class DebugSession<O = HandlerContext> {
   private readonly runOwned: boolean;
   /**
    * What each compact `end` left on the system, by identity: the breakpoints
-   * known placed then. No state of the session — `holdsState()` and a new
-   * start do not read it —; the cleanup stops each identity's listener.
+   * known placed then, and whether a listener of ours may stand. No state of
+   * the session — `holdsState()` and a new start do not read it —; the
+   * cleanup stops the listener, or deletes the breakpoints by id.
    */
   private readonly endedLeft = new Map<
     string,
-    { identity: IDebuggerIdentity; placed: BreakpointReading[] }
+    {
+      identity: IDebuggerIdentity;
+      placed: BreakpointReading[];
+      listener: boolean;
+    }
   >();
   /**
-   * The one-request listen whose `changed` is its own, on every session
-   * (the owner's decision, 2026-12-13, the model's compact debugger too).
-   * A listen SAP refuses (another debugger holds the user, or the user is
-   * refused) started no listener, so it gives back what it took
-   * (`settleListen`). Dropped by anything else that sets `changed`.
+   * A listener of ours may stand at the system: a listen was answered ok, or
+   * failed in a way that leaves it unknown. Only a stopListener ends it. A
+   * listen SAP refused (another debugger holds the user's debugging, or the
+   * user is refused) started none and sets nothing — on every session (the
+   * owner's decision, 2026-12-13, the model's compact debugger too).
    */
-  private listenMark?: object | undefined;
+  private listenerOwed = false;
+  /** The one-request listens sent and not yet answered, each with its answer once read. */
+  private readonly listens = new Set<OnceListen>();
+  /**
+   * A run's session: the debuggees its one-request listens answered and no
+   * call attached since.
+   */
+  private readonly onceCaught = new Map<string, DebuggeeReading>();
   /** The identity of this debug session: fixed by a start, kept until a cleanup succeeded completely. */
   protected fixed?: IDebuggerIdentity | undefined;
   /** True once something that changes the system was sent: the cleanup owes a stopListener. */
@@ -819,7 +842,7 @@ export class DebugSession<O = HandlerContext> {
     const earlier = new Set(this.requested.map((r) => r.clientId));
     const sent = mergeDefinitions(this.requested, added, () => this.nextTag());
     const changedBefore = this.changed;
-    this.owes();
+    this.changed = true;
     const answer = await withAdtHeaders(
       this.headersContext(),
       'debugger.setBreakpoints',
@@ -847,6 +870,7 @@ export class DebugSession<O = HandlerContext> {
       );
     }
     const raw = bodyOf(answer);
+    this.replacedEnded(identity);
     const pairing = pairRows(sent, earlier, readBreakpoints(raw));
     this.armed.clear();
     for (const row of pairing.placed) this.armed.set(row.id, row);
@@ -900,34 +924,52 @@ export class DebugSession<O = HandlerContext> {
       this.requested = this.requested.filter((r) => r.clientId !== tag);
   }
 
-  /**
-   * Something that changes the system is sent: the cleanup owes a
-   * stopListener, whatever a one-request listen in flight answers.
-   */
-  private owes(): void {
-    this.changed = true;
-    this.listenMark = undefined;
+  /** Whether SAP refused a listen: another debugger holds the user's debugging, or the user is refused. */
+  private refusedListen(answer: IAdtResponse<string | void>): boolean {
+    if (answer.ok || isFromThrow(answer.getError())) return false;
+    return (
+      readListenerConflict(answer.getError()) !== undefined ||
+      refusesUser(answer)
+    );
   }
 
   /**
-   * A one-request listen answered, read once (by the listen's own call, or
-   * by a run's cleanup that waited for it): refused by SAP — another
-   * debugger holds the user's debugging, or the user is refused — no
-   * listener of ours started, so the stopListener the listen took is given
-   * back (sent, it would end the holder's listener and delete its
-   * breakpoints). What an arming owes — before it, or while it was open —
-   * stays owed (`owes` dropped the mark). Any other failure leaves the
-   * system unknown, and the stopListener owed.
+   * A one-request listen answered, read once, before whoever waits for it:
+   * accepted — or failed in a way that leaves the system unknown — a
+   * listener of ours may stand; refused by SAP, none started, and nothing
+   * is owed for it (a stopListener would end the holder's listener and
+   * delete its breakpoints). A run's session remembers a catch until a call
+   * attaches it.
    */
-  private settleListen(mark: object, answer: IAdtResponse<string>): void {
-    if (this.listenMark !== mark) return;
-    this.listenMark = undefined;
-    if (answer.ok || isFromThrow(answer.getError())) return;
-    if (
-      readListenerConflict(answer.getError()) !== undefined ||
-      refusesUser(answer)
-    )
-      this.changed = false;
+  private listenAnswered(
+    listen: OnceListen,
+    answer: IAdtResponse<string>,
+  ): void {
+    this.listens.delete(listen);
+    if (listen.superseded || this.refusedListen(answer)) return;
+    this.listenerOwed = true;
+    if (!this.runOwned || !answer.ok) return;
+    const caught = readDebuggee(bodyOf(answer));
+    if (caught && !caught.attachImpossible)
+      this.onceCaught.set(caught.debuggeeId, caught);
+  }
+
+  /**
+   * The identity's breakpoint set was replaced: the rows an earlier end left
+   * under it are gone from the system, and nothing deletes them by id.
+   */
+  private replacedEnded(identity: IDebuggerIdentity): void {
+    const key = identityKey(identity);
+    const left = this.endedLeft.get(key);
+    if (left === undefined) return;
+    if (left.listener) this.endedLeft.set(key, { ...left, placed: [] });
+    else this.endedLeft.delete(key);
+  }
+
+  /** The listens in flight are taken over: their answers change nothing any more. */
+  private supersedeListens(): void {
+    for (const listen of this.listens) listen.superseded = true;
+    this.listens.clear();
   }
 
   /** Both lists empty: nothing of ours is left armed under the key. */
@@ -1077,8 +1119,13 @@ export class DebugSession<O = HandlerContext> {
         }
         // The arming changed the system already, so any other failed listen
         // takes the cleanup after a change.
-        if (!first.ok) throw listenerError(first, 'listen');
+        if (!first.ok) {
+          // Unknown unless SAP refused it: a listener of ours may stand.
+          if (!this.refusedListen(first)) this.listenerOwed = true;
+          throw listenerError(first, 'listen');
+        }
         this.changed = true;
+        this.listenerOwed = true;
         const caught = readDebuggee(bodyOf(first));
         if (caught) await this.attachTo(caught, bodyOf(first), generation);
         if (!this.current && this.owns(listener, generation))
@@ -1343,6 +1390,8 @@ export class DebugSession<O = HandlerContext> {
   private async releaseCaught(
     debuggee: DebuggeeReading,
     failures: DebugFailure[],
+    /** A refused attach is no failure: the system may have let it go already. */
+    mayBeGone = false,
   ): Promise<void> {
     if (debuggee.attachImpossible) return; // the system decided: it runs on by itself
     const what = `a debuggee caught during the stop (${debuggee.debuggeeId})`;
@@ -1358,8 +1407,9 @@ export class DebugSession<O = HandlerContext> {
           debuggee.instance ? { server: debuggee.instance } : {},
         )
         .catch(asFailure);
-      if (!attached.ok) failures.push(failedEntry(attached, `attach ${what}`));
-      else {
+      if (!attached.ok) {
+        if (!mayBeGone) failures.push(failedEntry(attached, `attach ${what}`));
+      } else {
         const outcome = await this.release(dbg, what);
         if (outcome.kind === 'spent') {
           this.dropSpent(connection, outcome);
@@ -1873,7 +1923,7 @@ export class DebugSession<O = HandlerContext> {
       refuseConditionOffLine(list);
       const identity = await this.onceIdentity(options);
       const dbg = await this.onceControl(this.mode);
-      this.owes();
+      this.changed = true;
       const answer = await withAdtHeaders(
         this.headersContext(),
         'debugger.setBreakpoints',
@@ -1886,6 +1936,7 @@ export class DebugSession<O = HandlerContext> {
           'set breakpoints',
         );
       const rows = readBreakpoints(bodyOf(answer));
+      this.replacedEnded(identity);
       this.armed.clear();
       for (const row of rows) if (row.id) this.armed.set(row.id, row);
       return { value: rows, raw: bodyOf(answer) };
@@ -1901,7 +1952,7 @@ export class DebugSession<O = HandlerContext> {
       refuseConditionOffLine(sync.breakpoints);
       const identity = await this.onceIdentity(options);
       const dbg = await this.onceControl(this.mode);
-      this.owes();
+      this.changed = true;
       const answer = await withAdtHeaders(
         this.headersContext(),
         'debugger.syncBreakpoints',
@@ -1914,7 +1965,10 @@ export class DebugSession<O = HandlerContext> {
           'sync breakpoints',
         );
       const rows = readBreakpoints(bodyOf(answer));
-      if (sync.scope === 'full') this.armed.clear();
+      if (sync.scope === 'full') {
+        this.replacedEnded(identity);
+        this.armed.clear();
+      }
       for (const row of rows) if (row.id) this.armed.set(row.id, row);
       return { value: rows, raw: bodyOf(answer) };
     });
@@ -1959,6 +2013,7 @@ export class DebugSession<O = HandlerContext> {
         );
       this.forgetAll();
       this.changed = false;
+      this.listenerOwed = false;
       // Stopped by the script itself: what an earlier end left under this
       // identity went with it, and no cleanup stops it again.
       this.endedLeft.delete(identityKey(identity));
@@ -1976,17 +2031,12 @@ export class DebugSession<O = HandlerContext> {
     holdSeconds: number,
     conflict: IDebuggerListenerConflict,
   ): Promise<DebugView<DebuggeeReading | { caught: false }>> {
-    const { identity, dbg, listener, mark } = await this.mutate(async () => {
+    const { identity, dbg, listener } = await this.mutate(async () => {
       const identity = await this.onceIdentity(options);
       if (!this.onceListener)
         this.onceListener = { connection: await this.open() };
-      // The stopListener this listen owes, unless one was owed already.
-      const mark = this.changed ? undefined : {};
-      if (mark !== undefined) this.listenMark = mark;
-      this.changed = true;
       return {
         identity,
-        mark,
         listener: this.onceListener,
         dbg: this.ports.abapDebugger(this.onceListener.connection, conflict),
       };
@@ -1994,14 +2044,21 @@ export class DebugSession<O = HandlerContext> {
     let open: Promise<IAdtResponse<string>> | undefined;
     try {
       const sent = dbg.listen(identity, { holdSeconds });
-      open = sent.catch(asFailure);
+      // Read by the session first (`listenAnswered`), then by this call and
+      // by a cleanup that waits for it.
+      const listen: OnceListen = {
+        superseded: false,
+        answered: sent.catch(asFailure).then((answer) => {
+          this.listenAnswered(listen, answer);
+          return answer;
+        }),
+      };
+      this.listens.add(listen);
+      open = listen.answered;
       listener.open = open;
+      await listen.answered;
       const answer = await sent;
-      if (!answer.ok) {
-        if (mark !== undefined) this.settleListen(mark, answer);
-        throw listenerError(answer, 'listen');
-      }
-      if (mark !== undefined) this.settleListen(mark, answer);
+      if (!answer.ok) throw listenerError(answer, 'listen');
       const caught = readDebuggee(bodyOf(answer));
       return { value: caught ?? { caught: false }, raw: bodyOf(answer) };
     } finally {
@@ -2042,6 +2099,7 @@ export class DebugSession<O = HandlerContext> {
           'attach',
         );
       const attach = readAttach(bodyOf(answer));
+      this.onceCaught.delete(debuggeeId);
       this.current = {
         connection,
         debugger: dbg,
@@ -2227,15 +2285,30 @@ export class DebugSession<O = HandlerContext> {
       for (const connection of [...this.unclosed])
         await close(connection, 'a connection');
       // A run's session keeps on record what this end leaves on the system:
-      // the identity's breakpoints, a listener.
-      if (this.runOwned && this.fixed && (this.changed || this.armed.size > 0))
-        this.endedLeft.set(identityKey(this.fixed), {
+      // the identity's breakpoints, and a listener where a listen of ours
+      // was accepted (or is still unanswered).
+      const leftListening = this.listenerOwed || this.listens.size > 0;
+      if (
+        this.runOwned &&
+        this.fixed &&
+        (leftListening || this.changed || this.armed.size > 0)
+      ) {
+        const key = identityKey(this.fixed);
+        const before = this.endedLeft.get(key);
+        const placed = new Map<string, BreakpointReading>();
+        for (const row of [...(before?.placed ?? []), ...this.armed.values()])
+          if (row.id) placed.set(row.id, row);
+        this.endedLeft.set(key, {
           identity: this.fixed,
-          placed: this.listBreakpoints(),
+          placed: [...placed.values()],
+          listener: leftListening || before?.listener === true,
         });
+      }
       this.forgetAll();
       this.changed = false;
-      this.listenMark = undefined;
+      this.listenerOwed = false;
+      this.supersedeListens();
+      this.onceCaught.clear();
       this.fixed = undefined;
       this.preferences = {};
       this.effective = undefined;
@@ -2467,19 +2540,15 @@ export class DebugSession<O = HandlerContext> {
        * could stop at it again — in a loop, at once — so no held debuggee is
        * released: each stays held, a failure in fixed words, for the next stop.
        */
-      // The one-request listen open now: its answer, awaited at most once.
-      const onceOpen = this.onceListener?.open;
-      let onceAnswer: IAdtResponse<string> | undefined;
-      // A run's listen that alone owes the stop and is not answered yet:
-      // nothing is sent before SAP answers it — refused, it owes no stop,
-      // and a stop sent now would end the holder's listener. SAP answers a
-      // refusal at once, and a listen it accepted at its catch or when its
-      // hold ends.
-      const waited = this.runOwned ? this.listenMark : undefined;
-      if (waited !== undefined && onceOpen) {
-        onceAnswer = await onceOpen;
-        this.settleListen(waited, onceAnswer);
-      }
+      // A run's session decides nothing before SAP answered every
+      // one-request listen still open: refused, a listen owes no stop, and a
+      // stop sent now would end the holder's listener. SAP answers a refusal
+      // at once, and a listen it accepted at its catch or when its hold ends.
+      const openListens = [...this.listens];
+      /** The catches a listen answered before this cleanup began. */
+      const caughtBefore = new Set(this.onceCaught.keys());
+      if (this.runOwned)
+        for (const listen of openListens) await listen.answered;
       let breakpointsMayStay = false;
       const keptHeld = (step: string): boolean => {
         if (!breakpointsMayStay) return false;
@@ -2489,7 +2558,16 @@ export class DebugSession<O = HandlerContext> {
       // 1. The listener is stopped, and the key's breakpoints with it — first,
       // so a debuggee let go below runs to its end: a continue from a
       // breakpoint in a loop would stop there again while it is armed.
-      if (this.changed && !skipped('stop listener')) {
+      // Whether the stopListener is owed. A run's session: only for a
+      // listener of its own. The model's: for anything it changed, and for a
+      // listen still open (the stop is what ends it).
+      const stopOwed = this.runOwned
+        ? this.listenerOwed
+        : this.changed || this.listenerOwed || openListens.length > 0;
+      // Taken over by this cleanup: a listen the stop ends answers empty,
+      // and that answer says nothing of a listener any more.
+      for (const listen of openListens) listen.superseded = true;
+      if (stopOwed && !skipped('stop listener')) {
         const identity = this.requireIdentity();
         const control = await this.controlDebugger();
         const listener = this.listener;
@@ -2506,6 +2584,7 @@ export class DebugSession<O = HandlerContext> {
           // must not send it again — under user mode it would end a listener another
           // IDE of the same user started in between.
           this.changed = false;
+          this.listenerOwed = false;
           // Measured on premise (2026-10-12): a poll sent just before the stop (the loop
           // polls again at once after a run ends) can reach the system after the
           // stopListener; nothing then wakes it, and it holds its full hold. So while
@@ -2544,6 +2623,7 @@ export class DebugSession<O = HandlerContext> {
           this.endedLeft.delete(identityKey(identity));
           // Final: no later stop retries it.
           this.changed = false;
+          this.listenerOwed = false;
           // Unlike after a stopListener that succeeded, the system's listener was not
           // stopped, so nothing wakes an open poll: the wait for its answer can last
           // the poll's full hold — the system's clock, not ours.
@@ -2561,15 +2641,33 @@ export class DebugSession<O = HandlerContext> {
           }
           breakpointsMayStay = this.armed.size > 0;
         }
-      } else if (this.listener && !this.changed) {
-        // Nothing was sent that changes the system: a listener here only closes.
-        const listener = this.listener;
-        this.listener = undefined;
-        await this.closeOrKeep(
-          listener.connection,
-          "the listener's connection",
-          failures,
-        );
+      } else if (!stopOwed) {
+        if (this.listener) {
+          // Nothing was sent that changes the system: a listener here only closes.
+          const listener = this.listener;
+          this.listener = undefined;
+          await this.closeOrKeep(
+            listener.connection,
+            "the listener's connection",
+            failures,
+          );
+        }
+        // A run's session that armed breakpoints and holds no listener:
+        // they are deleted by id — no stopListener, which would end whoever
+        // listens for the user now. What fails stays for the next stop.
+        if (this.runOwned && this.changed) {
+          const identity = this.requireIdentity();
+          for (const id of [...this.armed.keys()]) {
+            if (skipped(`delete breakpoint ${id}`)) continue;
+            const deleted = await (await this.controlDebugger())
+              .deleteBreakpoint(identity, id)
+              .catch(asFailure);
+            if (deleted.ok) this.forget(id);
+            else failures.push(failedEntry(deleted, `delete breakpoint ${id}`));
+          }
+          if (this.armed.size === 0) this.changed = false;
+          else breakpointsMayStay = true;
+        }
       }
       for (const owed of owedBefore) {
         if (skipped(`release ${owed.what}`)) continue;
@@ -2631,30 +2729,55 @@ export class DebugSession<O = HandlerContext> {
       }
       // The one-request path's listener: its open listen answers once the
       // listener is stopped; then its connection closes.
+      // The model's stop: its open listens answer once the listener is
+      // stopped (a run's were awaited above).
+      for (const listen of openListens) await listen.answered;
+      // A run's session: a catch its listens answered and no call attached
+      // is nobody's to work any more — attached and released, with no
+      // breakpoint left to stop it again. One answered before this cleanup
+      // began may be gone already (unattached, SAP lets it go by itself):
+      // its refused attach is no failure.
+      for (const [id, caught] of [...this.onceCaught]) {
+        const step = `release a debuggee caught during the stop (${id})`;
+        if (skipped(step) || keptHeld(step)) continue;
+        this.onceCaught.delete(id);
+        await this.releaseCaught(caught, failures, caughtBefore.has(id));
+      }
       const onceListener = this.onceListener;
       if (onceListener) {
-        const last = onceAnswer ?? (onceOpen ? await onceOpen : undefined);
         this.onceListener = undefined;
-        // A run's session: a catch that listen answered during the cleanup
-        // is no call's to work any more — attached and released, with no
-        // breakpoint left to stop it again.
-        if (this.runOwned && last?.ok) {
-          const caught = readDebuggee(bodyOf(last));
-          const step = `release a debuggee caught during the stop (${caught?.debuggeeId ?? ''})`;
-          if (caught && !skipped(step) && !keptHeld(step))
-            await this.releaseCaught(caught, failures);
-        }
         await this.closeOrKeep(
           onceListener.connection,
           "the listener's connection",
           failures,
         );
       }
-      // A run's session: what its compact ends left on the system — each
-      // identity's listener stopped, which deletes its breakpoints. SAP's
-      // final refusal is a note naming the breakpoints that stay; any other
-      // failure is kept for the next stop.
+      // A run's session: what its compact ends left on the system. Where a
+      // listener of ours may stand, it is stopped, which deletes the
+      // identity's breakpoints (SAP's final refusal is a note naming those
+      // that stay); where none was held, the breakpoints are deleted by id.
+      // What fails is kept for the next stop.
       for (const [key, left] of [...this.endedLeft]) {
+        if (!left.listener) {
+          const kept: BreakpointReading[] = [];
+          for (const row of left.placed) {
+            if (!row.id) continue;
+            const step = `delete breakpoint ${row.id} of an ended debug state`;
+            if (skipped(step)) {
+              kept.push(row);
+              continue;
+            }
+            const deleted = await (await this.controlDebugger())
+              .deleteBreakpoint(left.identity, row.id)
+              .catch(asFailure);
+            if (deleted.ok) continue;
+            kept.push(row);
+            failures.push(failedEntry(deleted, step));
+          }
+          if (kept.length === 0) this.endedLeft.delete(key);
+          else this.endedLeft.set(key, { ...left, placed: kept });
+          continue;
+        }
         const step = 'stop listener of an ended debug state';
         if (skipped(step)) continue;
         const control = await this.controlDebugger();
@@ -2724,6 +2847,8 @@ export class DebugSession<O = HandlerContext> {
     if (failures.length > 0 || notAttempted.length > 0) return;
     this.fixed = undefined;
     this.changed = false;
+    this.listenerOwed = false;
+    this.onceCaught.clear();
     this.preferences = {};
     this.effective = undefined;
   }
@@ -2733,6 +2858,7 @@ export class DebugSession<O = HandlerContext> {
     return (
       this.fixed !== undefined ||
       this.changed ||
+      this.listenerOwed ||
       this.armed.size > 0 ||
       this.control !== undefined ||
       !!this.run ||
@@ -2772,6 +2898,7 @@ export class DebugSession<O = HandlerContext> {
       this.armed.size > 0 ||
       // An identity is held, or a stopListener is owed: only a cleanup ends them.
       this.changed ||
+      this.listenerOwed ||
       this.fixed !== undefined ||
       this.notices.length > 0 ||
       !!this.run ||

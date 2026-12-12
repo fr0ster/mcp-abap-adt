@@ -119,13 +119,20 @@ export function runDebugger(options: {
   let created: DebuggerInstance | undefined;
 
   /**
-   * Whether a debugger request may be sent here: any, until the run's
-   * cleanup begins; from then on the cleanup's own alone (its permit) —
-   * work a call queued before the stop sends nothing once its turn comes —
-   * and none once the host's shutdown began.
+   * The run takes no new debugger work: it is latched (its stop, its end —
+   * before its cleanup reaches the debugger, while it still joins its
+   * sub-runs — or the host's shutdown), or its cleanup began.
+   */
+  const stopped = (): boolean => closing.signal.aborted || isLatched(run);
+
+  /**
+   * Whether a debugger request may be sent here: any, until the run is
+   * stopped; from then on the cleanup's own alone (its permit) — work a
+   * call queued before the stop sends nothing once its turn comes — and
+   * none once the host's shutdown began.
    */
   const maySend = (): boolean =>
-    !closing.signal.aborted || (!shutdownBegan && hasCleanupPermit(run));
+    stopped() ? !shutdownBegan && hasCleanupPermit(run) : true;
 
   /** `client`, each request of it refused where `maySend()` says so. */
   const guarded = <T extends object>(client: T): T =>
@@ -149,9 +156,7 @@ export function runDebugger(options: {
     <O, S>(open: Open<O, S>): Open<O, S> =>
     (origin, session) => {
       if (hasCleanupPermit(run)) return open(origin, session);
-      if (closing.signal.aborted) {
-        return Promise.reject(new RequestAbortedError());
-      }
+      if (stopped()) return Promise.reject(new RequestAbortedError());
       return raceRequestSignal(open(origin, session), closing.signal);
     };
 
@@ -202,7 +207,7 @@ export function runDebugger(options: {
 
   return {
     take: () => {
-      if (closing.signal.aborted) throw new StateUnavailableError();
+      if (stopped()) throw new StateUnavailableError();
       created ??= make();
       return created;
     },

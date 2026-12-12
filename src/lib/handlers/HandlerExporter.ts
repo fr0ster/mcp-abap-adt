@@ -377,7 +377,9 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * the run tools of the read-only script view (RunScripts design,
    * "readOnlyHint"). A value pattern (`HandlerGet.CLASS`) makes the
    * constructor throw. `createRegistry().registerAllTools(server)` applies
-   * it too; a server hosting `createRegistry()` applies its own.
+   * it too; a server hosting `createRegistry()` applies its own list when
+   * it states one, otherwise its default — never the exporter's (it takes
+   * the hosting server's options, as `systemType`).
    */
   toolAnnotations?: ToolAnnotationsOption | undefined;
   /**

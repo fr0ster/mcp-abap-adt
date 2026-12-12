@@ -30,6 +30,7 @@ import {
   launch,
 } from '../../../../server-runtime/src/stdio/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
+import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 import { parseReadOnlyHintList } from '../../../lib/config/readOnlyHint';
@@ -384,6 +385,24 @@ describe('readOnlyHint on the exporter, an SSE session and a Streamable HTTP req
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
     assert.deepEqual(hinted(await listOver(clientSide)), ['GetProgram']);
+  });
+
+  it("a server hosting createRegistry() and stating no list applies its default, not the exporter's", async () => {
+    const server = new EmbeddableMcpServer({
+      connection: {} as never,
+      systemType: 'onprem',
+      handlersRegistry: new HandlerExporter({
+        systemType: 'onprem',
+        toolAnnotations: { readOnlyHint: ['GetClass'] },
+      }).createRegistry(),
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    // The server's default hints no tool of this set; GetClass, the
+    // exporter's, is not hinted.
+    const tools = await listOver(clientSide);
+    assert.ok(tools.some((tool) => tool.name === 'GetClass'));
+    assert.deepEqual(hinted(tools), []);
   });
 
   /** An exporter whose script view is read-only (RunScript's scope `reads`), registered on a plain server. */

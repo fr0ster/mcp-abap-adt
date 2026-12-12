@@ -271,13 +271,18 @@ while `may` answers for its tools as the lists say: restricting such a group is 
 
 **The model ceiling is for embedders only.** `modelCeiling` (a `ReadonlySet<string>` of tool
 names, passed in `ToolAccessOptions` or to `HandlerExporter`) fixes the model's tools: the model
-sees exactly the ceiling's tools that the server serves, whatever allow, deny and script-only say, and no setting
-widens it. Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
-is the six script-run tools plus `ListResources`, `ReadResource`, `WriteResource`, `WriteScript`
-and `DiscardResource`, the ceiling the tiny packages will pass; no binary passes a ceiling yet.
-No flag, variable or YAML key reads it. With the
-ceiling and the first example's list, the model sees `RunScript`, `StopScript` and `GetScriptRun`,
-and scripts reach what the lists leave them.
+sees the ceiling's tools that the server serves, whatever allow, deny and script-only say, and no setting
+widens it. One exception narrows it: `RunScripts` (`HandlerScriptRuns`) stays under the ceiling as
+its base tool's companion, but a deny entry that names the plural and not its base (an exact
+`deny: RunScripts`, or a deny pattern matching only the plural) hides it from the model there too,
+unless an exact `allow: RunScripts` opens it again.
+Allow, deny and script-only then decide what scripts may call. `SCRIPT_MODEL_CEILING`
+is the eight script-run tools (`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`,
+`HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptStop`, `HandlerScriptGet`) plus
+`ListResources`, `ReadResource`, `WriteResource`, `WriteScript` and `DiscardResource`, the ceiling
+the tiny packages will pass; no binary passes a ceiling yet. No flag, variable or YAML key reads it.
+With the ceiling and the first example's list, the model sees `RunScript`, `RunScripts`,
+`StopScript` and `GetScriptRun`, and scripts reach what the lists leave them.
 
 ## Denied actions
 

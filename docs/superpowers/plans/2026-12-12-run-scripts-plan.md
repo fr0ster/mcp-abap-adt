@@ -19,7 +19,7 @@
 - The call's bound: `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script_runs.parallel` / lib option `scriptRunsParallel` on `ScriptRunOwnerOptions`; positive integer; default `16`; checked as `parallelCalls` is.
 - Access: `RunScripts` takes `RunScript`'s verdict (`HandlerScriptRuns` takes `HandlerScriptRun`'s) unless its own name is listed exactly; an exact `deny: RunScripts` closes it alone, an exact `allow: RunScripts` opens it even while `RunScript` is closed; patterns reach both alike.
 - A long session is required on Streamable HTTP (`createsState: true`, as `RunScript`).
-- Cancellation over Streamable HTTP is out of scope (owner): only stdio (and the exporter path) is wired and tested; the docs say HTTP stops the call by session end or shutdown.
+- Cancellation over Streamable HTTP is out of scope (owner): stdio, SSE and the exporter path are wired and tested; on HTTP the SDK signal is not joined (a disconnect must not stop the call); the docs say only the host's shutdown stops a never-ending call there.
 - readOnlyHint config: `--read-only-hint-actions` / `MCP_READ_ONLY_HINT_ACTIONS` / YAML `annotations.read-only-hint` / lib option `toolAnnotations: { readOnlyHint?: readonly string[] }`; empty list: YAML `[]`, CLI/env `none`.
 - Tests: no time bounds; run targeted files with `bash -c 'npm run test:build && node tools/run-tests.mjs --concurrency 1 <repo-relative .test.ts paths>'`; the full `npm test` once at the end.
 - Never `git stash`, never `--no-verify`, never commit `.superpowers/`. Commit trailers: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_01FAcaVUMbx1tbsPf7eicYCG`.
@@ -27,7 +27,7 @@
 
 ## Review Focus
 
-1. An abort that lands while a script is between "held by the owner" and "program sent" leaves no script running and no promise pending: the held run is stopped through its own (non-discarding) stop.
+1. An abort that lands while a script is between "held by the owner" and "program sent" means the program is never sent: the held run is stopped through its own (non-discarding) stop. The call settles once the pending startup step returns (a stalled connection source keeps it waiting: no timers, documented).
 2. A script failing before it starts (connection source refused, runner fault) still lets the call join every script that did start, and answers that item `failed`.
 3. A full session (at its `script_run_limit`) still runs a `RunScripts`, and `GetScriptRun` without a handle lists none of its scripts.
 4. Over stdio, a client's `notifications/cancelled` stops the call's scripts (the shipped registration path takes `extra.signal`, which today is dropped before `executeValidated`).
@@ -45,7 +45,7 @@
 **Interfaces:**
 - Produces: `callScriptRuns(session: SessionScriptRuns): SessionScriptRuns` — `key` and `live()` follow `session` (the session's end still stops the scripts); `reserve` grants a fresh opaque handle (128 random bits, base64url, as the store's own handles; no such helper exists in the owner yet) without asking the store; `begin` / `finish` record nothing (`finish` answers `'kept'`); `get` → `undefined`; `list` → `[]`; `discard` → `'not-available'`. `ScriptRunOwner.scriptRunsParallel: number`.
 - Must hold: the adapter keeps the real session key (so `cutSession` and `cutBy` reach the runs), and the owner's public `list`, `get` and `stop` never show or touch a held call-local run: mark such runs at their start (a `callLocal: true` on the start input, kept on the `ScriptRun`) and filter them in those three methods.
-- Produces also: `ScriptRunOwner` call hooks: `owner.openCall(key: SessionKey): CallScope` with `CallScope.stopped: boolean`, `CallScope.onStop(fn)` and `close()`; `cutSession(key)`, `cutBy(instance)` (for the call's instance) and `killAll()` stop every open call scope of the key / all, so a call's scheduler starts no more items. A run `hold` under a scope registers its stop with the scope synchronously.
+- Produces also: `ScriptRunOwner` call hooks: `owner.openCall(key: SessionKey): CallScope` with `CallScope.stopped: boolean`, `CallScope.onStop(fn)` and `close()`; `cutSession(key)`, `cutBy(instance)` (for the call's instance) and `killAll()` stop every open call scope of the key / all, so a call's scheduler starts no more items; after `killAll()` (or the host shutdown latch) `openCall` refuses (`{ refused: 'shutdown' }`), so a batch whose context was still being acquired when the owner shut down never starts (the exporter awaits `callContext()` before the handler: `HandlerExporter.ts:1520`). A run `hold` under a scope registers its stop with the scope synchronously.
 
 - [ ] **Step 1: Write failing tests:** a run started through `owner.start` with `callScriptRuns(session)` runs to its end while the host store refuses every `reserve` (limit 0); the host store saw no `reserve`, `finish` or `discard`; while the run is held open, `owner.list(session)`, `owner.get(handle, session)` and `owner.stop(handle, session)` show or touch nothing of it; `cutSession(key)`, `cutBy(instance)` and `killAll()` each stop it and mark its call scope stopped; a run held under a stopped scope is stopped at `hold`, before its program is sent; `scriptRunsParallel` defaults to 16, `0` / `1.5` / `-1` throw the `parallelCalls`-style refusal naming `scriptRunsParallel`.
 - [ ] **Step 2: Run** `src/__tests__/unit/scriptRuns/callRuns.test.ts` — FAIL.
@@ -57,7 +57,7 @@
 ### Task 2: The RunScripts answer
 
 **Files:**
-- Modify: `src/lib/scriptRuns/port.ts` (`ScriptRunTools.startInCall`, `stopInCall`), `src/lib/scriptRuns/answers.ts`
+- Modify: `src/lib/scriptRuns/port.ts` (a new `ScriptRunBatchTools` beside `ScriptRunTools`, which stays unchanged), `src/handlers/interfaces.ts` (`scriptRunBatch?`), `src/lib/scriptRuns/answers.ts`, and the two sites that build contexts with `scriptRuns` today — `BaseMcpServer.ts:3526` and `HandlerExporter.ts:1038` — to inject `scriptRunBatch` too
 - Test: `src/__tests__/unit/scriptRuns/runScripts.test.ts`
 
 **Interfaces:**
@@ -73,7 +73,7 @@
   - `a full session still runs a RunScripts` (Review Focus 3).
   - `an unreadable script_uri refuses the whole call with its index`, nothing started; RunScript's words for the same uri unchanged.
   - `a failure before start keeps the call joined` (Review Focus 2): item 2's source refused while item 1 runs → the call answers after item 1 ends, item 2 `failed`.
-  - `an abort stops every script` — running and queued; one abort right after `hold`, before the program is sent (Review Focus 1): the program is never sent; the call's promise settles (assert it resolves, with the fake connection source handing its connection over); `killAll()` while a `script_uri` read is pending: no script starts after the read returns. A connection source that never answers keeps that item's cleanup waiting (no timer, by rule) — documented, not tested as settling.
+  - `an abort stops every script` — running and queued; one abort right after `hold`, before the program is sent (Review Focus 1): the program is never sent; the call's promise settles (assert it resolves, with the fake connection source handing its connection over); `killAll()` while a `script_uri` read is pending: no script starts after the read returns; `killAll()` before `openCall` (context acquisition pending): the call is refused as shut down and starts nothing. A connection source that never answers keeps that item's cleanup waiting (no timer, by rule) — documented, not tested as settling.
 - [ ] **Step 2: Run** — FAIL.
 - [ ] **Step 3: Implement:** open the call scope before the first await; resolve all scripts (check the scope after each read); a FIFO over the items with up to `scriptRunsParallel` in flight, FIFO meaning the order of admission to a place; the scope checked before each dispatch; each `startInCall` → `ended()`; on `signal` abort or the scope stopped: stop the scope (its held runs through their own stop, never a discard), start no more, settle all; close the scope at the end; the answer only if not aborted.
 - [ ] **Step 4: Run** — PASS. Break "resolve first" → the index test red; break the bound (no limit) → the bound test red; revert.
@@ -100,7 +100,7 @@
 ### Task 4: The client's cancellation reaches the call
 
 **Files:**
-- Modify: `server-runtime/src/sse/SseServer.ts` only if the SSE path does not already hand the SDK signal through (`:764`); `src/embeddable/BaseMcpServer.ts` — the registered callback (`:2696`) takes `extra.signal` and passes it on (today it is dropped before `executeValidated`); around `:4110` the SDK signal joins the signal a `RunScripts` / `HandlerScriptRuns` handler gets; the exporter path (`HandlerExporter.ts:1533`) already passes it — keep both the same
+- Modify: `server-runtime/src/sse/SseServer.ts` only if the SSE path does not already hand the SDK signal through (`:764`); `src/embeddable/BaseMcpServer.ts` — the registered callback (`:2696`) takes `extra.signal` and joins it **only on stdio and SSE**: on Streamable HTTP a client disconnect closes the request transport and the SDK aborts that signal (`StreamableHttpServer.ts:499`), which must not stop the call (design: HTTP out of scope) — gate the join by the transport the instance serves, with a test that an HTTP disconnect leaves the call running and passes it on (today it is dropped before `executeValidated`); around `:4110` the SDK signal joins the signal a `RunScripts` / `HandlerScriptRuns` handler gets; the exporter path (`HandlerExporter.ts:1533`) already passes it — keep both the same
 - Test: `src/__tests__/unit/scriptRuns/runScriptsCancel.test.ts` — a real `McpServer` over an in-memory transport (stdio-like), and the SSE path. Streamable HTTP is out of scope (owner).
 - Known limit, not worked around (SDK 1.32.1): a cancellation of request id `0` does not abort `extra.signal`. A client's first request is `initialize`, so a tool call rarely has id `0`; note it in the docs and in the PR for an upstream report.
 
@@ -127,7 +127,7 @@
 
 **Files:** `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/ACCESS_RESTRICTIONS.md` (RunScripts governed as RunScript), the configuration reference that lists `--script-only-actions` (`grep -rln "script-only-actions" docs README.md`), `src/embeddable/docs/ARCHITECTURE.md` (lib options), `CHANGELOG.md` (Unreleased → Added)
 
-- [ ] **Step 1:** SCRIPT_RUNS.md: RunScripts — input, answer, the two levels of parallel scripts (table from the spec), the call's bound, a script that never ends holds its place, cancelling (nothing readable after; over Streamable HTTP the cancellation and even `SessionClose` queue behind the call and the idle bound pauses during it, so only the host's shutdown stops it there; the SDK's id-0 limit), the long session it needs, when to prefer it over several `RunScript` calls. ACCESS_RESTRICTIONS.md: the access rule with an example (`deny: RunScript` + `allow: RunScripts`).
+- [ ] **Step 1:** SCRIPT_RUNS.md: RunScripts — input, answer, the two levels of parallel scripts (table from the spec), the call's bound, a script that never ends holds its place, cancelling (nothing readable after; over Streamable HTTP the cancellation and even `SessionClose` queue behind the call and the idle bound pauses during it, so only the host's shutdown stops it there; the SDK's id-0 limit), the long session it needs, that a cancellation prevents any program from being sent after the stop while the call settles only once a pending startup step returns, when to prefer it over several `RunScript` calls. ACCESS_RESTRICTIONS.md: the access rule with an example (`deny: RunScript` + `allow: RunScripts`).
 - [ ] **Step 2:** a "Parallel calls by client" table: Codex (`readOnlyHint`, or `supports_parallel_tool_calls` in `config.toml` for the write sets), Claude Code (`readOnlyHint` only), Cline (`maxParallelToolCalls`), Gemini CLI (always parallel).
 - [ ] **Step 3:** config examples for `read-only-hint` and `script-runs-parallel` (YAML, CLI, env, lib option); read-only means the ABAP system only (resource writes stay allowed); the warning: a writing tool in the list drops approval prompts in some clients and lets Claude Code retry it after a disconnect.
 - [ ] **Step 4:** CHANGELOG Added: the two tools, the bound, the readOnlyHint setting, the lib options.

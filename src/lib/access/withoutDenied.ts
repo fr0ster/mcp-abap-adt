@@ -520,7 +520,7 @@ function scriptRunVerdict(rules: ViewRules, name: string): Verdict {
  * the tool is never ignored. Entries naming both, or none: `undefined`,
  * the base tool decides.
  */
-export function ownVerdict(
+function ownVerdict(
   rules: ViewRules,
   name: string,
   base: string,

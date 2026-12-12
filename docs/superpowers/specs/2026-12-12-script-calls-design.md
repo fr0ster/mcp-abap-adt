@@ -47,6 +47,8 @@ so both must be possible from a script. The guides task that follows describes w
 
 ## Non-goals
 
+- The debugger for scripts on the `HandlerExporter` path: the exporter serves no debugger to the model today, so its scripts get none (controller ruling, 2026-12-12; a later task if embedders need it).
+
 - Debugging in a sub-run's parent on the child's behalf (each run owns its own debug session).
 - New debugger features; only who may call the existing ones.
 - Background runs and envelopes in scripts (unchanged: excluded).

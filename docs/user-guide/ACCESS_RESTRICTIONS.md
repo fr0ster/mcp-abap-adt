@@ -167,7 +167,7 @@ allow the parallel call: `deny: RunScript` and `allow: RunScripts`. See [`RunScr
 ### Examples
 
 In every example the server serves `GetClass`, `UpdateClass`, `GetProgram`, `GetTable` and the
-script-run tools `RunScript`, `StopScript` and `GetScriptRun`. Each example lists the tools the
+script-run tools `RunScript`, `RunScripts`, `StopScript` and `GetScriptRun`. Each example lists the tools the
 model sees and the tools a script reaches.
 
 YAML:
@@ -177,7 +177,7 @@ restrictions:
   script-only-actions: [GetClass, UpdateClass]
 ```
 
-- Model sees: `GetProgram`, `GetTable`, `RunScript`, `StopScript`, `GetScriptRun`
+- Model sees: `GetProgram`, `GetTable`, `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
 
 The same list on the command line, and in the environment:
@@ -196,7 +196,7 @@ restrictions:
   allow-actions: [GetProgram]
 ```
 
-- Model sees: `GetProgram`, `RunScript`, `StopScript`, `GetScriptRun`
+- Model sees: `GetProgram`, `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
 
 Script-only with deny. Script-only wins, so the model keeps the script-run tools and scripts get
@@ -208,10 +208,10 @@ restrictions:
   script-only-actions: [GetClass, UpdateClass]
 ```
 
-- Model sees: `RunScript`, `StopScript`, `GetScriptRun`
+- Model sees: `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`, `UpdateClass`
 
-An exact deny of a script-run tool still closes it:
+An exact deny of a script-run tool still closes it; `RunScripts` follows `RunScript`, so `deny-actions: [RunScript]` hides both:
 
 ```yaml
 restrictions:
@@ -219,7 +219,7 @@ restrictions:
   script-only-actions: [GetClass]
 ```
 
-- Model sees: `UpdateClass`, `GetProgram`, `GetTable`, `StopScript`, `GetScriptRun`
+- Model sees: `UpdateClass`, `GetProgram`, `GetTable`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
 
 A stated `default-action: deny` closes everything not allowed, the script-run tools too, so they
@@ -232,7 +232,7 @@ restrictions:
   script-only-actions: [GetClass]
 ```
 
-- Model sees: `RunScript`, `StopScript`, `GetScriptRun`
+- Model sees: `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`
 
 Without the three allow entries the model would see nothing.

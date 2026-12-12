@@ -276,10 +276,9 @@ readable afterwards. The session's end and the host's shutdown stop its scripts 
   a time, so the cancellation, and even `SessionClose`, queue behind the call, and the session's idle bound
   pauses during it. There only the host's shutdown stops a call whose script never ends, as for `RunScript`
   with `wait`.
-- An embedder serving HTTP itself constructs its server with `transportCloseEndsSession: false`, as before;
-  otherwise a client's disconnect stops the call.
-- On the exporter's path the SDK's signal of the request is joined for every tool on any transport; the
-  embedder owns the transport.
+- **On the exporter's path** (an embedder's own transport) the SDK's signal of the request is joined for
+  every tool on any transport: a client's cancellation stops the call and, over HTTP, so does a disconnect.
+  `transportCloseEndsSession` belongs to the server classes, not to the exporter.
 - SDK 1.32.1 does not abort a cancelled request with id `0`; a client's first request is `initialize`, so
   this rarely is a tool call.
 
@@ -296,12 +295,12 @@ call `RunScripts`, as it cannot call `RunScript`. Who may use it: [Access restri
 
 Whether several tool calls run at once is each client's choice:
 
-| Client | Runs tool calls in parallel when |
-|---|---|
-| Codex | the tool has `readOnlyHint`, or `supports_parallel_tool_calls` is set in `config.toml` (for the write sets) |
-| Claude Code | the tool has `readOnlyHint` (only) |
-| Cline | `maxParallelToolCalls` allows it |
-| Gemini CLI | always |
+| Client | Runs tool calls in parallel when | Notes on `readOnlyHint` |
+|---|---|---|
+| Codex | the tool has `readOnlyHint`, or `supports_parallel_tool_calls` is set in `config.toml` (for the write sets) | skips the approval prompt for a hinted tool |
+| Claude Code | the tool has `readOnlyHint` (only) | retries a hinted call after a disconnect |
+| Cline | `maxParallelToolCalls` allows it | |
+| Gemini CLI | always | |
 
 `readOnlyHint` is set by the server: by default on the four run tools of the `-ro` sets (`RunScript`,
 `RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns`), which can reach only read tools. Widen or switch it
@@ -326,8 +325,8 @@ tag in descriptions stays as the set decides it.
 - Patterns name tools only. A value pattern (`HandlerGet.CLASS`) is refused at startup.
 - "Read-only" means the ABAP system only: a script of a `-ro` set may still write and discard resources
   (`WriteResource`, `DiscardResource`), the model's working space.
-- **Warning.** Adding a writing tool to the list drops the approval prompt in some clients and lets Claude
-  Code retry the call after a disconnect. Add only tools that really change nothing in SAP.
+- **Warning.** Adding a writing tool to the list drops the approval prompt in some clients and lets some clients
+  retry the call after a disconnect ([by client](#parallel-calls-by-client)). Add only tools that really change nothing in SAP.
 
 ### `GetScriptRun`
 

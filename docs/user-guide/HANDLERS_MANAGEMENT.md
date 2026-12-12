@@ -358,7 +358,7 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
   (lib only: the model's tools by name, whatever the lists say). The model view is what it hands
   out and registers; the script view is what a run's map holds. `toolAccess(denied, policy,
   options)` answers both questions ([Script-only actions](ACCESS_RESTRICTIONS.md#script-only-actions)). `accessChecks` applies the call-time restrictions. It also takes `scriptRuns` (26.3.0),
-  which adds `RunScript`, `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools but beside a script-only list, where only an exact deny or a stated `defaultAction: 'deny'` closes them ([The script-run tools](ACCESS_RESTRICTIONS.md#the-script-run-tools), [Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
+  which adds `RunScript`, `RunScripts` (26.6.0), `StopScript` and `GetScriptRun` to every path it serves, with the same tool policy as the other tools but beside a script-only list, where only an exact deny or a stated `defaultAction: 'deny'` closes them. `RunScripts` follows `RunScript`'s verdict, unless an entry names the plural and not its base: an exact `deny: RunScripts` or a deny pattern matching only the plural closes it alone, and an exact `allow: RunScripts` opens it while `RunScript` is closed ([The script-run tools](ACCESS_RESTRICTIONS.md#the-script-run-tools), [Script runs](SCRIPT_RUNS.md#channels-an-embedder-serves));
   without it no path carries a script tool.
 - `BaseMcpServer` / `EmbeddableMcpServer` take `accessChecks` (`IAccessChecks`): checked once per
   call before the call's connection is taken, on the server's own path (`registerHandlers`),

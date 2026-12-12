@@ -323,8 +323,9 @@ tag in descriptions stays as the set decides it.
 | Embedder | `toolAnnotations: { readOnlyHint: ['GetClass', 'Run*'] }` on `HandlerExporter` |
 
 - Not given: the default above. A given list replaces it.
-- An empty list switches the hint off everywhere: YAML `[]`, and `none` on the CLI and in the environment
-  (a blank value counts as not given).
+- An empty list switches off every hint the server's configuration supplies: YAML `[]`, and `none` on the
+  CLI and in the environment (a blank value counts as not given). A hint a registry of your own gives its
+  tools itself stays (below).
 - Patterns name tools only. A value pattern (`HandlerGet.CLASS`) is refused at startup.
 - A server given a registry that registers its own tools (`handlersRegistry`, through the SDK's
   `registerTool` or `tool`) applies the list at that registration too: a tool the list names gets

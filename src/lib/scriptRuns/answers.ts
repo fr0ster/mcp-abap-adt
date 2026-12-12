@@ -10,8 +10,8 @@ import type { RunScriptsItem } from '../../handlers/script_run/handleRunScripts'
 import { shutdownRefusalAnswer } from '../activeTools';
 import {
   type FailureAnswer,
+  failureAnswerPayload,
   failurePayload,
-  typedFailurePayload,
 } from '../auth/answerFailure';
 import { shutdownRefusal } from '../auth/failures';
 import {
@@ -147,13 +147,12 @@ type ItemDocument =
   | { readonly state: 'failed'; readonly error: AnswerObject }
   | { readonly state: 'stopped'; readonly stopped_by: ScriptRunStoppedBy };
 
-/** An item that failed before its run started: `failed`, with the refusal's document. */
+/**
+ * An item that failed outside its run — before it started, or its end not
+ * read: `failed`, with the payload `return_error` answers for the throw.
+ */
 function failedBeforeStart(error: unknown): ItemDocument {
-  const answer = return_error(error);
-  return {
-    state: 'failed',
-    error: typedFailurePayload(answer) ?? { message: 'the run did not start' },
-  };
+  return { state: 'failed', error: failureAnswerPayload(return_error(error)) };
 }
 
 /** An item whose start was refused with nothing reserved. */
@@ -287,7 +286,13 @@ async function runItem(
     return failedBeforeStart(error);
   }
   if ('refused' in started) return refusedStart(started);
-  return endedDocument(await started.ended());
+  // Its end read inside the item: a rejection answers this item alone, and
+  // the call stays joined on the others (its scope open while they run).
+  try {
+    return endedDocument(await started.ended());
+  } catch (error) {
+    return failedBeforeStart(error);
+  }
 }
 
 /** Reads the caller's run `handle`, or lists the caller's runs without one (spec §2.2). */

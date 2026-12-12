@@ -507,6 +507,80 @@ describe('RunScripts', () => {
     });
   });
 
+  it('an unknown throw before start: failed with what return_error answers for it', async () => {
+    const b = batch();
+    const port = b.context.scriptRunBatch;
+    assert.ok(port !== undefined);
+    const context: HandlerContext = {
+      ...b.context,
+      scriptRunBatch: {
+        ...port,
+        startInCall: async (scope, script, args) => {
+          if (script === 'return 2') throw new Error('boom');
+          return port.startInCall(scope, script, args);
+        },
+      },
+    };
+    const answer = answerScriptsStarted(
+      context,
+      { runs: items('return 1', 'return 2') },
+      new AbortController().signal,
+    );
+    const [first] = await readied(b.s, 1);
+    assert.ok(first !== undefined);
+    first.done(1);
+    const text = (await answer).content[0]?.text ?? '';
+    assert.deepEqual((JSON.parse(text) as { runs: unknown[] }).runs[1], {
+      state: 'failed',
+      error: { message: 'boom' },
+    });
+    assert.equal(text.includes('the run did not start'), false);
+  });
+
+  it('a run whose ended() rejects keeps the call joined: the others run on, the scope open', async () => {
+    const b = batch();
+    const port = b.context.scriptRunBatch;
+    assert.ok(port !== undefined);
+    const context: HandlerContext = {
+      ...b.context,
+      scriptRunBatch: {
+        ...port,
+        startInCall: async (scope, script, args) => {
+          if (script !== 'return 2')
+            return port.startInCall(scope, script, args);
+          return {
+            handle: 'lost',
+            state: 'running',
+            started_at: '2026-01-01T00:00:00.000Z',
+            ended: () => Promise.reject(new Error('lost')),
+          };
+        },
+      },
+    };
+    const answer = answerScriptsStarted(
+      context,
+      { runs: items('return 1', 'return 2') },
+      new AbortController().signal,
+    );
+    const progress = tracked(answer);
+    const [first] = await readied(b.s, 1);
+    assert.ok(first !== undefined);
+    await turns();
+    // Item 2's end rejected; item 1 still runs: the call waits, its scope open.
+    assert.equal(progress.settled(), false);
+    assert.equal(b.scopes[0]?.stopped, false);
+    assert.equal(alive(b.s).length, 1);
+    first.done(1);
+    const document = documentOf(await answer) as {
+      runs: Array<Record<string, unknown>>;
+    };
+    assert.equal(document.runs[0]?.state, 'finished');
+    assert.deepEqual(document.runs[1], {
+      state: 'failed',
+      error: { message: 'lost' },
+    });
+  });
+
   it('a context without the batch port refuses as RunScript does without its port', async () => {
     await assert.rejects(
       answerScriptsStarted(

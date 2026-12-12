@@ -27,6 +27,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { answer, return_answer } from '../../../lib/answer';
 import {
   answerFailure,
+  failureAnswerFromPayload,
+  failureAnswerFromText,
+  failureAnswerPayload,
   failureLogFields,
   failureLogLine,
 } from '../../../lib/auth/answerFailure';
@@ -140,6 +143,32 @@ describe('the failure answer, row by row', () => {
       },
     );
   }
+});
+
+describe('failureAnswerPayload: the payload an answer carries', () => {
+  it('the typed payload of an answer built from one', () => {
+    const payload = { error: 'x', message: 'y' };
+    assert.deepEqual(
+      failureAnswerPayload(failureAnswerFromPayload(payload)),
+      payload,
+    );
+  });
+
+  it("a text answer's: { message } with its text, as failureAnswerFromText records it", () => {
+    assert.deepEqual(failureAnswerPayload(failureAnswerFromText('plain')), {
+      message: 'plain',
+    });
+  });
+
+  it('an answer built elsewhere: { message } with its text, no words of its own', () => {
+    assert.deepEqual(
+      failureAnswerPayload({
+        isError: true,
+        content: [{ type: 'text', text: 'built elsewhere' }],
+      }),
+      { message: 'built elsewhere' },
+    );
+  });
 });
 
 describe('never in the answer', () => {

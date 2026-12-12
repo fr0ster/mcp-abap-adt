@@ -669,6 +669,12 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - `mcp.call(tool, args, { session: n })` runs the call on the run's SAP session `n`, a whole number from 0 to the bound − 1. Calls on one session run in order; sessions run in parallel. A call without the third argument runs on session 0, so existing scripts keep their order.
 - The bound is a whole number of at least 1, default 16. It is set by `--script-parallel-calls` / `MCP_SCRIPT_PARALLEL_CALLS` / YAML `script-runs.parallel-calls` / `ScriptRunOwner`'s `parallelCalls`. `RunScript` and `HandlerScriptRun` state it in their description.
 
+**Added — `RunScripts` and `readOnlyHint` (26.6.0)**
+- `RunScripts` (compact `HandlerScriptRuns`) runs several scripts in parallel inside one call, outside the session's runs: no place of its run limit, no record in the host's store, no handle. Its bound is `scriptRunsParallel` on `ScriptRunOwner`'s options (a whole number of at least 1, default 16, apart from `parallelCalls`). See [`RunScripts`](../../../docs/user-guide/SCRIPT_RUNS.md#runscripts).
+- The exporter joins the SDK's signal of the request, so a cancelled `RunScripts` stops its scripts on any transport; the embedder owns the transport. An embedder serving Streamable HTTP itself constructs its server with `transportCloseEndsSession: false`, or a client's disconnect stops the call.
+- `HandlerExporter` takes `toolAnnotations: { readOnlyHint?: readonly string[] }`: tool-name patterns (`Tool`, `Prefix*`, `*`; a value pattern is refused at construction), `[]` for none. Not given: the run tools of the `-ro` sets. Read-only means the ABAP system only. See [The `readOnlyHint` setting](../../../docs/user-guide/SCRIPT_RUNS.md#the-readonlyhint-setting).
+- Access: `RunScripts` / `HandlerScriptRuns` takes `RunScript`'s / `HandlerScriptRun`'s verdict unless an entry names the plural and not its base ([Access restrictions](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#the-script-run-tools)).
+
 **Migrating — scripts**
 - **A third argument of `mcp.call`** used to be ignored. Anything other than `{ session: n }` now rejects with a `TypeError`.
 - **A lock the script leaves** is now released by an UNLOCK at the run's end, before the logoff. A failed release appears in `cleanup_failures`.

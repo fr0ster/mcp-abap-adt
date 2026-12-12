@@ -719,7 +719,7 @@ operation is offered where that system's abapGit serves it:
 - **[RFC Setup](docs/installation/RFC_SETUP.md)** - RFC and SNC: the SAP NW RFC library at run time, the prebuilt RFC module and where to build one
 - **[User Guide](docs/user-guide/README.md)** - End-user docs (auth, config, tools)
 - **[Authentication & Destinations](docs/user-guide/AUTHENTICATION.md)** - Destination-based auth and service keys
-- **[Script Runs](docs/user-guide/SCRIPT_RUNS.md)** - A model's JavaScript program calling the session's tools (`RunScript`, `GetScriptRun`, `StopScript`; compact `HandlerScript*`): what a script may call, the JSON rule, whose run it is, how it ends, Node 22.13 or later (not in a portable build), a worked example
+- **[Script Runs](docs/user-guide/SCRIPT_RUNS.md)** - A model's JavaScript program calling the session's tools (`RunScript`, `RunScripts`, `GetScriptRun`, `StopScript`; compact `HandlerScript*`): what a script may call, the JSON rule, whose run it is, how it ends, Node 22.13 or later (not in a portable build), a worked example
 - **[Batch Mode](docs/user-guide/BATCH_MODE.md)** - The compact binaries' `HandlerBatch`: record independent calls, send them together in batch envelopes at the batch's end, read their answers by number; which calls are recorded
 - **[MCP Prompts](docs/user-guide/PROMPTS.md)** - The nine prompts (`create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport`) per binary and kind, their `object_type` values, how a client shows them, the refusal
 - **[Tool Search](docs/user-guide/TOOL_SEARCH.md)** - The three texts each listed tool carries — `description` for the model, `keywords` for BM25, `semantic` for vector search — and where a client reads them

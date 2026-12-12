@@ -137,8 +137,8 @@ say.
 
 ### The script-run tools
 
-`RunScript`, `StopScript`, `GetScriptRun` and, in the compact binaries, `HandlerScriptRun`,
-`HandlerScriptStop` and `HandlerScriptGet` are the model's way to start, read and stop scripts.
+`RunScript`, `RunScripts`, `StopScript`, `GetScriptRun` and, in the compact binaries, `HandlerScriptRun`,
+`HandlerScriptRuns`, `HandlerScriptStop` and `HandlerScriptGet` are the model's way to start, read and stop scripts.
 Script-only never hides them: a script-only pattern skips them, so `script-only-actions: ['*']`
 leaves the model these tools.
 
@@ -153,6 +153,16 @@ leaves the model these tools.
   - a stated `default-action: deny` closes them;
   - once closed, only an exact allow entry opens them again.
 - With no script-only list, deny and the default reach them as for any tool.
+
+**`RunScripts` (`HandlerScriptRuns`) takes `RunScript`'s verdict (`HandlerScriptRun`'s)**, whatever produced it
+(deny, allow, script-only, a pattern, a model ceiling), unless an entry names the plural and not its base:
+
+- an exact `deny: RunScripts`, or a deny pattern that matches only the plural (`RunScripts*`), closes it alone;
+- an exact `allow: RunScripts` opens it while `RunScript` is closed (allow entries are exact names);
+- patterns matching both (`Run*`, `*`) reach both alike.
+
+So a configuration that closes `RunScript` closes `RunScripts` with no new entry. To keep single runs out and
+allow the parallel call: `deny: RunScript` and `allow: RunScripts`. See [`RunScripts`](SCRIPT_RUNS.md#runscripts).
 
 ### Examples
 

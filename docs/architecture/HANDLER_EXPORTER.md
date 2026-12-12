@@ -373,6 +373,8 @@ strategy's contract, the embedder's tools, the owner, the connection factory, th
 migration from `EmbeddableMcpServer`'s deprecated option — is in
 [the embedder's architecture guide](../../src/embeddable/docs/ARCHITECTURE.md#script-runs-the-exporters-channels-and-the-strategy-2630).
 
+**`RunScripts` and `toolAnnotations` (26.6.0).** Where an exporter serves `RunScript` it serves `RunScripts` too, joining the SDK's signal of the request on any transport (the embedder owns the transport; over HTTP construct the server with `transportCloseEndsSession: false`). The exporter takes `toolAnnotations: { readOnlyHint?: readonly string[] }`, tool-name patterns, `[]` for none; see [Script runs](../user-guide/SCRIPT_RUNS.md#runscripts) and [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md).
+
 **Resources (26.5.2).** When `scriptRuns.owner` has an `IResourceStore` (`owner.resources`, from
 `@mcp-abap-adt/lib/resources`), every path serves `ReadResource`, `WriteResource`, `WriteScript`
 (26.5.8), `ListResources` and `DiscardResource`, as a server instance does: `getHandlerEntries()` hands them out and

@@ -16,6 +16,7 @@ exposes — a server instance, `registerOnServer()` on its own `McpServer`, or t
 | Full set | Compact set | Arguments | What it does |
 |---|---|---|---|
 | `RunScript` | `HandlerScriptRun` | exactly one of `script` or `script_uri`; `args` (optional); `wait` (optional) | runs a script and answers once it ended, with its result; with `wait: false`, answers its handle at once |
+| `RunScripts` | `HandlerScriptRuns` | `runs` (required): a list of items, each `script` or `script_uri` and optional `args` | runs several scripts in parallel inside one call and answers once every one has ended ([below](#runscripts)) |
 | `GetScriptRun` | `HandlerScriptGet` | `handle` (optional) | reads one run by its handle; without a handle, lists your runs |
 | `StopScript` | `HandlerScriptStop` | `handle` (required) | stops a run, or discards one that has ended |
 
@@ -23,7 +24,7 @@ Every binary serves them — full, compact and their `-ro` sets, on stdio, Strea
 on premise and in the cloud — when the server runs on **Node 22.13 or later** (see
 [Requirements and limits](#requirements-and-limits)). `GetScriptRun` and `StopScript` are `[read-only]` in every set:
 stopping a run ends a process and logs its sessions off, it writes no object. `RunScript` is
-`[read-only]` in the `-ro` sets. Its program can read SAP and use the host's resource store.
+`[read-only]` in the `-ro` sets, and so is `RunScripts`. Its program can read SAP and use the host's resource store.
 
 Each answer is one JSON document in a text content entry.
 
@@ -203,6 +204,130 @@ Refused, with nothing kept:
 | `long_session_required` | over Streamable HTTP without a long session's `state_handle`: `open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle` |
 | `state_unavailable` | the long session ended while the run was starting |
 | the shutdown refusal | the server's shutdown has begun |
+
+### `RunScripts`
+
+New in 26.6.0. One synchronous call that runs several scripts in parallel and answers once every one has
+ended. It is for a model whose client does not run several `RunScript` calls at once
+([by client](#parallel-calls-by-client)).
+
+```json
+{ "runs": [ { "script_uri": "…", "args": { } }, { "script": "…" } ] }
+```
+
+Each item takes the fields of `RunScript` (exactly one of `script` or `script_uri`; `args`), without `wait`.
+`runs` has at least one item and no cap on how many; the transport's frame bounds the request.
+
+The answer is `{ "runs": [ … ] }`: in input order, each the document `RunScript` answers with `wait`
+(`state`, `result` or `error`, `calls`, `log`), without a handle. One script failing does not stop the
+others. An item that fails before its script starts (its connection source refused) answers `failed` with
+that refusal; the call still waits for every script that started.
+
+**Two levels of parallel scripts**
+
+| | Who runs the scripts in parallel | Its bound |
+|---|---|---|
+| Several `RunScript` calls | the client, call by call | the session's run limit (`script_run_limit`) |
+| The scripts of one `RunScripts` call | the server, inside the call | the call's own bound ([below](#the-calls-bound)) |
+
+The scripts of a `RunScripts` call are not part of the session's runs: they take no place of the session's
+limit, are not recorded in the host's store, have no handle, and `GetScriptRun` / `StopScript` do not see
+them. Each bound is also apart from `parallelCalls`, the tool calls in flight inside one script.
+
+**What happens**
+
+1. Every script is resolved first (`script_uri` read). If one cannot be read, the call is refused whole and
+   nothing starts: the refusal names the item's index and keeps `RunScript`'s reason for that URI.
+2. The call runs up to its bound at once; the rest wait in the call's own queue and start, in input order, as
+   the call's scripts end. The call waits only for its own scripts and has no time limit: a script that never
+   ends holds its place until the call is cancelled, the session ends or the host shuts down.
+3. Each script is a full run as `RunScript` runs one: its own pool of keyed connections
+   (`mcp.call(…, { session: n })`), its own `parallelCalls` bound, its own cleanup and logoff.
+4. The call answers once every script has ended.
+
+#### The call's bound
+
+How many scripts of one call run at once: a whole number of at least 1, default **16**. Set it with
+`--script-runs-parallel`, `MCP_SCRIPT_RUNS_PARALLEL`, YAML `script-runs.parallel` (beside
+`script-runs.parallel-calls`), or, for an embedder, `scriptRunsParallel` on the owner of script runs. The
+description of `RunScripts` states the bound in effect.
+
+```yaml
+script-runs:
+  parallel: 8          # scripts of one RunScripts call at once
+  parallel-calls: 16   # SAP sessions of one script run
+```
+
+```bash
+mcp-abap-adt --script-runs-parallel=8
+MCP_SCRIPT_RUNS_PARALLEL=8 mcp-abap-adt
+```
+
+#### Cancelling
+
+A client's cancellation of the request (`notifications/cancelled`) stops every script of the call, running
+and queued, on stdio and SSE. The protocol sends no answer to a cancelled request, so nothing of the call is
+readable afterwards. The session's end and the host's shutdown stop its scripts the same way.
+
+- A cancellation prevents any program from being sent after the stop, but the call settles only once a
+  pending startup step returns: a connection source that stalls keeps it waiting (the server sets no timer
+  of its own).
+- **On Streamable HTTP** a cancellation does not reach the call: the pool serves one request of a session at
+  a time, so the cancellation, and even `SessionClose`, queue behind the call, and the session's idle bound
+  pauses during it. There only the host's shutdown stops a call whose script never ends, as for `RunScript`
+  with `wait`.
+- An embedder serving HTTP itself constructs its server with `transportCloseEndsSession: false`, as before;
+  otherwise a client's disconnect stops the call.
+- On the exporter's path the SDK's signal of the request is joined for every tool on any transport; the
+  embedder owns the transport.
+- SDK 1.32.1 does not abort a cancelled request with id `0`; a client's first request is `initialize`, so
+  this rarely is a tool call.
+
+**A long session is required** on Streamable HTTP (`SessionOpen`), as for `RunScript`: the resources its
+scripts write live in the session.
+
+**When to prefer it.** Use `RunScripts` when a client runs tool calls one by one and the work is several
+independent scripts: one call replaces several `RunScript` calls and the model reads one answer. Prefer
+`RunScript` for a single script, for `wait: false`, or when the model must read or stop a run by its handle
+while it goes on; those runs count against the session's limit and live in the host's store. A script cannot
+call `RunScripts`, as it cannot call `RunScript`. Who may use it: [Access restrictions](ACCESS_RESTRICTIONS.md#the-script-run-tools).
+
+#### Parallel calls by client
+
+Whether several tool calls run at once is each client's choice:
+
+| Client | Runs tool calls in parallel when |
+|---|---|
+| Codex | the tool has `readOnlyHint`, or `supports_parallel_tool_calls` is set in `config.toml` (for the write sets) |
+| Claude Code | the tool has `readOnlyHint` (only) |
+| Cline | `maxParallelToolCalls` allows it |
+| Gemini CLI | always |
+
+`readOnlyHint` is set by the server: by default on the four run tools of the `-ro` sets (`RunScript`,
+`RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns`), which can reach only read tools. Widen or switch it
+off as follows.
+
+#### The `readOnlyHint` setting
+
+A list of tool-name patterns (`Tool`, `Prefix*`, `*`; the deny-style syntax). A matched tool is registered
+with `annotations: { readOnlyHint: true }`; nothing else in the annotations changes, and the `[read-only]`
+tag in descriptions stays as the set decides it.
+
+| Form | Setting |
+|---|---|
+| CLI | `--read-only-hint-actions=GetClass,GetProgram,Run*` |
+| Environment | `MCP_READ_ONLY_HINT_ACTIONS=GetClass,GetProgram,Run*` |
+| YAML | `annotations.read-only-hint: [GetClass, GetProgram, "Run*"]` |
+| Embedder | `toolAnnotations: { readOnlyHint: ['GetClass', 'Run*'] }` on `HandlerExporter` |
+
+- Not given: the default above. A given list replaces it.
+- An empty list switches the hint off everywhere: YAML `[]`, and `none` on the CLI and in the environment
+  (a blank value counts as not given).
+- Patterns name tools only. A value pattern (`HandlerGet.CLASS`) is refused at startup.
+- "Read-only" means the ABAP system only: a script of a `-ro` set may still write and discard resources
+  (`WriteResource`, `DiscardResource`), the model's working space.
+- **Warning.** Adding a writing tool to the list drops the approval prompt in some clients and lets Claude
+  Code retry the call after a disconnect. Add only tools that really change nothing in SAP.
 
 ### `GetScriptRun`
 

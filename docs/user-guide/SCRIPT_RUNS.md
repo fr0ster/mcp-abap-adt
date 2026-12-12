@@ -488,8 +488,10 @@ Every tool this session offers, by the names and arguments its schema states, **
 **The script's view of the tool policy.** A script reaches what the tool policy leaves the
 script, which differs from the model's view by the [script-only
 actions](ACCESS_RESTRICTIONS.md#script-only-actions): a tool in that list is hidden from the
-model and callable by a script, even under a deny. A script never calls the script tools, whatever
-the lists say.
+model and callable by a script, even under a deny. Under a model ceiling ([the tiny
+binaries](#the-tiny-binaries)) the views differ by the ceiling instead: the model sees only the
+ceiling's tools, a script reaches the set's script-eligible tools under the lists, and a script-only
+list is refused. A script never calls the script tools, whatever the lists say.
 
 Such a call is refused to the script, nothing sent. On a callable tool the arguments
 **`state_handle`** and **`background`** are refused too: a script's call runs in the script's own

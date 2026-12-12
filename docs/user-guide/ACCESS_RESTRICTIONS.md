@@ -600,7 +600,9 @@ HTTP), not the size of the ceiling's name list.
 ## Script runs
 
 A script ([Script runs](SCRIPT_RUNS.md), new in 26.2.0) reaches nothing the model could not,
-except what [script-only actions](#script-only-actions) open to it. Its
+except what [script-only actions](#script-only-actions) open to it — or, under a model ceiling
+([the tiny binaries](#the-tiny-binaries)), the set's script-eligible tools the model cannot call;
+there a script-only list is refused. Its
 calls go through **the same admission** as a model's call — one function on both paths: the
 session's effective tool set (with the tool policy already applied), the
 raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit

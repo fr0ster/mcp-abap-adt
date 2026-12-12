@@ -19,20 +19,21 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { after, afterEach, before, describe, it } from 'node:test';
 import type { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
+import {
+  fullReadOnlyToolSet,
+  fullToolSet,
+  type ToolSet,
+} from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { readOnlyToolSet as coreRoSet } from '../../../../core-ro/src/launcher';
-import { readOnlyToolSet as httpRoSet } from '../../../../http-ro/src/launcher';
 import {
   type AdtStandIn,
   adtStandIn,
 } from '../../../../src/__tests__/helpers/adtStandIn';
 import { clientTransport } from '../../../../src/__tests__/helpers/clientTransport';
-import { readOnlyToolSet as sseRoSet } from '../../../../sse-ro/src/launcher';
 import { readHttpConfig } from '../../http/config/httpParameters';
 import {
   type HttpLauncherDeps,
@@ -278,8 +279,8 @@ const FORMS: ReadonlyArray<
 ];
 
 const LISTENERS = [
-  ['http', http, httpRoSet],
-  ['sse', sse, sseRoSet],
+  ['http', http, fullReadOnlyToolSet],
+  ['sse', sse, fullReadOnlyToolSet],
 ] as const;
 
 for (const [name, launched, roSet] of LISTENERS) {
@@ -361,7 +362,12 @@ describe('stdio: --script-runs-parallel reaches the description', () => {
 
   it('core-ro, none: no tool carries annotations', async () => {
     noAnnotations(
-      await stdio(['--read-only-hint-actions=none'], {}, null, coreRoSet),
+      await stdio(
+        ['--read-only-hint-actions=none'],
+        {},
+        null,
+        fullReadOnlyToolSet,
+      ),
     );
   });
 });

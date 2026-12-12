@@ -191,6 +191,11 @@ export async function launch(
     config.accessRestrictions,
     // The resource tools, attached where the script runs have an owner.
     scriptRuns !== undefined,
+    // The set's model ceiling (tiny): the model's tools fixed, whatever the
+    // lists say; the lists decide what scripts may call.
+    options.toolSet.modelCeiling === undefined
+      ? undefined
+      : { modelCeiling: options.toolSet.modelCeiling },
   );
   deps.stderr(restricted.startLine);
   const server = new StreamableHttpServer(restricted.registry, {

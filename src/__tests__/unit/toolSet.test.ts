@@ -727,6 +727,7 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
     }
   };
 
+  // tiny and tiny-ro: stdio and Streamable HTTP only, no SSE binary.
   it('the binaries are the owner’s names', () => {
     assert.deepStrictEqual(
       TRANSPORTS.map((t) =>
@@ -738,12 +739,16 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
           'mcp-abap-adt-ro @mcp-abap-adt/core-ro',
           'mcp-abap-adt-compact @mcp-abap-adt/compact',
           'mcp-abap-adt-compact-ro @mcp-abap-adt/compact-ro',
+          'mcp-abap-adt-tiny @mcp-abap-adt/tiny',
+          'mcp-abap-adt-tiny-ro @mcp-abap-adt/tiny-ro',
         ],
         [
           'mcp-abap-adt-http @mcp-abap-adt/http',
           'mcp-abap-adt-http-ro @mcp-abap-adt/http-ro',
           'mcp-abap-adt-compact-http @mcp-abap-adt/compact-http',
           'mcp-abap-adt-compact-http-ro @mcp-abap-adt/compact-http-ro',
+          'mcp-abap-adt-tiny-http @mcp-abap-adt/tiny-http',
+          'mcp-abap-adt-tiny-http-ro @mcp-abap-adt/tiny-http-ro',
         ],
         [
           'mcp-abap-adt-sse @mcp-abap-adt/sse',

@@ -180,13 +180,20 @@ the decision narrowed unless the entry is the registry's own. The views, the cei
 ships); an embedder's own `IHandlerGroup` that is not one passes both views untouched, and
 restricting it is the embedder's.
 
-**The model ceiling is lib only.** `ToolAccessOptions.modelCeiling` (a `ReadonlySet<string>`, also
-a `HandlerExporter` option and the sixth parameter of `restrictedStart`) fixes the model's tools by
-name: the model sees the ceiling's tools the server serves, whatever allow, deny and script-only
-say, and no setting widens it. The lists then decide only what scripts may call. Lib exports
-`SCRIPT_MODEL_CEILING` (the script-run tools and `ListResources`, `ReadResource`, `WriteResource`,
-`WriteScript`, `DiscardResource`), the ceiling the tiny packages will pass; no binary passes a
-ceiling yet. No flag, variable or YAML key reads a ceiling. An embedder parses its entries with
+**The model ceiling.** `ToolAccessOptions.modelCeiling` (a `ReadonlySet<string>`, also
+a `HandlerExporter` option, the sixth parameter of `restrictedStart` and `ToolSet.modelCeiling`)
+fixes the model's tools by name: the model sees the ceiling's tools the server serves, whatever
+allow, deny and script-only say. **No list reaches a ceiling tool**, for every caller: no entry adds
+one to the model's list or removes one from it — an exact deny of `RunScripts` (or
+`HandlerScriptRuns`) included. A ceiling that names `RunScript` keeps `RunScripts` with it (and
+`HandlerScriptRun` keeps `HandlerScriptRuns`). The lists then decide only what scripts may call,
+as the ordinary allow / deny decision. Lib exports `SCRIPT_MODEL_CEILING` (the script-run tools and
+`ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`) and
+`SCRIPT_MODEL_CEILING_HTTP` (the same with `SessionOpen`, `SessionClose`); the tiny tool sets
+(`tinyToolSet`, `tinyReadOnlyToolSet`, `tinyHttpToolSet`, `tinyHttpReadOnlyToolSet`) carry them, and
+the stdio and Streamable HTTP launchers hand a set's ceiling to `restrictedStart` and refuse a
+script-only list (any form, a YAML `[]` included) at the start of a set that has one. No flag,
+variable or YAML key reads a ceiling. An embedder parses its entries with
 `parseScriptOnlyEntry`, which refuses an exact script-run tool name. See [Access restrictions](../../../docs/user-guide/ACCESS_RESTRICTIONS.md#script-only-actions).
 
 ### Held state

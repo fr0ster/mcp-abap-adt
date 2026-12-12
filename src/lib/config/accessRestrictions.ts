@@ -7,8 +7,10 @@
  * each trimmed; YAML a sequence of strings or one such string. An empty
  * entry, a stray separator, a non-string YAML item or a malformed entry
  * stops the start, named in the form it was given. A form given with
- * nothing at all (`MCP_DENY_ACTIONS=`, a YAML `[]`) is absent. Plain code,
- * no regular expression.
+ * nothing at all (`MCP_DENY_ACTIONS=`, a YAML `[]`) is absent. Under a
+ * model ceiling the script-only row is not offered, and any form of it —
+ * a YAML `[]` included — stops the start
+ * ({@link SCRIPT_ONLY_UNDER_CEILING}). Plain code, no regular expression.
  */
 
 import {
@@ -33,6 +35,7 @@ import {
   type ParameterTable,
   type ParameterValue,
   parameterSource,
+  type RemovedParameter,
   readParameters,
 } from './authParameters.js';
 import type { YamlConfig } from './yamlConfig.js';
@@ -190,6 +193,51 @@ export const ACCESS_RESTRICTION_ROWS: readonly Parameter[] = [
   DENIED_TABLES_ROW,
   ALLOWED_TABLES_ROW,
 ];
+
+/**
+ * Why a script-only list stops the start of a binary whose model ceiling
+ * fixes the model's tools (tiny): the model sees no tool the list could
+ * hide, so it has no meaning there.
+ */
+export const SCRIPT_ONLY_UNDER_CEILING_WORDS =
+  'the model sees only the script and resource tools of this binary, so a script-only list has no meaning here; scripts reach its tools under --deny-actions and --allow-actions';
+
+/**
+ * `--script-only-actions`, `MCP_SCRIPT_ONLY_ACTIONS` and YAML
+ * `restrictions.script-only-actions` in a binary with a model ceiling: any
+ * value, an empty one and a YAML `[]` included, stops the start in the
+ * table's refusal path (exit 1), with {@link SCRIPT_ONLY_UNDER_CEILING_WORDS}.
+ */
+export const SCRIPT_ONLY_UNDER_CEILING: RemovedParameter = {
+  cli: [SCRIPT_ONLY_ACTIONS_ROW.cli],
+  env: ['MCP_SCRIPT_ONLY_ACTIONS'],
+  yaml: ['restrictions.script-only-actions'],
+  words: (form) => `${form}: ${SCRIPT_ONLY_UNDER_CEILING_WORDS}`,
+};
+
+/**
+ * The access-restriction rows of a binary's table: every row, but under a
+ * model ceiling (`modelCeiling` given) not the script-only one — its help
+ * and its `--conf` template do not offer it.
+ */
+export function accessRestrictionRows(
+  modelCeiling: ReadonlySet<string> | undefined,
+): readonly Parameter[] {
+  return modelCeiling === undefined
+    ? ACCESS_RESTRICTION_ROWS
+    : ACCESS_RESTRICTION_ROWS.filter((row) => row !== SCRIPT_ONLY_ACTIONS_ROW);
+}
+
+/**
+ * What a binary's table refuses of the access restrictions: under a model
+ * ceiling, the script-only list ({@link SCRIPT_ONLY_UNDER_CEILING}); else
+ * nothing.
+ */
+export function accessRestrictionsRemoved(
+  modelCeiling: ReadonlySet<string> | undefined,
+): readonly RemovedParameter[] {
+  return modelCeiling === undefined ? [] : [SCRIPT_ONLY_UNDER_CEILING];
+}
 
 const RESTRICTIONS_ONLY: ParameterTable = {
   program: 'access-restrictions',

@@ -135,7 +135,11 @@ export interface RemovedParameter {
    * inherited, so they are not read at all (the user's ruling).
    */
   readonly env?: readonly string[];
-  /** Top-level YAML keys. */
+  /**
+   * YAML keys: top-level, or a dotted path to a nested one
+   * (`restrictions.script-only-actions`). A key present with any value —
+   * null and an empty list included — is the parameter given.
+   */
   readonly yaml?: readonly string[];
   /**
    * The refusal, given the form the user used (`--sse-port`, `MCP_SSE_PORT`,
@@ -190,6 +194,25 @@ interface RemovedHit {
   readonly removed: RemovedParameter;
 }
 
+/**
+ * The value at a dotted YAML path, when the key is present (its value may
+ * be null); `{ present: false }` when a section on the way is missing or not
+ * a mapping. Plain code.
+ */
+function presentAt(
+  yaml: YamlConfig,
+  dotted: string,
+): { readonly present: true; readonly value: JsonValue } | { present: false } {
+  let at: JsonValue = yaml;
+  for (const segment of dotted.split('.')) {
+    if (!isJsonObject(at) || !Object.hasOwn(at, segment)) {
+      return { present: false };
+    }
+    at = at[segment] ?? null;
+  }
+  return { present: true, value: at };
+}
+
 function removedYamlHits(
   table: ParameterTable,
   yaml?: YamlConfig | null,
@@ -198,10 +221,11 @@ function removedYamlHits(
   const found: RemovedHit[] = [];
   for (const removed of table.removed) {
     for (const key of removed.yaml ?? []) {
-      if (key in yaml) {
+      const read = presentAt(yaml, key);
+      if (read.present) {
         found.push({
           form: `${key} (config file)`,
-          value: yaml[key],
+          value: read.value,
           removed,
         });
       }
@@ -659,8 +683,9 @@ export function findSecretYamlKeys(value: JsonValue, prefix = ''): string[] {
 
 /**
  * Every key of a config file that is no row's: at each level a key must be a
- * row's YAML key or the section of one (`http` of `http.port`); a top-level
- * key of a removed parameter is refused in its own words, not here. Each is
+ * row's YAML key or the section of one (`http` of `http.port`); the key of
+ * a removed parameter (top-level or dotted) is refused in its own words,
+ * not here. Each is
  * named by its dotted path, with the known key of its level it may mean.
  */
 function unknownYamlKeys(table: ParameterTable, yaml: YamlConfig): string[] {
@@ -685,8 +710,8 @@ function unknownYamlKeys(table: ParameterTable, yaml: YamlConfig): string[] {
       ),
     ];
     for (const [key, inner] of Object.entries(value)) {
-      if (prefix.length === 0 && removed.has(key)) continue;
       const path = [...prefix, key];
+      if (removed.has(path.join('.'))) continue;
       if (!known.includes(key)) {
         const near = closestName(key, known);
         found.push(

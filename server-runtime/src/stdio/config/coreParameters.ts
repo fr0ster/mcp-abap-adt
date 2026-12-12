@@ -7,7 +7,8 @@
  */
 
 import {
-  ACCESS_RESTRICTION_ROWS,
+  accessRestrictionRows,
+  accessRestrictionsRemoved,
   BATCH_KEEP_RAW_PARTS_ROW,
   BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
@@ -441,7 +442,8 @@ export function coreParameters(
       SESSION_KEEP_ALIVE_ROW,
       SHUTDOWN_TIMEOUT_ROW,
       STDIO_MESSAGE_LIMIT_ROW,
-      ...ACCESS_RESTRICTION_ROWS,
+      // Under a model ceiling, no script-only row.
+      ...accessRestrictionRows(toolSet.modelCeiling),
     ],
     removed: [
       toolSet.expositionRemoved('stdio'),
@@ -452,6 +454,8 @@ export function coreParameters(
       SSE_OPTIONS_REMOVED,
       HTTP_OPTIONS_REMOVED,
       TLS_OPTIONS_REMOVED,
+      // Under a model ceiling, a script-only list in any form.
+      ...accessRestrictionsRemoved(toolSet.modelCeiling),
     ],
   };
 }

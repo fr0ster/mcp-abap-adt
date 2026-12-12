@@ -7,7 +7,8 @@
  */
 
 import {
-  ACCESS_RESTRICTION_ROWS,
+  accessRestrictionRows,
+  accessRestrictionsRemoved,
   BATCH_KEEP_RAW_PARTS_ROW,
   BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
@@ -161,13 +162,16 @@ export function httpParameters(
       SQL_LINE_BREAK_ROW,
       SESSION_KEEP_ALIVE_ROW,
       SHUTDOWN_TIMEOUT_ROW,
-      ...ACCESS_RESTRICTION_ROWS,
+      // Under a model ceiling, no script-only row.
+      ...accessRestrictionRows(toolSet.modelCeiling),
     ],
     removed: [
       toolSet.expositionRemoved('http'),
       transportRemoved('http'),
       DESTINATION_OPTIONS_REMOVED,
       SSE_OPTIONS_REMOVED,
+      // Under a model ceiling, a script-only list in any form.
+      ...accessRestrictionsRemoved(toolSet.modelCeiling),
     ],
   };
 }

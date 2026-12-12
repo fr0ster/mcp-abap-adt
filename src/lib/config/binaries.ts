@@ -1,8 +1,9 @@
 /**
- * The twelve binaries and the tool set each fixes (the owner's
+ * The sixteen binaries and the tool set each fixes (the owner's
  * decision): four kinds — core, core-ro, compact, compact-ro — each on
- * stdio, Streamable HTTP and SSE, and each `-ro` binary a package of its
- * own. A binary is chosen by what is installed, never by a flag:
+ * stdio, Streamable HTTP and SSE, and the two tiny kinds — tiny, tiny-ro,
+ * core's and core-ro's sets under a fixed model ceiling — on stdio and
+ * Streamable HTTP only; each `-ro` binary a package of its own. A binary is chosen by what is installed, never by a flag:
  * `--exposition` (and the compact `ro` / `rw`) is gone, and passing it
  * stops the start with a sentence naming the binary that serves what the
  * words asked for, of the binary's own transport.
@@ -16,8 +17,17 @@ import type { RemovedParameter } from './authParameters.js';
 /** The transport a binary serves: one binary per transport and tool set. */
 export type ServedTransport = 'stdio' | 'http' | 'sse';
 
-/** The four tool sets, one per kind of binary. */
+/** The four tool sets served on every transport, one per kind of binary. */
 export type ToolSetKind = 'core' | 'core-ro' | 'compact' | 'compact-ro';
+
+/**
+ * The tiny kinds: core's and core-ro's sets under a fixed model ceiling,
+ * served on stdio and Streamable HTTP only (no SSE binary).
+ */
+export type TinyKind = 'tiny' | 'tiny-ro';
+
+/** Every kind of binary: the four served everywhere and the tiny ones. */
+export type BinaryKind = ToolSetKind | TinyKind;
 
 /** A binary: its command and its npm package. */
 export interface Binary {
@@ -25,10 +35,18 @@ export interface Binary {
   readonly pkg: string;
 }
 
+/**
+ * The binaries per transport: every kind on stdio and Streamable HTTP, the
+ * four {@link ToolSetKind}s alone on SSE — a tiny kind has no SSE binary.
+ */
+export interface BinaryInventory {
+  readonly stdio: Readonly<Record<BinaryKind, Binary>>;
+  readonly http: Readonly<Record<BinaryKind, Binary>>;
+  readonly sse: Readonly<Record<ToolSetKind, Binary>>;
+}
+
 /** The binary of each kind, per transport. */
-export const BINARIES: Readonly<
-  Record<ServedTransport, Readonly<Record<ToolSetKind, Binary>>>
-> = {
+export const BINARIES: BinaryInventory = {
   stdio: {
     core: { bin: 'mcp-abap-adt', pkg: '@mcp-abap-adt/core' },
     'core-ro': { bin: 'mcp-abap-adt-ro', pkg: '@mcp-abap-adt/core-ro' },
@@ -37,6 +55,8 @@ export const BINARIES: Readonly<
       bin: 'mcp-abap-adt-compact-ro',
       pkg: '@mcp-abap-adt/compact-ro',
     },
+    tiny: { bin: 'mcp-abap-adt-tiny', pkg: '@mcp-abap-adt/tiny' },
+    'tiny-ro': { bin: 'mcp-abap-adt-tiny-ro', pkg: '@mcp-abap-adt/tiny-ro' },
   },
   http: {
     core: { bin: 'mcp-abap-adt-http', pkg: '@mcp-abap-adt/http' },
@@ -48,6 +68,11 @@ export const BINARIES: Readonly<
     'compact-ro': {
       bin: 'mcp-abap-adt-compact-http-ro',
       pkg: '@mcp-abap-adt/compact-http-ro',
+    },
+    tiny: { bin: 'mcp-abap-adt-tiny-http', pkg: '@mcp-abap-adt/tiny-http' },
+    'tiny-ro': {
+      bin: 'mcp-abap-adt-tiny-http-ro',
+      pkg: '@mcp-abap-adt/tiny-http-ro',
     },
   },
   sse: {
@@ -63,6 +88,18 @@ export const BINARIES: Readonly<
     },
   },
 };
+
+/**
+ * The binary of `kind` on `transport`; `undefined` where the kind has none
+ * there (a tiny kind on SSE).
+ */
+export function binaryOf(
+  transport: ServedTransport,
+  kind: BinaryKind,
+): Binary | undefined {
+  if (transport !== 'sse') return BINARIES[transport][kind];
+  return kind === 'tiny' || kind === 'tiny-ro' ? undefined : BINARIES.sse[kind];
+}
 
 /** "`mcp-abap-adt-ro` (`@mcp-abap-adt/core-ro`)" */
 const named = ({ bin, pkg }: Binary): string => `\`${bin}\` (\`${pkg}\`)`;

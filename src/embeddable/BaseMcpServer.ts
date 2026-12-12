@@ -7,6 +7,7 @@ import type { Logger } from '@mcp-abap-adt/logger';
 import {
   McpServer,
   type RegisteredPrompt,
+  type RegisteredTool,
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { HandlerContext } from '../handlers/interfaces.js';
 import {
@@ -4377,7 +4378,11 @@ export abstract class BaseMcpServer extends McpServer {
     return new Proxy(this, {
       get: (target, property) => {
         if (property === 'registerTool' || property === 'tool') {
-          const register = target[property];
+          // Either form, as the SDK declares it: strings and objects in
+          // (a name, a description, a config, a schema, annotations, the
+          // callback), the registered tool out.
+          const registrar: ToolRegistrar = { register: target[property] };
+          const register = registrar.register;
           // Its search texts are attached whatever the batch owner, in
           // either form (`registerTool` or `tool`), once it is registered.
           const registerTracked: RegisteredToolCallback = (...registerArgs) => {
@@ -4385,19 +4390,23 @@ export abstract class BaseMcpServer extends McpServer {
             // a schema, annotations, the callback); a call holding anything
             // else is passed on as it came.
             const registration = registrationOf(registerArgs);
-            return withReadOnlyHint(
-              registerArgs[0],
-              withSearchMeta(
+            if (registration === undefined) {
+              return withSearchMeta(
                 registerArgs[0],
+                Reflect.apply(register, target, registerArgs),
+              );
+            }
+            return withSearchMeta(
+              registration[0],
+              withReadOnlyHint(
+                registration[0],
                 Reflect.apply(
                   register,
                   target,
-                  registration === undefined
-                    ? registerArgs
-                    : wrapLast(described(registration)),
+                  wrapLast(described(registration)),
                 ),
+                this.readOnlyHint,
               ),
-              this.readOnlyHint,
             );
           };
           return registerTracked;
@@ -4502,6 +4511,17 @@ const stderrLogger: Logger = {
 type RegistrationArg = string | object;
 
 /**
+ * The SDK's `registerTool` and `tool`, as the registry's proxy calls them:
+ * each takes strings and objects and answers the `RegisteredTool` it made.
+ */
+interface ToolRegistrar {
+  register(
+    this: McpServer,
+    ...registerArgs: readonly RegistrationArg[]
+  ): RegisteredTool;
+}
+
+/**
  * A tool callback a registry registered, as the MCP SDK calls it: what it is
  * handed — the SDK's arguments and `extra`, the call's own signal in it — goes
  * on to the callback the registry gave the SDK, and is read by nothing here.
@@ -4564,31 +4584,19 @@ function withSearchMeta(name: unknown, registered: unknown): unknown {
  * is left as the registry registered it.
  */
 function withReadOnlyHint(
-  name: unknown,
-  registered: unknown,
+  name: RegistrationArg | undefined,
+  registered: RegisteredTool,
   list: readonly ToolPattern[] | undefined,
-): unknown {
+): RegisteredTool {
   if (
     list === undefined ||
     typeof name !== 'string' ||
-    !readOnlyHintOf({ name }, list) ||
-    typeof registered !== 'object' ||
-    registered === null ||
-    !('update' in registered)
+    !readOnlyHintOf({ name }, list)
   ) {
     return registered;
   }
-  const update = registered.update;
-  if (typeof update !== 'function') return registered;
-  const given =
-    'annotations' in registered ? registered.annotations : undefined;
-  update.call(registered, {
-    annotations: {
-      ...(typeof given === 'object' && given !== null && !Array.isArray(given)
-        ? given
-        : {}),
-      readOnlyHint: true,
-    },
+  registered.update({
+    annotations: { ...registered.annotations, readOnlyHint: true },
   });
   return registered;
 }

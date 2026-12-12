@@ -1,9 +1,9 @@
 /**
  * RunScripts' library values on the public entry (`@mcp-abap-adt/lib/embeddable`,
  * mapped by the package to `dist/embeddable/index.js`, and the root entry
- * that re-exports it): `callScriptRuns` and `DEFAULT_SCRIPT_RUNS_PARALLEL`
- * are the ones the owner uses. The types are the compiler's
- * (`src/__typechecks__/scriptRunsEntry.ts`, `test:check`).
+ * that re-exports it): `callScriptRuns`, `DEFAULT_SCRIPT_RUNS_PARALLEL` and
+ * `DEFAULT_SCRIPT_NESTING_DEPTH` are the ones the owner uses. The types are
+ * the compiler's (`src/__typechecks__/scriptRunsEntry.ts`, `test:check`).
  *
  * Runs in the unit suite; nothing leaves the process.
  */
@@ -15,7 +15,10 @@ import { describe, it } from 'node:test';
 import * as embeddable from '../../../embeddable';
 import * as root from '../../../index';
 import { callScriptRuns } from '../../../lib/scriptRuns/callRuns';
-import { DEFAULT_SCRIPT_RUNS_PARALLEL } from '../../../lib/scriptRuns/parallelCalls';
+import {
+  DEFAULT_SCRIPT_NESTING_DEPTH,
+  DEFAULT_SCRIPT_RUNS_PARALLEL,
+} from '../../../lib/scriptRuns/parallelCalls';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 describe("RunScripts' library values on the public entry", () => {
@@ -33,6 +36,18 @@ describe("RunScripts' library values on the public entry", () => {
     assert.equal(
       root.DEFAULT_SCRIPT_RUNS_PARALLEL,
       DEFAULT_SCRIPT_RUNS_PARALLEL,
+    );
+  });
+
+  it("both entries export DEFAULT_SCRIPT_NESTING_DEPTH (1), the owner's", () => {
+    assert.equal(embeddable.DEFAULT_SCRIPT_NESTING_DEPTH, 1);
+    assert.equal(
+      embeddable.DEFAULT_SCRIPT_NESTING_DEPTH,
+      DEFAULT_SCRIPT_NESTING_DEPTH,
+    );
+    assert.equal(
+      root.DEFAULT_SCRIPT_NESTING_DEPTH,
+      DEFAULT_SCRIPT_NESTING_DEPTH,
     );
   });
 

@@ -44,8 +44,11 @@ import type {
 } from './contract';
 import {
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_NESTING_DEPTH,
   DEFAULT_SCRIPT_RUNS_PARALLEL,
+  isNestingDepth,
   isParallelCalls,
+  nestingDepthRefusal,
   parallelCallsRefusal,
 } from './parallelCalls';
 import type {
@@ -108,6 +111,14 @@ export interface ScriptRunOwnerOptions {
    * other value makes the constructor throw (`parallelCallsRefusal`).
    */
   readonly scriptRunsParallel?: number | undefined;
+  /**
+   * How many levels of scripts a script may start below itself: 0, no
+   * script runs a script; 1, a script the model started runs scripts and
+   * those run none. A whole number of at least 0; absent,
+   * `DEFAULT_SCRIPT_NESTING_DEPTH`; any other value makes the constructor
+   * throw (`nestingDepthRefusal`).
+   */
+  readonly scriptNestingDepth?: number | undefined;
 }
 
 /** A call the owner does not open: the host's shutdown began. */
@@ -162,6 +173,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
   readonly parallelCalls: number;
   /** How many scripts of one call run at once (`ScriptRunOwnerOptions.scriptRunsParallel`). */
   readonly scriptRunsParallel: number;
+  /** How many levels of scripts a script may start below itself (`ScriptRunOwnerOptions.scriptNestingDepth`). */
+  readonly scriptNestingDepth: number;
   /**
    * The host's store of runs: bound to a key before any use
    * (`sessionScriptRuns`), and held by the host's live-key registry.
@@ -186,6 +199,12 @@ export class ScriptRunOwner implements ScriptRunChildren {
       throw new RangeError(parallelCallsRefusal('scriptRunsParallel'));
     }
     this.scriptRunsParallel = scriptRunsParallel;
+    const scriptNestingDepth =
+      own.scriptNestingDepth ?? DEFAULT_SCRIPT_NESTING_DEPTH;
+    if (!isNestingDepth(scriptNestingDepth)) {
+      throw new RangeError(nestingDepthRefusal('scriptNestingDepth'));
+    }
+    this.scriptNestingDepth = scriptNestingDepth;
     this.port = {
       runner: own.runner,
       liveChildren: this.children,

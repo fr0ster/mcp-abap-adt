@@ -163,7 +163,9 @@ export {
  * instance it makes (`scriptRuns`) and kills its children at its shutdown
  * (`killAll()`). RunScripts' parts: a call's scope (`CallScope`, opened by
  * `ScriptRunOwner.openCall`), the session's store as a call's run reaches it
- * (`callScriptRuns`), the call's bound (`DEFAULT_SCRIPT_RUNS_PARALLEL`), and
+ * (`callScriptRuns`), the call's bound (`DEFAULT_SCRIPT_RUNS_PARALLEL`), the
+ * nesting depth of script runs when the host gives none
+ * (`DEFAULT_SCRIPT_NESTING_DEPTH`), and
  * the ports a custom `HandlerContext` carries (`ScriptRunTools`,
  * `ScriptRunBatchTools`).
  */
@@ -199,6 +201,7 @@ export type {
 export {
   callScriptRuns,
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_NESTING_DEPTH,
   DEFAULT_SCRIPT_RUNS_PARALLEL,
   defaultScriptTools,
   isParallelCalls,

@@ -35,8 +35,11 @@ export {
 } from './owner';
 export {
   DEFAULT_PARALLEL_CALLS,
+  DEFAULT_SCRIPT_NESTING_DEPTH,
   DEFAULT_SCRIPT_RUNS_PARALLEL,
+  isNestingDepth,
   isParallelCalls,
+  nestingDepthRefusal,
   parallelCallsRefusal,
 } from './parallelCalls';
 export {

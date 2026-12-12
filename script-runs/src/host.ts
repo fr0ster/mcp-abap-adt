@@ -48,6 +48,7 @@ export function scriptRunOwner(
     resources?: IResourceStore;
     parallelCalls?: number | undefined;
     scriptRunsParallel?: number | undefined;
+    scriptNestingDepth?: number | undefined;
   } = {},
 ): ScriptRunOwner | undefined {
   if (!scriptRunsSupported()) return undefined;
@@ -57,5 +58,6 @@ export function scriptRunOwner(
     resources: options.resources,
     parallelCalls: options.parallelCalls,
     scriptRunsParallel: options.scriptRunsParallel,
+    scriptNestingDepth: options.scriptNestingDepth,
   });
 }

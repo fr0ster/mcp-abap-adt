@@ -172,6 +172,7 @@ export async function launch(
     maxMegabytes: config.resourceMaxMb,
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
+    scriptNestingDepth: config.scriptNestingDepth,
   });
   // The resource directory cannot be used: said on stderr, the start stops.
   if (scriptRuns === 'stopped') {

@@ -134,6 +134,14 @@ export interface IServerConfig {
   scriptRunsParallel?: number | undefined;
 
   /**
+   * How many levels of scripts a script may start below itself
+   * (`--script-nesting-depth`, `MCP_SCRIPT_NESTING_DEPTH`,
+   * `script-runs.nesting-depth`): a whole number from 0, where 0 lets no
+   * script run a script. Absent: 1.
+   */
+  scriptNestingDepth?: number | undefined;
+
+  /**
    * The tools registered with `readOnlyHint` (`--read-only-hint-actions`,
    * `MCP_READ_ONLY_HINT_ACTIONS`, `annotations.read-only-hint`): tool-name
    * patterns, checked; `[]` (`none`) marks none. Absent: the default.

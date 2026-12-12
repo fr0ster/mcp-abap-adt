@@ -11,7 +11,9 @@
  * background runs' — gets its logoff, which releases the locks, and every
  * running call is interrupted; nothing waits for a running tool, a queued
  * call never sends, and held state ends with its connections (no state undo
- * is sent). Then `release`: the client connections left on the stopped
+ * is sent). Then the script runs joined (`joinScriptRuns`: every run the
+ * host's owner holds ended, its sub-runs before it — stopped and their
+ * children killed in the trigger's tick already). Then `release`: the client connections left on the stopped
  * listener are closed; exit `0`. A later `SIGTERM` / `SIGINT`, or
  * `--shutdown-timeout`, switches to the forced close (lib's
  * `shutdownSequence.ts`): exit `1` naming what was still pending. Nothing is
@@ -20,6 +22,7 @@
 
 import {
   installShutdownSequence,
+  joinScriptRuns,
   logOffAtOnce,
   type ScriptRunChildren,
   type ShutdownProcess,
@@ -57,6 +60,10 @@ export function installTransportShutdown(
     run: async (step) => {
       step('the logoffs');
       await logOffAtOnce(options.scriptRuns);
+      // The script runs' tree, after the logoffs (never before: nothing of
+      // a run delays a logoff): every run ended, its sub-runs before it.
+      step('the script runs');
+      await joinScriptRuns(options.scriptRuns);
       options.release?.();
       return { lines: [] };
     },

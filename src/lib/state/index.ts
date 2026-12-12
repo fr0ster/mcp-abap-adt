@@ -14,6 +14,7 @@ export {
 } from '../activeTools';
 export {
   installShutdownSequence,
+  joinScriptRuns,
   logOffAtOnce,
   type ScriptRunChildren,
   type ShutdownProcess,

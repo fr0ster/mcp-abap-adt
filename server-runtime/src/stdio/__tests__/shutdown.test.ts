@@ -94,6 +94,57 @@ describe('installShutdown (core)', () => {
     ]);
   });
 
+  it('the script runs: killed in the trigger’s tick, joined after the logoffs, and nothing goes on before every run ended', async () => {
+    const fact = await caseOf('script runs joined');
+    // In the trigger's tick: every run stopped and its child killed, then
+    // the logoffs at once (which kill again, idempotent) — nothing joined
+    // yet, so no logoff waits for a run.
+    assert.deepStrictEqual(fact('orderInTick'), [
+      'kill script runs',
+      'begin',
+      'kill script runs',
+    ]);
+    assert.deepStrictEqual(fact('orderJoining'), [
+      'kill script runs',
+      'begin',
+      'kill script runs',
+      'join script runs',
+    ]);
+    assert.deepStrictEqual(fact('order'), [
+      'kill script runs',
+      'begin',
+      'kill script runs',
+      'join script runs',
+      'mcp close',
+      'settle',
+      'settled',
+      'kill script runs',
+      'exit(0)',
+    ]);
+    assert.deepStrictEqual(fact('stderr'), []);
+  });
+
+  it('the script runs still ending at a second signal: the forced close names the step, exit 1', async () => {
+    const fact = await caseOf('script runs forced');
+    assert.deepStrictEqual(fact('exitsJoining'), []);
+    assert.deepStrictEqual(fact('exits'), [1]);
+    assert.deepStrictEqual(fact('stderr'), [
+      '[MCP] Not finished at the forced close: the script runs',
+    ]);
+  });
+
+  it('a join that rejects changes nothing of the shutdown', async () => {
+    const fact = await caseOf('script runs join throws');
+    assert.deepStrictEqual(fact('order'), [
+      'begin',
+      'mcp close',
+      'settle',
+      'settled',
+      'exit(0)',
+    ]);
+    assert.deepStrictEqual(fact('stderr'), []);
+  });
+
   it('notStored: one stderr line per destination, exit 1', async () => {
     const fact = await caseOf('not stored');
     assert.deepStrictEqual(fact('stderr'), [

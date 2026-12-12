@@ -696,7 +696,18 @@ function unknownYamlKeys(table: ParameterTable, yaml: YamlConfig): string[] {
   const paths = table.rows.flatMap((p) =>
     p.yaml === undefined ? [] : [p.yaml.split('.')],
   );
-  const removed = new Set(table.removed.flatMap((each) => each.yaml ?? []));
+  // A removed key by its segments: a literal dotted key
+  // (`restrictions.script-only-actions` at the top level) is not the nested
+  // one the removal names, so it is judged as any other key.
+  const removed = table.removed.flatMap((each) =>
+    (each.yaml ?? []).map((key) => key.split('.')),
+  );
+  const isRemoved = (path: readonly string[]) =>
+    removed.some(
+      (segments) =>
+        segments.length === path.length &&
+        segments.every((segment, i) => segment === path[i]),
+    );
   const found: string[] = [];
   const walk = (value: JsonValue, prefix: readonly string[]) => {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -715,7 +726,7 @@ function unknownYamlKeys(table: ParameterTable, yaml: YamlConfig): string[] {
     ];
     for (const [key, inner] of Object.entries(value)) {
       const path = [...prefix, key];
-      if (removed.has(path.join('.'))) continue;
+      if (isRemoved(path)) continue;
       if (!known.includes(key)) {
         const near = closestName(key, known);
         found.push(

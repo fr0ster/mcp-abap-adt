@@ -18,13 +18,19 @@ import {
   parseDeniedEntry,
   parseScriptOnlyEntry,
 } from '../../../lib/access/deniedActions';
+import { SCRIPT_MODEL_CEILING } from '../../../lib/access/toolAccess';
 import {
   ACCESS_RESTRICTION_ROWS,
+  accessRestrictionRows,
+  accessRestrictionsRemoved,
   DENY_ACTIONS_ROW,
   readAccessRestrictions,
   SCRIPT_ONLY_ACTIONS_ROW,
 } from '../../../lib/config/accessRestrictions';
-import { ParameterRefusal } from '../../../lib/config/authParameters';
+import {
+  ParameterRefusal,
+  validateYamlParameters,
+} from '../../../lib/config/authParameters';
 import type { JsonValue } from '../../../lib/json';
 import { readAccessDocExamples } from '../../helpers/accessDocsExamples';
 
@@ -385,6 +391,49 @@ describe('--script-only-actions', () => {
     assert.equal(
       ACCESS_RESTRICTION_ROWS.indexOf(SCRIPT_ONLY_ACTIONS_ROW),
       ACCESS_RESTRICTION_ROWS.indexOf(DENY_ACTIONS_ROW) + 1,
+    );
+  });
+});
+
+describe('a literal dotted YAML key `restrictions.script-only-actions`', () => {
+  const tableOf = (ceiling: ReadonlySet<string> | undefined) => ({
+    program: 'test',
+    rows: accessRestrictionRows(ceiling),
+    removed: accessRestrictionsRemoved(ceiling),
+  });
+  const literal = { 'restrictions.script-only-actions': [] };
+  const unknown =
+    'Config file key "restrictions.script-only-actions" is not a parameter of this binary';
+
+  it('is refused under a model ceiling, not taken for the nested key nor skipped', () => {
+    assert.ok(
+      validateYamlParameters(tableOf(SCRIPT_MODEL_CEILING), literal).some(
+        (error) => error.startsWith(unknown),
+      ),
+    );
+  });
+
+  it('is an unknown key without a ceiling, as before', () => {
+    assert.ok(
+      validateYamlParameters(tableOf(undefined), literal).some((error) =>
+        error.startsWith(unknown),
+      ),
+    );
+  });
+
+  it('the nested key is still refused in its own words under a ceiling', () => {
+    const errors = validateYamlParameters(tableOf(SCRIPT_MODEL_CEILING), {
+      restrictions: { 'script-only-actions': [] },
+    });
+    assert.ok(
+      errors.some((error) =>
+        error.startsWith('restrictions.script-only-actions (config file): '),
+      ),
+      errors.join('\n'),
+    );
+    assert.equal(
+      errors.some((error) => error.startsWith(unknown)),
+      false,
     );
   });
 });

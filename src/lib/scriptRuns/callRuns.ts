@@ -78,12 +78,19 @@ export class CallScope {
 
   /**
    * Stops the scope (`stop` for the call's own abort): every listener runs
-   * once, in registration order. Idempotent; nothing after `close()`.
+   * once, in registration order; a listener's throw is contained, the
+   * others still run. Idempotent; nothing after `close()`.
    */
   stop(by: ScriptRunStoppedBy = 'stop'): void {
     if (this.stoppedBy !== undefined || this.closed) return;
     this.stoppedBy = by;
-    for (const listener of this.listeners.splice(0)) listener(by);
+    for (const listener of this.listeners.splice(0)) {
+      try {
+        listener(by);
+      } catch {
+        // One listener's fault stops none of the others.
+      }
+    }
   }
 
   /**

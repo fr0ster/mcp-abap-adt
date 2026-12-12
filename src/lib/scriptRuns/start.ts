@@ -85,16 +85,26 @@ export type ScriptRunStartInput = (
 ) &
   CallLocalStart;
 
-/** A run of one call (RunScripts): marked, and bound to the call's scope. */
-export interface CallLocalStart {
-  /**
-   * The run is the call's, outside the session's runs (`callScriptRuns`):
-   * kept on the run, so the owner's `list`, `get` and `stop` never show it.
-   */
-  readonly callLocal?: true | undefined;
-  /** The call's scope: its stop stops the run; a stopped scope stops it at its hold. */
-  readonly scope?: CallScope | undefined;
-}
+/**
+ * Whether the run is one call's (RunScripts): a session's run carries
+ * neither mark nor scope; a call's run is marked, and may be bound to the
+ * call's scope — the compiler refuses a scope on a session's run.
+ */
+export type CallLocalStart =
+  | {
+      readonly callLocal?: undefined;
+      readonly scope?: undefined;
+    }
+  | {
+      /**
+       * The run is the call's, outside the session's runs
+       * (`callScriptRuns`): kept on the run, so the owner's `list`, `get`
+       * and `stop` never show it.
+       */
+      readonly callLocal: true;
+      /** The call's scope: its stop stops the run; a stopped scope stops it at its hold. */
+      readonly scope?: CallScope | undefined;
+    };
 
 /** The run's strategy part (spec §1, §2.3): captured at the start. */
 export interface ScriptedRun {

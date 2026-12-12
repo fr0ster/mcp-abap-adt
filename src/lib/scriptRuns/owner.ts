@@ -405,14 +405,13 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * The host's shutdown (spec §5.5), synchronous: every run a stop still
    * changes is stopped (`host_shutdown`); every run already stopping or in
    * its cleanup keeps its end, and its cleanup's lock releases are cut — no
-   * UNLOCK is sent after this —; every open call scope is stopped and no
-   * call opens from here; and every child not confirmed ended is killed
-   * (`SIGKILL`). Idempotent.
+   * UNLOCK is sent after this —; every child not confirmed ended is killed
+   * (`SIGKILL`); then every open call scope is stopped (a listener's throw
+   * contained by the scope), and no call opens from here. Idempotent.
    */
   killAll(): void {
     this.shutDown = true;
     for (const run of [...this.runs.values()]) void run.stop('host_shutdown');
-    this.stopCalls(() => true, 'host_shutdown');
     for (const child of [...this.children]) {
       try {
         child.kill('SIGKILL');
@@ -420,6 +419,9 @@ export class ScriptRunOwner implements ScriptRunChildren {
         // A child that cannot be signalled ends itself with its parent.
       }
     }
+    // Last: a call's listener is consumer-side work, never in the way of
+    // the kills.
+    this.stopCalls(() => true, 'host_shutdown');
   }
 
   /**

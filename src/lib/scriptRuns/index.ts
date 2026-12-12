@@ -1,5 +1,5 @@
 export {
-  CallScope,
+  type CallScope,
   type CallStopListener,
   callScriptRuns,
 } from './callRuns';

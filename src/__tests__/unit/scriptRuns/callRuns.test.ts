@@ -15,10 +15,14 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { latch, resetProcessLatchForTests } from '../../../lib/activeTools';
 import { callScriptRuns } from '../../../lib/scriptRuns/callRuns';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { parallelCallsRefusal } from '../../../lib/scriptRuns/parallelCalls';
-import type { StartAnswer } from '../../../lib/scriptRuns/start';
+import type {
+  ScriptRunStartInput,
+  StartAnswer,
+} from '../../../lib/scriptRuns/start';
 import {
   type FakeChild,
   fakeRunner,
@@ -174,8 +178,54 @@ describe('the runs of one call', () => {
     });
     assert.ok('handle' in answer);
     assert.equal(answer.state, 'stopped');
+    assert.equal((await answer.ended()).stopped_by, 'stop');
     assert.equal(s.runner.children.length, 0);
     assert.equal(s.events.includes('connection'), false);
+  });
+
+  it('no call opens once the shutdown latch is set', () => {
+    const s = stand();
+    latch();
+    try {
+      assert.deepEqual(s.owner.openCall(s.key, s.instance), {
+        refused: 'shutdown',
+      });
+    } finally {
+      resetProcessLatchForTests();
+    }
+  });
+
+  it('a throwing scope listener neither skips the child kills nor the other listeners', async () => {
+    const s = stand();
+    const scope = opened(s);
+    const seen: string[] = [];
+    scope.onStop(() => {
+      throw new Error('a listener fault');
+    });
+    scope.onStop((by) => seen.push(by));
+    const { started, child } = await runningCallLocal(s, scope);
+    // The run's own kill does not take: the owner's kill loop must reach it.
+    child.killable = false;
+    assert.doesNotThrow(() => s.owner.killAll());
+    assert.deepEqual(child.kills, ['SIGKILL', 'SIGKILL']);
+    assert.deepEqual(seen, ['host_shutdown']);
+    assert.equal(scope.stopped, true);
+    child.exit(null, 'SIGKILL');
+    assert.equal((await started.ended()).stopped_by, 'host_shutdown');
+  });
+
+  it('a scope is the compiler’s only on a call’s run', () => {
+    const s = stand();
+    const scope = opened(s);
+    const call: ScriptRunStartInput = {
+      ...s.input(),
+      callLocal: true,
+      scope,
+    };
+    assert.equal(call.scope, scope);
+    // @ts-expect-error a session's run takes no call scope
+    const session: ScriptRunStartInput = { ...s.input(), scope };
+    assert.equal(session.scope, scope);
   });
 
   it('a scope’s stop (the request’s abort) stops its running runs', async () => {

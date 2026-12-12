@@ -92,7 +92,10 @@ import type { SapAnswerStrategy } from '../search-source/readFailure.js';
 import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
 import { stateLoggerOf } from '../state/InstanceState.js';
 import { LiveSessionKeys, type SessionKey } from '../state/sessionKeys.js';
-import { registerStructuredTool } from '../structuredAnswers/registration';
+import {
+  registerStructuredTool,
+  type StructuredContentOptions,
+} from '../structuredAnswers/registration';
 import { statedSystemKind } from '../systemKind.js';
 import { plainToolAnswer } from '../toolResult.js';
 import { readOnlyToolNames } from '../toolSet.js';
@@ -194,6 +197,8 @@ class ExportedRegistry extends CompositeHandlersRegistry {
     private readonly scriptRuns: ScriptRunConfiguration | undefined,
     filterImplicitGroups: (groups: IHandlerGroup[]) => IHandlerGroup[],
     scriptView: ScriptView<IHandlerGroup> | undefined,
+    /** The exporter's read-only-hint list: a plain registration's when it states none. */
+    private readonly readOnlyHint: readonly ToolPattern[] | undefined,
   ) {
     // The plain groups copied: a group this registry adds or removes reaches
     // no other registry and none of the exporter's own paths.
@@ -206,6 +211,35 @@ class ExportedRegistry extends CompositeHandlersRegistry {
 
   override getHandlerGroups(): IHandlerGroup[] {
     return [...this.servedGroups];
+  }
+
+  /**
+   * A plain registration (`registerAllTools` on an `McpServer`) with the
+   * exporter's `toolAnnotations` where the options state no list of their
+   * own; a server reading the groups applies its own.
+   */
+  override registerAllTools(
+    server: McpServer,
+    options: StructuredContentOptions = {},
+  ): void {
+    super.registerAllTools(server, this.withReadOnlyHint(options));
+  }
+
+  /** One tool as `registerAllTools` registers it: the exporter's list where the options state none. */
+  override registerTool(
+    server: McpServer,
+    entry: HandlerEntry,
+    options: StructuredContentOptions = {},
+  ): void {
+    super.registerTool(server, entry, this.withReadOnlyHint(options));
+  }
+
+  private withReadOnlyHint(
+    options: StructuredContentOptions,
+  ): StructuredContentOptions {
+    return options.readOnlyHint !== undefined || this.readOnlyHint === undefined
+      ? options
+      : { ...options, readOnlyHint: this.readOnlyHint };
   }
 
   /**
@@ -342,7 +376,8 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * `readOnlyHint: true` — tool names, `Prefix*`, `*`; `[]` none. Absent:
    * the run tools of the read-only script view (RunScripts design,
    * "readOnlyHint"). A value pattern (`HandlerGet.CLASS`) makes the
-   * constructor throw. A server hosting `createRegistry()` applies its own.
+   * constructor throw. `createRegistry().registerAllTools(server)` applies
+   * it too; a server hosting `createRegistry()` applies its own.
    */
   toolAnnotations?: ToolAnnotationsOption | undefined;
   /**
@@ -1627,6 +1662,7 @@ export class HandlerExporter {
         undefined,
         this.filterImplicitGroups,
         this.registryScriptView([]),
+        this.readOnlyHint,
       );
     }
     // RunScript's scope decided from the tools a script may call before a
@@ -1656,6 +1692,7 @@ export class HandlerExporter {
       },
       this.filterImplicitGroups,
       this.registryScriptView(scriptRunGroups),
+      this.readOnlyHint,
     );
   }
 

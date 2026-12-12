@@ -15,7 +15,7 @@
 
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { after, afterEach, before, describe, it, mock } from 'node:test';
+import { after, afterEach, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -25,18 +25,44 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { StreamableHttpServer } from '../../../../server-runtime/src/http/StreamableHttpServer';
 import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
-import { launch } from '../../../../server-runtime/src/stdio/launcher';
+import {
+  type LauncherDeps,
+  launch,
+} from '../../../../server-runtime/src/stdio/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
+import { parseReadOnlyHintList } from '../../../lib/config/readOnlyHint';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import { registryOf, type ToolSetKind } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { clientTransport } from '../../helpers/clientTransport';
 import { scriptRunsOf } from '../../helpers/listingScriptRuns';
 import { toolSets } from '../../helpers/servedTools';
+import { stand } from '../scriptRuns/runHarness';
 
 type Listed = readonly Tool[];
+
+/** The stdio launcher's deps: no login, the test's transport. */
+function stdioDeps(
+  exits: number[],
+  transport: NonNullable<LauncherDeps['transport']>,
+): LauncherDeps {
+  return {
+    browserStrategy: () => {
+      throw new Error('no login in this test');
+    },
+    stderr: () => {},
+    exit: (code) => {
+      exits.push(code);
+    },
+    processLike: Object.assign(new EventEmitter(), {
+      stdin: new EventEmitter(),
+    }),
+    platform: 'linux',
+    transport,
+  };
+}
 
 const savedType = process.env.SAP_SYSTEM_TYPE;
 before(() => {
@@ -197,7 +223,6 @@ describe('readOnlyHint: CLI, environment, YAML and the lib option give one listi
   const savedEnv = process.env;
   afterEach(() => {
     process.env = savedEnv;
-    mock.restoreAll();
   });
 
   /** The stdio launcher's instance of `kind` for `argv`, `env` and `yaml`, listed. */
@@ -213,15 +238,8 @@ describe('readOnlyHint: CLI, environment, YAML and the lib option give one listi
         clean[key] = value;
     }
     process.env = { ...clean, SAP_SYSTEM_TYPE: 'onprem', ...env };
-    const started: StdioServer[] = [];
-    const start = mock.method(
-      StdioServer.prototype,
-      'start',
-      async function (this: StdioServer) {
-        started.push(this);
-      },
-    );
     const exits: number[] = [];
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await launch(
       readCoreConfig(argv, process.env, yaml),
       {
@@ -230,21 +248,9 @@ describe('readOnlyHint: CLI, environment, YAML and the lib option give one listi
         version: '0.0.0',
         packageName: '@mcp-abap-adt/core',
       },
-      {
-        stderr: () => {},
-        exit: (code: number) => exits.push(code),
-        processLike: Object.assign(new EventEmitter(), {
-          stdin: new EventEmitter(),
-        }),
-        platform: 'linux',
-      } as unknown as Parameters<typeof launch>[2],
+      stdioDeps(exits, serverSide),
     );
-    start.mock.restore();
     assert.deepEqual(exits, []);
-    const server = started[0];
-    assert.ok(server !== undefined, 'the launcher started no instance');
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await server.start(undefined, serverSide);
     return listOver(clientSide);
   }
 
@@ -349,6 +355,73 @@ describe('readOnlyHint on the exporter, an SSE session and a Streamable HTTP req
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
     withoutAnnotationsKey(await listOver(clientSide), []);
+  });
+
+  it("createRegistry().registerAllTools(server) applies the exporter's list", async () => {
+    const server = new McpServer({ name: 'plain', version: '1.0.0' });
+    new HandlerExporter({
+      systemType: 'onprem',
+      toolAnnotations: { readOnlyHint: ['GetClass'] },
+    })
+      .createRegistry()
+      .registerAllTools(server);
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    const tools = await listOver(clientSide);
+    assert.deepEqual(hinted(tools), ['GetClass']);
+    withoutAnnotationsKey(tools, ['GetClass']);
+  });
+
+  it('createRegistry().registerAllTools(server) with a list of its own: that list', async () => {
+    const server = new McpServer({ name: 'plain', version: '1.0.0' });
+    const registry = new HandlerExporter({
+      systemType: 'onprem',
+      toolAnnotations: { readOnlyHint: ['GetClass'] },
+    }).createRegistry();
+    registry.registerAllTools(server, {
+      readOnlyHint: parseReadOnlyHintList('GetProgram'),
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    assert.deepEqual(hinted(await listOver(clientSide)), ['GetProgram']);
+  });
+
+  /** An exporter whose script view is read-only (RunScript's scope `reads`), registered on a plain server. */
+  async function readOnlyRuns(readOnlyHint?: readonly string[]) {
+    const server = new McpServer({ name: 'embedder', version: '1.0.0' });
+    new HandlerExporter({
+      systemType: 'onprem',
+      includeHighLevel: false,
+      includeSystem: false,
+      scriptRuns: {
+        owner: stand().owner,
+        tools: { admit: () => ({ allowed: true }) },
+      },
+      ...(readOnlyHint === undefined
+        ? {}
+        : { toolAnnotations: { readOnlyHint } }),
+    }).registerOnServer(server, () => {
+      throw new Error('no call is made');
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    return listOver(clientSide);
+  }
+
+  it('an exporter with read-only script runs, given nothing: RunScript and RunScripts carry it', async () => {
+    const tools = await readOnlyRuns();
+    assert.ok(
+      tools
+        .find((tool) => tool.name === 'RunScript')
+        ?.description?.includes('[read-only]'),
+      'the script view is not read-only',
+    );
+    assert.deepEqual(hinted(tools), ['RunScript', 'RunScripts']);
+    withoutAnnotationsKey(tools, ['RunScript', 'RunScripts']);
+  });
+
+  it('an exporter with read-only script runs, given []: none', async () => {
+    withoutAnnotationsKey(await readOnlyRuns([]), []);
   });
 
   it("an SSE session's tools/list carries it", async () => {

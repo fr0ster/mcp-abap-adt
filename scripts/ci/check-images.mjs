@@ -57,6 +57,9 @@ const VARIANTS = {
  * What the model of a tiny image sees, by transport: lib's model ceiling
  * (SCRIPT_MODEL_CEILING) as the core sets serve it — the script runs and the
  * resources —, on Streamable HTTP with the long session (SCRIPT_MODEL_CEILING_HTTP).
+ * A literal list, since the checker does not import lib; a unit test
+ * (src/__tests__/unit/toolSet/tinyModelTools.test.ts) keeps it equal to what
+ * each tiny set serves.
  */
 const TINY_MODEL_STDIO = [
   'DiscardResource',
@@ -446,13 +449,28 @@ function publishedPort(name, port) {
  */
 
 /**
- * The JSON document a tool's answer carries as its first text.
+ * The JSON document a tool's answer carries as its first text. A text that is
+ * not JSON is a failed check of `variant` naming `tool`, not a crash of the
+ * checker: the document is then `undefined`.
  *
+ * @param {string} variant
+ * @param {string} tool
  * @param {ToolCallAnswer | undefined} message
  */
-function answerDocument(message) {
+function answerDocument(variant, tool, message) {
   const text = message?.result?.content?.[0]?.text;
-  return typeof text === 'string' ? JSON.parse(text) : undefined;
+  if (typeof text !== 'string') return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    check(
+      variant,
+      `${tool} answers a JSON document`,
+      false,
+      text.slice(0, 200),
+    );
+    return undefined;
+  }
 }
 
 /** The script a tiny image's RunScripts runs: a search through the stand-in. */
@@ -474,7 +492,7 @@ async function tinySessionCall(variant, post) {
     }),
     3,
   );
-  const handle = answerDocument(opened)?.state_handle;
+  const handle = answerDocument(variant, 'SessionOpen', opened)?.state_handle;
   check(
     variant,
     'SessionOpen answers a state_handle',
@@ -498,7 +516,7 @@ async function tinySessionCall(variant, post) {
     `${res.status}`,
   );
   const runs = await rpcAnswer(res, 4);
-  const items = answerDocument(runs)?.runs;
+  const items = answerDocument(variant, 'RunScripts', runs)?.runs;
   const item =
     Array.isArray(items) && items.length === 1 ? items[0] : undefined;
   check(
@@ -518,11 +536,12 @@ async function tinySessionCall(variant, post) {
     }),
     5,
   );
+  const closedDocument = answerDocument(variant, 'SessionClose', closed);
   check(
     variant,
     'SessionClose answers closed: true',
-    closed?.result?.isError !== true && answerDocument(closed)?.closed === true,
-    JSON.stringify(answerDocument(closed) ?? closed?.error),
+    closed?.result?.isError !== true && closedDocument?.closed === true,
+    JSON.stringify(closedDocument ?? closed?.error),
   );
   return runs;
 }

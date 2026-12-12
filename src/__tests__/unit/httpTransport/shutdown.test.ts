@@ -20,7 +20,12 @@ import {
 import { scriptRunEntries } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
 import { installTransportShutdown } from '../../../lib/httpTransport/shutdown';
 import { own } from '../../../lib/ownedConnections';
-import { type FakeChild, stand, until } from '../scriptRuns/runHarness';
+import {
+  deferred,
+  type FakeChild,
+  stand,
+  until,
+} from '../scriptRuns/runHarness';
 
 const turns = async (n = 10) => {
   for (let i = 0; i < n; i += 1) await new Promise((r) => setImmediate(r));
@@ -183,5 +188,43 @@ it('a script run still ending at a second signal: the forced close names the ste
     '[MCP] Not finished at the forced close: the script runs',
   ]);
   assert.equal(order.at(-1), 'exit(1)');
+  resetProcessLatchForTests();
+});
+
+it('a run whose reservation is still under way in an asynchronous store: the exit waits for it to be held, stopped host_shutdown and recorded', async () => {
+  resetProcessLatchForTests();
+  const s = stand();
+  const reservation = deferred();
+  s.store.reserveGate = reservation.promise;
+  const order: string[] = [];
+  let recordedAtExit: boolean | undefined;
+  const processLike = new EventEmitter();
+  installTransportShutdown({
+    stopListening: () => order.push('stop listening'),
+    release: () => order.push('release'),
+    exit: (code) => {
+      recordedAtExit = s.events.includes('finish stopped');
+      order.push(`exit(${code})`);
+    },
+    stderr: () => {},
+    processLike,
+    scriptRuns: s.owner,
+  });
+  const pending = s.owner.start(s.input('top'));
+  await until(() => s.events.includes('reserve'));
+  processLike.emit('SIGTERM');
+  await turns();
+  // The store has not answered the reservation: no exit yet.
+  assert.deepStrictEqual(order, ['stop listening']);
+  reservation.resolve();
+  await until(() => order.includes('exit(0)'));
+  assert.equal(recordedAtExit, true);
+  const started = await pending;
+  assert.ok(!('refused' in started));
+  assert.equal(started.state, 'stopped');
+  assert.equal((await started.ended()).stopped_by, 'host_shutdown');
+  // Nothing was opened or forked for it.
+  assert.equal(s.events.includes('connection'), false);
+  assert.equal(s.events.includes('fork'), false);
   resetProcessLatchForTests();
 });

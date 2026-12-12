@@ -11,8 +11,7 @@
  * - `CallScope`: the call's bound, from its opening until its close; the
  *   owner finds it by its key and instance, so the session's end and the
  *   host's shutdown stop it — and every run held under it — before any run
- *   is held as well as after. A script's own call (its `RunScript` or
- *   `RunScripts`) opens one too, registered with the script's run: that
+ *   is held as well as after. A script's own `RunScript` opens one too, registered with the script's run: that
  *   run's stop stops it, and its close is what the run's cleanup joins.
  *
  * No timer: every wait ends by an event.

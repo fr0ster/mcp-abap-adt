@@ -41,9 +41,10 @@ export type ScriptRunScope = 'all' | 'reads';
  * stopped and read by its handle. Each works on no connection of the
  * instance (`connectionless`): the process's owner of script runs keeps
  * them, and the caller is resolved from the request. A script starts its
- * sub-runs with RunScript and RunScripts (`scriptRunStart`), up to the
- * owner's nesting depth; it calls neither StopScript nor GetScriptRun
- * (`scriptExcluded: 'script'`: a sub-run has no handle). Listed only where the host gave an
+ * sub-runs with RunScript (`scriptRunStart`), up to the owner's nesting
+ * depth; it calls none of the others (`scriptExcluded: 'script'`):
+ * RunScripts is the model's call of several runs, and a sub-run has no
+ * handle for StopScript or GetScriptRun. Listed only where the host gave an
  * owner of script runs. `parallelCalls`: the owner's bound of a run's
  * calls, stated in RunScript's and RunScripts' descriptions;
  * `scriptRunsParallel`: its bound of one RunScripts call's scripts, stated
@@ -63,31 +64,31 @@ export function scriptRunEntries(
     parallelCalls === undefined
       ? definition
       : withParallelCallsNote(definition, parallelCalls);
-  const starts: HandlerEntry[] = [
+  return [
     {
       ...defineTool(withCalls(runScript), handleRunScript),
       // The run it starts is state of the long session.
       createsState: true as const,
+      // A script starts its sub-runs with it.
+      scriptRunStart: true as const,
     },
-    {
-      ...defineTool(
-        scriptRunsParallel === undefined
-          ? withCalls(runScripts)
-          : withScriptRunsParallelNote(
-              withCalls(runScripts),
-              scriptRunsParallel,
-            ),
-        handleRunScripts,
-      ),
-      // Its scripts' resources are state of the long session.
-      createsState: true as const,
-    },
-  ];
-  return [
-    // A script starts its sub-runs with them (`scriptRunStart`).
-    ...starts.map((entry) => ({ ...entry, scriptRunStart: true as const })),
-    // A sub-run has no handle: a script reads and stops none.
+    // The model's alone: several runs in one call, and a run by its
+    // handle — a script runs its sub-runs side by side itself (RunScript
+    // on several of its sessions), and a sub-run has no handle.
     ...excludedFromScripts('script', [
+      {
+        ...defineTool(
+          scriptRunsParallel === undefined
+            ? withCalls(runScripts)
+            : withScriptRunsParallelNote(
+                withCalls(runScripts),
+                scriptRunsParallel,
+              ),
+          handleRunScripts,
+        ),
+        // Its scripts' resources are state of the long session.
+        createsState: true as const,
+      },
       defineTool(StopScript_Tool, handleStopScript),
       defineTool(GetScriptRun_Tool, handleGetScriptRun),
     ]),

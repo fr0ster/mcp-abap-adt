@@ -6,7 +6,7 @@
  * `createRegistry()`.
  *
  * - **The parent's ports survive the exporter's wrappers**: a script's own
- *   `RunScript` / `RunScripts` starts a sub-run of its run — no handle, no
+ *   `RunScript` starts a sub-run of its run — no handle, no
  *   place of the session's runs, one level below —, from what its parent
  *   captured: the strategy is not read again, and the sub-run is the
  *   parent's session's.
@@ -34,6 +34,9 @@ import {
   HandlerExporter,
   type HandlerExporterOptions,
 } from '../../../lib/handlers/HandlerExporter';
+import type { ToolArgs } from '../../../lib/handlers/interfaces';
+import { WAIT_FALSE_IN_SCRIPT_WORDS } from '../../../lib/scriptRuns/answers';
+import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
 import type {
   IScriptTools,
   ScriptToolAnswer,
@@ -74,7 +77,7 @@ interface Channel {
   /** Calls a tool on the channel as the model does: its answer's text. */
   tool(
     name: string,
-    args: Record<string, unknown>,
+    args: ToolArgs,
   ): Promise<{ isError: boolean; text: string }>;
   close(): Promise<void>;
 }
@@ -92,9 +95,17 @@ async function channel(
   s: Stand,
   tools: IScriptTools,
   access: Partial<HandlerExporterOptions> = {},
+  /** How many run connections the factory makes before it rejects; absent, any. */
+  connections?: { made: number; readonly limit: number },
 ): Promise<Channel> {
   const made: FakeConnection[] = [];
   const runConnection = async (): Promise<IAbapConnection> => {
+    if (connections !== undefined) {
+      connections.made += 1;
+      if (connections.made > connections.limit) {
+        throw new Error('the factory refused');
+      }
+    }
     const connection = sapConnection(
       `run${made.length + 1}`,
       'RUN_USER',
@@ -169,10 +180,7 @@ async function channel(
         const entry = entries.find((each) => each.toolDefinition.name === name);
         assert.ok(entry !== undefined, `${name} is handed out`);
         return textOf(
-          await entry.call(
-            { connection: starting, logger: noopLogger },
-            args as never,
-          ),
+          await entry.call({ connection: starting, logger: noopLogger }, args),
         );
       },
       close: async () => {},
@@ -209,7 +217,7 @@ async function scriptCall(
   child: FakeChild,
   id: number,
   name: string,
-  args: Record<string, unknown>,
+  args: ToolArgs,
 ): Promise<{ isError: boolean; text: string }> {
   child.call(id, name, args);
   let found: ScriptToolAnswer | undefined;
@@ -288,14 +296,19 @@ describe("the parent's ports survive the exporter's wrappers", () => {
         assert.deepEqual(strategy.admitted, ['RunScript', 'GetClass'], path);
         assert.equal((await scriptCall(sub, 2, 'Mine', {})).text, 'mine');
         // One level below its parent: its own start is beyond depth 1.
-        const deeper = await scriptCall(sub, 3, 'RunScripts', {
-          runs: [{ script: 'deeper' }],
+        const deeper = await scriptCall(sub, 3, 'RunScript', {
+          script: 'deeper',
         });
         assert.equal(deeper.isError, true, path);
         assert.deepEqual(JSON.parse(deeper.text), {
           error: 'script_nesting_depth',
           message: scriptNestingDepthWords(1),
         });
+        // Several runs in one call are the model's: excluded from a script.
+        const several = await scriptCall(sub, 4, 'RunScripts', {
+          runs: [{ script: 'deeper' }],
+        });
+        assert.equal(several.text, scriptExcludedWords('RunScripts'), path);
         assert.equal(s.runner.children.length, 2, path);
         sub.done('inner');
         let answered: ScriptToolAnswer | undefined;
@@ -333,7 +346,7 @@ describe("the parent's ports survive the exporter's wrappers", () => {
       try {
         const call = on.tool('RunScript', { script: 'top' });
         const top = await running(s, 0);
-        top.call(1, 'RunScripts', { runs: [{ script: 'sub' }] });
+        top.call(1, 'RunScript', { script: 'sub' });
         const sub = await running(s, 1);
         top.windowsKill = true;
         sub.windowsKill = true;
@@ -345,6 +358,72 @@ describe("the parent's ports survive the exporter's wrappers", () => {
         assert.deepEqual(logoffs, ['logoff run2', 'logoff run1'], path);
         assert.equal(s.owner.heldRuns(), 0, path);
         await call.catch(() => undefined);
+      } finally {
+        await on.close();
+      }
+    });
+  }
+});
+
+describe("a start of a sub-run takes none of the run's SAP connections", () => {
+  for (const path of PATHS) {
+    it(`${path}: on a session whose connection cannot be opened, the call's own refusals answer`, async () => {
+      // The factory makes the run's main connection and rejects from then on.
+      const connections = { made: 0, limit: 1 };
+      const s = standOf({ scriptNestingDepth: 0, parallelCalls: 4 });
+      const on = await channel(path, s, recording().tools, {}, connections);
+      try {
+        const call = on.tool('RunScript', { script: 'top' });
+        const top = await running(s, 0);
+        assert.equal(connections.made, 1, path);
+        const answerOn = async (
+          id: number,
+          session: number,
+          name: string,
+          args: Record<string, unknown>,
+        ) => {
+          top.call(id, name, args, [], session);
+          let found: ScriptToolAnswer | undefined;
+          await until(() => {
+            for (const message of top.sent) {
+              if (message.type === 'answer' && message.id === id) {
+                found = message.result;
+                return true;
+              }
+            }
+            return false;
+          });
+          return textOf(found);
+        };
+        // Session 1 has no connection yet, and none can be opened.
+        const beyond = await answerOn(1, 1, 'RunScript', {
+          script: 'sub',
+        });
+        assert.equal(beyond.isError, true, path);
+        assert.deepEqual(
+          JSON.parse(beyond.text),
+          {
+            error: 'script_nesting_depth',
+            message: scriptNestingDepthWords(0),
+          },
+          path,
+        );
+        const noWait = await answerOn(2, 2, 'RunScript', {
+          script: 'sub',
+          wait: false,
+        });
+        assert.equal(noWait.isError, true, path);
+        assert.equal(noWait.text, WAIT_FALSE_IN_SCRIPT_WORDS, path);
+        // Neither call asked the factory for a connection.
+        assert.equal(connections.made, 1, path);
+        // A tool that works on a connection still takes its session's.
+        const needs = await answerOn(3, 3, 'GetClass', {
+          class_name: 'ZCL_ONE',
+        });
+        assert.equal(needs.isError, true, path);
+        assert.equal(connections.made, 2, path);
+        top.done();
+        await call;
       } finally {
         await on.close();
       }

@@ -2736,8 +2736,9 @@ export abstract class BaseMcpServer extends McpServer {
           // The seam and the SDK's validation ran steps 2 and 3 in front
           // of it, against this schema (`executeValidated`). The request's
           // signal joins the call's only for the tools that start script
-          // runs — a cancelled call stops the scripts it waits for —, and
-          // only where it is the client's cancellation
+          // runs, when the call waits for them — a cancelled call stops
+          // the scripts it waits for; a `wait: false` start is never
+          // joined —, and only where it is the client's cancellation
           // (`clientCancelReachesCall`): every other call runs to its end.
           const joinsCancel =
             this.clientCancelReachesCall && startsScriptRun(toolName);
@@ -2749,7 +2750,11 @@ export abstract class BaseMcpServer extends McpServer {
               this.callSite(),
               toolName,
               args,
-              joinsCancel ? extra.signal : undefined,
+              // A `wait: false` start waits for no run: nothing of its
+              // call's cancellation reaches the start.
+              joinsCancel && (startsScriptRuns(toolName) || args.wait !== false)
+                ? extra.signal
+                : undefined,
             );
           if (isAbapGitTool(entry.toolDefinition.name)) {
             const schema = abapGitSchemaOf(definition, environment);
@@ -4188,7 +4193,8 @@ export abstract class BaseMcpServer extends McpServer {
    * `RunScripts` and their compact forms) on a transport whose cancellation
    * is the client's (`clientCancelReachesCall`): the call's signal then
    * aborts also when `cancel` aborts, and the scripts the call waits for
-   * stop — a run started with `wait: false` goes on. The registry of live
+   * stop — a start with `wait: false` is given no `cancel`: neither its
+   * start nor its run is touched. The registry of live
    * calls, where the call is registered here before anything else, keeps
    * its controller: the instance close (`closeInstance`) and the process
    * shutdown (`logOffAtOnce`) abort it — the call is interrupted, its

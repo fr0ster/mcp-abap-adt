@@ -2,9 +2,9 @@
  * The compact script-run tools (spec §2): a model's JavaScript program
  * started, stopped and read by its handle. Each works on no connection of
  * the instance (`connectionless`); a script starts its sub-runs with
- * HandlerScriptRun and HandlerScriptRuns (`scriptRunStart`), up to the
- * owner's nesting depth, and calls neither HandlerScriptStop nor
- * HandlerScriptGet (`scriptExcluded: 'script'`: a sub-run has no handle).
+ * HandlerScriptRun (`scriptRunStart`), up to the owner's nesting depth, and
+ * calls none of the others (`scriptExcluded: 'script'`): HandlerScriptRuns
+ * is the model's call of several runs, and a sub-run has no handle.
  * They are listed only where the host gave an owner of script runs.
  */
 
@@ -41,25 +41,25 @@ export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
     scope === 'reads' ? HandlerScriptRunReadOnly_Tool : HandlerScriptRun_Tool;
   const runs =
     scope === 'reads' ? HandlerScriptRunsReadOnly_Tool : HandlerScriptRuns_Tool;
-  const starts: HandlerEntry[] = [
+  return [
     {
       // The bound's note is the server's, put on at registration.
       ...defineTool(run, handleHandlerScriptRun),
       // The run it starts is state of the long session.
       createsState: true as const,
+      // A script starts its sub-runs with it.
+      scriptRunStart: true as const,
     },
-    {
-      // The bounds' notes are the server's, put on at registration.
-      ...defineTool(runs, handleHandlerScriptRuns),
-      // Its scripts' resources are state of the long session.
-      createsState: true as const,
-    },
-  ];
-  return [
-    // A script starts its sub-runs with them (`scriptRunStart`).
-    ...starts.map((entry) => ({ ...entry, scriptRunStart: true as const })),
-    // A sub-run has no handle: a script reads and stops none.
+    // The model's alone: several runs in one call, and a run by its
+    // handle — a script runs its sub-runs side by side itself, and a
+    // sub-run has no handle.
     ...excludedFromScripts('script', [
+      {
+        // The bounds' notes are the server's, put on at registration.
+        ...defineTool(runs, handleHandlerScriptRuns),
+        // Its scripts' resources are state of the long session.
+        createsState: true as const,
+      },
       defineTool(HandlerScriptStop_Tool, handleHandlerScriptStop),
       defineTool(HandlerScriptGet_Tool, handleHandlerScriptGet),
     ]),

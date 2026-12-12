@@ -44,9 +44,15 @@ export interface StoppedScriptRun {
 export interface ScriptRunTools {
   /**
    * Starts a run of `script` in the caller's session, its global `args`
-   * given (absent: `{}`); refused with nothing reserved.
+   * given (absent: `{}`); refused with nothing reserved. `cancel`, the
+   * waiting call's cancellation: its abort stops the run, the startup
+   * included (a cancelled start sends no program).
    */
-  start(script: string, args?: JsonObject): Promise<StartAnswer | StartRefusal>;
+  start(
+    script: string,
+    args?: JsonObject,
+    cancel?: AbortSignal,
+  ): Promise<StartAnswer | StartRefusal>;
   /** Resolves a saved script where the host serves resource reading. */
   readScript?: (uri: string) => Promise<string>;
   /** The session's run `handle`; refused `script_run_not_available` otherwise. */
@@ -93,9 +99,9 @@ export type RunStartSource =
  */
 export interface ScriptRunBatchTools {
   /**
-   * The call is a script's own (`nestedScriptRunPorts`): every start is a
-   * sub-run of the script's run, and `RunScript` in a script runs through
-   * this port too — in wait mode, answered without a handle.
+   * The call is a script's own `RunScript` (`nestedScriptRunPorts`), which
+   * runs through this port: its start is a sub-run of the script's run —
+   * in wait mode, answered without a handle. No script calls `RunScripts`.
    */
   readonly inScript?: true;
   /**
@@ -132,6 +138,7 @@ async function startOn(
   script: string,
   args: JsonObject | undefined,
   scope: CallScope | undefined,
+  cancel?: AbortSignal,
 ): Promise<StartAnswer | StartRefusal> {
   // Outside a long session nothing is reserved, nothing resolved.
   if (runs.key === undefined) {
@@ -149,7 +156,7 @@ async function startOn(
   }
   const group: CallLocalStart =
     scope !== undefined ? { callLocal: true, scope } : {};
-  return startFrom(from, runs, script, args, source, group);
+  return startFrom(from, runs, script, args, source, group, cancel);
 }
 
 /** A start on `runs` from a settled `source`. */
@@ -160,7 +167,9 @@ function startFrom(
   args: JsonObject | undefined,
   source: RunStartSource,
   group: CallLocalStart,
+  cancel?: AbortSignal,
 ): Promise<StartAnswer | StartRefusal> {
+  const cancelled = cancel !== undefined ? { cancel } : {};
   if ('context' in source) {
     return from.owner.start({
       instance: from.instance,
@@ -170,6 +179,7 @@ function startFrom(
       context: source.context,
       ...(source.scripted !== undefined ? { scripted: source.scripted } : {}),
       ...group,
+      ...cancelled,
     });
   }
   return from.owner.start({
@@ -179,6 +189,7 @@ function startFrom(
     ...(args !== undefined ? { args } : {}),
     snapshot: source.snapshot,
     ...group,
+    ...cancelled,
   });
 }
 
@@ -187,7 +198,8 @@ export function scriptRunTools(from: ScriptRunToolsSource): ScriptRunTools {
   const runs = from.runs;
   return {
     ...(from.readScript !== undefined ? { readScript: from.readScript } : {}),
-    start: async (script, args) => startOn(from, runs, script, args, undefined),
+    start: async (script, args, cancel) =>
+      startOn(from, runs, script, args, undefined, cancel),
     get: async (handle) => {
       const answer = await from.owner.get(handle, runs);
       if (answer === undefined) {
@@ -275,7 +287,7 @@ export interface NestedRunsSource {
 }
 
 /**
- * The ports of a script's own `RunScript` / `RunScripts` calls: every start
+ * The ports of a script's own `RunScript` calls: every start
  * a sub-run of `from.parent`, one level below it — a call-local run
  * (`callScriptRuns`: no place of the session's limit, no record, no
  * handle), started from the parent's own source.

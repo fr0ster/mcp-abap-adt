@@ -24,7 +24,7 @@
  *   run, under the session's key — the session's end and the shutdown stop
  *   them —, but never shown or touched by `list`, `get` and `stop`; each
  *   call's scope (`openCall`) is stopped by the same ends.
- * - **A script's sub-runs** (its own `RunScript` / `RunScripts`): started
+ * - **A script's sub-runs** (its own `RunScript`): started
  *   through the ports the owner gives each run (`nestedScriptRunPorts`),
  *   call-local runs under the top run's session key and instance, refused
  *   beyond `scriptNestingDepth`. A run's stop stops its sub-runs first and
@@ -171,6 +171,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
    * first stop settled without it, they are answered `undefined`.
    */
   private readonly stopsAwaitingHold = new Map<string, AwaitingHold>();
+  /** What waits for every reservation under way to settle (`joined`). */
+  private readonly reservationWaiters: Array<() => void> = [];
   /** The open call scopes (RunScripts), until each one's close. */
   private readonly calls = new Set<CallScope>();
   /** `killAll()` ran: no call opens and no run starts from here. */
@@ -240,6 +242,9 @@ export class ScriptRunOwner implements ScriptRunChildren {
         this.reservations.add(token);
         return () => {
           this.reservations.delete(token);
+          if (this.reservations.size === 0) {
+            for (const settled of this.reservationWaiters.splice(0)) settled();
+          }
           for (const [handle, awaiting] of [...this.stopsAwaitingHold]) {
             awaiting.pending.delete(token);
             if (awaiting.pending.size > 0) continue;
@@ -480,12 +485,22 @@ export class ScriptRunOwner implements ScriptRunChildren {
 
   /**
    * Resolves once every run the owner holds ended (its record asked) — a
-   * run with its sub-runs joined first, so the whole tree: what the host's
+   * run with its sub-runs joined first, so the whole tree —, a run whose
+   * reservation is still under way included: what the host's
    * orderly shutdown waits for after `killAll()` and its logoffs. No timer:
    * each run ends by its own cleanup.
    */
   async joined(): Promise<void> {
     for (;;) {
+      // A reservation under way first (an asynchronous store): once it
+      // settled its run is held — stopped at its hold after `killAll()` —
+      // and joined below, through its cleanup and its record.
+      if (this.reservations.size > 0) {
+        await new Promise<void>((settled) => {
+          this.reservationWaiters.push(settled);
+        });
+        continue;
+      }
       const open = [...this.runs.values()].filter((run) => !run.recorded);
       if (open.length === 0) return;
       await Promise.all(open.map((run) => run.ended));

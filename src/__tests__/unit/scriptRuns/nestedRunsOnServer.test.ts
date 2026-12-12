@@ -35,7 +35,9 @@ import { scriptNestingDepthWords } from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import type { IScriptTools } from '../../../lib/scriptRuns/scriptTools';
 import {
   compactToolSetOf,
   fullToolSet,
@@ -44,6 +46,7 @@ import {
   tinyToolSet,
 } from '../../../lib/toolSet';
 import {
+  deferred,
   type FakeChild,
   fakeRunner,
   RecordingStore,
@@ -68,6 +71,7 @@ class NestingServer extends BaseMcpServer {
     registry: CompositeHandlersRegistry,
     owner: ScriptRunOwner,
     transportCloseEndsSession: boolean,
+    strategy?: IScriptTools,
   ) {
     super({
       name: 'script-runs-nesting',
@@ -75,6 +79,7 @@ class NestingServer extends BaseMcpServer {
       systemType: 'onprem',
       scriptRunOwner: owner,
       transportCloseEndsSession,
+      ...(strategy !== undefined ? { scriptRunStrategy: strategy } : {}),
     });
     this.setConnectionContext({ kind: 'injected', connection });
     this.registerHandlers(registry);
@@ -87,6 +92,8 @@ interface Options {
   readonly scriptNestingDepth?: number;
   /** `false`: the host connects a transport per request (Streamable HTTP). */
   readonly transportCloseEndsSession?: boolean;
+  /** The strategy a script's calls meet; absent, none. */
+  readonly strategy?: IScriptTools;
 }
 
 /** An instance of `set` with an owner on fake children, and a client on it. */
@@ -119,6 +126,7 @@ async function stand(set: ToolSet, options: Options = {}) {
     ),
     owner,
     options.transportCloseEndsSession !== false,
+    options.strategy,
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'nesting', version: '1.0.0' });
@@ -179,7 +187,13 @@ describe('tiny: the model starts a run, the run starts scripts by its own view',
         arguments: { script: 'top' },
       });
       const top = await running(s, 0);
+      // Several runs in one call are the model's: excluded from a script.
       top.call(1, 'RunScripts', { runs: [{ script: 'sub' }] });
+      assert.equal(
+        (await answerTo(top, 1)).text,
+        scriptExcludedWords('RunScripts'),
+      );
+      top.call(2, 'RunScript', { script: 'sub' });
       const sub = await running(s, 1);
       // The sub-run reaches the core set, as its parent does — never the
       // model's ceiling.
@@ -194,9 +208,9 @@ describe('tiny: the model starts a run, the run starts scripts by its own view',
       });
       assert.equal(s.runner.children.length, 2);
       sub.done('inner');
-      const answered = await answerTo(top, 1);
+      const answered = await answerTo(top, 2);
       assert.equal(answered.isError, false);
-      assert.equal(JSON.parse(answered.text).runs[0].result, 'inner');
+      assert.equal(JSON.parse(answered.text).result, 'inner');
       top.done('outer');
       const answer = await call;
       assert.notEqual(answer.isError, true);
@@ -291,9 +305,9 @@ describe('a sub-run sees its parent’s script view, never the model’s', () =>
   });
 });
 
-for (const [kind, set, tool, several] of [
-  ['core', fullToolSet, 'RunScript', 'RunScripts'],
-  ['compact', compactSet, 'HandlerScriptRun', 'HandlerScriptRuns'],
+for (const [kind, set, tool] of [
+  ['core', fullToolSet, 'RunScript'],
+  ['compact', compactSet, 'HandlerScriptRun'],
 ] as const) {
   describe(`${tool} in wait mode: the client's cancellation`, () => {
     /** A waiting call of `tool`, cancelled by the client's own signal. */
@@ -318,7 +332,7 @@ for (const [kind, set, tool, several] of [
         await s.client.listTools();
         const call = waitingCall(s, { script: 'top' });
         const top = await running(s, 0);
-        top.call(1, several, { runs: [{ script: 'one' }] });
+        top.call(1, tool, { script: 'one' });
         const one = await running(s, 1);
         one.call(1, tool, { script: 'two' });
         const two = await running(s, 2);
@@ -363,7 +377,7 @@ for (const [kind, set, tool, several] of [
       }
     });
 
-    it(`a ${tool} cancelled while its run is still starting: the run is stopped as soon as the start settled`, async () => {
+    it(`a ${tool} cancelled while its runner is not ready yet: stopped at once, and no program is ever sent`, async () => {
       const s = await stand(set);
       try {
         await s.client.listTools();
@@ -373,11 +387,56 @@ for (const [kind, set, tool, several] of [
         const top = s.runner.children[0];
         assert.ok(top !== undefined);
         call.cancel();
-        await turns();
-        top.ready();
+        // Stopped by the cancellation alone, before any `ready`.
         await until(() => top.kills.length > 0);
         await until(() => s.owner.heldRuns() === 0);
+        assert.equal(
+          top.sent.some((message) => message.type === 'start'),
+          false,
+        );
         assert.ok('error' in (await call.done));
+        const read = await s.client.callTool({
+          name: kind === 'core' ? 'GetScriptRun' : 'HandlerScriptGet',
+          arguments: {},
+        });
+        assert.match(JSON.stringify(read.content), /stopped/);
+      } finally {
+        await s.client.close();
+      }
+    });
+
+    it(`a ${tool} with wait: false cancelled while its start is still resolving: the start's signal is not aborted, and the run goes on`, async () => {
+      const gate = deferred();
+      let resolving: AbortSignal | undefined;
+      // The start asks the strategy for the embedder's tools with the
+      // call's signal; the answer is held.
+      const strategy: IScriptTools = {
+        admit: () => ({ allowed: true }),
+        embedderTools: {
+          list: async (_caller, { signal }) => {
+            resolving = signal;
+            await gate.promise;
+            return { tools: [], call: () => ({ content: [] }) };
+          },
+        },
+      };
+      const s = await stand(set, { strategy });
+      try {
+        await s.client.listTools();
+        const call = waitingCall(s, { script: 'top', wait: false });
+        await until(() => resolving !== undefined);
+        call.cancel();
+        await turns();
+        assert.equal(resolving?.aborted, false);
+        gate.resolve();
+        // The start went on: the run is forked, readied and runs.
+        const top = await running(s, 0);
+        await turns();
+        assert.deepEqual(top.kills, []);
+        top.done('ended');
+        await until(() => s.owner.heldRuns() === 0);
+        assert.equal(top.exitCode, 0);
+        await call.done;
       } finally {
         await s.client.close();
       }

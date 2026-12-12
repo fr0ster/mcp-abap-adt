@@ -166,9 +166,9 @@ const DENY_FORM_BESIDE: ReadonlyMap<string, string> = new Map([
 
 /**
  * One script-only entry: the deny grammar, except that an exact script-run
- * tool cannot be named. A script starts its sub-runs with `RunScript` and
- * `RunScripts`, but the first run is always the model's: a script cannot be
- * the only way to start scripts, and no script calls `StopScript` or
+ * tool cannot be named. A script starts its sub-runs with `RunScript`, but
+ * the first run is always the model's: a script cannot be the only way to
+ * start scripts, and no script calls `RunScripts`, `StopScript` or
  * `GetScriptRun`. The script-run tools stay governed for the model as
  * before (an exact deny, a stated `default-action: deny`); for scripts they
  * follow the script view as any tool does — deny, allow, and a script-only

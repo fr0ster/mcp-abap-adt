@@ -111,7 +111,7 @@ describe('script eligibility', () => {
     assert.deepEqual(wrong, []);
   });
 
-  it('every connectionless entry is excluded, with a reason — but the tools that start script runs', () => {
+  it('every connectionless entry is excluded, with a reason — but the tool a script starts its sub-runs with', () => {
     const starting: string[] = [];
     for (const [name, entries] of byName) {
       for (const entry of entries) {
@@ -128,12 +128,8 @@ describe('script eligibility', () => {
         assert.notEqual(entry.scriptExcluded, undefined, name);
       }
     }
-    assert.deepEqual(starting.sort(), [
-      'HandlerScriptRun',
-      'HandlerScriptRuns',
-      'RunScript',
-      'RunScripts',
-    ]);
+    // The model's several-runs tools are not among them.
+    assert.deepEqual(starting.sort(), ['HandlerScriptRun', 'RunScript']);
   });
 
   it('a connectionless entry is eligible only by a marker of its own', () => {

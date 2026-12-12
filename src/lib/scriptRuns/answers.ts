@@ -114,7 +114,8 @@ export const WAIT_FALSE_IN_SCRIPT_WORDS =
  * true) the call answers once the run ended, with `GetScriptRun`'s document
  * of it: the wait ends only by the run's own end, never by a timer —
  * `signal`'s abort (the call's cancellation) stops the run, and so its
- * sub-runs, and the wait ends by that end; `wait: false` answers the
+ * sub-runs, from its hold on (while it starts included: no program is
+ * sent then), and the wait ends by that end; `wait: false` answers the
  * start's document, and the run goes on whatever becomes of the call.
  *
  * In a script (`scriptRunBatch.inScript`) the run is the script's sub-run
@@ -137,7 +138,11 @@ export async function answerScriptStarted(
     script = await port.readScript(uri);
   }
   const args = typeof source === 'string' ? undefined : source.args;
-  const started = await port.start(script, args);
+  const wait = typeof source === 'string' || source.wait !== false;
+  // The waiting call's cancellation is the run's from its hold on, the
+  // startup included: a cancelled start sends no program. A `wait: false`
+  // start gives none: its run goes on whatever becomes of the call.
+  const started = await port.start(script, args, wait ? signal : undefined);
   if ('refused' in started) {
     if (started.refused === 'shutdown') return shutdownRefusalAnswer();
     throw new ServerRefusal(
@@ -145,17 +150,8 @@ export async function answerScriptStarted(
       scriptRunLimitWords(started.limit),
     );
   }
-  const wait = typeof source === 'string' || source.wait !== false;
   if (!wait) return json(startDocument(started));
-  // The waiting call's cancellation stops the run it waits for.
-  const stop = () => started.stop();
-  signal.addEventListener('abort', stop, { once: true });
-  if (signal.aborted) stop();
-  try {
-    return json(runDocument(started.handle, await started.ended()));
-  } finally {
-    signal.removeEventListener('abort', stop);
-  }
+  return json(runDocument(started.handle, await started.ended()));
 }
 
 /**
@@ -285,10 +281,6 @@ async function resolveScripts(
  * `{ runs: [ … ] }` in input order, each its run's document without a
  * handle; an item that failed before its run started `failed` with its
  * refusal's document. One failure keeps the rest.
- *
- * In a script (`scriptRunBatch.inScript`) each item is a sub-run of the
- * script's run, and the call itself is refused `script_nesting_depth`
- * where it opens its scope, beyond the nesting depth — no item answered.
  *
  * The request's abort, the session's end and the host's shutdown stop the
  * call's scope: every running script through its own stop, no queued one

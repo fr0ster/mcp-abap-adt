@@ -69,6 +69,7 @@ export type ScriptRunStartInput = (
       /** The program's global `args`; absent, `{}`. Handed to the child, never recorded. */
       readonly args?: JsonObject | undefined;
       readonly snapshot: ScriptRunSnapshot;
+      readonly cancel?: AbortSignal | undefined;
     }
   | {
       readonly instance: object;
@@ -79,10 +80,18 @@ export type ScriptRunStartInput = (
       /**
        * Builds the run's context once the run is held (spec §1), given the
        * run's bound of calls in flight and what its script's own
-       * `RunScript` / `RunScripts` calls reach (`NestedRunPorts`).
+       * `RunScript` calls reach (`NestedRunPorts`).
        */
       readonly context: RunContextBuilder;
       readonly scripted?: ScriptedRun;
+      /**
+       * The waiting call's cancellation (either form of the input): its
+       * abort stops the run (`stopped_by` `stop`) from its hold on — an
+       * abort that came before stops it as it is held, so no step of the
+       * startup runs and no program is sent. Absent: nothing of the call
+       * reaches the run once it started (`wait: false`).
+       */
+      readonly cancel?: AbortSignal | undefined;
     }
 ) &
   CallLocalStart;
@@ -230,6 +239,20 @@ export async function startScriptRun(
   run = started;
   port.hold(started, input.scope);
   settled();
+  // The waiting call's cancellation, from the hold on — the startup
+  // included: every step reads the stop before it goes on.
+  const cancel = input.cancel;
+  if (cancel !== undefined) {
+    const cancelled = () => {
+      void started.stop('stop');
+    };
+    if (cancel.aborted) cancelled();
+    else {
+      cancel.addEventListener('abort', cancelled, { once: true });
+      const off = () => cancel.removeEventListener('abort', cancelled);
+      void started.ended.then(off, off);
+    }
+  }
 
   const endedAnswer = async (): Promise<ScriptRunAnswer> => {
     await started.ended;

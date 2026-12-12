@@ -21,7 +21,7 @@
  *   once, `failed`, every call in flight aborted as a stop aborts it. A startup failure (spec §5.2) does too, its step named.
  * - **Entering cleanup is the single winner's**: the terminal state is fixed
  *   there; every later event joins.
- * - **Its sub-runs** (a script's `RunScript` / `RunScripts`): each nested
+ * - **Its sub-runs** (a script's `RunScript`): each nested
  *   call registers with the run before its first await (`adopt`) — a start
  *   still pending included —, and only while a stop still changes the run:
  *   from its stop or its decision no sub-run is admitted. A stop stops them
@@ -555,8 +555,8 @@ export class ScriptRun {
   // ---- sub-runs ----
 
   /**
-   * Registers a nested call of the run's script (a `RunScript` or
-   * `RunScripts` it made), synchronously, before that call awaits anything:
+   * Registers a nested call of the run's script (a `RunScript` it made),
+   * synchronously, before that call awaits anything:
    * `stop` is called — once, with the reason — when the run stops while
    * the call is under way (a run that fails aborts the call instead), and
    * the run's cleanup waits for the

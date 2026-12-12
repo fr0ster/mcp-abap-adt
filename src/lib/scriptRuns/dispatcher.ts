@@ -34,7 +34,7 @@
  *   run as the run's (`runAsOwner`), so a connection a handler opens is the
  *   run's;
  * - **its sub-runs** (`nested`, the owner's ports for this run): the
- *   script's own `RunScript` / `RunScripts` — connectionless tools, run on
+ *   script's own `RunScript` — connectionless tools, run on
  *   no connection of the run — start runs one level below it from this same
  *   snapshot: the same tools (the script view), session and resources;
  * - **the dispatcher**: the run's exclusions only (spec §6.2) — a tool whose
@@ -704,7 +704,7 @@ export interface DetachedFront {
  * tools, the map — an unknown name `not a tool of this channel` —, the
  * exclusions, the strategy, the abort check); without it, 26.2.0's
  * dispatch. With `nested` (the owner's, for this run), the script's own
- * `RunScript` / `RunScripts` calls start its sub-runs through it; a saved
+ * `RunScript` calls start its sub-runs through it; a saved
  * script is read for them where the run's tools hold `ReadResource`.
  */
 export function detachedContext(

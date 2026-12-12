@@ -100,6 +100,37 @@ describe("a set's model ceiling, with no option given", () => {
     );
   });
 
+  it('an explicit option with no ceiling keeps the set’s ceiling', () => {
+    for (const explicit of [{}, { modelCeiling: undefined }]) {
+      assert.deepEqual(
+        namesOf(
+          registryOf(
+            tinyToolSet,
+            'stdio',
+            served,
+            [],
+            undefined,
+            explicit,
+          ).getHandlerGroups(),
+        ),
+        RUN_TOOLS,
+      );
+      assert.deepEqual(
+        namesOf(
+          restrictedStart(
+            tinyToolSet,
+            'stdio',
+            served,
+            undefined,
+            false,
+            explicit,
+          ).registry.getHandlerGroups(),
+        ),
+        RUN_TOOLS,
+      );
+    }
+  });
+
   it('a set with no ceiling is served whole', () => {
     assert.ok(
       namesOf(

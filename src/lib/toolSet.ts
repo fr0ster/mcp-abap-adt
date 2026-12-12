@@ -196,7 +196,7 @@ export interface ServedTools {
  * against a context with no connection yet, with what `served` adds, the
  * `denied` actions applied (`toolAccess(…).forModel`, as `withoutDenied`;
  * none by default). With a script-only list or a model ceiling
- * (`options`; absent, the set's own `modelCeiling`), it carries the script
+ * (`options`; its ceiling absent, the set's own `modelCeiling`), it carries the script
  * view beside the model's; without, none.
  * A group added to it later (`addHandlerGroup`) is taken through the same
  * decision, in each view.
@@ -226,18 +226,17 @@ export function registryOf(
 }
 
 /**
- * The access options a set is served under: `options` when given (an
- * explicit option wins), else the set's own model ceiling, so every caller
- * of a ceiling-carrying set — launcher or embedder — gets it.
+ * The access options a set is served under: an explicit ceiling replaces the
+ * set's own, and an option with none (`{}`, `{ modelCeiling: undefined }`)
+ * never erases it, so every caller of a ceiling-carrying set — launcher or
+ * embedder — gets it.
  */
 function accessOptionsOf(
   toolSet: ToolSet,
   options: ToolAccessOptions | undefined,
 ): ToolAccessOptions | undefined {
-  if (options !== undefined) return options;
-  return toolSet.modelCeiling === undefined
-    ? undefined
-    : { modelCeiling: toolSet.modelCeiling };
+  const modelCeiling = options?.modelCeiling ?? toolSet.modelCeiling;
+  return modelCeiling === undefined ? options : { ...options, modelCeiling };
 }
 
 /** What a Streamable HTTP binary of a set serves beside its stdio binary. */
@@ -817,7 +816,7 @@ export interface RestrictedStart {
  * (it holds a resource store, which the server attaches outside the set's
  * groups), so an entry naming one of them matches something here.
  * `explicit`: the model ceiling, handed to `registryOf` and named on the
- * start line; absent, the set's own `modelCeiling`.
+ * start line; its ceiling absent, the set's own `modelCeiling`.
  */
 export function restrictedStart(
   toolSet: ToolSet,

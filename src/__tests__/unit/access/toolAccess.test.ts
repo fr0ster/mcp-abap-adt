@@ -827,6 +827,7 @@ describe('the examples of ACCESS_RESTRICTIONS.md', () => {
     assert.deepEqual(viaYaml.model, [
       'GetScriptRun',
       'RunScript',
+      'RunScripts',
       'StopScript',
     ]);
     assert.deepEqual(viaYaml.scripts, sorted(first.scripts));

@@ -35,17 +35,35 @@ if [ "$1" = "view" ]; then exit 1; fi
 exit 0
 `;
 
-/** A copy of the release scripts with `dirs` as the list and a package in each. */
-function repositoryWith(listText: string, dirs: readonly string[]): string {
+/**
+ * A list reader that prints part of a list and then fails: what stops the
+ * script then is its `set -e` around the read, not the empty-list check
+ * after it (the list it printed is not empty).
+ */
+const PARTIAL_READER = `process.stdout.write('.\\n./alpha\\n');
+process.exitCode = 1;
+`;
+
+/**
+ * A copy of the release scripts with `dirs` as the list and a package in
+ * each; `reader` replaces scripts/ci/release-dirs.mjs when given.
+ */
+function repositoryWith(
+  listText: string,
+  dirs: readonly string[],
+  reader?: string,
+): string {
   const work = mkdtempSync(join(tmpdir(), 'publish-all-'));
   mkdirSync(join(work, 'scripts', 'ci'), { recursive: true });
   mkdirSync(join(work, 'tools'));
   mkdirSync(join(work, 'bin'));
   copyFileSync(PUBLISH_ALL, join(work, 'scripts', 'publish-all.sh'));
-  copyFileSync(
-    RELEASE_DIRS_SCRIPT,
-    join(work, 'scripts', 'ci', 'release-dirs.mjs'),
-  );
+  if (reader === undefined)
+    copyFileSync(
+      RELEASE_DIRS_SCRIPT,
+      join(work, 'scripts', 'ci', 'release-dirs.mjs'),
+    );
+  else writeFileSync(join(work, 'scripts', 'ci', 'release-dirs.mjs'), reader);
   writeFileSync(
     join(work, 'scripts', 'ci', 'publish-gate.ts'),
     'export function main() {}\n',
@@ -135,6 +153,22 @@ describe('publish-all.sh publishes the packages of tools/release-dirs.json', {
       }
     });
   }
+
+  it('stops when the reader fails after printing part of the list (its set -e), before any npm call', () => {
+    const work = repositoryWith(
+      JSON.stringify(['.', 'alpha']),
+      ['.', 'alpha'],
+      PARTIAL_READER,
+    );
+    try {
+      const run = dryRun(work);
+      assert.notEqual(run.status, 0);
+      assert.deepStrictEqual(run.calls, []);
+      assert.ok(!run.stdout.includes('Published:'), run.stdout);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
 
   it('holds no list of its own: no quoted package entry in the script', () => {
     const entries = readFileSync(PUBLISH_ALL, 'utf8')

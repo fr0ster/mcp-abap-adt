@@ -18,13 +18,17 @@ import {
   readStartupConfig,
   validateYamlConfig,
 } from '@mcp-abap-adt/lib/config';
-import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { fullToolSet, tinyToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { load } from 'js-yaml';
 import {
   assertMatchObject,
   assertThrows,
 } from '../../../../../src/__tests__/helpers/assertions';
-import { readSseConfig, SSE_PARAMETERS } from '../../config/sseParameters';
+import {
+  readSseConfig,
+  SSE_PARAMETERS,
+  sseParameters,
+} from '../../config/sseParameters';
 import { main, sseHelp } from '../../launcher';
 import { SseServer } from '../../SseServer';
 
@@ -629,6 +633,52 @@ describe('structured content startup option', () => {
     assert.ok(sseHelp().includes('--structured-content'));
     assert.ok(
       generateYamlConfigTemplate(SSE_PARAMETERS).includes('structured-content'),
+    );
+  });
+});
+
+describe('a set with a model ceiling served through SSE', () => {
+  const WORDS =
+    'the model sees only the script and resource tools of this binary, so a script-only list has no meaning here';
+
+  it('refuses a script-only list in every form', () => {
+    const forms: ReadonlyArray<
+      readonly [string[], NodeJS.ProcessEnv, YamlConfig | null, string]
+    > = [
+      [['--script-only-actions=GetClass'], {}, null, '--script-only-actions'],
+      [
+        [],
+        { MCP_SCRIPT_ONLY_ACTIONS: 'GetClass' },
+        null,
+        'MCP_SCRIPT_ONLY_ACTIONS',
+      ],
+      [
+        [],
+        {},
+        { restrictions: { 'script-only-actions': [] } },
+        'restrictions.script-only-actions',
+      ],
+    ];
+    for (const [argv, env, yaml, form] of forms) {
+      assert.throws(
+        () => readSseConfig(argv, env, yaml, tinyToolSet),
+        (error: unknown) =>
+          error instanceof ParameterRefusal &&
+          error.message.includes(form) &&
+          error.message.includes(WORDS),
+      );
+    }
+  });
+
+  it('does not offer the script-only row; a set with no ceiling still does', () => {
+    const offers = (set: typeof fullToolSet) =>
+      sseParameters(set).rows.some(
+        (row) => row.cli === '--script-only-actions',
+      );
+    assert.equal(offers(tinyToolSet), false);
+    assert.equal(offers(fullToolSet), true);
+    assert.doesNotThrow(() =>
+      readSseConfig(['--script-only-actions=GetClass'], {}, null, fullToolSet),
     );
   });
 });

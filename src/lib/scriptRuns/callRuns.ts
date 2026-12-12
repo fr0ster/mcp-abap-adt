@@ -95,12 +95,17 @@ export class CallScope {
 
   /**
    * `listener` runs at the scope's stop — at once, synchronously, when the
-   * scope is stopped already. Nothing after `close()`.
+   * scope is stopped already; its throw is contained either way. Nothing
+   * after `close()`.
    */
   onStop(listener: CallStopListener): void {
     if (this.closed) return;
     if (this.stoppedBy !== undefined) {
-      listener(this.stoppedBy);
+      try {
+        listener(this.stoppedBy);
+      } catch {
+        // Contained as at the stop: the registrant never sees its throw.
+      }
       return;
     }
     this.listeners.push(listener);

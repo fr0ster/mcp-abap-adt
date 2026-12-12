@@ -183,6 +183,20 @@ describe('the runs of one call', () => {
     assert.equal(s.events.includes('connection'), false);
   });
 
+  it('a listener registered on a stopped scope runs at once, its throw contained', () => {
+    const s = stand();
+    const scope = opened(s);
+    scope.stop('session_closed');
+    const seen: string[] = [];
+    assert.doesNotThrow(() =>
+      scope.onStop((by) => {
+        seen.push(by);
+        throw new Error('the registrant’s own fault');
+      }),
+    );
+    assert.deepEqual(seen, ['session_closed']);
+  });
+
   it('no call opens once the shutdown latch is set', () => {
     const s = stand();
     latch();

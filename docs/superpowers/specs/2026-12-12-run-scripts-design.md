@@ -52,8 +52,9 @@ from `parallelCalls`, the tool calls in flight inside one script.
    nothing starts: the refusal names the item's index and keeps `RunScript`'s reason for that uri (not available,
    wrong kind, store unavailable).
 2. **The call runs up to its bound at once.** The first items start; the rest wait in the call's own queue, in
-   input order, and each starts when one of the call's scripts ends. The call waits for nothing outside itself, so
-   it always ends on its own, no timer.
+   input order of admission to a place, and each starts when one of the call's scripts ends. The call waits only
+   for its own scripts, never for anything outside it, and with no time limit: a script that never ends holds its
+   place until the call is cancelled, the session ends or the host shuts down.
 3. **Each script is a full run**, as `RunScript` runs one: its own pool of keyed connections
    (`mcp.call(…, { session: n })`), its own `parallelCalls` bound, its own cleanup and logoff at its end.
 4. **The call answers once every script has ended.**
@@ -74,16 +75,26 @@ source refused) answers `failed` with that refusal; the call still waits for eve
 
 **Cancelling the call** (the client's cancellation of the request) stops every script of it, running or queued.
 The protocol sends no answer to a cancelled request, so nothing of the call is readable afterwards. The session's
-end and the host's shutdown stop the call's scripts the same way.
+end and the host's shutdown stop the call's scripts the same way, queued ones included.
+
+On Streamable HTTP a cancellation does not reach the call today: the pool serves one request of a session at a time,
+so the cancellation waits behind it. There the call is stopped by the session's end or the host's shutdown, and the
+docs say so. Routing cancellations over HTTP for every long call is its own task (owner).
 
 **Where it is listed:** beside `RunScript` / `HandlerScriptRun`, in every set that serves script runs, under the
 same conditions (a host gave an owner of script runs), tiny and tiny-ro included. A script cannot call it
 (excluded from scripts, as `RunScript` is).
 
-**Access control (owner):** `RunScripts` is governed as `RunScript` is, and `HandlerScriptRuns` as
-`HandlerScriptRun`. Every access decision about `RunScript` (deny, allow, script-only, a pattern that matches it,
-tiny's model ceiling) applies to `RunScripts` too, so a configuration that closes `RunScript` closes both and no
-upgrade note is needed. Its own name may still be denied on its own.
+**Access control (owner):** `RunScripts` takes `RunScript`'s verdict, and `HandlerScriptRuns` takes
+`HandlerScriptRun`'s, unless its own name is listed exactly:
+- not named exactly: the base tool's verdict applies, whatever produced it (deny, allow, script-only, a pattern,
+  tiny's model ceiling), so a configuration that closes `RunScript` closes `RunScripts` and no upgrade note is needed;
+- an exact `deny: RunScripts` closes it alone; an exact `allow: RunScripts` opens it even while `RunScript` is
+  closed (the existing rule: an exact allow beats a deny pattern);
+- patterns (`Run*`, `*`) reach both alike.
+
+**A long session is required** on Streamable HTTP, as for `RunScript` (`SessionOpen`): the resources its scripts
+write live in the session.
 
 **`RunScript` stays** as it is (single run, `wait`, the session's limit).
 

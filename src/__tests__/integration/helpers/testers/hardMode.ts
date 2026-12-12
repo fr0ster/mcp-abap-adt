@@ -13,7 +13,11 @@
  * - full set: stdio `mcp-abap-adt` (`server/`), Streamable HTTP
  *   `mcp-abap-adt-http` (`http/`);
  * - compact set: stdio `mcp-abap-adt-compact` (`compact/`), Streamable HTTP
- *   `mcp-abap-adt-compact-http` (`compact-http/`).
+ *   `mcp-abap-adt-compact-http` (`compact-http/`);
+ * - tiny sets: stdio `mcp-abap-adt-tiny` (`tiny/`) and `mcp-abap-adt-tiny-ro`
+ *   (`tiny-ro/`), Streamable HTTP `mcp-abap-adt-tiny-http` (`tiny-http/`) and
+ *   `mcp-abap-adt-tiny-http-ro` (`tiny-http-ro/`): the model sees the script
+ *   and resource tools alone, so a tool is reached through a script.
  * A checkout has none of its own packages installed by name, so a child
  * resolves its siblings through `NODE_PATH` (`siblingModules`): a directory
  * of this process under the OS temp directory whose `@mcp-abap-adt/<name>`
@@ -171,8 +175,8 @@ export function getHardModeConfig(
 // ---------------------------------------------------------------------------
 // The binaries
 
-/** Which tools a launched server serves: the full binaries or the compact ones. */
-export type HardModeSet = 'full' | 'compact';
+/** Which tools a launched server serves: the full binaries, the compact ones or a tiny one. */
+export type HardModeSet = 'full' | 'compact' | 'tiny' | 'tiny-ro';
 
 /** The transports hard mode launches. */
 export type LaunchTransport = 'stdio' | 'http';
@@ -185,10 +189,14 @@ const BINARIES: Record<
   stdio: {
     full: { dir: 'server', command: 'mcp-abap-adt' },
     compact: { dir: 'compact', command: 'mcp-abap-adt-compact' },
+    tiny: { dir: 'tiny', command: 'mcp-abap-adt-tiny' },
+    'tiny-ro': { dir: 'tiny-ro', command: 'mcp-abap-adt-tiny-ro' },
   },
   http: {
     full: { dir: 'http', command: 'mcp-abap-adt-http' },
     compact: { dir: 'compact-http', command: 'mcp-abap-adt-compact-http' },
+    tiny: { dir: 'tiny-http', command: 'mcp-abap-adt-tiny-http' },
+    'tiny-ro': { dir: 'tiny-http-ro', command: 'mcp-abap-adt-tiny-http-ro' },
   },
 };
 

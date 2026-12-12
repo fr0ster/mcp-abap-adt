@@ -68,6 +68,10 @@ import { main as sseMain } from '../../../server-runtime/src/sse/launcher';
 import { main as coreMain } from '../../../server-runtime/src/stdio/launcher';
 import { SSE_PACKAGE, SSE_VERSION } from '../../../sse/src/sseVersion';
 import * as sseRo from '../../../sse-ro/src/launcher';
+import * as tiny from '../../../tiny/src/launcher';
+import * as tinyHttp from '../../../tiny-http/src/launcher';
+import * as tinyHttpRo from '../../../tiny-http-ro/src/launcher';
+import * as tinyRo from '../../../tiny-ro/src/launcher';
 import { activeTools, resetProcessLatchForTests } from '../../lib/activeTools';
 import {
   CREDENTIALS_REQUIRED_WORDS,
@@ -1310,6 +1314,109 @@ for (const transportName of [
               assert.ok(!help.includes(`npm i -g ${binary.pkg},`));
             }
           }
+        });
+      }
+    },
+  );
+}
+
+type TinyTransport = Exclude<TransportName, 'sse'>;
+type TinySet = 'tiny' | 'tiny-ro';
+
+/**
+ * The four tiny launchers, through their own packages: two per transport,
+ * none on SSE.
+ */
+const TINY_LAUNCHERS: Record<
+  TinyTransport,
+  Record<TinySet, Launcher & { pkg: string }>
+> = {
+  stdio: {
+    tiny: {
+      main: (edges) => tiny.main(edges),
+      toolSet: tiny.toolSet,
+      program: 'mcp-abap-adt-tiny',
+      pkg: '@mcp-abap-adt/tiny',
+    },
+    'tiny-ro': {
+      main: (edges) => tinyRo.main(edges),
+      toolSet: tinyRo.toolSet,
+      program: 'mcp-abap-adt-tiny-ro',
+      pkg: '@mcp-abap-adt/tiny-ro',
+    },
+  },
+  http: {
+    tiny: {
+      main: (edges) => tinyHttp.main(edges),
+      toolSet: tinyHttp.toolSet,
+      program: 'mcp-abap-adt-tiny-http',
+      pkg: '@mcp-abap-adt/tiny-http',
+    },
+    'tiny-ro': {
+      main: (edges) => tinyHttpRo.main(edges),
+      toolSet: tinyHttpRo.toolSet,
+      program: 'mcp-abap-adt-tiny-http-ro',
+      pkg: '@mcp-abap-adt/tiny-http-ro',
+    },
+  },
+};
+
+/**
+ * A tiny binary's help names its own tools, the other tiny binary and the
+ * set's own binary of its transport, and no binary of another transport;
+ * `--exposition` stops it with the sentence the other binaries of its
+ * transport say.
+ */
+for (const transportName of [
+  'stdio',
+  'http',
+] satisfies ReadonlyArray<TinyTransport>) {
+  describe(
+    format(
+      '%s: each tiny binary’s help names its own tools and binaries of its transport alone',
+      transportName,
+    ),
+    () => {
+      const b = BINARIES_OF[transportName];
+      const tinies = TINY_LAUNCHERS[transportName];
+      const named = (set: SetName) => `\`${b[set].bin}\` (\`${b[set].pkg}\`)`;
+
+      for (const set of ['tiny', 'tiny-ro'] satisfies ReadonlyArray<TinySet>) {
+        it(format('%s', set), async () => {
+          const launcher = tinies[set];
+          const help = (await run(launcher, ['--help'])).stderr.join('\n');
+          assert.ok(
+            help.includes(
+              `\nTOOLS:\n  ${launcher.program} serves one fixed tool set`,
+            ),
+          );
+          assert.ok(!help.includes('--exposition='));
+          const pair = tinies[set === 'tiny' ? 'tiny-ro' : 'tiny'];
+          assert.ok(
+            help.includes(`npm i -g ${pair.pkg}, then ${pair.program}\n`),
+          );
+          const own = b[set === 'tiny' ? 'full' : 'full-ro'];
+          assert.ok(help.includes(`npm i -g ${own.pkg}, then ${own.bin}\n`));
+          for (const other of ['stdio', 'http', 'sse'] as const) {
+            if (other === transportName) continue;
+            for (const binary of Object.values(BINARIES_OF[other])) {
+              assert.ok(!help.includes(`npm i -g ${binary.pkg},`));
+            }
+          }
+          const otherTinies =
+            TINY_LAUNCHERS[transportName === 'stdio' ? 'http' : 'stdio'];
+          for (const binary of Object.values(otherTinies)) {
+            assert.ok(!help.includes(`npm i -g ${binary.pkg},`));
+          }
+          assert.deepStrictEqual(
+            await refusalOf(launcher, ['--exposition=readonly']),
+            {
+              stderr: [
+                `[MCP] --exposition ${GONE}; the readonly tools alone (with system and search) are served by ${named('full-ro')}`,
+              ],
+              exits: [1],
+            },
+          );
         });
       }
     },

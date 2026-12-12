@@ -194,7 +194,12 @@ describe('a closed prompt argument lists its completion values in its descriptio
 
   it('on every binary and declared system type', () => {
     let checked = 0;
-    for (const { systemType, bin, prompts } of listings) {
+    for (const { systemType, bin, prompts, toolSet } of listings) {
+      // A tiny binary lists none: its model sees no tool a prompt calls.
+      if (toolSet.modelCeiling !== undefined) {
+        assert.deepEqual(prompts, [], `${systemType} ${bin}`);
+        continue;
+      }
       assert.ok(prompts.length > 0, `${systemType} ${bin} lists prompts`);
       for (const listed of prompts) {
         checked += assertListed(`${systemType} ${bin}`, listed);

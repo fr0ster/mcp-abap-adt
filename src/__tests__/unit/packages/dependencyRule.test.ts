@@ -12,19 +12,20 @@
  * carries them — following a sibling package of this repository through its
  * own `exports`:
  *
- * - lib, the http packages (http, compact-http, http-ro, compact-http-ro)
- *   and the sse packages (sse, compact-sse, sse-ro, compact-sse-ro) declare
+ * - lib, the http packages (http, compact-http, http-ro, compact-http-ro,
+ *   tiny-http, tiny-http-ro) and the sse packages (sse, compact-sse, sse-ro, compact-sse-ro) declare
  *   and reach no auth-broker, auth-stores or interfaces-auth-broker;
  *   server-runtime declares them and reaches them;
- *   core, compact, core-ro and compact-ro reach them only through
- *   server-runtime, declaring none;
+ *   core, compact, core-ro, compact-ro, tiny and tiny-ro reach them only
+ *   through server-runtime, declaring none;
  * - server-runtime reaches no binary package and neither half; it takes lib,
  *   background-runs-memory, script-runs and responsible-rules as peers;
  * - background-runs-memory, script-runs and responsible-rules take lib as a
  *   peer (the
  *   binary package owns it: spec §2a); a peer counts as declared;
  * - http reaches no sse and sse no http; neither reaches core;
- * - the stdio packages (core, compact, core-ro, compact-ro), the http
+ * - the stdio packages (core, compact, core-ro, compact-ro, tiny, tiny-ro),
+ *   the http
  *   packages and the sse packages reach server-runtime's path of their
  *   transport, no other
  *   transport's path of it and no file of another transport's directory of
@@ -32,6 +33,8 @@
  * - the six read-only packages reach lib, their own transport's
  *   package (or runtime path) and — a compact one — the half that changes
  *   nothing, and never the modifying half or another transport;
+ * - the four tiny packages reach lib and their own transport's runtime path,
+ *   neither half and no other transport;
  * - every package a file of a package imports is declared in that package's
  *   own published dependencies, so a packed install resolves it — and, for
  *   core, http and sse, present in the root manifest, so the root install
@@ -122,6 +125,10 @@ const TRANSPORTS = [
   '@mcp-abap-adt/compact-ro',
   '@mcp-abap-adt/compact-http-ro',
   '@mcp-abap-adt/compact-sse-ro',
+  '@mcp-abap-adt/tiny',
+  '@mcp-abap-adt/tiny-ro',
+  '@mcp-abap-adt/tiny-http',
+  '@mcp-abap-adt/tiny-http-ro',
 ];
 const HALVES = [
   '@mcp-abap-adt/compact-readonly-entries',
@@ -180,6 +187,18 @@ const readOnlyOver = (
   ],
   ...(runtimePath !== undefined && { runtimePath }),
 });
+
+/**
+ * A tiny package: lib and `transport` only — neither compact half — and no
+ * other transport; the shape of a non-compact read-only package.
+ */
+const tinyOver = (
+  name: string,
+  dir: string,
+  transport: string,
+  chainState: 'forbidden' | 'through the runtime',
+  runtimePath: string,
+): Row => readOnlyOver(name, dir, transport, chainState, false, runtimePath);
 
 /** The packages the rule covers. */
 const PACKAGES: Row[] = [
@@ -322,6 +341,35 @@ const PACKAGES: Row[] = [
     true,
     `${RUNTIME}/sse`,
   ),
+  // The four tiny packages: each over its transport's launcher.
+  tinyOver(
+    '@mcp-abap-adt/tiny',
+    'tiny',
+    RUNTIME,
+    'through the runtime',
+    `${RUNTIME}/stdio`,
+  ),
+  tinyOver(
+    '@mcp-abap-adt/tiny-ro',
+    'tiny-ro',
+    RUNTIME,
+    'through the runtime',
+    `${RUNTIME}/stdio`,
+  ),
+  tinyOver(
+    '@mcp-abap-adt/tiny-http',
+    'tiny-http',
+    RUNTIME,
+    'forbidden',
+    `${RUNTIME}/http`,
+  ),
+  tinyOver(
+    '@mcp-abap-adt/tiny-http-ro',
+    'tiny-http-ro',
+    RUNTIME,
+    'forbidden',
+    `${RUNTIME}/http`,
+  ),
 ];
 
 /** Every package of this repository, by name: how a sibling import is followed. */
@@ -345,6 +393,10 @@ const SIBLING_DIRS = [
   'compact-ro',
   'compact-http-ro',
   'compact-sse-ro',
+  'tiny',
+  'tiny-ro',
+  'tiny-http',
+  'tiny-http-ro',
 ];
 
 interface Manifest {
@@ -842,6 +894,54 @@ describe('no transport reaches another by a relative path, tests included', () =
         'server-runtime/src/stdio',
         'http',
         'server-runtime/src/http',
+        'compact',
+        'compact-http',
+        'compact-sse',
+      ],
+    ],
+    [
+      'tiny/src',
+      [
+        'http',
+        'server-runtime/src/http',
+        'sse',
+        'server-runtime/src/sse',
+        'compact',
+        'compact-http',
+        'compact-sse',
+      ],
+    ],
+    [
+      'tiny-ro/src',
+      [
+        'http',
+        'server-runtime/src/http',
+        'sse',
+        'server-runtime/src/sse',
+        'compact',
+        'compact-http',
+        'compact-sse',
+      ],
+    ],
+    [
+      'tiny-http/src',
+      [
+        'server',
+        'server-runtime/src/stdio',
+        'sse',
+        'server-runtime/src/sse',
+        'compact',
+        'compact-http',
+        'compact-sse',
+      ],
+    ],
+    [
+      'tiny-http-ro/src',
+      [
+        'server',
+        'server-runtime/src/stdio',
+        'sse',
+        'server-runtime/src/sse',
         'compact',
         'compact-http',
         'compact-sse',

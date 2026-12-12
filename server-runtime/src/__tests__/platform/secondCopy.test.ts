@@ -151,6 +151,10 @@ describe('each binary passes its own package name', () => {
       require('../../../../compact-http-ro/src/launcher').main,
     ],
     ['compact-sse-ro', require('../../../../compact-sse-ro/src/launcher').main],
+    ['tiny', require('../../../../tiny/src/launcher').main],
+    ['tiny-ro', require('../../../../tiny-ro/src/launcher').main],
+    ['tiny-http', require('../../../../tiny-http/src/launcher').main],
+    ['tiny-http-ro', require('../../../../tiny-http-ro/src/launcher').main],
   ];
 
   for (const [dir, main] of wrappers) {

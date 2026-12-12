@@ -16,7 +16,7 @@
  *   1. global, each wrapper in one command with its former base (all nine);
  *   2. global, wrapper and base in two commands, either order (one wrapper per
  *      transport, the three in one prefix per order);
- *   3. local, the default (hoisted) install of all twelve binaries;
+ *   3. local, the default (hoisted) install of all sixteen binaries;
  *   4. local, `--install-strategy=nested`, plain and compact of each transport;
  *   5. a version skew the ranges allow: the binaries at the release version, the
  *      runtime at a later patch — still one copy;
@@ -42,7 +42,7 @@
  * connection) to the public one. The test asserts it was never asked for a
  * package of the release it does not serve.
  *
- * **Cost.** One `npm pack` of the nineteen packages, then about twenty
+ * **Cost.** One `npm pack` of the twenty-three packages, then about twenty
  * installs, four at a time (third-party packages from npm's cache when it has
  * them). `SKIP_INSTALL_MATRIX=true` skips it, and says so.
  */
@@ -145,6 +145,10 @@ const BINARIES = {
     'sse',
     READ_HALF,
   ),
+  tiny: binary('tiny', 'mcp-abap-adt-tiny', 'stdio'),
+  'tiny-ro': binary('tiny-ro', 'mcp-abap-adt-tiny-ro', 'stdio'),
+  'tiny-http': binary('tiny-http', 'mcp-abap-adt-tiny-http', 'http'),
+  'tiny-http-ro': binary('tiny-http-ro', 'mcp-abap-adt-tiny-http-ro', 'http'),
 } as const;
 
 type BinaryName = keyof typeof BINARIES;
@@ -456,8 +460,8 @@ describe('one @mcp-abap-adt/lib per server process, in every install layout', ()
       });
     }
 
-    // 3. Local, the default (hoisted) install of all twelve.
-    start('local, hoisted, all twelve', async () => {
+    // 3. Local, the default (hoisted) install of all sixteen.
+    start('local, hoisted, all sixteen', async () => {
       const dir = freshDir('l3');
       await localInstall(release, dir, Object.keys(BINARIES));
       return {
@@ -690,10 +694,10 @@ describe('one @mcp-abap-adt/lib per server process, in every install layout', ()
     }
   });
 
-  it('3. local, the default install of all twelve binaries', {
+  it('3. local, the default install of all sixteen binaries', {
     skip,
   }, async () => {
-    await check('local, hoisted, all twelve');
+    await check('local, hoisted, all sixteen');
   });
 
   describe('4. local, --install-strategy=nested', () => {

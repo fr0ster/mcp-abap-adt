@@ -10,7 +10,7 @@ import type { AbapPrompt } from '../../lib/prompts/types';
 import { statedSystemKind } from '../../lib/systemKind';
 import { closedArgumentOf, promptArguments } from './promptArguments';
 import { promptSourceFor } from './promptSources';
-import { type ListedPrompt, type PromptListing, toolSets } from './servedTools';
+import type { ListedPrompt, PromptListing } from './servedTools';
 
 /** The arguments `listed` lists as required. */
 const requiredOf = (listed: ListedPrompt): string[] =>
@@ -30,7 +30,7 @@ export function askedOf(listed: ListedPrompt) {
 
 /** The prompts `listing`'s tool set builds in process on its kind, by name. */
 function builtPrompts(listing: PromptListing): ReadonlyMap<string, AbapPrompt> {
-  const set = toolSets[listing.transport][listing.kind];
+  const set = listing.toolSet;
   const source = promptSourceFor(
     set,
     statedSystemKind(

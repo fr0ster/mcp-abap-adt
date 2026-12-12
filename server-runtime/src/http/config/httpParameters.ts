@@ -131,9 +131,10 @@ export const HTTP_ROWS: readonly Parameter[] = [
 /**
  * http's table for a tool set: its rows, the shared rows, and what it
  * refuses — the set's removed `--exposition` among them, naming the http
- * binary its words asked for. `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact-http`
- * and `mcp-abap-adt-compact-http-ro` are this table with their own set,
- * nothing else.
+ * binary its words asked for. `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact-http`,
+ * `mcp-abap-adt-compact-http-ro`, `mcp-abap-adt-tiny-http` and
+ * `mcp-abap-adt-tiny-http-ro` are this table with their own set, nothing
+ * else (a tiny set's ceiling also refuses a script-only list).
  */
 export function httpParameters(
   toolSet: ToolSet,

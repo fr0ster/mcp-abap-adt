@@ -22,13 +22,11 @@ import {
 } from '../../../lib/description';
 import { withTypeCodes } from '../../../lib/description/purpose';
 import { LEVEL_SENTENCES, levelWords } from '../../../lib/strategies/detail';
-import { BINARIES } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
-  KINDS,
   type Listing,
   listBinaries,
-  TRANSPORTS,
+  SERVED_BINARIES,
 } from '../../helpers/servedTools';
 import {
   detailFaults,
@@ -395,19 +393,16 @@ describe('every served tool is assembled', () => {
     mock.restoreAll();
   });
 
-  it('reads every binary of the full, read-only and compact sets, each serving tools', () => {
-    for (const kind of KINDS) {
-      for (const transport of TRANSPORTS) {
-        const bin = BINARIES[transport][kind].bin;
-        for (const systemType of ['onprem', 'cloud'] as const) {
-          const listing = listings.find(
-            (each) => each.bin === bin && each.systemType === systemType,
-          );
-          assert.ok(
-            listing !== undefined && listing.tools.length > 0,
-            `${bin} on ${systemType}`,
-          );
-        }
+  it('reads every binary of the full, read-only, compact and tiny sets, each serving tools', () => {
+    for (const { bin } of SERVED_BINARIES) {
+      for (const systemType of ['onprem', 'cloud'] as const) {
+        const listing = listings.find(
+          (each) => each.bin === bin && each.systemType === systemType,
+        );
+        assert.ok(
+          listing !== undefined && listing.tools.length > 0,
+          `${bin} on ${systemType}`,
+        );
       }
     }
   });

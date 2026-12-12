@@ -1,5 +1,5 @@
 /**
- * The JSON input schema every tool lists, read from each of the twelve
+ * The JSON input schema every tool lists, read from each of the sixteen
  * binaries' servers as a client reads it (`tools/list`): stdio over an
  * in-memory transport, SSE over a real SSE stream, Streamable HTTP over real
  * HTTP — per declared system type (`SAP_SYSTEM_TYPE`, which a launcher
@@ -13,7 +13,7 @@
  *
  * Each server gets the background-run store where its launcher hands one
  * over; none strips `background` from a schema (only `HandlerExporter`, an
- * embedder's path, does, and it is not one of the twelve binaries).
+ * embedder's path, does, and it is not one of the sixteen binaries).
  */
 
 import assert from 'node:assert/strict';
@@ -34,6 +34,7 @@ import { repositoryRoot } from '../../helpers/repoRoot';
 import {
   type Listing,
   listBinaries,
+  SERVED_BINARIES,
   type SystemType,
 } from '../../helpers/servedTools';
 
@@ -94,7 +95,7 @@ describe('the input schema every binary lists, per system type', () => {
     mock.restoreAll();
   });
 
-  it('lists all twelve binaries on every system type, and many tools on onprem and cloud, so the checks are not vacuous', () => {
+  it('lists all sixteen binaries on every system type, and many tools on onprem and cloud, so the checks are not vacuous', () => {
     for (const systemType of SYSTEM_TYPES) {
       const bins = listings
         .filter((listing) => listing.systemType === systemType)
@@ -103,13 +104,26 @@ describe('the input schema every binary lists, per system type', () => {
         { systemType, bins: new Set(bins).size },
         {
           systemType,
-          bins: 12,
+          bins: 16,
         },
       );
     }
     for (const listing of listings) {
       if (listing.systemType === 'legacy') continue;
-      assert.ok(listing.tools.length > 10);
+      // A tiny binary lists its model ceiling's tools alone, the script
+      // runs among them; every other binary many tools.
+      const ceiling = SERVED_BINARIES.find(
+        (binary) => binary.bin === listing.bin,
+      )?.toolSet.modelCeiling;
+      if (ceiling === undefined) assert.ok(listing.tools.length > 10);
+      else {
+        const names = listing.tools.map((tool) => tool.name);
+        assert.deepStrictEqual(
+          names.filter((name) => !ceiling.has(name)),
+          [],
+        );
+        assert.ok(names.includes('RunScripts'));
+      }
     }
   });
 

@@ -1,6 +1,6 @@
 /**
  * The tools every binary serves, read as a client reads them (`tools/list`):
- * each of the twelve binaries' servers — stdio over an in-memory transport,
+ * each of the sixteen binaries' servers — stdio over an in-memory transport,
  * SSE over a real SSE stream, Streamable HTTP over real HTTP — per declared
  * system type (`SAP_SYSTEM_TYPE`, which a launcher requires).
  *
@@ -8,6 +8,10 @@
  * `legacy` included); `servedTools` is what the coverage guard derives its
  * required keys from (the on-premise and cloud variants, the two system
  * kinds a live run reaches).
+ *
+ * A tiny binary's server is started as every other, from its own set
+ * (`registryOf` applies the set's model ceiling, as its launcher does), so
+ * what it lists is the ceiling's tools alone.
  */
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -28,8 +32,13 @@ import { StreamableHttpServer } from '../../../server-runtime/src/http/Streamabl
 import { SseServer } from '../../../server-runtime/src/sse/SseServer';
 import { StdioServer } from '../../../server-runtime/src/stdio/StdioServer';
 import { readOnlyToolSet as sseRoSet } from '../../../sse-ro/src/launcher';
+import { toolSet as tinyStdioSet } from '../../../tiny/src/launcher';
+import { toolSet as tinyHttpSet } from '../../../tiny-http/src/launcher';
+import { toolSet as tinyHttpRoSet } from '../../../tiny-http-ro/src/launcher';
+import { toolSet as tinyRoSet } from '../../../tiny-ro/src/launcher';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
 import { InstanceBatch } from '../../lib/batch/InstanceBatch';
+import type { BinaryKind, TinyKind } from '../../lib/config/binaries';
 import {
   BINARIES,
   fullToolSet,
@@ -99,6 +108,48 @@ export const toolSets: Record<ServedTransport, Record<ToolSetKind, ToolSet>> = {
   },
 };
 
+/** The transports a tiny binary is served on: no SSE one. */
+export type TinyTransport = Exclude<ServedTransport, 'sse'>;
+export const TINY_TRANSPORTS: readonly TinyTransport[] = ['stdio', 'http'];
+export const TINY_KINDS: readonly TinyKind[] = ['tiny', 'tiny-ro'];
+
+/** Each tiny binary's own tool set, as its command hands it to `main`. */
+export const tinyToolSets: Record<TinyTransport, Record<TinyKind, ToolSet>> = {
+  stdio: { tiny: tinyStdioSet, 'tiny-ro': tinyRoSet },
+  http: { tiny: tinyHttpSet, 'tiny-ro': tinyHttpRoSet },
+};
+
+/** One binary as the listings start it: its transport, kind, set and command. */
+export interface ServedBinary {
+  readonly transport: ServedTransport;
+  readonly kind: BinaryKind;
+  readonly toolSet: ToolSet;
+  readonly bin: string;
+}
+
+/**
+ * Every binary the listings start: the four kinds on the three transports,
+ * then the two tiny kinds on stdio and Streamable HTTP.
+ */
+export const SERVED_BINARIES: readonly ServedBinary[] = [
+  ...KINDS.flatMap((kind) =>
+    TRANSPORTS.map((transport) => ({
+      transport,
+      kind,
+      toolSet: toolSets[transport][kind],
+      bin: BINARIES[transport][kind].bin,
+    })),
+  ),
+  ...TINY_KINDS.flatMap((kind) =>
+    TINY_TRANSPORTS.map((transport) => ({
+      transport,
+      kind,
+      toolSet: tinyToolSets[transport][kind],
+      bin: BINARIES[transport][kind].bin,
+    })),
+  ),
+];
+
 const sapHeaders = (url: string): Record<string, string> => ({
   'x-sap-url': url,
   'x-sap-client': '100',
@@ -131,8 +182,7 @@ const backgroundRunsOf = (toolSet: ToolSet) =>
     ? { backgroundRuns: new InMemoryBackgroundRuns() }
     : {};
 
-async function stdioTools(kind: ToolSetKind): Promise<ListedTool[]> {
-  const toolSet = toolSets.stdio[kind];
+async function stdioTools(toolSet: ToolSet): Promise<ListedTool[]> {
   const server = new StdioServer(
     registryOf(toolSet, 'stdio', { dataTools: true }),
     undefined,
@@ -148,10 +198,9 @@ async function stdioTools(kind: ToolSetKind): Promise<ListedTool[]> {
 }
 
 async function sseTools(
-  kind: ToolSetKind,
+  toolSet: ToolSet,
   standIn: AdtStandIn,
 ): Promise<ListedTool[]> {
-  const toolSet = toolSets.sse[kind];
   const sse = new SseServer(registryOf(toolSet, 'sse', { dataTools: true }), {
     host: '127.0.0.1',
     port: 0,
@@ -181,10 +230,9 @@ async function sseTools(
 }
 
 async function httpTools(
-  kind: ToolSetKind,
+  toolSet: ToolSet,
   standIn: AdtStandIn,
 ): Promise<ListedTool[]> {
-  const toolSet = toolSets.http[kind];
   const mcp = new StreamableHttpServer(
     registryOf(toolSet, 'http', { dataTools: true }),
     {
@@ -222,13 +270,21 @@ export interface BinaryClient {
  * {@link listBinaries} starts it (SAP headers naming `standIn` over HTTP
  * and SSE). The caller declares `SAP_SYSTEM_TYPE` first.
  */
-export async function binaryClient(
+export function binaryClient(
   transport: ServedTransport,
   kind: ToolSetKind,
   standIn: AdtStandIn,
 ): Promise<BinaryClient> {
+  return toolSetClient(transport, toolSets[transport][kind], standIn);
+}
+
+/** A client of a server of `toolSet` on `transport`, started as {@link binaryClient} starts one. */
+export async function toolSetClient(
+  transport: ServedTransport,
+  toolSet: ToolSet,
+  standIn: AdtStandIn,
+): Promise<BinaryClient> {
   const client = new Client({ name: 'binary-client', version: '1' });
-  const toolSet = toolSets[transport][kind];
   if (transport === 'stdio') {
     const server = new StdioServer(
       registryOf(toolSet, 'stdio', { dataTools: true }),
@@ -305,9 +361,9 @@ export async function binaryClient(
 }
 
 /**
- * The listing of every binary (the four kinds on the three transports) on
- * each of `systemTypes`, each declared through `SAP_SYSTEM_TYPE` as a
- * launcher reads it. The caller restores `SAP_SYSTEM_TYPE` afterwards.
+ * The listing of every binary ({@link SERVED_BINARIES}) on each of
+ * `systemTypes`, each declared through `SAP_SYSTEM_TYPE` as a launcher reads
+ * it. The caller restores `SAP_SYSTEM_TYPE` afterwards.
  */
 export async function listBinaries(
   systemTypes: readonly SystemType[],
@@ -316,20 +372,14 @@ export async function listBinaries(
   const listings: Listing[] = [];
   for (const systemType of systemTypes) {
     process.env.SAP_SYSTEM_TYPE = systemType;
-    for (const kind of KINDS) {
-      for (const transport of TRANSPORTS) {
-        const tools =
-          transport === 'stdio'
-            ? await stdioTools(kind)
-            : transport === 'sse'
-              ? await sseTools(kind, standIn)
-              : await httpTools(kind, standIn);
-        listings.push({
-          systemType,
-          bin: BINARIES[transport][kind].bin,
-          tools,
-        });
-      }
+    for (const { transport, toolSet, bin } of SERVED_BINARIES) {
+      const tools =
+        transport === 'stdio'
+          ? await stdioTools(toolSet)
+          : transport === 'sse'
+            ? await sseTools(toolSet, standIn)
+            : await httpTools(toolSet, standIn);
+      listings.push({ systemType, bin, tools });
     }
   }
   return listings;
@@ -356,7 +406,9 @@ export interface PromptListing {
   readonly systemType: DeclaredType;
   readonly bin: string;
   readonly transport: ServedTransport;
-  readonly kind: ToolSetKind;
+  readonly kind: BinaryKind;
+  /** The binary's own tool set, the one its server was started with. */
+  readonly toolSet: ToolSet;
   readonly prompts: readonly ListedPrompt[];
 }
 
@@ -381,8 +433,8 @@ export async function promptsOf(client: Client): Promise<ListedPrompt[]> {
 }
 
 /**
- * The prompts of every binary (the four kinds on the three transports) on
- * each of `systemTypes`, each declared as a launcher reads it, read as a
+ * The prompts of every binary ({@link SERVED_BINARIES}) on each of
+ * `systemTypes`, each declared as a launcher reads it, read as a
  * client reads them: `prompts/list`, and `completion/complete` with an empty
  * value for every argument of every prompt. The caller restores
  * `SAP_SYSTEM_TYPE` afterwards.
@@ -394,20 +446,23 @@ export async function listBinaryPrompts(
   const listings: PromptListing[] = [];
   for (const systemType of systemTypes) {
     declare(systemType);
-    for (const kind of KINDS) {
-      for (const transport of TRANSPORTS) {
-        const { client, close } = await binaryClient(transport, kind, standIn);
-        try {
-          listings.push({
-            systemType,
-            bin: BINARIES[transport][kind].bin,
-            transport,
-            kind,
-            prompts: await promptsOf(client),
-          });
-        } finally {
-          await close();
-        }
+    for (const { transport, kind, toolSet, bin } of SERVED_BINARIES) {
+      const { client, close } = await toolSetClient(
+        transport,
+        toolSet,
+        standIn,
+      );
+      try {
+        listings.push({
+          systemType,
+          bin,
+          transport,
+          kind,
+          toolSet,
+          prompts: await promptsOf(client),
+        });
+      } finally {
+        await close();
       }
     }
   }
@@ -417,7 +472,7 @@ export async function listBinaryPrompts(
 const SYSTEM_KINDS: readonly SystemKind[] = ['onprem', 'cloud'];
 
 /**
- * `tools/list` of all twelve binaries on both variants, `onprem` and
+ * `tools/list` of all sixteen binaries on both variants, `onprem` and
  * `cloud`: one entry per tool, binary and variant. Restores
  * `SAP_SYSTEM_TYPE` and the process latch as it found them.
  */

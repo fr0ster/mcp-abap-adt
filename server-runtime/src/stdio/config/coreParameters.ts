@@ -409,9 +409,10 @@ const AUTH_BROKER_REMOVED = {
 /**
  * core's table for a tool set: its rows, the shared rows, and what it
  * refuses — the set's removed `--exposition` among them, naming the stdio
- * binary its words asked for. `mcp-abap-adt-ro`, `mcp-abap-adt-compact` and
- * `mcp-abap-adt-compact-ro` are this table with their own set, nothing else
- *.
+ * binary its words asked for. `mcp-abap-adt-ro`, `mcp-abap-adt-compact`,
+ * `mcp-abap-adt-compact-ro`, `mcp-abap-adt-tiny` and `mcp-abap-adt-tiny-ro`
+ * are this table with their own set, nothing else (a tiny set's ceiling also
+ * refuses a script-only list).
  */
 export function coreParameters(
   toolSet: ToolSet,

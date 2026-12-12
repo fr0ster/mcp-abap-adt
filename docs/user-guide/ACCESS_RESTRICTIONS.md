@@ -219,7 +219,7 @@ restrictions:
   script-only-actions: [GetClass]
 ```
 
-- Model sees: `UpdateClass`, `GetProgram`, `GetTable`, `RunScripts`, `StopScript`, `GetScriptRun`
+- Model sees: `UpdateClass`, `GetProgram`, `GetTable`, `StopScript`, `GetScriptRun`
 - Scripts reach: `GetClass`, `UpdateClass`, `GetProgram`, `GetTable`
 
 A stated `default-action: deny` closes everything not allowed, the script-run tools too, so they

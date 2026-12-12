@@ -3,14 +3,14 @@
  *
  * The packages of the release are one file, `tools/release-dirs.json`: the
  * install tests read it (`RELEASE_DIRS`) and `ci.yml` reads it through
- * `scripts/ci/release-dirs.mjs` for the pack for the images and the
- * packages' lint, so a branch that adds a package edits that file and no
- * workflow. A package left out of the pack would be installed into the
- * images from the registry — the version being released is not there yet,
- * or an older one is — and the run stays green; one left out of the lint is
- * never linted. This test holds ci.yml to reading the file there, naming no
- * package by hand, and holds its per-package `test:check` steps to the
- * inventory.
+ * `scripts/ci/release-dirs.mjs` for the pack for the images, the
+ * packages' lint and their test type-checks, so a branch that adds a package
+ * edits that file and no workflow. A package left out of the pack would be
+ * installed into the images from the registry — the version being released
+ * is not there yet, or an older one is — and the run stays green; one left
+ * out of the lint or the type-check is never checked. This test holds ci.yml
+ * to reading the file in those three steps, fail-fast, naming no package by
+ * hand.
  *
  * Plain line parsing over the workflow text: no YAML parser in the repository.
  */
@@ -41,9 +41,41 @@ const packLines = (lines: string[]): string[] =>
     .map((line) => line.trim())
     .filter((line) => line.startsWith('npm pack'));
 
-/** How a step reads the release packages: into a variable, so a failure fails it. */
+/**
+ * How a step reads the release packages: under `set -eu`, into a variable,
+ * so a failed read or a failed package fails the step whatever shell runs
+ * it — never as a `for` list, which loops over nothing when the read fails.
+ */
+const FAIL_FAST = 'set -eu';
 const READ_ALL = 'dirs=$(node scripts/ci/release-dirs.mjs)';
 const READ_PACKAGES = 'dirs=$(node scripts/ci/release-dirs.mjs --packages)';
+const READ_TESTED =
+  'dirs=$(node scripts/ci/release-dirs.mjs --tested-packages)';
+
+/** The steps that read the list, each with its exact run block. */
+const LIST_STEPS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['Pack the packages for the images', [FAIL_FAST, READ_ALL, 'npm pack $dirs']],
+  [
+    'Run Biome lint (packages)',
+    [
+      FAIL_FAST,
+      READ_PACKAGES,
+      'for dir in $dirs; do',
+      'npm --prefix "$dir" run lint:check',
+      'done',
+    ],
+  ],
+  [
+    'Type-check package tests',
+    [
+      FAIL_FAST,
+      READ_TESTED,
+      'for dir in $dirs; do',
+      'npm --prefix "$dir" run test:check',
+      'done',
+    ],
+  ],
+];
 
 /** The `run: |` body of a step, each line trimmed, up to the first blank line. */
 function runBlock(stepLines: string[]): string[] {
@@ -80,11 +112,34 @@ for (const file of TESTING) {
     const lines = read(file);
     const packages = RELEASE_DIRS.filter((dir) => dir !== '.');
 
-    it('packs them as tools/release-dirs.json lists them, the root included, and names none by hand', () => {
+    it('reads tools/release-dirs.json in each step that needs the packages, fail-fast, and nowhere else', () => {
+      for (const [name, block] of LIST_STEPS) {
+        const stepLines = step(lines, name);
+        assert.deepStrictEqual(runBlock(stepLines), block, name);
+        // The step's own shell or one the workflow sets for every step could
+        // drop `-e`; `set -eu` stands whatever runs it, and neither is there.
+        assert.deepStrictEqual(
+          stepLines.filter((line) => line.trim().startsWith('shell:')),
+          [],
+          name,
+        );
+      }
       assert.deepStrictEqual(
-        runBlock(step(lines, 'Pack the packages for the images')),
-        [READ_ALL, 'npm pack $dirs'],
+        lines.filter((line) => line.trim().startsWith('defaults:')),
+        [],
       );
+      const reads = lines.filter((line) =>
+        line.includes('scripts/ci/release-dirs.mjs'),
+      );
+      assert.deepStrictEqual(
+        reads
+          .filter((line) => !line.trim().startsWith('#'))
+          .map((line) => line.trim()),
+        [READ_PACKAGES, READ_TESTED, READ_ALL],
+      );
+    });
+
+    it('packs them as tools/release-dirs.json lists them, the root included, and names none by hand', () => {
       assert.deepStrictEqual(packLines(lines), ['npm pack $dirs']);
     });
 
@@ -105,28 +160,25 @@ for (const file of TESTING) {
         hasStep(lines, 'npm run lint:check -- --diagnostic-level=error'),
         true,
       );
-      assert.deepStrictEqual(
-        runBlock(step(lines, 'Run Biome lint (packages)')),
-        [
-          READ_PACKAGES,
-          'for dir in $dirs; do',
-          'npm --prefix "$dir" run lint:check',
-          'done',
-        ],
-      );
-      // No package linted by a step of its own beside the loop.
+      // The packages by the loop (LIST_STEPS); none by a step of its own.
       assert.deepStrictEqual(prefixed(lines, 'lint:check'), []);
     });
 
-    it('type-checks the tests of each package that has a tsconfig.test.json', () => {
+    it('type-checks the tests of each package that has a tsconfig.test.json, after the build', () => {
       assert.equal(hasStep(lines, 'npm run test:check'), true);
-      const withTests = packages.filter((dir) =>
-        existsSync(join(ROOT, dir, 'tsconfig.test.json')),
+      // The packages by the loop (LIST_STEPS: --tested-packages, which
+      // releaseDirs.test.ts holds to the tsconfig.test.json files); none by
+      // a step of its own.
+      assert.ok(
+        packages.some((dir) =>
+          existsSync(join(ROOT, dir, 'tsconfig.test.json')),
+        ),
       );
-      assert.ok(withTests.length > 0);
-      assert.deepStrictEqual(
-        sorted(prefixed(lines, 'test:check')),
-        sorted(withTests),
+      assert.deepStrictEqual(prefixed(lines, 'test:check'), []);
+      const names = stepNames(jobLines(lines, 'static-checks'));
+      assert.ok(
+        names.indexOf('Build project') <
+          names.indexOf('Type-check package tests'),
       );
     });
   });
@@ -237,13 +289,7 @@ const STATIC_STEPS = [
   'Run Biome lint (packages)',
   'Build project',
   'Type-check tests',
-  'Type-check server-runtime tests',
-  'Type-check server tests',
-  'Type-check http tests',
-  'Type-check sse tests',
-  'Type-check background-runs-memory tests',
-  'Type-check script-runs tests',
-  'Type-check responsible-rules tests',
+  'Type-check package tests',
   'Check the sources',
 ];
 

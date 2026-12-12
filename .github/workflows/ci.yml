@@ -317,11 +317,13 @@ jobs:
         run: npm run lint:check -- --diagnostic-level=error
 
       # The root step covers `src` only; every other package of the release
-      # lints its own sources. The packages are tools/release-dirs.json, read
-      # into a variable first so an unreadable list fails the step (bash -e)
-      # instead of looping over nothing.
+      # lints its own sources. The packages are tools/release-dirs.json
+      # (scripts/ci/release-dirs.mjs), read into a variable first under
+      # `set -eu`, so an unreadable list or a failed package fails the step
+      # whatever shell runs it, instead of looping over nothing.
       - name: Run Biome lint (packages)
         run: |
+          set -eu
           dirs=$(node scripts/ci/release-dirs.mjs --packages)
           for dir in $dirs; do
             npm --prefix "$dir" run lint:check
@@ -338,31 +340,18 @@ jobs:
       - name: Type-check tests
         run: npm run test:check
 
-      # These packages' tests run in the cells' root `npm test` (one
-      # runner, whose walk reaches every package's `src`); only their types
-      # are checked here, each against its own tsconfig.test.json. Since 19.2.0 the
-      # transports' launch code and its suites live in server-runtime; server,
-      # http and sse keep the test of their own entry points.
-      - name: Type-check server-runtime tests
-        run: npm --prefix server-runtime run test:check
-
-      - name: Type-check server tests
-        run: npm --prefix server run test:check
-
-      - name: Type-check http tests
-        run: npm --prefix http run test:check
-
-      - name: Type-check sse tests
-        run: npm --prefix sse run test:check
-
-      - name: Type-check background-runs-memory tests
-        run: npm --prefix background-runs-memory run test:check
-
-      - name: Type-check script-runs tests
-        run: npm --prefix script-runs run test:check
-
-      - name: Type-check responsible-rules tests
-        run: npm --prefix responsible-rules run test:check
+      # The packages of the release with a tsconfig.test.json
+      # (scripts/ci/release-dirs.mjs --tested-packages): their tests run in
+      # the cells' root `npm test` (one runner, whose walk reaches every
+      # package's `src`); only their types are checked here, each against
+      # its own tsconfig.test.json. Read under `set -eu` as the lint above.
+      - name: Type-check package tests
+        run: |
+          set -eu
+          dirs=$(node scripts/ci/release-dirs.mjs --tested-packages)
+          for dir in $dirs; do
+            npm --prefix "$dir" run test:check
+          done
 
       # The source checks (`npm run check:sources`, src/__tests__/static/):
       # the scans that read the code's text — the type escapes, regular
@@ -455,6 +444,7 @@ jobs:
       # supplied; binSmoke.test.ts runs every bin), not this job's.
       - name: Pack the packages for the images
         run: |
+          set -eu
           dirs=$(node scripts/ci/release-dirs.mjs)
           npm pack $dirs
 

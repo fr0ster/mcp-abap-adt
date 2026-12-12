@@ -196,17 +196,11 @@ describe('the coverage ledger guard', () => {
         reason:
           "ABAP Cloud holds no program of the customer's: its text elements are never written there, so none is left inactive to activate",
       },
-      // The live cases of RunScripts and HandlerScriptRuns land in Task 7
-      // of the RunScripts plan, which replaces these rows.
-      {
-        key: 'HandlerScriptRuns',
-        kind: 'onprem',
-        reason: 'live case added in Task 7',
-      },
       {
         key: 'HandlerScriptRuns',
         kind: 'cloud',
-        reason: 'live case added in Task 7',
+        reason:
+          'parallel script runs open a SAP connection per session key: covered on premise only',
       },
       {
         key: 'HandlerTransportMoveObjects',
@@ -216,13 +210,9 @@ describe('the coverage ledger guard', () => {
       },
       {
         key: 'RunScripts',
-        kind: 'onprem',
-        reason: 'live case added in Task 7',
-      },
-      {
-        key: 'RunScripts',
         kind: 'cloud',
-        reason: 'live case added in Task 7',
+        reason:
+          'parallel script runs open a SAP connection per session key: covered on premise only',
       },
     ]);
   });

@@ -1731,11 +1731,9 @@
   "HandlerScriptRuns": {
     "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
     "live": {
-      "onprem": {
-        "reason": "live case added in Task 7"
-      },
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
       "cloud": {
-        "reason": "live case added in Task 7"
+        "reason": "parallel script runs open a SAP connection per session key: covered on premise only"
       }
     }
   },
@@ -2062,11 +2060,9 @@
   "RunScripts": {
     "unit": "src/__tests__/unit/pins/scriptRuns.pins.test.ts",
     "live": {
-      "onprem": {
-        "reason": "live case added in Task 7"
-      },
+      "onprem": "src/__tests__/integration/coverage/scriptRuns.live.test.ts",
       "cloud": {
-        "reason": "live case added in Task 7"
+        "reason": "parallel script runs open a SAP connection per session key: covered on premise only"
       }
     }
   },

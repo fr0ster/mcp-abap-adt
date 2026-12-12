@@ -19,6 +19,15 @@
  *   the run ends with no cleanup failure (its cleanup released the lock),
  *   and the model's own lock and unlock of the class then succeed.
  *
+ * - `RunScripts` / `HandlerScriptRuns` (on premise: each session key opens
+ *   a SAP connection of its own): one call of several scripts, each reading
+ *   another shared object — the two classes' sources and the package's
+ *   metadata (`GetClass`, `GetPackage`; compact `HandlerGet`) — on a session
+ *   of its own; the call answers each run's document in input order, each
+ *   `finished` with its own read and no other's. A suite of its own gives
+ *   the owner `scriptRunsParallel: 2`: three scripts all answered, the third
+ *   started once one of the first two ended (their `started_at` / `ended_at`).
+ *
  * Each case asserts what the script returned (the run's `result`) and the
  * run's end as `GetScriptRun` / `HandlerScriptGet` reads it — `finished`,
  * no error, no cleanup failure, the calls the script made — then discards
@@ -220,7 +229,10 @@ function runs(): ObservedScriptRuns {
  * call goes through the server's dispatch. The connection's fresh
  * connections are the test's guarded siblings.
  */
-async function serverRunner(system: SystemKind): Promise<LiveRunner> {
+async function serverRunner(
+  system: SystemKind,
+  options: ServedOptions,
+): Promise<LiveRunner> {
   const destination = await getTestDestination();
   if (destination === null) {
     throw new Error('the test config names no destination');
@@ -249,6 +261,7 @@ async function serverRunner(system: SystemKind): Promise<LiveRunner> {
     store,
     resources: new MemoryResourceStore(),
     runner: scriptRunner(launchConfiguration()),
+    scriptRunsParallel: options.scriptRunsParallel,
   });
   const server = new LiveScriptServer({
     name: 'live-script-runs',
@@ -297,17 +310,26 @@ function configuredSystem(): SystemKind {
   return kind;
 }
 
+/** What the suite's owner of script runs is given beside the launchers' parts. */
+interface ServedOptions {
+  /** The bound of one RunScripts call's scripts; absent, the owner's default. */
+  readonly scriptRunsParallel?: number | undefined;
+}
+
 /**
  * The cases of the enclosing describe go to the script-run server: its
  * runner is the suite's from before them until after them, when `cleanup`
  * runs on it first, then it is closed and its connection logged off. On a
  * Node that cannot launch the runner no server is started; each case skips.
  */
-function servedWithScriptRuns(cleanup: () => Promise<void>): void {
+function servedWithScriptRuns(
+  cleanup: () => Promise<void>,
+  options: ServedOptions = {},
+): void {
   let runner: LiveRunner | undefined;
   before(async () => {
     if (!scriptRunsSupported()) return;
-    runner = await serverRunner(configuredSystem());
+    runner = await serverRunner(configuredSystem(), options);
     useLiveRunner(runner);
   });
   after(async () => {
@@ -496,6 +518,161 @@ return {
   methods: JSON.parse(textOf(outline)).outline.children.filter((child) => child.type === 'CLAS/OM').length,
 };
 `;
+}
+
+// ---------------------------------------------------------------------------
+// The calls of several scripts (RunScripts, HandlerScriptRuns): one read each
+
+/** One script of a call: the read it makes, on its own session. */
+interface ScriptRead {
+  /** The object read: a class, or the package. */
+  readonly name: string;
+  readonly tool: string;
+  readonly input: Readonly<Record<string, string>>;
+  /** The script's session key: each script on its own. */
+  readonly session: number;
+}
+
+/**
+ * The read script: the one read its args name, on the session they name;
+ * the answer's text returned under the object's name.
+ */
+const READ_SCRIPT = `
+const textOf = (answer) => answer.content[0].text;
+const read = await mcp.call(args.tool, args.input, { session: args.session });
+if (read.isError) throw new Error(args.tool + ' ' + args.name + ': ' + textOf(read));
+return { name: args.name, text: textOf(read) };
+`;
+
+/** The call's items: the read script each time, its read in its args. */
+function readItems(reads: readonly ScriptRead[]) {
+  return reads.map((read) => ({
+    script: READ_SCRIPT,
+    args: {
+      name: read.name,
+      tool: read.tool,
+      input: read.input,
+      session: read.session,
+    },
+  }));
+}
+
+/** The runs a call of several scripts answered: `count` documents, in input order. */
+function itemsOf(tool: string, answer: LiveAnswer, count: number): unknown[] {
+  const items = member(payloadOf(succeeded(tool, answer)), 'runs');
+  if (!Array.isArray(items) || items.length !== count) {
+    throw new Error(`${tool} answered no ${count} runs: ${answer.text}`);
+  }
+  return items;
+}
+
+/**
+ * An item's run: no handle, `finished` with its one read, its result the
+ * read of `name`; the read's text.
+ */
+function itemRead(item: unknown, name: string): string {
+  assert.equal(member(item, 'handle'), undefined, JSON.stringify(item));
+  const result = finishedResult(item, 1);
+  assert.equal(member(result, 'name'), name, JSON.stringify(item));
+  const text = member(result, 'text');
+  if (typeof text !== 'string') {
+    throw new Error(
+      `the read of ${name} answered no text: ${JSON.stringify(item)}`,
+    );
+  }
+  return text;
+}
+
+/** What a class's source states first: its definition. */
+function definitionOf(className: string): string {
+  return `CLASS ${className.toUpperCase()} DEFINITION`;
+}
+
+/** The read is `own`'s source: it defines `own` and none of `others`. */
+function definesOnly(
+  text: string,
+  own: string,
+  others: readonly string[],
+): void {
+  const source = text.toUpperCase();
+  assert.ok(source.includes(definitionOf(own)), `the read of ${own}: ${text}`);
+  for (const other of others) {
+    assert.ok(
+      !source.includes(definitionOf(other)),
+      `the read of ${own} is ${other}'s: ${text}`,
+    );
+  }
+}
+
+/** The read is the package's metadata (`GetPackage`, detail medium), no class's source. */
+function packageOnly(
+  text: string,
+  packageName: string,
+  classNames: readonly string[],
+): void {
+  const read: unknown = JSON.parse(text);
+  assert.equal(member(member(read, 'metadata'), 'name'), packageName, text);
+  const upper = text.toUpperCase();
+  for (const className of classNames) {
+    assert.ok(
+      !upper.includes(definitionOf(className)),
+      `the read of ${packageName} is ${className}'s: ${text}`,
+    );
+  }
+}
+
+/**
+ * The three reads of the full set: the two shared classes' sources and the
+ * shared package's metadata, on sessions 1 to 3.
+ */
+function threeReads(
+  packageName: string,
+  classNames: readonly [string, string],
+): ScriptRead[] {
+  const [first, second] = classNames;
+  return [
+    {
+      name: first,
+      tool: 'GetClass',
+      input: { class_name: first },
+      session: 1,
+    },
+    {
+      name: second,
+      tool: 'GetClass',
+      input: { class_name: second },
+      session: 2,
+    },
+    {
+      name: packageName,
+      tool: 'GetPackage',
+      input: { package_name: packageName, detail: 'medium' },
+      session: 3,
+    },
+  ];
+}
+
+/** The answers of `threeReads`, each its own read's, in input order. */
+function threeReadsAnswered(
+  items: readonly unknown[],
+  packageName: string,
+  classNames: readonly [string, string],
+): void {
+  const [first, second] = classNames;
+  const [firstItem, secondItem, packageItem] = items;
+  definesOnly(itemRead(firstItem, first), first, [second]);
+  definesOnly(itemRead(secondItem, second), second, [first]);
+  packageOnly(itemRead(packageItem, packageName), packageName, classNames);
+}
+
+/** A time a run document states (`started_at`, `ended_at`), in milliseconds. */
+function timeOf(item: unknown, field: 'started_at' | 'ended_at'): number {
+  const stated = member(item, field);
+  const time = typeof stated === 'string' ? Date.parse(stated) : Number.NaN;
+  if (Number.isNaN(time)) {
+    throw new Error(`the run states no ${field}: ${JSON.stringify(item)}`);
+  }
+  return time;
 }
 
 // ---------------------------------------------------------------------------
@@ -785,6 +962,60 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
     notAvailable(await livePrepare('GetScriptRun', { handle }));
   });
 
+  it('RunScripts: three scripts, each reading another shared object on its own session, answer in input order, each its own read', async () => {
+    if (!scriptRunsHere()) return;
+    // Each session key has a SAP connection of its own: on premise.
+    if (configuredSystem() !== 'onprem') {
+      skipRunningTest(
+        'parallel script runs open a SAP connection per session key: covered on premise only',
+      );
+      return;
+    }
+    const named = outlineCase();
+    if ('skipped' in named) {
+      skipRunningTest(named.skipped);
+      return;
+    }
+    const { packageName, classNames } = named;
+    const answer = await liveCall('RunScripts', {
+      runs: readItems(threeReads(packageName, classNames)),
+    });
+    threeReadsAnswered(
+      itemsOf('RunScripts', answer, 3),
+      packageName,
+      classNames,
+    );
+  });
+
+  it('HandlerScriptRuns: two scripts, each reading another shared class through HandlerGet on its own session, answer in input order, each its own read', async () => {
+    if (!scriptRunsHere()) return;
+    // Each session key has a SAP connection of its own: on premise.
+    if (configuredSystem() !== 'onprem') {
+      skipRunningTest(
+        'parallel script runs open a SAP connection per session key: covered on premise only',
+      );
+      return;
+    }
+    const named = outlineCase();
+    if ('skipped' in named) {
+      skipRunningTest(named.skipped);
+      return;
+    }
+    const [first, second] = named.classNames;
+    const reads: ScriptRead[] = [first, second].map((name, index) => ({
+      name,
+      tool: 'HandlerGet',
+      input: { object_type: 'CLASS', part: 'source', class_name: name },
+      session: index + 1,
+    }));
+    const answer = await liveCall('HandlerScriptRuns', {
+      runs: readItems(reads),
+    });
+    const [firstItem, secondItem] = itemsOf('HandlerScriptRuns', answer, 2);
+    definesOnly(itemRead(firstItem, first), first, [second]);
+    definesOnly(itemRead(secondItem, second), second, [first]);
+  });
+
   describe('a write under a lock the script takes', () => {
     before(async () => {
       if (!scriptRunsSupported()) return;
@@ -930,5 +1161,36 @@ liveSuite(['onprem', 'cloud'], 'Script runs', () => {
       discardedBy('HandlerScriptStop', stopped, handle);
       notAvailable(await livePrepare('HandlerScriptGet', { handle }));
     });
+  });
+});
+
+liveSuite(['onprem'], 'Script runs, two scripts of a call at once', () => {
+  // The owner's bound of one call's scripts: two. Nothing is created.
+  servedWithScriptRuns(async () => {}, { scriptRunsParallel: 2 });
+
+  it('RunScripts at scriptRunsParallel 2: three scripts all answered, the third started once one of the first two ended', async () => {
+    if (!scriptRunsHere()) return;
+    const named = outlineCase();
+    if ('skipped' in named) {
+      skipRunningTest(named.skipped);
+      return;
+    }
+    const { packageName, classNames } = named;
+    const answer = await liveCall('RunScripts', {
+      runs: readItems(threeReads(packageName, classNames)),
+    });
+    const items = itemsOf('RunScripts', answer, 3);
+    threeReadsAnswered(items, packageName, classNames);
+    // Two places: the third item waited in the call's queue until one of
+    // the first two ended, and started from its place.
+    const [firstItem, secondItem, thirdItem] = items;
+    const freed = Math.min(
+      timeOf(firstItem, 'ended_at'),
+      timeOf(secondItem, 'ended_at'),
+    );
+    assert.ok(
+      timeOf(thirdItem, 'started_at') >= freed,
+      `the third run started before a place was free: ${answer.text}`,
+    );
   });
 });

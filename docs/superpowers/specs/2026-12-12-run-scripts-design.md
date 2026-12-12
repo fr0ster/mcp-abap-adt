@@ -78,7 +78,8 @@ The protocol sends no answer to a cancelled request, so nothing of the call is r
 end and the host's shutdown stop the call's scripts the same way, queued ones included.
 
 On Streamable HTTP a cancellation does not reach the call today: the pool serves one request of a session at a time,
-so the cancellation waits behind it. There the call is stopped by the session's end or the host's shutdown, and the
+so the cancellation, and even `SessionClose`, wait behind it, and the session's idle bound pauses during the call.
+There only the host's shutdown stops a call whose script never ends (as for `RunScript` with `wait` today), and the
 docs say so. Routing cancellations over HTTP for every long call is its own task (owner).
 
 **Where it is listed:** beside `RunScript` / `HandlerScriptRun`, in every set that serves script runs, under the

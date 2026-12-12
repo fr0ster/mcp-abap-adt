@@ -623,8 +623,10 @@ process, so a run keeps them for its life; changing them takes a restart, which 
 
 **Both action lists accept the script tool names**: `RunScript`, `GetScriptRun`,
 `StopScript`, and in the compact binaries `HandlerScriptRun`, `HandlerScriptGet`,
-`HandlerScriptStop`. Denying `RunScript` (`HandlerScriptRun`) keeps scripts out of that server;
-the other two then have nothing to read or stop. The names are new in 26.2.0, so no deny list
+`HandlerScriptStop`. On a server without a model ceiling, denying `RunScript` (`HandlerScriptRun`)
+keeps scripts out of that server; the other two then have nothing to read or stop. On the
+[tiny binaries](#the-tiny-binaries) the script tools are fixed: no list removes them, so a deny does
+not keep scripts out — to run without scripts, use a binary that is not tiny. The names are new in 26.2.0, so no deny list
 written before names them, except through a prefix (`Run*` denies `RunScript`, `Get*`
 `GetScriptRun`). Beside a script-only list a deny pattern (`Run*`, `Get*`, `*`) leaves the
 script-run tools open: only an exact deny entry or a stated `default-action: deny` closes them

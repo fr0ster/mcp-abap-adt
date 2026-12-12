@@ -8,8 +8,7 @@
  */
 
 import {
-  accessRestrictionRows,
-  accessRestrictionsRemoved,
+  ACCESS_RESTRICTION_ROWS,
   BATCH_KEEP_RAW_PARTS_ROW,
   BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
@@ -159,16 +158,13 @@ export function sseParameters(
       SQL_LINE_BREAK_ROW,
       SESSION_KEEP_ALIVE_ROW,
       SHUTDOWN_TIMEOUT_ROW,
-      // Under a model ceiling, no script-only row.
-      ...accessRestrictionRows(toolSet.modelCeiling),
+      ...ACCESS_RESTRICTION_ROWS,
     ],
     removed: [
       toolSet.expositionRemoved('sse'),
       transportRemoved('sse'),
       DESTINATION_OPTIONS_REMOVED,
       HTTP_OPTIONS_REMOVED,
-      // Under a model ceiling, a script-only list in any form.
-      ...accessRestrictionsRemoved(toolSet.modelCeiling),
     ],
   };
 }

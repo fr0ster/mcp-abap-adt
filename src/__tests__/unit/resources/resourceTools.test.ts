@@ -100,7 +100,6 @@ describe('the four resource tools', () => {
       assert.deepEqual(Object.keys(write.payload).sort(), [
         'bytes',
         'kind',
-        'mime_type',
         'scope',
         'uri',
       ]);

@@ -690,6 +690,27 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
 - **compact-modify 26.6.0** registers the release that the run's cleanup uses, and holds a PACKAGE lock over HTTP as the caller's session's (`packageLockSession`, a new export of `@mcp-abap-adt/lib/handlers/write`; over RFC it lives in a session of its own). With an older compact-modify, a left lock ends only with the logoff and is recorded in `cleanup_failures`.
 - **An embedder tool's call** now takes its session's turn as a library call's does: two calls on one session reach your `call` one after another, in the script's order.
 
+**Changed — resources: descriptions (26.6.0)**
+- `WriteResource` and `WriteScript` take an optional `description`: what the resource holds, beside its URI, in one line (which object or part, at which level). It must be printable text on one line (`isPrintableResourceText`). The server passes it to the store as given and never parses it; descriptions may repeat.
+- `ResourceInput` and `ResourceReference` gain the optional `description`. The tools answer it as the store kept it, never echoed from the input.
+- `ListResources` takes no argument and lists every resource the caller reaches with `uri`, `description`, `kind`, `scope` and `bytes`, a key present only when it has a value. Its answer is one message: very large descriptions can make it exceed one transport frame (about 9 MiB on stdio by default), the effective ceiling, as there is no bound of our own on a description.
+- The transport frame bounds `ReadResource` too: JSON encodes the answer twice, so a resource whose text or description escapes heavily (quotation marks, backslashes, control characters) can make the read answer exceed the frame, as large texts could before 26.6.0. Keep descriptions short and resources well below the frame; an HTTP transport or a client that allows larger messages carries more.
+- `WriteResource` and `WriteScript` answer `uri`, `kind`, `scope` and `bytes`: no description, so a committed write always returns its URI within one frame, whatever its description. `ListResources` and `ReadResource` answer the description; `ReadResource` answers the whole reference with the text.
+- The bound of one resource covers the UTF-8 bytes of its text and description together (`resourceContentBytes`). `bytes` in a reference stays the text's size.
+
+**Migrating — hosts and embedders**
+- **A store of your own** needs no change in the common case: the field is optional and the interface has no new method. Its resources list undescribed.
+- **A store whose reference type already has a `description` field of another type** (a number, an object) no longer compiles against the new optional `description?: string`: rename that field in your type, or give it the meaning and type of the new one.
+- **A store whose reference already has its own `description: string` that means something else** — an internal note, a key — still compiles, but the field now reaches the model: `ListResources` and `ReadResource` show it as the resource's description. Rename it in what `write`, `read` and `list` answer. The library checks nothing about it at run time: a store's answers are typed values, the store's own.
+- **To keep descriptions,** store `description` from the input and answer it in `write`, `read` and `list`, only when present.
+- **A store calling `resourceInputProblem`** now also refuses a `description` that is not printable text (`outside-domain`), and counts it in the bound (`too-large`). Its words (`RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS`) and `resourceTooLargeWords` name the new rule.
+- **Code reading `ResourceReference`** sees one optional field.
+- **New exports:** `isPrintableResourceText`, `isAbsentOrPrintable`, `descriptionOf`, `resourceContentBytes` and `RESOURCE_DESCRIPTION_WORDS` (`@mcp-abap-adt/lib/resources`, also `@mcp-abap-adt/lib/embeddable`). Printable means at least one visible character (not only white space, zero-width, format, variation-selector or other default-ignorable characters) and no control character, line or paragraph separator, bidi mark or bidi control.
+
+**Migrating — scripts**
+- **`ListResources` entries and the answers of `WriteResource` and `WriteScript` no longer carry `mime_type`**, and a write's answer carries no description. Read them with `ReadResource`; the listing shows the description.
+- **`--resource-max-mb`** (`MCP_RESOURCE_MAX_MB`, YAML `resources.max-mb`) now bounds a resource's text and description together.
+
 ### Script resources
 
 Supply a store to `scriptRunOwner({ resources: store })` and use that owner in
@@ -705,8 +726,11 @@ The `IResourceStore` contract
 - `scopes?` → the scopes the store offers (`ResourceScopeInfo`: `name`, `description`, `kinds`);
   absent or empty, `WriteResource` has no `scope` argument;
 - `write(key, input)` → the reference (`uri`, `kind`, `scope`, `mime_type`, `bytes`; `scope` is
-  the one the write actually got, a name of the store's), `{ refused: 'too-large', maxMegabytes }`
-  or `{ refused: 'scope', scope }`; `input.scope` absent, the store decides where it goes;
+  the one the write actually got, a name of the store's; an optional `description`, as the
+  store kept it, since 26.6.0 — a write tool answers `uri`, `kind`, `scope` and `bytes` of it),
+  `{ refused: 'too-large', maxMegabytes }` or `{ refused: 'scope', scope }`; `input.scope`
+  absent, the store decides where it goes; `input.description` is optional, printable text on
+  one line (`isPrintableResourceText`), never parsed and not unique;
 - `read(key | undefined, uri)` → the record the caller reaches, or `undefined`;
 - `list(key | undefined)` → the resources the caller reaches;
 - `discard(key | undefined, uri)` → whether a resource the caller reaches was discarded;
@@ -745,8 +769,9 @@ To offer scopes, set `scopes` on the store and honour `input.scope` in `write`: 
 reference with the scope the write got, or `{ refused: 'scope', scope }`.
 
 The store checks its input domain on every write (`kind` one of the three, `mime_type` absent or
-1–127 UTF-16 code units, `text` a string within its bound; `resourceInputProblem`), since an
-embedder's values are not schema-checked. The library calls the store only through its live-key
+1–127 UTF-16 code units, `text` a string, `description` absent or printable text, and the UTF-8
+bytes of the text and the description together within the bound —
+`resourceContentBytes`; `resourceInputProblem`), since an embedder's values are not schema-checked. The library calls the store only through its live-key
 port, with the key the server resolved for the call: a store needs no
 lifecycle logic beyond `endSession` and no record of ended keys. A store given to a host must
 also be in the host's live-key registry (`LiveSessionKeys`'s `stores`; `sessionStoresOf({

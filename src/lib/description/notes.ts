@@ -49,6 +49,15 @@ export const stateHandleAnswered: Note = new Note(
   'Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).',
 );
 
+/**
+ * ListResources: the listing is one answer, and descriptions have no bound
+ * of their own; the transport frame is the ceiling (owner, 2026-12-12).
+ */
+export const resourceListingFrame: Note = new Note(
+  minted,
+  'Very large resource descriptions can make the answer exceed one transport frame, about 9 MiB on stdio; keep descriptions short.',
+);
+
 /** GetClass: the local includes of a class have reads of their own. */
 export const classLocalIncludes: Note = new Note(
   minted,

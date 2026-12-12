@@ -3,7 +3,7 @@
  * keyed by the long session's key; global resources on disk where the
  * operator configured `MCP_RESOURCE_DIR`; operator scripts read from
  * `MCP_SCRIPT_DIR`. Nothing expires and nothing is counted: the one bound is
- * the size of one resource's text.
+ * the size of one resource's text and description together.
  *
  * ## The scopes (`standaloneResourceStore`)
  *
@@ -79,7 +79,9 @@ import {
 import { isAbsolute, join, sep } from 'node:path';
 import {
   DEFAULT_RESOURCE_MAX_MB,
+  descriptionOf,
   type IResourceStore,
+  isAbsentOrPrintable,
   MIME_TYPE_MAX_LENGTH,
   mimeTypeOf,
   OPERATOR_SCRIPT_URI_PREFIX,
@@ -95,6 +97,7 @@ import {
   type ResourceScopeInfo,
   type ResourceTooLarge,
   recordMaxBytes,
+  resourceContentBytes,
   resourceInputProblem,
   resourceMaxBytes,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -104,8 +107,9 @@ import { type JsonValue, jsonAt, parseJson } from '@mcp-abap-adt/lib/utils';
 /** A store's constructor options. */
 export interface ResourceStoreOptions {
   /**
-   * The bound of one resource's text, in MiB: a whole number from 4 (the
-   * default) to `RESOURCE_MAX_MB_LIMIT`; any other value throws.
+   * The bound of one resource's text and description together, in
+   * MiB: a whole number from 4 (the default) to `RESOURCE_MAX_MB_LIMIT`;
+   * any other value throws.
    */
   readonly maxMegabytes?: number | undefined;
 }
@@ -145,13 +149,14 @@ function newRecord(
     scope,
     mime_type: mimeTypeOf(input),
     bytes: Buffer.byteLength(input.text),
+    ...descriptionOf(input),
     text: input.text,
   };
 }
 
 function referenceOf(record: ResourceRecord): ResourceReference {
   const { uri, kind, scope, mime_type, bytes } = record;
-  return { uri, kind, scope, mime_type, bytes };
+  return { uri, kind, scope, mime_type, bytes, ...descriptionOf(record) };
 }
 
 /**
@@ -407,7 +412,14 @@ export class FileResourceStore {
       await handle.writeFile(
         JSON.stringify({
           owner: null,
-          record: { uri, kind, mime_type, bytes, text },
+          record: {
+            uri,
+            kind,
+            mime_type,
+            bytes,
+            ...descriptionOf(record),
+            text,
+          },
         }),
       );
     } finally {
@@ -558,13 +570,20 @@ export class FileResourceStore {
     }
   }
 
-  /** The JSON's shape (spec §3.4, step 6); `owner` is not read. */
+  /**
+   * The JSON's shape (spec §3.4, step 6); `owner` is not read, nor any
+   * `name` an earlier build of 26.6.0 wrote. `description` is absent (a
+   * 26.5 record) or printable text; the bound counts the text and the
+   * description together.
+   */
   private recordOf(parsed: JsonValue, uri: string): ResourceRecord | undefined {
     const at = (field: string) => jsonAt(parsed, 'record', field);
     const kind = at('kind');
     const text = at('text');
     const mimeType = at('mime_type');
+    const description = at('description');
     if (
+      !isAbsentOrPrintable(description) ||
       at('uri') !== uri ||
       (kind !== 'script' && kind !== 'checkpoint') ||
       typeof text !== 'string' ||
@@ -574,9 +593,26 @@ export class FileResourceStore {
     ) {
       return undefined;
     }
+    // Checked above: absent, or a printable string.
+    const described = {
+      description: typeof description === 'string' ? description : undefined,
+    };
     const bytes = Buffer.byteLength(text);
-    if (at('bytes') !== bytes || bytes > this.bound.bytes) return undefined;
-    return { uri, kind, scope: 'global', mime_type: mimeType, bytes, text };
+    if (
+      at('bytes') !== bytes ||
+      resourceContentBytes({ text, ...described }) > this.bound.bytes
+    ) {
+      return undefined;
+    }
+    return {
+      uri,
+      kind,
+      scope: 'global',
+      mime_type: mimeType,
+      bytes,
+      ...descriptionOf(described),
+      text,
+    };
   }
 }
 

@@ -25,6 +25,7 @@ export {
   longRunning,
   type Note,
   outlineViews,
+  resourceListingFrame,
   scriptCallableTools,
   scriptParallelCalls,
   scriptSavedRun,

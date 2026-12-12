@@ -31,7 +31,7 @@ There is no `--transport` (a binary is its transport) and no `--exposition`: pas
 
 **Credentials** come only from each request's `x-sap-*` headers — `x-sap-url`, `x-sap-client`, and `x-sap-jwt-token` or `x-sap-login` with `x-sap-password`; nothing is stored, shared or cached across requests. No auth broker, no stores.
 
-The tiny binary whose scripts also write, run and debug: [`mcp-abap-adt-tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http). Every tool to the model: [`mcp-abap-adt-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro).
+The tiny binary whose scripts also write and run: [`mcp-abap-adt-tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http). Every tool to the model: [`mcp-abap-adt-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro).
 
 Every binary and its tools:
 [Handler sets](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/HANDLERS_MANAGEMENT.md);

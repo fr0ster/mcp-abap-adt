@@ -29,7 +29,7 @@ There is no `--transport` (a binary is its transport) and no `--exposition`: pas
 
 **One destination per process** through the auth broker, exactly as `mcp-abap-adt`. It connects to the ABAP system over HTTP (basic or JWT), RFC (basic) or SNC (passwordless, over RFC); **RFC and SNC need the SAP NW RFC library when the server runs** (see [RFC Setup](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/installation/RFC_SETUP.md)).
 
-The tiny binary whose scripts also write, run and debug: [`mcp-abap-adt-tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny). Every tool to the model: [`mcp-abap-adt-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro).
+The tiny binary whose scripts also write and run: [`mcp-abap-adt-tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny). Every tool to the model: [`mcp-abap-adt-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro).
 
 Every binary and its tools:
 [Handler sets](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/HANDLERS_MANAGEMENT.md);

@@ -605,7 +605,7 @@ const TINY_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
 ];
 const TINY_RO_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
   ['Every readonly tool to the model', 'core-ro'],
-  ['The tiny binary whose scripts also write, run and debug', 'tiny'],
+  ['The tiny binary whose scripts also write and run', 'tiny'],
 ];
 
 /**

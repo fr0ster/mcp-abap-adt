@@ -1034,7 +1034,7 @@ describe('RunScripts and HandlerScriptRuns', () => {
     ['compact-ro', 'HandlerScriptRuns'],
   ] as const;
   const BOUND = (n: number) =>
-    `At most ${n} run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them. Cancelling the call stops them.`;
+    `At most ${n} run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.`;
 
   it('the schema: runs has at least one item, each exactly one of script and script_uri, args beside it', () => {
     for (const [, tool] of PLURAL) {
@@ -1087,6 +1087,9 @@ describe('RunScripts and HandlerScriptRuns', () => {
         );
         const description = listed?.description ?? '';
         assert.ok(description.includes(BOUND(5)), description);
+        // Cancelling is the transport's (the docs say per transport): on
+        // Streamable HTTP a cancellation does not reach the call.
+        assert.ok(!description.includes('Cancelling'), description);
         assert.ok(
           description.includes('Runs up to 16 SAP sessions at once'),
           description,

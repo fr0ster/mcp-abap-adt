@@ -130,7 +130,7 @@ export function isScriptParallelCalls(note: Note): boolean {
 export function scriptRunsParallel(bound: number): Note {
   const note = new Note(
     minted,
-    `At most ${bound} run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them. Cancelling the call stops them.`,
+    `At most ${bound} run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.`,
   );
   callBoundNotes.add(note);
   return note;

@@ -252,7 +252,7 @@ describe('registerOnServer with scriptRuns: the tools listed', () => {
       const description = runScripts?.description ?? '';
       assert.ok(
         description.includes(
-          "At most 3 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them. Cancelling the call stops them.",
+          "At most 3 run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them.",
         ),
         description,
       );

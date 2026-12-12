@@ -24,6 +24,7 @@ import {
   SystemHandlersGroup,
 } from '../src/lib/handlers/groups/index.js';
 import { noConnectionContext } from '../src/lib/handlers/index.js';
+import { ResourceHandlersGroup } from '../src/lib/resources/group.js';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
@@ -102,8 +103,9 @@ console.log(JSON.stringify(rows, null, 2));
 // What each kind of binary lists (the binary fixes the tool set; there
 // is no exposition). The sets of `@mcp-abap-adt/lib/tool-set`, each tool
 // with the group that registers it, in registration order, on the
-// transports its binaries serve; a set with a model ceiling (tiny) lists what
-// the ceiling leaves the model, as `registryOf` serves it. Collected and
+// transports its binaries serve, with the resource tools the launcher
+// attaches; a set with a model ceiling (tiny) lists what the ceiling leaves
+// the model (9 on stdio, 11 on Streamable HTTP). Collected and
 // dumped as JSON to stderr at the end (stdout carries only the rows JSON
 // above, so `list-tools.ts > /tmp/tools.json` stays parseable).
 type Transport = 'stdio' | 'http' | 'sse';
@@ -145,8 +147,13 @@ for (const transport of EVERY_TRANSPORT) {
     const access = toolAccess([], undefined, {
       modelCeiling: set.modelCeiling,
     });
+    // The resource tools, which the launcher attaches beside every set (its
+    // script runs have an owner): counted with the set's own.
     const visible = access
-      .forModel(set.groups(ctx, transport, { dataTools: true }))
+      .forModel([
+        ...set.groups(ctx, transport, { dataTools: true }),
+        new ResourceHandlersGroup(ctx),
+      ])
       .flatMap((group) =>
         group.getHandlers().map((entry) => ({
           group: group.getName(),

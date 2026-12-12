@@ -17,7 +17,9 @@
 - `RunScript` and the store contract `IScriptRuns` do not change.
 - `RunScripts` / `HandlerScriptRuns`: no place of the session's run limit, no record in the host store, no handle in the answer, invisible to `GetScriptRun` / `StopScript`.
 - The call's bound: `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script_runs.parallel` / lib option `scriptRunsParallel` on `ScriptRunOwnerOptions`; positive integer; default `16`; checked as `parallelCalls` is.
-- `RunScripts` is governed as `RunScript`, `HandlerScriptRuns` as `HandlerScriptRun`, for every access decision; its own name may also be denied alone.
+- Access: `RunScripts` takes `RunScript`'s verdict (`HandlerScriptRuns` takes `HandlerScriptRun`'s) unless its own name is listed exactly; an exact `deny: RunScripts` closes it alone, an exact `allow: RunScripts` opens it even while `RunScript` is closed; patterns reach both alike.
+- A long session is required on Streamable HTTP (`createsState: true`, as `RunScript`).
+- Cancellation over Streamable HTTP is out of scope (owner): only stdio (and the exporter path) is wired and tested; the docs say HTTP stops the call by session end or shutdown.
 - readOnlyHint config: `--read-only-hint-actions` / `MCP_READ_ONLY_HINT_ACTIONS` / YAML `annotations.read-only-hint` / lib option `toolAnnotations: { readOnlyHint?: readonly string[] }`; empty list: YAML `[]`, CLI/env `none`.
 - Tests: no time bounds; run targeted files with `bash -c 'npm run test:build && node tools/run-tests.mjs --concurrency 1 <repo-relative .test.ts paths>'`; the full `npm test` once at the end.
 - Never `git stash`, never `--no-verify`, never commit `.superpowers/`. Commit trailers: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_01FAcaVUMbx1tbsPf7eicYCG`.
@@ -28,8 +30,8 @@
 1. An abort that lands while a script is between "held by the owner" and "program sent" leaves no script running and no promise pending: the held run is stopped through its own (non-discarding) stop.
 2. A script failing before it starts (connection source refused, runner fault) still lets the call join every script that did start, and answers that item `failed`.
 3. A full session (at its `script_run_limit`) still runs a `RunScripts`, and `GetScriptRun` without a handle lists none of its scripts.
-4. Over stdio and Streamable HTTP, a client's `notifications/cancelled` stops the call's scripts (not only the exporter path).
-5. A deny of `RunScript` (exact, prefix, `*`, beside script-only) closes `RunScripts`; tiny's model ceiling carries both.
+4. Over stdio, a client's `notifications/cancelled` stops the call's scripts (the shipped registration path takes `extra.signal`, which today is dropped before `executeValidated`).
+5. Session end (`cutSession`, `cutBy`) and a direct `owner.killAll()` stop the call's queued items too: no item starts after teardown began.
 
 ---
 
@@ -41,14 +43,15 @@
 - Test: `src/__tests__/unit/scriptRuns/callRuns.test.ts`
 
 **Interfaces:**
-- Produces: `callScriptRuns(session: SessionScriptRuns): SessionScriptRuns` — `key` and `live()` follow `session` (the session's end still stops the scripts); `reserve` grants a fresh opaque handle (`mintHandle` the owner already uses, ≥128 random bits) without asking the store; `begin` / `finish` record nothing (`finish` answers `'kept'`); `get` → `undefined`; `list` → `[]`; `discard` → `'not-available'`. `ScriptRunOwner.scriptRunsParallel: number`.
-- Must hold: `ScriptRunOwner.list` / `get` never show a run started on call-local runs (check `sameSession` and the held-run filter; mark such runs if needed, e.g. a `listed: false` flag on the start input).
+- Produces: `callScriptRuns(session: SessionScriptRuns): SessionScriptRuns` — `key` and `live()` follow `session` (the session's end still stops the scripts); `reserve` grants a fresh opaque handle (128 random bits, base64url, as the store's own handles; no such helper exists in the owner yet) without asking the store; `begin` / `finish` record nothing (`finish` answers `'kept'`); `get` → `undefined`; `list` → `[]`; `discard` → `'not-available'`. `ScriptRunOwner.scriptRunsParallel: number`.
+- Must hold: the adapter keeps the real session key (so `cutSession` and `cutBy` reach the runs), and the owner's public `list`, `get` and `stop` never show or touch a held call-local run: mark such runs at their start (a `callLocal: true` on the start input, kept on the `ScriptRun`) and filter them in those three methods.
+- Produces also: `ScriptRunOwner` call hooks: `owner.openCall(key: SessionKey): CallScope` with `CallScope.stopped: boolean`, `CallScope.onStop(fn)` and `close()`; `cutSession(key)`, `cutBy(instance)` (for the call's instance) and `killAll()` stop every open call scope of the key / all, so a call's scheduler starts no more items. A run `hold` under a scope registers its stop with the scope synchronously.
 
-- [ ] **Step 1: Write failing tests:** a run started through `owner.start` with `callScriptRuns(session)` runs to its end while the host store refuses every `reserve` (limit 0); the host store saw no `reserve`, `finish` or `discard`; `owner.list(session)` and `owner.get(handle, session)` show nothing of it; the session's end (`cutBy` the instance) stops it; `scriptRunsParallel` defaults to 16, `0` / `1.5` / `-1` throw the `parallelCalls`-style refusal naming `scriptRunsParallel`.
+- [ ] **Step 1: Write failing tests:** a run started through `owner.start` with `callScriptRuns(session)` runs to its end while the host store refuses every `reserve` (limit 0); the host store saw no `reserve`, `finish` or `discard`; while the run is held open, `owner.list(session)`, `owner.get(handle, session)` and `owner.stop(handle, session)` show or touch nothing of it; `cutSession(key)`, `cutBy(instance)` and `killAll()` each stop it and mark its call scope stopped; a run held under a stopped scope is stopped at `hold`, before its program is sent; `scriptRunsParallel` defaults to 16, `0` / `1.5` / `-1` throw the `parallelCalls`-style refusal naming `scriptRunsParallel`.
 - [ ] **Step 2: Run** `src/__tests__/unit/scriptRuns/callRuns.test.ts` — FAIL.
 - [ ] **Step 3: Implement** `callScriptRuns` and the option.
 - [ ] **Step 4: Run** it and `start.test.ts`, `stateMachine.test.ts`, `cleanup.test.ts`, `sessionRuns.test.ts` — PASS.
-- [ ] **Step 5: Prove load-bearing:** make `reserve` delegate to the store → the limit-0 test goes red; make `list` delegate → the listing test red; revert.
+- [ ] **Step 5: Prove load-bearing:** make `reserve` delegate to the store → the limit-0 test goes red; drop the owner's call-local filter in `list` → the listing test red; drop the scope stop in `killAll` → its test red; revert.
 - [ ] **Step 6: Commit** `feat(script-runs): runs of one call outside the session's runs, and the call's bound`.
 
 ### Task 2: The RunScripts answer
@@ -59,7 +62,7 @@
 
 **Interfaces:**
 - Consumes: Task 1.
-- Produces: `ScriptRunTools.startInCall(script: string, args: JsonObject | undefined): Promise<StartAnswer | StartRefusal>` (as `start`, on `callScriptRuns`); `ScriptRunTools.stopInCall(handle: string): Promise<void>` (the held run's own `stop`, never a discard); `answerScriptsStarted(context: HandlerContext, source: { runs: readonly RunScriptsItem[] }, signal: AbortSignal): Promise<ScriptRunToolAnswer | FailureAnswer>`, `type RunScriptsItem = { script?: string; script_uri?: string; args?: JsonObject }`.
+- Produces: `ScriptRunTools.openCall(): CallScope` and `ScriptRunTools.startInCall(scope: CallScope, script: string, args: JsonObject | undefined): Promise<StartAnswer | StartRefusal>` (as `start`, on `callScriptRuns`, the run registered with the scope at `hold`); `ScriptRunTools.scriptRunsParallel: number`; `answerScriptsStarted(context: HandlerContext, source: { runs: readonly RunScriptsItem[] }, signal: AbortSignal): Promise<ScriptRunToolAnswer | FailureAnswer>`, `type RunScriptsItem = z.output<typeof RUN_SCRIPTS_ITEM_SCHEMA>` (the schema lives in Task 3's handler file; create it here if Task 3 has not, and Task 3 reuses it).
 - Answer: `{ runs: [ … ] }` in input order; each item `runDocument` of its ended run without `handle`; an item failing before its start: `{ state: 'failed', error: <the refusal's document> }`.
 - Refusal for an unreadable uri: the reason `RunScript` gives for that uri (not available, wrong kind, store unavailable) with the item's index in the words (add an indexed variant beside the existing words in `src/lib/auth/serverRefusal.ts`; `RunScript`'s words unchanged).
 
@@ -72,7 +75,7 @@
   - `a failure before start keeps the call joined` (Review Focus 2): item 2's source refused while item 1 runs → the call answers after item 1 ends, item 2 `failed`.
   - `an abort stops every script` — running and queued; one abort right after `hold`, before the program is sent (Review Focus 1); no promise pending (plain-node recorder of unhandled rejections).
 - [ ] **Step 2: Run** — FAIL.
-- [ ] **Step 3: Implement:** resolve all scripts first; a FIFO over the items with up to `scriptRunsParallel` in flight; each `startInCall` → `ended()`; on `signal` abort: stop every held run of the call (`stopInCall`), start no more, settle all; the answer only if not aborted.
+- [ ] **Step 3: Implement:** resolve all scripts first; open a call scope; a FIFO over the items with up to `scriptRunsParallel` in flight, FIFO meaning the order of admission to a place; each `startInCall` → `ended()`; on `signal` abort or the scope stopped: stop the scope (its held runs through their own stop, never a discard), start no more, settle all; close the scope at the end; the answer only if not aborted.
 - [ ] **Step 4: Run** — PASS. Break "resolve first" → the index test red; break the bound (no limit) → the bound test red; revert.
 - [ ] **Step 5: Commit** `feat(script-runs): several scripts in one call under the call's bound`.
 
@@ -88,17 +91,17 @@
 - Produces: `RUN_SCRIPTS_SCHEMA = z.object({ runs: z.array(item).min(1) })`, item = `RUN_SCRIPT_SCHEMA`'s `script`, `script_uri`, `args` with the same describe texts and the exactly-one refine, no `wait`; `TOOL_DEFINITION` / `READ_ONLY_TOOL_DEFINITION` for both, the read-only ones tagged as RunScript's are.
 - Description purpose: "Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, and answers once all have ended." plus RunScript's notes, plus "At most N run at once; the rest wait in order and start as these end. They take no place of the session's runs and have no handle. Cancelling the call stops them." (N = the owner's `scriptRunsParallel`, put on at registration as the `parallelCalls` note is).
 
-- [ ] **Step 1: Write failing tests:** both tools listed wherever `RunScript` / `HandlerScriptRun` are (`reads` scope included); excluded from scripts; `runs: []` and an item with both `script` and `script_uri` refused; the description names N; access (Review Focus 5): exact deny `RunScript` closes `RunScripts`, `Run*` and `*` close it, deny `RunScripts` alone keeps `RunScript`, script-only and allow follow `RunScript`'s verdict, the same pairs for `HandlerScriptRun` / `HandlerScriptRuns`, tiny's ceiling carries both.
+- [ ] **Step 1: Write failing tests:** both tools listed wherever `RunScript` / `HandlerScriptRun` are (`reads` scope included); excluded from scripts; `runs: []` and an item with both `script` and `script_uri` refused; the description names N; a call on Streamable HTTP without `SessionOpen` refused as `RunScript`'s is; access: exact `deny: RunScript` closes `RunScripts`; `allow: RunScript` under `deny: *` opens both; exact `deny: RunScripts` closes it alone; exact `allow: RunScripts` under `deny: RunScript` opens it alone; `Run*` and `*` reach both as they reach `RunScript` today (beside a script-only list too); script-only of `RunScript` makes `RunScripts` script-only; the same pairs for `HandlerScriptRun` / `HandlerScriptRuns`; tiny's ceiling carries both.
 - [ ] **Step 2: Run** — FAIL.
-- [ ] **Step 3: Implement** definitions, handlers (each passes the request signal it receives to `answerScriptsStarted`), group entries (`createsState: true`, `connectionless: true`, as RunScript's), names, access mapping, tool-search entries (keywords `run scripts`, `parallel scripts`, `several scripts`), ledger and pin entries.
+- [ ] **Step 3: Implement** definitions, handlers (each passes the request signal it receives to `answerScriptsStarted`), group entries (`createsState: true`, `connectionless: true`, as RunScript's), names, access mapping (the base verdict unless the own name is listed exactly), the bound note at registration (beside the `parallelCalls` note in `BaseMcpServer.ts:2874`, reading `scriptRunsParallel`), tool-search entries (keywords `run scripts`, `parallel scripts`, `several scripts`), ledger and pin entries for both tools and every SAP variant the ledger checks (a live case or a documented reason each).
 - [ ] **Step 4: Run** the touched tests and the tool-search, description, access and coverage suites — PASS.
 - [ ] **Step 5: Commit** `feat(script-runs): RunScripts and HandlerScriptRuns`.
 
 ### Task 4: The client's cancellation reaches the call
 
 **Files:**
-- Modify: `src/embeddable/BaseMcpServer.ts` (around `:4110`, where the call's own lifecycle signal is scoped): the SDK's `extra.signal` joins the signal a `RunScripts` / `HandlerScriptRuns` handler gets; the exporter path (`HandlerExporter.ts:1533`) already passes it — keep both the same
-- Test: `src/__tests__/unit/scriptRuns/runScriptsCancel.test.ts` — a real `McpServer` over an in-memory transport (stdio-like) and, if the repo's HTTP test helpers allow it without a network bound, Streamable HTTP
+- Modify: `src/embeddable/BaseMcpServer.ts` — the registered callback (`:2696`) takes `extra.signal` and passes it on (today it is dropped before `executeValidated`); around `:4110` the SDK signal joins the signal a `RunScripts` / `HandlerScriptRuns` handler gets; the exporter path (`HandlerExporter.ts:1533`) already passes it — keep both the same
+- Test: `src/__tests__/unit/scriptRuns/runScriptsCancel.test.ts` — a real `McpServer` over an in-memory transport (stdio-like). Streamable HTTP is out of scope (owner).
 
 - [ ] **Step 1: Write failing test** (Review Focus 4): a client starts `RunScripts` with two scripts that wait on a gate, sends `notifications/cancelled` for the request; both scripts end `stopped` (observed through the fake runner), their connections logged off; the server stays usable for the next call.
 - [ ] **Step 2: Run** — FAIL. **Step 3: Implement.** **Step 4: Run** — PASS; also the existing cancellation / request-signal tests.
@@ -108,14 +111,14 @@
 
 **Files:**
 - Create: `src/lib/config/readOnlyHint.ts`
-- Modify: the tool definition type in `src/lib/handlers/interfaces.ts` (`readOnlyHint?: true`); the read-only definitions of `RunScript`, `RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns` (`readOnlyHint: true`); `src/lib/structuredAnswers/registration.ts` (`annotations?: { readOnlyHint: true }` in `config`, passed to `server.registerTool`); the three sites (`BaseHandlerGroup.ts:198`, `BaseMcpServer.ts:2754`, `HandlerExporter.ts:1523`) and the exporter's forwarding to ordinary group registrations (`HandlerExporter.ts:1447`); `src/lib/config/IServerConfig.ts`; the parameter tables and launchers for stdio, SSE and HTTP (`server-runtime/src/stdio/config/coreParameters.ts:434`, `src/lib/config/authParameters.ts:333`, and their SSE/HTTP counterparts) for both `read-only-hint-actions` and `script-runs-parallel`; the exporter and embeddable options
+- Modify: the tool definition type in `src/lib/handlers/interfaces.ts` (`readOnlyHint?: true`); the read-only definitions of `RunScript`, `RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns` (`readOnlyHint: true`); `src/lib/structuredAnswers/registration.ts` (`annotations?: { readOnlyHint: true }` in `config`, passed to `server.registerTool`); the three sites (`BaseHandlerGroup.ts:198`, `BaseMcpServer.ts:2754`, `HandlerExporter.ts:1523`) and the exporter's forwarding to ordinary group registrations (`HandlerExporter.ts:1447`); `src/lib/config/IServerConfig.ts`; the parameter tables and launchers for stdio, SSE and HTTP (`server-runtime/src/stdio/config/coreParameters.ts:434`, `src/lib/config/authParameters.ts:333`, and their SSE/HTTP counterparts) for both `read-only-hint-actions` and `script-runs-parallel`; the launcher seams that carry the owner's options (`server-runtime/src/scriptRuns.ts:75` `launcherScriptRuns`, `script-runs/src/host.ts:46`), which forward only `parallelCalls` today; the exporter and embeddable options
 - Test: `src/__tests__/unit/annotations/readOnlyHint.test.ts`, a config test beside the existing access-restriction config tests
 
 **Interfaces:**
 - Produces: `parseReadOnlyHintList(raw: string | readonly string[]): readonly ToolPattern[]` — tool-name patterns as deny lists take them (exact, `prefix*`, `*`), plain character code, a value pattern `Tool.VALUE` refused naming it, `none` → `[]`; `readOnlyHintOf(definition, list: readonly ToolPattern[] | undefined): boolean` — `undefined` → `definition.readOnlyHint === true`, else a match.
 - The empty list must survive the config reader: YAML `[]` and CLI/env `none` give `[]`, not "not given" (the access-list reader collapses `[]` to absence; do not reuse that step).
 
-- [ ] **Step 1: Write failing tests:** defaults per set read from `tools/list` (core-ro: `RunScript`, `RunScripts`; compact-ro: `HandlerScriptRun`, `HandlerScriptRuns`; core / compact: none); `none` and YAML `[]` → no annotation anywhere; `GetClass,Run*` in core → exactly those; `HandlerGet.CLASS` refused at startup; CLI, env, YAML and the lib option give the same result; an exporter-registered ordinary tool matched by the list carries the annotation; tools without a match carry no `annotations` key; `--script-runs-parallel 4` reaches the owner and the description (CLI, env, YAML).
+- [ ] **Step 1: Write failing tests:** defaults per set read from `tools/list` (core-ro: `RunScript`, `RunScripts`; compact-ro: `HandlerScriptRun`, `HandlerScriptRuns`; core / compact: none); `none` and YAML `[]` → no annotation anywhere; `GetClass,Run*` in core → exactly those; `HandlerGet.CLASS` refused at startup; CLI, env, YAML and the lib option give the same result; an exporter-registered ordinary tool matched by the list carries the annotation; tools without a match carry no `annotations` key; `--script-runs-parallel 4` reaches the owner and the description (CLI, env, YAML) and leaves `parallelCalls` at its own value, and the reverse.
 - [ ] **Step 2: Run** — FAIL. **Step 3: Implement.** **Step 4: Run** — PASS; break the `none` handling → its test red; revert.
 - [ ] **Step 5: Commit** `feat(config): readOnlyHint list and the RunScripts bound`.
 
@@ -123,14 +126,14 @@
 
 **Files:** `docs/user-guide/SCRIPT_RUNS.md`, `docs/user-guide/ACCESS_RESTRICTIONS.md` (RunScripts governed as RunScript), the configuration reference that lists `--script-only-actions` (`grep -rln "script-only-actions" docs README.md`), `src/embeddable/docs/ARCHITECTURE.md` (lib options), `CHANGELOG.md` (Unreleased → Added)
 
-- [ ] **Step 1:** SCRIPT_RUNS.md: RunScripts — input, answer, the two levels of parallel scripts (table from the spec), the call's bound, cancelling (nothing readable after), when to prefer it over several `RunScript` calls.
+- [ ] **Step 1:** SCRIPT_RUNS.md: RunScripts — input, answer, the two levels of parallel scripts (table from the spec), the call's bound, a script that never ends holds its place, cancelling (nothing readable after; over Streamable HTTP only session end or shutdown stop it), the long session it needs, when to prefer it over several `RunScript` calls. ACCESS_RESTRICTIONS.md: the access rule with an example (`deny: RunScript` + `allow: RunScripts`).
 - [ ] **Step 2:** a "Parallel calls by client" table: Codex (`readOnlyHint`, or `supports_parallel_tool_calls` in `config.toml` for the write sets), Claude Code (`readOnlyHint` only), Cline (`maxParallelToolCalls`), Gemini CLI (always parallel).
-- [ ] **Step 3:** config examples for `read-only-hint` and `script-runs-parallel` (YAML, CLI, env, lib option); the warning: a writing tool in the list drops approval prompts in some clients and lets Claude Code retry it after a disconnect.
+- [ ] **Step 3:** config examples for `read-only-hint` and `script-runs-parallel` (YAML, CLI, env, lib option); read-only means the ABAP system only (resource writes stay allowed); the warning: a writing tool in the list drops approval prompts in some clients and lets Claude Code retry it after a disconnect.
 - [ ] **Step 4:** CHANGELOG Added: the two tools, the bound, the readOnlyHint setting, the lib options.
 - [ ] **Step 5: Commit** `docs: RunScripts and readOnlyHint`.
 
 ### Task 7: Live check (controller runs it)
 
 - [ ] **Step 1:** ping `http://127.0.0.1:8000/sap/public/ping`; test user only; one on-premise run at a time.
-- [ ] **Step 2:** add a case to the script-runs live suite (`src/__tests__/integration/coverage/scriptRuns.live.test.ts`): one `RunScripts` call with three read scripts on separate keys, each reading one object, answering three ended runs with results; a second case with `scriptRunsParallel: 2` shows the third started after one ended.
+- [ ] **Step 2:** add a case to the script-runs live suite (`src/__tests__/integration/coverage/scriptRuns.live.test.ts`): one `RunScripts` call with three read scripts on separate keys, each reading one object, answering three ended runs with results; a second case with `scriptRunsParallel: 2` shows the third started after one ended; the same first case through `HandlerScriptRuns` on the compact set; for each SAP variant the ledger checks, a live case or the ledger's documented reason.
 - [ ] **Step 3:** run it through the repo's live npm script (`grep -n "live" package.json` for its name; the plain runner refuses a live file); then the full `npm test` once; commit `test(script-runs): RunScripts live`.

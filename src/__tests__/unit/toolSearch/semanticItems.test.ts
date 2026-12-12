@@ -2,8 +2,9 @@
  * A `tools/tool-search.json` entry's semantic list, on the parser and the
  * renderer alone (`searchEntry.ts`): an item naming several members is kept
  * while any one of them is offered, `serial` writes the comma before the
- * last of three or more items, and an item naming both `member` and
- * `members`, or an empty `members`, is malformed.
+ * last of three or more items, an item naming both `member` and
+ * `members`, or an empty `members`, is malformed, and a keyword grouped
+ * under several members stays while any one of them is offered.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -106,5 +107,24 @@ describe('a malformed item', () => {
       message:
         'tools/tool-search.json: T.semantic.items[0].members is malformed',
     });
+  });
+});
+
+describe('a keyword grouped under several members', () => {
+  const entry: JsonValue = {
+    keywords: ['shared', 'both', 'only a'],
+    members: { a: ['both', 'only a'], b: ['both'] },
+    semantic: 'Do it.',
+  };
+  const keywords = (offered?: readonly string[]): readonly string[] =>
+    rendered(entryOf('T', entry), offered).keywords;
+
+  it('stays while any one of its members is offered', () => {
+    assert.deepEqual(keywords(['b']), ['shared', 'both']);
+    assert.deepEqual(keywords(['a']), ['shared', 'both', 'only a']);
+  });
+
+  it('leaves when none of its members is offered', () => {
+    assert.deepEqual(keywords([]), ['shared']);
   });
 });

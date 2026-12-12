@@ -4,10 +4,13 @@
  * (`tools/list`, stdio over an in-memory transport), on a server declared
  * ABAP cloud no keyword and no word of the semantic sentence names a member
  * the tool's enum offers on premise and not there; on premise the texts are
- * the table's own (`toolSearchText`). The members a tool's entry groups its
- * words under are its own (`HandlerSystem`'s are its actions), and each grouped keyword is one of its keywords.
- * A compact tool's keywords name no object kind (a word the table groups
- * under a member, in any entry) that none of its members is.
+ * the table's own for the members offered there (`toolSearchText`; the
+ * abapGit actions differ by kind). The members a tool's entry groups its
+ * words under, and its semantic items name, are its own (the values an
+ * access list narrows: object types, actions, operations, HandlerLock's
+ * actions, HandlerGetData's modes), and each grouped keyword is one of its
+ * keywords. A compact tool's keywords name no member word (a word the table
+ * groups under a member, in any entry) that none of its members is.
  */
 
 import assert from 'node:assert/strict';
@@ -19,9 +22,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { readOnlyToolSet as compactRoSet } from '../../../../compact-ro/src/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
+import { NARROWINGS } from '../../../lib/access/narrowing';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import type { ServerVariant } from '../../../lib/clients';
-import { SYSTEM_ACTIONS } from '../../../lib/compact';
 import { TOOL_SEARCH_META_KEY, toolSearchText } from '../../../lib/toolSearch';
 import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
 import { PROJECTED_ARGUMENTS } from '../../helpers/projectedArguments';
@@ -95,6 +98,38 @@ function membersOf(
   const cloud = variants.cloud.members;
   if (onprem === undefined && cloud === undefined) return undefined;
   return { onprem: onprem ?? [], cloud: cloud ?? [] };
+}
+
+/**
+ * Every member `tool` may name on either variant: its projected values, and
+ * the values an access list narrows (its actions where it has them;
+ * HandlerGetData's two modes, `table` a name only its search texts use).
+ */
+function ownMembers(tool: string): ReadonlySet<string> {
+  const members = membersOf(tool);
+  const narrowing = NARROWINGS.get(tool);
+  return new Set([
+    ...(members?.onprem ?? []),
+    ...(members?.cloud ?? []),
+    ...(narrowing?.values('onprem') ?? []),
+    ...(narrowing?.values('cloud') ?? []),
+    ...(narrowing?.actions ?? []),
+    ...(tool === 'HandlerGetData' ? ['table'] : []),
+  ]);
+}
+
+/** The members the semantic items of an entry name, as the file states them. */
+function itemMembersOf(entry: unknown): string[] {
+  const semantic: unknown = Reflect.get(Object(entry), 'semantic');
+  const items: unknown = Reflect.get(Object(semantic), 'items');
+  return (Array.isArray(items) ? items : []).flatMap((item) => {
+    const member: unknown = Reflect.get(Object(item), 'member');
+    const members: unknown = Reflect.get(Object(item), 'members');
+    return [
+      ...(typeof member === 'string' ? [member] : []),
+      ...(Array.isArray(members) ? members.map(String) : []),
+    ];
+  });
 }
 
 /** The search texts a listed tool carries. */
@@ -184,11 +219,14 @@ describe('a compact tool’s search texts name only the members its variant offe
       assert.deepStrictEqual(naming, []);
     });
 
-    it(`${kind} on onprem: every tool carries the table's own search texts`, async () => {
+    it(`${kind} on onprem: every tool carries the table's own search texts for the members offered there`, async () => {
       const tools = await listed(set, 'onprem');
       const differing: string[] = [];
       for (const tool of tools) {
-        const text = toolSearchText(tool.name);
+        const text = toolSearchText(
+          tool.name,
+          DEFINITIONS.get(tool.name)?.variants?.onprem.members,
+        );
         if (text === undefined) continue;
         const search = searchOf(tool);
         if (
@@ -202,19 +240,17 @@ describe('a compact tool’s search texts name only the members its variant offe
     });
   }
 
-  it('groups a tool’s words only under its own members, each grouped keyword one of its keywords', () => {
+  it('groups a tool’s words and names its items only under its own members, each grouped keyword one of its keywords', () => {
     const table = searchTable();
     const misgrouped: string[] = [];
     let grouped = 0;
     for (const [name, entry] of Object.entries(table)) {
+      const own = ownMembers(name);
+      for (const member of itemMembersOf(entry)) {
+        if (!own.has(member)) misgrouped.push(`${name}: item ${member}`);
+      }
       const groups: unknown = Reflect.get(Object(entry), 'members');
       if (groups === undefined) continue;
-      const members = membersOf(name);
-      const own = new Set<string>([
-        ...(members?.onprem ?? []),
-        ...(members?.cloud ?? []),
-        ...(name === 'HandlerSystem' ? SYSTEM_ACTIONS : []),
-      ]);
       const keywords: unknown = Reflect.get(Object(entry), 'keywords');
       const listedKeywords = Array.isArray(keywords) ? keywords : [];
       for (const [member, words] of Object.entries(Object(groups))) {
@@ -255,10 +291,9 @@ describe('a compact tool’s search texts name only the members its variant offe
     const foreign: string[] = [];
     let checked = 0;
     for (const [name, entry] of Object.entries(table)) {
-      const members = membersOf(name);
-      if (!compact.has(name) || members === undefined) continue;
+      const own = ownMembers(name);
+      if (!compact.has(name) || own.size === 0) continue;
       checked += 1;
-      const own = new Set([...members.onprem, ...members.cloud]);
       const keywords: unknown = Reflect.get(Object(entry), 'keywords');
       for (const keyword of Array.isArray(keywords) ? keywords : []) {
         const named = kinds.get(String(keyword));

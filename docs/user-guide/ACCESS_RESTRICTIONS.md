@@ -290,13 +290,26 @@ does not see it and cannot call it. No call checks a deny list.
   schema and its description; every other value stays, even one that reaches the same ADT
   endpoint (`HandlerActivate.CLASS` leaves `BEHAVIOR_IMPLEMENTATION` and the code `CLAS/OC`).
   An administrator who wants a whole object kind out denies every value that names it.
-- **The search text drops only the words the search table ties to a value**
-  ([TOOL_SEARCH.md](TOOL_SEARCH.md#texts-per-system-type)): the object types the table groups
-  on the `object_type` / `target_type` tools, and `HandlerSystem`'s actions. The other compact
-  tools' search texts do not follow their narrowed values: `HandlerGetData.sql` leaves the SQL
-  words in `HandlerGetData`'s, `HandlerAbapGit.push` leaves `push`, and the same holds for the
-  batch, session, lock and debugger actions. A script-only value is left out of the model's
-  texts the same way, no more.
+- **A hidden value leaves the tool's search text too**
+  ([TOOL_SEARCH.md](TOOL_SEARCH.md#texts-per-system-type)): on every compact tool narrowed by
+  value, the keywords the search table groups under that value and its part of the semantic
+  sentence leave the `_meta` the tool is listed with. `HandlerGetData.sql` takes the SQL words
+  (`SQL`, `SELECT`, `query`) and "run an ABAP SQL SELECT" out of `HandlerGetData`'s;
+  `HandlerAbapGit.push` takes `push`, `commit`, `export` and "push to the remote"; the same
+  holds for the object types, `HandlerSystem`'s actions, and the batch, session, lock and
+  debugger actions. A keyword several values share (`start debugging`, `breakpoint`) leaves
+  only when all of them are hidden. A script-only value is left out of the model's texts the
+  same way; a script's view is not listed and keeps it. Most values of a narrowed tool have
+  words: a keyword, a part of the semantic sentence, or both (`HandlerAbapGitGet.modified_objects`
+  has the keyword `modified objects` and "the modified objects"; `HandlerDebugMaintain`'s memory
+  and data preview operations have their own phrases). `HandlerGetPartial` has no search text per
+  object type, so narrowing its types changes none. A keyword that names no single value stays
+  while any value of the tool is offered; a tool narrowed to one value keeps the words the values
+  share, and its sentence keeps only that value's items beside the wording all values share
+  (`HandlerDebugStep.setStackPosition` alone: "select a stack frame", no stepping;
+  `HandlerDebugSession.deleteDebuggee` alone: "cancel an AMDP debuggee", no ending the session).
+  Shared wording stays as written: `HandlerUpdatePartial` narrowed to `INTERFACE` still opens
+  with "Change one method, form, module or a few lines of".
 - **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerActivate.CLAS/OC`
   closes the code. While any code of the tool is denied, its code arguments (`objects[].type`
   and `object_adt_type` on HandlerActivate, `object_adt_type` on HandlerGet) take codes as

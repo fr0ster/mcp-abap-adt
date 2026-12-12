@@ -13,7 +13,7 @@ export interface StatedOnVariant<S> {
   readonly description: string;
   readonly inputSchema: S;
   readonly outputSchema?: z.ZodObject;
-  /** The members its `object_type` (or `target_type`) offers there. */
+  /** The members it offers there: its dispatching argument's values (HandlerLock: and its actions). */
   readonly members?: readonly string[];
 }
 

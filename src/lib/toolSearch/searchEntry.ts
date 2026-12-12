@@ -3,16 +3,18 @@
  * ({@link entryOf}), and its search texts for the members a variant offers
  * ({@link rendered}).
  *
- * **Words that name a member.** A tool whose `object_type` (or
- * `target_type`) picks the member groups, under `members`, the keywords that
- * name each member, and its `semantic` may list the objects it works on as
+ * **Words that name a member.** A member is a value the tool offers: an
+ * `object_type` / `target_type`, an `action` / `operation`, a mode
+ * (`HandlerGetData`'s `table` and `sql`). An entry groups, under `members`,
+ * the keywords that name each member (a keyword may be grouped under
+ * several), and its `semantic` may list what it works on as
  * items, each naming its member: `{ before, items: [{ member?, text }], join,
  * serial?, after }`, read `before` + the items (`A, B or C`, `join` `and` or
  * `or`; with `serial: true` and three or more items, `A, B, or C`) +
  * `after`. An item may name `members` (a non-empty list) in place of
  * `member`, never both. Given the members a variant offers, a keyword
- * grouped under another member, and an item none of whose members is
- * offered, are left out; without, every word stays.
+ * none of whose grouping members is offered, and an item none of whose
+ * members is offered, are left out; without, every word stays.
  */
 
 import { isJsonObject, type JsonValue, jsonAt } from '../json';
@@ -175,8 +177,8 @@ function joined(
 
 /**
  * The texts of `entry` for a variant offering `offered` (every member when
- * absent): a keyword grouped under a member not offered, and a semantic item
- * none of whose members is offered, left out.
+ * absent): a keyword none of whose grouping members is offered, and a
+ * semantic item none of whose members is offered, left out.
  */
 export function rendered(
   entry: SearchEntry,
@@ -184,10 +186,17 @@ export function rendered(
 ): ToolSearchText {
   const keeps = (member: string) =>
     offered === undefined || offered.includes(member);
+  // A keyword grouped under several members leaves only when none of them
+  // is offered, as a semantic item does.
+  const kept = new Set(
+    [...entry.members]
+      .filter(([member]) => keeps(member))
+      .flatMap(([, words]) => words),
+  );
   const dropped = new Set(
     [...entry.members]
-      .filter(([member]) => !keeps(member))
-      .flatMap(([, words]) => words),
+      .flatMap(([, words]) => words)
+      .filter((word) => !kept.has(word)),
   );
   const { semantic } = entry;
   return Object.freeze({

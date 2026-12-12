@@ -26,6 +26,7 @@ import {
   isObjectTypeTool,
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
+import { LOCK_ACTIONS } from '../../../lib/compact/compactSchemas';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -276,7 +277,12 @@ function casesOf(
   };
   for (const [tool, argument] of PROJECTED) {
     const definition = entryOf(tool).toolDefinition;
-    const members = definition.variants?.[variant].members ?? [];
+    // HandlerLock's actions are members too, for its search texts: its
+    // cases are its object types.
+    const actions: readonly string[] = LOCK_ACTIONS;
+    const members = (definition.variants?.[variant].members ?? []).filter(
+      (member) => !actions.includes(member),
+    );
     for (const member of members) {
       if (tool === 'HandlerGet') {
         for (const part of partsOf(definition)) {

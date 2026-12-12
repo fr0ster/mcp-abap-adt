@@ -125,6 +125,7 @@ export {
   handlerSystemDefinitionFor,
   handlerSystemDescription,
   handlerSystemParts,
+  LOCK_ACTIONS,
   SYSTEM_ACTION_TOOLS,
   SYSTEM_ACTIONS,
   type SystemAction,

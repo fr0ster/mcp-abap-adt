@@ -6,7 +6,9 @@
  * Each states its values per variant, its ADT codes where a code argument
  * takes them (HandlerActivate, HandlerGet), and its definition for the
  * values and codes left — built by the same builders the tool's own
- * definition is, so with nothing removed it is the tool's definition.
+ * definition is, so with nothing removed it is the tool's definition — and
+ * the members left, the names its search texts group their words under
+ * (`../toolSearch/searchEntry.ts`): a hidden value's words leave.
  */
 
 import {
@@ -133,7 +135,11 @@ function keptOf<T extends string>(
   return full.filter((value) => kept.includes(value));
 }
 
-/** A narrowing whose values do not depend on the variant. */
+/**
+ * A narrowing whose values do not depend on the variant: its definition
+ * names the values left as its members, so its search texts drop the words
+ * of a value removed.
+ */
 function fixed(
   tool: string,
   all: readonly string[],
@@ -146,7 +152,10 @@ function fixed(
   return {
     tool,
     values: () => all,
-    definition: (_variant, values) => build(values),
+    definition: (_variant, values) => ({
+      ...build(values),
+      members: keptOf(all, values),
+    }),
   };
 }
 
@@ -257,7 +266,9 @@ const NARROWING_LIST: readonly Narrowing[] = [
       return {
         description: compactLockDescription(variant, members, left),
         inputSchema: compactLockSchemaOf(members, left),
-        members,
+        // Its actions are members too: the search texts group lock and
+        // unlock words under them.
+        members: [...members, ...left],
       };
     },
   },
@@ -358,10 +369,17 @@ const NARROWING_LIST: readonly Narrowing[] = [
   {
     tool: 'HandlerGetData',
     values: () => ['sql'],
-    definition: (_variant, values, _codes, _actions, allowUnnamed) =>
-      allowUnnamed === false
-        ? handlerGetDataSqlOnlyDefinition()
-        : handlerGetDataDefinition(values.includes('sql')),
+    // Its members are its modes: `sql`, and `table` (the unnamed table
+    // read), a name only its search texts use.
+    definition: (_variant, values, _codes, _actions, allowUnnamed) => {
+      const sql = values.includes('sql');
+      return allowUnnamed === false
+        ? { ...handlerGetDataSqlOnlyDefinition(), members: ['sql'] }
+        : {
+            ...handlerGetDataDefinition(sql),
+            members: sql ? ['sql', 'table'] : ['table'],
+          };
+    },
   },
 ];
 

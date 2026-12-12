@@ -3,36 +3,58 @@
  * every tool any set serves (every transport, every system type), none for a
  * tool no set serves, each with keywords and a semantic sentence; shipped in
  * the package, read through one literal `require` (a bundler carries it), and
- * served by `tools/list` on each tool as `_meta["mcp-abap-adt/search"]`.
+ * served by `tools/list` on each tool as `_meta["mcp-abap-adt/search"]`, for
+ * the members the tool offers on the system type it is served on.
  */
 
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { before, describe, it } from 'node:test';
+import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import {
   TOOL_SEARCH_META_KEY,
   toolSearchText,
   toolSearchTexts,
 } from '../../../lib/toolSearch';
+import { registryOf } from '../../../lib/toolSet';
+import { variantOfEnvironment } from '../../../lib/variantToolSet';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import {
   SETS,
   type ServedTool,
   SYSTEM_TYPES,
+  type SystemType,
   servedCatalog,
   TRANSPORTS,
 } from './catalog';
 
 const REPO = repositoryRoot(__dirname);
 
-async function everyServedTool(): Promise<Map<string, ServedTool>> {
-  const served = new Map<string, ServedTool>();
+/** A served tool, with the definition it was served from and the system type it was served on. */
+interface ServedOn {
+  readonly tool: ServedTool;
+  /** `undefined` for a tool the server adds beside the registry's (background and script runs). */
+  readonly definition: ToolDefinition | undefined;
+  readonly systemType: SystemType;
+}
+
+async function everyServedTool(): Promise<Map<string, ServedOn>> {
+  const served = new Map<string, ServedOn>();
   for (const [, set] of SETS) {
     for (const transport of TRANSPORTS) {
+      const definitions = new Map(
+        registryOf(set, transport, { dataTools: true })
+          .getHandlerGroups()
+          .flatMap((group) => group.getHandlers())
+          .map((entry) => [entry.toolDefinition.name, entry.toolDefinition]),
+      );
       for (const systemType of SYSTEM_TYPES) {
         for (const tool of await servedCatalog(set, transport, systemType)) {
-          if (!served.has(tool.name)) served.set(tool.name, tool);
+          const definition = definitions.get(tool.name);
+          if (!served.has(tool.name)) {
+            served.set(tool.name, { tool, definition, systemType });
+          }
         }
       }
     }
@@ -41,7 +63,7 @@ async function everyServedTool(): Promise<Map<string, ServedTool>> {
 }
 
 describe('tools/tool-search.json', () => {
-  let served: Map<string, ServedTool>;
+  let served: Map<string, ServedOn>;
   before(async () => {
     served = await everyServedTool();
   });
@@ -84,8 +106,13 @@ describe('tools/tool-search.json', () => {
   it('is what tools/list carries on each tool, under _meta["mcp-abap-adt/search"]', () => {
     assert.equal(TOOL_SEARCH_META_KEY, 'mcp-abap-adt/search');
     const differing: string[] = [];
-    for (const [name, tool] of served) {
-      const text = toolSearchText(name);
+    for (const [name, { tool, definition, systemType }] of served) {
+      // The table's texts for the members the tool offers where it was served.
+      const text = toolSearchText(
+        name,
+        definition?.variants?.[variantOfEnvironment(systemType)].members ??
+          definition?.members,
+      );
       if (
         text === undefined ||
         JSON.stringify(tool.search) !==

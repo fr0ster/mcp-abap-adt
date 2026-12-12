@@ -6,6 +6,7 @@ import {
   COMPACT_LOCK_KINDS,
   compactLockParts,
   compactLockSchemaFor,
+  LOCK_ACTIONS,
   subResourceRefusal,
   supported,
   toolDescription,
@@ -27,7 +28,9 @@ export const TOOL_DEFINITION = {
   ...byVariant((variant) => ({
     description: toolDescription(compactLockParts(variant)),
     inputSchema: compactLockSchemaFor(COMPACT_LOCK[variant]),
-    members: COMPACT_LOCK[variant],
+    // Its actions are members beside its object types: the search texts
+    // group the lock and unlock words under them.
+    members: [...COMPACT_LOCK[variant], ...LOCK_ACTIONS],
   })),
 } as const;
 

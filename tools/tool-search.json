@@ -3029,7 +3029,22 @@
       "record calls",
       "batch"
     ],
-    "semantic": "Record several independent calls and send them together in batch mode, then read their answers."
+    "members": {
+      "begin": ["start batch", "record calls"],
+      "end": ["send batch"],
+      "answers": ["batch answers"]
+    },
+    "semantic": {
+      "before": "Batch mode: ",
+      "items": [
+        { "member": "begin", "text": "record several independent calls" },
+        { "member": "end", "text": "send the recorded calls together" },
+        { "member": "answers", "text": "read the batch's answers" }
+      ],
+      "join": "and",
+      "serial": true,
+      "after": "."
+    }
   },
   "HandlerCdsUnitTestResult": {
     "keywords": [
@@ -3199,7 +3214,17 @@
       "batch",
       "debugger"
     ],
-    "semantic": "Record debugger calls at the stopped program and send them together."
+    "members": { "begin": ["record debugger calls"] },
+    "semantic": {
+      "before": "Debugger batch at the stopped program: ",
+      "items": [
+        { "member": "begin", "text": "record debugger calls" },
+        { "member": "end", "text": "send the recorded calls together" },
+        { "member": "answers", "text": "read their answers" }
+      ],
+      "join": "and",
+      "after": "."
+    }
   },
   "HandlerDebugBreakpoints": {
     "keywords": [
@@ -3209,7 +3234,29 @@
       "debugger",
       "debug"
     ],
-    "semantic": "Set, list or remove debugger breakpoints and watchpoints."
+    "members": {
+      "setBreakpoints": ["breakpoint", "set breakpoint"],
+      "syncBreakpoints": ["breakpoint", "set breakpoint"],
+      "deleteBreakpoint": ["breakpoint"],
+      "createWatchpoint": ["watchpoint"],
+      "listWatchpoints": ["watchpoint"],
+      "deleteWatchpoint": ["watchpoint"]
+    },
+    "semantic": {
+      "before": "In the debugger, ",
+      "items": [
+        {
+          "members": ["setBreakpoints", "syncBreakpoints"],
+          "text": "set breakpoints"
+        },
+        { "member": "deleteBreakpoint", "text": "remove a breakpoint" },
+        { "member": "createWatchpoint", "text": "create a watchpoint" },
+        { "member": "listWatchpoints", "text": "list watchpoints" },
+        { "member": "deleteWatchpoint", "text": "remove a watchpoint" }
+      ],
+      "join": "or",
+      "after": "."
+    }
   },
   "HandlerDebugMaintain": {
     "keywords": [
@@ -3219,7 +3266,28 @@
       "debugger",
       "inspect"
     ],
-    "semantic": "Show the call stack and variables of the program stopped in the debugger, or change a variable."
+    "members": {
+      "getStack": ["call stack"],
+      "getVariables": ["variables"],
+      "getChildVariables": ["variables"],
+      "setVariableValue": ["change variable"]
+    },
+    "semantic": {
+      "before": "For the program stopped in the debugger: ",
+      "items": [
+        { "member": "getStack", "text": "show the call stack" },
+        {
+          "members": ["getVariables", "getChildVariables"],
+          "text": "show its variables"
+        },
+        { "member": "getMemorySizes", "text": "show the memory sizes" },
+        { "member": "createMemorySnapshot", "text": "take a memory snapshot" },
+        { "member": "getDataPreview", "text": "preview a variable's data" },
+        { "member": "setVariableValue", "text": "change a variable" }
+      ],
+      "join": "or",
+      "after": "."
+    }
   },
   "HandlerDebugSession": {
     "keywords": [
@@ -3230,7 +3298,53 @@
       "debugger",
       "stop debugging"
     ],
-    "semantic": "Start, wait for, or end a debug session of an ABAP program or AMDP method."
+    "members": {
+      "listen": ["start debugging", "listen"],
+      "attach": ["start debugging", "attach"],
+      "start": ["start debugging"],
+      "end": ["stop debugging"],
+      "stop": ["stop debugging"],
+      "stopListener": ["stop debugging"],
+      "detachDebugger": ["stop debugging"],
+      "terminateDebuggee": ["stop debugging"],
+      "terminateDebugger": ["stop debugging"]
+    },
+    "semantic": {
+      "before": "A debug session of an ABAP program or AMDP method: ",
+      "items": [
+        {
+          "member": "checkListener",
+          "text": "check whether another debugger holds it"
+        },
+        { "members": ["listen", "attach", "start"], "text": "start it" },
+        { "members": ["listen", "getEvents"], "text": "wait for its debuggee" },
+        {
+          "member": "setDebuggerSettings",
+          "text": "set the debugger settings"
+        },
+        {
+          "member": "deleteDebuggee",
+          "text": "cancel an AMDP debuggee"
+        },
+        {
+          "member": "stopListener",
+          "text": "stop listening for a debuggee"
+        },
+        {
+          "members": [
+            "end",
+            "stop",
+            "detachDebugger",
+            "terminateDebuggee",
+            "terminateDebugger"
+          ],
+          "text": "end it"
+        }
+      ],
+      "join": "or",
+      "serial": true,
+      "after": "."
+    }
   },
   "HandlerDebugStep": {
     "keywords": [
@@ -3241,7 +3355,33 @@
       "run to line",
       "debugger"
     ],
-    "semantic": "Step through the program stopped in the debugger."
+    "members": {
+      "stepInto": ["step", "step into"],
+      "stepOver": ["step", "step over"],
+      "stepReturn": ["step"],
+      "stepContinue": ["step", "continue"],
+      "stepRunToLine": ["step", "run to line"],
+      "stepJumpToLine": ["step"]
+    },
+    "semantic": {
+      "before": "In the program stopped in the debugger: ",
+      "items": [
+        {
+          "members": [
+            "stepInto",
+            "stepOver",
+            "stepReturn",
+            "stepContinue",
+            "stepRunToLine",
+            "stepJumpToLine"
+          ],
+          "text": "step through it"
+        },
+        { "member": "setStackPosition", "text": "select a stack frame" }
+      ],
+      "join": "or",
+      "after": "."
+    }
   },
   "HandlerDelete": {
     "keywords": [
@@ -3459,7 +3599,19 @@
       "SE16",
       "CDS view data"
     ],
-    "semantic": "Show the rows of a table or CDS view, or run an ABAP SQL SELECT."
+    "members": {
+      "sql": ["SQL", "SELECT", "query"],
+      "table": ["table contents", "data preview", "SE16", "CDS view data"]
+    },
+    "semantic": {
+      "before": "Read data: ",
+      "items": [
+        { "member": "table", "text": "show the rows of a table or CDS view" },
+        { "member": "sql", "text": "run an ABAP SQL SELECT" }
+      ],
+      "join": "or",
+      "after": "."
+    }
   },
   "HandlerLeftoverSessionList": {
     "keywords": [
@@ -3504,7 +3656,25 @@
       "release lock",
       "dequeue"
     ],
-    "semantic": "Lock an object before changing it and get its lock handle, or release that lock after changing it."
+    "members": {
+      "lock": ["lock", "lock object", "enqueue", "edit lock"],
+      "unlock": ["unlock", "release lock", "dequeue"]
+    },
+    "semantic": {
+      "before": "An object's edit lock: ",
+      "items": [
+        {
+          "member": "lock",
+          "text": "lock the object before changing it and get its lock handle"
+        },
+        {
+          "member": "unlock",
+          "text": "release the lock by its handle after changing it"
+        }
+      ],
+      "join": "or",
+      "after": "."
+    }
   },
   "HandlerProfileList": {
     "keywords": [
@@ -3612,7 +3782,22 @@
       "state handle",
       "stateful"
     ],
-    "semantic": "Open a long session: keep the server instance and its SAP connection for the calls that carry its state_handle; close it to log that SAP session off."
+    "members": {
+      "open": ["open session", "keep session"],
+      "close": ["close session"]
+    },
+    "semantic": {
+      "before": "Long session: ",
+      "items": [
+        {
+          "member": "open",
+          "text": "open one to keep the server instance and its SAP connection for the calls that carry its state_handle"
+        },
+        { "member": "close", "text": "close one to log its SAP session off" }
+      ],
+      "join": "and",
+      "after": "."
+    }
   },
   "HandlerTransportCreate": {
     "keywords": [
@@ -3787,6 +3972,7 @@
       "after": " by a diff of the part HandlerGetPartial read, under the lock the caller holds, without sending the whole source."
     },
     "members": {
+      "CLASS": ["large class"],
       "PROGRAM": ["large program"]
     }
   },
@@ -5150,7 +5336,28 @@
       "error log",
       "status"
     ],
-    "semantic": "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks and run logs."
+    "members": {
+      "staging": ["staging"],
+      "file": ["file"],
+      "checks": ["checks"],
+      "external_repo": ["external repository", "branches"],
+      "modified_objects": ["modified objects"],
+      "error_log": ["error log"]
+    },
+    "semantic": {
+      "before": "Read abapGit repositories: ",
+      "items": [
+        { "member": "repos", "text": "the linked list" },
+        { "member": "external_repo", "text": "a remote's branches" },
+        { "member": "staging", "text": "staging" },
+        { "member": "file", "text": "files" },
+        { "member": "checks", "text": "checks" },
+        { "member": "error_log", "text": "run logs" },
+        { "member": "modified_objects", "text": "the modified objects" }
+      ],
+      "join": "and",
+      "after": "."
+    }
   },
   "HandlerAbapGit": {
     "keywords": [
@@ -5168,7 +5375,28 @@
       "export",
       "branch info"
     ],
-    "semantic": "Change abapGit repositories: link and unlink, pull from and push to the remote, and switch branches."
+    "members": {
+      "link": ["link"],
+      "unlink": ["unlink"],
+      "pull": ["pull", "import"],
+      "push": ["push", "commit", "export"],
+      "switch_branch": ["switch branch"],
+      "branch_info": ["branch info"]
+    },
+    "semantic": {
+      "before": "Change abapGit repositories: ",
+      "items": [
+        { "member": "link", "text": "link" },
+        { "member": "unlink", "text": "unlink" },
+        { "member": "pull", "text": "pull from the remote" },
+        { "member": "push", "text": "push to the remote" },
+        { "member": "switch_branch", "text": "switch branches" },
+        { "member": "branch_info", "text": "read the branch info" }
+      ],
+      "join": "and",
+      "serial": true,
+      "after": "."
+    }
   },
   "CreateReadEnvelope": {
     "keywords": [

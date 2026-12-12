@@ -1,6 +1,7 @@
 /**
  * The definitions a deny list narrows (spec §3.1, plan Task 4): with every
- * value, each narrowing builds the tool's own registered definition; with a
+ * value, each narrowing builds the tool's own registered definition (its
+ * members every value where the tool states none); with a
  * value removed, that value is gone from the enum, from the description and
  * from every property description, and from the search members, and every
  * other value stays; with a code removed, the code arguments take the codes
@@ -167,9 +168,18 @@ for (const [tool, narrowing] of NARROWINGS) {
       it(`${variant}: with every value, builds the registered definition`, () => {
         assert.ok(registered !== undefined, `${tool} is registered`);
         const own = registered.variants?.[variant] ?? registered;
+        // A tool that states no members of its own is narrowed to every
+        // value as its members (HandlerGetData: its two modes), so its
+        // search texts keep every word.
+        const members =
+          own.members ??
+          (tool === 'HandlerGetData' ? ['sql', 'table'] : [...all]);
         assert.deepEqual(
           stated(narrowing.definition(variant, all, undefined)),
-          stated(own),
+          {
+            ...stated(own),
+            members,
+          },
         );
       });
 

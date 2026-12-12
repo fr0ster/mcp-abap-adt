@@ -3327,10 +3327,13 @@
           "text": "cancel an AMDP debuggee"
         },
         {
+          "member": "stopListener",
+          "text": "stop listening for a debuggee"
+        },
+        {
           "members": [
             "end",
             "stop",
-            "stopListener",
             "detachDebugger",
             "terminateDebuggee",
             "terminateDebugger"

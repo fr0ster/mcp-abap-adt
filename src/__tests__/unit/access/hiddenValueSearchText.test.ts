@@ -278,7 +278,7 @@ const CASES: readonly HiddenCase[] = [
         'stop debugging',
       ],
       semantic:
-        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, or end it.',
+        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, stop listening for a debuggee, or end it.',
     },
     entries: [
       'HandlerDebugSession.listen',
@@ -289,7 +289,7 @@ const CASES: readonly HiddenCase[] = [
     absent: ['start debugging', 'listen', 'attach'],
     phrases: ['start it'],
     semantic:
-      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, or end it.',
+      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, stop listening for a debuggee, or end it.',
   },
   {
     tool: 'HandlerDebugSession',
@@ -304,7 +304,7 @@ const CASES: readonly HiddenCase[] = [
         'stop debugging',
       ],
       semantic:
-        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, or end it.',
+        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, stop listening for a debuggee, or end it.',
     },
     // `start debugging` is attach's and start's too: it stays.
     entries: ['HandlerDebugSession.listen'],
@@ -312,7 +312,7 @@ const CASES: readonly HiddenCase[] = [
     absent: ['listen'],
     phrases: [],
     semantic:
-      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, or end it.',
+      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, stop listening for a debuggee, or end it.',
   },
   {
     tool: 'HandlerDebugStep',
@@ -631,5 +631,18 @@ describe('HandlerAbapGit on ABAP cloud', () => {
       assert.equal(keywords.includes(word), false, word);
     }
     assert.equal(semantic.includes('push to the remote'), false);
+  });
+});
+
+describe('HandlerDebugSession.stopListener', () => {
+  it('alone offered stops listening and does not end the session', () => {
+    const text = toolSearchText('HandlerDebugSession', ['stopListener']);
+    assert.ok(text);
+    assert.equal(text.semantic.includes('end it'), false);
+    assert.equal(
+      text.semantic,
+      'A debug session of an ABAP program or AMDP method: stop listening for a debuggee.',
+    );
+    assert.ok(text.keywords.includes('stop debugging'));
   });
 });

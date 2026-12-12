@@ -116,6 +116,7 @@ import {
   noConnectionContext,
 } from './handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from './resources/group';
+import { SCRIPT_RUN_TOOL_NAMES } from './scriptRuns/tools.js';
 import {
   STATE_HANDLE_ARGUMENT_WORDS,
   withStateHandle,
@@ -519,17 +520,51 @@ export const fullReadOnlyToolSet: ToolSet = {
 };
 
 /**
- * The TOOLS lines of a tiny binary: the model's tools (the ceiling), and
+ * The ceiling's tools the model of a tiny binary is served on `transport`, in
+ * the ceiling's order: those `base`'s groups serve under it, and the
+ * resource tools, which the launcher attaches beside the set.
+ */
+function tinyModelTools(
+  base: ToolSet,
+  ceiling: ReadonlySet<string>,
+  transport: ServedTransport,
+): readonly string[] {
+  const served = new Set(
+    [
+      ...toolAccess([], {}, { modelCeiling: ceiling }).forModel(
+        base.groups(noConnectionContext(), transport, { dataTools: false }),
+      ),
+      new ResourceHandlersGroup(noConnectionContext()),
+    ].flatMap((group) =>
+      group.getHandlers().map((entry) => entry.toolDefinition.name),
+    ),
+  );
+  return [...ceiling].filter((name) => served.has(name));
+}
+
+/**
+ * The TOOLS lines of a tiny binary: the model's tools (the ceiling's tools
+ * the set serves, by kind: the script runs, the resources, and what the
+ * ceiling adds beyond {@link SCRIPT_MODEL_CEILING} — the long session), and
  * what its scripts reach (`reach`, the set's tools).
  */
-const tinyLines = (
+function tinyLines(
+  base: ToolSet,
+  ceiling: ReadonlySet<string>,
   transport: ServedTransport,
   reach: string,
-): readonly string[] => [
-  `the model's tools, fixed: the script runs (RunScript, RunScripts, StopScript, GetScriptRun) and the resources (ListResources, ReadResource, WriteResource, WriteScript, DiscardResource)${servesLongSession(transport) ? ', and the long session (SessionOpen, SessionClose)' : ''}; no allow or deny list adds or removes one`,
-  `scripts reach ${reach} under --deny-actions / --allow-actions / --default-action, as everywhere`,
-  DATA_LINE,
-];
+): readonly string[] {
+  const model = tinyModelTools(base, ceiling, transport);
+  const runs = new Set(SCRIPT_RUN_TOOL_NAMES);
+  const named = (keep: (name: string) => boolean) =>
+    model.filter(keep).join(', ');
+  const session = named((name) => !SCRIPT_MODEL_CEILING.has(name));
+  return [
+    `the model's tools, fixed: the script runs (${named((name) => runs.has(name))}) and the resources (${named((name) => SCRIPT_MODEL_CEILING.has(name) && !runs.has(name))})${session === '' ? '' : `, and the long session (${session})`}; no allow or deny list adds or removes one`,
+    `scripts reach ${reach} under --deny-actions / --allow-actions / --default-action, as everywhere`,
+    DATA_LINE,
+  ];
+}
 
 /**
  * A tiny set: `base`'s groups, served to the model under `ceiling` alone
@@ -549,7 +584,12 @@ function tinySetOf(
     scriptRuns: base.scriptRuns,
     modelCeiling: ceiling,
     toolsHelp: (transport) =>
-      toolsSection(transport, kind, tinyLines(transport, reach), elsewhere),
+      toolsSection(
+        transport,
+        kind,
+        tinyLines(base, ceiling, transport, reach),
+        elsewhere,
+      ),
     expositionRemoved: base.expositionRemoved,
     groups: base.groups,
   };

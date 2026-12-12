@@ -59,8 +59,12 @@ description; `ReadResource` answers both, and the listing the description.
 A description has no bound of its own beyond the bound of one resource. The practical ceiling is
 one transport frame — about 9 MiB on stdio by default (`--stdio-message-limit`): `ListResources`
 answers every resource in one message, so very large descriptions can make the listing exceed one
-frame; it is then answered with an error naming both sizes instead. Keep descriptions short: one
-line saying what the resource holds. A write's answer stays small whatever the description, so a
+frame; it is then answered with an error naming both sizes instead. `ReadResource` is bound by the
+frame too: JSON encodes its answer twice (the answer, then the message carrying it), so a resource
+whose text or description escapes heavily (quotation marks, backslashes, control characters) can
+make the read answer exceed the frame, as large texts could before 26.6.0. Keep descriptions short:
+one line saying what the resource holds, and keep resources well below the frame. An HTTP transport
+or a client that allows larger messages carries more. A write's answer stays small whatever the description, so a
 stored resource always returns its URI; read the description back from the listing or with
 `ReadResource`.
 

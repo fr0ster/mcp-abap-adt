@@ -6,7 +6,8 @@
  *
  * Beside it, a server whose registry `registryOf` builds with a script-only
  * list (script-only spec §5.4, §8 "Server"): a script-only tool is absent
- * from tools/list, the prompts and the search members, its direct call
+ * from tools/list, the prompts and the search members, a script-only value
+ * leaves the model's search texts while scripts still take it, its direct call
  * answers as a denied tool's, and the script-run tools stay listed unless
  * an exact deny closes them.
  */
@@ -23,6 +24,7 @@ import {
   ListPromptsResultSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
+import { compactToolSet } from '../../../../compact/src/launcher';
 import { EmbeddableMcpServer } from '../../../embeddable/EmbeddableMcpServer';
 import {
   parseDeniedEntry,
@@ -41,7 +43,8 @@ import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/C
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { scriptExcludedWords } from '../../../lib/scriptRuns/exclusions';
 import { TOOL_SEARCH_META_KEY } from '../../../lib/toolSearch/index';
-import { fullToolSet, registryOf } from '../../../lib/toolSet';
+import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
+import { listedJson } from '../../helpers/listedJson';
 import {
   inProcessServer,
   type PinServer,
@@ -154,24 +157,31 @@ function scriptOnlyServer(
   return serverOn(s, scriptOnlyRegistry(deny, policy));
 }
 
-/** The full set's registry as a launcher builds it (`registryOf`) under `deny` and `policy`. */
+/**
+ * `set`'s registry (the full set's by default) as a launcher builds it
+ * (`registryOf`) under `deny` and `policy`; the data tools served with
+ * `dataTools`.
+ */
 function scriptOnlyRegistry(
   deny: readonly string[],
   policy: ToolActionPolicy = {},
+  set: ToolSet = fullToolSet,
+  dataTools = false,
 ): CompositeHandlersRegistry {
   return registryOf(
-    fullToolSet,
+    set,
     'stdio',
-    { dataTools: false },
+    { dataTools },
     deny.map((entry) => parseDeniedEntry(entry, 'test')),
     policy,
   );
 }
 
-/** A server on `onprem` serving `registry`, with an owner of script runs on `s`. */
+/** A server on `onprem` serving `registry` (of the `tools` set), with an owner of script runs on `s`. */
 function serverOn(
   s: Stand,
   registry: CompositeHandlersRegistry,
+  tools: 'full' | 'compact' = 'full',
 ): EmbeddableMcpServer {
   return new EmbeddableMcpServer({
     connection: sapConnection('starting', 'SAP_USER'),
@@ -180,7 +190,7 @@ function serverOn(
     logger: noopLogger,
     scriptRunPrincipal: 'ALICE',
     handlersRegistry: registry,
-    scriptRuns: { owner: s.owner, tools: 'full', scope: 'all' },
+    scriptRuns: { owner: s.owner, tools, scope: 'all' },
   });
 }
 
@@ -522,6 +532,52 @@ describe('script-only tools on the server', () => {
     assert.ok(
       JSON.stringify(answer).includes(scriptExcludedWords('RunScript')),
       JSON.stringify(answer),
+    );
+  });
+
+  it('a script-only value leaves the model’s search texts, and the script view still offers it', async () => {
+    const registry = scriptOnlyRegistry(
+      [],
+      scriptOnly('HandlerGetData.sql', 'HandlerAbapGit.push'),
+      compactToolSet,
+      true,
+    );
+    const session = await sessionFor(serverOn(stand(), registry, 'compact'));
+    const tools = await session.listTools();
+    const textOf = (name: string) => {
+      const tool = tools.find((each) => each.name === name);
+      assert.ok(tool, `${name} is listed to the model`);
+      return JSON.stringify(tool._meta?.[TOOL_SEARCH_META_KEY] ?? {});
+    };
+    const data = textOf('HandlerGetData');
+    assert.equal(data.includes('SELECT'), false, 'HandlerGetData: SELECT');
+    assert.equal(data.includes('SQL'), false, 'HandlerGetData: SQL');
+    assert.ok(
+      data.includes('table contents'),
+      'HandlerGetData: table words stay',
+    );
+    const git = textOf('HandlerAbapGit');
+    assert.equal(git.includes('push'), false, 'HandlerAbapGit: push');
+    assert.ok(git.includes('pull'), 'HandlerAbapGit: pull stays');
+    // The script view offers both values.
+    const scripts = new Map(
+      (registry.getScriptHandlerGroups() ?? [])
+        .flatMap((group) => group.getHandlers())
+        .map((entry) => [entry.toolDefinition.name, entry.toolDefinition]),
+    );
+    const scriptData = scripts.get('HandlerGetData');
+    const scriptGit = scripts.get('HandlerAbapGit');
+    assert.ok(scriptData && scriptGit, 'both tools are in the script view');
+    assert.ok(
+      listedJson(scriptData.inputSchema).properties?.sql_query !== undefined,
+      'scripts: sql_query',
+    );
+    const action = listedJson(scriptGit.inputSchema).properties?.action;
+    assert.ok(
+      action !== undefined &&
+        typeof action !== 'boolean' &&
+        (action.enum ?? []).includes('push'),
+      'scripts: push',
     );
   });
 

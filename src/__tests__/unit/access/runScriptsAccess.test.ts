@@ -1,0 +1,217 @@
+/**
+ * RunScripts and HandlerScriptRuns in the access decision (RunScripts
+ * design, "Access control"): each takes its base tool's verdict —
+ * `RunScript`'s, `HandlerScriptRun`'s — whatever produced it (deny, allow,
+ * a pattern, the rules beside a script-only list, tiny's model ceiling),
+ * unless its own name is listed exactly: an exact deny closes it alone, an
+ * exact allow opens it even while the base is closed. A script-only list
+ * cannot name either exactly: refused at startup as `RunScript` is.
+ *
+ * Runs in the unit suite; nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  type AllowedEntry,
+  type DeniedActions,
+  parseAllowedEntry,
+  parseDeniedEntry,
+  parseScriptOnlyEntry,
+  type ToolActionPolicy,
+} from '../../../lib/access/deniedActions';
+import {
+  SCRIPT_MODEL_CEILING,
+  type ToolAccess,
+  toolAccess,
+} from '../../../lib/access/toolAccess';
+import { CompactScriptRunHandlersGroup } from '../../../lib/compact/scriptRuns/group';
+import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
+import { ParameterRefusal } from '../../../lib/config/authParameters';
+import { ScriptRunHandlersGroup } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
+import type { IHandlerGroup } from '../../../lib/handlers/interfaces';
+import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
+
+interface Lists {
+  readonly allow?: readonly string[];
+  readonly scriptOnly?: readonly string[];
+  readonly deny?: readonly string[];
+  readonly defaultAction?: 'allow' | 'deny';
+  readonly modelCeiling?: ReadonlySet<string>;
+}
+
+function accessOf(lists: Lists): ToolAccess {
+  const denied: DeniedActions = (lists.deny ?? []).map((entry) =>
+    parseDeniedEntry(entry, 'deny'),
+  );
+  const allowed: AllowedEntry[] | undefined = lists.allow?.map((entry) =>
+    parseAllowedEntry(entry, 'allow'),
+  );
+  const scriptOnly = lists.scriptOnly?.map((entry) =>
+    parseScriptOnlyEntry(entry, 'script-only'),
+  );
+  const policy: ToolActionPolicy = {
+    ...(allowed === undefined ? {} : { allowedActions: allowed }),
+    ...(lists.defaultAction === undefined
+      ? {}
+      : { defaultAction: lists.defaultAction }),
+    ...(scriptOnly === undefined ? {} : { scriptOnlyActions: scriptOnly }),
+  };
+  return toolAccess(
+    denied,
+    policy,
+    lists.modelCeiling === undefined
+      ? {}
+      : { modelCeiling: lists.modelCeiling },
+  );
+}
+
+/** Both script-run groups, as the sets serve them. */
+const groups = (): IHandlerGroup[] => [
+  new ScriptRunHandlersGroup(noConnectionContext()),
+  new CompactScriptRunHandlersGroup(noConnectionContext()),
+];
+
+const namesOf = (view: readonly IHandlerGroup[]): string[] =>
+  view.flatMap((group) =>
+    group.getHandlers().map((entry) => entry.toolDefinition.name),
+  );
+
+/** Whether the model sees `name`: `may` and `forModel` agree, else the case fails. */
+function open(access: ToolAccess, name: string): boolean {
+  const may = access.may('model', name);
+  const listed = namesOf(access.forModel(groups())).includes(name);
+  assert.equal(may, listed, `${name}: may and forModel disagree`);
+  return may;
+}
+
+const PAIRS = [
+  { base: 'RunScript', alias: 'RunScripts', prefix: 'Run*' },
+  { base: 'HandlerScriptRun', alias: 'HandlerScriptRuns', prefix: 'Handler*' },
+] as const;
+
+for (const { base, alias, prefix } of PAIRS) {
+  describe(`${alias} takes ${base}'s verdict unless named exactly`, () => {
+    /** [case, lists, base open, alias open]. */
+    const CASES: ReadonlyArray<readonly [string, Lists, boolean, boolean]> = [
+      ['nothing configured', {}, true, true],
+      [`exact deny ${base}`, { deny: [base] }, false, false],
+      [
+        `allow ${base} under deny *`,
+        { deny: ['*'], allow: [base] },
+        true,
+        true,
+      ],
+      [`exact deny ${alias}`, { deny: [alias] }, true, false],
+      [
+        `exact allow ${alias} under deny ${base}`,
+        { deny: [base], allow: [alias] },
+        false,
+        true,
+      ],
+      [`deny ${prefix}`, { deny: [prefix] }, false, false],
+      ['deny *', { deny: ['*'] }, false, false],
+      [`an allowlist naming neither`, { allow: ['GetClass'] }, false, false],
+      [
+        `beside a script-only list, deny ${prefix}`,
+        { scriptOnly: ['GetClass'], deny: [prefix] },
+        true,
+        true,
+      ],
+      [
+        'beside a script-only list, deny *',
+        { scriptOnly: ['GetClass'], deny: ['*'] },
+        true,
+        true,
+      ],
+      [
+        `beside a script-only list, script-only ${prefix}`,
+        { scriptOnly: [prefix] },
+        true,
+        true,
+      ],
+      [
+        `beside a script-only list, exact deny ${base}`,
+        { scriptOnly: ['GetClass'], deny: [base] },
+        false,
+        false,
+      ],
+      [
+        `beside a script-only list, exact deny ${alias}`,
+        { scriptOnly: ['GetClass'], deny: [alias] },
+        true,
+        false,
+      ],
+      [
+        'beside a script-only list, a stated default-action deny',
+        { scriptOnly: ['GetClass'], defaultAction: 'deny' },
+        false,
+        false,
+      ],
+      [
+        `beside a script-only list, a stated default-action deny, allow ${alias}`,
+        { scriptOnly: ['GetClass'], defaultAction: 'deny', allow: [alias] },
+        false,
+        true,
+      ],
+    ];
+    for (const [name, lists, baseOpen, aliasOpen] of CASES) {
+      it(name, () => {
+        const access = accessOf(lists);
+        assert.equal(open(access, base), baseOpen, base);
+        assert.equal(open(access, alias), aliasOpen, alias);
+      });
+    }
+
+    it(`script-only ${alias} is refused as script-only ${base} is`, () => {
+      for (const name of [base, alias]) {
+        assert.throws(
+          () => parseScriptOnlyEntry(name, 'scriptOnlyActions'),
+          (error: unknown) =>
+            error instanceof Error &&
+            error.message ===
+              `Invalid scriptOnlyActions entry "${name}": the script-run tools start scripts; hide them with a deny entry`,
+        );
+      }
+    });
+
+    it(`--script-only-actions=${alias} stops the start, naming --deny-actions`, () => {
+      assert.throws(
+        () =>
+          readAccessRestrictions([`--script-only-actions=${alias}`], {}, null),
+        (error: unknown) =>
+          error instanceof ParameterRefusal &&
+          error.words.includes('--script-only-actions') &&
+          error.words.includes('hide them with --deny-actions'),
+      );
+    });
+
+    describe("under tiny's model ceiling", () => {
+      it('the ceiling carries both', () => {
+        assert.equal(SCRIPT_MODEL_CEILING.has(base), true);
+        assert.equal(SCRIPT_MODEL_CEILING.has(alias), true);
+      });
+
+      it('nothing listed, or the base denied: both kept, as the ceiling keeps the base', () => {
+        for (const deny of [[], [base], ['*']]) {
+          const access = accessOf({ deny, modelCeiling: SCRIPT_MODEL_CEILING });
+          assert.equal(open(access, base), true, `${deny}: ${base}`);
+          assert.equal(open(access, alias), true, `${deny}: ${alias}`);
+        }
+      });
+
+      it(`an exact deny ${alias} hides it there, the base kept`, () => {
+        const access = accessOf({
+          deny: [alias],
+          modelCeiling: SCRIPT_MODEL_CEILING,
+        });
+        assert.equal(open(access, base), true);
+        assert.equal(open(access, alias), false);
+      });
+
+      it(`a ceiling naming ${base} alone keeps ${alias} with it`, () => {
+        const access = accessOf({ modelCeiling: new Set([base]) });
+        assert.equal(open(access, alias), true);
+      });
+    });
+  });
+}

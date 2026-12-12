@@ -8,10 +8,18 @@ import {
   READ_ONLY_TOOL_DEFINITION as RunScriptReadOnly_Tool,
 } from '../../../handlers/script_run/handleRunScript';
 import {
+  handleRunScripts,
+  TOOL_DEFINITION as RunScripts_Tool,
+  READ_ONLY_TOOL_DEFINITION as RunScriptsReadOnly_Tool,
+} from '../../../handlers/script_run/handleRunScripts';
+import {
   handleStopScript,
   TOOL_DEFINITION as StopScript_Tool,
 } from '../../../handlers/script_run/handleStopScript';
-import { withParallelCallsNote } from '../../description/index.js';
+import {
+  withParallelCallsNote,
+  withScriptRunsParallelNote,
+} from '../../description/index.js';
 import { excludedFromScripts } from '../../scriptRuns/eligibility.js';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
 import {
@@ -34,25 +42,44 @@ export type ScriptRunScope = 'all' | 'reads';
  * instance (`connectionless`): the process's owner of script runs keeps
  * them, and the caller is resolved from the request. A script calls none of
  * them (`scriptExcluded: 'script'`). Listed only where the host gave an
- * owner of script runs. `parallelCalls`: the owner's bound, stated in
- * RunScript's description (a server states its own).
+ * owner of script runs. `parallelCalls`: the owner's bound of a run's
+ * calls, stated in RunScript's and RunScripts' descriptions;
+ * `scriptRunsParallel`: its bound of one RunScripts call's scripts, stated
+ * in RunScripts' (a server states its own).
  */
 export function scriptRunEntries(
   scope: ScriptRunScope,
   parallelCalls?: number | undefined,
+  scriptRunsParallel?: number | undefined,
 ): HandlerEntry[] {
   const runScript = scope === 'reads' ? RunScriptReadOnly_Tool : RunScript_Tool;
+  const runScripts =
+    scope === 'reads' ? RunScriptsReadOnly_Tool : RunScripts_Tool;
+  const withCalls = <T extends { readonly description: string }>(
+    definition: T,
+  ): T =>
+    parallelCalls === undefined
+      ? definition
+      : withParallelCallsNote(definition, parallelCalls);
   return excludedFromScripts(
     'script',
     [
       {
-        ...defineTool(
-          parallelCalls === undefined
-            ? runScript
-            : withParallelCallsNote(runScript, parallelCalls),
-          handleRunScript,
-        ),
+        ...defineTool(withCalls(runScript), handleRunScript),
         // The run it starts is state of the long session.
+        createsState: true as const,
+      },
+      {
+        ...defineTool(
+          scriptRunsParallel === undefined
+            ? withCalls(runScripts)
+            : withScriptRunsParallelNote(
+                withCalls(runScripts),
+                scriptRunsParallel,
+              ),
+          handleRunScripts,
+        ),
+        // Its scripts' resources are state of the long session.
         createsState: true as const,
       },
       defineTool(StopScript_Tool, handleStopScript),
@@ -69,11 +96,16 @@ export class ScriptRunHandlersGroup extends BaseHandlerGroup {
     context: HandlerContext,
     private readonly scope: ScriptRunScope = 'all',
     private readonly parallelCalls?: number | undefined,
+    private readonly scriptRunsParallel?: number | undefined,
   ) {
     super(context);
   }
 
   getHandlers(): HandlerEntry[] {
-    return scriptRunEntries(this.scope, this.parallelCalls);
+    return scriptRunEntries(
+      this.scope,
+      this.parallelCalls,
+      this.scriptRunsParallel,
+    );
   }
 }

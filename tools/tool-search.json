@@ -3752,6 +3752,16 @@
     ],
     "semantic": "Run a JavaScript program that calls this session's tools in a loop and computes over their answers, so a long analysis is one run."
   },
+  "HandlerScriptRuns": {
+    "keywords": [
+      "run scripts",
+      "parallel scripts",
+      "several scripts",
+      "JavaScript",
+      "automate"
+    ],
+    "semantic": "Run several JavaScript programs at once in one call, each calling this session's tools, and get every run's result together once all have ended."
+  },
   "HandlerScriptStop": {
     "keywords": ["stop script", "cancel script", "discard script run"],
     "semantic": "Stop a running script, or discard the record of a script run that has ended."
@@ -4233,6 +4243,16 @@
       "analysis"
     ],
     "semantic": "Run a JavaScript program that calls this session's tools in a loop and computes over their answers, so a long analysis is one run."
+  },
+  "RunScripts": {
+    "keywords": [
+      "run scripts",
+      "parallel scripts",
+      "several scripts",
+      "JavaScript",
+      "automate"
+    ],
+    "semantic": "Run several JavaScript programs at once in one call, each calling this session's tools, and get every run's result together once all have ended."
   },
   "RunUnitTest": {
     "keywords": [

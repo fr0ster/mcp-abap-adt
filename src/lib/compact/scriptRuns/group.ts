@@ -24,6 +24,11 @@ import {
   handleHandlerScriptRun,
 } from './handleHandlerScriptRun';
 import {
+  TOOL_DEFINITION as HandlerScriptRuns_Tool,
+  READ_ONLY_TOOL_DEFINITION as HandlerScriptRunsReadOnly_Tool,
+  handleHandlerScriptRuns,
+} from './handleHandlerScriptRuns';
+import {
   TOOL_DEFINITION as HandlerScriptStop_Tool,
   handleHandlerScriptStop,
 } from './handleHandlerScriptStop';
@@ -32,6 +37,8 @@ import {
 export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
   const run =
     scope === 'reads' ? HandlerScriptRunReadOnly_Tool : HandlerScriptRun_Tool;
+  const runs =
+    scope === 'reads' ? HandlerScriptRunsReadOnly_Tool : HandlerScriptRuns_Tool;
   return excludedFromScripts(
     'script',
     [
@@ -39,6 +46,12 @@ export function compactScriptRunEntries(scope: ScriptRunScope): HandlerEntry[] {
         // The bound's note is the server's, put on at registration.
         ...defineTool(run, handleHandlerScriptRun),
         // The run it starts is state of the long session.
+        createsState: true as const,
+      },
+      {
+        // The bounds' notes are the server's, put on at registration.
+        ...defineTool(runs, handleHandlerScriptRuns),
+        // Its scripts' resources are state of the long session.
         createsState: true as const,
       },
       defineTool(HandlerScriptStop_Tool, handleHandlerScriptStop),

@@ -48,6 +48,8 @@ import {
   scriptRunTools,
 } from '../../../lib/scriptRuns/port';
 import { SCRIPT_RUNNER_UNAVAILABLE_WORDS } from '../../../lib/scriptRuns/run';
+import { startsScriptRun } from '../../../lib/scriptRuns/tools';
+import { LongSession } from '../../../lib/state/longSession';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
@@ -91,9 +93,15 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
   ],
 ];
 
-const FULL_NAMES = ['RunScript', 'StopScript', 'GetScriptRun'] as const;
+const FULL_NAMES = [
+  'RunScript',
+  'RunScripts',
+  'StopScript',
+  'GetScriptRun',
+] as const;
 const COMPACT_NAMES = [
   'HandlerScriptRun',
+  'HandlerScriptRuns',
   'HandlerScriptStop',
   'HandlerScriptGet',
 ] as const;
@@ -129,14 +137,24 @@ class ScriptServer extends BaseMcpServer {
 /** A stand: an owner on a recording store and fake children, a server of `set`. */
 function stand(
   set: ToolSet = fullToolSet,
-  options: { startingUser?: string; runnerFails?: boolean } = {},
+  options: {
+    startingUser?: string;
+    runnerFails?: boolean;
+    scriptRunsParallel?: number;
+  } = {},
 ) {
   const events: string[] = [];
   const store = new RecordingStore(events);
   const runner = fakeRunner(events, {
     ...(options.runnerFails === true ? { fails: true } : {}),
   });
-  const owner = new ScriptRunOwner({ store, runner });
+  const owner = new ScriptRunOwner({
+    store,
+    runner,
+    ...(options.scriptRunsParallel !== undefined
+      ? { scriptRunsParallel: options.scriptRunsParallel }
+      : {}),
+  });
   const starting = sapConnection(
     'starting',
     options.startingUser ?? 'EMBEDDED_SAP',
@@ -167,6 +185,48 @@ async function started(
   const child = s.runner.children[before] as FakeChild;
   child.ready();
   return { answer: await answer, child };
+}
+
+/** The set of `kind`. */
+function setNamed(kind: string): ToolSet {
+  const set = SETS.find(([each]) => each === kind)?.[1];
+  assert.ok(set !== undefined, kind);
+  return set;
+}
+
+/** The entry named `name` in any set. */
+function entryNamed(name: string) {
+  const entry = SETS.flatMap(([, set]) =>
+    set
+      .groups(noConnectionContext(), 'stdio', { dataTools: false })
+      .flatMap((group) => group.getHandlers()),
+  ).find((each) => each.toolDefinition.name === name);
+  assert.ok(entry !== undefined, name);
+  return entry;
+}
+
+/**
+ * An instance as Streamable HTTP serves one: every tool declares
+ * `state_handle`, calls are admitted by its long session, and this
+ * request carried no handle (no `SessionOpen` before).
+ */
+class LongSessionScriptServer extends BaseMcpServer {
+  constructor(
+    connection: IAbapConnection,
+    registry: CompositeHandlersRegistry,
+    owner: ScriptRunOwner,
+  ) {
+    super({
+      name: 'script-tools-http',
+      logger: noopLogger,
+      systemType: 'onprem',
+      scriptRunOwner: owner,
+      stateHandleArgument: true,
+      longSession: new LongSession(),
+    });
+    this.setConnectionContext({ kind: 'injected', connection });
+    this.registerHandlers(registry);
+  }
 }
 
 describe('the script-run tools are listed', () => {
@@ -219,12 +279,12 @@ describe('the read-only sets', () => {
             entry.toolDefinition.name,
           ),
         );
-      assert.equal(entries.length, 3);
+      assert.equal(entries.length, 4);
       for (const entry of entries) {
         const name = entry.toolDefinition.name;
         // The run changes the system through the set's writes; the stop
         // ends a process and the read reads: both change nothing in SAP.
-        const run = name === 'RunScript' || name === 'HandlerScriptRun';
+        const run = startsScriptRun(name);
         assert.equal(
           entry.toolDefinition.description.startsWith('[read-only] '),
           readOnly || !run,
@@ -825,7 +885,7 @@ describe('the descriptions (spec §8)', () => {
   );
 
   it('keep the description rules: one purpose sentence of the function, notes with no word of form', () => {
-    assert.equal(entries.length, 12);
+    assert.equal(entries.length, 16);
     const faults: string[] = [];
     for (const entry of entries) {
       const { name, description } = entry.toolDefinition;
@@ -962,6 +1022,148 @@ describe('the port forwards a source refusal with its words', () => {
         assert.equal(refusal?.words, words);
         return true;
       });
+    }
+  });
+});
+
+describe('RunScripts and HandlerScriptRuns', () => {
+  const PLURAL = [
+    ['core', 'RunScripts'],
+    ['core-ro', 'RunScripts'],
+    ['compact', 'HandlerScriptRuns'],
+    ['compact-ro', 'HandlerScriptRuns'],
+  ] as const;
+  const BOUND = (n: number) =>
+    `At most ${n} run at once; the rest wait in order and start as these end. They run outside the session's runs and its limit, and only the call's result reports them. Cancelling the call stops them.`;
+
+  it('the schema: runs has at least one item, each exactly one of script and script_uri, args beside it', () => {
+    for (const [, tool] of PLURAL) {
+      const schema = entryNamed(tool).toolDefinition.inputSchema;
+      assert.equal(schema.safeParse({ runs: [] }).success, false, tool);
+      assert.equal(
+        schema.safeParse({ runs: [{ script: 'return 1', script_uri: 'x' }] })
+          .success,
+        false,
+        tool,
+      );
+      assert.equal(schema.safeParse({ runs: [{}] }).success, false, tool);
+      assert.equal(
+        schema.safeParse({
+          runs: [{ script: 'return 1', args: { a: 1 } }, { script_uri: 'u' }],
+        }).success,
+        true,
+        tool,
+      );
+    }
+  });
+
+  it("RunScripts' purpose, RunScript's notes; HandlerScriptRuns states the same", () => {
+    const full = entryNamed('RunScripts').toolDefinition.description;
+    const parts = partsOfDescription(full);
+    assert.equal(
+      parts?.purpose.text,
+      'Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended.',
+    );
+    const runScript = partsOfDescription(
+      entryNamed('RunScript').toolDefinition.description,
+    );
+    assert.deepEqual(
+      parts?.notes?.map((note) => note.text),
+      runScript?.notes?.map((note) => note.text),
+    );
+    assert.equal(
+      entryNamed('HandlerScriptRuns').toolDefinition.description,
+      full,
+    );
+  });
+
+  for (const [kind, tool] of PLURAL) {
+    it(`${tool} of ${kind}: the description names the call's bound and the calls' bound of the server`, async () => {
+      const s = stand(setNamed(kind), { scriptRunsParallel: 5 });
+      const client = await clientOf(s.server);
+      try {
+        const listed = (await client.list()).tools.find(
+          (each) => each.name === tool,
+        );
+        const description = listed?.description ?? '';
+        assert.ok(description.includes(BOUND(5)), description);
+        assert.ok(
+          description.includes('Runs up to 16 SAP sessions at once'),
+          description,
+        );
+      } finally {
+        await client.close();
+      }
+    });
+  }
+
+  for (const [kind, tool] of [
+    ['core', 'RunScripts'],
+    ['compact', 'HandlerScriptRuns'],
+  ] as const) {
+    it(`${tool} through the server: the scripts run, the answer once all ended, in input order`, async () => {
+      const s = stand(setNamed(kind));
+      const client = await clientOf(s.server);
+      try {
+        const answer = client.call(tool, {
+          runs: [{ script: 'return "a"' }, { script: 'return "b"' }],
+        });
+        await until(() => s.runner.children.length === 2);
+        const children = s.runner.children.slice(0, 2) as FakeChild[];
+        for (const child of children) child.ready();
+        await until(() =>
+          children.every((child) =>
+            child.sent.some((message) => message.type === 'start'),
+          ),
+        );
+        // Each run answers its own program as its result.
+        for (const child of children) {
+          for (const message of child.sent) {
+            if (message.type === 'start') child.done(message.script);
+          }
+        }
+        const done = await answer;
+        assert.equal(done.isError, false);
+        const runs = done.payload.runs as Array<Record<string, unknown>>;
+        assert.deepEqual(
+          runs.map((run) => [run.state, run.result, 'handle' in run]),
+          [
+            ['finished', 'return "a"', false],
+            ['finished', 'return "b"', false],
+          ],
+        );
+      } finally {
+        await client.close();
+      }
+    });
+  }
+
+  it('on Streamable HTTP without SessionOpen: refused long_session_required as RunScript is, nothing started', async () => {
+    const events: string[] = [];
+    const runner = fakeRunner(events);
+    const owner = new ScriptRunOwner({
+      store: new RecordingStore(events),
+      runner,
+    });
+    const connection = sapConnection('starting', 'EMBEDDED_SAP', events);
+    const server = new LongSessionScriptServer(
+      connection,
+      registryOf(fullToolSet, 'http', { dataTools: false }),
+      owner,
+    );
+    const client = await clientOf(server);
+    try {
+      for (const [tool, args] of [
+        ['RunScript', { script: 'return 1' }],
+        ['RunScripts', { runs: [{ script: 'return 1' }] }],
+      ] as const) {
+        const answer = await client.call(tool, args);
+        assert.equal(answer.isError, true, tool);
+        assert.equal(answer.payload.error, 'long_session_required', tool);
+      }
+      assert.equal(runner.children.length, 0);
+    } finally {
+      await client.close();
     }
   });
 });

@@ -853,6 +853,7 @@ export class HandlerExporter {
               dummyContext,
               scope,
               scriptRuns.owner.parallelCalls,
+              scriptRuns.owner.scriptRunsParallel,
             ),
           ]),
         embedderTools,

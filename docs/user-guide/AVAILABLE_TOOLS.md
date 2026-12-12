@@ -4,9 +4,9 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 378
+- Total tools: 379
 - Read-only tools: 138
-- High-level tools: 205
+- High-level tools: 206
 - Debug tools: 33
 - Session tools: 2
 
@@ -376,6 +376,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [UpdateProgram](#updateprogram-high-level-program)
   - [Script Run](#high-level-script-run)
     - [RunScript](#runscript-high-level-script-run)
+    - [RunScripts](#runscripts-high-level-script-run)
   - [Service Binding](#high-level-service-binding)
     - [ActivateServiceBinding](#activateservicebinding-high-level-service-binding)
     - [CreateServiceBinding](#createservicebinding-high-level-service-binding)
@@ -4833,6 +4834,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="runscripts-high-level-script-run"></a>
+#### RunScripts (High-Level / Script Run)
+**Description:** Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.
+
+**Source:** `src/handlers/script_run/handleRunScripts.ts`
+
+**Parameters:**
+- `runs` (array, required) - The programs to run, at least one, each with script or script_uri and args; the result lists their runs in this order.
+
+---
+
 <a id="high-level-service-binding"></a>
 ### High-Level / Service Binding
 
@@ -6505,4 +6517,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-12*

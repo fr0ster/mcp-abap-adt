@@ -118,7 +118,8 @@ describe('the coverage ledger guard', () => {
     // Both resource tools are shared by all sets, two more.
     // ListResources and DiscardResource (26.5.1), shared too: two more.
     // WriteScript (26.5.8), shared too: one more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 357);
+    // RunScripts and HandlerScriptRuns (26.6.0): two more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 359);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 
@@ -195,11 +196,33 @@ describe('the coverage ledger guard', () => {
         reason:
           "ABAP Cloud holds no program of the customer's: its text elements are never written there, so none is left inactive to activate",
       },
+      // The live cases of RunScripts and HandlerScriptRuns land in Task 7
+      // of the RunScripts plan, which replaces these rows.
+      {
+        key: 'HandlerScriptRuns',
+        kind: 'onprem',
+        reason: 'live case added in Task 7',
+      },
+      {
+        key: 'HandlerScriptRuns',
+        kind: 'cloud',
+        reason: 'live case added in Task 7',
+      },
       {
         key: 'HandlerTransportMoveObjects',
         kind: 'cloud',
         reason:
           "the cloud trial has only ZLOCAL packages; SAP records no local object on a request (TRINT_APPEND_TO_COMM_ARRAYS: 'Local object is edited without a request')",
+      },
+      {
+        key: 'RunScripts',
+        kind: 'onprem',
+        reason: 'live case added in Task 7',
+      },
+      {
+        key: 'RunScripts',
+        kind: 'cloud',
+        reason: 'live case added in Task 7',
       },
     ]);
   });

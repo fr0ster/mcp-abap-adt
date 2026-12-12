@@ -28,6 +28,7 @@ export {
   resourceListingFrame,
   scriptCallableTools,
   scriptParallelCalls,
+  scriptRunsParallel,
   scriptSavedRun,
   sourcePartTargets,
   sourcePartUpdate,
@@ -38,6 +39,8 @@ export {
 export {
   withParallelCallsNote,
   withScriptParallelCalls,
+  withScriptRunsParallel,
+  withScriptRunsParallelNote,
 } from './parallelCalls';
 export {
   type Purpose,

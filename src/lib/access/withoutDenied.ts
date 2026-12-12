@@ -20,7 +20,7 @@ import {
   type ToolDefinition,
   type VariantToolDefinition,
 } from '../handlers/interfaces.js';
-import { isScriptRunTool } from '../scriptRuns/tools.js';
+import { accessBaseOf, isScriptRunTool } from '../scriptRuns/tools.js';
 import type { WritableRow } from '../sourceParts/writableIncludes.js';
 import { isCompactOutputSchema } from '../structuredAnswers/compact';
 import {
@@ -506,8 +506,36 @@ function scriptRunVerdict(rules: ViewRules, name: string): Verdict {
     : WHOLE;
 }
 
+/**
+ * A tool that takes another's verdict (`accessBaseOf`: RunScripts,
+ * HandlerScriptRuns) named exactly in `rules`: an exact allow opens it, an
+ * exact deny closes it (an exact allow beating it, as it beats every
+ * denial); not named exactly, `undefined` — its base tool decides.
+ */
+export function ownExactVerdict(
+  rules: ViewRules,
+  name: string,
+): 'open' | 'closed' | undefined {
+  const allowed = rules.whole.some(
+    (entry) =>
+      !entry.toolIsPrefix && entry.value === undefined && entry.tool === name,
+  );
+  if (allowed) return 'open';
+  if (rules.exactDenied.has(name)) return 'closed';
+  return undefined;
+}
+
 function verdictOf(view: PreparedView, name: string): Verdict {
   const rules = view.rules;
+  // RunScripts / HandlerScriptRuns: its base tool's verdict, whatever
+  // produced it, unless its own name is listed exactly.
+  const base = accessBaseOf(name);
+  if (base !== undefined) {
+    const own = ownExactVerdict(rules, name);
+    if (own === 'open') return WHOLE;
+    if (own === 'closed') return CLOSED;
+    return verdictOf(view, base);
+  }
   if (rules.whole.some((entry) => deniesTool(entry, name))) return WHOLE;
   if (rules.scriptOnlyGiven && isScriptRunTool(name)) {
     return scriptRunVerdict(rules, name);

@@ -49,7 +49,7 @@ import {
   until,
 } from './scriptRuns/runHarness';
 
-const SCRIPT_TOOLS = ['RunScript', 'StopScript', 'GetScriptRun'];
+const SCRIPT_TOOLS = ['RunScript', 'RunScripts', 'StopScript', 'GetScriptRun'];
 
 const admitAll: IScriptTools = { admit: () => ({ allowed: true }) };
 
@@ -173,7 +173,7 @@ describe('getHandlerEntries with scriptRuns: the tools handed out', () => {
     for (const name of SCRIPT_TOOLS) assert.equal(listed.includes(name), false);
   });
 
-  it('with scriptRuns exactly RunScript, StopScript and GetScriptRun are added', () => {
+  it('with scriptRuns exactly RunScript, RunScripts, StopScript and GetScriptRun are added', () => {
     const s = stand();
     const plain = names(new HandlerExporter({ systemType: 'onprem' }));
     const withRuns = names(served(s).exporter);
@@ -181,16 +181,18 @@ describe('getHandlerEntries with scriptRuns: the tools handed out', () => {
       withRuns.filter((name) => !plain.includes(name)).sort(),
       [...SCRIPT_TOOLS].sort(),
     );
-    assert.equal(withRuns.length, plain.length + 3);
+    assert.equal(withRuns.length, plain.length + SCRIPT_TOOLS.length);
   });
 
-  it('a denied RunScript removes only it: StopScript and GetScriptRun stay', () => {
+  it('a denied RunScript removes it and RunScripts: StopScript and GetScriptRun stay', () => {
     const s = stand();
     const listed = names(
       served(s, { deniedActions: [parseDeniedEntry('RunScript', 'test')] })
         .exporter,
     );
     assert.equal(listed.includes('RunScript'), false);
+    // RunScripts takes RunScript's verdict.
+    assert.equal(listed.includes('RunScripts'), false);
     assert.ok(listed.includes('StopScript'));
     assert.ok(listed.includes('GetScriptRun'));
   });

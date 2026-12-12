@@ -281,9 +281,11 @@ describe('toolAccess', () => {
       [...SCRIPT_MODEL_CEILING].sort(),
       [
         'RunScript',
+        'RunScripts',
         'StopScript',
         'GetScriptRun',
         'HandlerScriptRun',
+        'HandlerScriptRuns',
         'HandlerScriptStop',
         'HandlerScriptGet',
         'ListResources',
@@ -302,7 +304,7 @@ describe('toolAccess', () => {
     ].flatMap((group) =>
       group.getHandlers().map((entry) => entry.toolDefinition.name),
     );
-    assert.equal(names.length, 6);
+    assert.equal(names.length, 8);
     for (const name of names) {
       assert.equal(isScriptRunTool(name), true, name);
       assert.equal(SCRIPT_MODEL_CEILING.has(name), true, name);

@@ -183,7 +183,9 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   // A script run, in the sets that change the system: its program calls
   // their writes.
   'RunScript',
+  'RunScripts',
   'HandlerScriptRun',
+  'HandlerScriptRuns',
 ]);
 
 /**
@@ -193,7 +195,9 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
  */
 const READ_ONLY_IN_READ_ONLY_SETS: ReadonlySet<string> = new Set([
   'RunScript',
+  'RunScripts',
   'HandlerScriptRun',
+  'HandlerScriptRuns',
 ]);
 
 /** Whether `name` begins with the word `word`: the next letter, if any, starts a new word. */

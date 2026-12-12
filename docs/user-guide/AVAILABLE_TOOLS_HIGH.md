@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 - Level: High-Level
-- Total tools: 205
+- Total tools: 206
 
 ## Structured answers
 
@@ -186,6 +186,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [UpdateProgram](#updateprogram-high-level-program)
   - [Script Run](#high-level-script-run)
     - [RunScript](#runscript-high-level-script-run)
+    - [RunScripts](#runscripts-high-level-script-run)
   - [Service Binding](#high-level-service-binding)
     - [ActivateServiceBinding](#activateservicebinding-high-level-service-binding)
     - [CreateServiceBinding](#createservicebinding-high-level-service-binding)
@@ -2495,6 +2496,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="runscripts-high-level-script-run"></a>
+#### RunScripts (High-Level / Script Run)
+**Description:** Runs several JavaScript programs in QuickJS in parallel, each with its own sessions of the MCP tools, until all have ended. In the program, mcp.call(name, args) calls a tool and resolves to its result; every tool of the session is callable but the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger), the background-run tools and the script tools. Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.
+
+**Source:** `src/handlers/script_run/handleRunScripts.ts`
+
+**Parameters:**
+- `runs` (array, required) - The programs to run, at least one, each with script or script_uri and args; the result lists their runs in this order.
+
+---
+
 <a id="high-level-service-binding"></a>
 ### High-Level / Service Binding
 
@@ -3672,4 +3684,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio or SSE binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-12*

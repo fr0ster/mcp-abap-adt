@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, it, mock } from 'node:test';
-import type { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
+import { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { readHttpConfig } from '../../http/config/httpParameters';
 import {
@@ -55,6 +55,17 @@ function listenerDeps(exits: number[]): HttpLauncherDeps & SseLauncherDeps {
     },
     processLike: processLike(),
   };
+}
+
+/**
+ * The owner a server holds in `field`: read as `unknown` and narrowed, so
+ * what the tests assert on is a `ScriptRunOwner` by its class.
+ */
+function ownerOf(server: object, field: string): ScriptRunOwner | undefined {
+  const held: unknown = Reflect.get(server, field);
+  if (held === undefined) return undefined;
+  assert.ok(held instanceof ScriptRunOwner, `${field} holds no owner`);
+  return held;
 }
 
 type Launched = (
@@ -99,7 +110,7 @@ const stdio: Launched = async (argv, env, yaml) => {
   assert.deepEqual(exits, []);
   const server = started[0];
   assert.ok(server !== undefined, 'the stdio launcher started no server');
-  return Reflect.get(server, 'scriptRunOwner');
+  return ownerOf(server, 'scriptRunOwner');
 };
 
 const http: Launched = async (argv, env, yaml) => {
@@ -121,7 +132,7 @@ const http: Launched = async (argv, env, yaml) => {
   );
   assert.ok(server !== undefined, `the HTTP launcher exited: ${exits}`);
   try {
-    return Reflect.get(server, 'instanceScriptRunOwner');
+    return ownerOf(server, 'instanceScriptRunOwner');
   } finally {
     await server.stop();
   }
@@ -146,7 +157,7 @@ const sse: Launched = async (argv, env, yaml) => {
   );
   assert.ok(server !== undefined, `the SSE launcher exited: ${exits}`);
   try {
-    return Reflect.get(server, 'scriptRunOwner');
+    return ownerOf(server, 'scriptRunOwner');
   } finally {
     await server.stop();
   }

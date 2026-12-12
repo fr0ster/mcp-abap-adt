@@ -72,7 +72,7 @@ async function releaseDirs() {
   let listed;
   try {
     listed = (
-      await promisify(execFile)(
+      await run(
         process.execPath,
         [path.join(repo, 'scripts', 'ci', 'release-dirs.mjs')],
         { encoding: 'utf8' },

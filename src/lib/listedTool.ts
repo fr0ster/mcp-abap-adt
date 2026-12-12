@@ -115,7 +115,11 @@ export function listedTool(
     ...(served.outputSchema === undefined
       ? {}
       : { outputSchema: served.outputSchema }),
-    search: searchMeta(definition.name, definition.variants?.[variant].members),
+    // A narrowed tool with no variants states its members at the top.
+    search: searchMeta(
+      definition.name,
+      definition.variants?.[variant].members ?? definition.members,
+    ),
     ...listingOf(definition),
   };
 }

@@ -48,10 +48,12 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
    */
   variants?: { readonly [V in AbapSystemKind]: VariantToolDefinition<S> };
   /**
-   * The members it offers where no variant is stated — the values of its
-   * `object_type`, `target_type` or, for `HandlerSystem`, `action`: set
-   * only on a definition the deny list narrowed, so its search texts name
-   * only the members left.
+   * The members it offers where no variant is stated, or on every variant
+   * when it has no variants — the values a deny entry narrows (its
+   * `object_type`, `target_type`, `action` or `operation`; HandlerLock's
+   * `action` beside its `object_type`; HandlerGetData's modes `sql` and
+   * `table`): set only on a definition an access list narrowed, so its
+   * search texts name only the members left.
    */
   members?: readonly string[];
   /**
@@ -69,8 +71,8 @@ export interface VariantToolDefinition<S extends z.ZodObject = z.ZodObject> {
   readonly outputSchema?: z.ZodObject;
   /**
    * The members it offers there — the values of its `object_type`,
-   * `target_type` or, for `HandlerSystem`, `action`: its search texts name
-   * only these.
+   * `target_type`, `action` or `operation` (HandlerLock: its object types
+   * and its actions): its search texts name only these.
    */
   readonly members?: readonly string[];
   /** Whether a narrowed dispatching tool still offers an action on a member. */

@@ -76,13 +76,15 @@ tar -xOf <package>.tgz package/package.json | grep mcpName
 ```bash
 for entry in server.json server-compact.json server-ro.json server-compact-ro.json \
   server-http.json server-compact-http.json server-http-ro.json server-compact-http-ro.json \
-  server-sse.json server-compact-sse.json server-sse-ro.json server-compact-sse-ro.json; do
+  server-sse.json server-compact-sse.json server-sse-ro.json server-compact-sse-ro.json \
+  server-tiny.json server-tiny-ro.json server-tiny-http.json server-tiny-http-ro.json; do
   mcp-publisher validate "$entry"   # schema check only; it does not look at npm
 done
 mcp-publisher login github
 for entry in server.json server-compact.json server-ro.json server-compact-ro.json \
   server-http.json server-compact-http.json server-http-ro.json server-compact-http-ro.json \
-  server-sse.json server-compact-sse.json server-sse-ro.json server-compact-sse-ro.json; do
+  server-sse.json server-compact-sse.json server-sse-ro.json server-compact-sse-ro.json \
+  server-tiny.json server-tiny-ro.json server-tiny-http.json server-tiny-http-ro.json; do
   mcp-publisher publish "$entry"
 done
 ```

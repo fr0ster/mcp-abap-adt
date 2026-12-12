@@ -561,7 +561,7 @@ what the engine requires of its host (see [Requirements and limits](#requirement
 
 `mcp-abap-adt-tiny`, `-tiny-ro` (stdio), `-tiny-http` and `-tiny-http-ro` (Streamable HTTP) are built for
 working **through scripts**. The model is given only the script runs and the resources, and a script reaches
-the rest.
+the set's script-eligible tools (not the debugger or the background-run tools).
 
 - **The model's list is fixed.** On stdio: `DiscardResource`, `GetScriptRun`, `ListResources`, `ReadResource`,
   `RunScript`, `RunScripts`, `StopScript`, `WriteResource`, `WriteScript`. Streamable HTTP adds `SessionOpen` and

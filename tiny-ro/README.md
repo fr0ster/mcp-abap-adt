@@ -10,7 +10,7 @@ It is [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core)'s
 
 **The model's list is fixed:** `RunScript`, `RunScripts`, `StopScript`, `GetScriptRun`, `ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`. No `--allow-actions` or `--deny-actions` entry adds a tool to it or removes one from it.
 
-**Scripts reach the set:** the tools of [`mcp-abap-adt-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro) — the readonly tools (with system and search) and the background runs of the long reads; nothing that changes the system, so a script's write is refused. `--allow-actions`, `--deny-actions` and `--default-action` decide which of them a script may call, with the usual syntax and precedence.
+**Scripts reach the set:** the tools of [`mcp-abap-adt-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro) — its script-eligible tools: the readonly tools (with system and search), not the background-run tools; nothing that changes the system, so a script's write is refused. `--allow-actions`, `--deny-actions` and `--default-action` decide which of them a script may call, with the usual syntax and precedence.
 
 **No script-only list.** `--script-only-actions`, `MCP_SCRIPT_ONLY_ACTIONS` and a config file's `restrictions.script-only-actions` (an empty one included) stop the start: the model sees only the script and resource tools here.
 

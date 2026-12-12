@@ -596,9 +596,9 @@ function tinySetOf(
 }
 
 const TINY_REACH =
-  'the tools of mcp-abap-adt: readonly (with system and search), high, debug, background runs';
+  'the script-eligible tools of mcp-abap-adt: readonly (with system and search) and high — not the debugger or the background-run tools';
 const TINY_RO_REACH =
-  'the tools of mcp-abap-adt-ro: readonly (with system and search) and the background runs of the long reads; nothing that changes the system';
+  'the script-eligible tools of mcp-abap-adt-ro: readonly (with system and search), not the background-run tools; nothing that changes the system';
 const TINY_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
   ['Every tool of the set to the model', 'core'],
   ['The tiny binary that changes nothing', 'tiny-ro'],

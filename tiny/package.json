@@ -2,7 +2,7 @@
   "name": "@mcp-abap-adt/tiny",
   "mcpName": "io.github.fr0ster/mcp-abap-adt-tiny",
   "version": "26.5.14",
-  "description": "The tiny MCP server for SAP ABAP ADT over stdio, on premise (ECC, S/4HANA) and SAP BTP ABAP Cloud: the model sees only the script runs and the resources (RunScript, RunScripts, StopScript, GetScriptRun, ListResources, ReadResource, WriteResource, WriteScript, DiscardResource); its scripts reach every tool of mcp-abap-adt (reads, writes, runs, the debugger) under the access restrictions. One destination through the auth broker; connects over HTTP, RFC or SNC (RFC and SNC need the SAP NW RFC library at run time).",
+  "description": "The tiny MCP server for SAP ABAP ADT over stdio, on premise (ECC, S/4HANA) and SAP BTP ABAP Cloud: the model sees only the script runs and the resources (RunScript, RunScripts, StopScript, GetScriptRun, ListResources, ReadResource, WriteResource, WriteScript, DiscardResource); its scripts reach the script-eligible tools of mcp-abap-adt (reads, writes, runs; not the debugger or the background-run tools) under the access restrictions. One destination through the auth broker; connects over HTTP, RFC or SNC (RFC and SNC need the SAP NW RFC library at run time).",
   "license": "AGPL-3.0-only",
   "publishConfig": {
     "access": "public"

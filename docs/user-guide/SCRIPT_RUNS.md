@@ -326,6 +326,10 @@ tag in descriptions stays as the set decides it.
 - An empty list switches the hint off everywhere: YAML `[]`, and `none` on the CLI and in the environment
   (a blank value counts as not given).
 - Patterns name tools only. A value pattern (`HandlerGet.CLASS`) is refused at startup.
+- A server given a registry that registers its own tools (`handlersRegistry`, through the SDK's
+  `registerTool` or `tool`) applies the list at that registration too: a tool the list names gets
+  `readOnlyHint: true` beside the annotations its registry gave it. There the list only adds: a hint
+  the registry gave a tool the list does not name stays, and with no list nothing is added.
 - "Read-only" means the ABAP system only: a script of a `-ro` set may still write and discard resources
   (`WriteResource`, `DiscardResource`), the model's working space.
 - **Warning.** Adding a writing tool to the list drops the approval prompt in some clients and lets some clients

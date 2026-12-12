@@ -115,6 +115,7 @@ import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
   readOnlyHintAnnotations,
+  readOnlyHintOf,
   readOnlyHintOption,
   type ToolAnnotationsOption,
   type ToolPattern,
@@ -4384,15 +4385,19 @@ export abstract class BaseMcpServer extends McpServer {
             // a schema, annotations, the callback); a call holding anything
             // else is passed on as it came.
             const registration = registrationOf(registerArgs);
-            return withSearchMeta(
+            return withReadOnlyHint(
               registerArgs[0],
-              Reflect.apply(
-                register,
-                target,
-                registration === undefined
-                  ? registerArgs
-                  : wrapLast(described(registration)),
+              withSearchMeta(
+                registerArgs[0],
+                Reflect.apply(
+                  register,
+                  target,
+                  registration === undefined
+                    ? registerArgs
+                    : wrapLast(described(registration)),
+                ),
               ),
+              this.readOnlyHint,
             );
           };
           return registerTracked;
@@ -4544,6 +4549,45 @@ function withSearchMeta(name: unknown, registered: unknown): unknown {
         ? meta
         : {}),
       ...search,
+    },
+  });
+  return registered;
+}
+
+/**
+ * A registry's own registered tool under the server's read-only-hint `list`
+ * (`toolAnnotations.readOnlyHint`): a tool the list names gets
+ * `readOnlyHint: true` merged into the annotations it carries, in either
+ * registration form, once it is registered. No list (the default: each
+ * definition's own mark, which a raw registration does not have), a tool
+ * the list does not name, or a registration that answered no updatable tool
+ * is left as the registry registered it.
+ */
+function withReadOnlyHint(
+  name: unknown,
+  registered: unknown,
+  list: readonly ToolPattern[] | undefined,
+): unknown {
+  if (
+    list === undefined ||
+    typeof name !== 'string' ||
+    !readOnlyHintOf({ name }, list) ||
+    typeof registered !== 'object' ||
+    registered === null ||
+    !('update' in registered)
+  ) {
+    return registered;
+  }
+  const update = registered.update;
+  if (typeof update !== 'function') return registered;
+  const given =
+    'annotations' in registered ? registered.annotations : undefined;
+  update.call(registered, {
+    annotations: {
+      ...(typeof given === 'object' && given !== null && !Array.isArray(given)
+        ? given
+        : {}),
+      readOnlyHint: true,
     },
   });
   return registered;

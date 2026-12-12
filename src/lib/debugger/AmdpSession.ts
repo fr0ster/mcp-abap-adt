@@ -160,12 +160,17 @@ interface OnceAmdp {
   /** The stop request was answered ok. */
   stopped: boolean;
   /**
-   * A run's session: the debuggees an event read answered at a break and no
-   * step or delete has moved since — the cleanup deletes each before the stop.
+   * The ledger of the debuggees at a break: each with the place, in the
+   * order the events arrived, of the break that holds it. Written by every
+   * event read's answer as it arrives; a step or a delete SAP accepted
+   * takes a debuggee out unless a break of it arrived after the request
+   * was sent. A run's cleanup deletes what is in it.
    */
-  suspended: Set<string>;
-  /** Counts the breaks its event reads answered: tells a break that came while a step was being answered. */
-  breaks: number;
+  suspended: Map<string, number>;
+  /** Counts the events its reads answered. */
+  arrived: number;
+  /** The event reads sent and not yet answered, each settled once the ledger read its answer. */
+  reads: Set<Promise<void>>;
 }
 
 const bodyOf = (a: IAdtResponse<string | void>): string =>
@@ -985,8 +990,9 @@ export class AmdpSession<O = HandlerContext> {
         mainId,
         hanaSession,
         stopped: false,
-        suspended: new Set(),
-        breaks: 0,
+        suspended: new Map(),
+        arrived: 0,
+        reads: new Set(),
       };
       return {
         value: { mainId, hanaSession },
@@ -1002,7 +1008,29 @@ export class AmdpSession<O = HandlerContext> {
   async getEventsOnce(): Promise<DebugView<AmdpEvent[]>> {
     const once = await this.mutate(async () => this.requireOnce());
     try {
-      const answer = await once.onEvents.getEvents(once.mainId);
+      const sent = once.onEvents.getEvents(once.mainId);
+      // The ledger reads the answer first, in arrival order, whoever waits.
+      const read: Promise<void> = sent.then(
+        (answer) => {
+          once.reads.delete(read);
+          if (!answer.ok) return;
+          for (const event of readAmdpEvents(bodyOf(answer))) {
+            if (!event.debuggeeId) continue;
+            once.arrived += 1;
+            // A break holds its debuggee; any other event of a debuggee
+            // says it moved on or ended.
+            if (event.kind === 'ON_BREAK')
+              once.suspended.set(event.debuggeeId, once.arrived);
+            else once.suspended.delete(event.debuggeeId);
+          }
+        },
+        () => {
+          once.reads.delete(read);
+        },
+      );
+      once.reads.add(read);
+      await read;
+      const answer = await sent;
       if (!answer.ok)
         throw failedAt(
           new DebugRequestError(messageOf(answer)),
@@ -1010,17 +1038,7 @@ export class AmdpSession<O = HandlerContext> {
           'read events',
         );
       const raw = bodyOf(answer);
-      const events = readAmdpEvents(raw);
-      // A break holds its debuggee; any other event of a debuggee says it
-      // moved on or ended.
-      for (const event of events) {
-        if (!event.debuggeeId) continue;
-        if (event.kind === 'ON_BREAK') {
-          once.breaks += 1;
-          once.suspended.add(event.debuggeeId);
-        } else once.suspended.delete(event.debuggeeId);
-      }
-      return { value: events, raw };
+      return { value: readAmdpEvents(raw), raw };
     } finally {
       this.notify();
     }
@@ -1062,18 +1080,8 @@ export class AmdpSession<O = HandlerContext> {
     debuggeeId: string,
     step: 'over' | 'continue',
   ): Promise<DebugView<{ requestId: string }>> {
-    let breaksBefore = 0;
-    return this.command(
-      'step',
-      (once) => {
-        breaksBefore = once.breaks;
-        return once.onCommands.step(once.mainId, debuggeeId, step);
-      },
-      // Moving, and the next break names it again — unless a break already
-      // arrived while the step was answered: then it stands there.
-      (once) => {
-        if (once.breaks === breaksBefore) once.suspended.delete(debuggeeId);
-      },
+    return this.moved('step', debuggeeId, (once) =>
+      once.onCommands.step(once.mainId, debuggeeId, step),
     );
   }
 
@@ -1081,10 +1089,32 @@ export class AmdpSession<O = HandlerContext> {
   deleteDebuggeeOnce(
     debuggeeId: string,
   ): Promise<DebugView<{ requestId: string }>> {
+    return this.moved('delete debuggee', debuggeeId, (once) =>
+      once.onCommands.deleteDebuggee(once.mainId, debuggeeId),
+    );
+  }
+
+  /**
+   * A command that moves `debuggeeId` off its break (a step, a delete): once
+   * SAP accepted it the debuggee leaves the ledger — unless a break of that
+   * debuggee arrived after the request was sent, which holds it again.
+   */
+  private moved(
+    step: string,
+    debuggeeId: string,
+    send: (once: OnceAmdp) => Promise<IAdtResponse<IAdtWireResponse>>,
+  ): Promise<DebugView<{ requestId: string }>> {
+    let sentAt = 0;
     return this.command(
-      'delete debuggee',
-      (once) => once.onCommands.deleteDebuggee(once.mainId, debuggeeId),
-      (once) => once.suspended.delete(debuggeeId),
+      step,
+      (once) => {
+        sentAt = once.arrived;
+        return send(once);
+      },
+      (once) => {
+        if ((once.suspended.get(debuggeeId) ?? 0) <= sentAt)
+          once.suspended.delete(debuggeeId);
+      },
     );
   }
 
@@ -1173,23 +1203,21 @@ export class AmdpSession<O = HandlerContext> {
         // A run's session: a debuggee left at a break is deleted first — a
         // stop alone leaves it held. A delete that fails is answered; the
         // stop is sent all the same: the session is ending.
-        if (this.runOwned) {
-          for (const debuggeeId of [...once.suspended]) {
-            const deleted = await once.onCommands
-              .deleteDebuggee(once.mainId, debuggeeId)
-              .catch(asFailure);
-            if (deleted.ok) once.suspended.delete(debuggeeId);
-            else
-              failures.push(
-                failedEntry(deleted, `delete debuggee ${debuggeeId}`),
-              );
-          }
-        }
+        const refused = new Set<string>();
+        if (this.runOwned) await this.deleteSuspended(once, failures, refused);
         const stopped = await once.onCommands
           .stop(once.mainId)
           .catch(asFailure);
-        if (stopped.ok) once.stopped = true;
-        else if (spentBy(stopped.getError())) {
+        if (stopped.ok) {
+          once.stopped = true;
+          // A run's session: the stop answers the event reads still open; a
+          // break one of them carries came too late for the deletes above —
+          // it is deleted now, and what SAP refuses is a failure.
+          if (this.runOwned) {
+            await Promise.all([...once.reads]);
+            await this.deleteSuspended(once, failures, refused);
+          }
+        } else if (spentBy(stopped.getError())) {
           // The commands connection spent: the AMDP debug session went with
           // its SAP session. Both connections are dropped without a request.
           this.once = undefined;
@@ -1203,6 +1231,28 @@ export class AmdpSession<O = HandlerContext> {
       this.retiredOnce.add(once.commands);
     }
     await this.closeRetiredOnce(failures);
+  }
+
+  /**
+   * A run's session: every debuggee in the ledger deleted, but those a
+   * delete already failed for (`refused`); a delete that fails is answered.
+   */
+  private async deleteSuspended(
+    once: OnceAmdp,
+    failures: DebugFailure[],
+    refused: Set<string>,
+  ): Promise<void> {
+    for (const debuggeeId of [...once.suspended.keys()]) {
+      if (refused.has(debuggeeId)) continue;
+      const deleted = await once.onCommands
+        .deleteDebuggee(once.mainId, debuggeeId)
+        .catch(asFailure);
+      if (deleted.ok) once.suspended.delete(debuggeeId);
+      else {
+        refused.add(debuggeeId);
+        failures.push(failedEntry(deleted, `delete debuggee ${debuggeeId}`));
+      }
+    }
   }
 
   /** The one-request sessions' retired connections, each closed; a close that throws is kept. */

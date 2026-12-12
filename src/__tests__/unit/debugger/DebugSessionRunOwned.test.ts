@@ -59,24 +59,33 @@ async function listened(world: World, abap: DebugSession<string>) {
 }
 
 describe("a run's debug session after a compact end", () => {
-  it('holds nothing, opens afresh, and its next stop stops the listener the end left', async () => {
+  it('holds nothing and opens afresh; the listener went with the end, so the next stop stops none and deletes the breakpoints by id', async () => {
     const { world, abap } = session(true);
     await abap.setBreakpointsOnce({}, BP);
     await listened(world, abap);
     await abap.endOnce();
     assert.equal(abap.holdsState(), false);
     assert.equal(abap.currentIdentity(), undefined);
-    assert.equal(count(world.calls, 'stopListener'), 0);
     // A fresh session: an identity fixed again, nothing owed by it.
     await abap.checkListenerOnce({});
     assert.equal(abap.holdsState(), true);
     assert.deepEqual(await abap.stop(), []);
-    assert.equal(count(world.calls, 'stopListener'), 1);
+    assert.equal(count(world.calls, 'stopListener'), 0);
+    assert.deepEqual(deletes(world), ['deleteBreakpoint:ID1']);
     assert.equal(abap.holdsState(), false);
     assert.equal(world.closed.length, world.opened.length);
-    // Done once: a later stop has nothing to stop.
+    // Done once.
+    await abap.stop();
+    assert.equal(deletes(world).length, 1);
+  });
+
+  it('a live run session whose listen SAP accepted holds the listener: its stop stops it', async () => {
+    const { world, abap } = session(true);
+    await abap.setBreakpointsOnce({}, BP);
+    await listened(world, abap);
     await abap.stop();
     assert.equal(count(world.calls, 'stopListener'), 1);
+    assert.deepEqual(deletes(world), []);
   });
 
   it('breakpoints alone, never a listen: the next stop deletes them by id and stops no listener', async () => {
@@ -141,38 +150,14 @@ describe("a run's debug session after a compact end", () => {
     assert.deepEqual(deletes(world), ['deleteBreakpoint:ID1']);
   });
 
-  it("SAP's final refusal of the left listener's stop is a note naming the breakpoints that stay, never a failure", async () => {
+  it('a breakpoint the script deleted itself after the end is not deleted again', async () => {
     const { world, abap } = session(true);
     await abap.setBreakpointsOnce({}, BP);
-    await listened(world, abap);
     await abap.endOnce();
-    world.override.stopListener = async () => NOT_AUTHORIZED();
-    const notes = await abap.stop();
-    assert.equal(notes.length, 1);
-    assert.ok(
-      describeFailures(notes).includes(
-        'the breakpoints placed stay on the system: ID1 (statement WRITE)',
-      ),
-    );
-    assert.equal(abap.holdsState(), false);
-    // Final: not asked again.
-    world.override.stopListener = async () => {
-      throw new Error('asked again');
-    };
-    assert.deepEqual(await abap.stop(), []);
-  });
-
-  it('any other failure of that stop is kept for the next stop', async () => {
-    const { world, abap } = session(true);
-    await listened(world, abap);
+    await abap.deleteBreakpointOnce({}, 'ID1');
     await abap.endOnce();
-    world.override.stopListener = async () => refusedResponse('listener busy');
-    await assertRejects(abap.stop(), DebugCleanupError);
-    assert.equal(abap.holdsState(), true);
-    delete world.override.stopListener;
     await abap.stop();
-    assert.equal(count(world.calls, 'stopListener'), 1);
-    assert.equal(abap.holdsState(), false);
+    assert.deepEqual(deletes(world), ['deleteBreakpoint:ID1']);
   });
 
   it('a delete by id that fails is kept for the next stop', async () => {
@@ -277,12 +262,27 @@ describe('a one-request listen SAP refuses', () => {
     assert.deepEqual(deletes(world), ['deleteBreakpoint:ID1']);
   });
 
-  it('a listen that failed otherwise leaves the system unknown: the stopListener stays owed', async () => {
+  it("a listen that failed otherwise leaves the system unknown: the model's stop still sends the stopListener, a run's — which never saw SAP accept a listen — does not", async () => {
+    const model = session(false);
+    model.world.override.listen = async () => refusedResponse('500 short dump');
+    await assertRejects(model.abap.listenOnce({}, 5, 'refuse'), Error);
+    await model.abap.stop();
+    assert.equal(count(model.world.calls, 'stopListener'), 1);
+    const run = session(true);
+    run.world.override.listen = async () => refusedResponse('500 short dump');
+    await assertRejects(run.abap.listenOnce({}, 5, 'refuse'), Error);
+    await run.abap.stop();
+    assert.equal(count(run.world.calls, 'stopListener'), 0);
+  });
+
+  it('a listen that threw before SAP answered sets nothing for a run', async () => {
     const { world, abap } = session(true);
-    world.override.listen = async () => refusedResponse('500 short dump');
+    world.override.listen = async () => {
+      throw new Error('never sent');
+    };
     await assertRejects(abap.listenOnce({}, 5, 'refuse'), Error);
     await abap.stop();
-    assert.equal(count(world.calls, 'stopListener'), 1);
+    assert.equal(count(world.calls, 'stopListener'), 0);
   });
 
   it("a run's stop while the listen is unanswered waits for its answer, and a 409 owes nothing", async () => {

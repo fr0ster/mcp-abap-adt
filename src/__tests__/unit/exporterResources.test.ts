@@ -304,11 +304,9 @@ describe('getHandlerEntries with a resource store', () => {
       await call('WriteScript', { script: 'return args.n * 2' }),
     );
     assert.equal(saved.kind, 'script');
-    assert.equal(saved.mime_type, 'text/javascript');
-    assert.equal(
-      documentOf(await call('ReadResource', { uri: saved.uri })).text,
-      'return args.n * 2',
-    );
+    const read = documentOf(await call('ReadResource', { uri: saved.uri }));
+    assert.equal(read.mime_type, 'text/javascript');
+    assert.equal(read.text, 'return args.n * 2');
     const child = await started(s, () =>
       call('RunScript', {
         wait: false,

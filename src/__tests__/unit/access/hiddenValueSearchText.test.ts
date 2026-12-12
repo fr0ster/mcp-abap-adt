@@ -192,14 +192,14 @@ const CASES: readonly HiddenCase[] = [
         'status',
       ],
       semantic:
-        "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs and list the modified objects.",
+        "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs and the modified objects.",
     },
     entries: ['HandlerAbapGitGet.error_log'],
     label: 'HandlerAbapGitGet.error_log denied',
     absent: ['error log'],
     phrases: ['run logs'],
     semantic:
-      "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks and list the modified objects.",
+      "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks and the modified objects.",
   },
   {
     tool: 'HandlerBatch',
@@ -278,7 +278,7 @@ const CASES: readonly HiddenCase[] = [
         'stop debugging',
       ],
       semantic:
-        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, or end it.',
+        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, or end it.',
     },
     entries: [
       'HandlerDebugSession.listen',
@@ -289,7 +289,7 @@ const CASES: readonly HiddenCase[] = [
     absent: ['start debugging', 'listen', 'attach'],
     phrases: ['start it'],
     semantic:
-      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, wait for its debuggee, set the debugger settings, or end it.',
+      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, or end it.',
   },
   {
     tool: 'HandlerDebugSession',
@@ -304,7 +304,7 @@ const CASES: readonly HiddenCase[] = [
         'stop debugging',
       ],
       semantic:
-        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, or end it.',
+        'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, or end it.',
     },
     // `start debugging` is attach's and start's too: it stays.
     entries: ['HandlerDebugSession.listen'],
@@ -312,7 +312,7 @@ const CASES: readonly HiddenCase[] = [
     absent: ['listen'],
     phrases: [],
     semantic:
-      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, or end it.',
+      'A debug session of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, cancel an AMDP debuggee, or end it.',
   },
   {
     tool: 'HandlerDebugStep',
@@ -326,13 +326,15 @@ const CASES: readonly HiddenCase[] = [
         'run to line',
         'debugger',
       ],
-      semantic: 'Step through the program stopped in the debugger.',
+      semantic:
+        'In the program stopped in the debugger: step through it or select a stack frame.',
     },
     entries: ['HandlerDebugStep.stepOver'],
     label: 'HandlerDebugStep.stepOver denied',
     absent: ['step over'],
     phrases: [],
-    semantic: 'Step through the program stopped in the debugger.',
+    semantic:
+      'In the program stopped in the debugger: step through it or select a stack frame.',
   },
   {
     tool: 'HandlerDebugBreakpoints',
@@ -516,8 +518,8 @@ function valuesOf(tool: string): readonly string[] {
   return [...values];
 }
 
-describe('a value with no words of its own', () => {
-  it('names the four edge values by their own phrases, leaving no sentence empty', () => {
+describe('a value with a phrase of its own', () => {
+  it('names the four values once without words by their own phrases, leaving no sentence empty', () => {
     const empty: string[] = [];
     for (const tool of new Set(CASES.map((c) => c.tool))) {
       for (const value of valuesOf(tool)) {
@@ -528,7 +530,7 @@ describe('a value with no words of its own', () => {
     }
     assert.deepEqual(empty, []);
     const phrases: Record<string, string> = {
-      'HandlerAbapGitGet.modified_objects': 'list the modified objects',
+      'HandlerAbapGitGet.modified_objects': 'the modified objects',
       'HandlerDebugMaintain.getMemorySizes': 'show the memory sizes',
       'HandlerDebugMaintain.createMemorySnapshot': 'take a memory snapshot',
       'HandlerDebugMaintain.getDataPreview': "preview a variable's data",
@@ -540,5 +542,94 @@ describe('a value with no words of its own', () => {
       assert.ok(text, entry);
       assert.ok(text.semantic.includes(phrase), `${entry}: ${phrase}`);
     }
+  });
+});
+
+describe('a tool narrowed to one operation promises only that operation', () => {
+  it('HandlerDebugStep with only setStackPosition offered does not promise stepping', () => {
+    const text = toolSearchText('HandlerDebugStep', ['setStackPosition']);
+    assert.ok(text);
+    assert.equal(text.keywords.includes('step'), false);
+    assert.equal(text.semantic.includes('step'), false);
+    assert.equal(
+      text.semantic,
+      'In the program stopped in the debugger: select a stack frame.',
+    );
+  });
+
+  it('HandlerDebugStep with a step operation offered keeps "step"', () => {
+    const text = toolSearchText('HandlerDebugStep', ['stepReturn']);
+    assert.ok(text);
+    assert.ok(text.keywords.includes('step'));
+    assert.equal(
+      text.semantic,
+      'In the program stopped in the debugger: step through it.',
+    );
+  });
+
+  it('HandlerDebugSession with only deleteDebuggee offered cancels an AMDP debuggee and does not end the session', () => {
+    const text = toolSearchText('HandlerDebugSession', ['deleteDebuggee']);
+    assert.ok(text);
+    assert.equal(text.semantic.includes('end it'), false);
+    assert.equal(text.keywords.includes('stop debugging'), false);
+    assert.equal(
+      text.semantic,
+      'A debug session of an ABAP program or AMDP method: cancel an AMDP debuggee.',
+    );
+  });
+
+  it('HandlerDebugSession with a session-ending operation offered keeps "end it"', () => {
+    const text = toolSearchText('HandlerDebugSession', ['end']);
+    assert.ok(text);
+    assert.ok(text.semantic.includes('end it'));
+    assert.equal(text.semantic.includes('cancel an AMDP debuggee'), false);
+  });
+
+  it('HandlerUpdatePartial with CLASS hidden drops "large class" and keeps "large program"', () => {
+    const text = toolSearchText('HandlerUpdatePartial', [
+      'INTERFACE',
+      'PROGRAM',
+      'INCLUDE',
+      'FUNCTION_GROUP',
+      'FUNCTION_MODULE',
+    ]);
+    assert.ok(text);
+    assert.equal(text.keywords.includes('large class'), false);
+    assert.ok(text.keywords.includes('large program'));
+    assert.equal(text.semantic.includes('class'), false);
+  });
+
+  it('HandlerUpdatePartial with CLASS offered keeps "large class"', () => {
+    const text = toolSearchText('HandlerUpdatePartial', ['CLASS']);
+    assert.ok(text);
+    assert.ok(text.keywords.includes('large class'));
+    assert.equal(text.keywords.includes('large program'), false);
+  });
+});
+
+describe('HandlerAbapGit on ABAP cloud', () => {
+  it('lists branch info and no switch branch: the words follow the cloud set', () => {
+    const { keywords, semantic } = searchOf(
+      definitionOf(compact(), 'HandlerAbapGit'),
+      'cloud',
+    );
+    assert.equal(keywords.includes('switch branch'), false);
+    assert.equal(semantic.includes('switch branches'), false);
+    assert.equal(keywords.includes('import'), true);
+    assert.equal(
+      semantic,
+      'Change abapGit repositories: link, unlink, pull from the remote, push to the remote, and read the branch info.',
+    );
+  });
+
+  it('with push denied too, push, commit, export and its phrase leave', () => {
+    const { keywords, semantic } = searchOf(
+      definitionOf(compact('HandlerAbapGit.push'), 'HandlerAbapGit'),
+      'cloud',
+    );
+    for (const word of ['push', 'commit', 'export', 'switch branch']) {
+      assert.equal(keywords.includes(word), false, word);
+    }
+    assert.equal(semantic.includes('push to the remote'), false);
   });
 });

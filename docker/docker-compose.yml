@@ -78,6 +78,18 @@ services:
     build: { <<: *build, args: { VARIANT: compact-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
     image: mcp-abap-adt/compact-ro
 
+  tiny:
+    <<: *stdio
+    profiles: ["tiny"]
+    build: { <<: *build, args: { VARIANT: tiny, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
+    image: mcp-abap-adt/tiny
+
+  tiny-ro:
+    <<: *stdio
+    profiles: ["tiny-ro"]
+    build: { <<: *build, args: { VARIANT: tiny-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
+    image: mcp-abap-adt/tiny-ro
+
   http:
     <<: *http
     profiles: ["http"]
@@ -101,6 +113,18 @@ services:
     profiles: ["compact-http-ro"]
     build: { <<: *build, args: { VARIANT: compact-http-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
     image: mcp-abap-adt/compact-http-ro
+
+  tiny-http:
+    <<: *http
+    profiles: ["tiny-http"]
+    build: { <<: *build, args: { VARIANT: tiny-http, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
+    image: mcp-abap-adt/tiny-http
+
+  tiny-http-ro:
+    <<: *http
+    profiles: ["tiny-http-ro"]
+    build: { <<: *build, args: { VARIANT: tiny-http-ro, MCP_ABAP_ADT_VERSION: "${MCP_ABAP_ADT_VERSION:-latest}" } }
+    image: mcp-abap-adt/tiny-http-ro
 
   sse:
     <<: *sse

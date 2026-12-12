@@ -13,7 +13,11 @@
 // HEALTHCHECK passes; a tools/list and a tools/call with x-sap-* basic
 // credentials answer, and the call reaches an ADT stand-in
 // (scripts/ci/adt-stand-in.mjs) with exactly that credential. A -ro image
-// lists no write tool, and its write sibling does (the rule bites).
+// lists no write tool, and its write sibling does (the rule bites). A tiny
+// image lists exactly its model's tools (TINY_MODEL), and on Streamable HTTP
+// its call is a long session: SessionOpen, RunScripts in it with the returned
+// state_handle — one script that searches through the stand-in, its item
+// finished with the script's result — and SessionClose answering closed: true.
 //
 // Images are tagged mcp-abap-adt-test/<variant>:<tag> (tag `check` unless
 // given) and removed at the end unless --keep-images; every container and the
@@ -43,7 +47,33 @@ const VARIANTS = {
   'compact-sse': { dir: 'compact-sse', transport: 'sse' },
   'sse-ro': { dir: 'sse-ro', transport: 'sse' },
   'compact-sse-ro': { dir: 'compact-sse-ro', transport: 'sse' },
+  tiny: { dir: 'tiny', transport: 'stdio' },
+  'tiny-ro': { dir: 'tiny-ro', transport: 'stdio' },
+  'tiny-http': { dir: 'tiny-http', transport: 'http' },
+  'tiny-http-ro': { dir: 'tiny-http-ro', transport: 'http' },
 };
+
+/**
+ * What the model of a tiny image sees, by transport: lib's model ceiling
+ * (SCRIPT_MODEL_CEILING) as the core sets serve it — the script runs and the
+ * resources —, on Streamable HTTP with the long session (SCRIPT_MODEL_CEILING_HTTP).
+ */
+const TINY_MODEL_STDIO = [
+  'DiscardResource',
+  'GetScriptRun',
+  'ListResources',
+  'ReadResource',
+  'RunScript',
+  'RunScripts',
+  'StopScript',
+  'WriteResource',
+  'WriteScript',
+];
+const TINY_MODEL = {
+  stdio: TINY_MODEL_STDIO,
+  http: [...TINY_MODEL_STDIO, 'SessionClose', 'SessionOpen'].sort(),
+};
+const isTiny = (variant) => variant.startsWith('tiny');
 
 // ---- arguments ----
 let tarballs;
@@ -227,6 +257,18 @@ function checkToolList(variant, names) {
     names.length > 0,
     `${names.length} tools`,
   );
+  if (isTiny(variant)) {
+    const expected = TINY_MODEL[VARIANTS[variant].transport];
+    const listed = [...names].sort();
+    check(
+      variant,
+      "lists exactly the tiny model's tools",
+      listed.length === expected.length &&
+        listed.every((name, at) => name === expected[at]),
+      listed.join(' '),
+    );
+    return;
+  }
   const writes = names.filter(isWriteTool);
   if (variant.endsWith('-ro'))
     check(
@@ -392,6 +434,99 @@ function publishedPort(name, port) {
   return Number(line.slice(line.lastIndexOf(':') + 1));
 }
 
+/**
+ * A tools/call answer of the server under check: MCP's result, whose first
+ * content item carries the tool's JSON document as its `text`. The server's
+ * own answer, not SAP's: what it holds is read as a document by its fields.
+ *
+ * @typedef {{
+ *   result?: { isError?: boolean, content?: Array<{ type: string, text?: string }> },
+ *   error?: unknown,
+ * }} ToolCallAnswer
+ */
+
+/**
+ * The JSON document a tool's answer carries as its first text.
+ *
+ * @param {ToolCallAnswer | undefined} message
+ */
+function answerDocument(message) {
+  const text = message?.result?.content?.[0]?.text;
+  return typeof text === 'string' ? JSON.parse(text) : undefined;
+}
+
+/** The script a tiny image's RunScripts runs: a search through the stand-in. */
+const TINY_SCRIPT = `const answer = await mcp.call('SearchObject', { object_name: 'ZIMAGE_CHECK*' });
+return answer.isError ? 'refused' : 'searched';`;
+const TINY_RESULT = 'searched';
+
+/**
+ * A tiny Streamable HTTP image's call: SessionOpen, RunScripts with the
+ * returned state_handle, SessionClose. Answers RunScripts' message.
+ */
+async function tinySessionCall(variant, post) {
+  const opened = await rpcAnswer(
+    await post({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'SessionOpen', arguments: {} },
+    }),
+    3,
+  );
+  const handle = answerDocument(opened)?.state_handle;
+  check(
+    variant,
+    'SessionOpen answers a state_handle',
+    opened?.result?.isError !== true && typeof handle === 'string',
+    opened?.error ? JSON.stringify(opened.error) : undefined,
+  );
+  if (typeof handle !== 'string') return opened;
+  const res = await post({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'tools/call',
+    params: {
+      name: 'RunScripts',
+      arguments: { runs: [{ script: TINY_SCRIPT }], state_handle: handle },
+    },
+  });
+  check(
+    variant,
+    'RunScripts with x-sap-* answers 200',
+    res.status === 200,
+    `${res.status}`,
+  );
+  const runs = await rpcAnswer(res, 4);
+  const items = answerDocument(runs)?.runs;
+  const item =
+    Array.isArray(items) && items.length === 1 ? items[0] : undefined;
+  check(
+    variant,
+    `RunScripts' one item finished with ${JSON.stringify(TINY_RESULT)}`,
+    runs?.result?.isError !== true &&
+      item?.state === 'finished' &&
+      item?.result === TINY_RESULT,
+    JSON.stringify(items ?? runs?.error ?? runs?.result),
+  );
+  const closed = await rpcAnswer(
+    await post({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'tools/call',
+      params: { name: 'SessionClose', arguments: { state_handle: handle } },
+    }),
+    5,
+  );
+  check(
+    variant,
+    'SessionClose answers closed: true',
+    closed?.result?.isError !== true && answerDocument(closed)?.closed === true,
+    JSON.stringify(answerDocument(closed) ?? closed?.error),
+  );
+  return runs;
+}
+
 /** Streamable HTTP and SSE: health, the image's HEALTHCHECK, tools/list and a call against the stand-in. */
 async function checkListener(variant, image, transport) {
   if (!networkMade) {
@@ -488,14 +623,18 @@ async function checkListener(variant, image, transport) {
         signal: AbortSignal.timeout(60_000),
       });
     list = await rpcAnswer(await post(toolsList), 2);
-    const res = await post(callOf(variant));
-    check(
-      variant,
-      'tools/call with x-sap-* answers 200',
-      res.status === 200,
-      `${res.status}`,
-    );
-    call = await rpcAnswer(res, 3);
+    if (isTiny(variant)) {
+      call = await tinySessionCall(variant, post);
+    } else {
+      const res = await post(callOf(variant));
+      check(
+        variant,
+        'tools/call with x-sap-* answers 200',
+        res.status === 200,
+        `${res.status}`,
+      );
+      call = await rpcAnswer(res, 3);
+    }
   } else {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 120_000);
@@ -554,7 +693,7 @@ async function checkListener(variant, image, transport) {
   );
   check(
     variant,
-    `tools/call ${callOf(variant).params.name} answers`,
+    `tools/call ${isTiny(variant) ? 'RunScripts' : callOf(variant).params.name} answers`,
     call?.result !== undefined,
     call?.error ? JSON.stringify(call.error) : undefined,
   );

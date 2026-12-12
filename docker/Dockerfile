@@ -7,8 +7,9 @@
 # VARIANT is the package's name without its scope, and the image runs that
 # package's binary:
 #
-#   stdio (destinations, logins):  core (mcp-abap-adt), compact, core-ro (mcp-abap-adt-ro), compact-ro
-#   Streamable HTTP (x-sap-*):     http, compact-http, http-ro, compact-http-ro
+#   stdio (destinations, logins):  core (mcp-abap-adt), compact, core-ro (mcp-abap-adt-ro), compact-ro,
+#                                  tiny, tiny-ro
+#   Streamable HTTP (x-sap-*):     http, compact-http, http-ro, compact-http-ro, tiny-http, tiny-http-ro
 #   HTTP+SSE (x-sap-*):            sse, compact-sse, sse-ro, compact-sse-ro
 #
 # Only @mcp-abap-adt/<VARIANT> is installed, with what it depends on.
@@ -61,8 +62,8 @@ RUN set -eu; \
   case "$VARIANT" in \
     core) bin=mcp-abap-adt ;; \
     core-ro) bin=mcp-abap-adt-ro ;; \
-    compact|compact-ro|http|http-ro|sse|sse-ro|compact-http|compact-http-ro|compact-sse|compact-sse-ro) bin="mcp-abap-adt-$VARIANT" ;; \
-    *) echo "VARIANT=$VARIANT is not a server variant: core, compact, core-ro, compact-ro, http, compact-http, http-ro, compact-http-ro, sse, compact-sse, sse-ro, compact-sse-ro" >&2; exit 1 ;; \
+    compact|compact-ro|http|http-ro|sse|sse-ro|compact-http|compact-http-ro|compact-sse|compact-sse-ro|tiny|tiny-ro|tiny-http|tiny-http-ro) bin="mcp-abap-adt-$VARIANT" ;; \
+    *) echo "VARIANT=$VARIANT is not a server variant: core, compact, core-ro, compact-ro, tiny, tiny-ro, http, compact-http, http-ro, compact-http-ro, tiny-http, tiny-http-ro, sse, compact-sse, sse-ro, compact-sse-ro" >&2; exit 1 ;; \
   esac; \
   npm init -y > /dev/null; \
   case "$PACKAGE_SOURCE" in \
@@ -141,6 +142,12 @@ ENTRYPOINT ["mcp-abap-adt-ro"]
 FROM stdio AS compact-ro
 ENTRYPOINT ["mcp-abap-adt-compact-ro"]
 
+FROM stdio AS tiny
+ENTRYPOINT ["mcp-abap-adt-tiny"]
+
+FROM stdio AS tiny-ro
+ENTRYPOINT ["mcp-abap-adt-tiny-ro"]
+
 FROM streamable-http AS http
 ENTRYPOINT ["mcp-abap-adt-http"]
 
@@ -152,6 +159,12 @@ ENTRYPOINT ["mcp-abap-adt-http-ro"]
 
 FROM streamable-http AS compact-http-ro
 ENTRYPOINT ["mcp-abap-adt-compact-http-ro"]
+
+FROM streamable-http AS tiny-http
+ENTRYPOINT ["mcp-abap-adt-tiny-http"]
+
+FROM streamable-http AS tiny-http-ro
+ENTRYPOINT ["mcp-abap-adt-tiny-http-ro"]
 
 FROM sse-listener AS sse
 ENTRYPOINT ["mcp-abap-adt-sse"]

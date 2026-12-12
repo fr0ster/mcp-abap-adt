@@ -3280,6 +3280,9 @@
           "members": ["getVariables", "getChildVariables"],
           "text": "show its variables"
         },
+        { "member": "getMemorySizes", "text": "show the memory sizes" },
+        { "member": "createMemorySnapshot", "text": "take a memory snapshot" },
+        { "member": "getDataPreview", "text": "preview a variable's data" },
         { "member": "setVariableValue", "text": "change a variable" }
       ],
       "join": "or",
@@ -5322,7 +5325,8 @@
         { "member": "staging", "text": "staging" },
         { "member": "file", "text": "files" },
         { "member": "checks", "text": "checks" },
-        { "member": "error_log", "text": "run logs" }
+        { "member": "error_log", "text": "run logs" },
+        { "member": "modified_objects", "text": "list the modified objects" }
       ],
       "join": "and",
       "after": "."

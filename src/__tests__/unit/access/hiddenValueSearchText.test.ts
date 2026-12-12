@@ -192,14 +192,14 @@ const CASES: readonly HiddenCase[] = [
         'status',
       ],
       semantic:
-        "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks and run logs.",
+        "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs and list the modified objects.",
     },
     entries: ['HandlerAbapGitGet.error_log'],
     label: 'HandlerAbapGitGet.error_log denied',
     absent: ['error log'],
     phrases: ['run logs'],
     semantic:
-      "Read abapGit repositories: the linked list, a remote's branches, staging, files and checks.",
+      "Read abapGit repositories: the linked list, a remote's branches, staging, files, checks and list the modified objects.",
   },
   {
     tool: 'HandlerBatch',
@@ -370,14 +370,14 @@ const CASES: readonly HiddenCase[] = [
         'inspect',
       ],
       semantic:
-        'For the program stopped in the debugger: show the call stack, show its variables or change a variable.',
+        "For the program stopped in the debugger: show the call stack, show its variables, show the memory sizes, take a memory snapshot, preview a variable's data or change a variable.",
     },
     entries: ['HandlerDebugMaintain.setVariableValue'],
     label: 'HandlerDebugMaintain.setVariableValue denied',
     absent: ['change variable'],
     phrases: ['change a variable'],
     semantic:
-      'For the program stopped in the debugger: show the call stack or show its variables.',
+      "For the program stopped in the debugger: show the call stack, show its variables, show the memory sizes, take a memory snapshot or preview a variable's data.",
   },
   {
     tool: 'HandlerLock',
@@ -517,7 +517,7 @@ function valuesOf(tool: string): readonly string[] {
 }
 
 describe('a value with no words of its own', () => {
-  it('leaves a list sentence empty only on the edges pinned here', () => {
+  it('names the four edge values by their own phrases, leaving no sentence empty', () => {
     const empty: string[] = [];
     for (const tool of new Set(CASES.map((c) => c.tool))) {
       for (const value of valuesOf(tool)) {
@@ -526,11 +526,19 @@ describe('a value with no words of its own', () => {
         if (text.semantic.endsWith(': .')) empty.push(`${tool}.${value}`);
       }
     }
-    assert.deepEqual(empty, [
-      'HandlerAbapGitGet.modified_objects',
-      'HandlerDebugMaintain.getMemorySizes',
-      'HandlerDebugMaintain.createMemorySnapshot',
-      'HandlerDebugMaintain.getDataPreview',
-    ]);
+    assert.deepEqual(empty, []);
+    const phrases: Record<string, string> = {
+      'HandlerAbapGitGet.modified_objects': 'list the modified objects',
+      'HandlerDebugMaintain.getMemorySizes': 'show the memory sizes',
+      'HandlerDebugMaintain.createMemorySnapshot': 'take a memory snapshot',
+      'HandlerDebugMaintain.getDataPreview': "preview a variable's data",
+    };
+    for (const [entry, phrase] of Object.entries(phrases)) {
+      const [tool, value] = entry.split('.');
+      assert.ok(tool !== undefined && value !== undefined, entry);
+      const text = toolSearchText(tool, [value]);
+      assert.ok(text, entry);
+      assert.ok(text.semantic.includes(phrase), `${entry}: ${phrase}`);
+    }
   });
 });

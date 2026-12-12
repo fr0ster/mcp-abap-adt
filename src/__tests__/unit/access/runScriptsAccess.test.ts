@@ -187,6 +187,19 @@ for (const { base, alias, prefix, ownPrefix } of PAIRS) {
       });
     }
 
+    // An allow entry is an exact name: `allow: ${ownPrefix}` under
+    // `deny: ${base}` opens nothing — it is refused before any verdict, so
+    // only an exact `allow: ${alias}` opens the plural while the base is closed.
+    it(`allow ${ownPrefix} under deny ${base} is refused: allow names exactly`, () => {
+      assert.throws(
+        () => accessOf({ deny: [base], allow: [ownPrefix] }),
+        (error: unknown) =>
+          error instanceof ParameterRefusal &&
+          error.words ===
+            `Invalid allow entry "${ownPrefix}": allow entries require an exact tool or action name`,
+      );
+    });
+
     it(`script-only ${alias} is refused as script-only ${base} is`, () => {
       for (const name of [base, alias]) {
         assert.throws(

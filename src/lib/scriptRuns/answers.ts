@@ -151,7 +151,7 @@ type ItemDocument =
  * An item that failed outside its run — before it started, or its end not
  * read: `failed`, with the payload `return_error` answers for the throw.
  */
-function failedBeforeStart(error: unknown): ItemDocument {
+function failedOutsideRun(error: unknown): ItemDocument {
   return { state: 'failed', error: failureAnswerPayload(return_error(error)) };
 }
 
@@ -160,7 +160,7 @@ function refusedStart(refused: StartRefusal): ItemDocument {
   if (refused.refused === 'shutdown') {
     return { state: 'failed', error: failurePayload(shutdownRefusal()) };
   }
-  return failedBeforeStart(
+  return failedOutsideRun(
     new ServerRefusal('script_run_limit', scriptRunLimitWords(refused.limit)),
   );
 }
@@ -283,7 +283,7 @@ async function runItem(
   try {
     started = await port.startInCall(scope, script, args);
   } catch (error) {
-    return failedBeforeStart(error);
+    return failedOutsideRun(error);
   }
   if ('refused' in started) return refusedStart(started);
   // Its end read inside the item: a rejection answers this item alone, and
@@ -291,7 +291,7 @@ async function runItem(
   try {
     return endedDocument(await started.ended());
   } catch (error) {
-    return failedBeforeStart(error);
+    return failedOutsideRun(error);
   }
 }
 

@@ -16,7 +16,7 @@
 - Static types first; runtime checks only for data from outside the type system (tool arguments, config).
 - `RunScript` and the store contract `IScriptRuns` do not change.
 - `RunScripts` / `HandlerScriptRuns`: no place of the session's run limit, no record in the host store, no handle in the answer, invisible to `GetScriptRun` / `StopScript`.
-- The call's bound: `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script_runs.parallel` / lib option `scriptRunsParallel` on `ScriptRunOwnerOptions`; positive integer; default `16`; checked as `parallelCalls` is.
+- The call's bound: `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script-runs.parallel` / lib option `scriptRunsParallel` on `ScriptRunOwnerOptions`; positive integer; default `16`; checked as `parallelCalls` is.
 - Access: `RunScripts` takes `RunScript`'s verdict (`HandlerScriptRuns` takes `HandlerScriptRun`'s) unless its own name is listed exactly; an exact `deny: RunScripts` closes it alone, an exact `allow: RunScripts` opens it even while `RunScript` is closed; patterns reach both alike.
 - A long session is required on Streamable HTTP (`createsState: true`, as `RunScript`).
 - Cancellation over Streamable HTTP is out of scope (owner): stdio, SSE and the exporter path are wired and tested; on HTTP the SDK signal is not joined (a disconnect must not stop the call); the docs say only the host's shutdown stops a never-ending call there.

@@ -59,7 +59,7 @@ from `parallelCalls`, the tool calls in flight inside one script.
    (`mcp.call(…, { session: n })`), its own `parallelCalls` bound, its own cleanup and logoff at its end.
 4. **The call answers once every script has ended.**
 
-**The bound.** `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script_runs.parallel`, and a lib option
+**The bound.** `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script-runs.parallel`, and a lib option
 for embedders beside `parallelCalls` on the owner of script runs; a positive integer, default **16**. The tool's
 description states the bound in effect.
 

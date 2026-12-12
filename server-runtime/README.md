@@ -5,11 +5,15 @@ it yourself**: every server package depends on it and brings it with it — over
 [`@mcp-abap-adt/core`](https://www.npmjs.com/package/@mcp-abap-adt/core) (`mcp-abap-adt`),
 [`core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro),
 [`compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact),
-[`compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro); over Streamable HTTP
+[`compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro),
+[`tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny),
+[`tiny-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-ro); over Streamable HTTP
 [`@mcp-abap-adt/http`](https://www.npmjs.com/package/@mcp-abap-adt/http) (`mcp-abap-adt-http`),
 [`http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro),
 [`compact-http`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http),
-[`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro); over HTTP+SSE
+[`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro),
+[`tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http),
+[`tiny-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http-ro); over HTTP+SSE
 [`@mcp-abap-adt/sse`](https://www.npmjs.com/package/@mcp-abap-adt/sse) (`mcp-abap-adt-sse`),
 [`sse-ro`](https://www.npmjs.com/package/@mcp-abap-adt/sse-ro),
 [`compact-sse`](https://www.npmjs.com/package/@mcp-abap-adt/compact-sse),

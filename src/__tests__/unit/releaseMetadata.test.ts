@@ -228,15 +228,7 @@ describe('release metadata names the version npm will carry', () => {
   }
 
   // One Dockerfile builds every variant: a stage per package, named by its
-  // directory, that runs the package's own binary. The tiny packages have no
-  // stage yet: named here, and refused once the Dockerfile has theirs, so
-  // the change that adds the stages empties this list.
-  const WITHOUT_STAGE: readonly string[] = [
-    '@mcp-abap-adt/tiny',
-    '@mcp-abap-adt/tiny-ro',
-    '@mcp-abap-adt/tiny-http',
-    '@mcp-abap-adt/tiny-http-ro',
-  ];
+  // directory, that runs the package's own binary.
   it('docker/Dockerfile has a stage for each server package, running its binary', () => {
     const dockerfile = read('docker/Dockerfile');
     for (const [, manifest] of entries) {
@@ -247,7 +239,7 @@ describe('release metadata names the version npm will carry', () => {
           variant,
           stage: dockerfile.includes(`AS ${variant}\nENTRYPOINT ["${bin}"]\n`),
         },
-        { variant, stage: !WITHOUT_STAGE.includes(manifest.name) },
+        { variant, stage: true },
       );
     }
   });

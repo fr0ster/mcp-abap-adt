@@ -591,7 +591,9 @@ It names list counts, any explicit default action, the package-tree read when a 
 is configured, and the deny entries that match nothing in this binary. The script-only clause
 counts its entries, names those that match nothing and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
-ceiling (an embedder's, or a tiny binary's), adds `model ceiling <n>`.
+ceiling (an embedder's, or a tiny binary's), adds `model ceiling <n>`: the number of tools the
+model sees, the ceiling's tools this binary serves (9 for a stdio tiny binary, 11 on Streamable
+HTTP), not the size of the ceiling's name list.
 
 ## Script runs
 

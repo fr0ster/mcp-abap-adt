@@ -70,6 +70,18 @@ describe("a set's model ceiling, with no option given", () => {
     assert.deepEqual(namesOf(start.registry.getHandlerGroups()), RUN_TOOLS);
   });
 
+  it('the start line counts the ceiling’s tools the set serves: 9 on stdio, 11 on http', () => {
+    assert.equal(
+      restrictedStart(tinyToolSet, 'stdio', served, undefined, true).startLine,
+      '[MCP] Access restrictions: model ceiling 9',
+    );
+    assert.equal(
+      restrictedStart(tinyHttpToolSet, 'http', served, undefined, true)
+        .startLine,
+      '[MCP] Access restrictions: model ceiling 11',
+    );
+  });
+
   it('an explicit option wins over the set’s ceiling', () => {
     const ceiling = { modelCeiling: new Set(['GetClass']) };
     assert.deepEqual(

@@ -810,6 +810,19 @@ export interface RestrictedStart {
 }
 
 /**
+ * How many tools `groups` serve, by name: what the model sees of a ceiling,
+ * named on the start line (the ceiling's names that this set serves, not the
+ * ceiling's size).
+ */
+function servedToolCount(groups: readonly IHandlerGroup[]): number {
+  return new Set(
+    groups.flatMap((group) =>
+      group.getHandlers().map((entry) => entry.toolDefinition.name),
+    ),
+  ).size;
+}
+
+/**
  * The registry, the strategy and the start line of a launcher serving
  * `toolSet` on `transport` under `restrictions` (none: as without them).
  * `resourceTools`: the launcher serves the resource tools beside the set
@@ -850,7 +863,10 @@ export function restrictedStart(
     accessChecks: accessChecksFor(restrictions.lists),
     startLine: accessStartLine(restrictions, access.unmatched(groups), tree, {
       closedForEveryone: access.closedForEveryone(groups),
-      ceiling: options?.modelCeiling?.size,
+      ceiling:
+        options?.modelCeiling === undefined
+          ? undefined
+          : servedToolCount(access.forModel(groups)),
     }),
     abapGitRestrictions: {
       packages: (restrictions.lists.allowedPackages?.length ?? 0) > 0,

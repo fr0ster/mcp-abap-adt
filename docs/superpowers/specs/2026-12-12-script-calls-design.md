@@ -29,13 +29,18 @@ so both must be possible from a script. The guides task that follows describes w
 ## 2. The debugger in a script
 
 - **The debugger's tools become callable from scripts** (core: the debug session, step, breakpoints, variables,
-  stack and batch tools; compact: their Handler forms), under the usual allow / deny.
+  stack, watchpoint, memory and AMDP tools; compact: their Handler forms), under the usual allow / deny. A script
+  is the user automated, so it has the same debugger powers as the model (listening for another user, take-over,
+  the IDE ID as the tools resolve it); SAP's answers reach it as they are (owner, 2026-12-12). The debug batch
+  tools stay out of scripts: a script has no batch owner and calls the steps directly.
 - **A script's debug session belongs to its run**, not to the server instance. The model's debugging on the
   instance is unchanged. A run holds at most what one debugger user holds (one listener per SAP user — SAP's
   rule); a listener already held (an IDE, another run, the model) answers the script with SAP's own answer.
-- **Cleanup at the run's end, whatever the end** (finished, failed, stopped, the session's end, shutdown): stop
-  the listener, detach from or terminate the debuggee as the debugger's own end does, delete the breakpoints
-  the run set — the same steps the instance's cleanup takes for the model's session.
+- **Cleanup at the run's end** (finished, failed, stopped, a cancel, the session's end): stop the listener, detach
+  from or terminate the debuggee as the debugger's own end does, delete the breakpoints the run set — the same
+  steps the debugger's own stop takes for the model's session. **On the host's shutdown nothing extra is done**
+  (owner, 2026-12-12): as for the model's debugger and for locks, the process logs off everything at once and SAP
+  frees the listener; the run tree is still stopped and joined.
 - A typical script: key 1 opens the listener and sets breakpoints; key 2 runs the program; key 1 waits for the
   debuggee, steps, reads variables and the stack into a trace; the script writes the trace to a resource and
   returns its URI; cleanup closes the rest.
@@ -51,7 +56,8 @@ so both must be possible from a script. The guides task that follows describes w
 - Unit: depth 0 / 1 / 2 (allowed and refused with `script_nesting_depth`); `RunScript wait:false` refused in a
   script; a sub-run's access equals its parent's script view; cancel / session end / shutdown stop the whole
   tree, deepest first; the debugger tools listed in the script view; a run's debug session cleaned up on each end
-  (finished, failed, stopped, session end, shutdown) — listener stopped, breakpoints deleted; the model's debug
+  (finished, failed, stopped, cancel, session end) — listener stopped, breakpoints deleted; on shutdown no debugger
+  call beyond the logoffs; the model's debug
   session on the instance unaffected by a run's cleanup.
 - Live (on premise, test user): a script sets a breakpoint, runs a program on another key, catches the debuggee,
   reads a variable and the stack into a trace resource, ends; afterwards no listener and no breakpoint of the

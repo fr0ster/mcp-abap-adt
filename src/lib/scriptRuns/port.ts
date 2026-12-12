@@ -88,11 +88,16 @@ export interface ScriptRunBatchTools {
   /**
    * The call's scope (the owner's `openCall` under the call's session key
    * and instance); refused `{ refused: 'shutdown' }` once the shutdown
-   * began. Outside a long session refused `long_session_required`, as
-   * `RunScript`'s start is.
+   * began. Outside a long session refused `long_session_required`, and
+   * once the session ended `state_unavailable`, as `RunScript`'s start is.
    */
   openCall(): CallScope | { readonly refused: 'shutdown' };
-  /** Starts a run of the call under `scope`, as `start` does — on `callScriptRuns`. */
+  /**
+   * Starts a run of the call under `scope`, as `start` does — on
+   * `callScriptRuns`. Once the session ended the scope is stopped
+   * (`session_closed`) and the start refused `state_unavailable`, no
+   * source asked.
+   */
   startInCall(
     scope: CallScope,
     script: string,
@@ -185,10 +190,22 @@ export function scriptRunBatchTools(
     openCall: () => {
       const key = from.runs.key;
       if (key === undefined) throw new ServerRefusal('long_session_required');
+      // A session that ended before the call reached here (its end ran
+      // while the connection provider was pending) cut no scope of this
+      // call: refused as `RunScript`'s start is, nothing opened.
+      if (!from.runs.live()) throw new ServerRefusal('state_unavailable');
       return from.owner.openCall(key, from.instance);
     },
-    startInCall: async (scope, script, args) =>
-      startOn(from, runs, script, args, scope),
+    startInCall: async (scope, script, args) => {
+      // The session ended while the scope was open and its end did not
+      // reach the scope: stopped here, so no queued item starts, and this
+      // one asks no source.
+      if (!from.runs.live()) {
+        scope.stop('session_closed');
+        throw new ServerRefusal('state_unavailable');
+      }
+      return startOn(from, runs, script, args, scope);
+    },
   };
 }
 

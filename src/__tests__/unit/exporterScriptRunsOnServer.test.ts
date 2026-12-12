@@ -643,6 +643,48 @@ describe('a run started on registerOnServer', () => {
     }
   });
 
+  it('RunScripts whose session ends while its provider is pending is refused state_unavailable: no scope, no source asked, nothing started', async (t) => {
+    const s = stand({ scriptRunsParallel: 1 });
+    t.after(() => s.owner.killAll());
+    const { exporter } = exporterOf(s);
+    const from = sapConnection('from', 'RUN_USER');
+    // Every caller lookup a start makes reads the connection's system
+    // information: counted, so a source asked after the end shows.
+    let lookups = 0;
+    const answerRequest = from.makeAdtRequest.bind(from);
+    from.makeAdtRequest = (async (options) => {
+      if (options.url.includes('systeminformation')) lookups += 1;
+      return answerRequest(options);
+    }) as IAbapConnection['makeAdtRequest'];
+    const server = new McpServer({ name: 'embedder', version: '1.0.0' });
+    const asked = deferred();
+    const provided = deferred();
+    exporter.registerOnServer(server, async () => {
+      asked.resolve();
+      await provided.promise;
+      return from;
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'embedder-client', version: '1.0.0' });
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+    try {
+      const answer = client.callTool({
+        name: 'RunScripts',
+        arguments: { runs: [{ script: 'return 1' }, { script: 'return 2' }] },
+      });
+      await asked.promise;
+      await exporter.endSession(server);
+      provided.resolve();
+      const document = documentOf(await answer);
+      assert.equal(document.error, 'state_unavailable');
+      assert.equal(lookups, 0);
+      assert.equal(s.runner.children.length, 0);
+      assert.equal(s.owner.heldRuns(), 0);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('registered twice on one server: the same session, no second key minted', () => {
     const s = stand();
     const keys = new LiveSessionKeys({ stores: [s.store] });

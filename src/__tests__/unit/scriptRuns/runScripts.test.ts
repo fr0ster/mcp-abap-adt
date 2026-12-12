@@ -60,6 +60,8 @@ interface Batch {
   context: HandlerContext;
   /** The scopes the call opened. */
   scopes: CallScope[];
+  /** How many times a start asked the source. */
+  sources(): number;
 }
 
 function batch(options: BatchOptions = {}): Batch {
@@ -92,7 +94,7 @@ function batch(options: BatchOptions = {}): Batch {
       },
     },
   };
-  return { s, from, context, scopes };
+  return { s, from, context, scopes, sources: () => sources };
 }
 
 /** The answer's JSON document. */
@@ -486,6 +488,49 @@ describe('RunScripts', () => {
         assert.equal(b.s.runner.children.length, 0);
       });
     }
+
+    it('the session retired while the scope is open, its cut not reaching the scope: no item asks the source, the scope stopped', async () => {
+      const read = deferred<string>();
+      const b = batch({ read: () => read.promise });
+      const answer = answerScriptsStarted(
+        b.context,
+        { runs: [{ script_uri: 'uri:a' }, { script: 'return 2' }] },
+        new AbortController().signal,
+      );
+      await until(() => b.scopes.length === 1);
+      await turns();
+      // The key leaves the registry; no cut is run.
+      assert.ok(b.s.keys.retire(b.s.key) !== undefined);
+      assert.equal(b.scopes[0]?.stopped, false);
+      read.resolve('return 1');
+      const document = documentOf(await answer) as {
+        runs: Array<{ state?: string; error?: { error?: string } }>;
+      };
+      assert.equal(b.scopes[0]?.stopped, true);
+      assert.equal(b.sources(), 0);
+      assert.equal(b.s.runner.children.length, 0);
+      assert.equal(document.runs[0]?.state, 'failed');
+      assert.equal(document.runs[0]?.error?.error, 'state_unavailable');
+      assert.deepEqual(document.runs[1], {
+        state: 'stopped',
+        stopped_by: 'session_closed',
+      });
+    });
+
+    it('a session no longer live refuses the call state_unavailable before any scope opens', async () => {
+      const b = batch();
+      assert.ok(b.s.keys.retire(b.s.key) !== undefined);
+      await assert.rejects(
+        answerScriptsStarted(
+          b.context,
+          { runs: items('return 1') },
+          new AbortController().signal,
+        ),
+        (error) => serverRefusalOf(error)?.code === 'state_unavailable',
+      );
+      assert.equal(b.scopes.length, 0);
+      assert.equal(b.sources(), 0);
+    });
 
     it('a request abort stops the call’s scope', async () => {
       const read = deferred<string>();

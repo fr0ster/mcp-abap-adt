@@ -31,8 +31,10 @@ authorization, which remains the boundary (see [SECURITY.md](../../SECURITY.md))
   allowed tables configured together. An empty entry or a stray separator is malformed.
 - Every binary accepts every setting: an entry that touches nothing in that binary changes
   nothing, so one configuration fits all sixteen — except `script-only-actions`, which the four
-  [tiny binaries](#the-tiny-binaries) refuse at start. The http and sse servers take them as start
-  parameters of the process; every instance of a pooled server gets the same ones.
+  [tiny binaries](#the-tiny-binaries) refuse at start in every form: a shared environment that sets
+  `MCP_SCRIPT_ONLY_ACTIONS` for the other binaries stops a tiny start too, so leave it out of the
+  environment a tiny binary inherits. The http and sse servers take them as start parameters of the
+  process; every instance of a pooled server gets the same ones.
 
 ```yaml
 restrictions:
@@ -662,6 +664,8 @@ set's model ceiling ([above](#in-code-an-embedder-or-a-hub)), so allow and deny 
 - **`--script-only-actions` stops the start** (`MCP_SCRIPT_ONLY_ACTIONS`, `restrictions.script-only-actions`,
   an empty YAML list included): the model sees only the ceiling, so hiding tools from it has no meaning. The
   start ends with `[MCP] …` and exit `1`; the tiny binaries' help and config template do not offer the option.
+  The variable counts even when the environment is shared with other binaries: a `MCP_SCRIPT_ONLY_ACTIONS`
+  set there for core stops a tiny start.
 - Scripts on `-tiny-ro` and `-tiny-http-ro` cannot write to SAP: they reach the core-ro tools.
 
 ```yaml

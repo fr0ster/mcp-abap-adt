@@ -119,9 +119,10 @@ export interface Parameter {
 }
 
 /**
- * A parameter that is not this binary's: gone (`--transport`), or another
- * binary's (`--sse-port` in core). Its CLI and YAML forms — and, for a
- * parameter that is gone, its environment names — stop the start with
+ * A parameter that is not this binary's: gone (`--transport`), another
+ * binary's (`--sse-port` in core), or one this binary refuses although the
+ * parameter lives on (`--script-only-actions` under a model ceiling). Its CLI
+ * and YAML forms — and its listed environment names — stop the start with
  * `words(form)`.
  */
 export interface RemovedParameter {
@@ -130,9 +131,12 @@ export interface RemovedParameter {
   /** CLI name prefixes (`--http-`): every name that starts with one. */
   readonly cliPrefixes?: readonly string[];
   /**
-   * Environment names of a parameter that is gone (`MCP_TRANSPORT`). Another
-   * binary's environment variables are not listed: an environment is
-   * inherited, so they are not read at all (the user's ruling).
+   * Environment names that stop the start: a parameter that is gone
+   * (`MCP_TRANSPORT`), and a live variable this binary refuses
+   * (`MCP_SCRIPT_ONLY_ACTIONS` on a binary with a model ceiling, so a shared
+   * environment setting it stops a tiny start). Another binary's own
+   * variables are not listed: an environment is inherited, so they are not
+   * read at all (the user's ruling).
    */
   readonly env?: readonly string[];
   /**

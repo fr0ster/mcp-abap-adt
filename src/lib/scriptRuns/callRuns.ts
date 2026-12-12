@@ -60,7 +60,10 @@ export type CallStopListener = (by: ScriptRunStoppedBy) => void;
 export class CallScope {
   private stoppedBy: ScriptRunStoppedBy | undefined;
   private closed = false;
-  private readonly listeners: CallStopListener[] = [];
+  /** One entry per registration, in registration order, until taken off. */
+  private readonly listeners = new Set<{
+    readonly listener: CallStopListener;
+  }>();
 
   constructor(
     /** The session key of the call. */
@@ -84,7 +87,9 @@ export class CallScope {
   stop(by: ScriptRunStoppedBy = 'stop'): void {
     if (this.stoppedBy !== undefined || this.closed) return;
     this.stoppedBy = by;
-    for (const listener of this.listeners.splice(0)) {
+    const registered = [...this.listeners];
+    this.listeners.clear();
+    for (const { listener } of registered) {
       try {
         listener(by);
       } catch {
@@ -96,26 +101,32 @@ export class CallScope {
   /**
    * `listener` runs at the scope's stop — at once, synchronously, when the
    * scope is stopped already; its throw is contained either way. Nothing
-   * after `close()`.
+   * after `close()`. Answers its take-off: once called, the listener is not
+   * run and the scope holds nothing of it (a run that ended leaves the
+   * scope so); idempotent.
    */
-  onStop(listener: CallStopListener): void {
-    if (this.closed) return;
+  onStop(listener: CallStopListener): () => void {
+    if (this.closed) return () => {};
     if (this.stoppedBy !== undefined) {
       try {
         listener(this.stoppedBy);
       } catch {
         // Contained as at the stop: the registrant never sees its throw.
       }
-      return;
+      return () => {};
     }
-    this.listeners.push(listener);
+    const entry = { listener };
+    this.listeners.add(entry);
+    return () => {
+      this.listeners.delete(entry);
+    };
   }
 
   /** The call ended: the owner lets the scope go; nothing stops it from here. */
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    this.listeners.length = 0;
+    this.listeners.clear();
     this.release(this);
   }
 }

@@ -193,9 +193,14 @@ export class ScriptRunOwner implements ScriptRunChildren {
       now,
       hold: (run, scope) => {
         this.runs.set(run.handle, run);
-        scope?.onStop((by) => {
-          void run.stop(by);
-        });
+        if (scope !== undefined) {
+          // Taken off at the run's end: a scope outliving it (the call's
+          // other scripts) keeps nothing of an ended run.
+          const off = scope.onStop((by) => {
+            void run.stop(by);
+          });
+          void run.ended.then(off, off);
+        }
         const awaiting = this.stopsAwaitingHold.get(run.handle);
         if (awaiting !== undefined) {
           this.stopsAwaitingHold.delete(run.handle);

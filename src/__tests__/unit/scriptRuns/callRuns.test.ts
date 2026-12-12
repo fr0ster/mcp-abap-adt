@@ -14,11 +14,12 @@
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { latch, resetProcessLatchForTests } from '../../../lib/activeTools';
 import { callScriptRuns } from '../../../lib/scriptRuns/callRuns';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { parallelCallsRefusal } from '../../../lib/scriptRuns/parallelCalls';
+import { ScriptRun } from '../../../lib/scriptRuns/run';
 import type {
   ScriptRunStartInput,
   StartAnswer,
@@ -240,6 +241,37 @@ describe('the runs of one call', () => {
     // @ts-expect-error a session's run takes no call scope
     const session: ScriptRunStartInput = { ...s.input(), scope };
     assert.equal(session.scope, scope);
+  });
+
+  it('a listener taken off before the stop is not run', () => {
+    const s = stand();
+    const scope = opened(s);
+    const seen: string[] = [];
+    const off = scope.onStop((by) => seen.push(`off ${by}`));
+    scope.onStop((by) => seen.push(`kept ${by}`));
+    off();
+    // A second take-off changes nothing.
+    off();
+    scope.stop('session_closed');
+    assert.deepEqual(seen, ['kept session_closed']);
+  });
+
+  it('a run that ended leaves the scope: its stop visits only the runs still held', async (t) => {
+    const s = stand();
+    const scope = opened(s);
+    const first = await runningCallLocal(s, scope);
+    const second = await runningCallLocal(s, scope);
+    first.child.done(1);
+    await first.started.ended();
+    assert.equal(s.owner.heldRuns(), 1);
+    const stops = mock.method(ScriptRun.prototype, 'stop');
+    t.after(() => stops.mock.restore());
+    scope.stop();
+    const visited = stops.mock.calls.map(
+      (call) => (call.this as ScriptRun).handle,
+    );
+    assert.deepEqual(visited, [second.started.handle]);
+    assert.equal((await second.started.ended()).stopped_by, 'stop');
   });
 
   it('a scope’s stop (the request’s abort) stops its running runs', async () => {

@@ -316,66 +316,16 @@ jobs:
       - name: Run Biome lint
         run: npm run lint:check -- --diagnostic-level=error
 
-      # The root step covers `src` only; every other package lints its own
-      # sources.
-      - name: Run Biome lint (server)
-        run: npm --prefix server run lint:check
-
-      - name: Run Biome lint (http)
-        run: npm --prefix http run lint:check
-
-      - name: Run Biome lint (sse)
-        run: npm --prefix sse run lint:check
-
-      - name: Run Biome lint (compact)
-        run: npm --prefix compact run lint:check
-
-      - name: Run Biome lint (compact-readonly-entries)
-        run: npm --prefix compact-readonly-entries run lint:check
-
-      - name: Run Biome lint (compact-modify)
-        run: npm --prefix compact-modify run lint:check
-
-      - name: Run Biome lint (background-runs-memory)
-        run: npm --prefix background-runs-memory run lint:check
-
-      - name: Run Biome lint (script-runs)
-        run: npm --prefix script-runs run lint:check
-
-      - name: Run Biome lint (responsible-rules)
-        run: npm --prefix responsible-rules run lint:check
-
-      # The launch code of the three transports and its suites (19.2.0).
-      - name: Run Biome lint (server-runtime)
-        run: npm --prefix server-runtime run lint:check
-
-      # Their suites run in the root `npm test` (the runner walks every
-      # package's `src`).
-      - name: Run Biome lint (compact-http)
-        run: npm --prefix compact-http run lint:check
-
-      - name: Run Biome lint (compact-sse)
-        run: npm --prefix compact-sse run lint:check
-
-      # The six read-only packages; their suites run in the root
-      # `npm test` (the runner walks every package's `src`).
-      - name: Run Biome lint (core-ro)
-        run: npm --prefix core-ro run lint:check
-
-      - name: Run Biome lint (http-ro)
-        run: npm --prefix http-ro run lint:check
-
-      - name: Run Biome lint (sse-ro)
-        run: npm --prefix sse-ro run lint:check
-
-      - name: Run Biome lint (compact-ro)
-        run: npm --prefix compact-ro run lint:check
-
-      - name: Run Biome lint (compact-http-ro)
-        run: npm --prefix compact-http-ro run lint:check
-
-      - name: Run Biome lint (compact-sse-ro)
-        run: npm --prefix compact-sse-ro run lint:check
+      # The root step covers `src` only; every other package of the release
+      # lints its own sources. The packages are tools/release-dirs.json, read
+      # into a variable first so an unreadable list fails the step (bash -e)
+      # instead of looping over nothing.
+      - name: Run Biome lint (packages)
+        run: |
+          dirs=$(node scripts/ci/release-dirs.mjs --packages)
+          for dir in $dirs; do
+            npm --prefix "$dir" run lint:check
+          done
 
       # The packages' type-checks read the built root.
       - name: Build project
@@ -494,7 +444,8 @@ jobs:
       - name: Security audit (moderate+)
         run: npm audit --audit-level=moderate
 
-      # All nineteen packages, packed for the images below
+      # Every package of the release (tools/release-dirs.json, the root
+      # among them), packed for the images below
       # (check-images.mjs --tarballs). That each package packs and installs,
       # every sibling resolved to the tarball built here, and that each of
       # the twelve bins answers --version and --help from the installed tree
@@ -504,8 +455,8 @@ jobs:
       # supplied; binSmoke.test.ts runs every bin), not this job's.
       - name: Pack the packages for the images
         run: |
-          npm pack
-          npm pack ./background-runs-memory ./script-runs ./responsible-rules ./compact-readonly-entries ./compact-modify ./server-runtime ./http ./sse ./server ./compact ./compact-http ./compact-sse ./core-ro ./http-ro ./sse-ro ./compact-ro ./compact-http-ro ./compact-sse-ro
+          dirs=$(node scripts/ci/release-dirs.mjs)
+          npm pack $dirs
 
       # The script runner from a clean install (spec 3.6), once per full run:
       # lib, script-runs and one launcher packed from this checkout and

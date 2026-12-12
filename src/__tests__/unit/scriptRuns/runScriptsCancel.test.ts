@@ -17,8 +17,6 @@
  * not abort `extra.signal` for a cancellation of request id 0).
  */
 import assert from 'node:assert/strict';
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import {
@@ -30,10 +28,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
-import express from 'express';
 import { SseServer } from '../../../../server-runtime/src/sse/SseServer';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
-import type { IHttpApplication } from '../../../embeddable/IHttpApplication';
 import {
   activeTools,
   resetProcessLatchForTests,
@@ -41,7 +37,9 @@ import {
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
+import type { ScriptRunAnswer } from '../../../lib/scriptRuns/contract';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import type { ScriptRunStartInput } from '../../../lib/scriptRuns/start';
 import {
   compactToolSetOf,
   fullToolSet,
@@ -59,8 +57,38 @@ import {
 } from './runHarness';
 
 afterEach(() => {
+  mock.restoreAll();
   resetProcessLatchForTests();
 });
+
+/**
+ * Every run the owner starts, as it ends: its answer (`ended()`), read from
+ * the run itself — what a call's run ends as, though the cancelled call
+ * answers nothing.
+ */
+function recordedEnds(owner: ScriptRunOwner): Promise<ScriptRunAnswer>[] {
+  const ends: Promise<ScriptRunAnswer>[] = [];
+  const start = owner.start.bind(owner);
+  mock.method(owner, 'start', async (input: ScriptRunStartInput) => {
+    const answer = await start(input);
+    if ('ended' in answer) ends.push(answer.ended());
+    return answer;
+  });
+  return ends;
+}
+
+/** Each recorded run ended `stopped` by the call's stop. */
+async function allStopped(
+  ends: readonly Promise<ScriptRunAnswer>[],
+  count: number,
+): Promise<void> {
+  assert.equal(ends.length, count);
+  const answers = await Promise.all(ends);
+  assert.deepEqual(
+    answers.map((answer) => [answer.state, answer.stopped_by]),
+    answers.map(() => ['stopped', 'stop']),
+  );
+}
 
 const compactSet = compactToolSetOf({
   readOnly: compactReadOnlyEntries,
@@ -88,13 +116,19 @@ class CancelServer extends BaseMcpServer {
 }
 
 /** An instance with an owner on fake children, and a client on it. */
-async function stand(set: ToolSet, transportCloseEndsSession: boolean) {
+async function stand(
+  set: ToolSet,
+  transportCloseEndsSession: boolean,
+  scriptRunsParallel?: number,
+) {
   const events: string[] = [];
   const runner = fakeRunner(events);
   const owner = new ScriptRunOwner({
     store: new RecordingStore(events),
     runner,
+    ...(scriptRunsParallel !== undefined ? { scriptRunsParallel } : {}),
   });
+  const ends = recordedEnds(owner);
   const starting = sapConnection('starting', 'EMBEDDED_SAP', events);
   registerFreshConnectionFactory(starting, async () =>
     sapConnection('run', 'EMBEDDED_SAP', events),
@@ -116,10 +150,13 @@ async function stand(set: ToolSet, transportCloseEndsSession: boolean) {
     received.push(message);
     handle?.(message, extra);
   };
-  return { events, runner, client, received };
+  return { events, runner, client, received, ends };
 }
 
-type Stand = Awaited<ReturnType<typeof stand>>;
+type Stand = Pick<
+  Awaited<ReturnType<typeof stand>>,
+  'runner' | 'client' | 'received'
+>;
 
 /** A call of `tool` over `scripts`, cancelled by the client's own signal. */
 function cancellableCall(s: Stand, tool: string, scripts: readonly string[]) {
@@ -163,7 +200,7 @@ const cancelReceived = (s: Stand) =>
       'method' in message && message.method === 'notifications/cancelled',
   );
 
-const logoffs = (s: Stand) =>
+const logoffs = (s: { readonly events: readonly string[] }) =>
   s.events.filter((event) => event === 'logoff run').length;
 
 for (const [kind, set, tool] of [
@@ -185,8 +222,9 @@ for (const [kind, set, tool] of [
           ),
         );
         for (const child of children) {
-          assert.ok(child.kills.length > 0, `${kind}: a script was stopped`);
+          assert.ok(child.kills.length > 0, `${kind}: a script was killed`);
         }
+        await allStopped(s.ends, 2);
         await until(() => logoffs(s) === 2);
         await until(() => activeTools().length === before);
         // The client's own call ended with its abort; no answer came.
@@ -208,7 +246,32 @@ for (const [kind, set, tool] of [
       }
     });
 
-    it(`Streamable HTTP: the SDK's aborted signal does not stop ${tool}; its scripts run to their end`, async () => {
+    it(`stdio and SSE: a cancelled ${tool} over its bound stops the running script; the queued ones never start`, async () => {
+      const s = await stand(set, true, 1);
+      const before = activeTools().length;
+      try {
+        const call = cancellableCall(s, tool, ['wait 1', 'wait 2', 'wait 3']);
+        const [first] = await running(s, 1);
+        assert.ok(first !== undefined);
+        // The bound holds the other two in the queue.
+        await turns();
+        assert.equal(s.runner.children.length, 1);
+        call.cancel();
+        await until(() => first.kills.length > 0);
+        await allStopped(s.ends, 1);
+        await until(() => logoffs(s) === 1);
+        await until(() => activeTools().length === before);
+        assert.ok('error' in (await call.done));
+        // The queued ones were never forked.
+        await turns();
+        assert.equal(s.runner.children.length, 1);
+        assert.equal(s.ends.length, 1);
+      } finally {
+        await s.client.close();
+      }
+    });
+
+    it(`an instance with transportCloseEndsSession false (Streamable HTTP): an aborted SDK signal stops no script of ${tool}`, async () => {
       const s = await stand(set, false);
       const before = activeTools().length;
       try {
@@ -254,37 +317,32 @@ describe('RunScripts over SSE: the client cancellation', () => {
       store: new RecordingStore(events),
       runner,
     });
+    const ends = recordedEnds(owner);
     const sse = new SseServer(
       registryOf(fullToolSet, 'sse', { dataTools: false }),
       {
+        host: '127.0.0.1',
+        port: 0,
         scriptRunOwner: owner,
         systemType: 'onprem',
       },
     );
-    const app = express();
-    app.use(express.json());
-    sse.registerRoutes(app as unknown as IHttpApplication);
-    const http = await new Promise<Server>((resolve) => {
-      const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
-    });
+    await sse.start();
+    const port = sse.listeningPort();
+    assert.ok(port !== undefined);
     const client = new Client({ name: 'run-scripts-cancel', version: '1.0.0' });
     try {
       await client.connect(
-        new SSEClientTransport(
-          new URL(
-            `http://127.0.0.1:${(http.address() as AddressInfo).port}/sse`,
-          ),
-          {
-            requestInit: {
-              headers: {
-                'x-sap-url': standIn.url,
-                'x-sap-client': '100',
-                'x-sap-login': 'CANCEL_USER',
-                'x-sap-password': 'cancel-password',
-              },
+        new SSEClientTransport(new URL(`http://127.0.0.1:${port}/sse`), {
+          requestInit: {
+            headers: {
+              'x-sap-url': standIn.url,
+              'x-sap-client': '100',
+              'x-sap-login': 'CANCEL_USER',
+              'x-sap-password': 'cancel-password',
             },
           },
-        ),
+        }),
       );
       const s = { events, runner, client, received: [] };
       const call = cancellableCall(s, 'RunScripts', ['wait 1', 'wait 2']);
@@ -292,7 +350,11 @@ describe('RunScripts over SSE: the client cancellation', () => {
       const before = standIn.logoffs();
       call.cancel();
       await until(() => children.every((child) => child.kills.length > 0));
+      await allStopped(ends, 2);
       await until(() => standIn.logoffs() >= before + 2);
+      // Exactly the two runs' connections: the stream's own is not logged off.
+      await turns();
+      assert.equal(standIn.logoffs(), before + 2);
       assert.ok('error' in (await call.done));
       const next = client.callTool({
         name: 'RunScripts',
@@ -307,10 +369,6 @@ describe('RunScripts over SSE: the client cancellation', () => {
     } finally {
       await client.close();
       await sse.stop().catch(() => undefined);
-      await new Promise<void>((resolve) => {
-        http.closeAllConnections();
-        http.close(() => resolve());
-      });
     }
   });
 });

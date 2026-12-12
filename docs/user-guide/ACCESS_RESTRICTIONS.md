@@ -305,9 +305,11 @@ does not see it and cannot call it. No call checks a deny list.
   and data preview operations have their own phrases). `HandlerGetPartial` has no search text per
   object type, so narrowing its types changes none. A keyword that names no single value stays
   while any value of the tool is offered; a tool narrowed to one value keeps the words the values
-  share, and its sentence names only that value (`HandlerDebugStep.setStackPosition` alone:
-  "select a stack frame", no stepping; `HandlerDebugSession.deleteDebuggee` alone: "cancel an AMDP
-  debuggee", no ending the session).
+  share, and its sentence keeps only that value's items beside the wording all values share
+  (`HandlerDebugStep.setStackPosition` alone: "select a stack frame", no stepping;
+  `HandlerDebugSession.deleteDebuggee` alone: "cancel an AMDP debuggee", no ending the session).
+  Shared wording stays as written: `HandlerUpdatePartial` narrowed to `INTERFACE` still opens
+  with "Change one method, form, module or a few lines of".
 - **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerActivate.CLAS/OC`
   closes the code. While any code of the tool is denied, its code arguments (`objects[].type`
   and `object_adt_type` on HandlerActivate, `object_adt_type` on HandlerGet) take codes as

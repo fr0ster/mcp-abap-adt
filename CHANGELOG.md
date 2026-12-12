@@ -36,7 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Under a model ceiling no list removes a ceiling tool** (2026-12-12). The exception that let an exact `deny: RunScripts` (or a deny pattern matching only the plural) hide `RunScripts` under a ceiling is gone, for an embedder's own `modelCeiling` too: allow and deny never add a tool to the model's list or take one from it. A ceiling naming `RunScript` still keeps `RunScripts` (`HandlerScriptRun` keeps `HandlerScriptRuns`). `registryOf` and `restrictedStart` apply a tool set's own `modelCeiling` by default (an explicit option wins).
+  - **Migrating:** an embedder that passed a `modelCeiling` naming `RunScript` and denied `RunScripts` to keep the model on the single run can no longer do so: a ceiling naming `RunScript` always keeps `RunScripts`. Leave `RunScript` (and with it `RunScripts`) out of the ceiling, or restrict at the script view, which the deny and allow lists still govern under a ceiling.
 - **lib types** (2026-12-12): `ToolSet.kind`, `StreamableHttpSurface.kind` and `BINARIES` are widened to `BinaryKind` and `BinaryInventory` (the tiny kinds have stdio and Streamable HTTP binaries only), and `StreamableHttpSurface.binaries.sse` is `string | undefined`.
+  - **Migrating:** code that assumed every kind has an SSE binary now checks `binaries.sse` for `undefined` (the tiny kinds have none), and code that switched over `ToolSet.kind` or `StreamableHttpSurface.kind` as the four former kinds handles `BinaryKind`, which adds `tiny` and `tiny-ro`.
 - **Release** (2026-12-12): `scripts/publish-all.sh` and `scripts/verify-registry.mjs` read the package list and its order from `tools/release-dirs.json` (23 packages).
 
 ### Fixed

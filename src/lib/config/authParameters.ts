@@ -119,9 +119,10 @@ export interface Parameter {
 }
 
 /**
- * A parameter that is not this binary's: gone (`--transport`), or another
- * binary's (`--sse-port` in core). Its CLI and YAML forms — and, for a
- * parameter that is gone, its environment names — stop the start with
+ * A parameter that is not this binary's: gone (`--transport`), another
+ * binary's (`--sse-port` in core), or one this binary refuses although the
+ * parameter lives on (`--script-only-actions` under a model ceiling). Its CLI
+ * and YAML forms — and its listed environment names — stop the start with
  * `words(form)`.
  */
 export interface RemovedParameter {
@@ -130,12 +131,19 @@ export interface RemovedParameter {
   /** CLI name prefixes (`--http-`): every name that starts with one. */
   readonly cliPrefixes?: readonly string[];
   /**
-   * Environment names of a parameter that is gone (`MCP_TRANSPORT`). Another
-   * binary's environment variables are not listed: an environment is
-   * inherited, so they are not read at all (the user's ruling).
+   * Environment names that stop the start: a parameter that is gone
+   * (`MCP_TRANSPORT`), and a live variable this binary refuses
+   * (`MCP_SCRIPT_ONLY_ACTIONS` on a binary with a model ceiling, so a shared
+   * environment setting it stops a tiny start). Another binary's own
+   * variables are not listed: an environment is inherited, so they are not
+   * read at all (the user's ruling).
    */
   readonly env?: readonly string[];
-  /** Top-level YAML keys. */
+  /**
+   * YAML keys: top-level, or a dotted path to a nested one
+   * (`restrictions.script-only-actions`). A key present with any value —
+   * null and an empty list included — is the parameter given.
+   */
   readonly yaml?: readonly string[];
   /**
    * The refusal, given the form the user used (`--sse-port`, `MCP_SSE_PORT`,
@@ -190,6 +198,25 @@ interface RemovedHit {
   readonly removed: RemovedParameter;
 }
 
+/**
+ * The value at a dotted YAML path, when the key is present (its value may
+ * be null); `{ present: false }` when a section on the way is missing or not
+ * a mapping. Plain code.
+ */
+function presentAt(
+  yaml: YamlConfig,
+  dotted: string,
+): { readonly present: true; readonly value: JsonValue } | { present: false } {
+  let at: JsonValue = yaml;
+  for (const segment of dotted.split('.')) {
+    if (!isJsonObject(at) || !Object.hasOwn(at, segment)) {
+      return { present: false };
+    }
+    at = at[segment] ?? null;
+  }
+  return { present: true, value: at };
+}
+
 function removedYamlHits(
   table: ParameterTable,
   yaml?: YamlConfig | null,
@@ -198,10 +225,11 @@ function removedYamlHits(
   const found: RemovedHit[] = [];
   for (const removed of table.removed) {
     for (const key of removed.yaml ?? []) {
-      if (key in yaml) {
+      const read = presentAt(yaml, key);
+      if (read.present) {
         found.push({
           form: `${key} (config file)`,
-          value: yaml[key],
+          value: read.value,
           removed,
         });
       }
@@ -659,15 +687,27 @@ export function findSecretYamlKeys(value: JsonValue, prefix = ''): string[] {
 
 /**
  * Every key of a config file that is no row's: at each level a key must be a
- * row's YAML key or the section of one (`http` of `http.port`); a top-level
- * key of a removed parameter is refused in its own words, not here. Each is
+ * row's YAML key or the section of one (`http` of `http.port`); the key of
+ * a removed parameter (top-level or dotted) is refused in its own words,
+ * not here. Each is
  * named by its dotted path, with the known key of its level it may mean.
  */
 function unknownYamlKeys(table: ParameterTable, yaml: YamlConfig): string[] {
   const paths = table.rows.flatMap((p) =>
     p.yaml === undefined ? [] : [p.yaml.split('.')],
   );
-  const removed = new Set(table.removed.flatMap((each) => each.yaml ?? []));
+  // A removed key by its segments: a literal dotted key
+  // (`restrictions.script-only-actions` at the top level) is not the nested
+  // one the removal names, so it is judged as any other key.
+  const removed = table.removed.flatMap((each) =>
+    (each.yaml ?? []).map((key) => key.split('.')),
+  );
+  const isRemoved = (path: readonly string[]) =>
+    removed.some(
+      (segments) =>
+        segments.length === path.length &&
+        segments.every((segment, i) => segment === path[i]),
+    );
   const found: string[] = [];
   const walk = (value: JsonValue, prefix: readonly string[]) => {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -685,8 +725,8 @@ function unknownYamlKeys(table: ParameterTable, yaml: YamlConfig): string[] {
       ),
     ];
     for (const [key, inner] of Object.entries(value)) {
-      if (prefix.length === 0 && removed.has(key)) continue;
       const path = [...prefix, key];
+      if (isRemoved(path)) continue;
       if (!known.includes(key)) {
         const near = closestName(key, known);
         found.push(

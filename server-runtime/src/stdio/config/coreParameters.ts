@@ -7,7 +7,8 @@
  */
 
 import {
-  ACCESS_RESTRICTION_ROWS,
+  accessRestrictionRows,
+  accessRestrictionsRemoved,
   BATCH_KEEP_RAW_PARTS_ROW,
   BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
@@ -408,9 +409,10 @@ const AUTH_BROKER_REMOVED = {
 /**
  * core's table for a tool set: its rows, the shared rows, and what it
  * refuses — the set's removed `--exposition` among them, naming the stdio
- * binary its words asked for. `mcp-abap-adt-ro`, `mcp-abap-adt-compact` and
- * `mcp-abap-adt-compact-ro` are this table with their own set, nothing else
- *.
+ * binary its words asked for. `mcp-abap-adt-ro`, `mcp-abap-adt-compact`,
+ * `mcp-abap-adt-compact-ro`, `mcp-abap-adt-tiny` and `mcp-abap-adt-tiny-ro`
+ * are this table with their own set, nothing else (a tiny set's ceiling also
+ * refuses a script-only list).
  */
 export function coreParameters(
   toolSet: ToolSet,
@@ -441,7 +443,8 @@ export function coreParameters(
       SESSION_KEEP_ALIVE_ROW,
       SHUTDOWN_TIMEOUT_ROW,
       STDIO_MESSAGE_LIMIT_ROW,
-      ...ACCESS_RESTRICTION_ROWS,
+      // Under a model ceiling, no script-only row.
+      ...accessRestrictionRows(toolSet.modelCeiling),
     ],
     removed: [
       toolSet.expositionRemoved('stdio'),
@@ -452,6 +455,8 @@ export function coreParameters(
       SSE_OPTIONS_REMOVED,
       HTTP_OPTIONS_REMOVED,
       TLS_OPTIONS_REMOVED,
+      // Under a model ceiling, a script-only list in any form.
+      ...accessRestrictionsRemoved(toolSet.modelCeiling),
     ],
   };
 }

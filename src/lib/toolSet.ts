@@ -22,6 +22,13 @@
  * | `compactToolSetOf` | `mcp-abap-adt-compact`, `-compact-http`, `-compact-sse` | the compact readonly and modify halves, the compact debugger, background runs, `HandlerBatch`, `HandlerDebugBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
  * | `compactReadOnlyToolSetOf` | `mcp-abap-adt-compact-ro`, `-compact-http-ro`, `-compact-sse-ro` | the compact readonly half, background runs of the long reads, `HandlerBatch`; on stdio the leftover-session list and logoff; on Streamable HTTP `HandlerSession` |
  *
+ * **The tiny sets** ({@link tinyToolSet}, {@link tinyReadOnlyToolSet} on
+ * stdio; {@link tinyHttpToolSet}, {@link tinyHttpReadOnlyToolSet} on
+ * Streamable HTTP; no SSE binary) are core's and core-ro's sets under a fixed
+ * model ceiling (`modelCeiling`): the model sees only the script-run and
+ * resource tools — and on Streamable HTTP the long session — whatever allow
+ * and deny say; scripts reach the set under allow / deny.
+ *
  * **The leftover-session tools are stdio's**: the
  * runtime session files exist for stdio, where the process serves one user.
  * An http or sse server holds many sessions of different users: it writes no
@@ -51,7 +58,12 @@ import { COMPACT_READ_ONLY_TOOL_NAMES } from './access/compactReadOnlyTools';
 import type { DeniedActions, ToolActionPolicy } from './access/deniedActions';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
 import { accessStartLine } from './access/startLine';
-import { type ToolAccessOptions, toolAccess } from './access/toolAccess';
+import {
+  SCRIPT_MODEL_CEILING,
+  SCRIPT_MODEL_CEILING_HTTP,
+  type ToolAccessOptions,
+  toolAccess,
+} from './access/toolAccess';
 
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
 import { CompactBackgroundRunHandlersGroup } from './compact/backgroundRuns/group';
@@ -73,9 +85,11 @@ import {
 import type { RemovedParameter } from './config/authParameters';
 import {
   BINARIES,
+  type BinaryKind,
+  binaryOf,
   expositionRemoved,
   type ServedTransport,
-  type ToolSetKind,
+  type TinyKind,
 } from './config/binaries';
 import { AbapGitHandlersGroup } from './handlers/groups/AbapGitHandlersGroup.js';
 import { BackgroundRunHandlersGroup } from './handlers/groups/BackgroundRunHandlersGroup.js';
@@ -102,6 +116,7 @@ import {
   noConnectionContext,
 } from './handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from './resources/group';
+import { SCRIPT_RUN_TOOL_NAMES } from './scriptRuns/tools.js';
 import {
   STATE_HANDLE_ARGUMENT_WORDS,
   withStateHandle,
@@ -110,9 +125,13 @@ import {
 export {
   BINARIES,
   type Binary,
+  type BinaryInventory,
+  type BinaryKind,
+  binaryOf,
   expositionGoneWords,
   LOW_SET_GONE,
   type ServedTransport,
+  type TinyKind,
   type ToolSetKind,
 } from './config/binaries';
 
@@ -121,8 +140,15 @@ export {
  * which `--enable-data-tools` adds ({@link ServedTools}).
  */
 export interface ToolSet {
-  /** Which of the four kinds of binary serves this set. */
-  readonly kind: ToolSetKind;
+  /** Which kind of binary serves this set. */
+  readonly kind: BinaryKind;
+  /**
+   * The model's tools by name, whatever allow, deny and script-only say: no
+   * list adds or removes one of them (`ToolAccessOptions.modelCeiling`). The
+   * launcher hands it to the server, and refuses a script-only list at its
+   * start. The tiny sets carry one; no other set does.
+   */
+  readonly modelCeiling?: ReadonlySet<string> | undefined;
   /**
    * Whether the set serves the background-run tools. The launcher hands the
    * server instance a background-run store only then; without one, a run
@@ -171,7 +197,8 @@ export interface ServedTools {
  * against a context with no connection yet, with what `served` adds, the
  * `denied` actions applied (`toolAccess(…).forModel`, as `withoutDenied`;
  * none by default). With a script-only list or a model ceiling
- * (`options`), it carries the script view beside the model's; without, none.
+ * (`options`; its ceiling absent, the set's own `modelCeiling`), it carries the script
+ * view beside the model's; without, none.
  * A group added to it later (`addHandlerGroup`) is taken through the same
  * decision, in each view.
  */
@@ -183,7 +210,7 @@ export function registryOf(
   policy?: ToolActionPolicy,
   options?: ToolAccessOptions,
 ): CompositeHandlersRegistry {
-  const access = toolAccess(denied, policy, options);
+  const access = toolAccess(denied, policy, accessOptionsOf(toolSet, options));
   const groups = toolSet.groups(noConnectionContext(), transport, served);
   const filter = (groups: IHandlerGroup[]) => access.forModel(groups);
   const filterScript = (groups: IHandlerGroup[]) => access.forScripts(groups);
@@ -199,12 +226,33 @@ export function registryOf(
   });
 }
 
+/**
+ * The access options a set is served under: an explicit ceiling replaces the
+ * set's own, and an option with none (`{}`, `{ modelCeiling: undefined }`)
+ * never erases it, so every caller of a ceiling-carrying set — launcher or
+ * embedder — gets it.
+ */
+function accessOptionsOf(
+  toolSet: ToolSet,
+  options: ToolAccessOptions | undefined,
+): ToolAccessOptions | undefined {
+  const modelCeiling = options?.modelCeiling ?? toolSet.modelCeiling;
+  return modelCeiling === undefined ? options : { ...options, modelCeiling };
+}
+
 /** What a Streamable HTTP binary of a set serves beside its stdio binary. */
 export interface StreamableHttpSurface {
-  /** Which of the four kinds of binary serves the set. */
-  readonly kind: ToolSetKind;
-  /** The set's binaries on each transport. */
-  readonly binaries: Readonly<Record<ServedTransport, string>>;
+  /** Which kind of binary serves the set. */
+  readonly kind: BinaryKind;
+  /**
+   * The set's binaries on each transport; `sse` is `undefined` for a kind
+   * with no SSE binary (tiny).
+   */
+  readonly binaries: {
+    readonly stdio: string;
+    readonly http: string;
+    readonly sse: string | undefined;
+  };
   /**
    * The tools only Streamable HTTP serves (the long session), in
    * registration order, each as the HTTP server registers it: its schema with
@@ -217,39 +265,43 @@ export interface StreamableHttpSurface {
   readonly stateHandleWords: string;
 }
 
-const namesOf = (
+/**
+ * The entries the model is offered of `toolSet` on `transport`: its groups,
+ * under its model ceiling when it carries one.
+ */
+const modelEntries = (
   toolSet: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
-): string[] =>
-  toolSet
-    .groups(noConnectionContext(), transport, served)
-    .flatMap((group) => group.getHandlers())
-    .map((entry) => entry.toolDefinition.name);
+): HandlerEntry[] =>
+  toolAccess([], {}, { modelCeiling: toolSet.modelCeiling })
+    .forModel(toolSet.groups(noConnectionContext(), transport, served))
+    .flatMap((group) => group.getHandlers());
 
 /**
  * The Streamable HTTP surface of `toolSet`, from the registration its server
- * uses: the set's groups on `http` against its groups on `stdio`, and the
- * `state_handle` declaration the server adds to every tool. What the tool
- * pages render as their Streamable HTTP section.
+ * uses: the set's groups on `http` against its groups on `stdio`, each under
+ * the set's model ceiling, and the `state_handle` declaration the server adds
+ * to every tool. What the tool pages render as their Streamable HTTP section.
  */
 export function streamableHttpSurface(
   toolSet: ToolSet,
   served: ServedTools,
 ): StreamableHttpSurface {
-  const stdio = new Set(namesOf(toolSet, 'stdio', served));
-  const http = toolSet
-    .groups(noConnectionContext(), 'http', served)
-    .flatMap((group) => group.getHandlers());
+  const stdio = new Set(
+    modelEntries(toolSet, 'stdio', served).map(
+      (entry) => entry.toolDefinition.name,
+    ),
+  );
+  const http = modelEntries(toolSet, 'http', served);
   const httpNames = new Set(http.map((entry) => entry.toolDefinition.name));
-  const binaryOf = (transport: ServedTransport) =>
-    BINARIES[transport][toolSet.kind].bin;
   return {
     kind: toolSet.kind,
     binaries: {
-      stdio: binaryOf('stdio'),
-      http: binaryOf('http'),
-      sse: binaryOf('sse'),
+      stdio: BINARIES.stdio[toolSet.kind].bin,
+      http: BINARIES.http[toolSet.kind].bin,
+      // A kind with no SSE binary has none to name.
+      sse: binaryOf('sse', toolSet.kind)?.bin,
     },
     sessionTools: http
       .filter((entry) => !stdio.has(entry.toolDefinition.name))
@@ -286,20 +338,23 @@ const leftoverLine = (
   line: string,
 ): readonly string[] => (servesLeftoverSessions(transport) ? [line] : []);
 
-/** `npm i -g <pkg>`, then `<bin>`: how a help names another binary. */
-const install = (transport: ServedTransport, kind: ToolSetKind): string => {
-  const { bin, pkg } = BINARIES[transport][kind];
+/**
+ * `npm i -g <pkg>`, then `<bin>`: how a help names another binary of
+ * `transport`; where its kind has none there, the stdio one.
+ */
+const install = (transport: ServedTransport, kind: BinaryKind): string => {
+  const { bin, pkg } = binaryOf(transport, kind) ?? BINARIES.stdio[kind];
   return `npm i -g ${pkg}, then ${bin}`;
 };
 
 /** The TOOLS section: what this binary serves, and where the rest is. */
 function toolsSection(
   transport: ServedTransport,
-  kind: ToolSetKind,
+  kind: BinaryKind,
   served: readonly string[],
-  elsewhere: ReadonlyArray<readonly [string, ToolSetKind]>,
+  elsewhere: ReadonlyArray<readonly [string, BinaryKind]>,
 ): string {
-  const { bin } = BINARIES[transport][kind];
+  const { bin } = binaryOf(transport, kind) ?? BINARIES.stdio[kind];
   return `
 TOOLS:
   ${bin} serves one fixed tool set; the binary chooses it
@@ -463,6 +518,145 @@ export const fullReadOnlyToolSet: ToolSet = {
       : []),
   ],
 };
+
+/**
+ * The ceiling's tools the model of a tiny binary is served on `transport`, in
+ * the ceiling's order: those `base`'s groups serve under it, and the
+ * resource tools, which the launcher attaches beside the set.
+ */
+function tinyModelTools(
+  base: ToolSet,
+  ceiling: ReadonlySet<string>,
+  transport: ServedTransport,
+): readonly string[] {
+  const served = new Set(
+    [
+      ...toolAccess([], {}, { modelCeiling: ceiling }).forModel(
+        base.groups(noConnectionContext(), transport, { dataTools: false }),
+      ),
+      new ResourceHandlersGroup(noConnectionContext()),
+    ].flatMap((group) =>
+      group.getHandlers().map((entry) => entry.toolDefinition.name),
+    ),
+  );
+  return [...ceiling].filter((name) => served.has(name));
+}
+
+/**
+ * The TOOLS lines of a tiny binary: the model's tools (the ceiling's tools
+ * the set serves, by kind: the script runs, the resources, and what the
+ * ceiling adds beyond {@link SCRIPT_MODEL_CEILING} — the long session), and
+ * what its scripts reach (`reach`, the set's tools).
+ */
+function tinyLines(
+  base: ToolSet,
+  ceiling: ReadonlySet<string>,
+  transport: ServedTransport,
+  reach: string,
+): readonly string[] {
+  const model = tinyModelTools(base, ceiling, transport);
+  const runs = new Set(SCRIPT_RUN_TOOL_NAMES);
+  const named = (keep: (name: string) => boolean) =>
+    model.filter(keep).join(', ');
+  const session = named((name) => !SCRIPT_MODEL_CEILING.has(name));
+  return [
+    `the model's tools, fixed: the script runs (${named((name) => runs.has(name))}) and the resources (${named((name) => SCRIPT_MODEL_CEILING.has(name) && !runs.has(name))})${session === '' ? '' : `, and the long session (${session})`}; no allow or deny list adds or removes one`,
+    `scripts reach ${reach} under --deny-actions / --allow-actions / --default-action, as everywhere`,
+    DATA_LINE,
+  ];
+}
+
+/**
+ * A tiny set: `base`'s groups, served to the model under `ceiling` alone
+ * (the model's tools fixed, whatever the lists say), its scripts reaching
+ * `base`'s tools under allow / deny.
+ */
+function tinySetOf(
+  base: ToolSet,
+  kind: TinyKind,
+  ceiling: ReadonlySet<string>,
+  reach: string,
+  elsewhere: ReadonlyArray<readonly [string, BinaryKind]>,
+): ToolSet {
+  return {
+    kind,
+    backgroundRuns: base.backgroundRuns,
+    scriptRuns: base.scriptRuns,
+    modelCeiling: ceiling,
+    toolsHelp: (transport) =>
+      toolsSection(
+        transport,
+        kind,
+        tinyLines(base, ceiling, transport, reach),
+        elsewhere,
+      ),
+    expositionRemoved: base.expositionRemoved,
+    groups: base.groups,
+  };
+}
+
+const TINY_REACH =
+  'the script-eligible tools of mcp-abap-adt: readonly (with system and search) and high — not the debugger or the background-run tools';
+const TINY_RO_REACH =
+  'the script-eligible tools of mcp-abap-adt-ro: readonly (with system and search), not the background-run tools; nothing that changes the system';
+const TINY_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
+  ['Every tool of the set to the model', 'core'],
+  ['The tiny binary that changes nothing', 'tiny-ro'],
+];
+const TINY_RO_ELSEWHERE: ReadonlyArray<readonly [string, BinaryKind]> = [
+  ['Every readonly tool to the model', 'core-ro'],
+  ['The tiny binary whose scripts also write and run', 'tiny'],
+];
+
+/**
+ * `mcp-abap-adt-tiny`'s set: {@link fullToolSet} under
+ * `SCRIPT_MODEL_CEILING` — the model sees the script-run and resource tools
+ * alone; scripts reach the core set.
+ */
+export const tinyToolSet: ToolSet = tinySetOf(
+  fullToolSet,
+  'tiny',
+  SCRIPT_MODEL_CEILING,
+  TINY_REACH,
+  TINY_ELSEWHERE,
+);
+
+/**
+ * `mcp-abap-adt-tiny-ro`'s set: {@link fullReadOnlyToolSet} under
+ * `SCRIPT_MODEL_CEILING`; its scripts reach only the read-only set.
+ */
+export const tinyReadOnlyToolSet: ToolSet = tinySetOf(
+  fullReadOnlyToolSet,
+  'tiny-ro',
+  SCRIPT_MODEL_CEILING,
+  TINY_RO_REACH,
+  TINY_RO_ELSEWHERE,
+);
+
+/**
+ * `mcp-abap-adt-tiny-http`'s set: {@link fullToolSet} under
+ * `SCRIPT_MODEL_CEILING_HTTP` — the script-run and resource tools and the
+ * long session.
+ */
+export const tinyHttpToolSet: ToolSet = tinySetOf(
+  fullToolSet,
+  'tiny',
+  SCRIPT_MODEL_CEILING_HTTP,
+  TINY_REACH,
+  TINY_ELSEWHERE,
+);
+
+/**
+ * `mcp-abap-adt-tiny-http-ro`'s set: {@link fullReadOnlyToolSet} under
+ * `SCRIPT_MODEL_CEILING_HTTP`.
+ */
+export const tinyHttpReadOnlyToolSet: ToolSet = tinySetOf(
+  fullReadOnlyToolSet,
+  'tiny-ro',
+  SCRIPT_MODEL_CEILING_HTTP,
+  TINY_RO_REACH,
+  TINY_RO_ELSEWHERE,
+);
 
 /** The two halves of the compact facade, as their packages build them. */
 export interface CompactHalves {
@@ -656,13 +850,26 @@ export interface RestrictedStart {
 }
 
 /**
+ * How many tools `groups` serve, by name: what the model sees of a ceiling,
+ * named on the start line (the ceiling's names that this set serves, not the
+ * ceiling's size).
+ */
+function servedToolCount(groups: readonly IHandlerGroup[]): number {
+  return new Set(
+    groups.flatMap((group) =>
+      group.getHandlers().map((entry) => entry.toolDefinition.name),
+    ),
+  ).size;
+}
+
+/**
  * The registry, the strategy and the start line of a launcher serving
  * `toolSet` on `transport` under `restrictions` (none: as without them).
  * `resourceTools`: the launcher serves the resource tools beside the set
  * (it holds a resource store, which the server attaches outside the set's
  * groups), so an entry naming one of them matches something here.
- * `options`: the model ceiling (lib only), handed to `registryOf` and
- * named on the start line.
+ * `explicit`: the model ceiling, handed to `registryOf` and named on the
+ * start line; its ceiling absent, the set's own `modelCeiling`.
  */
 export function restrictedStart(
   toolSet: ToolSet,
@@ -670,8 +877,9 @@ export function restrictedStart(
   served: ServedTools,
   restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
   resourceTools = false,
-  options?: ToolAccessOptions,
+  explicit?: ToolAccessOptions,
 ): RestrictedStart {
+  const options = accessOptionsOf(toolSet, explicit);
   const access = toolAccess(restrictions.deniedActions, restrictions, options);
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
@@ -695,7 +903,10 @@ export function restrictedStart(
     accessChecks: accessChecksFor(restrictions.lists),
     startLine: accessStartLine(restrictions, access.unmatched(groups), tree, {
       closedForEveryone: access.closedForEveryone(groups),
-      ceiling: options?.modelCeiling?.size,
+      ceiling:
+        options?.modelCeiling === undefined
+          ? undefined
+          : servedToolCount(access.forModel(groups)),
     }),
     abapGitRestrictions: {
       packages: (restrictions.lists.allowedPackages?.length ?? 0) > 0,

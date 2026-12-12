@@ -13,6 +13,10 @@
   "server/package.json",
   "sse-ro/package.json",
   "sse/package.json",
+  "tiny-http-ro/package.json",
+  "tiny-http/package.json",
+  "tiny-ro/package.json",
+  "tiny/package.json",
   "tools/batch-handlers.json",
   "tools/tool-search.json"
 ]

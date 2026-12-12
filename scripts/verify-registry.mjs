@@ -5,8 +5,8 @@
 //   npm run release:verify                 the root package.json's version
 //   npm run release:verify -- <version>    another one, e.g. 24.0.1
 //
-// 1. Every package of the release — the nineteen of scripts/publish-all.sh's
-//    PACKAGES list, read from there — answers `npm view <name>@<version>
+// 1. Every package of the release — tools/release-dirs.json's, the list
+//    scripts/publish-all.sh publishes — answers `npm view <name>@<version>
 //    version` with the version. When any does not, the script says "not
 //    visible yet", with the count, and exits 2: the registry can lag a few
 //    minutes behind a publish, and the caller runs the script again. There is
@@ -63,28 +63,29 @@ function fail(lines, code = 1) {
   process.exit(code);
 }
 
-// The directories of scripts/publish-all.sh's `PACKAGES=( … )`, one quoted
-// entry per line, in publish order.
-function releaseDirs() {
-  const lines = fs
-    .readFileSync(path.join(repo, 'scripts', 'publish-all.sh'), 'utf8')
+// The directories of the release, in publish order: tools/release-dirs.json
+// as scripts/ci/release-dirs.mjs reads and checks it — the one reader
+// scripts/publish-all.sh and CI use, so this script refuses exactly the list
+// they refuse. It prints `.` (the library) and `./<dir>` per line; its own
+// diagnostic reaches stderr as it is.
+async function releaseDirs() {
+  let listed;
+  try {
+    listed = (
+      await run(
+        process.execPath,
+        [path.join(repo, 'scripts', 'ci', 'release-dirs.mjs')],
+        { encoding: 'utf8' },
+      )
+    ).stdout;
+  } catch (error) {
+    if (typeof error?.stderr === 'string') process.stderr.write(error.stderr);
+    fail(['scripts/ci/release-dirs.mjs did not read tools/release-dirs.json']);
+  }
+  return listed
     .split('\n')
-    .map((line) => line.trim());
-  const start = lines.indexOf('PACKAGES=(');
-  const end = lines.indexOf(')', start);
-  if (start === -1 || end === -1) {
-    fail(['scripts/publish-all.sh holds no PACKAGES=( … ) list']);
-  }
-  const dirs = [];
-  for (const line of lines.slice(start + 1, end)) {
-    if (line === '') continue;
-    if (!line.startsWith('"') || !line.endsWith('"') || line.length < 3) {
-      fail([`scripts/publish-all.sh: an unreadable PACKAGES entry: ${line}`]);
-    }
-    const dir = line.slice(1, -1);
-    dirs.push(dir.startsWith('./') ? dir.slice(2) : dir);
-  }
-  return dirs;
+    .filter((line) => line !== '')
+    .map((line) => (line.startsWith('./') ? line.slice('./'.length) : line));
 }
 
 const manifest = (dir) =>
@@ -220,7 +221,9 @@ if (version === '' || version[0] < '0' || version[0] > '9') {
   fail([`not a version: ${version}`]);
 }
 
-const names = releaseDirs().map((dir) => manifest(path.join(repo, dir)).name);
+const names = (await releaseDirs()).map(
+  (dir) => manifest(path.join(repo, dir)).name,
+);
 
 // Created before the `try`, and nothing between: whatever fails after it,
 // the `finally` removes it.

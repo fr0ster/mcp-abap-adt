@@ -7,7 +7,8 @@
  */
 
 import {
-  ACCESS_RESTRICTION_ROWS,
+  accessRestrictionRows,
+  accessRestrictionsRemoved,
   BATCH_KEEP_RAW_PARTS_ROW,
   BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
@@ -130,9 +131,10 @@ export const HTTP_ROWS: readonly Parameter[] = [
 /**
  * http's table for a tool set: its rows, the shared rows, and what it
  * refuses — the set's removed `--exposition` among them, naming the http
- * binary its words asked for. `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact-http`
- * and `mcp-abap-adt-compact-http-ro` are this table with their own set,
- * nothing else.
+ * binary its words asked for. `mcp-abap-adt-http-ro`, `mcp-abap-adt-compact-http`,
+ * `mcp-abap-adt-compact-http-ro`, `mcp-abap-adt-tiny-http` and
+ * `mcp-abap-adt-tiny-http-ro` are this table with their own set, nothing
+ * else (a tiny set's ceiling also refuses a script-only list).
  */
 export function httpParameters(
   toolSet: ToolSet,
@@ -161,13 +163,16 @@ export function httpParameters(
       SQL_LINE_BREAK_ROW,
       SESSION_KEEP_ALIVE_ROW,
       SHUTDOWN_TIMEOUT_ROW,
-      ...ACCESS_RESTRICTION_ROWS,
+      // Under a model ceiling, no script-only row.
+      ...accessRestrictionRows(toolSet.modelCeiling),
     ],
     removed: [
       toolSet.expositionRemoved('http'),
       transportRemoved('http'),
       DESTINATION_OPTIONS_REMOVED,
       SSE_OPTIONS_REMOVED,
+      // Under a model ceiling, a script-only list in any form.
+      ...accessRestrictionsRemoved(toolSet.modelCeiling),
     ],
   };
 }

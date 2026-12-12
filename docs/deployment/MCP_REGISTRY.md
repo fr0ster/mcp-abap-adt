@@ -1,6 +1,6 @@
 # MCP Registry Publishing
 
-The repository publishes **twelve** entries to the official MCP Registry, one per server package —
+The repository publishes **sixteen** entries to the official MCP Registry, one per server package —
 a different tool list or transport is a different server:
 
 | Metadata file | Registry name | npm package | Command | Transport |
@@ -13,6 +13,10 @@ a different tool list or transport is a different server:
 | `server-compact-http.json` | `io.github.fr0ster/mcp-abap-adt-compact-http` | `@mcp-abap-adt/compact-http` (`compact-http/`) | `mcp-abap-adt-compact-http` | `streamable-http` |
 | `server-http-ro.json` | `io.github.fr0ster/mcp-abap-adt-http-ro` | `@mcp-abap-adt/http-ro` (`http-ro/`) | `mcp-abap-adt-http-ro` | `streamable-http` |
 | `server-compact-http-ro.json` | `io.github.fr0ster/mcp-abap-adt-compact-http-ro` | `@mcp-abap-adt/compact-http-ro` (`compact-http-ro/`) | `mcp-abap-adt-compact-http-ro` | `streamable-http` |
+| `server-tiny.json` | `io.github.fr0ster/mcp-abap-adt-tiny` | `@mcp-abap-adt/tiny` (`tiny/`) | `mcp-abap-adt-tiny` | `stdio` |
+| `server-tiny-ro.json` | `io.github.fr0ster/mcp-abap-adt-tiny-ro` | `@mcp-abap-adt/tiny-ro` (`tiny-ro/`) | `mcp-abap-adt-tiny-ro` | `stdio` |
+| `server-tiny-http.json` | `io.github.fr0ster/mcp-abap-adt-tiny-http` | `@mcp-abap-adt/tiny-http` (`tiny-http/`) | `mcp-abap-adt-tiny-http` | `streamable-http` |
+| `server-tiny-http-ro.json` | `io.github.fr0ster/mcp-abap-adt-tiny-http-ro` | `@mcp-abap-adt/tiny-http-ro` (`tiny-http-ro/`) | `mcp-abap-adt-tiny-http-ro` | `streamable-http` |
 | `server-sse.json` | `io.github.fr0ster/mcp-abap-adt-sse` | `@mcp-abap-adt/sse` (`sse/`) | `mcp-abap-adt-sse` | `sse` |
 | `server-compact-sse.json` | `io.github.fr0ster/mcp-abap-adt-compact-sse` | `@mcp-abap-adt/compact-sse` (`compact-sse/`) | `mcp-abap-adt-compact-sse` | `sse` |
 | `server-sse-ro.json` | `io.github.fr0ster/mcp-abap-adt-sse-ro` | `@mcp-abap-adt/sse-ro` (`sse-ro/`) | `mcp-abap-adt-sse-ro` | `sse` |
@@ -23,9 +27,9 @@ The files sit in the repository root and follow the schema their `$schema` names
 
 ## Transports
 
-- **stdio** (`core`, `compact`, `core-ro`, `compact-ro`): the client starts the command; the entry
+- **stdio** (`core`, `compact`, `core-ro`, `compact-ro`, `tiny`, `tiny-ro`): the client starts the command; the entry
   lists the environment (`MCP_ENV_PATH`, `AUTH_BROKER_PATH`, `SAP_SYSTEM_TYPE`, …) and `--mcp`.
-- **`streamable-http`** (`http`, `compact-http`, `http-ro`, `compact-http-ro`): the client starts
+- **`streamable-http`** (`http`, `compact-http`, `http-ro`, `compact-http-ro`, `tiny-http`, `tiny-http-ro`): the client starts
   the command and connects to `http://localhost:{MCP_HTTP_PORT}/mcp/stream/http`; `MCP_HTTP_PORT`
   (default `3000`) and `MCP_HTTP_HOST` are package environment variables.
 - **`sse`** (`sse`, `compact-sse`, `sse-ro`, `compact-sse-ro`): the same at
@@ -63,7 +67,7 @@ tar -xOf <package>.tgz package/package.json | grep mcpName
 ## Prerequisites
 
 - `mcp-publisher` installed (see the registry's documentation).
-- The npm packages at the versions the twelve files name are already on npm (`npm run
+- The npm packages at the versions the sixteen files name are already on npm (`npm run
   release:publish`, see [RELEASE.md](./RELEASE.md)). **`npm publish` comes first**, the registry
   second.
 
@@ -72,13 +76,15 @@ tar -xOf <package>.tgz package/package.json | grep mcpName
 ```bash
 for entry in server.json server-compact.json server-ro.json server-compact-ro.json \
   server-http.json server-compact-http.json server-http-ro.json server-compact-http-ro.json \
-  server-sse.json server-compact-sse.json server-sse-ro.json server-compact-sse-ro.json; do
+  server-sse.json server-compact-sse.json server-sse-ro.json server-compact-sse-ro.json \
+  server-tiny.json server-tiny-ro.json server-tiny-http.json server-tiny-http-ro.json; do
   mcp-publisher validate "$entry"   # schema check only; it does not look at npm
 done
 mcp-publisher login github
 for entry in server.json server-compact.json server-ro.json server-compact-ro.json \
   server-http.json server-compact-http.json server-http-ro.json server-compact-http-ro.json \
-  server-sse.json server-compact-sse.json server-sse-ro.json server-compact-sse-ro.json; do
+  server-sse.json server-compact-sse.json server-sse-ro.json server-compact-sse-ro.json \
+  server-tiny.json server-tiny-ro.json server-tiny-http.json server-tiny-http-ro.json; do
   mcp-publisher publish "$entry"
 done
 ```

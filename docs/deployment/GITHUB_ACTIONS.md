@@ -167,19 +167,20 @@ Every step gates the run; none is `continue-on-error`.
 **Once per run, in `release-checks`** (Ubuntu / Node 22: install, build, then):
 - `npm audit --audit-level=moderate` — every known advisory of moderate severity or above in the
   whole tree, dev dependencies included, fails the run
-- `npm pack` of all nineteen packages (`lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`,
+- `npm pack` of all twenty-three packages (`lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`,
   `compact-modify`, `server-runtime`, `http`, `sse`, `core`, `compact`, `compact-http`, `compact-sse`, `core-ro`,
-  `http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`, `compact-sse-ro`), for the images below.
+  `http-ro`, `tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`, `sse-ro`, `compact-ro`, `compact-http-ro`,
+  `compact-sse-ro`; the list is `tools/release-dirs.json`), for the images below.
   That the release packs and installs and runs is checked once, by the install tests of the Ubuntu /
-  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all nineteen and
+  Node 22 cell (`npm run test:install`), not here: `installMatrix.test.ts` packs all twenty-three and
   installs them in every layout (`--ignore-scripts`), a local install's lockfile resolving every
   package of the release to its tarball — a sibling the registry supplied fails it — and each
-  binary answering its version; `binSmoke.test.ts` installs the nineteen tarballs together and runs
-  `--version` and `--help` of each of the twelve bins
+  binary answering its version; `binSmoke.test.ts` installs the twenty-three tarballs together and runs
+  `--version` and `--help` of each of the sixteen bins
 - the script runner from a clean install (`node scripts/ci/script-runs-install.mjs`, Node 22.13 or
   later): lib, script-runs and `core` packed and installed outside the checkout, then a script run
   under the permission flags, ending `done`
-- the twelve Docker images, built from those tarballs and checked
+- the sixteen Docker images, built from those tarballs and checked
   (`node scripts/ci/check-images.mjs --tarballs <dir>`): `docker/Dockerfile` with `VARIANT=<variant>`
   and `PACKAGE_SOURCE=tarballs`, so each image is this run's code: every package of the release in the
   image (`server-runtime` always among them) was installed from its tarball, none from the registry. Each
@@ -188,7 +189,11 @@ Every step gates the run; none is `continue-on-error`.
   `/mcp/health` with `200`, passes its own `HEALTHCHECK`, and a `tools/call` with `x-sap-*` basic
   credentials reaches an ADT stand-in (`scripts/ci/adt-stand-in.mjs`, a container on the check's own
   Docker network) with exactly that credential. A `-ro` image lists no write tool, and its write
-  sibling does. The images and containers are removed at the end.
+  sibling does. A tiny image lists exactly its model's tools (the script runs and the resources, on
+  Streamable HTTP also `SessionOpen` and `SessionClose`); on Streamable HTTP its call is `SessionOpen`,
+  then `RunScripts` with the returned `state_handle` — its one script searching through the stand-in,
+  finished with the script's result — then `SessionClose`, answering `closed: true`. The images and
+  containers are removed at the end.
 
 **Glama images are not in CI.** `docker/Dockerfile.inspect.onprem` and
 `docker/Dockerfile.inspect.cloud` install `core` from npm at their pinned version, so they can be

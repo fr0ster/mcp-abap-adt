@@ -185,13 +185,15 @@ the obligations of a server that service never runs.
 | [`@mcp-abap-adt/responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Apache-2.0 | The rules that name a call's responsible, user and system from `systeminformation` (`SystemContextRules` of the library), and the system type the binaries require. Every server package passes them; the library applies none, so an embedder opts in. |
 | [`@mcp-abap-adt/core-ro`](https://www.npmjs.com/package/@mcp-abap-adt/core-ro), [`http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/http-ro), [`sse-ro`](https://www.npmjs.com/package/@mcp-abap-adt/sse-ro) | AGPL-3.0-only | The read-only servers, `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-sse-ro`: `core`'s, `http`'s and `sse`'s launcher with the readonly tools (with system and search), the background runs of the long reads, batch mode and, on stdio, the leftover-session list — nothing that changes the system: no high, run, trace-schedule, debugger, leftover-session logoff or resume tool. |
 | [`@mcp-abap-adt/compact-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-ro), [`compact-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-http-ro), [`compact-sse-ro`](https://www.npmjs.com/package/@mcp-abap-adt/compact-sse-ro) | AGPL-3.0-only | The read-only compact servers, `mcp-abap-adt-compact-ro`, `-compact-http-ro`, `-compact-sse-ro`: the 17 compact tools that change nothing, the background runs of the long reads, `HandlerBatch` and, on stdio, the leftover-session list. |
+| [`@mcp-abap-adt/tiny`](https://www.npmjs.com/package/@mcp-abap-adt/tiny), [`tiny-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-ro), [`tiny-http`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http), [`tiny-http-ro`](https://www.npmjs.com/package/@mcp-abap-adt/tiny-http-ro) | AGPL-3.0-only | The tiny servers, `mcp-abap-adt-tiny`, `-tiny-ro` (stdio) and `-tiny-http`, `-tiny-http-ro` (Streamable HTTP): the core and core-ro tools, but **the model sees a fixed list** — the script runs and the resources (over HTTP also `SessionOpen`, `SessionClose`) — and reaches the rest through scripts; no allow or deny list changes that list, and `--script-only-actions` stops the start. No prompts are listed. No SSE one. See [Script runs](docs/user-guide/SCRIPT_RUNS.md#the-tiny-binaries). |
 | [`@mcp-abap-adt/compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify) | Apache-2.0 | The compact tools as libraries, split into the half that changes nothing and the half that writes (`compact-readonly-entries` was `compact-readonly` before 19.0.0). |
 
-Nineteen packages, twelve binaries: four kinds of binary — core, core-ro, compact, compact-ro — on
-each transport. **The binary fixes the tool set** (19.0.0; there is no `--exposition`): install the
+Twenty-three packages, sixteen binaries: four kinds of binary — core, core-ro, compact, compact-ro — on
+each transport, and the tiny and tiny-ro kinds on stdio and Streamable HTTP (no SSE). **The binary fixes the tool set** (19.0.0; there is no `--exposition`): install the
 one for your transport and the tools you want to run a server — `@mcp-abap-adt/core`, `http` or
 `sse` (readonly, high, the debugger), their `-ro` packages (the readonly tools alone), `compact`,
-`compact-http`, `compact-sse`, or their `-ro` packages (the compact tools that change nothing).
+`compact-http`, `compact-sse`, or their `-ro` packages (the compact tools that change nothing), or `tiny`,
+`tiny-http` (the model sees the script runs and resources only) and their `-ro` packages.
 Install `@mcp-abap-adt/lib` to embed the tools in your own application. Every binary and its
 tools: [Handler sets](docs/user-guide/HANDLERS_MANAGEMENT.md).
 
@@ -725,7 +727,7 @@ operation is offered where that system's abapGit serves it:
 - **[Tool Search](docs/user-guide/TOOL_SEARCH.md)** - The three texts each listed tool carries — `description` for the model, `keywords` for BM25, `semantic` for vector search — and where a client reads them
 - **[abapGit](#abapgit-the-git-loop-on-a-package)** - The git loop on a package: the tools per system, any git host over HTTPS, approved endpoints per transport ([credentials](docs/user-guide/AUTHENTICATION.md#abapgit-remotes-approved-endpoints)), long runs, what an import writes, the refusal under [access restrictions](docs/user-guide/ACCESS_RESTRICTIONS.md#abapgit)
 - **[Debugger](docs/user-guide/DEBUGGER.md)** - The `debug` set of the write binaries: debug sessions and their handle, the SAP ids, what keeps a session alive on each transport, what ends it
-- **[Handlers Management](docs/user-guide/HANDLERS_MANAGEMENT.md)** - The twelve binaries and the tools each serves
+- **[Handlers Management](docs/user-guide/HANDLERS_MANAGEMENT.md)** - The sixteen binaries and the tools each serves
 - **Configurator**: `@mcp-abap-adt/configurator` (repo: [`mcp-abap-adt-conf`](https://github.com/fr0ster/mcp-abap-adt-conf)) provides the `mcp-conf` CLI to auto-configure clients
 - **Tools by level**
   - [Read-Only Tools](docs/user-guide/AVAILABLE_TOOLS_READONLY.md)
@@ -1078,9 +1080,9 @@ package you install.
 | Packages | Licence | |
 |---|---|---|
 | `@mcp-abap-adt/lib`, `background-runs-memory`, `script-runs`, `responsible-rules`, `compact-readonly-entries`, `compact-modify` | Apache-2.0 | [`LICENSE`](LICENSE), [`NOTICE`](NOTICE); each package's own `LICENSE` |
-| `@mcp-abap-adt/server-runtime`, `core`, `http`, `sse`, `compact`, `compact-http`, `compact-sse` and the six `-ro` packages | AGPL-3.0-only | [`server/LICENSE`](server/LICENSE); each package's own `LICENSE` |
+| `@mcp-abap-adt/server-runtime`, `core`, `http`, `sse`, `compact`, `compact-http`, `compact-sse`, the four `tiny` packages and the six `-ro` packages | AGPL-3.0-only | [`server/LICENSE`](server/LICENSE); each package's own `LICENSE` |
 
-All nineteen are published from this repository with one command, in dependency
+All twenty-three are published from this repository with one command, in dependency
 order ([Release](docs/deployment/RELEASE.md)):
 
 ```bash

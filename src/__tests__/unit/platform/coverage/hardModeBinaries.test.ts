@@ -2,15 +2,16 @@
  * Hard mode starts the real binaries (plan C2 Step 4c), from the build
  * (`npm run build` first), against the ADT stand-in — nothing reaches SAP.
  *
- * Per transport (stdio, Streamable HTTP), set (full, compact) and kind
+ * Per transport (stdio, Streamable HTTP), set (full, compact, tiny, tiny-ro) and kind
  * (`--system-type=onprem`, `--system-type=cloud`): the child is ready by its
  * own answer, its complete `tools/list` — every tool's name and listed
  * schema — equals what the same binary's server lists in the process
  * (`servedTools()`) on that kind (the data tools among them: hard mode
  * starts every child with `--enable-data-tools`, and the in-process servers
  * serve them too), and a tool call reaches the stand carrying the destination's
- * credential (stdio: its session file; HTTP: the request's headers). Each
- * child is stopped by `SIGTERM` and its exit awaited.
+ * credential (stdio: its session file; HTTP: the request's headers) — on a
+ * tiny binary through a script (`RunScript`), the one way its model reaches
+ * a tool. Each child is stopped by `SIGTERM` and its exit awaited.
  */
 
 import assert from 'node:assert/strict';
@@ -19,6 +20,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
+import { scriptRunsSupported } from '../../../../../script-runs/src/launch';
 import {
   type AdtStandIn,
   adtStandIn,
@@ -45,8 +47,27 @@ const PASSWORD = 'hard-password';
 
 /** The binary each transport and set start, as `servedTools()` names it. */
 const COMMANDS: Record<'stdio' | 'http', Record<HardModeSet, string>> = {
-  stdio: { full: 'mcp-abap-adt', compact: 'mcp-abap-adt-compact' },
-  http: { full: 'mcp-abap-adt-http', compact: 'mcp-abap-adt-compact-http' },
+  stdio: {
+    full: 'mcp-abap-adt',
+    compact: 'mcp-abap-adt-compact',
+    tiny: 'mcp-abap-adt-tiny',
+    'tiny-ro': 'mcp-abap-adt-tiny-ro',
+  },
+  http: {
+    full: 'mcp-abap-adt-http',
+    compact: 'mcp-abap-adt-compact-http',
+    tiny: 'mcp-abap-adt-tiny-http',
+    'tiny-ro': 'mcp-abap-adt-tiny-http-ro',
+  },
+};
+
+/** A tiny binary's call: a script that reaches `GetAdtTypes`. */
+const SCRIPT_CALL = {
+  name: 'RunScript',
+  args: {
+    script:
+      "const answer = await mcp.call('GetAdtTypes', {}); return answer.isError ? 'error' : 'reached';",
+  },
 };
 
 /** The tool each set's check calls, with arguments every kind serves. */
@@ -59,7 +80,32 @@ const CALLS: Record<
     name: 'HandlerGet',
     args: { object_type: 'CLASS', class_name: 'ZCL_HARD_PROBE' },
   },
+  tiny: SCRIPT_CALL,
+  'tiny-ro': SCRIPT_CALL,
 };
+
+/**
+ * A tiny Streamable HTTP binary's call: its script runs inside a long
+ * session (`SessionOpen`, the call with its `state_handle`, `SessionClose`).
+ */
+async function inSession(launched: HardModeClient): Promise<void> {
+  const opened = await launched.call('SessionOpen', {});
+  assert.equal(opened.isError, false);
+  const document: { state_handle?: unknown } = JSON.parse(
+    opened.content.map((item) => item.text).join(''),
+  );
+  const handle = document.state_handle;
+  assert.equal(typeof handle, 'string');
+  try {
+    const run = await launched.call(SCRIPT_CALL.name, {
+      ...SCRIPT_CALL.args,
+      state_handle: handle,
+    });
+    assert.equal(run.isError, false);
+  } finally {
+    await launched.call('SessionClose', { state_handle: handle });
+  }
+}
 
 /** What the in-process servers list: every binary on onprem and cloud. */
 let served: readonly ServedTool[] = [];
@@ -123,6 +169,8 @@ async function check(
   command: string,
   kind: SystemKind,
   set: HardModeSet,
+  reach: () => Promise<unknown> = () =>
+    launched.call(CALLS[set].name, CALLS[set].args),
 ): Promise<void> {
   try {
     const listing = await launched.listTools();
@@ -136,7 +184,7 @@ async function check(
       assertEquals({ name, schema: served.get(name) }, { name, schema });
     }
     const from = stand.requests.length;
-    await launched.call(CALLS[set].name, CALLS[set].args);
+    await reach();
     const sent = stand.requests.slice(from);
     assert.ok(sent.length > 0);
     assert.ok(
@@ -215,6 +263,43 @@ for (const kind of KINDS) {
       );
       await check(launched, COMMANDS.http.compact, kind, 'compact');
     });
+
+    for (const set of ['tiny', 'tiny-ro'] as const) {
+      it(`the ${set} stdio binary lists its ceiling and a script's call reaches the stand`, {
+        skip: scriptRunsSupported()
+          ? false
+          : 'the running Node cannot launch the runner',
+      }, async () => {
+        const launched = await launchStdio({
+          set,
+          kind,
+          args: [`--env-path=${envFile}`, `--auth-broker-path=${base}`],
+          logOn,
+        });
+        await check(launched, COMMANDS.stdio[set], kind, set);
+      });
+
+      it(`the ${set} HTTP binary lists its ceiling and a header-authenticated script's call reaches the stand`, {
+        skip: scriptRunsSupported()
+          ? false
+          : 'the running Node cannot launch the runner',
+      }, async () => {
+        const launched = await launchHttp({
+          set,
+          kind,
+          headers: {
+            'x-sap-url': stand.url,
+            'x-sap-client': '100',
+            'x-sap-login': USER,
+            'x-sap-password': PASSWORD,
+          },
+          logOn,
+        });
+        await check(launched, COMMANDS.http[set], kind, set, () =>
+          inSession(launched),
+        );
+      });
+    }
   });
 }
 

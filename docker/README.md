@@ -2,8 +2,9 @@
 
 Container files for the server. One image per server variant: the Dockerfile's build argument
 `VARIANT` (the package's name without its scope — `core`, `compact`, `core-ro`, `compact-ro`,
-`http`, `compact-http`, `http-ro`, `compact-http-ro`, `sse`, `compact-sse`, `sse-ro`,
-`compact-sse-ro`) chooses the package, and the image runs its binary. The images install the
+`tiny`, `tiny-ro`, `http`, `compact-http`, `http-ro`, `compact-http-ro`, `tiny-http`,
+`tiny-http-ro`, `sse`, `compact-sse`, `sse-ro`, `compact-sse-ro`) chooses the package, and the
+image runs its binary. The images install the
 **published package from npm** — nothing of the repository is built or copied into them — and are
 not published anywhere: build the one you need. The full guide is
 [docs/deployment/DOCKER.md](../docs/deployment/DOCKER.md); this page lists what is here.
@@ -55,5 +56,8 @@ docker run -i --rm -v "$PWD/service-keys:/app/service-keys:ro" -v "$PWD/sessions
 `node scripts/ci/check-images.mjs --tarballs <directory of npm pack tarballs>` (from the repository
 root) builds every variant from the checkout's tarballs and checks it — `--version`, a `tools/list`,
 for HTTP and SSE the health endpoint, the `HEALTHCHECK` and a `tools/call` against an ADT stand-in,
-and that a `-ro` image lists no write tool. CI runs it; see
+and that a `-ro` image lists no write tool. A tiny image must list exactly its model's tools (the
+script runs and the resources, on Streamable HTTP also `SessionOpen` and `SessionClose`); on
+Streamable HTTP its call is `SessionOpen`, a `RunScripts` whose script searches through the
+stand-in in that session, and `SessionClose`. CI runs it; see
 [docs/deployment/GITHUB_ACTIONS.md](../docs/deployment/GITHUB_ACTIONS.md).

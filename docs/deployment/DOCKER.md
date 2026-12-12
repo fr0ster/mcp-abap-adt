@@ -10,17 +10,24 @@ package and runs its binary.
 | `compact` | `@mcp-abap-adt/compact` | `mcp-abap-adt-compact` | stdio | the same |
 | `core-ro` | `@mcp-abap-adt/core-ro` | `mcp-abap-adt-ro` | stdio | the same |
 | `compact-ro` | `@mcp-abap-adt/compact-ro` | `mcp-abap-adt-compact-ro` | stdio | the same |
+| `tiny` | `@mcp-abap-adt/tiny` | `mcp-abap-adt-tiny` | stdio | the same |
+| `tiny-ro` | `@mcp-abap-adt/tiny-ro` | `mcp-abap-adt-tiny-ro` | stdio | the same |
 | `http` | `@mcp-abap-adt/http` | `mcp-abap-adt-http` | Streamable HTTP, port `3000` | each request's `x-sap-*` headers |
 | `compact-http` | `@mcp-abap-adt/compact-http` | `mcp-abap-adt-compact-http` | Streamable HTTP, port `3000` | the same |
 | `http-ro` | `@mcp-abap-adt/http-ro` | `mcp-abap-adt-http-ro` | Streamable HTTP, port `3000` | the same |
 | `compact-http-ro` | `@mcp-abap-adt/compact-http-ro` | `mcp-abap-adt-compact-http-ro` | Streamable HTTP, port `3000` | the same |
+| `tiny-http` | `@mcp-abap-adt/tiny-http` | `mcp-abap-adt-tiny-http` | Streamable HTTP, port `3000` | the same |
+| `tiny-http-ro` | `@mcp-abap-adt/tiny-http-ro` | `mcp-abap-adt-tiny-http-ro` | Streamable HTTP, port `3000` | the same |
 | `sse` | `@mcp-abap-adt/sse` | `mcp-abap-adt-sse` | HTTP+SSE, port `3001` | the `x-sap-*` headers of the `GET` that opens each connection |
 | `compact-sse` | `@mcp-abap-adt/compact-sse` | `mcp-abap-adt-compact-sse` | HTTP+SSE, port `3001` | the same |
 | `sse-ro` | `@mcp-abap-adt/sse-ro` | `mcp-abap-adt-sse-ro` | HTTP+SSE, port `3001` | the same |
 | `compact-sse-ro` | `@mcp-abap-adt/compact-sse-ro` | `mcp-abap-adt-compact-sse-ro` | HTTP+SSE, port `3001` | the same |
 
 The `-ro` variants serve the read-only tool sets: no tool that creates, changes, activates, locks
-or deletes anything.
+or deletes anything. The `tiny` variants show the model only the script runs and the resources (on
+Streamable HTTP also `SessionOpen` and `SessionClose`, the long session a script there runs in);
+their scripts reach the core set (`tiny`, `tiny-http`) or the read-only one (`tiny-ro`,
+`tiny-http-ro`) under the access restrictions.
 
 ## What works in a container
 

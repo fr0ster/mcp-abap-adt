@@ -107,6 +107,10 @@ package.json
 !/compact-sse/package.json
 !/core-ro/package.json
 !/http-ro/package.json
+!/tiny/package.json
+!/tiny-ro/package.json
+!/tiny-http/package.json
+!/tiny-http-ro/package.json
 !/sse-ro/package.json
 !/compact-ro/package.json
 !/compact-http-ro/package.json

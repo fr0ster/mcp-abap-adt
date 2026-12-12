@@ -35,6 +35,7 @@ export { accessStartLine } from './startLine.js';
 export {
   type Caller,
   SCRIPT_MODEL_CEILING,
+  SCRIPT_MODEL_CEILING_HTTP,
   type ToolAccess,
   type ToolAccessOptions,
   toolAccess,

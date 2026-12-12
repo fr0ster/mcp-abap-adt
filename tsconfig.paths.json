@@ -66,6 +66,10 @@
       "@mcp-abap-adt/compact-sse/launcher": ["./compact-sse/src/launcher.ts"],
       "@mcp-abap-adt/core-ro/launcher": ["./core-ro/src/launcher.ts"],
       "@mcp-abap-adt/http-ro/launcher": ["./http-ro/src/launcher.ts"],
+      "@mcp-abap-adt/tiny/launcher": ["./tiny/src/launcher.ts"],
+      "@mcp-abap-adt/tiny-ro/launcher": ["./tiny-ro/src/launcher.ts"],
+      "@mcp-abap-adt/tiny-http/launcher": ["./tiny-http/src/launcher.ts"],
+      "@mcp-abap-adt/tiny-http-ro/launcher": ["./tiny-http-ro/src/launcher.ts"],
       "@mcp-abap-adt/sse-ro/launcher": ["./sse-ro/src/launcher.ts"],
       "@mcp-abap-adt/compact-ro/launcher": ["./compact-ro/src/launcher.ts"],
       "@mcp-abap-adt/compact-http-ro/launcher": [

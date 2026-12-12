@@ -4,7 +4,7 @@ Technical documentation about the system architecture, design decisions, and int
 
 ## Packages
 
-The repository holds nineteen npm packages (not npm workspaces; each is built and published by path):
+The repository holds twenty-three npm packages (not npm workspaces; each is built and published by path):
 
 | Directory | Package | Role |
 |---|---|---|
@@ -18,6 +18,7 @@ The repository holds nineteen npm packages (not npm workspaces; each is built an
 | `http/`, `sse/` | `@mcp-abap-adt/http`, `@mcp-abap-adt/sse` | The `mcp-abap-adt-http` and `mcp-abap-adt-sse` commands: their bins and versions; their exports re-export server-runtime's http and sse paths |
 | `compact/`, `compact-http/`, `compact-sse/` | `@mcp-abap-adt/compact`, `compact-http`, `compact-sse` | The compact commands: server-runtime's launcher of each transport with the compact tool list |
 | `core-ro/`, `http-ro/`, `sse-ro/` | `@mcp-abap-adt/core-ro`, `http-ro`, `sse-ro` | The read-only commands (`mcp-abap-adt-ro`, `-http-ro`, `-sse-ro`): server-runtime's launcher of each transport with the read-only tool set |
+| `tiny/`, `tiny-ro/`, `tiny-http/`, `tiny-http-ro/` | `@mcp-abap-adt/tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro` | The tiny commands (`mcp-abap-adt-tiny`, `-tiny-ro` on stdio; `-tiny-http`, `-tiny-http-ro` on Streamable HTTP; no SSE): server-runtime's launcher with the core or core-ro tools under a fixed model ceiling (`tinyToolSet` and its siblings of lib), so the model sees the script runs and resources only |
 | `compact-ro/`, `compact-http-ro/`, `compact-sse-ro/` | `@mcp-abap-adt/compact-ro`, `compact-http-ro`, `compact-sse-ro` | The read-only compact commands: server-runtime's launcher of each transport with the compact half that changes nothing |
 
 The binary fixes the tool set (19.0.0): there is no `--exposition`. See
@@ -39,7 +40,7 @@ What made the second copy was **a binary package depending on another binary pac
 
 - the launch code of all three transports lives in `@mcp-abap-adt/server-runtime`, which
   has no `bin`;
-- every one of the twelve binary packages depends on `server-runtime`, `lib`,
+- every one of the sixteen binary packages depends on `server-runtime`, `lib`,
   `background-runs-memory`, `script-runs` (26.2.0), `responsible-rules` and its own tool-set halves — **never on
   another binary package**;
 - `lib` is in `dependencies` of the binary packages only; `server-runtime`,

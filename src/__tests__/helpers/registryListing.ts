@@ -1,10 +1,11 @@
 /**
- * What the registry declares each of the twelve binaries lists, per declared
+ * What the registry declares each of the sixteen binaries lists, per declared
  * system type, read from the tool definitions without starting a server:
  * each binary's set on its transport (`--enable-data-tools` on, as the
  * listings in `servedTools.ts` are made), the resource tools every server
  * adds, the background-run and script-run tools where the set serves them,
- * and each tool as `listedTool` lists it on that system type.
+ * and each tool as `listedTool` lists it on that system type — under a tiny
+ * set's model ceiling, only the ceiling's tools, as its launcher serves them.
  *
  * What it gives is the declared membership (which binary lists which tool
  * on which system type) and each tool's schema as `listedTool` projects it:
@@ -22,8 +23,7 @@ import { noConnectionContext } from '../../lib/handlers/registry/expositionRegis
 import { listedTool } from '../../lib/listedTool';
 import { ResourceHandlersGroup } from '../../lib/resources/group';
 import { isScriptRunTool } from '../../lib/scriptRuns/tools';
-import { BINARIES } from '../../lib/toolSet';
-import { KINDS, type SystemType, TRANSPORTS, toolSets } from './servedTools';
+import { SERVED_BINARIES, type SystemType } from './servedTools';
 
 /** One tool one binary lists on one declared system type. */
 export interface RegistryTool {
@@ -42,32 +42,30 @@ export function registryListing(): readonly RegistryTool[] {
   if (listing !== undefined) return listing;
   const tools: RegistryTool[] = [];
   for (const systemType of SYSTEM_TYPES) {
-    for (const kind of KINDS) {
-      for (const transport of TRANSPORTS) {
-        const toolSet = toolSets[transport][kind];
-        const context = noConnectionContext();
-        const groups = [
-          ...toolSet.groups(context, transport, { dataTools: true }),
-          new ResourceHandlersGroup(context),
-        ];
-        const bin = BINARIES[transport][kind].bin;
-        const names = new Set<string>();
-        for (const group of groups) {
-          for (const { toolDefinition } of group.getHandlers()) {
-            const name = toolDefinition.name;
-            if (names.has(name)) continue;
-            if (isBackgroundRunTool(name) && !toolSet.backgroundRuns) continue;
-            if (isScriptRunTool(name) && !toolSet.scriptRuns) continue;
-            const listed = listedTool(toolDefinition, systemType);
-            if (!listed.listed) continue;
-            names.add(name);
-            tools.push({
-              systemType,
-              bin,
-              name,
-              inputSchema: listed.inputSchema,
-            });
-          }
+    for (const { transport, toolSet, bin } of SERVED_BINARIES) {
+      const context = noConnectionContext();
+      const groups = [
+        ...toolSet.groups(context, transport, { dataTools: true }),
+        new ResourceHandlersGroup(context),
+      ];
+      const ceiling = toolSet.modelCeiling;
+      const names = new Set<string>();
+      for (const group of groups) {
+        for (const { toolDefinition } of group.getHandlers()) {
+          const name = toolDefinition.name;
+          if (names.has(name)) continue;
+          if (ceiling !== undefined && !ceiling.has(name)) continue;
+          if (isBackgroundRunTool(name) && !toolSet.backgroundRuns) continue;
+          if (isScriptRunTool(name) && !toolSet.scriptRuns) continue;
+          const listed = listedTool(toolDefinition, systemType);
+          if (!listed.listed) continue;
+          names.add(name);
+          tools.push({
+            systemType,
+            bin,
+            name,
+            inputSchema: listed.inputSchema,
+          });
         }
       }
     }

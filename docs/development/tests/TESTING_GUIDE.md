@@ -319,7 +319,7 @@ runner's unit selection to it, so the unit run reaches no outside service.
 `@mcp-abap-adt/lib` in every install layout: global (a wrapper with its former base, in one command
 or in two, either order), local (hoisted, and `--install-strategy=nested`), a runtime at a later
 patch than the binary, and an embedder's `compact-readonly-entries` with `lib`. It packs the
-nineteen packages once and serves the tarballs from a loopback registry
+twenty-three packages once and serves the tarballs from a loopback registry
 (`src/__tests__/helpers/tarballRegistry.ts`), which passes every other package request on to
 registry.npmjs.org — so it **needs the network**, as `binSmoke.test.ts` does, and never fetches a
 package of the release from the registry.

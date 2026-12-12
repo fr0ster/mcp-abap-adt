@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { RELEASE_DIRS } from '../../../helpers/installedRelease';
 import {
   environment,
   REPO,
@@ -156,11 +157,25 @@ describe('npm run release:verify', () => {
     const lines = run.stdout.trim().split('\n');
     assert.equal(
       lines.at(-1),
-      `OK: 19 packages at ${VERSION} installed from the registry, lockfile registry-only, 2 bins answer ${VERSION} (adt-clients 1.0.0, adt-strategies 2.0.0, connection 3.0.0)`,
+      `OK: ${RELEASE_DIRS.length} packages at ${VERSION} installed from the registry, lockfile registry-only, 2 bins answer ${VERSION} (adt-clients 1.0.0, adt-strategies 2.0.0, connection 3.0.0)`,
     );
     const views = run.calls.filter((call) => call.args[0] === 'view');
-    assert.equal(views.length, 19);
-    assert.equal(new Set(views.map((call) => call.args.join(' '))).size, 19);
+    // Every package of tools/release-dirs.json, the list publish-all.sh publishes.
+    const released = RELEASE_DIRS.map(
+      (dir): string =>
+        JSON.parse(
+          fs.readFileSync(path.join(REPO, dir, 'package.json'), 'utf8'),
+        ).name,
+    );
+    assert.deepStrictEqual(
+      views.map((call) => call.args.at(-2)).sort(),
+      released.map((name) => `${name}@${VERSION}`).sort(),
+    );
+    assert.equal(views.length, RELEASE_DIRS.length);
+    assert.equal(
+      new Set(views.map((call) => call.args.join(' '))).size,
+      RELEASE_DIRS.length,
+    );
     assert.ok(
       views.some(
         (call) =>
@@ -176,7 +191,7 @@ describe('npm run release:verify', () => {
     assert.ok(install.args.includes(`--registry=${REGISTRY}`));
     assert.equal(
       install.args.filter((arg) => arg.endsWith(`@${VERSION}`)).length,
-      19,
+      RELEASE_DIRS.length,
     );
     assert.equal(inside(REPO, install.cwd), false);
     assert.equal(fs.existsSync(install.cwd), false, 'the directory is removed');
@@ -188,7 +203,7 @@ describe('npm run release:verify', () => {
     const [install] = installs(run.calls);
     assert.ok(install);
     const work = install.cwd;
-    assert.equal(run.calls.length, 20);
+    assert.equal(run.calls.length, RELEASE_DIRS.length + 1);
     for (const call of run.calls) {
       assert.equal(call.cwd, work, call.args.join(' '));
       const settings = call.args.slice(1, 7);
@@ -210,7 +225,9 @@ describe('npm run release:verify', () => {
     const run = verify({}, []);
     assert.equal(run.status, 0, run.stderr);
     assert.ok(
-      run.stdout.includes(`OK: 19 packages at ${version} installed`),
+      run.stdout.includes(
+        `OK: ${RELEASE_DIRS.length} packages at ${version} installed`,
+      ),
       run.stdout,
     );
   });
@@ -221,7 +238,9 @@ describe('npm run release:verify', () => {
     });
     assert.equal(run.status, 2, run.stderr);
     assert.ok(
-      run.stderr.includes(`not visible yet: 2 of 19 packages at ${VERSION}`),
+      run.stderr.includes(
+        `not visible yet: 2 of ${RELEASE_DIRS.length} packages at ${VERSION}`,
+      ),
       run.stderr,
     );
     assert.ok(run.stderr.includes(`@mcp-abap-adt/compact-sse-ro@${VERSION}`));
@@ -235,7 +254,9 @@ describe('npm run release:verify', () => {
     });
     assert.equal(run.status, 2, run.stderr);
     assert.ok(
-      run.stderr.includes(`not visible yet: 2 of 19 packages at ${VERSION}`),
+      run.stderr.includes(
+        `not visible yet: 2 of ${RELEASE_DIRS.length} packages at ${VERSION}`,
+      ),
       run.stderr,
     );
     assert.ok(run.stderr.includes(`@mcp-abap-adt/lib@${VERSION}`));

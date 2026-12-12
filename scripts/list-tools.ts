@@ -1,6 +1,6 @@
 /**
  * Lists every tool of lib's object-oriented groups (stdout, JSON rows) and
- * what each of the four kinds of binary serves (stderr, JSON).
+ * what each kind of binary serves (stderr, JSON).
  *
  * Run from the repository root, with the test paths so the compact halves
  * resolve: `tsx --tsconfig tsconfig.test.json scripts/list-tools.ts`.
@@ -12,6 +12,7 @@ import {
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
 import * as z from 'zod';
+import { toolAccess } from '../src/lib/access/toolAccess.js';
 import {
   AbapGitHandlersGroup,
   DataHandlersGroup,
@@ -23,12 +24,17 @@ import {
   SystemHandlersGroup,
 } from '../src/lib/handlers/groups/index.js';
 import { noConnectionContext } from '../src/lib/handlers/index.js';
+import { ResourceHandlersGroup } from '../src/lib/resources/group.js';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
   fullReadOnlyToolSet,
   fullToolSet,
   type ToolSet,
+  tinyHttpReadOnlyToolSet,
+  tinyHttpToolSet,
+  tinyReadOnlyToolSet,
+  tinyToolSet,
 } from '../src/lib/toolSet.js';
 
 // Groups only read `connection` when a handler runs; listing never runs one,
@@ -95,13 +101,18 @@ const rows = Object.entries(groups).flatMap(([group, instance]) =>
 console.log(JSON.stringify(rows, null, 2));
 
 // What each kind of binary lists (the binary fixes the tool set; there
-// is no exposition). The four sets of `@mcp-abap-adt/lib/tool-set`, each tool
-// with the group that registers it, in registration order. Collected and
+// is no exposition). The sets of `@mcp-abap-adt/lib/tool-set`, each tool
+// with the group that registers it, in registration order, on the
+// transports its binaries serve, with the resource tools the launcher
+// attaches; a set with a model ceiling (tiny) lists what the ceiling leaves
+// the model (9 on stdio, 11 on Streamable HTTP). Collected and
 // dumped as JSON to stderr at the end (stdout carries only the rows JSON
 // above, so `list-tools.ts > /tmp/tools.json` stays parseable).
-const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
-  ['core', fullToolSet],
-  ['core-ro', fullReadOnlyToolSet],
+type Transport = 'stdio' | 'http' | 'sse';
+const EVERY_TRANSPORT: readonly Transport[] = ['stdio', 'http', 'sse'];
+const SETS: ReadonlyArray<readonly [string, ToolSet, readonly Transport[]]> = [
+  ['core', fullToolSet, EVERY_TRANSPORT],
+  ['core-ro', fullReadOnlyToolSet, EVERY_TRANSPORT],
   [
     'compact',
     compactToolSetOf({
@@ -109,6 +120,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
       data: compactDataEntries,
       modify: compactModifyEntries,
     }),
+    EVERY_TRANSPORT,
   ],
   [
     'compact-ro',
@@ -116,16 +128,32 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
       readOnly: compactReadOnlyEntries,
       data: compactDataEntries,
     }),
+    EVERY_TRANSPORT,
   ],
+  ['tiny', tinyToolSet, ['stdio']],
+  ['tiny-ro', tinyReadOnlyToolSet, ['stdio']],
+  ['tiny-http', tinyHttpToolSet, ['http']],
+  ['tiny-http-ro', tinyHttpReadOnlyToolSet, ['http']],
 ];
 
 const visibilityBySet: Record<string, { group: string; name: string }[]> = {};
 // Per transport: the leftover-session tools are stdio's only.
-for (const transport of ['stdio', 'http', 'sse'] as const) {
-  for (const [kind, set] of SETS) {
+for (const transport of EVERY_TRANSPORT) {
+  for (const [kind, set, transports] of SETS) {
+    if (!transports.includes(transport)) continue;
     // With the data tools served: what a binary lists with --enable-data-tools.
-    const visible = set
-      .groups(ctx, transport, { dataTools: true })
+    // The set's model ceiling, as registryOf applies it: no list given, so
+    // the model's view is what the ceiling leaves.
+    const access = toolAccess([], undefined, {
+      modelCeiling: set.modelCeiling,
+    });
+    // The resource tools, which the launcher attaches beside every set (its
+    // script runs have an owner): counted with the set's own.
+    const visible = access
+      .forModel([
+        ...set.groups(ctx, transport, { dataTools: true }),
+        new ResourceHandlersGroup(ctx),
+      ])
       .flatMap((group) =>
         group.getHandlers().map((entry) => ({
           group: group.getName(),

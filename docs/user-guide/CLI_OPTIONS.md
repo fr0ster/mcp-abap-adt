@@ -23,6 +23,10 @@ an environment is inherited, so one shell profile or one `EnvironmentFile` can s
 | `mcp-abap-adt-ro` | `@mcp-abap-adt/core-ro` | stdio | as `mcp-abap-adt`, with the read-only tool set |
 | `mcp-abap-adt-http-ro` | `@mcp-abap-adt/http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only tool set |
 | `mcp-abap-adt-sse-ro` | `@mcp-abap-adt/sse-ro` | HTTP + SSE | as `mcp-abap-adt-sse`, with the read-only tool set |
+| `mcp-abap-adt-tiny` | `@mcp-abap-adt/tiny` | stdio | as `mcp-abap-adt`, with the core tools for scripts; the model sees the script runs and resources only (no `--exposition`, no `--script-only-actions`) |
+| `mcp-abap-adt-tiny-ro` | `@mcp-abap-adt/tiny-ro` | stdio | as `mcp-abap-adt`, with the read-only tools for scripts; the same fixed model list |
+| `mcp-abap-adt-tiny-http` | `@mcp-abap-adt/tiny-http` | Streamable HTTP | as `mcp-abap-adt-http`, with the core tools for scripts; the model sees the script runs, resources and the long session tools only |
+| `mcp-abap-adt-tiny-http-ro` | `@mcp-abap-adt/tiny-http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only tools for scripts; the same fixed model list |
 | `mcp-abap-adt-compact-ro` | `@mcp-abap-adt/compact-ro` | stdio | as `mcp-abap-adt`, with the read-only compact tool set |
 | `mcp-abap-adt-compact-http-ro` | `@mcp-abap-adt/compact-http-ro` | Streamable HTTP | as `mcp-abap-adt-http`, with the read-only compact tool set |
 | `mcp-abap-adt-compact-sse-ro` | `@mcp-abap-adt/compact-sse-ro` | HTTP + SSE | as `mcp-abap-adt-sse`, with the read-only compact tool set |
@@ -633,6 +637,7 @@ binary serves the tools you want:
 | core | `mcp-abap-adt`, `mcp-abap-adt-http`, `mcp-abap-adt-sse` | readonly (with system and search), high, debug, background runs, script runs; on stdio the leftover-session list and logoff |
 | core-ro | `mcp-abap-adt-ro`, `mcp-abap-adt-http-ro`, `mcp-abap-adt-sse-ro` | readonly (with system and search), script runs over those tools; on stdio the leftover-session list; nothing that changes the system |
 | compact | `mcp-abap-adt-compact`, `-compact-http`, `-compact-sse` | the 31 compact tools, the four debugger tools, background runs, script runs; on stdio the leftover-session list and logoff |
+| tiny, tiny-ro | `mcp-abap-adt-tiny`, `-tiny-ro` (stdio), `-tiny-http`, `-tiny-http-ro` (Streamable HTTP) | the model: the script runs and resources (over HTTP also `SessionOpen`, `SessionClose`); scripts: the core tools (tiny) or the read-only tools (tiny-ro) under allow and deny — [Script runs](SCRIPT_RUNS.md#the-tiny-binaries) |
 | compact-ro | `mcp-abap-adt-compact-ro`, `-compact-http-ro`, `-compact-sse-ro` | the 18 compact tools that change nothing, script runs over those tools; on stdio the leftover-session list |
 
 `--exposition` in either spelling, with any value or none, and the YAML key `exposition`, stop

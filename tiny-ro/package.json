@@ -1,0 +1,82 @@
+{
+  "name": "@mcp-abap-adt/tiny-ro",
+  "mcpName": "io.github.fr0ster/mcp-abap-adt-tiny-ro",
+  "version": "26.5.14",
+  "description": "The read-only tiny MCP server for SAP ABAP ADT over stdio, on premise (ECC, S/4HANA) and SAP BTP ABAP Cloud: the model sees only the script runs and the resources (RunScript, RunScripts, StopScript, GetScriptRun, ListResources, ReadResource, WriteResource, WriteScript, DiscardResource); its scripts reach only the script-eligible read-only tools of mcp-abap-adt-ro (not the background-run tools) under the access restrictions: nothing that changes the system. One destination through the auth broker; connects over HTTP, RFC or SNC (RFC and SNC need the SAP NW RFC library at run time).",
+  "license": "AGPL-3.0-only",
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Oleksii Kyslytsia <oleksij.kyslytsja@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fr0ster/mcp-abap-adt.git"
+  },
+  "keywords": [
+    "abap",
+    "sap",
+    "adt",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "abap-cloud",
+    "sap-btp",
+    "s4hana",
+    "on-premise",
+    "where-used",
+    "atc",
+    "abap-unit",
+    "transports",
+    "access-control",
+    "read-only",
+    "scripts",
+    "tiny"
+  ],
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    },
+    "./launcher": {
+      "types": "./dist/launcher.d.ts",
+      "import": "./dist/launcher.js",
+      "require": "./dist/launcher.js"
+    }
+  },
+  "bin": {
+    "mcp-abap-adt-tiny-ro": "./bin/mcp-abap-adt-tiny-ro.js"
+  },
+  "files": [
+    "dist/",
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=9.0.0"
+  },
+  "scripts": {
+    "prebuild": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "tsc -p tsconfig.json",
+    "test": "npm --prefix .. test -- --root tiny-ro/src",
+    "lint:check": "biome check src",
+    "prepublishOnly": "npm run build",
+    "start": "node ./bin/mcp-abap-adt-tiny-ro.js"
+  },
+  "dependencies": {
+    "@mcp-abap-adt/background-runs-memory": "^26.5.14",
+    "@mcp-abap-adt/lib": "^26.5.14",
+    "@mcp-abap-adt/responsible-rules": "^26.5.14",
+    "@mcp-abap-adt/script-runs": "^26.5.14",
+    "@mcp-abap-adt/server-runtime": "^26.5.14"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.2",
+    "@types/node": "^22.20.5"
+  }
+}

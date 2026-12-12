@@ -95,6 +95,8 @@ upgrade note is needed. Its own name may still be denied on its own.
     and the embeddable server).
 - **Default (nothing set):** the run tools of the `-ro` sets — `RunScript`, `RunScripts`, `HandlerScriptRun`,
   `HandlerScriptRuns` in core-ro, compact-ro, tiny-ro (their scripts reach only read tools, so the hint is true).
+- **What "read-only" means here (owner):** the ABAP system only. A script of a `-ro` set may still write and discard
+  resources (`WriteResource`, `DiscardResource`), the model's working space; that does not make the hint untrue.
 - **An empty list** switches the hint off everywhere: YAML `annotations.read-only-hint: []`, and on the CLI and in
   the environment the value `none` (a blank value counts as not given).
 - **A tool matched** is registered with `annotations: { readOnlyHint: true }`; nothing else in the annotations
